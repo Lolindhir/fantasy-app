@@ -1,15 +1,16 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute } from '@angular/router';
-import { catchError, combineLatest, firstValueFrom, of, switchMap } from 'rxjs';
+import { catchError, combineLatest, firstValueFrom, map, of, switchMap } from 'rxjs';
 
 import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
 import { DataService } from '../../core/services/data.service';
+import type { NFLTeam, PlayerIdentitySummary } from '../../core/models/player.models';
 import {
   type FantasyGameContextDialogData
 } from '../../shared/components/fantasy-game-context-dialog/fantasy-game-context-dialog';
@@ -63,7 +64,7 @@ export class WeeksPageComponent {
 
   private readonly base = toSignal(
     combineLatest({
-      leagueData: this.dataService.getLeagueWithPlayers(),
+      leagueData: this.dataService.getLeagueRosterSummary(),
       index: this.dataService.getPastSeasonsIndex().pipe(catchError(() => of(null))),
       teamSeasons: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
     }).pipe(catchError(() => of(null))),
@@ -75,9 +76,8 @@ export class WeeksPageComponent {
   /** Teams carry the identity (name, abbreviation, logo, manager) of the selected season; rosters and standings stay current. */
   readonly teams = computed(() => {
     const base = this.base();
-    return teamsWithSeasonIdentity(base?.leagueData.teams ?? [], base?.teamSeasons ?? null, this.activeSeason()?.season);
+    return teamsWithSeasonIdentity(base?.leagueData.league.Teams ?? [], base?.teamSeasons ?? null, this.activeSeason()?.season);
   });
-  readonly nflTeams = computed(() => this.base()?.leagueData.nflTeams ?? []);
 
   readonly seasonOptions = computed<WeeksSeasonOption[]>(() => {
     const base = this.base();
@@ -137,6 +137,35 @@ export class WeeksPageComponent {
     return selectWeekRecap(this.data()?.recaps, season, this.selectedWeekModel());
   });
 
+  /** Only a visible, available recap needs player display identities or NFL team logos. */
+  private readonly recapRequest = computed(() => {
+    const base = this.base();
+    const content = this.activeTab() === 'week' ? this.recap().content : null;
+    if (!base || !content) return null;
+    const roster = new Set(base.leagueData.rosterPlayerIds);
+    const awards = content.playerAwards;
+    const awardIDs = awards ? [...awards.MVP, ...awards.MatchupHero, ...awards.Heartbreaker, ...awards.UnsungHero]
+      .map(entry => entry.PlayerID) : [];
+    const ids = [...new Set([...content.players.map(player => player.PlayerID), ...awardIDs]
+      .filter((id): id is string => id !== null && roster.has(id)))];
+    return { content, ids };
+  });
+
+  private readonly recapContext = toSignal(toObservable(this.recapRequest).pipe(
+    switchMap(request => request ? this.dataService.getNflTeams().pipe(
+      catchError(() => of([] as NFLTeam[])),
+      switchMap(nflTeams => (request.ids.length
+        ? this.dataService.getPlayerIdentitySummaries(request.ids, nflTeams).pipe(catchError(() => of([] as PlayerIdentitySummary[])))
+        : of([] as PlayerIdentitySummary[])).pipe(
+        map(identities => ({ request, nflTeams, identities: identities.filter(identity =>
+          request.ids.includes(identity.ID) && identities.filter(candidate => candidate.ID === identity.ID).length === 1) }))
+      ))
+    ) : of(null))
+  ), { initialValue: null });
+
+  readonly nflTeams = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.nflTeams ?? [] : []);
+  readonly recapPlayerIdentities = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.identities ?? [] : []);
+
   readonly firstPlayoffWeek = computed(() => this.weekTabs().find(tab => tab.isPlayoff)?.week ?? null);
 
   private readonly pointsFormatter = new Intl.NumberFormat('en-US', {
@@ -166,19 +195,25 @@ export class WeeksPageComponent {
     try {
       // Membership is already known; only the active publication needs the optional live projection join.
       const detailContext = context === seasonData.activeContext
-        ? await firstValueFrom(this.dataService.getFantasyGameContextWithProjections(context))
+        ? await firstValueFrom(this.dataService.getFantasyGameContextWithProjections(context).pipe(takeUntilDestroyed(this.destroyRef)))
         : context;
       if (!isCurrentSelection()) return;
+      const full = await firstValueFrom(this.dataService.getLeagueWithPlayers().pipe(takeUntilDestroyed(this.destroyRef)));
+      if (!isCurrentSelection()) return;
+      if (String(full.league.Season) !== String(league.Season) || full.league.LeagueID !== league.LeagueID) {
+        this.matchupOpenError.set(true);
+        return;
+      }
       const recapWeek = seasonData.recaps?.Weeks.find(candidate => candidate.Week === week) ?? null;
       const data: FantasyGameContextDialogData = {
         mode: 'matchup',
         context: detailContext,
         decisionWindows: null,
         matchups: seasonData.matchups,
-        nflTeams: this.nflTeams(),
-        league: { ...league, Teams: this.teams() },
+        nflTeams: full.nflTeams,
+        league: { ...full.league, Teams: teamsWithSeasonIdentity(full.teams, this.base()?.teamSeasons ?? null, seasonData.season) },
         fantasyMatchupId: matchupID,
-        players: this.base()?.leagueData.players ?? [],
+        players: full.players ?? [],
         lineupEfficiency: recapWeek?.TeamPerformance ?? null,
         pregameWinProbabilities: recapWeek?.WinProbabilities ?? null
       };
