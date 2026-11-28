@@ -121,7 +121,7 @@ describe('WeeksPageComponent', () => {
       SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026', Seasons: []
     }));
     dataService.getLeagueWithPlayers.and.returnValue(of({
-      league: { Season: '2026' },
+      league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past' },
       teams: [team(1), team(2)],
       nflTeams: []
     } as unknown as LeagueWithPlayers));
@@ -379,10 +379,10 @@ describe('WeeksPageComponent', () => {
 
   it('opens schedule matchups only when that particular week has context', async () => {
     const context = (week: number) => ({
-      Season: '2026', Week: week, FantasyMatchups: [{ FantasyMatchupID: `2026-${week}` }]
+      Season: '2026', LeagueID: 'league-current', Week: week, FantasyMatchups: [{ FantasyMatchupID: `2026-${week}`, TeamIDs: [1, 2] }]
     }) as unknown as FantasyGameContextReadModel;
     dataService.getFantasyGameContextBase.and.returnValue(of(context(3)));
-    dataService.getFantasyGameContextHistory.and.returnValue(of({ Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
+    dataService.getFantasyGameContextHistory.and.returnValue(of({ Season: '2026', LeagueID: 'league-current', Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
     const host = await create({}, 'overview');
 
     expect((host.querySelector('.schedule-upcoming .week-matchup') as HTMLButtonElement).disabled).toBeFalse();
@@ -395,10 +395,10 @@ describe('WeeksPageComponent', () => {
   });
 
   it('enriches only the active context on explicit detail opening, without reloading membership', async () => {
-    const active = { Season: '2026', Week: 3, FantasyMatchups: [{ FantasyMatchupID: '2026-3' }] } as unknown as FantasyGameContextReadModel;
-    const finished = { Season: '2026', Week: 2, FantasyMatchups: [{ FantasyMatchupID: '2026-2' }] } as unknown as FantasyGameContextReadModel;
+    const active = { Season: '2026', LeagueID: 'league-current', Week: 3, FantasyMatchups: [{ FantasyMatchupID: '2026-3', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
+    const finished = { Season: '2026', LeagueID: 'league-current', Week: 2, FantasyMatchups: [{ FantasyMatchupID: '2026-2', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
     dataService.getFantasyGameContextBase.and.returnValue(of(active));
-    dataService.getFantasyGameContextHistory.and.returnValue(of({ Weeks: [finished] } as unknown as HistoricalFantasyGameContextSeason));
+    dataService.getFantasyGameContextHistory.and.returnValue(of({ Season: '2026', LeagueID: 'league-current', Weeks: [finished] } as unknown as HistoricalFantasyGameContextSeason));
     const enriched = { ...active };
     dataService.getFantasyGameContextWithProjections.and.returnValue(of(enriched));
     await create({}, 'overview');
@@ -418,8 +418,29 @@ describe('WeeksPageComponent', () => {
     expect(dataService.getFantasyGameContextBase).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps valid historical detail when same-week active context has the wrong season or league', async () => {
+    const finished = { Season: '2026', LeagueID: 'league-current', Week: 2,
+      FantasyMatchups: [{ FantasyMatchupID: '2026-2', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
+    dataService.getFantasyGameContextHistory.and.returnValue(of({
+      Season: '2026', LeagueID: 'league-current', Weeks: [finished]
+    } as unknown as HistoricalFantasyGameContextSeason));
+    dataService.getFantasyGameContextBase.and.returnValue(of({ ...finished, Season: '2025' }));
+    await create({}, 'overview');
+    expect(fixture.componentInstance.data()?.contexts).toEqual([finished]);
+    expect(fixture.componentInstance.data()?.activeContext).toBeNull();
+    expect(fixture.componentInstance.canOpenWeekMatchup(2, '2026-2')).toBeTrue();
+  });
+
+  it('rejects wrong-season matchups and recaps independently', async () => {
+    dataService.getMatchups.and.returnValue(of(matchups('2025', [])));
+    dataService.getWeeklyRecaps.and.returnValue(of(recaps('2026', [2])));
+    await create({}, 'overview');
+    expect(fixture.componentInstance.data()?.matchups).toBeNull();
+    expect(fixture.componentInstance.data()?.recaps?.Season).toBe('2026');
+  });
+
   it('does not open a stale active matchup after changing seasons during projection loading', async () => {
-    const active = { Season: '2026', Week: 3, FantasyMatchups: [{ FantasyMatchupID: '2026-3' }] } as unknown as FantasyGameContextReadModel;
+    const active = { Season: '2026', LeagueID: 'league-current', Week: 3, FantasyMatchups: [{ FantasyMatchupID: '2026-3', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
     dataService.getFantasyGameContextBase.and.returnValue(of(active));
     const pending = new Subject<FantasyGameContextReadModel>();
     dataService.getFantasyGameContextWithProjections.and.returnValue(pending);
@@ -519,12 +540,12 @@ describe('WeeksPageComponent', () => {
 
   it('enables the matchup detail for a finished week of the running season from the history file', async () => {
     const context = (week: number) => ({
-      Season: '2026',
+      Season: '2026', LeagueID: 'league-current',
       Week: week,
-      FantasyMatchups: [{ FantasyMatchupID: `2026-${week}` }]
+      FantasyMatchups: [{ FantasyMatchupID: `2026-${week}`, TeamIDs: [1, 2] }]
     }) as unknown as FantasyGameContextReadModel;
     dataService.getFantasyGameContextBase.and.returnValue(of(context(3)));
-    dataService.getFantasyGameContextHistory.and.returnValue(of({ Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
+    dataService.getFantasyGameContextHistory.and.returnValue(of({ Season: '2026', LeagueID: 'league-current', Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
     const host = await create();
 
     // Default week is the last settled week (2), which only the history file covers.

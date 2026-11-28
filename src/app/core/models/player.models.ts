@@ -231,7 +231,8 @@ export interface Player extends Omit<RawPlayer, 'TeamID' | 'GamesPlayed' | 'Game
 }
 
 /** Current published portrait and NFL identity only; not a partially initialized Player. */
-export type PlayerIdentitySummary = Pick<Player, 'ID' | 'Name' | 'Position' | 'Picture' | 'TeamNFL'>;
+export type PlayerIdentitySummary = Pick<Player, 'ID' | 'Name' | 'Position' | 'Picture' | 'TeamNFL'>
+  & Partial<Pick<Player, 'NameShort' | 'NameLast'>>;
 
 export interface RawNFLTeam {
   ID: string;
