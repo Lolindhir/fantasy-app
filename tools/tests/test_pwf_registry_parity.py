@@ -40,15 +40,121 @@ import player_week_fantasy_materialize as pwf
 import historical_pwf_batch as batch
 import players_app_publish as players
 from league_metadata import list_league_ids
-from data_roots import DATA_META_ROOT
-from league_standings_sources import manifest, current_season
+from data_roots import DATA_META_ROOT, DATA_SOURCE_ROOT
+from league_standings_sources import manifest, current_season, manifest_seasons
 from forecast_dependency_trace import ROOTS
 
 for module in (pwf, batch, players):
     assert Path(module.__file__).resolve().is_relative_to(tools.resolve()), module.__file__
 
+def projection_probes():
+    """Replay current/previous-roster/alternate-scoring cases on identical evidence."""
+    folder = root / "projection-probes"
+    folder.mkdir()
+    ledger = {}
+
+    def record(league, name, payload, *, expected_provisional, expected_scoring):
+        info = payload["Materialization"]
+        assert info["TargetRosterProvisional"] is expected_provisional, (name, info)
+        assert payload["ScoringProfile"]["Season"] == expected_scoring, name
+        assert payload["Records"], name
+        assert any(row["Projection"]["Status"] == "available" for row in payload["Records"]), name
+        path = folder / (league + "-" + name + ".json")
+        assert pwf.write_dataset(path, payload), name
+        ledger[league + "/" + name] = {
+            "Season": payload["Season"], "Week": payload["Week"],
+            "ScoringSeason": expected_scoring,
+            "RosterSourceWeek": info["TargetRosterSourceWeek"],
+            "RosterProvisional": expected_provisional,
+            "ActualFinal": info["ActualScoringEvidenceFinalized"],
+            "Records": len(payload["Records"]),
+            "Sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+
+    for league in list_league_ids(root / DATA_META_ROOT):
+        league_manifest = manifest(root, league)
+        season = current_season(league_manifest)
+        finality = json.loads((root / DATA_SOURCE_ROOT / "nfl/game-finality" /
+                              (str(season) + ".json")).read_text(encoding="utf-8"))
+        weeks = sorted((row for row in finality["Weeks"] if row["GameType"] == "REG"),
+                       key=lambda row: row["Week"])
+        first_open = next((row["Week"] for row in weeks if row["WeekFinal"] is False), None)
+        roster_dir = root / DATA_SOURCE_ROOT / "nfl/weekly-rosters" / str(season)
+        week = first_open
+        if week is not None and (roster_dir / f"{week:02d}.json").is_file():
+            current = pwf.build_player_week_fantasy_dataset(
+                root, league_id=league, season=season, week=week)
+            assert current["Materialization"]["ActualScoringEvidenceFinalized"] is False
+            record(league, "current", current, expected_provisional=False, expected_scoring=season)
+        else:
+            ledger[league + "/current"] = {
+                "Season": season, "Week": week,
+                "State": "no-open-week" if week is None else "target-roster-absent",
+            }
+        # Prefer the real open week. If there is no suitable preceding roster
+        # (e.g. off-season), use an available scored week as a controlled roster
+        # fallback case and explicitly retain its actual finality in the ledger.
+        candidates = [week] if week is not None else []
+        candidates.extend(w for lid, y, w in reversed(batch.discover_scored_weeks(root))
+                          if lid == league and y == season)
+        probe_week = next((w for w in candidates if w > 1 and
+                           (roster_dir / f"{w - 1:02d}.json").is_file()), None)
+        if probe_week is not None:
+            roster = roster_dir / f"{probe_week:02d}.json"
+            hidden = roster.with_suffix(".parity-hidden")
+            # _prepare creates scratch-only symlinks for every weekly roster.
+            # Never move, modify or delete a source file in the actual checkout.
+            assert not hidden.exists()
+            moved = roster.is_file()
+            if moved:
+                assert roster.is_symlink() and not roster_dir.is_symlink(), roster
+                roster.rename(hidden)
+            try:
+                try:
+                    pwf.build_player_week_fantasy_dataset(
+                        root, league_id=league, season=season, week=probe_week)
+                except ValueError as error:
+                    assert "Required repository input is missing" in str(error), error
+                else:
+                    raise AssertionError("strict roster mode accepted absent target roster")
+                provisional = pwf.build_player_week_fantasy_dataset(
+                    root, league_id=league, season=season, week=probe_week,
+                    allow_provisional_roster=True)
+                assert provisional["Materialization"]["TargetRosterSourceWeek"] == probe_week - 1
+                if probe_week == first_open:
+                    assert provisional["Materialization"]["ActualScoringEvidenceFinalized"] is False
+                record(league, "provisional", provisional, expected_provisional=True,
+                       expected_scoring=season)
+            finally:
+                if moved:
+                    hidden.rename(roster)
+        else:
+            ledger[league + "/provisional"] = {"Season": season, "State": "no-preceding-roster"}
+        alternate = [y for y in manifest_seasons(league_manifest) if y != season]
+        if alternate:
+            override_week = first_open if first_open is not None and (
+                (roster_dir / f"{first_open:02d}.json").is_file() or first_open == probe_week
+            ) else probe_week
+            if override_week is None:
+                override_week = next((w for lid, y, w in batch.discover_scored_weeks(root)
+                                      if lid == league and y == season), None)
+            assert override_week is not None, (league, "no alternate scoring case")
+            scoring_year = max(alternate)
+            override = pwf.build_player_week_fantasy_dataset(
+                root, league_id=league, season=season, week=override_week,
+                scoring_season=scoring_year, allow_provisional_roster=True)
+            assert override["Season"] == season
+            record(league, "scoring-override", override,
+                   expected_provisional=not (roster_dir / f"{override_week:02d}.json").is_file(),
+                   expected_scoring=scoring_year)
+        else:
+            ledger[league + "/scoring-override"] = {"Season": season, "State": "single-season-league"}
+    return ledger
+
+
 with pwf.memoized_model_state():
     result = batch.materialize_historical(root, write=True)
+    probes = projection_probes()
     # Compare fitted state itself, not just rounded player projections.
     fit_ledger = []
     for key, state in sorted(pwf._MODEL_STATE_MEMO.items()):
@@ -90,6 +196,7 @@ for league in list_league_ids(root / DATA_META_ROOT):
 print("AC6B_RECEIPT=" + json.dumps({
     "Targets": result["TargetCount"],
     "FittedStates": fit_ledger,
+    "ProjectionProbes": probes,
     "Records": sum(entry["RecordCount"] for entry in result["Weeks"]),
     "PlayersGameHistoryProjections": delivery,
 }, sort_keys=True))
@@ -104,14 +211,26 @@ def _git(checkout: Path, *args: str) -> bytes:
     return subprocess.check_output(["git", *args], cwd=checkout, stderr=subprocess.PIPE)
 
 
+def _source_overlay(target: Path, upstream: Path, depth: int = 0) -> None:
+    """Only materialize directory entries on the path to weekly roster files."""
+    target.mkdir()
+    for child in upstream.iterdir():
+        link = target / child.name
+        descend = ((depth == 0 and child.name == "nfl") or
+                   (depth == 1 and child.name == "weekly-rosters") or
+                   (depth == 2 and child.is_dir()))
+        if descend and child.is_dir():
+            _source_overlay(link, child, depth + 1)
+        else:
+            link.symlink_to(child, target_is_directory=child.is_dir())
+
+
 def _prepare(root: Path, checkout: Path, *, legacy: bool) -> None:
     root.mkdir()
-    for name in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
-        upstream = checkout / name
-        if upstream.is_dir():
-            (root / name).symlink_to(upstream, target_is_directory=True)
-        elif name != DATA_CANONICAL_ROOT:
-            raise FileNotFoundError(upstream)
+    _source_overlay(root / DATA_SOURCE_ROOT, checkout / DATA_SOURCE_ROOT)
+    upstream = checkout / DATA_CANONICAL_ROOT
+    if upstream.is_dir():
+        (root / DATA_CANONICAL_ROOT).symlink_to(upstream, target_is_directory=True)
     meta = root / DATA_META_ROOT
     if legacy:
         # The old validator requires exactly the pre-migration keys. Remove only
@@ -214,12 +333,22 @@ class PwfRegistryParityTests(unittest.TestCase):
                 current = (new / "delivery-receipts" / (league + ".json")).read_bytes()
                 self.assertTrue(previous == current,
                                 f"Players delivery delta {league}: old={_digest(previous)} new={_digest(current)}")
+            old_probes = {p.name: p for p in (old / "projection-probes").glob("*.json")}
+            new_probes = {p.name: p for p in (new / "projection-probes").glob("*.json")}
+            self.assertEqual(set(old_probes), set(new_probes))
+            self.assertEqual(len(new_probes), sum("Sha256" in row
+                             for row in new_report["ProjectionProbes"].values()))
+            for name in sorted(new_probes):
+                previous, current = old_probes[name].read_bytes(), new_probes[name].read_bytes()
+                self.assertTrue(previous == current,
+                                f"Projection probe delta {name}: old={_digest(previous)} new={_digest(current)}")
             self.assertEqual(tracked_before,
                              _git(checkout, "status", "--porcelain", "--untracked-files=no"))
             print("AC6B K2 " + json.dumps({
                 "LegacyCode": LEGACY_COMMIT, "CandidateCode": candidate_revision,
                 "SameInputCheckout": candidate_revision, "LegacyMetadata": "only two approved selection keys removed", "PwfByteDifferences": 0,
-                "PlayersByteDifferences": 0, "PartitionLedger": ledger, **new_report,
+                "PlayersByteDifferences": 0, "ProbeByteDifferences": 0,
+                "PartitionLedger": ledger, **new_report,
             }, sort_keys=True), flush=True)
 
 
