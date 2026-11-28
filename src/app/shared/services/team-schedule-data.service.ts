@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { catchError, combineLatest, map, of, type Observable } from 'rxjs';
+import { catchError, combineLatest, defer, map, of, switchMap, type Observable } from 'rxjs';
 
 import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
 import type { MatchupsReadModel } from '../../core/models/matchup.models';
@@ -21,15 +21,24 @@ export interface TeamScheduleSeasonData {
 export class TeamScheduleDataService {
   private readonly dataService = inject(DataService);
 
-  load(option: WeeksSeasonOption): Observable<TeamScheduleSeasonData> {
+  load(option: WeeksSeasonOption, currentRecaps$?: Observable<WeeklyRecapsReadModel | null>): Observable<TeamScheduleSeasonData> {
     const matchups$ = (option.matchupsPath
       ? this.dataService.getPastMatchupsRaw(option.matchupsPath)
       : this.dataService.getMatchups()).pipe(catchError(() => of(null)));
 
-    const recaps$: Observable<WeeklyRecapsReadModel | null> = (option.isCurrent
-      ? this.dataService.getWeeklyRecaps() as Observable<WeeklyRecapsReadModel | null>
-      : option.recapsPath ? this.dataService.getPastWeeklyRecapsRaw(option.recapsPath) as Observable<WeeklyRecapsReadModel | null> : of<WeeklyRecapsReadModel | null>(null))
-      .pipe(catchError(() => of(null as WeeklyRecapsReadModel | null)));
+    const readCurrentRecaps = () => defer(() => this.dataService.getWeeklyRecaps());
+    // Reuse a matching parent snapshot, including an empty but valid season.
+    // If that optional read failed or is stale, retain the Schedule's independent read.
+    const recapsSource$: Observable<WeeklyRecapsReadModel | null> = option.isCurrent
+      ? currentRecaps$
+        ? currentRecaps$.pipe(
+            catchError(() => of(null)),
+            switchMap(recaps => recaps && String(recaps.Season) === option.season
+              ? of(recaps) : readCurrentRecaps())
+          )
+        : readCurrentRecaps()
+      : option.recapsPath ? this.dataService.getPastWeeklyRecapsRaw(option.recapsPath) : of(null);
+    const recaps$ = recapsSource$.pipe(catchError(() => of(null)));
 
     const contexts$: Observable<FantasyGameContextReadModel[]> = (option.isCurrent
       ? combineLatest({

@@ -39,12 +39,16 @@ const FREE_AGENT_TEAM: NFLTeam = {
 
 /** Shared NFL identity resolution for both lightweight and complete player contexts. */
 export function mapRawPlayerIdentity(
-  raw: Pick<RawPlayer, 'ID' | 'Name' | 'Position' | 'Picture' | 'IsFreeAgent' | 'TeamID'>,
+  raw: Pick<RawPlayer, 'ID' | 'Name' | 'Position' | 'Picture' | 'IsFreeAgent' | 'TeamID'>
+    & Partial<Pick<RawPlayer, 'NameFirst' | 'NameShort' | 'NameLast'>>,
   nflTeams: readonly RawNFLTeam[]
 ): PlayerIdentitySummary {
   return {
     ID: raw.ID,
     Name: raw.Name,
+    ...(raw.NameLast ? { NameLast: raw.NameLast } : {}),
+    ...(raw.NameShort ? { NameShort: raw.NameShort }
+      : raw.NameFirst && raw.NameLast ? { NameShort: `${raw.NameFirst[0]}. ${raw.NameLast}` } : {}),
     Position: raw.Position,
     Picture: raw.Picture,
     TeamNFL: raw.IsFreeAgent

@@ -1,8 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { BehaviorSubject, combineLatest, defer, of } from 'rxjs';
+import { BehaviorSubject, combineLatest, defer, forkJoin, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, shareReplay, startWith, switchMap } from 'rxjs/operators';
 import { DataService } from '../../core/services/data.service';
+import type { RawDraft } from '../../core/models/draft.models';
+import type { PlayerIdentitySummary } from '../../core/models/player.models';
+import type { Observable } from 'rxjs';
 import type { PastSeasonIndexEntry } from '../../core/services/data-api.service';
 import { SharedMaterialImports } from '../../shared/shared-material-imports';
 import { TeamSeasonService, teamsWithSeasonIdentity } from '../../shared/services/team-season.service';
@@ -48,9 +51,19 @@ export class DraftsPageComponent {
     return this.activeTabSubject.value;
   }
 
-  private readonly leagueData$ = this.dataService.getLeagueWithPlayers().pipe(
-    shareReplay(1)
-  );
+  private readonly leagueData$ = forkJoin({
+    league: this.dataService.getLeagueSummary(),
+    drafts: this.dataService.getDraftsRaw()
+  }).pipe(shareReplay(1));
+
+  // Published historical references win, even when incomplete. Only legacy IDs need current identity.
+  private legacyIdentities(drafts: RawDraft[]): Observable<PlayerIdentitySummary[]> {
+    const ids = [...new Set(drafts.flatMap(draft => (draft.Picks ?? [])
+      .flatMap(pick => !pick.PlayerRef && pick.PlayerID ? [pick.PlayerID] : [])))];
+    return ids.length ? this.dataService.getPlayerIdentitySummaries(ids).pipe(
+      catchError(() => of([] as PlayerIdentitySummary[]))
+    ) : of([]);
+  }
 
   // The index and historical identities are not prerequisites for Current or Future.
   private readonly pastSeasons$ = combineLatest([
@@ -79,8 +92,9 @@ export class DraftsPageComponent {
 
       return this.dataService.getPastDraftsRaw(draftsPath).pipe(
         // Historical identity and PlayerRef precedence remain owned by the existing mapper.
-        map(drafts => this.draftsViewModelService.createDraftViewModels(
-          drafts, teamsWithSeasonIdentity(leagueData.teams, teamSeasonLookup, season), leagueData.players)),
+        switchMap(drafts => this.legacyIdentities(drafts).pipe(map(players =>
+          this.draftsViewModelService.createDraftViewModels(
+            drafts, teamsWithSeasonIdentity(leagueData.league.Teams, teamSeasonLookup, season), players)))),
         catchError(() => of([] as DraftViewModel[])),
         map(pastDrafts => ({ ...selection, pastDrafts, pastLoading: false })),
         startWith({ ...selection, pastDrafts: [], pastLoading: true })
@@ -90,8 +104,8 @@ export class DraftsPageComponent {
   );
 
   private readonly currentDrafts$ = this.leagueData$.pipe(
-    map(leagueData => this.draftsViewModelService.createDraftsViewModel(
-      leagueData.league, leagueData.drafts, leagueData.teams, leagueData.players))
+    switchMap(({ league, drafts }) => this.legacyIdentities(drafts).pipe(map(players =>
+      this.draftsViewModelService.createDraftsViewModel(league, drafts, league.Teams, players))))
   );
 
   // A single subscription owns the current tab. Leaving Past cancels any in-flight archive read.

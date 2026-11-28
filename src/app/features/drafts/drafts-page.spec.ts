@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { defer, of, Subject, throwError } from 'rxjs';
 
-import type { RawDraft } from '../../core/models/draft.models';
+import type { DraftPick, RawDraft } from '../../core/models/draft.models';
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
-import { DataService, type LeagueWithPlayers } from '../../core/services/data.service';
+import type { LeagueSummary } from '../../core/models/league.models';
+import { DataService } from '../../core/services/data.service';
 import { TeamSeasonService } from '../../shared/services/team-season.service';
 import { DraftsPageComponent } from './drafts-page';
 import { DraftsViewModelService } from './services/drafts-view-model.service';
@@ -33,20 +34,24 @@ describe('DraftsPageComponent archive loading', () => {
       Season, Resources: { Drafts: { Exists: true, Path: path(Season) } }
     }))
   };
-  const context = {
-    league: { Season: '2026' }, drafts: [draft('2026'), draft('2027')],
-    players: [], teams: [], nflTeams: []
-  } as unknown as LeagueWithPlayers;
+  const league = { Season: '2026', Teams: [] } as unknown as LeagueSummary;
+  const currentRefPick = {
+    PlayerID: 'historical-current', PlayerName: 'Published', Status: 'Picked', Round: 1,
+    PlayerRef: { Name: 'Published', Position: 'QB', Picture: null }
+  } as DraftPick;
+  const currentDrafts = [{ ...draft('2026'), Picks: [currentRefPick] }, draft('2027')];
 
   function create() {
     let bundleSubscriptions = 0;
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
-      'getLeagueWithPlayers', 'getPastSeasonsIndex', 'getPastDraftsRaw'
+      'getLeagueWithPlayers', 'getLeagueSummary', 'getDraftsRaw', 'getPlayerIdentitySummaries', 'getPastSeasonsIndex', 'getPastDraftsRaw'
     ]);
-    dataService.getLeagueWithPlayers.and.returnValue(defer(() => {
+    dataService.getLeagueSummary.and.returnValue(defer(() => {
       bundleSubscriptions++;
-      return of(context);
+      return of(league);
     }));
+    dataService.getDraftsRaw.and.returnValue(of(currentDrafts));
+    dataService.getPlayerIdentitySummaries.and.returnValue(of([]));
     dataService.getPastSeasonsIndex.and.returnValue(of(index));
     dataService.getPastDraftsRaw.and.callFake(source => of([draft(source.includes('2025') ? '2025' : '2024')]));
     const teamSeasons = jasmine.createSpyObj<TeamSeasonService>('TeamSeasonService', ['getLookup']);
@@ -87,6 +92,22 @@ describe('DraftsPageComponent archive loading', () => {
     expect(dataService.getPastDraftsRaw.calls.allArgs()).toEqual([[path('2025')], [path('2024')], [path('2024')]]);
     expect(seen[seen.length - 1]).toEqual({ season: '2024', loading: false, drafts: ['2024'] });
     expect(bundleSubscriptions()).toBe(1);
+    expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+    expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+    expect(dataService.getDraftsRaw).toHaveBeenCalledTimes(1);
+    subscription.unsubscribe();
+  });
+
+  it('only requests distinct legacy IDs, and never requires the full player bundle', () => {
+    const { component, dataService } = create();
+    const legacy = { PlayerID: 'legacy', PlayerName: 'Legacy', Status: 'Picked', Round: 1 } as DraftPick;
+    const historical = { ...legacy, PlayerID: 'reused', PlayerRef: { Name: 'Historical', Position: null, Picture: null } };
+    dataService.getPastDraftsRaw.and.returnValue(of([{ ...draft('2025'), Picks: [legacy, legacy, historical] }]));
+    const subscription = component.vm$.subscribe();
+    expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+    component.selectTab('past');
+    expect(dataService.getPlayerIdentitySummaries).toHaveBeenCalledOnceWith(['legacy']);
+    expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
     subscription.unsubscribe();
   });
 

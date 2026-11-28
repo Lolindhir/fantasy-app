@@ -91,7 +91,8 @@
       <ng-template matTabContent>
         <div class="tab-content schedule-tab">
           @defer {
-            <app-team-schedule-tab [team]="team" [league]="league" [players]="data.players" />
+            <app-team-schedule-tab [team]="team" [league]="league" [players]="data.players"
+              [nflTeams]="nflTeams" [currentRecaps$]="currentRecaps$" />
           } @placeholder {
             <p class="empty-state">Loading schedule…</p>
           }
