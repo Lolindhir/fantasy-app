@@ -29,7 +29,7 @@ export class TeamScheduleDataService {
     const readCurrentRecaps = () => defer(() => this.dataService.getWeeklyRecaps());
     // Reuse a matching parent snapshot, including an empty but valid season.
     // If that optional read failed or is stale, retain the Schedule's independent read.
-    const recaps$: Observable<WeeklyRecapsReadModel | null> = (option.isCurrent
+    const recapsSource$: Observable<WeeklyRecapsReadModel | null> = option.isCurrent
       ? currentRecaps$
         ? currentRecaps$.pipe(
             catchError(() => of(null)),
@@ -37,8 +37,8 @@ export class TeamScheduleDataService {
               ? of(recaps) : readCurrentRecaps())
           )
         : readCurrentRecaps()
-      : option.recapsPath ? this.dataService.getPastWeeklyRecapsRaw(option.recapsPath) : of(null))
-      .pipe(catchError(() => of(null)));
+      : option.recapsPath ? this.dataService.getPastWeeklyRecapsRaw(option.recapsPath) : of(null);
+    const recaps$ = recapsSource$.pipe(catchError(() => of(null)));
 
     const contexts$: Observable<FantasyGameContextReadModel[]> = (option.isCurrent
       ? combineLatest({
