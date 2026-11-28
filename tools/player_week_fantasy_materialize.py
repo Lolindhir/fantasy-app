@@ -18,17 +18,6 @@ from historical_fantasy_scoring import (
     read_json,
 )
 from historical_projection_backtest import FANTASY_POSITIONS, build_scored_played_games
-from historical_projection_interval_calibration import (
-    MIN_GROUP_SIZE,
-    STRATEGY_POSITION_PROJECTION_VOLATILITY,
-    _enrich_volatility,
-    _interval_for_row,
-    _population_std,
-    _projection_thresholds,
-    _residual_groups,
-    _volatility_thresholds,
-    build_prior_score_volatility,
-)
 from historical_projection_v2_calibration import (
     _leave_one_player_out_mean,
     _season_position_aggregates,
@@ -44,8 +33,6 @@ from historical_projection_v4_calibration import (
     FEATURE_SNAP,
     HISTORY_DECAY,
     RECENT_WINDOW,
-    VARIANT_COMBINED,
-    _adjustment,
     _fallback_older_current_mean,
     _historical_usage_baseline,
     _opportunity_value,
@@ -56,7 +43,6 @@ from historical_projection_v4_calibration import (
     _v3_rows,
     build_v4_examples,
     evaluate_variant,
-    fit_variant,
 )
 from player_week_fantasy import (
     PARTICIPATION_CONDITION,
@@ -69,11 +55,13 @@ from player_week_fantasy import (
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from league_metadata import data_meta_root, default_league_id
 
-from derived_data_lib.models.player_point import v1 as player_point_v1
-from derived_data_lib.models.player_interval import v1 as player_interval_v1
+from derived_data_lib.models.registry import get_model
 
-# AC6B transition: unchanged legacy selection and serialized provenance.
-# Metadata-based selection is a separate, atomic compatibility migration.
+# AC6B transition: resolve the two already-accepted legacy kernels explicitly.
+# No metadata default/fallback or new selection is introduced here.
+player_point_v1 = get_model("player-point-v1", "player-point")
+player_interval_v1 = get_model("player-interval-v1", "player-interval")
+MIN_GROUP_SIZE = player_interval_v1.MIN_GROUP_SIZE
 POINT_MODEL = player_point_v1.LEGACY_ID
 INTERVAL_MODEL = player_interval_v1.LEGACY_ID
 V4_C_RIDGE = player_point_v1.RIDGE
@@ -616,11 +604,7 @@ def _compute_model_state(
     production_fit_rows = _v3_rows(examples, seasons=set(point_fit_seasons))
     if not production_fit_rows:
         raise ValueError("V4-C production fit has no calibration rows")
-    production_fit = fit_variant(
-        production_fit_rows,
-        variant=VARIANT_COMBINED,
-        ridge=V4_C_RIDGE,
-    )
+    production_fit = player_point_v1.fit(production_fit_rows)
 
     interval_fit_rows = _v3_rows(examples, seasons=set(interval_fit_seasons))
     interval_calibration_v3 = _v3_rows(
@@ -630,32 +614,19 @@ def _compute_model_state(
     if not interval_fit_rows or not interval_calibration_v3:
         raise ValueError("V4-C-PI1 rolling interval calibration has no rows")
 
-    interval_base_fit = fit_variant(
-        interval_fit_rows,
-        variant=VARIANT_COMBINED,
-        ridge=V4_C_RIDGE,
-    )
+    interval_base_fit = player_point_v1.fit(interval_fit_rows)
     interval_rows = evaluate_variant(
         interval_calibration_v3,
         fit=interval_base_fit,
         clip=V4_C_CLIP,
     )["Rows"]
 
-    volatility = build_prior_score_volatility(
+    volatility = player_interval_v1.build_prior_score_volatility(
         observations,
         target_seasons=[interval_calibration_season],
     )
-    interval_rows = _enrich_volatility(interval_rows, volatility)
-    projection_thresholds = _projection_thresholds(interval_rows)
-    volatility_thresholds = _volatility_thresholds(
-        interval_rows,
-        projection_thresholds,
-    )
-    residual_groups = _residual_groups(
-        interval_rows,
-        projection_thresholds=projection_thresholds,
-        volatility_thresholds=volatility_thresholds,
-    )
+    interval_rows = player_interval_v1._enrich_volatility(interval_rows, volatility)
+    interval_state = player_interval_v1.fit(interval_rows)
 
     return {
         "Observations": observations,
@@ -665,9 +636,7 @@ def _compute_model_state(
         "IntervalFitSeasons": interval_fit_seasons,
         "IntervalCalibrationSeason": interval_calibration_season,
         "IntervalCalibrationRows": len(interval_rows),
-        "ProjectionThresholds": projection_thresholds,
-        "VolatilityThresholds": volatility_thresholds,
-        "ResidualGroups": residual_groups,
+        **interval_state,
     }
 
 
@@ -924,25 +893,16 @@ def _projection_for_player(
         FEATURE_SNAP: features[FEATURE_SNAP],
         FEATURE_OPPORTUNITY: features[FEATURE_OPPORTUNITY],
     }
-    raw_adjustment = _adjustment(row, model_state["ProductionFit"])
-    adjustment = max(-V4_C_CLIP, min(V4_C_CLIP, raw_adjustment))
-    projection = float(v3_projection) + adjustment
+    projection = player_point_v1.predict(v3_projection, row, model_state["ProductionFit"])
 
-    volatility = _population_std(history_values)
+    volatility = player_interval_v1._population_std(history_values)
     interval_row = {
         "PositionGroup": row["PositionGroup"],
         "Projection": projection,
         "PriorScoreVolatility": volatility,
     }
     intervals = {
-        level: _interval_for_row(
-            interval_row,
-            level=level,
-            strategy=STRATEGY_POSITION_PROJECTION_VOLATILITY,
-            groups=model_state["ResidualGroups"],
-            projection_thresholds=model_state["ProjectionThresholds"],
-            volatility_thresholds=model_state["VolatilityThresholds"],
-        )
+        level: player_interval_v1.predict(interval_row, level=level, fitted=model_state)
         for level in PUBLISHED_INTERVAL_LEVELS
     }
     interval = intervals[INTERVAL_LEVEL]

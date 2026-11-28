@@ -130,6 +130,8 @@ class PlayerProjectionRegistryTests(unittest.TestCase):
             "LegacyId": "V4-C-PI1", "Strategy": "position-projection-volatility",
             "MinimumConditionalGroupSize": 60,
         }, dict(interval.PARAMS))
+        self.assertIs(point, materializer.player_point_v1)
+        self.assertIs(interval, materializer.player_interval_v1)
         self.assertIs(point.fit_variant, legacy_point.fit_variant)
         self.assertIs(point._adjustment, legacy_point._adjustment)
         self.assertIs(interval._interval_for_row, legacy_interval._interval_for_row)
