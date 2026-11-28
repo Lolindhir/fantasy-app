@@ -69,10 +69,15 @@ from player_week_fantasy import (
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from league_metadata import data_meta_root, default_league_id
 
-POINT_MODEL = "V4-C"
-INTERVAL_MODEL = "V4-C-PI1"
-V4_C_RIDGE = 64.0
-V4_C_CLIP = 4.0
+from derived_data_lib.models.player_point import v1 as player_point_v1
+from derived_data_lib.models.player_interval import v1 as player_interval_v1
+
+# AC6B transition: unchanged legacy selection and serialized provenance.
+# Metadata-based selection is a separate, atomic compatibility migration.
+POINT_MODEL = player_point_v1.LEGACY_ID
+INTERVAL_MODEL = player_interval_v1.LEGACY_ID
+V4_C_RIDGE = player_point_v1.RIDGE
+V4_C_CLIP = player_point_v1.CLIP
 INTERVAL_LEVEL = PRIMARY_INTERVAL_LEVEL
 EXCLUDED_WEEKLY_ROSTER_STATUSES = {"RET"}
 

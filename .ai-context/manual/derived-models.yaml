@@ -57,6 +57,8 @@ identity:
       - repairability-v1
       - team-range-v1
       - win-prob-v1
+      - player-point-v1
+      - player-interval-v1
       - season-stats-v1
       - schedule-outlook-v1
       - schedule-outlook-v2
@@ -74,6 +76,16 @@ identity:
       - kind uses hyphens in the ID (salary-cap-v1) and underscores in the module path (salary_cap/v1.py).
       - N is a positive integer without gaps in meaning; v2 never silently reuses v1 semantics.
   kinds:
+    player-point:
+      module: tools/derived_data_lib/models/player_point/v1.py
+      produces: Legacy V4-C combined snap/opportunity ridge correction of the supplied V3 baseline
+      status: registered-legacy-kernel-ac6b-transition-not-metadata-selectable
+      legacyLabel: V4-C
+    player-interval:
+      module: tools/derived_data_lib/models/player_interval/v1.py
+      produces: Legacy V4-C-PI1 empirical signed-residual prediction intervals using explicit fitted groups
+      status: registered-legacy-kernel-ac6b-transition-not-metadata-selectable
+      legacyLabel: V4-C-PI1
     salary:
       module: tools/derived_data_lib/models/salary/v1.py
       produces: Salary and SalaryProjected in whole dollars
@@ -154,6 +166,14 @@ registry:
     - Listing models is deterministic (sorted by ID).
     - The registry exposes PARAMS and the module docstring so a snapshot can record which models produced it.
   leagueSelection:
+    ac6bTransition: >
+      Issue #1451 stages the existing V4-C and V4-C-PI1 numerical kernels as
+      player-point-v1 and player-interval-v1 without changing the existing
+      metadata selection contract or serialized legacy model labels. Their
+      fitted coefficients, thresholds and residual groups are per-input state,
+      not immutable model parameters. Complete feature/training ownership,
+      full historical parity and atomic metadata/consumer compatibility are
+      required before the new kinds become selectable; no fallback is added.
     owner: data-meta/<CanonicalLeagueID>/metadata.json (#986)
     shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact } -> model IDs
     rule: >

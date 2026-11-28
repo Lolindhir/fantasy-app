@@ -61,7 +61,7 @@ class OracleMixin(unittest.TestCase):
 
 class RegistryTests(unittest.TestCase):
     def test_registered_ids_are_sorted_and_complete(self) -> None:
-        self.assertEqual(["auto-cut-v1", "awards-v1", "awards-v2", "awards-v3", "grading-v1", "injury-impact-v1", "lifecycle-v1", "playoff-odds-v1", "playoff-odds-v2", "playoff-odds-v3", "playoff-odds-v4", "repairability-v1", "rivalry-v1", "rivalry-v2", "roster-cap-v1", "salary-cap-v1", "salary-v1", "schedule-outlook-v1", "schedule-outlook-v2", "schedule-outlook-v3", "season-stats-v1", "standings-v1", "team-range-v1", "weekly-recap-v1", "weekly-recap-v2", "win-prob-v1"], registry.model_ids())
+        self.assertEqual(["auto-cut-v1", "awards-v1", "awards-v2", "awards-v3", "grading-v1", "injury-impact-v1", "lifecycle-v1", "player-interval-v1", "player-point-v1", "playoff-odds-v1", "playoff-odds-v2", "playoff-odds-v3", "playoff-odds-v4", "repairability-v1", "rivalry-v1", "rivalry-v2", "roster-cap-v1", "salary-cap-v1", "salary-v1", "schedule-outlook-v1", "schedule-outlook-v2", "schedule-outlook-v3", "season-stats-v1", "standings-v1", "team-range-v1", "weekly-recap-v1", "weekly-recap-v2", "win-prob-v1"], registry.model_ids())
 
     def test_get_model_returns_the_module_and_checks_the_kind(self) -> None:
         self.assertIs(salary_v1, registry.get_model("salary-v1"))
@@ -111,6 +111,61 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(("A", "B", "C", "D", "E", "F"), grading_v1.PARAMS["Grades"])
         self.assertEqual({"K": 1.0, "RB": 2.0, "WR": 2.0}, dict(grading_v1.PARAMS["PositionMultiplier"]))
         self.assertEqual(1.5, grading_v1.PARAMS["DefaultMultiplier"])
+
+
+class PlayerProjectionRegistryTests(unittest.TestCase):
+    def test_registered_legacy_kernel_definitions_and_reexports(self) -> None:
+        import historical_projection_v4_calibration as legacy_point
+        import historical_projection_interval_calibration as legacy_interval
+        import player_week_fantasy_materialize as materializer
+
+        point = registry.get_model("player-point-v1", "player-point")
+        interval = registry.get_model("player-interval-v1", "player-interval")
+        self.assertEqual({
+            "LegacyId": "V4-C", "Variant": "v4-c-snap-plus-opportunity",
+            "Features": ("SnapTrend", "OpportunityTrend"),
+            "Ridge": 64.0, "AdjustmentClip": 4.0,
+        }, dict(point.PARAMS))
+        self.assertEqual({
+            "LegacyId": "V4-C-PI1", "Strategy": "position-projection-volatility",
+            "MinimumConditionalGroupSize": 60,
+        }, dict(interval.PARAMS))
+        self.assertIs(point.fit_variant, legacy_point.fit_variant)
+        self.assertIs(point._adjustment, legacy_point._adjustment)
+        self.assertIs(interval._interval_for_row, legacy_interval._interval_for_row)
+        self.assertIs(interval.build_prior_score_volatility, legacy_interval.build_prior_score_volatility)
+        self.assertEqual(("V4-C", "V4-C-PI1", 64.0, 4.0),
+                         (materializer.POINT_MODEL, materializer.INTERVAL_MODEL,
+                          materializer.V4_C_RIDGE, materializer.V4_C_CLIP))
+        with self.assertRaises(registry.UnknownModelError):
+            registry.get_model("player-point-v1", "player-interval")
+        with self.assertRaises(registry.UnknownModelError):
+            registry.get_model("V4-C")  # public legacy label is not a registry ID
+
+    def test_point_hand_computed_fit_and_clipping(self) -> None:
+        point = registry.get_model("player-point-v1", "player-point")
+        row = {"PositionGroup": "QB", "SnapTrend": 1.0, "OpportunityTrend": 1.0,
+               "SnapTrendAvailable": True, "OpportunityTrendAvailable": True, "V3Residual": 66.0}
+        state = point.fit([row])
+        self.assertEqual({"SnapTrend": 1.0, "OpportunityTrend": 1.0},
+                         state["ByPosition"]["QB"]["Betas"])
+        self.assertEqual(7.0, point.predict(5.0, row, state))
+        self.assertEqual(9.0, point.predict(5.0, {**row, "SnapTrend": 100.0}, state))
+        self.assertEqual(1.0, point.predict(5.0, {**row, "SnapTrend": -100.0}, state))
+        self.assertEqual(5.0, point.predict(5.0, {**row, "PositionGroup": "K"}, state))
+
+    def test_interval_hand_computed_fit_and_unknown_volatility(self) -> None:
+        interval = registry.get_model("player-interval-v1", "player-interval")
+        rows = [{"PositionGroup": "QB", "Projection": 10.0, "Actual": actual,
+                 "PriorScoreVolatility": 1.0} for actual in [7.0, 13.0] * 30]
+        state = interval.fit(rows)
+        row = {"PositionGroup": "QB", "Projection": 10.0, "PriorScoreVolatility": 1.0}
+        result = interval.predict(row, level=0.9, fitted=state)
+        self.assertEqual((7.0, 13.0, "QB|low|low", 60),
+                         (result["Lower"], result["Upper"], result["Group"], result["CalibrationCount"]))
+        fallback = interval.predict({**row, "PriorScoreVolatility": None}, level=0.9, fitted=state)
+        self.assertEqual((7.0, 13.0, "QB|low"),
+                         (fallback["Lower"], fallback["Upper"], fallback["Group"]))
 
 
 class SalaryV1Tests(OracleMixin):

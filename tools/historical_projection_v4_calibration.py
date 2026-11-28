@@ -24,22 +24,28 @@ from historical_projection_v3_calibration import (
     build_v3_examples,
 )
 from data_roots import DATA_SOURCE_ROOT
+from derived_data_lib.models.player_point.v1 import (
+    FEATURE_OPPORTUNITY,
+    FEATURE_SNAP,
+    VARIANT_COMBINED,
+    VARIANT_OPPORTUNITY,
+    VARIANT_SNAP,
+    VARIANTS,
+    _adjustment,
+    _feature_scale,
+    _features_for_variant,
+    _solve_ridge,
+    fit_variant,
+)
 
 RECENT_WINDOW = 3
 HISTORY_DECAY = 0.25
 V3_HISTORY_K = 0.0
 V3_CURRENT_K = 1.0
 
-VARIANT_SNAP = "v4-a-snap-trend"
-VARIANT_OPPORTUNITY = "v4-b-opportunity-trend"
-VARIANT_COMBINED = "v4-c-snap-plus-opportunity"
-VARIANTS = (VARIANT_SNAP, VARIANT_OPPORTUNITY, VARIANT_COMBINED)
-
 RIDGE_GRID = (0.0, 0.25, 1.0, 4.0, 16.0, 64.0)
 CLIP_GRID: tuple[float | None, ...] = (2.0, 4.0, 6.0, 8.0, None)
 
-FEATURE_SNAP = "SnapTrend"
-FEATURE_OPPORTUNITY = "OpportunityTrend"
 
 
 def _position_group(position: str) -> str:
@@ -335,118 +341,6 @@ def _v3_rows(
             }
         )
     return rows
-
-
-def _features_for_variant(variant: str) -> tuple[str, ...]:
-    if variant == VARIANT_SNAP:
-        return (FEATURE_SNAP,)
-    if variant == VARIANT_OPPORTUNITY:
-        return (FEATURE_OPPORTUNITY,)
-    if variant == VARIANT_COMBINED:
-        return (FEATURE_SNAP, FEATURE_OPPORTUNITY)
-    raise ValueError(f"Unknown V4 variant: {variant}")
-
-
-def _feature_scale(
-    rows: list[dict[str, Any]],
-    feature: str,
-) -> float:
-    values = [
-        float(row[feature])
-        for row in rows
-        if bool(row.get(f"{feature}Available"))
-    ]
-    if not values:
-        return 1.0
-    rms = math.sqrt(sum(value * value for value in values) / len(values))
-    return rms if rms > 1e-12 else 1.0
-
-
-def _solve_ridge(
-    rows: list[dict[str, Any]],
-    features: tuple[str, ...],
-    *,
-    ridge: float,
-) -> dict[str, Any]:
-    scales = {feature: _feature_scale(rows, feature) for feature in features}
-    if len(features) == 1:
-        feature = features[0]
-        xx = 0.0
-        xy = 0.0
-        for row in rows:
-            x = float(row[feature]) / scales[feature]
-            y = float(row["V3Residual"])
-            xx += x * x
-            xy += x * y
-        beta = xy / (xx + ridge) if xx + ridge > 0 else 0.0
-        return {"Scales": scales, "Betas": {feature: beta}}
-
-    if len(features) != 2:
-        raise ValueError("V4 ridge solver supports one or two features")
-
-    f1, f2 = features
-    a11 = ridge
-    a12 = 0.0
-    a22 = ridge
-    b1 = 0.0
-    b2 = 0.0
-    for row in rows:
-        x1 = float(row[f1]) / scales[f1]
-        x2 = float(row[f2]) / scales[f2]
-        y = float(row["V3Residual"])
-        a11 += x1 * x1
-        a12 += x1 * x2
-        a22 += x2 * x2
-        b1 += x1 * y
-        b2 += x2 * y
-
-    determinant = a11 * a22 - a12 * a12
-    if abs(determinant) <= 1e-12:
-        beta1 = 0.0
-        beta2 = 0.0
-    else:
-        beta1 = (b1 * a22 - b2 * a12) / determinant
-        beta2 = (a11 * b2 - a12 * b1) / determinant
-    return {"Scales": scales, "Betas": {f1: beta1, f2: beta2}}
-
-
-def fit_variant(
-    rows: list[dict[str, Any]],
-    *,
-    variant: str,
-    ridge: float,
-) -> dict[str, Any]:
-    features = _features_for_variant(variant)
-    by_position: dict[str, Any] = {}
-    for position in sorted({str(row["PositionGroup"]) for row in rows}):
-        position_rows = [row for row in rows if row["PositionGroup"] == position]
-        by_position[position] = _solve_ridge(
-            position_rows,
-            features,
-            ridge=ridge,
-        )
-    return {
-        "Variant": variant,
-        "Ridge": ridge,
-        "Features": list(features),
-        "ByPosition": by_position,
-    }
-
-
-def _adjustment(
-    row: dict[str, Any],
-    fit: dict[str, Any],
-) -> float:
-    position = str(row["PositionGroup"])
-    position_fit = fit["ByPosition"].get(position)
-    if not isinstance(position_fit, dict):
-        return 0.0
-    total = 0.0
-    for feature in fit["Features"]:
-        scale = float(position_fit["Scales"][feature])
-        beta = float(position_fit["Betas"][feature])
-        total += beta * (float(row[feature]) / scale)
-    return total
 
 
 def evaluate_variant(
