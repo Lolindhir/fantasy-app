@@ -28,6 +28,7 @@ from league_metadata import list_league_ids
 LEGACY_COMMIT = "1716b2f6ae92d8292c3fbc73d2fbb8bc8c4229e8"
 
 WORKER = r"""
+import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -41,16 +42,32 @@ import players_app_publish as players
 from league_metadata import list_league_ids
 from data_roots import DATA_META_ROOT
 from league_standings_sources import manifest, current_season
+from forecast_dependency_trace import ROOTS
 
 for module in (pwf, batch, players):
     assert Path(module.__file__).resolve().is_relative_to(tools.resolve()), module.__file__
 
 with pwf.memoized_model_state():
     result = batch.materialize_historical(root, write=True)
+    # Compare fitted state itself, not just rounded player projections.
+    fit_ledger = []
+    for (_root, season, scoring_json), state in sorted(pwf._MODEL_STATE_MEMO.items()):
+        selected = {name: state[name] for name in (
+            "ProductionFit", "PointFitSeasons", "IntervalFitSeasons",
+            "IntervalCalibrationSeason", "IntervalCalibrationRows",
+            "ProjectionThresholds", "VolatilityThresholds", "ResidualGroups",
+        )}
+        payload = json.dumps(selected, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        fit_ledger.append({
+            "Season": season,
+            "ScoringSettingsSha256": hashlib.sha256(scoring_json.encode()).hexdigest(),
+            "FittedStateSha256": hashlib.sha256(payload.encode()).hexdigest(),
+        })
+    assert fit_ledger, "no fitted state"
 assert result["BlockedCount"] == 0, result
 assert result["ReadyCount"] == result["TargetCount"] > 0, result
 assert result["ChangedCount"] == result["TargetCount"], result
-app = root / "public" / "data"
+app = root / ROOTS["app"]
 receipts = root / "delivery-receipts"
 receipts.mkdir()
 delivery = {}
@@ -69,6 +86,7 @@ for league in list_league_ids(root / DATA_META_ROOT):
     delivery[league] = len(projections)
 print("AC6B_RECEIPT=" + json.dumps({
     "Targets": result["TargetCount"],
+    "FittedStates": fit_ledger,
     "Records": sum(entry["RecordCount"] for entry in result["Weeks"]),
     "PlayersGameHistoryProjections": delivery,
 }, sort_keys=True))
@@ -126,6 +144,7 @@ class PwfRegistryParityTests(unittest.TestCase):
         self.assertTrue(leagues)
         candidate_revision = _git(checkout, "rev-parse", "HEAD").decode().strip()
         tracked_before = _git(checkout, "status", "--porcelain", "--untracked-files=no")
+        self.assertEqual(b"", tracked_before, "same-input parity requires a clean tracked checkout")
 
         with tempfile.TemporaryDirectory(prefix="ac6b-registry-parity-") as tmp:
             scratch = Path(tmp)
@@ -145,6 +164,8 @@ class PwfRegistryParityTests(unittest.TestCase):
             for root in (old, new):
                 _prepare(root, checkout)
             old_report = _run(legacy / "tools", old)
+            self.assertEqual(tracked_before,
+                             _git(checkout, "status", "--porcelain", "--untracked-files=no"))
             new_report = _run(TOOLS, new)
             self.assertEqual(old_report, new_report)
             self.assertEqual(len(expected), new_report["Targets"])
