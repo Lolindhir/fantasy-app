@@ -1138,6 +1138,9 @@ decisions:
       Issue #1618 M2a reserves data-canonical and a dormant Combine partition
       locator in the existing root owners; no production route, data ownership,
       persistence or publisher authorization changes in this checkpoint.
+      Since M2b, the dormant Combine locator lives in tools/canonical_routing.py
+      (family routing and Git-tree preflight); canonical_partition_path was removed
+      from tools/data_roots.py.
       This ADR fixes logical ownership and boundaries, not the final physical
       repository directory names. Existing source-data/**, public/data/**,
       public/requests/**, Metadata.json and fantasy-management/** paths remain valid
