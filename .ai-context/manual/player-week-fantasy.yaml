@@ -346,11 +346,15 @@ productionMaterialization:
     validation; other fantasy-relevant rows require CanonicalPlayerID.
   rollingCalibration:
     featureOwner: tools/derived_data_lib/models/player_point/features_v1.py
+    historicalInputAdapter: tools/derived_data_lib/player_projection_inputs.py
+    trainingComposition: tools/derived_data_lib/player_projection_training.py
     rule: >
       The selected player-point model owns pure history and usage feature
       construction and interval calibration point predictions. The materializer
       supplies explicit observations and usage; legacy research re-exports
-      retain compatibility. No calibration or cutoff changes.
+      retain compatibility. Selected versions own their rolling windows and
+      interval history; the training composition receives explicit histories.
+      No calibration or cutoff changes.
     pointFitSeasons: T-3-through-T-1
     intervalCalibrationSeason: T-1
     intervalCalibrationPointFitSeasons: T-3-through-T-2

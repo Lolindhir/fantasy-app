@@ -59,76 +59,7 @@ CLIP_GRID: tuple[float | None, ...] = (2.0, 4.0, 6.0, 8.0, None)
 
 
 
-def _snap_pct_by_player(
-    repo_root: Path,
-    season: int,
-    week: int,
-) -> dict[str, float]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/snap-counts" / str(season) / f"{week:02d}.json"
-    payload = _require_finalized_partition(path, season, week)
-    records = payload.get("Records")
-    if not isinstance(records, list):
-        raise ValueError(f"Canonical snap-count partition has no Records array: {path}")
-
-    result: dict[str, float] = {}
-    for row in records:
-        if not isinstance(row, dict):
-            raise ValueError(f"Canonical snap-count partition contains a non-object row: {path}")
-        player_id = row.get("CanonicalPlayerID")
-        if not isinstance(player_id, str) or not player_id:
-            continue
-        value = row.get("OffensePct")
-        if value is None or value == "":
-            continue
-        pct = float(value)
-        # A player should only have one NFL game in a week. max() keeps the
-        # feature deterministic if duplicate game-level evidence ever appears.
-        result[player_id] = max(result.get(player_id, 0.0), pct)
-    return result
-
-
-def _usage_by_week(
-    repo_root: Path,
-    *,
-    season: int,
-    first_week: int,
-    last_week: int,
-) -> dict[int, dict[str, dict[str, Any]]]:
-    result: dict[int, dict[str, dict[str, Any]]] = {}
-
-    for week in range(first_week, last_week + 1):
-        stats_path = (
-            repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
-        )
-        payload = _require_finalized_partition(stats_path, season, week)
-        records = payload.get("Records")
-        if not isinstance(records, list):
-            raise ValueError(f"Canonical player-stats partition has no Records array: {stats_path}")
-
-        snap_pct = _snap_pct_by_player(repo_root, season, week)
-        rows: dict[str, dict[str, Any]] = {}
-        for record in records:
-            if not isinstance(record, dict):
-                raise ValueError(f"Canonical player-stats contains a non-object row: {stats_path}")
-            position = str(record.get("Position") or "").upper()
-            if position not in FANTASY_POSITIONS:
-                continue
-            player_id = record.get("CanonicalPlayerID")
-            if not isinstance(player_id, str) or not player_id:
-                continue
-            stats = record.get("Stats")
-            if not isinstance(stats, dict):
-                raise ValueError(
-                    f"Canonical player stat record has no Stats object: {season}/W{week}/{player_id}"
-                )
-            rows[player_id] = {
-                "Position": position,
-                "SnapShare": None if position == "K" else snap_pct.get(player_id),
-                "Opportunity": _opportunity_value(position, stats),
-            }
-        result[week] = rows
-
-    return result
+from derived_data_lib.player_projection_inputs import _snap_pct_by_player, _usage_by_week
 
 
 def evaluate_variant(

@@ -8,7 +8,7 @@ import json
 import math
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from derived_data_lib.week_finality import stats_complete_weeks
 from historical_fantasy_scoring import (
@@ -17,8 +17,8 @@ from historical_fantasy_scoring import (
     number,
     read_json,
 )
-from historical_projection_backtest import FANTASY_POSITIONS, build_scored_played_games
-from historical_projection_v4_calibration import _usage_by_week
+from derived_data_lib.player_projection_inputs import FANTASY_POSITIONS, build_scored_played_games, _usage_by_week
+from derived_data_lib.player_projection_training import fit_model_state, training_seasons
 from derived_data_lib.models.player_point.features_v1 import (
     FEATURE_OPPORTUNITY, FEATURE_SNAP, HISTORY_DECAY, HISTORY_TWO_SEASON, RECENT_WINDOW,
     _current_player_scores, _current_usage_history, _fallback_older_current_mean,
@@ -51,6 +51,7 @@ INTERVAL_MODEL = player_interval_v1.LEGACY_ID
 V4_C_RIDGE = player_point_v1.RIDGE
 V4_C_CLIP = player_point_v1.CLIP
 INTERVAL_LEVEL = PRIMARY_INTERVAL_LEVEL
+_history_values_for_interval = player_interval_v1.history_values  # compatibility alias
 EXCLUDED_WEEKLY_ROSTER_STATUSES = {"RET"}
 
 
@@ -318,6 +319,7 @@ def _current_scored_played_games(
     season: int,
     week: int,
     scoring: dict[str, Any],
+    opportunity_value: Callable[[str, dict[str, Any]], float] = _opportunity_value,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
     week_final, final_game_ids = _week_finality(
         repo_root,
@@ -424,7 +426,7 @@ def _current_scored_played_games(
                 if position == "K"
                 else (max(snap_values) if snap_values else None)
             ),
-            "Opportunity": _opportunity_value(position, stats),
+            "Opportunity": opportunity_value(position, stats),
         }
 
     return observations, usage
@@ -437,6 +439,7 @@ def _completed_observations(
     scoring: dict[str, Any],
     last_week: int,
     current_season: bool = False,
+    opportunity_value: Callable[[str, dict[str, Any]], float] = _opportunity_value,
 ) -> dict[int, list[dict[str, Any]]]:
     if last_week <= 0:
         return {}
@@ -457,6 +460,7 @@ def _completed_observations(
             season=season,
             week=week,
             scoring=scoring,
+            opportunity_value=opportunity_value,
         )
         result[week] = observations
     return result
@@ -541,10 +545,7 @@ def _compute_model_state(
     point_model,
     interval_model,
 ) -> dict[str, Any]:
-    point_fit_seasons = [target_season - 3, target_season - 2, target_season - 1]
-    interval_fit_seasons = [target_season - 3, target_season - 2]
-    interval_calibration_season = target_season - 1
-    required_seasons = list(range(target_season - 5, target_season))
+    required_seasons = training_seasons(target_season, point_model, interval_model)
 
     observations: dict[int, dict[int, list[dict[str, Any]]]] = {}
     usage: dict[int, dict[int, dict[str, dict[str, Any]]]] = {}
@@ -560,50 +561,13 @@ def _compute_model_state(
             season=season,
             first_week=1,
             last_week=18,
+            opportunity_value=point_model.features._opportunity_value,
         )
 
-    examples = point_model.features.build_v4_examples(
-        observations,
-        usage,
-        target_seasons=point_fit_seasons,
+    return fit_model_state(
+        observations, usage, target_season=target_season,
+        point_model=point_model, interval_model=interval_model,
     )
-
-    production_fit_rows = point_model.features._v3_rows(examples, seasons=set(point_fit_seasons))
-    if not production_fit_rows:
-        raise ValueError("V4-C production fit has no calibration rows")
-    production_fit = point_model.fit(production_fit_rows)
-
-    interval_fit_rows = point_model.features._v3_rows(examples, seasons=set(interval_fit_seasons))
-    interval_calibration_v3 = point_model.features._v3_rows(
-        examples,
-        seasons={interval_calibration_season},
-    )
-    if not interval_fit_rows or not interval_calibration_v3:
-        raise ValueError("V4-C-PI1 rolling interval calibration has no rows")
-
-    interval_base_fit = point_model.fit(interval_fit_rows)
-    interval_rows = point_model.calibration_rows(
-        interval_calibration_v3,
-        fitted=interval_base_fit,
-    )
-
-    volatility = interval_model.build_prior_score_volatility(
-        observations,
-        target_seasons=[interval_calibration_season],
-    )
-    interval_rows = interval_model._enrich_volatility(interval_rows, volatility)
-    interval_state = interval_model.fit(interval_rows)
-
-    return {
-        "Observations": observations,
-        "Usage": usage,
-        "ProductionFit": production_fit,
-        "PointFitSeasons": point_fit_seasons,
-        "IntervalFitSeasons": interval_fit_seasons,
-        "IntervalCalibrationSeason": interval_calibration_season,
-        "IntervalCalibrationRows": len(interval_rows),
-        **interval_state,
-    }
 
 
 def _target_projection_context(
@@ -624,6 +588,7 @@ def _target_projection_context(
         scoring=scoring,
         last_week=target_week - 1,
         current_season=True,
+        opportunity_value=point_model.features._opportunity_value,
     )
     current_usage: dict[int, dict[str, dict[str, Any]]] = {}
     for prior_week in range(1, target_week):
@@ -632,6 +597,7 @@ def _target_projection_context(
             season=target_season,
             week=prior_week,
             scoring=scoring,
+            opportunity_value=point_model.features._opportunity_value,
         )
         current_usage[prior_week] = week_usage
     observations[target_season] = current_observations
@@ -640,23 +606,6 @@ def _target_projection_context(
     return point_model.features.build_target_context(
         observations, usage, target_season=target_season,
     )
-
-
-def _history_values_for_interval(
-    *,
-    player_id: str,
-    target_season: int,
-    context: dict[str, Any],
-) -> list[float]:
-    values: list[float] = []
-    for season in (target_season - 2, target_season - 1):
-        summary_rows = context["Observations"].get(season, {})
-        for rows in summary_rows.values():
-            for row in rows:
-                if row.get("CanonicalPlayerID") == player_id:
-                    values.append(float(row["FantasyPoints"]))
-    values.extend(context["CurrentScores"].get(player_id, []))
-    return values
 
 
 def _projection_for_player(
@@ -671,7 +620,7 @@ def _projection_for_player(
 ) -> dict[str, Any]:
     player_id = str(player["CanonicalPlayerID"])
 
-    history_values = _history_values_for_interval(
+    history_values = interval_model.history_values(
         player_id=player_id,
         target_season=target_season,
         context=context,

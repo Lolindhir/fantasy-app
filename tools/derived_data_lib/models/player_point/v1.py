@@ -197,3 +197,14 @@ def calibration_rows(
 ) -> list[dict[str, Any]]:
     """Predict point-model calibration rows for the selected interval model."""
     return predict_variant_rows(rows, fit=fitted, clip=CLIP)[0]
+
+
+
+def fit_seasons(target_season: int) -> list[int]:
+    """Legacy production point fit: three completed seasons before T."""
+    return [target_season - 3, target_season - 2, target_season - 1]
+
+
+def required_input_seasons(target_seasons: list[int]) -> list[int]:
+    """Two preceding seasons of features are needed for every training season."""
+    return sorted({year for season in target_seasons for year in (season - 2, season - 1, season)})

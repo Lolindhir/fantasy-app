@@ -350,3 +350,31 @@ def predict(row: dict[str, Any], *, level: float, fitted: dict[str, Any]) -> dic
         projection_thresholds=fitted["ProjectionThresholds"],
         volatility_thresholds=fitted["VolatilityThresholds"],
     )
+
+
+
+def calibration_seasons(target_season: int) -> tuple[list[int], int]:
+    """Fit the point predictor before the independent calibration season T-1."""
+    return [target_season - 3, target_season - 2], target_season - 1
+
+
+def required_input_seasons(calibration_season: int) -> list[int]:
+    """Volatility needs the calibration season and its two predecessors."""
+    return [calibration_season - 2, calibration_season - 1, calibration_season]
+
+
+def history_values(
+    *,
+    player_id: str,
+    target_season: int,
+    context: dict[str, Any],
+) -> list[float]:
+    values: list[float] = []
+    for season in (target_season - 2, target_season - 1):
+        summary_rows = context["Observations"].get(season, {})
+        for rows in summary_rows.values():
+            for row in rows:
+                if row.get("CanonicalPlayerID") == player_id:
+                    values.append(float(row["FantasyPoints"]))
+    values.extend(context["CurrentScores"].get(player_id, []))
+    return values

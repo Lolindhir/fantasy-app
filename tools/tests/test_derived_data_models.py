@@ -235,6 +235,54 @@ class PlayerProjectionRegistryTests(unittest.TestCase):
         self.assertEqual(legacy_v4.evaluate_variant(rows, fit=fit, clip=point.CLIP)["Rows"],
                          point.calibration_rows(rows, fitted=fit))
 
+    def test_projection_inputs_and_training_are_shared_without_research_imports(self) -> None:
+        import ast
+        import historical_projection_backtest as research
+        import historical_projection_v4_calibration as research_v4
+        import player_week_fantasy_materialize as materializer
+        from derived_data_lib import player_projection_inputs as inputs
+        from derived_data_lib import player_projection_training as training
+
+        point = registry.get_model("player-point-v1", "player-point")
+        interval = registry.get_model("player-interval-v1", "player-interval")
+        self.assertIs(inputs.build_scored_played_games, research.build_scored_played_games)
+        self.assertIs(inputs._require_finalized_partition, research._require_finalized_partition)
+        self.assertIs(inputs._usage_by_week, research_v4._usage_by_week)
+        self.assertIs(inputs._usage_by_week, materializer._usage_by_week)
+        for module in (inputs, training, materializer, point, interval, point.features):
+            tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                names = ([node.module or ""] if isinstance(node, ast.ImportFrom)
+                         else [alias.name for alias in node.names] if isinstance(node, ast.Import)
+                         else [])
+                self.assertFalse(any(name.startswith("historical_projection_") for name in names),
+                                 (module.__name__, names))
+        for year in (2024, 2025, 2026, 2035):
+            self.assertEqual(list(range(year - 5, year)),
+                             training.training_seasons(year, point, interval))
+            self.assertEqual([year - 3, year - 2, year - 1], point.fit_seasons(year))
+            self.assertEqual(([year - 3, year - 2], year - 1), interval.calibration_seasons(year))
+        def row(player, points):
+            return {"CanonicalPlayerID": player, "Position": "QB", "FantasyPoints": points}
+        observations = {
+            year: {1: [row("p", 8), row("q", 12)], 2: [row("p", 10), row("q", 14)]}
+            for year in range(2021, 2026)
+        }
+        usage = {year: {1: {}, 2: {}} for year in observations}
+        state = training.fit_model_state(observations, usage, target_season=2026,
+                                         point_model=point, interval_model=interval)
+        self.assertEqual([2023, 2024, 2025], state["PointFitSeasons"])
+        self.assertEqual([2023, 2024], state["IntervalFitSeasons"])
+        self.assertEqual(2025, state["IntervalCalibrationSeason"])
+        self.assertEqual(2, state["IntervalCalibrationRows"])
+        self.assertIs(observations, state["Observations"])
+        self.assertIs(usage, state["Usage"])
+        self.assertIn("ProductionFit", state)
+        self.assertIn("ResidualGroups", state)
+        self.assertEqual([8., 10., 8., 10., 11.], interval.history_values(
+            player_id="p", target_season=2026,
+            context={"Observations": observations, "CurrentScores": {"p": [11.]}}))
+
     def test_point_hand_computed_fit_and_clipping(self) -> None:
         point = registry.get_model("player-point-v1", "player-point")
         row = {"PositionGroup": "QB", "SnapTrend": 1.0, "OpportunityTrend": 1.0,

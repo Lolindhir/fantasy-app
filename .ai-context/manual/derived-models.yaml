@@ -178,7 +178,11 @@ registry:
       training-row construction live in models/player_point/features_v1.py;
       the selected point model supplies these functions and calibration rows.
       Legacy research modules re-export the same functions. Historical source
-      input adapter ownership and full historical parity remain release gates.
+      reads belong to derived_data_lib/player_projection_inputs.py. The
+      selected versions supply rolling fit/calibration windows, history and
+      opportunities; pure player_projection_training.py composes the fits from
+      explicit input histories. The materializer owns I/O and process-local
+      memoization. Full historical parity remains a release gate.
     owner: data-meta/<CanonicalLeagueID>/metadata.json (#986)
     shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, PlayerPoint, PlayerInterval } -> model IDs
     rule: >
