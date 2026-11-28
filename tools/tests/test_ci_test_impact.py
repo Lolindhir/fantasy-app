@@ -606,6 +606,17 @@ jobs:
                                      if row["tier"] == "deep" and group in row["deepGroups"]]
                 self.assertTrue(deep_only_modules)
 
+    def test_canonical_migration_replay_never_runs_in_pr_lanes(self):
+        from tools import ci_suite_runner as runner
+        inventory = ci.read_inventory()
+        path = "tools/tests/test_nfl_source_canonical_migration_replay.py"
+        self.assertNotIn(path, runner.modules_for_lane(inventory, "core"))
+        for group in ci.GROUPS:
+            with self.subTest(group=group):
+                self.assertNotIn(path, runner.modules_for_lane(inventory, "fast", group))
+                self.assertEqual(group == "nfl-identity-replay",
+                                 path in runner.modules_for_lane(inventory, "deep", group))
+
     def test_deep_only_marker_skips_only_in_the_fast_tier(self):
         import os
         from tools import ci_tier
