@@ -4,7 +4,7 @@
     <span class="pick-overall-label">Overall #{{ overallPick }}</span>
   }
   @if (selectedPlayer; as player) {
-    <button class="picked-player-card" type="button" (click)="openPlayerDetail(player, $event)">
+    <button class="picked-player-card" type="button" [disabled]="loadingPlayer" [attr.aria-busy]="loadingPlayer" (click)="openPlayerDetail(player, $event)">
       <img loading="lazy" decoding="async" class="picked-player-picture" [src]="player.Picture" alt="" />
       <span class="picked-player-main">
         <strong>{{ player.NameShort || player.Name }}</strong>
@@ -19,6 +19,9 @@
         </span>
       </span>
     </button>
+    @if (playerError) {
+      <span role="alert">Player detail unavailable. Select the player to retry.</span>
+    }
   } @else if (selectedPlayerName; as playerName) {
     <span class="picked-player-fallback">
       @if (selectedPlayerRef?.Picture; as picture) {
