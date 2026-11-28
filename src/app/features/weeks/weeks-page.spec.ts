@@ -540,9 +540,9 @@ describe('WeeksPageComponent', () => {
 
   it('enables the matchup detail for a finished week of the running season from the history file', async () => {
     const context = (week: number) => ({
-      Season: '2026',
+      Season: '2026', LeagueID: 'league-current',
       Week: week,
-      FantasyMatchups: [{ FantasyMatchupID: `2026-${week}` }]
+      FantasyMatchups: [{ FantasyMatchupID: `2026-${week}`, TeamIDs: [1, 2] }]
     }) as unknown as FantasyGameContextReadModel;
     dataService.getFantasyGameContextBase.and.returnValue(of(context(3)));
     dataService.getFantasyGameContextHistory.and.returnValue(of({ Season: '2026', LeagueID: 'league-current', Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
