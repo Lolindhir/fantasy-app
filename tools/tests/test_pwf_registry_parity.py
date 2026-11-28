@@ -51,7 +51,10 @@ with pwf.memoized_model_state():
     result = batch.materialize_historical(root, write=True)
     # Compare fitted state itself, not just rounded player projections.
     fit_ledger = []
-    for (_root, season, scoring_json), state in sorted(pwf._MODEL_STATE_MEMO.items()):
+    for key, state in sorted(pwf._MODEL_STATE_MEMO.items()):
+        _root, season, scoring_json, *model_ids = key
+        if model_ids:
+            assert model_ids == ["player-point-v1", "player-interval-v1"], model_ids
         selected = {name: state[name] for name in (
             "ProductionFit", "PointFitSeasons", "IntervalFitSeasons",
             "IntervalCalibrationSeason", "IntervalCalibrationRows",
@@ -101,14 +104,35 @@ def _git(checkout: Path, *args: str) -> bytes:
     return subprocess.check_output(["git", *args], cwd=checkout, stderr=subprocess.PIPE)
 
 
-def _prepare(root: Path, checkout: Path) -> None:
+def _prepare(root: Path, checkout: Path, *, legacy: bool) -> None:
     root.mkdir()
-    for name in (DATA_SOURCE_ROOT, DATA_META_ROOT, DATA_CANONICAL_ROOT):
+    for name in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
         upstream = checkout / name
         if upstream.is_dir():
             (root / name).symlink_to(upstream, target_is_directory=True)
         elif name != DATA_CANONICAL_ROOT:
             raise FileNotFoundError(upstream)
+    meta = root / DATA_META_ROOT
+    if legacy:
+        # The old validator requires exactly the pre-migration keys. Remove only
+        # the two explicitly approved additive selections from a scratch copy.
+        meta.mkdir()
+        for league in list_league_ids(checkout / DATA_META_ROOT):
+            source = checkout / DATA_META_ROOT / league / "metadata.json"
+            original = json.loads(source.read_text(encoding="utf-8"))
+            before = json.loads(json.dumps(original))
+            for entry in before["Seasons"].values():
+                assert entry["Models"].pop("PlayerPoint") == "player-point-v1"
+                assert entry["Models"].pop("PlayerInterval") == "player-interval-v1"
+            target = meta / league / "metadata.json"
+            target.parent.mkdir()
+            target.write_text(json.dumps(before), encoding="utf-8")
+            roundtrip = json.loads(target.read_text(encoding="utf-8"))
+            for entry in roundtrip["Seasons"].values():
+                entry["Models"].update(PlayerPoint="player-point-v1", PlayerInterval="player-interval-v1")
+            assert roundtrip == original
+    else:
+        meta.symlink_to(checkout / DATA_META_ROOT, target_is_directory=True)
     derived = root / DATA_DERIVED_ROOT
     derived.mkdir()
     valuation = checkout / DATA_DERIVED_ROOT / "player-valuation"
@@ -161,8 +185,8 @@ class PwfRegistryParityTests(unittest.TestCase):
             with tarfile.open(archive, "r") as contents:
                 contents.extractall(legacy, filter="data")
             old, new = scratch / "old", scratch / "new"
-            for root in (old, new):
-                _prepare(root, checkout)
+            _prepare(old, checkout, legacy=True)
+            _prepare(new, checkout, legacy=False)
             old_report = _run(legacy / "tools", old)
             self.assertEqual(tracked_before,
                              _git(checkout, "status", "--porcelain", "--untracked-files=no"))
@@ -194,7 +218,7 @@ class PwfRegistryParityTests(unittest.TestCase):
                              _git(checkout, "status", "--porcelain", "--untracked-files=no"))
             print("AC6B K2 " + json.dumps({
                 "LegacyCode": LEGACY_COMMIT, "CandidateCode": candidate_revision,
-                "SameInputCheckout": candidate_revision, "PwfByteDifferences": 0,
+                "SameInputCheckout": candidate_revision, "LegacyMetadata": "only two approved selection keys removed", "PwfByteDifferences": 0,
                 "PlayersByteDifferences": 0, "PartitionLedger": ledger, **new_report,
             }, sort_keys=True), flush=True)
 

@@ -939,6 +939,15 @@
       "note": "Reviewed existing historical PWF/TWP read boundary; runtime coverage pending."
     },
     {
+      "id": "pwf-selected-model-metadata",
+      "root": "meta",
+      "pattern": "*/metadata.json",
+      "reader": "tools/league_metadata.py:load_league_metadata",
+      "caller": "tools/player_week_fantasy_materialize.py:_selected_projection_models",
+      "role": "input",
+      "note": "AC6B target-season explicit point/interval selection; not scoring override."
+    },
+    {
       "id": "pwf-batch-metadata",
       "root": "meta",
       "pattern": "*/metadata.json",
