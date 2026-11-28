@@ -64,7 +64,8 @@ describe('DataService', () => {
     };
     dataApiService.getMovesData.and.returnValue(of(movesData));
 
-    const transactions = await firstValueFrom(service.getTransactions());
+    const { transactions, nflTeams } = await firstValueFrom(service.getLeagueWithPlayersAndTransactions());
+    expect(nflTeams).toBe(movesData.nflTeamsRaw);
 
     expect(dataApiService.getMovesData).toHaveBeenCalledTimes(1);
     expect(freeAgentMarketService.enrich).toHaveBeenCalled();
@@ -107,7 +108,7 @@ describe('DataService', () => {
 
   it('loads only requested player identity summaries from Players and NFL Teams', async () => {
     dataApiService.getPlayersRaw.and.returnValue(of([
-      { ID: 'a', Picture: 'a.png', TeamID: '7', IsFreeAgent: false },
+      { ID: 'a', Name: 'Example A', Position: 'QB', Picture: 'a.png', TeamID: '7', IsFreeAgent: false },
       { ID: 'b', Picture: 'b.png', TeamID: 'AAA', IsFreeAgent: true },
       { ID: 'c', Picture: 'c.png', TeamID: 'missing', IsFreeAgent: false },
       { ID: 'other', Picture: 'other.png', TeamID: 'AAA', IsFreeAgent: false }
@@ -117,7 +118,7 @@ describe('DataService', () => {
 
     const identities = await firstValueFrom(service.getPlayerIdentitySummaries(['a', 'b', 'c', 'a', 'absent']));
     expect(identities.map(player => player.ID)).toEqual(['a', 'b', 'c']);
-    expect(identities[0]).toEqual({ ID: 'a', Picture: 'a.png', TeamNFL: nfl });
+    expect(identities[0]).toEqual({ ID: 'a', Name: 'Example A', Position: 'QB', Picture: 'a.png', TeamNFL: nfl });
     expect(identities[1].TeamNFL.ID).toBe('FA');
     expect(identities[2].TeamNFL.Name).toBe('Unknown team');
     expect(dataApiService.getPlayersRaw).toHaveBeenCalledTimes(1);
@@ -216,6 +217,22 @@ describe('DataService', () => {
       expect(bundleSubscriptions).toBe(1);
     });
 
+    it('reuses the same mapped context across transaction source selections', async () => {
+      const context = await firstValueFrom(service.getLeagueWithPlayers());
+      const current = await firstValueFrom(service.getTransactionsForContext(context, true, []));
+      const past = await firstValueFrom(service.getTransactionsForContext(context, false, [transactionPath, transactionPath]));
+      const all = await firstValueFrom(service.getTransactionsForContext(context, true, [transactionPath]));
+
+      expect(bundleSubscriptions).toBe(1);
+      expect(freeAgentMarketService.enrich).toHaveBeenCalledTimes(1);
+      expect(dataApiService.getTransactionsRaw).toHaveBeenCalledTimes(2);
+      expect(dataApiService.getPastTransactionsRaw).toHaveBeenCalledTimes(2);
+      expect(current.map(tx => tx.Season)).toEqual(['2026']);
+      expect(past.map(tx => tx.Season)).toEqual(['2025']);
+      expect(all.map(tx => tx.Season)).toEqual(['2026', '2025']);
+      expect(all.every(tx => tx.Participants[0].Team === context.teams[0])).toBeTrue();
+    });
+
     it('preserves the independent transaction selector and archive-only semantics', async () => {
       const transactions = await firstValueFrom(service.getTransactionsForSources(false, [transactionPath, '', transactionPath]));
       expect(bundleSubscriptions).toBe(1);
@@ -256,6 +273,22 @@ describe('DataService', () => {
         matchupProjections ? of(matchupProjections) : throwError(() => new Error('unavailable'))
       );
     }
+
+    it('loads raw membership without projections and enriches the same context only on demand', async () => {
+      const context = createFantasyGameContext();
+      stub(context, createPlayerWeekFantasy(), createMatchupProjections());
+      const base = await firstValueFrom(service.getFantasyGameContextBase());
+      expect(base).toBe(context);
+      expect(dataApiService.getPlayerWeekFantasyRaw).not.toHaveBeenCalled();
+      expect(dataApiService.getMatchupProjectionsRaw).not.toHaveBeenCalled();
+
+      const enriched = await firstValueFrom(service.getFantasyGameContextWithProjections(base));
+      expect(dataApiService.getFantasyGameContextRaw).toHaveBeenCalledTimes(1);
+      expect(dataApiService.getPlayerWeekFantasyRaw).toHaveBeenCalledTimes(1);
+      expect(dataApiService.getMatchupProjectionsRaw).toHaveBeenCalledTimes(1);
+      expect(enriched.FantasyMatchups[0].Projection?.Teams.length).toBe(2);
+      expect(base.FantasyMatchups[0].Projection).toBeUndefined();
+    });
 
     it('joins player projections, display settings and matchup projections by id', async () => {
       stub(createFantasyGameContext(), createPlayerWeekFantasy(), createMatchupProjections());

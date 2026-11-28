@@ -16,12 +16,12 @@ export class TeamDetailDialogService {
   ) {}
 
   open(teamId: number, options: TeamDetailDialogOpenOptions = {}): void {
-    this.dataService.getLeagueWithPlayers(['Salary']).subscribe(({ league, players, teams, drafts }) => {
+    this.dataService.getLeagueWithPlayers(['Salary']).subscribe(({ league, players, teams, drafts, nflTeams }) => {
       const team = teams.find(candidate => candidate.TeamID === teamId);
       if (!team) return;
 
       this.dialog.open(TeamDetailDialogComponent, {
-        data: { team, league, players, drafts, initialTab: options.initialTab },
+        data: { team, league, players, drafts, nflTeams, initialTab: options.initialTab },
         width: '95vw',
         maxWidth: '1000px',
         maxHeight: '90vh',

@@ -56,6 +56,7 @@ export interface LeagueWithPlayers {
   players: Player[];
   teams: FantasyTeam[];
   drafts: RawDraft[];
+  nflTeams: NFLTeam[];
 }
 
 export interface PlayerJourneySources {
@@ -298,9 +299,7 @@ export class DataService {
               ? forkJoin(draftPaths.map(path => this.getPastDraftsRaw(path)))
               : of([] as RawDraft[][]);
             return forkJoin({
-              transactions: this.loadCompletedRawTransactions(true, transactionPaths).pipe(
-                map(raw => mapRawTransactions(raw, teams, players))
-              ),
+              transactions: this.getTransactionsForContext({ teams, players }, true, transactionPaths),
               pastDrafts: pastDrafts$
             }).pipe(
               map(({ transactions, pastDrafts }) => ({
@@ -321,14 +320,33 @@ export class DataService {
     return this.dataApiService.getMatchupProjectionsRaw();
   }
 
-  getFantasyGameContext(): Observable<FantasyGameContextReadModel> {
+  /** Published context and membership without optional projection enrichment. */
+  getFantasyGameContextBase(): Observable<FantasyGameContextReadModel> {
+    return this.dataApiService.getFantasyGameContextRaw();
+  }
+
+  private getFantasyContextProjectionSources() {
     return forkJoin({
-      context: this.dataApiService.getFantasyGameContextRaw(),
       playerWeekFantasy: this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
       matchupProjections: this.getMatchupProjections().pipe(catchError(() => of(null)))
-    }).pipe(
-      map(({ context, playerWeekFantasy, matchupProjections }) =>
+    });
+  }
+
+  /** Enrich an already loaded active context using the same published projection join. */
+  getFantasyGameContextWithProjections(context: FantasyGameContextReadModel): Observable<FantasyGameContextReadModel> {
+    return this.getFantasyContextProjectionSources().pipe(
+      map(({ playerWeekFantasy, matchupProjections }) =>
         enrichFantasyGameContextWithProjections(context, playerWeekFantasy, matchupProjections))
+    );
+  }
+
+  getFantasyGameContext(): Observable<FantasyGameContextReadModel> {
+    return forkJoin({
+      context: this.getFantasyGameContextBase(),
+      projections: this.getFantasyContextProjectionSources()
+    }).pipe(
+      map(({ context, projections }) =>
+        enrichFantasyGameContextWithProjections(context, projections.playerWeekFantasy, projections.matchupProjections))
     );
   }
 
@@ -354,6 +372,17 @@ export class DataService {
       raw: this.loadCompletedRawTransactions(includeCurrent, historicalPaths)
     }).pipe(map(({ context, raw }) =>
       mapRawTransactions(raw, context.teams, context.players)));
+  }
+
+  /** Resolve selected transaction sources against an already loaded, mapped league context. */
+  getTransactionsForContext(
+    context: Pick<LeagueWithPlayers, 'teams' | 'players'>,
+    includeCurrent: boolean,
+    historicalPaths: string[]
+  ): Observable<Transaction[]> {
+    return this.loadCompletedRawTransactions(includeCurrent, historicalPaths).pipe(
+      map(raw => mapRawTransactions(raw, context.teams, context.players))
+    );
   }
 
   /** Source selection and completed-transaction merge are shared by Moves and Player Journey. */
@@ -527,7 +556,8 @@ export class DataService {
       league,
       players: sortPlayers(players, sortFields),
       teams,
-      drafts
+      drafts,
+      nflTeams: data.nflTeamsRaw
     };
   }
 }
