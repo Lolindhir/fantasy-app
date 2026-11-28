@@ -4,10 +4,18 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
-HELPER = Path(__file__).resolve().parents[1] / "nfl_source_data_lib/publication_legacy.sh"
+TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
+from nfl_source_data_lib.publication_shadow import (
+    assert_shadow_noop, proposed_pathspecs, shadow_input_pathspecs,
+    shadow_inputs_changed, shadow_snapshot, validate_shadow_write_set,
+)
+
+HELPER = TOOLS / "nfl_source_data_lib/publication_legacy.sh"
 
 
 class LegacyPublicationTests(unittest.TestCase):
@@ -134,6 +142,160 @@ class LegacyPublicationTests(unittest.TestCase):
         # H3 counter expansion is deliberately NOT active in M2b.
         log.write_text(json.dumps(dict(expected["full"], combineFilesChanged=1, phase1FilesChanged=1)))
         self.assert_status(0, self.run_helper('assert_semantic_noop "$1" "$materialization_scope"', "full", str(log)))
+
+
+class ShadowPublicationTests(unittest.TestCase):
+    """Proposed H3 only: all mutations happen in disposable fixture Git repos."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.git("init", "-q")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
+        self.pilot = self.put("data-canonical/nfl/combine/2024.json", "accepted")
+        self.source = self.put("data-source/nfl/combine/2025.json", "legacy")
+        self.manual = self.put("data-meta/league/metadata.json", "manual")
+        self.adjudication = self.put("data-source/nfl/identities/current-identity-adjudications.json", "protected")
+        self.players = self.put("public/data/Players.json", "audit")
+        self.other = self.put("unrelated.txt", "original")
+        self.base = self.commit()
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.root), *args], text=True).strip()
+
+    def put(self, path, text):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        return target
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def relative(self, path):
+        return path.relative_to(self.root).as_posix()
+
+    def test_exact_pilot_scope_before_and_after_staging(self):
+        self.pilot.write_text("updated")
+        self.source.write_text("updated")
+        self.assertEqual({self.pilot.relative_to(self.root), self.source.relative_to(self.root)},
+                         set(validate_shadow_write_set(self.root)))
+        self.git("add", "--", *proposed_pathspecs())
+        self.assertEqual(2, len(validate_shadow_write_set(self.root, staged_only=True)))
+        self.other.write_text("unrelated mutation")
+        with self.assertRaises(ValueError):
+            validate_shadow_write_set(self.root, staged_only=True)
+        self.git("add", "--", self.relative(self.other))
+        with self.assertRaisesRegex(ValueError, "Outside proposed shadow scope"):
+            validate_shadow_write_set(self.root, staged_only=True)
+
+    def test_old_route_and_unapproved_new_root_rejected(self):
+        old = self.put("data-source/nfl/combine/2024.json", "duplicate")
+        with self.assertRaisesRegex(ValueError, "recreated legacy route"):
+            validate_shadow_write_set(self.root)
+        old.unlink()
+        extra = self.put("data-canonical/nfl/combine/2025.json", "not approved")
+        with self.assertRaisesRegex(ValueError, "Outside proposed shadow scope"):
+            validate_shadow_write_set(self.root)
+        extra.unlink()
+        unexpected = self.put("data-canonical/nfl/combine/2025\nother.json", "not approved")
+        with self.assertRaises(ValueError):
+            validate_shadow_write_set(self.root)
+        unexpected.unlink()
+        self.assertEqual((), validate_shadow_write_set(self.root))
+
+    def test_routine_pilot_deletion_even_index_only_rejected(self):
+        self.pilot.unlink()
+        with self.assertRaises(ValueError):
+            validate_shadow_write_set(self.root)
+        self.git("restore", "--", self.relative(self.pilot))
+        self.git("rm", "--cached", "--", self.relative(self.pilot))
+        self.assertTrue(self.pilot.exists())
+        with self.assertRaisesRegex(ValueError, "cannot add or delete"):
+            validate_shadow_write_set(self.root)
+
+    def test_rename_checks_both_endpoints_and_manual_inputs(self):
+        dest = self.root / "data-source/nfl/renamed.json"
+        self.git("mv", self.relative(self.manual), self.relative(dest))
+        with self.assertRaisesRegex(ValueError, "Outside proposed shadow scope"):
+            validate_shadow_write_set(self.root)
+        self.git("reset", "--hard", self.base)
+        self.adjudication.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "Protected shadow path"):
+            validate_shadow_write_set(self.root)
+
+    def test_symlink_and_staged_symlink_rejected(self):
+        self.pilot.unlink()
+        self.pilot.symlink_to(self.source)
+        with self.assertRaises(ValueError):
+            validate_shadow_write_set(self.root)
+        self.git("add", "--", self.relative(self.pilot))
+        self.pilot.unlink()
+        self.pilot.write_text("accepted")
+        with self.assertRaises(ValueError):
+            validate_shadow_write_set(self.root)
+
+    def test_retry_cleanup_exact_path_keeps_unrelated_files(self):
+        # An interrupted pre-admission fixture has an untracked pilot candidate.
+        self.git("rm", "--", self.relative(self.pilot))
+        self.commit()
+        self.put(self.relative(self.pilot), "partial")
+        untracked = self.put("data-source/temp/partial.json", "partial")
+        unrelated = self.put("data-canonical/nfl/combine/2025.json", "keep")
+        self.git("clean", "-fd", "--", *proposed_pathspecs())
+        self.assertFalse(self.pilot.exists())
+        self.assertFalse(untracked.exists())
+        self.assertTrue(unrelated.is_file())
+        self.assertEqual("manual", self.manual.read_text())
+
+    def test_strict_noop_checks_every_counter_and_actual_bytes(self):
+        result = {"identityChanged": False, "providerMappingsChanged": False,
+                  "draftFilesChanged": 0, "combineFilesChanged": 0,
+                  "phase1FilesChanged": 0, "auditChanged": False}
+        before = shadow_snapshot(self.root)
+        assert_shadow_noop(result, before, shadow_snapshot(self.root))
+        for key in result:
+            for invalid in ({**result, key: 1}, {k: v for k, v in result.items() if k != key}):
+                with self.subTest(key=key):
+                    with self.assertRaisesRegex(ValueError, key):
+                        assert_shadow_noop(invalid, before, before)
+        wrong_type = dict(result, combineFilesChanged=False)
+        with self.assertRaisesRegex(ValueError, "combineFilesChanged"):
+            assert_shadow_noop(wrong_type, before, before)
+        self.pilot.write_text("first update")
+        before = shadow_snapshot(self.root)
+        self.pilot.write_text("second update")  # same Git status, different bytes
+        with self.assertRaisesRegex(ValueError, "changed files"):
+            assert_shadow_noop(result, before, shadow_snapshot(self.root))
+
+    def test_rebuild_on_pilot_audit_or_existing_input_race(self):
+        legacy = ("data-source/nfl", "tools", ".github/workflows/sync-nfl-source-data.yml")
+        self.assertEqual(legacy + ("data-canonical/nfl/combine/2024.json", "public/data/Players.json"),
+                         shadow_input_pathspecs(legacy))
+        self.other.write_text("unrelated change")
+        later = self.commit()
+        self.assertFalse(shadow_inputs_changed(self.root, self.base, later, legacy))
+        for path in (self.pilot, self.players, self.source):
+            path.write_text("revised")
+            updated = self.commit()
+            self.assertTrue(shadow_inputs_changed(self.root, later, updated, legacy))
+            later = updated
+
+    def test_old_legacy_guard_still_rejects_new_pilot_write(self):
+        self.pilot.write_text("new canonical bytes")
+        result = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", 'source "$1"; assert_source_data_only',
+             "fixture", str(HELPER)], cwd=self.root, text=True, capture_output=True,
+        )
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Unexpected changes outside data-source/", result.stderr)
+        self.assertEqual((self.pilot.relative_to(self.root),),
+                         validate_shadow_write_set(self.root))
 
 
 if __name__ == "__main__":

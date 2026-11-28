@@ -1299,6 +1299,10 @@ consumerReadClassification:
       reads:
         legacy:Players: validation-shadow
       note: 'Issue #1618 M2b H6: isolated full-materializer shadow verifies Players.json against the pinned Git blob solely to fix existing population-audit evidence. No identity, Combine or Draft business input, no production caller, and no new publication authority.'
+    tools/nfl_source_data_lib/publication_shadow.py:
+      reads:
+        legacy:Players: freshness-trigger
+      note: 'Issue #1618 H3/H6: dormant proposed full-scope input pathspec detects revision changes for the audit-only Players.json dependency; no payload read, no production caller or publication authority.'
     tools/espn_player_availability.py:
       reads:
         network: source-layer-acquisition

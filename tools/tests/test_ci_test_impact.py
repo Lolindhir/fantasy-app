@@ -221,6 +221,31 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(set(ci.GROUPS), set(self.choose(
             "data-source/nfl/identities/provider-mappings.json")["selected"]))
 
+    def test_canonical_combine_pilot_keeps_all_fast_lanes(self):
+        for status in ("added", "modified", "renamed", "removed"):
+            with self.subTest(status=status):
+                result = ci.select([{"filename": "data-canonical/nfl/combine/2024.json",
+                                     "status": status}], self.inventory)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertEqual(set(ci.BLOCKS), set(result["blocks"]))
+                self.assertTrue(result["uncertain"])
+                self.assertEqual(
+                    "Canonical-Combine-pilot:fail-closed" if status in ("added", "modified")
+                    else f"{status}-cannot-assume-equivalence:fail-closed",
+                    result["reasons"][0]["rule"],
+                )
+
+    def test_other_canonical_paths_remain_unknown_and_fail_closed(self):
+        for path in ("data-canonical/nfl/combine/2025.json",
+                     "data-canonical/nfl/draft/2024.json", "data-canonical/README.md"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertEqual(set(ci.BLOCKS), set(result["blocks"]))
+                self.assertTrue(result["uncertain"])
+                self.assertEqual("Canonical-unknown-partition:fail-closed",
+                                 result["reasons"][0]["rule"])
+
     def test_nfl_source_code_changes_select_affected_deep(self):
         self.assertEqual(set(ci.GROUPS), set(self.choose(
             "tools/nfl_source_data_lib/phase1.py")["selected"]))
