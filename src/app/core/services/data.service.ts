@@ -464,6 +464,10 @@ export class DataService {
     return this.dataApiService.getPastSeasonsIndex();
   }
 
+  getDraftsRaw(): Observable<RawDraft[]> {
+    return this.dataApiService.getDraftsRaw();
+  }
+
   getPastDraftsRaw(path: string): Observable<RawDraft[]> {
     return this.dataApiService.getPastDraftsRaw(path);
   }

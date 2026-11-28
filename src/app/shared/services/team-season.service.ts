@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, shareReplay } from 'rxjs';
 
-import type { FantasyTeam } from '../../core/models/league.models';
+import type { FantasyTeamSummary } from '../../core/models/league.models';
 import type { RawTeamSeasonTeam, TeamSeasonsReadModel } from '../../core/models/team-season.models';
 import { DataService } from '../../core/services/data.service';
 
@@ -57,7 +57,7 @@ export class TeamSeasonLookup {
  * Season-bound views show the identity of that season (Issue #774): returns the teams with name, abbreviation, logo and manager of the
  * requested season. The current season and teams unknown to the lookup keep their current identity. Rosters and standings stay untouched.
  */
-export function teamsWithSeasonIdentity<T extends FantasyTeam>(teams: readonly T[], lookup: TeamSeasonLookup | null, season: string | number | null | undefined): T[] {
+export function teamsWithSeasonIdentity<T extends FantasyTeamSummary>(teams: readonly T[], lookup: TeamSeasonLookup | null, season: string | number | null | undefined): T[] {
   if (!lookup || season === null || season === undefined || String(season) === lookup.currentSeason) return [...teams];
   return teams.map(team => {
     const identity = lookup.identity(season, team.TeamID);
