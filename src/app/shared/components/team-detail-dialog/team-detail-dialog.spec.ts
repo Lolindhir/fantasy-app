@@ -78,8 +78,13 @@ describe('Team detail scoped data loading', () => {
     new TeamDetailDialogService(data, dialog).open(1, { initialTab: 'rivals' });
     expect(data.getLeagueWithPlayers).toHaveBeenCalledOnceWith(['Salary']);
     expect(dialog.open).toHaveBeenCalledTimes(1);
-    expect(dialog.open.calls.mostRecent().args[1]?.data.nflTeams).toBe(nflTeams);
-    expect(dialog.open.calls.mostRecent().args[1]?.data.initialTab).toBe('rivals');
+    const passedData = dialog.open.calls.mostRecent()?.args[1]?.data;
+    if (!passedData || typeof passedData !== 'object' || !('nflTeams' in passedData) || !('initialTab' in passedData)) {
+      fail('Expected team detail dialog data with NFL teams and initial tab.');
+      return;
+    }
+    expect(passedData.nflTeams).toBe(nflTeams);
+    expect(passedData.initialTab).toBe('rivals');
   });
 
   it('skips archive and duplicate NFL requests on init and loads history once on Drafts selection', () => {
