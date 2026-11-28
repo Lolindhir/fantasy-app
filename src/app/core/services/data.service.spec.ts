@@ -11,6 +11,7 @@ import type {
   PlayerWeekFantasyReadModel,
   PlayerWeekFantasyRecord
 } from '../models/player-week-fantasy.models';
+import type { TeamCapOutlookReadModel } from '../models/team-cap-outlook.models';
 import type { RawTransaction } from '../models/transaction.models';
 import { DataApiService, type MovesDataLoadResult } from './data-api.service';
 import { DataService } from './data.service';
@@ -35,7 +36,8 @@ describe('DataService', () => {
       'getTimestamps',
       'getFantasyGameContextRaw',
       'getPlayerWeekFantasyRaw',
-      'getMatchupProjectionsRaw'
+      'getMatchupProjectionsRaw',
+      'getTeamCapOutlookRaw'
     ]);
     freeAgentMarketService = jasmine.createSpyObj<FreeAgentMarketService>(
       'FreeAgentMarketService',
@@ -260,12 +262,18 @@ describe('DataService', () => {
 
 
   describe('published projections', () => {
+    const witness: TeamCapOutlookReadModel = {
+      ContractVersion: 1, CanonicalLeagueID: 'nfl-reise', ProviderLeagueID: 'league-1', Season: 2026,
+      AsOfFinalScoredWeek: 1, Models: { RosterCap: 'roster-cap-v1', AutoCut: 'auto-cut-v1' },
+      SalaryRelevantTeamSize: 1, SalaryCap: 1, SalaryCapProjected: 1, Teams: []
+    };
     function stub(
       context: FantasyGameContextReadModel,
       playerWeekFantasy: PlayerWeekFantasyReadModel | null,
       matchupProjections: MatchupProjectionsReadModel | null
     ): void {
       dataApiService.getFantasyGameContextRaw.and.returnValue(of(context));
+      dataApiService.getTeamCapOutlookRaw.and.returnValue(of(witness));
       dataApiService.getPlayerWeekFantasyRaw.and.returnValue(
         playerWeekFantasy ? of(playerWeekFantasy) : throwError(() => new Error('unavailable'))
       );
@@ -282,7 +290,9 @@ describe('DataService', () => {
       expect(dataApiService.getPlayerWeekFantasyRaw).not.toHaveBeenCalled();
       expect(dataApiService.getMatchupProjectionsRaw).not.toHaveBeenCalled();
 
+      expect(dataApiService.getTeamCapOutlookRaw).not.toHaveBeenCalled();
       const enriched = await firstValueFrom(service.getFantasyGameContextWithProjections(base));
+      expect(dataApiService.getTeamCapOutlookRaw).toHaveBeenCalledTimes(1);
       expect(dataApiService.getFantasyGameContextRaw).toHaveBeenCalledTimes(1);
       expect(dataApiService.getPlayerWeekFantasyRaw).toHaveBeenCalledTimes(1);
       expect(dataApiService.getMatchupProjectionsRaw).toHaveBeenCalledTimes(1);
@@ -347,6 +357,58 @@ describe('DataService', () => {
       expect(matchupsOnly.Games[0].FantasyTeams[0].Players[0].Prediction).toBeUndefined();
       expect(matchupsOnly.FantasyMatchups[0].Projection?.Teams.length).toBe(2);
       expect(matchupsOnly.ProjectionDisplay?.PlayerRangeLevel).toBeNull();
+    });
+
+    it('rejects wrong canonical league independently for player and matchup snapshots', async () => {
+      const wrongPlayers = { ...createPlayerWeekFantasy(), CanonicalLeagueID: 'other-league' };
+      const wrongMatchups = { ...createMatchupProjections(), CanonicalLeagueID: 'other-league' };
+      const context = createFantasyGameContext();
+      stub(context, wrongPlayers, createMatchupProjections());
+      const matchupsOnly = await firstValueFrom(service.getFantasyGameContext());
+      expect(matchupsOnly.Games[0].FantasyTeams[0].Players[0].Prediction).toBeUndefined();
+      expect(matchupsOnly.FantasyMatchups[0].Projection?.Teams.length).toBe(2);
+      stub(context, createPlayerWeekFantasy(), wrongMatchups);
+      const playersOnly = await firstValueFrom(service.getFantasyGameContextWithProjections(context));
+      expect(playersOnly.Games[0].FantasyTeams[0].Players[0].Prediction?.Points).toBe(10);
+      expect(playersOnly.FantasyMatchups[0].Projection).toBeUndefined();
+      stub(context, wrongPlayers, wrongMatchups);
+      expect(await firstValueFrom(service.getFantasyGameContext())).toBe(context);
+    });
+
+    it('keeps the raw context when league identity evidence is missing, stale or contradictory', async () => {
+      const context = createFantasyGameContext();
+      stub(context, createPlayerWeekFantasy(), createMatchupProjections());
+      for (const invalid of [
+        { ...witness, ProviderLeagueID: 'other-provider' },
+        { ...witness, Season: 2025 },
+        { ...witness, CanonicalLeagueID: ' ' },
+        { ...witness, ContractVersion: 2 }
+      ]) {
+        dataApiService.getTeamCapOutlookRaw.and.returnValue(of(invalid));
+        expect(await firstValueFrom(service.getFantasyGameContext())).toBe(context);
+      }
+      dataApiService.getTeamCapOutlookRaw.and.returnValue(throwError(() => new Error('unavailable')));
+      expect(await firstValueFrom(service.getFantasyGameContextWithProjections(context))).toBe(context);
+    });
+
+    it('does not attach a matchup projection to contradictory or duplicate participants', async () => {
+      const projections = createMatchupProjections();
+      projections.Matchups[0].Teams[1].FantasyTeamID = 3;
+      stub(createFantasyGameContext(), createPlayerWeekFantasy(), projections);
+      const result = await firstValueFrom(service.getFantasyGameContext());
+      expect(result.FantasyMatchups[0].Projection).toBeNull();
+      expect(result.Games[0].FantasyTeams[0].Players[0].Prediction?.Points).toBe(10);
+      projections.Matchups[0].Teams[1].FantasyTeamID = 1;
+      expect((await firstValueFrom(service.getFantasyGameContext())).FantasyMatchups[0].Projection).toBeNull();
+    });
+
+    it('rejects a conflicting scoring-profile season independently', async () => {
+      const players = createPlayerWeekFantasy();
+      players.ScoringProfile.Season = 2025;
+      stub(createFantasyGameContext(), players, createMatchupProjections());
+      const result = await firstValueFrom(service.getFantasyGameContext());
+      expect(result.Games[0].FantasyTeams[0].Players[0].Prediction).toBeUndefined();
+      expect(result.FantasyMatchups[0].Projection?.Teams.length).toBe(2);
     });
 
     it('keeps raw FantasyGameContext when both snapshots target another week', async () => {
