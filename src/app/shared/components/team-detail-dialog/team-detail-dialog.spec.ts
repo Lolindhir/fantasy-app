@@ -7,9 +7,11 @@ import type { FantasyTeam, League } from '../../../core/models/league.models';
 import type { NFLTeam } from '../../../core/models/player.models';
 import { DataService, type LeagueWithPlayers } from '../../../core/services/data.service';
 import type { PastSeasonsIndex } from '../../../core/services/data-api.service';
+import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../../../core/models/fantasy-game-context.models';
+import type { MatchupsReadModel } from '../../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
 import type { WeeksSeasonOption } from '../../utils/weeks-view.util';
-import { TeamScheduleDataService } from '../../services/team-schedule-data.service';
+import { SeasonScheduleDataService } from '../../services/season-schedule-data.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import { TeamDetailDialogComponent, type TeamDetailDialogData } from './team-detail-dialog';
 
@@ -45,7 +47,7 @@ describe('Team detail scoped data loading', () => {
   const nflTeams: NFLTeam[] = [{ ID: 'NYG', Name: 'Giants', Abv: 'NYG', Logo: 'giants.png' }];
   const currentDraft = draft('2026');
   const league = {
-    Season: '2026', SeasonAsNumber: 2026, Status: 'In-Season', FinalScoredWeek: 3,
+    Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past', SeasonAsNumber: 2026, Status: 'In-Season', FinalScoredWeek: 3,
     Teams: [team], SalaryCap: 100, SalaryCapProjected: 100
   } as unknown as League;
   const dialogData: TeamDetailDialogData = { team, league, players: [], drafts: [currentDraft], nflTeams };
@@ -55,7 +57,7 @@ describe('Team detail scoped data loading', () => {
       'getLeagueWithPlayers', 'getWeeklyRecaps', 'getPlayerWeekProjections',
       'getDecisionWindows', 'getDecisionWindowsTimestamp', 'getNflTeams',
       'getPastSeasonsIndex', 'getPastDraftsRaw', 'getMatchups', 'getPastMatchupsRaw',
-      'getPastWeeklyRecapsRaw', 'getFantasyGameContext', 'getFantasyGameContextHistory', 'getPastFantasyGameContextRaw'
+      'getPastWeeklyRecapsRaw', 'getFantasyGameContext', 'getFantasyGameContextBase', 'getFantasyGameContextWithProjections', 'getFantasyGameContextHistory', 'getPastFantasyGameContextRaw'
     ]);
     data.getLeagueWithPlayers.and.returnValue(of({
       league, teams: [team], players: [], drafts: [currentDraft], nflTeams
@@ -64,6 +66,7 @@ describe('Team detail scoped data loading', () => {
     data.getMatchups.and.returnValue(throwError(() => new Error('unavailable')));
     data.getPastMatchupsRaw.and.returnValue(throwError(() => new Error('unavailable')));
     data.getFantasyGameContext.and.returnValue(throwError(() => new Error('unavailable')));
+    data.getFantasyGameContextBase.and.returnValue(throwError(() => new Error('unavailable')));
     data.getFantasyGameContextHistory.and.returnValue(throwError(() => new Error('unavailable')));
     data.getPlayerWeekProjections.and.returnValue(of(new Map()));
     data.getDecisionWindows.and.returnValue(throwError(() => new Error('unavailable')));
@@ -158,10 +161,10 @@ describe('Team detail scoped data loading', () => {
       const pending = new Subject<WeeklyRecapsReadModel>();
       let subscriptions = 0;
       data.getWeeklyRecaps.and.returnValue(defer(() => { subscriptions++; return pending; }));
-      const loader = TestBed.inject(TeamScheduleDataService);
+      const loader = TestBed.inject(SeasonScheduleDataService);
       const received: Array<WeeklyRecapsReadModel | null> = [];
       component.ngOnInit();
-      const child = loader.load(current, component.currentRecaps$).subscribe(result => received.push(result.recaps));
+      const child = loader.load(current, league, component.currentRecaps$).subscribe(result => received.push(result.recaps));
       expect(data.getWeeklyRecaps).toHaveBeenCalledTimes(1);
       expect(subscriptions).toBe(1);
       pending.next(recaps);
@@ -169,7 +172,7 @@ describe('Team detail scoped data loading', () => {
       expect(received).toEqual([recaps]);
       expect(received[0]).toBe(recaps);
       child.unsubscribe();
-      const reopened = loader.load(current, component.currentRecaps$).subscribe(result => received.push(result.recaps));
+      const reopened = loader.load(current, league, component.currentRecaps$).subscribe(result => received.push(result.recaps));
       expect(received[1]).toBe(recaps);
       expect(data.getWeeklyRecaps).toHaveBeenCalledTimes(1);
       expect(subscriptions).toBe(1);
@@ -179,12 +182,12 @@ describe('Team detail scoped data loading', () => {
 
     it('retains the independent current recap fallback after parent failure or season mismatch', () => {
       const { component, data } = create();
-      const loader = TestBed.inject(TeamScheduleDataService);
+      const loader = TestBed.inject(SeasonScheduleDataService);
       data.getWeeklyRecaps.and.returnValues(throwError(() => new Error('parent unavailable')), of(recaps), of(recaps));
       component.ngOnInit();
       const received: Array<WeeklyRecapsReadModel | null> = [];
-      loader.load(current, component.currentRecaps$).subscribe(result => received.push(result.recaps));
-      loader.load(current, of({ ...recaps, Season: '2025' })).subscribe(result => received.push(result.recaps));
+      loader.load(current, league, component.currentRecaps$).subscribe(result => received.push(result.recaps));
+      loader.load(current, league, of({ ...recaps, Season: '2025' })).subscribe(result => received.push(result.recaps));
       expect(received).toEqual([recaps, recaps]);
       expect(data.getWeeklyRecaps).toHaveBeenCalledTimes(3);
       component.ngOnDestroy();
@@ -192,21 +195,70 @@ describe('Team detail scoped data loading', () => {
 
     it('never uses current recaps for an archive and keeps missing recaps optional', () => {
       const { component, data } = create();
-      const loader = TestBed.inject(TeamScheduleDataService);
+      const loader = TestBed.inject(SeasonScheduleDataService);
       const archived = { ...recaps, Season: '2025' };
       data.getPastWeeklyRecapsRaw.and.returnValue(of(archived));
       const received: Array<WeeklyRecapsReadModel | null> = [];
-      loader.load(past, component.currentRecaps$).subscribe(result => received.push(result.recaps));
+      loader.load(past, league, component.currentRecaps$).subscribe(result => received.push(result.recaps));
       expect(received[0]).toBe(archived);
       expect(data.getPastWeeklyRecapsRaw).toHaveBeenCalledOnceWith(past.recapsPath!);
       expect(data.getWeeklyRecaps).not.toHaveBeenCalled();
       data.getWeeklyRecaps.and.returnValue(of(archived));
-      loader.load(current, of(null)).subscribe(result => received.push(result.recaps));
+      loader.load(current, league, of(null)).subscribe(result => received.push(result.recaps));
       expect(received[1]).toBeNull();
       data.getWeeklyRecaps.and.returnValue(throwError(() => new Error('unavailable')));
-      loader.load(current, of(null)).subscribe(result => received.push(result.recaps));
+      loader.load(current, league, of(null)).subscribe(result => received.push(result.recaps));
       expect(received[2]).toBeNull();
       component.ngOnDestroy();
+    });
+
+
+    it('uses base membership only and retains history when active league or participant evidence is wrong', () => {
+      const { data } = create();
+      const loader = TestBed.inject(SeasonScheduleDataService);
+      const schedule = { Season: '2026', Weeks: [{ Week: 2, Matchups: [
+        { FantasyMatchupID: 'm2', Participants: [{ TeamID: 1 }, { TeamID: 2 }] }
+      ] }] } as unknown as MatchupsReadModel;
+      const finished = { Season: '2026', LeagueID: 'league-current', Week: 2,
+        FantasyMatchups: [{ FantasyMatchupID: 'm2', TeamIDs: ['1', '2'] }] } as unknown as FantasyGameContextReadModel;
+      data.getMatchups.and.returnValue(of(schedule));
+      data.getFantasyGameContextHistory.and.returnValue(of({
+        Season: '2026', LeagueID: 'league-current', Weeks: [finished]
+      } as unknown as HistoricalFantasyGameContextSeason));
+      const wrongTeam = { ...finished, FantasyMatchups: [{ ...finished.FantasyMatchups[0], TeamIDs: ['1', '3'] }] };
+      data.getFantasyGameContextBase.and.returnValues(of({ ...finished, LeagueID: 'another-league' }), of(wrongTeam), of({ ...finished }));
+      const seen: Array<FantasyGameContextReadModel | null> = [];
+      for (let i = 0; i < 3; i++) loader.load(current, league, of(recaps)).subscribe(result => {
+        expect(result.contexts.length).toBe(1);
+        seen.push(result.activeContext);
+        if (i < 2) expect(result.contexts[0]).toBe(finished);
+      });
+      expect(seen.slice(0, 2)).toEqual([null, null]);
+      expect(seen[2]).not.toBeNull();
+      expect(data.getFantasyGameContext).not.toHaveBeenCalled();
+      expect(data.getFantasyGameContextWithProjections).not.toHaveBeenCalled();
+    });
+
+    it('rejects duplicate history weeks and does not infer a provider ID for older seasons', () => {
+      const { data } = create();
+      const loader = TestBed.inject(SeasonScheduleDataService);
+      const schedule = { Season: '2025', Weeks: [{ Week: 2, Matchups: [
+        { FantasyMatchupID: 'm2', Participants: [{ TeamID: 1 }, { TeamID: 2 }] }
+      ] }] } as unknown as MatchupsReadModel;
+      const finished = { Season: '2025', LeagueID: 'league-past', Week: 2,
+        FantasyMatchups: [{ FantasyMatchupID: 'm2', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
+      data.getPastMatchupsRaw.and.returnValue(of(schedule));
+      data.getPastWeeklyRecapsRaw.and.returnValue(of({ ...recaps, Season: '2025' }));
+      data.getPastFantasyGameContextRaw.and.returnValues(
+        of({ Season: '2025', LeagueID: 'league-past', Weeks: [finished, finished] } as unknown as HistoricalFantasyGameContextSeason),
+        of({ Season: '2025', LeagueID: 'league-past', Weeks: [finished] } as unknown as HistoricalFantasyGameContextSeason)
+      );
+      const option = { ...past, contextPath: 'context_2025.json' };
+      loader.load(option, league).subscribe(result => expect(result.contexts).toEqual([]));
+      loader.load(option, { ...league, Season: '2027' }).subscribe(result => {
+        expect(result.matchups).toBe(schedule);
+        expect(result.contexts).toEqual([]);
+      });
     });
   });
 });

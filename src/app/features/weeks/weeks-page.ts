@@ -6,16 +6,15 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute } from '@angular/router';
-import { catchError, combineLatest, firstValueFrom, map, of, switchMap, type Observable } from 'rxjs';
+import { catchError, combineLatest, firstValueFrom, of, switchMap } from 'rxjs';
 
 import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
-import type { MatchupsReadModel } from '../../core/models/matchup.models';
-import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
 import { DataService } from '../../core/services/data.service';
 import {
   type FantasyGameContextDialogData
 } from '../../shared/components/fantasy-game-context-dialog/fantasy-game-context-dialog';
 import { TeamIdentityComponent, type TeamIdentityElement } from '../../shared/components/team-identity/team-identity';
+import { SeasonScheduleDataService } from '../../shared/services/season-schedule-data.service';
 import { TeamSeasonService, teamsWithSeasonIdentity } from '../../shared/services/team-season.service';
 import { WeekRecapContentComponent } from '../../shared/components/week-recap-content/week-recap-content';
 import {
@@ -34,14 +33,6 @@ import {
 
 type WeeksTab = 'overview' | 'week';
 
-interface SeasonData {
-  season: string;
-  matchups: MatchupsReadModel | null;
-  recaps: WeeklyRecapsReadModel | null;
-  contexts: FantasyGameContextReadModel[];
-  activeContext: FantasyGameContextReadModel | null;
-}
-
 @Component({
   selector: 'app-weeks-page',
   standalone: true,
@@ -51,6 +42,7 @@ interface SeasonData {
 })
 export class WeeksPageComponent {
   private readonly dataService = inject(DataService);
+  private readonly scheduleData = inject(SeasonScheduleDataService);
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
   private readonly teamSeasons = inject(TeamSeasonService);
@@ -98,37 +90,8 @@ export class WeeksPageComponent {
   private readonly seasonData = toSignal(
     toObservable(this.activeSeason).pipe(
       switchMap(option => {
-        if (!option) return of(null);
-
-        const matchupsSource: Observable<MatchupsReadModel | null> = option.matchupsPath
-          ? this.dataService.getPastMatchupsRaw(option.matchupsPath)
-          : this.dataService.getMatchups();
-        const recapsSource: Observable<WeeklyRecapsReadModel | null> = option.isCurrent
-          ? this.dataService.getWeeklyRecaps()
-          : option.recapsPath ? this.dataService.getPastWeeklyRecapsRaw(option.recapsPath) : of(null);
-        const contextsSource: Observable<Pick<SeasonData, 'contexts' | 'activeContext'>> = option.isCurrent
-          ? combineLatest({
-              active: this.dataService.getFantasyGameContextBase().pipe(catchError(() => of(null))),
-              finished: this.dataService.getFantasyGameContextHistory().pipe(
-                map(history => history.Weeks ?? []),
-                catchError(() => of([] as FantasyGameContextReadModel[]))
-              )
-            }).pipe(map(({ active, finished }) => ({
-              contexts: active ? [...finished.filter(week => week.Week !== active.Week), active] : finished,
-              activeContext: active
-            })))
-          : option.contextPath
-            ? this.dataService.getPastFantasyGameContextRaw(option.contextPath).pipe(map(season => ({
-                contexts: season.Weeks ?? [], activeContext: null
-              })))
-            : of({ contexts: [], activeContext: null });
-        const contexts$ = contextsSource.pipe(catchError(() => of({ contexts: [], activeContext: null })));
-        const matchups$ = matchupsSource.pipe(catchError(() => of(null)));
-        const recaps$ = recapsSource.pipe(catchError(() => of(null)));
-
-        return combineLatest({ matchups: matchups$, recaps: recaps$, contexts: contexts$ }).pipe(
-          map(({ matchups, recaps, contexts }): SeasonData => ({ season: option.season, matchups, recaps, ...contexts }))
-        );
+        const league = this.base()?.leagueData.league;
+        return option && league ? this.scheduleData.load(option, league) : of(null);
       })
     ),
     { initialValue: null }

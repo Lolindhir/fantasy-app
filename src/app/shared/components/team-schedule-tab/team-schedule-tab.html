@@ -38,6 +38,9 @@
     <p class="schedule-note">Season team: {{ historicalTeam }}</p>
   }
 
+  @if (matchupOpenError()) {
+    <p class="schedule-note" role="alert">Matchup detail unavailable. Select the matchup to retry.</p>
+  }
   @if (loading()) {
     <p class="schedule-note">Loading schedule…</p>
   } @else if (!schedule() || !data()?.matchups) {
@@ -104,7 +107,8 @@
 <ng-template #rowItem let-row>
   <li class="schedule-item">
     @if (canOpen(row)) {
-      <button type="button" class="schedule-row schedule-row--link" (click)="open(row)"
+      <button type="button" class="schedule-row schedule-row--link" (click)="open(row)" [disabled]="openingMatchup() !== null"
+        [attr.aria-busy]="openingMatchup() === row.matchupID"
         [attr.aria-label]="'Open matchup of week ' + row.week + ' against ' + opponentName(row)">
         <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
         <mat-icon class="schedule-chevron" aria-hidden="true">chevron_right</mat-icon>
