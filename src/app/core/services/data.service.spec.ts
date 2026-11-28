@@ -113,7 +113,7 @@ describe('DataService', () => {
     raw.Teams = [{
       TeamID: 1, Team: 'Example', Owner: 'Manager', OwnerID: 'owner-1',
       Roster: ['p1', 'p2', 'p1'], Reserve: ['reserve-only'], Taxi: [], Starter: [], DraftPicks: [],
-      Placements: { Current: { Regular: { Place: 1 } }, Previous: {}, AllTime: { Playoffs: {}, Regular: {} } }
+      Placements: { Current: { Regular: { Place: 1 } }, Previous: {}, AllTime: { Playoffs: { Place: 1 }, Regular: {} } }
     }] as unknown as RawFantasyTeam[];
     dataApiService.getLeagueRaw.and.returnValue(of(raw));
     const result = await firstValueFrom(service.getLeagueRosterSummary());
