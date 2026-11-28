@@ -1,4 +1,5 @@
 <ng-container *ngIf="recap as selection; else recapUnavailable">
+  <p *ngIf="playerOpenError()" role="alert">Player detail unavailable. Select the player to retry.</p>
   <div class="weekly-recap-grid">
     <div class="weekly-recap-group">
       <h3>Key NFL Games</h3>
@@ -26,7 +27,7 @@
           *ngFor="let player of selection.players"
           type="button"
           class="weekly-recap-player"
-          [disabled]="!recapPlayerDetailAvailable(player)"
+          [disabled]="!recapPlayerDetailAvailable(player) || openingPlayer()"
           [attr.aria-label]="'Open ' + recapPlayerName(player) + ' player details'"
           (click)="openRecapPlayerDetail(player)"
         >
@@ -59,7 +60,7 @@
         <article *ngFor="let chip of playerAwardChips()" class="weekly-recap-player-award" [attr.aria-label]="chip.label + ' award'" [title]="chip.hint">
           <h4 class="weekly-recap-award-title"><mat-icon aria-hidden="true">{{ chip.icon }}</mat-icon>{{ chip.label }}</h4>
           <button *ngFor="let entry of chip.entries" type="button" class="weekly-recap-player-award-winner"
-            [disabled]="awardPlayer(entry) === null"
+            [disabled]="awardPlayer(entry) === null || openingPlayer()"
             [attr.aria-label]="'Open ' + awardPlayerName(entry) + ' player details'"
             (click)="openAwardPlayerDetail(entry)">
             <span class="weekly-recap-player-picture">

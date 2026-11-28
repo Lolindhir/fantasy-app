@@ -12,11 +12,14 @@ export class PlayerDetailDialogService {
   private readonly dialog = inject(MatDialog);
 
   /** Resolve an already displayed current identity without accepting a reused or ambiguous ID. */
-  resolveIdentity(identity: PlayerIdentitySummary): Observable<Player | null> {
-    return this.dataService.getLeagueWithPlayers().pipe(map(({ players }) => {
+  resolveIdentity(identity: PlayerIdentitySummary, requireRosterMembership = false): Observable<Player | null> {
+    return this.dataService.getLeagueWithPlayers().pipe(map(({ players, teams }) => {
       const matches = players.filter(candidate => candidate.ID === identity.ID);
       const player = matches.length === 1 ? matches[0] : null;
-      return player?.Name === identity.Name ? player : null;
+      if (!player || player.Name !== identity.Name) return null;
+      if (requireRosterMembership && !teams.some(team => team.Roster.some(candidate =>
+        candidate.ID === player.ID && candidate.Name === player.Name))) return null;
+      return player;
     }));
   }
 

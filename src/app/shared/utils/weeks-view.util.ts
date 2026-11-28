@@ -35,7 +35,7 @@ export interface WeekTab {
 
 export interface WeekScoreboardParticipant {
   teamID: number;
-  team: FantasyTeam | null;
+  team: FantasyTeamSummary | null;
   points: number | null;
   isWinner: boolean;
 }
@@ -280,7 +280,7 @@ export function buildPlayoffDisplayLabels(model: MatchupsReadModel | null | unde
 
 export function buildWeekScoreboard(
   week: MatchupWeekReadModel | null | undefined,
-  teams: readonly FantasyTeam[],
+  teams: readonly FantasyTeamSummary[],
   displayLabels?: ReadonlyMap<string, string>
 ): WeekScoreboardMatchup[] {
   if (!week) return [];
@@ -307,7 +307,7 @@ export function buildWeekScoreboard(
  */
 export function buildScheduleOverview(
   model: MatchupsReadModel | null | undefined,
-  teams: readonly FantasyTeam[],
+  teams: readonly FantasyTeamSummary[],
   isCurrentSeason: boolean,
   displayLabels: ReadonlyMap<string, string> = buildPlayoffDisplayLabels(model)
 ): ScheduleOverview {
