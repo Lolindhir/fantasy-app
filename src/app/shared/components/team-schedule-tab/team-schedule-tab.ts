@@ -2,7 +2,8 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
-import { catchError, combineLatest, of, switchMap } from 'rxjs';
+import { catchError, combineLatest, of, switchMap, type Observable } from 'rxjs';
+import type { WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
 
 import type { FantasyTeam, League } from '../../../core/models/league.models';
 import type { NFLTeam, Player } from '../../../core/models/player.models';
@@ -56,13 +57,14 @@ export class TeamScheduleTabComponent {
   @Input({ required: true }) set team(value: FantasyTeam) { this.teamSignal.set(value); }
   @Input({ required: true }) set league(value: League) { this.leagueSignal.set(value); }
   @Input() players: Player[] = [];
+  @Input({ required: true }) nflTeams!: NFLTeam[];
+  @Input({ required: true }) currentRecaps$!: Observable<WeeklyRecapsReadModel | null>;
 
   private readonly pickedSeason = signal<string | null>(null);
 
   private readonly base = toSignal(
     combineLatest({
       index: this.dataService.getPastSeasonsIndex().pipe(catchError(() => of(null))),
-      nflTeams: this.dataService.getNflTeams().pipe(catchError(() => of([] as NFLTeam[]))),
       outlook: this.dataService.getScheduleOutlook().pipe(catchError(() => of(null as ScheduleOutlookReadModel | null))),
       teamSeasons: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
     }),
@@ -79,7 +81,7 @@ export class TeamScheduleTabComponent {
 
   private readonly seasonData = toSignal(
     toObservable(this.activeSeason).pipe(
-      switchMap(option => option ? this.scheduleData.load(option) : of(null))
+      switchMap(option => option ? this.scheduleData.load(option, this.currentRecaps$) : of(null))
     ),
     { initialValue: null }
   );
@@ -270,7 +272,7 @@ export class TeamScheduleTabComponent {
       context,
       decisionWindows: null,
       matchups: this.data()?.matchups ?? null,
-      nflTeams: this.base()?.nflTeams ?? [],
+      nflTeams: this.nflTeams,
       league,
       fantasyMatchupId: row.matchupID,
       players: this.players,

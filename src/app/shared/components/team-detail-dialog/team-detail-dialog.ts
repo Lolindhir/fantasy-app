@@ -3,7 +3,7 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, Temp
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
-import { Subscription, catchError, forkJoin, map, of, switchMap, timer } from 'rxjs';
+import { Subscription, catchError, defer, forkJoin, map, of, shareReplay, switchMap, timer } from 'rxjs';
 
 import type { DecisionWindow, DecisionWindowsReadModel } from '../../../core/models/decision-window.models';
 import type { DraftPick, FantasyTeam, League, Player, RawDraft } from '../../../core/models/fantasy.models';
@@ -50,7 +50,7 @@ import { SalaryAssetLeaderboardComponent } from '../salary-asset-leaderboard/sal
 import { SalaryHealthIndicatorComponent } from '../salary-health-indicator/salary-health-indicator';
 import { SalaryPositionDonutComponent } from '../salary-position-donut/salary-position-donut';
 import { TeamInjuryReportComponent } from '../team-injury-report/team-injury-report';
-import type { WeeklyRecapSeasonEfficiency } from '../../../core/models/weekly-recap.models';
+import type { WeeklyRecapSeasonEfficiency, WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
 import { buildLineupEfficiencyLookup, formatEfficiency } from '../../utils/lineup-efficiency.util';
 import { TeamLineupTabComponent } from '../team-lineup-tab/team-lineup-tab';
 import { TeamRivalsTabComponent } from '../team-rivals-tab/team-rivals-tab';
@@ -165,13 +165,18 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
   decisionWindowsUnavailable = false;
   decisionWindowsUpdatedAt: string | undefined;
   readonly nflTeams = this.data.nflTeams;
+  /** One dialog-scoped read shared by Overview efficiency and the lazy Schedule tab. */
+  readonly currentRecaps$ = defer(() => this.dataService.getWeeklyRecaps()).pipe(
+    catchError(() => of(null as WeeklyRecapsReadModel | null)),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
   selectedDecisionWindow: DecisionWindow | null = null;
 
   private readonly subscriptions = new Subscription();
 
   ngOnInit(): void {
     this.restoreRosterColumnSettings();
-    this.subscriptions.add(this.dataService.getWeeklyRecaps().pipe(catchError(() => of(null))).subscribe(recaps => {
+    this.subscriptions.add(this.currentRecaps$.subscribe(recaps => {
       this.lineupEfficiency = recaps && recaps.Season === this.league.Season
         ? buildLineupEfficiencyLookup(recaps, this.league.Season).season(this.team.TeamID)
         : null;
