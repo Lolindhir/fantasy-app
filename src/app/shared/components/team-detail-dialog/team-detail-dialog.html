@@ -21,6 +21,7 @@
     animationDuration="150ms"
     mat-stretch-tabs="false"
     [(selectedIndex)]="selectedTabIndex"
+    (selectedTabChange)="onTabSelected($event.tab.textLabel)"
   >
     <mat-tab label="Overview">
       <div class="tab-content overview-tab">
@@ -291,8 +292,11 @@
         </section>
         <section class="section-card">
           <span class="eyebrow">Draft History</span><h3>Players drafted by this franchise</h3>
-          @if (draftHistoryLoading) {
-            <p class="empty-state">Loading draft history…</p>
+          @if (draftHistoryState === 'idle' || draftHistoryState === 'loading') {
+            <p class="empty-state" role="status">Loading draft history…</p>
+          } @else if (draftHistoryState === 'error') {
+            <p class="empty-state" role="status">Draft history could not be loaded.</p>
+            <button mat-button type="button" (click)="loadDraftHistory()">Try again</button>
           } @else {
             <div class="historical-drafts">
               @for (group of historicalDraftGroups; track group.draft.DraftKey) {

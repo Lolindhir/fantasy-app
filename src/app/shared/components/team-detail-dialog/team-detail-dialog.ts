@@ -3,7 +3,7 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, Temp
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
-import { Subscription, catchError, forkJoin, of, timer } from 'rxjs';
+import { Subscription, catchError, forkJoin, map, of, switchMap, timer } from 'rxjs';
 
 import type { DecisionWindow, DecisionWindowsReadModel } from '../../../core/models/decision-window.models';
 import type { DraftPick, FantasyTeam, League, Player, RawDraft } from '../../../core/models/fantasy.models';
@@ -62,6 +62,7 @@ export interface TeamDetailDialogData {
   league: League;
   players: Player[];
   drafts: RawDraft[];
+  nflTeams: NFLTeam[];
   initialTab?: 'overview' | 'lineup' | 'rivals';
 }
 
@@ -156,21 +157,20 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     : this.data.initialTab === 'rivals' ? (this.decisionWindowPhaseActive ? 8 : 7) : 0;
   isMobile = window.innerWidth <= 600;
   historicalDraftGroups: HistoricalDraftGroup[] = [];
-  draftHistoryLoading = false;
+  draftHistoryState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
   now = new Date();
   decisionWindows: DecisionWindowsReadModel | null = null;
   decisionWindowsLoading = false;
   decisionWindowsUnavailable = false;
   decisionWindowsUpdatedAt: string | undefined;
-  nflTeams: NFLTeam[] = [];
+  readonly nflTeams = this.data.nflTeams;
   selectedDecisionWindow: DecisionWindow | null = null;
 
   private readonly subscriptions = new Subscription();
 
   ngOnInit(): void {
     this.restoreRosterColumnSettings();
-    this.loadDraftHistory();
     this.subscriptions.add(this.dataService.getWeeklyRecaps().pipe(catchError(() => of(null))).subscribe(recaps => {
       this.lineupEfficiency = recaps && recaps.Season === this.league.Season
         ? buildLineupEfficiencyLookup(recaps, this.league.Season).season(this.team.TeamID)
@@ -183,6 +183,10 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
 
     this.startMinuteAlignedClock();
     this.loadDecisionWindowEnrichment();
+  }
+
+  onTabSelected(label: string): void {
+    if (label === 'Drafts') this.loadDraftHistory();
   }
 
   ngOnDestroy(): void {
@@ -530,16 +534,7 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
       })
     );
 
-    this.subscriptions.add(
-      this.dataService.getNflTeams().subscribe({
-        next: teams => {
-          this.nflTeams = teams;
-        },
-        error: () => {
-          this.nflTeams = [];
-        }
-      })
-    );
+    // NFL teams already belong to the mapped league context supplied to this dialog.
   }
 
   private startMinuteAlignedClock(): void {
@@ -552,8 +547,9 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     );
   }
 
-  private loadDraftHistory(): void {
-    this.draftHistoryLoading = true;
+  loadDraftHistory(): void {
+    if (this.draftHistoryState === 'loading' || this.draftHistoryState === 'ready') return;
+    this.draftHistoryState = 'loading';
     const currentSeasonGroups = this.data.drafts
       .filter(draft => Number(draft.Season) === this.league.SeasonAsNumber)
       .map(draft => this.buildHistoricalDraftGroup(draft))
@@ -570,27 +566,26 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
         || b.draftNo - a.draftNo
         || a.title.localeCompare(b.title)
       );
-      this.draftHistoryLoading = false;
+      this.draftHistoryState = 'ready';
     };
 
-    this.dataService.getPastSeasonsIndex().subscribe(index => {
-      const paths = index.Seasons
-        .filter(season => Number(season.Season) < this.league.SeasonAsNumber)
-        .map(season => season.Resources['Drafts'])
-        .filter((resource): resource is { Path: string; Exists: boolean } =>
-          !!resource && resource.Exists && typeof resource.Path === 'string' && resource.Path.length > 0
-        )
-        .map(resource => resource.Path);
-
-      if (!paths.length) {
-        applyDraftHistory([]);
-        return;
-      }
-
-      forkJoin(paths.map(path => this.dataService.getPastDraftsRaw(path))).subscribe(draftLists => {
-        applyDraftHistory(draftLists.flat());
-      });
-    });
+    this.subscriptions.add(this.dataService.getPastSeasonsIndex().pipe(
+      switchMap(index => {
+        const paths = index.Seasons
+          .filter(season => Number(season.Season) < this.league.SeasonAsNumber)
+          .map(season => season.Resources['Drafts'])
+          .filter((resource): resource is { Path: string; Exists: boolean } =>
+            !!resource && resource.Exists && typeof resource.Path === 'string' && resource.Path.length > 0
+          )
+          .map(resource => resource.Path);
+        return paths.length
+          ? forkJoin(paths.map(path => this.dataService.getPastDraftsRaw(path))).pipe(map(lists => lists.flat()))
+          : of([] as RawDraft[]);
+      })
+    ).subscribe({
+      next: applyDraftHistory,
+      error: () => { this.draftHistoryState = 'error'; }
+    }));
   }
 
   private buildHistoricalDraftGroup(draft: RawDraft): HistoricalDraftGroup | undefined {
