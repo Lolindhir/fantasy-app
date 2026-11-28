@@ -36,36 +36,27 @@ from derived_data_lib.models.player_point.v1 import (
     _features_for_variant,
     _solve_ridge,
     fit_variant,
+    predict_variant_rows,
 )
 
-RECENT_WINDOW = 3
-HISTORY_DECAY = 0.25
-V3_HISTORY_K = 0.0
-V3_CURRENT_K = 1.0
+from derived_data_lib.models.player_point.features_v1 import (
+    RECENT_WINDOW,
+    HISTORY_DECAY,
+    V3_HISTORY_K,
+    V3_CURRENT_K,
+    _position_group,
+    _opportunity_value,
+    _usage_season_summaries,
+    _historical_usage_baseline,
+    _recent_mean,
+    _fallback_older_current_mean,
+    build_v4_examples,
+    _v3_rows,
+)
 
 RIDGE_GRID = (0.0, 0.25, 1.0, 4.0, 16.0, 64.0)
 CLIP_GRID: tuple[float | None, ...] = (2.0, 4.0, 6.0, 8.0, None)
 
-
-
-def _position_group(position: str) -> str:
-    position = position.upper()
-    if position == "FB":
-        return "RB"
-    return position
-
-
-def _opportunity_value(position: str, stats: dict[str, Any]) -> float:
-    position = _position_group(position)
-    if position == "QB":
-        return number(stats.get("attempts")) + number(stats.get("carries"))
-    if position == "RB":
-        return number(stats.get("carries")) + number(stats.get("targets"))
-    if position in {"WR", "TE"}:
-        return number(stats.get("targets"))
-    if position == "K":
-        return number(stats.get("fg_att")) + number(stats.get("pat_att"))
-    return 0.0
 
 
 def _snap_pct_by_player(
@@ -140,237 +131,13 @@ def _usage_by_week(
     return result
 
 
-def _usage_season_summaries(
-    usage_by_week: dict[int, dict[str, dict[str, Any]]],
-    played_ids_by_week: dict[int, set[str]],
-) -> dict[str, dict[str, Any]]:
-    totals: dict[str, dict[str, float]] = defaultdict(
-        lambda: {"SnapShare": 0.0, "Opportunity": 0.0}
-    )
-    counts: dict[str, dict[str, int]] = defaultdict(
-        lambda: {"SnapShare": 0, "Opportunity": 0}
-    )
-
-    for week, rows in usage_by_week.items():
-        played_ids = played_ids_by_week.get(week, set())
-        for player_id, row in rows.items():
-            if player_id not in played_ids:
-                continue
-            snap = row.get("SnapShare")
-            if snap is not None:
-                totals[player_id]["SnapShare"] += float(snap)
-                counts[player_id]["SnapShare"] += 1
-            opportunity = row.get("Opportunity")
-            if opportunity is not None:
-                totals[player_id]["Opportunity"] += float(opportunity)
-                counts[player_id]["Opportunity"] += 1
-
-    result: dict[str, dict[str, Any]] = {}
-    for player_id in set(totals) | set(counts):
-        result[player_id] = {}
-        for feature in ("SnapShare", "Opportunity"):
-            count = counts[player_id][feature]
-            result[player_id][feature] = {
-                "Count": count,
-                "Mean": totals[player_id][feature] / count if count > 0 else None,
-            }
-    return result
-
-
-def _historical_usage_baseline(
-    player_id: str,
-    *,
-    target_season: int,
-    feature: str,
-    season_summaries: dict[int, dict[str, dict[str, Any]]],
-) -> float | None:
-    weighted_total = 0.0
-    effective_count = 0.0
-    for season, weight in (
-        (target_season - 1, 1.0),
-        (target_season - 2, HISTORY_DECAY),
-    ):
-        row = season_summaries.get(season, {}).get(player_id, {}).get(feature)
-        if not isinstance(row, dict):
-            continue
-        mean = row.get("Mean")
-        count = int(row.get("Count") or 0)
-        if mean is None or count <= 0:
-            continue
-        weighted_count = float(count) * weight
-        weighted_total += float(mean) * weighted_count
-        effective_count += weighted_count
-    if effective_count <= 0:
-        return None
-    return weighted_total / effective_count
-
-
-def _recent_mean(history: list[dict[str, Any]], feature: str) -> float | None:
-    values = [
-        float(row[feature])
-        for row in history[-RECENT_WINDOW:]
-        if row.get(feature) is not None
-    ]
-    return sum(values) / len(values) if values else None
-
-
-def _fallback_older_current_mean(
-    history: list[dict[str, Any]],
-    feature: str,
-) -> float | None:
-    if len(history) <= RECENT_WINDOW:
-        return None
-    values = [
-        float(row[feature])
-        for row in history[:-RECENT_WINDOW]
-        if row.get(feature) is not None
-    ]
-    return sum(values) / len(values) if values else None
-
-
-def build_v4_examples(
-    observations_by_season: dict[int, dict[int, list[dict[str, Any]]]],
-    usage_by_season: dict[int, dict[int, dict[str, dict[str, Any]]]],
-    *,
-    target_seasons: list[int],
-) -> list[dict[str, Any]]:
-    examples = build_v3_examples(
-        observations_by_season,
-        target_seasons=target_seasons,
-    )
-    example_by_key = {
-        (int(row["Season"]), int(row["Week"]), str(row["CanonicalPlayerID"])): row
-        for row in examples
-    }
-
-    played_ids_by_season = {
-        season: {
-            week: {str(row["CanonicalPlayerID"]) for row in rows}
-            for week, rows in observations_by_week.items()
-        }
-        for season, observations_by_week in observations_by_season.items()
-    }
-    season_summaries = {
-        season: _usage_season_summaries(
-            usage_by_season[season],
-            played_ids_by_season[season],
-        )
-        for season in usage_by_season
-    }
-
-    for season in target_seasons:
-        current_history: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for week in sorted(observations_by_season[season]):
-            observations = observations_by_season[season][week]
-            week_usage = usage_by_season[season].get(week, {})
-
-            for observation in observations:
-                player_id = str(observation["CanonicalPlayerID"])
-                key = (season, week, player_id)
-                example = example_by_key[key]
-                history = current_history.get(player_id, [])
-
-                for feature, history_key in (
-                    (FEATURE_SNAP, "SnapShare"),
-                    (FEATURE_OPPORTUNITY, "Opportunity"),
-                ):
-                    recent = _recent_mean(history, history_key)
-                    baseline = _historical_usage_baseline(
-                        player_id,
-                        target_season=season,
-                        feature=history_key,
-                        season_summaries=season_summaries,
-                    )
-                    baseline_source = "completed-history"
-                    if baseline is None:
-                        baseline = _fallback_older_current_mean(history, history_key)
-                        baseline_source = (
-                            "older-current-season" if baseline is not None else "unavailable"
-                        )
-
-                    available = recent is not None and baseline is not None
-                    example[feature] = (
-                        float(recent) - float(baseline) if available else 0.0
-                    )
-                    example[f"{feature}Available"] = available
-                    example[f"{feature}Recent"] = recent
-                    example[f"{feature}Baseline"] = baseline
-                    example[f"{feature}BaselineSource"] = baseline_source
-
-            # Current Week W usage enters state only after every W projection feature
-            # has been fixed.
-            for observation in observations:
-                player_id = str(observation["CanonicalPlayerID"])
-                usage = week_usage.get(player_id)
-                if usage is None:
-                    continue
-                current_history[player_id].append(
-                    {
-                        "SnapShare": usage.get("SnapShare"),
-                        "Opportunity": usage.get("Opportunity"),
-                    }
-                )
-
-    return examples
-
-
-def _v3_rows(
-    examples: Iterable[dict[str, Any]],
-    *,
-    seasons: set[int],
-) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    for example in examples:
-        if int(example["Season"]) not in seasons or int(example["PriorGames"]) <= 0:
-            continue
-        projection, _history_backed = _v3_projection(
-            example,
-            variant=HISTORY_TWO_SEASON,
-            decay=HISTORY_DECAY,
-            history_k=V3_HISTORY_K,
-            current_k=V3_CURRENT_K,
-        )
-        if projection is None:
-            continue
-        rows.append(
-            {
-                **example,
-                "V3Projection": float(projection),
-                "V3Residual": float(example["Actual"]) - float(projection),
-                "PositionGroup": _position_group(str(example["Position"])),
-            }
-        )
-    return rows
-
-
 def evaluate_variant(
     rows: list[dict[str, Any]],
     *,
     fit: dict[str, Any],
     clip: float | None,
 ) -> dict[str, Any]:
-    predictions: list[dict[str, Any]] = []
-    adjusted_count = 0
-    clipped_count = 0
-
-    for row in rows:
-        raw_adjustment = _adjustment(row, fit)
-        adjustment = raw_adjustment
-        if clip is not None:
-            adjustment = max(-clip, min(clip, adjustment))
-            if adjustment != raw_adjustment:
-                clipped_count += 1
-        if abs(adjustment) > 1e-12:
-            adjusted_count += 1
-        projection = float(row["V3Projection"]) + adjustment
-        predictions.append(
-            {
-                **row,
-                "Projection": projection,
-                "Adjustment": adjustment,
-                "Error": projection - float(row["Actual"]),
-            }
-        )
+    predictions, adjusted_count, clipped_count = predict_variant_rows(rows, fit=fit, clip=clip)
 
     return {
         "Metrics": _metrics(predictions),

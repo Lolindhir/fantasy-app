@@ -345,6 +345,12 @@ productionMaterialization:
     independent of fantasy ownership. Status=RET rows are excluded before identity
     validation; other fantasy-relevant rows require CanonicalPlayerID.
   rollingCalibration:
+    featureOwner: tools/derived_data_lib/models/player_point/features_v1.py
+    rule: >
+      The selected player-point model owns pure history and usage feature
+      construction and interval calibration point predictions. The materializer
+      supplies explicit observations and usage; legacy research re-exports
+      retain compatibility. No calibration or cutoff changes.
     pointFitSeasons: T-3-through-T-1
     intervalCalibrationSeason: T-1
     intervalCalibrationPointFitSeasons: T-3-through-T-2

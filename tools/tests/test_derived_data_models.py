@@ -189,6 +189,52 @@ class PlayerProjectionRegistryTests(unittest.TestCase):
                 with self.assertRaises(league_metadata.LeagueMetadataError):
                     materializer._selected_projection_models(root, "beta", 2026)
 
+    def test_selected_point_features_are_shared_and_walk_forward(self) -> None:
+        import historical_projection_v2_calibration as legacy_v2
+        import historical_projection_v3_calibration as legacy_v3
+        import historical_projection_v4_calibration as legacy_v4
+        point = registry.get_model("player-point-v1", "player-point")
+        f = point.features
+        self.assertIs(f._season_position_aggregates, legacy_v2._season_position_aggregates)
+        self.assertIs(f.build_v3_examples, legacy_v3.build_v3_examples)
+        self.assertIs(f.build_v4_examples, legacy_v4.build_v4_examples)
+        self.assertIs(point.predict_variant_rows, legacy_v4.predict_variant_rows)
+
+        def row(player, points):
+            return {"CanonicalPlayerID": player, "Position": "QB", "FantasyPoints": points}
+
+        observations = {
+            2024: {1: [row("p", 8), row("q", 12)]},
+            2025: {1: [row("p", 12), row("q", 20)]},
+            2026: {1: [row("p", 20), row("q", 18)], 2: [row("p", 999)]},
+        }
+        usage = {
+            2024: {1: {"p": {"SnapShare": 0.2, "Opportunity": 10}}},
+            2025: {1: {"p": {"SnapShare": 0.6, "Opportunity": 20}}},
+            2026: {1: {"p": {"SnapShare": 0.8, "Opportunity": 30}},
+                   2: {"p": {"SnapShare": 0.99, "Opportunity": 999}}},
+        }
+        examples = f.build_v4_examples(observations, usage, target_seasons=[2026])
+        rows = f._v3_rows(examples, seasons={2026})
+        self.assertEqual(1, len(rows))
+        self.assertAlmostEqual(15.6, rows[0]["V3Projection"])
+        self.assertAlmostEqual(0.28, rows[0]["SnapTrend"])
+        self.assertAlmostEqual(12.0, rows[0]["OpportunityTrend"])
+        context = f.build_target_context(
+            {**observations, 2026: {1: observations[2026][1]}},
+            {**usage, 2026: {1: usage[2026][1]}}, target_season=2026)
+        baseline, backed, games = f._v3_target_projection(
+            player_id="p", position="QB", target_season=2026, context=context)
+        self.assertEqual((True, 1), (backed, games))
+        self.assertAlmostEqual(rows[0]["V3Projection"], baseline)
+        current = f._usage_features(player_id="p", target_season=2026, context=context)
+        self.assertEqual({key: rows[0][key] for key in current}, current)
+        self.assertEqual((None, False, 0), f._v3_target_projection(
+            player_id="new", position="QB", target_season=2026, context=context))
+        fit = point.fit(rows)
+        self.assertEqual(legacy_v4.evaluate_variant(rows, fit=fit, clip=point.CLIP)["Rows"],
+                         point.calibration_rows(rows, fitted=fit))
+
     def test_point_hand_computed_fit_and_clipping(self) -> None:
         point = registry.get_model("player-point-v1", "player-point")
         row = {"PositionGroup": "QB", "SnapTrend": 1.0, "OpportunityTrend": 1.0,

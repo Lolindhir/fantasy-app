@@ -19,8 +19,10 @@ VARIANT_OPPORTUNITY = "v4-b-opportunity-trend"
 VARIANT_COMBINED = "v4-c-snap-plus-opportunity"
 VARIANTS = (VARIANT_SNAP, VARIANT_OPPORTUNITY, VARIANT_COMBINED)
 
-FEATURE_SNAP = "SnapTrend"
-FEATURE_OPPORTUNITY = "OpportunityTrend"
+from . import features_v1 as features
+
+FEATURE_SNAP = features.FEATURE_SNAP
+FEATURE_OPPORTUNITY = features.FEATURE_OPPORTUNITY
 
 
 PARAMS = MappingProxyType({
@@ -154,3 +156,44 @@ def predict(baseline: float, row: dict[str, Any], fitted: dict[str, Any]) -> flo
     raw_adjustment = _adjustment(row, fitted)
     adjustment = max(-CLIP, min(CLIP, raw_adjustment))
     return float(baseline) + adjustment
+
+
+
+def predict_variant_rows(
+    rows: list[dict[str, Any]],
+    *,
+    fit: dict[str, Any],
+    clip: float | None,
+) -> tuple[list[dict[str, Any]], int, int]:
+    """Preserve the research variant's prediction rows and diagnostic counts."""
+    predictions: list[dict[str, Any]] = []
+    adjusted_count = 0
+    clipped_count = 0
+
+    for row in rows:
+        raw_adjustment = _adjustment(row, fit)
+        adjustment = raw_adjustment
+        if clip is not None:
+            adjustment = max(-clip, min(clip, adjustment))
+            if adjustment != raw_adjustment:
+                clipped_count += 1
+        if abs(adjustment) > 1e-12:
+            adjusted_count += 1
+        projection = float(row["V3Projection"]) + adjustment
+        predictions.append(
+            {
+                **row,
+                "Projection": projection,
+                "Adjustment": adjustment,
+                "Error": projection - float(row["Actual"]),
+            }
+        )
+
+    return predictions, adjusted_count, clipped_count
+
+
+def calibration_rows(
+    rows: list[dict[str, Any]], *, fitted: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Predict point-model calibration rows for the selected interval model."""
+    return predict_variant_rows(rows, fit=fitted, clip=CLIP)[0]

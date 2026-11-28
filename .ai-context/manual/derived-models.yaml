@@ -174,8 +174,11 @@ registry:
       coefficients, thresholds and residual groups remain caller-owned state,
       not immutable parameters; process-local memo identity includes both IDs.
       Serialized PWF legacy labels remain unchanged. No fallback or new fitted
-      state persistence is introduced. Complete feature/training ownership and
-      full historical parity remain release gates.
+      state persistence is introduced. Pure V4-C history, usage, baseline and
+      training-row construction live in models/player_point/features_v1.py;
+      the selected point model supplies these functions and calibration rows.
+      Legacy research modules re-export the same functions. Historical source
+      input adapter ownership and full historical parity remain release gates.
     owner: data-meta/<CanonicalLeagueID>/metadata.json (#986)
     shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, PlayerPoint, PlayerInterval } -> model IDs
     rule: >
