@@ -144,6 +144,51 @@ class PlayerProjectionRegistryTests(unittest.TestCase):
         with self.assertRaises(registry.UnknownModelError):
             registry.get_model("V4-C")  # public legacy label is not a registry ID
 
+    def test_target_season_selection_is_explicit_and_scoring_override_is_separate(self) -> None:
+        import copy
+        import json
+        import tempfile
+        from unittest.mock import patch
+        import league_metadata
+        import player_week_fantasy_materialize as materializer
+
+        base = league_metadata.load_league_metadata("nfl-reise")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            meta_root = root / "metadata-fixtures"
+            for league in ("alpha", "beta"):
+                fixture = copy.deepcopy(base)
+                fixture["CanonicalLeagueID"] = league
+                target = meta_root / league / "metadata.json"
+                target.parent.mkdir(parents=True)
+                target.write_text(json.dumps(fixture), encoding="utf-8")
+            with patch.object(materializer, "data_meta_root", return_value=meta_root):
+                for league in ("alpha", "beta"):
+                    for year in base["Seasons"]:
+                        self.assertEqual(
+                            (materializer.player_point_v1, materializer.player_interval_v1),
+                            materializer._selected_projection_models(root, league, int(year)),
+                        )
+                with self.assertRaises(league_metadata.LeagueMetadataError):
+                    materializer._selected_projection_models(root, "alpha", 1999)
+                # The actual build resolves the target season before reading the
+                # optional scoring profile; no implicit selection of scoring season.
+                with patch.object(materializer, "_selected_projection_models",
+                                  wraps=materializer._selected_projection_models) as select:
+                    with patch.object(materializer, "_scoring_settings",
+                                      side_effect=ValueError("scoring sentinel")) as scoring:
+                        with self.assertRaisesRegex(ValueError, "scoring sentinel"):
+                            materializer.build_player_week_fantasy_dataset(
+                                root, league_id="alpha", season=2024, week=1, scoring_season=2026)
+                        select.assert_called_once_with(root.resolve(), "alpha", 2024)
+                        scoring.assert_called_once_with(root.resolve(), "alpha", 2026)
+                broken = copy.deepcopy(base)
+                broken["CanonicalLeagueID"] = "beta"
+                broken["Seasons"]["2026"]["Models"]["PlayerPoint"] = "player-interval-v1"
+                (meta_root / "beta" / "metadata.json").write_text(json.dumps(broken), encoding="utf-8")
+                with self.assertRaises(league_metadata.LeagueMetadataError):
+                    materializer._selected_projection_models(root, "beta", 2026)
+
     def test_point_hand_computed_fit_and_clipping(self) -> None:
         point = registry.get_model("player-point-v1", "player-point")
         row = {"PositionGroup": "QB", "SnapTrend": 1.0, "OpportunityTrend": 1.0,
