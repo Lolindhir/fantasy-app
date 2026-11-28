@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map, type Observable } from 'rxjs';
+import type { Player, PlayerIdentitySummary } from '../../core/models/player.models';
 
 import { DataService } from '../../core/services/data.service';
 
@@ -9,6 +10,15 @@ import { DataService } from '../../core/services/data.service';
 export class PlayerDetailDialogService {
   private readonly dataService = inject(DataService);
   private readonly dialog = inject(MatDialog);
+
+  /** Resolve an already displayed current identity without accepting a reused or ambiguous ID. */
+  resolveIdentity(identity: PlayerIdentitySummary): Observable<Player | null> {
+    return this.dataService.getLeagueWithPlayers().pipe(map(({ players }) => {
+      const matches = players.filter(candidate => candidate.ID === identity.ID);
+      const player = matches.length === 1 ? matches[0] : null;
+      return player?.Name === identity.Name ? player : null;
+    }));
+  }
 
   async open(playerId: string, isActive: () => boolean): Promise<boolean> {
     const { players } = await firstValueFrom(this.dataService.getLeagueWithPlayers());

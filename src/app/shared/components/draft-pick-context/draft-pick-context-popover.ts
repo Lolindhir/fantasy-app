@@ -4,7 +4,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
 import type { Player } from '../../../core/models/fantasy.models';
 import type { PlayerIdentitySummary } from '../../../core/models/player.models';
-import { DataService } from '../../../core/services/data.service';
+import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { take } from 'rxjs/operators';
 import { PlayerPicturePipe } from '../../pipes/player-picture.pipe';
@@ -78,14 +78,11 @@ export class DraftPickContextPopoverComponent {
     }
     this.loadingPlayer = true;
     this.playerError = false;
-    this.injector.get(DataService).getLeagueWithPlayers().pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ players }) => {
+    this.injector.get(PlayerDetailDialogService).resolveIdentity(player).pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: resolved => {
         this.loadingPlayer = false;
         if (this.selectedPlayer !== player) return;
-        const matches = players.filter(candidate => candidate.ID === player.ID);
-        const resolved = matches.length === 1 ? matches[0] : undefined;
-        // Never navigate to an ID that now denotes a different identity.
-        if (!resolved || resolved.Name !== player.Name) {
+        if (!resolved) {
           this.playerError = true;
           return;
         }

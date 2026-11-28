@@ -1,3 +1,4 @@
+import { DraftPickPlayerCardComponent } from '../../../shared/components/draft-pick-player-card/draft-pick-player-card';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
@@ -161,6 +162,47 @@ describe('historical draft identity in the routed Drafts page', () => {
       popover.openPlayerDetail(identity);
       expect(dialog.open).toHaveBeenCalledTimes(1);
       expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+    });
+  });
+
+
+  describe('shared draft list card detail boundary', () => {
+    function createCard() {
+      const data = jasmine.createSpyObj<DataService>('DataService', ['getLeagueWithPlayers']);
+      const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+      TestBed.configureTestingModule({ providers: [
+        { provide: DataService, useValue: data },
+        { provide: MatDialog, useValue: dialog }
+      ] });
+      const card = TestBed.runInInjectionContext(() => new DraftPickPlayerCardComponent());
+      const identity = { ID: reusedIdPlayer.ID, Name: reusedIdPlayer.Name, Position: reusedIdPlayer.Position,
+        Picture: reusedIdPlayer.Picture, TeamNFL: reusedIdPlayer.TeamNFL };
+      return { data, dialog, card, identity };
+    }
+
+    it('opens existing full players directly without loading a second context', () => {
+      const { data, dialog, card } = createCard();
+      card.player = reusedIdPlayer;
+      card.openPlayerDetail();
+      expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
+    });
+
+    it('loads the full player only on a lean-card click and rejects ambiguous identity', () => {
+      const { data, dialog, card, identity } = createCard();
+      card.playerIdentity = identity;
+      expect(card.displayPlayer).toBe(identity);
+      expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+      data.getLeagueWithPlayers.and.returnValues(
+        of({ players: [reusedIdPlayer, reusedIdPlayer] } as unknown as LeagueWithPlayers),
+        of({ players: [reusedIdPlayer] } as unknown as LeagueWithPlayers)
+      );
+      card.openPlayerDetail();
+      expect(card.playerError).toBeTrue();
+      expect(dialog.open).not.toHaveBeenCalled();
+      card.openPlayerDetail();
+      expect(card.playerError).toBeFalse();
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
     });
   });
 });
