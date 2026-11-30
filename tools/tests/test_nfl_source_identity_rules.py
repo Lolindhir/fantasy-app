@@ -758,6 +758,25 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
             self.assertEqual(season in years(final_intervals.get(key, [])),
                              season in years(trial_intervals.get(key, [])), key)
 
+        # Run the exact Deep mapping and product classifiers on the read-only
+        # current replay, before requesting a more expensive isolated Deep run.
+        from test_nfl_source_historical_identity_replay import (
+            _same_owner_espn_refresh_replacements, _classify_mapping_losses,
+            safe_current_pfr_product_refresh, safe_current_fumble_append,
+        )
+        same_owner = _same_owner_espn_refresh_replacements(
+            list(prior_by_id.values()), rebuilt, previous, trial, season,
+        )
+        unclassified, classified = _classify_mapping_losses(
+            old_intervals, trial_intervals, {**same_owner, **permitted}, season,
+        )
+        print("IDENTITY_REPLAY_DEEP_MAPPING_PREFLIGHT " + json.dumps({
+            "unclassified": unclassified,
+            "explicit_reviewed_losses": sum(row[0] in permitted for row in classified),
+            "same_owner_refresh_losses": sum(row[0] not in permitted for row in classified),
+            "lost_historical_resolution_conflicts": len(old_res - trial_res),
+        }, sort_keys=True), flush=True)
+
         # The full set of current conflict parties and the two unapproved PFR
         # moves need evidence, not a bulk acceptance of current graph results.
         conflict_rows = [c for c in current.get("Conflicts", []) if signature(c) not in old_conflicts]
@@ -833,6 +852,39 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         combines, _ = _combine_payloads(root, combine_dataset, combine_grouped, season, force=False)
         if season in combines:
             outputs.append((root / "data-source/nfl/combine" / f"{season}.json", combines[season]))
+
+        from nfl_source_data_lib.canonical_identity import identity_lookup, provider_mapping_lookup
+        from nfl_source_data_lib.combine import _draft_index
+        current_lookup = identity_lookup(rebuilt)
+        def mapping_owner(provider, token, year):
+            owner = provider_mapping_lookup(trial, provider, token, year)
+            return owner if owner == current_lookup.get((provider, token)) else None
+        reviewed_pfr_transfers = {(token, old, target[2])
+                                  for (provider, token, old), target in permitted.items()
+                                  if provider == "PFR" and token == target[1]}
+        replay_draft_index = _draft_index(drafts)
+        preflight = []
+        for path, after in outputs:
+            old = load_json(path, None)
+            if old == after or not isinstance(old, dict):
+                continue
+            relative = str(path.relative_to(root))
+            if "/combine/" in relative or "/snap-counts/" in relative:
+                product = "combine" if "/combine/" in relative else "snap-counts"
+                safe, changes = safe_current_pfr_product_refresh(
+                    old, after, season=season, product=product,
+                    reviewed_transfers=reviewed_pfr_transfers, mapping_owner=mapping_owner,
+                    draft_index=replay_draft_index,
+                )
+                preflight.append({"path": relative, "safe": safe, "owner_changes": changes})
+            elif "/special-teams-fumble-events/" in relative:
+                safe, added = safe_current_fumble_append(
+                    old, after, season=season, gsis_owner=lambda token: current_lookup.get(("GSIS", token)),
+                )
+                preflight.append({"path": relative, "safe": safe, "added": added})
+        print("IDENTITY_REPLAY_DEEP_PRODUCT_PREFLIGHT " + json.dumps({
+            "products": preflight, "failed": [row["path"] for row in preflight if not row["safe"]],
+        }, sort_keys=True), flush=True)
 
         def record_key(path, row):
             source_ids = row.get("SourceIDs") or {}
