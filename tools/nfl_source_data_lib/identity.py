@@ -995,16 +995,32 @@ def build_identities(
     list[dict[str, Any]],
     list[dict[str, Any]],
 ]:
-    raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(repo_root, datasets)
-    existing_candidates = existing_identity_candidates(repo_root)
-    raw_candidates.extend(historical_weekly_roster_identity_candidates(
-        repo_root, datasets, [*existing_candidates, *raw_candidates],
-    ))
     if observation_season is None:
         from .materialize import _observation_season
 
         observation_season = _observation_season(repo_root)
     adjudications, _ = current_identity_adjudication_state(repo_root, observation_season)
+    reviewed_dob = [d for d in adjudications if d.get("ReviewedBirthDateCorrection")]
+    if reviewed_dob:
+        raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(
+            repo_root, datasets, reviewed_dob,
+        )
+    else:
+        raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(repo_root, datasets)
+    existing_candidates = existing_identity_candidates(repo_root)
+    for decision in reviewed_dob:
+        dob = decision["ReviewedBirthDateCorrection"]
+        target = decision["TargetCanonicalPlayerID"]
+        matches = [c for c in existing_candidates if c.existing_internal_id == target]
+        if not matches or not any(c.ids.get("GSIS") == dob["GSIS"] for c in matches):
+            raise ValueError(f"{decision['Provenance']}: missing reviewed persisted DOB candidate")
+        for candidate in matches:
+            if candidate.birth_date not in {dob["OldBirthDate"], dob["CorrectedBirthDate"]}:
+                raise ValueError(f"{decision['Provenance']}: persisted candidate DOB changed")
+            candidate.birth_date = dob["CorrectedBirthDate"]
+    raw_candidates.extend(historical_weekly_roster_identity_candidates(
+        repo_root, datasets, [*existing_candidates, *raw_candidates],
+    ))
     adjudicated_transfers, overridden_claims = _apply_current_adjudications(
         adjudications,
         existing_candidates,
@@ -1104,6 +1120,14 @@ def build_identities(
     # #1756 reviewed decisions may not silently lose a token or claim it
     # for another component. The ordinary graph remains authoritative.
     for decision in adjudications:
+        dob = decision.get("ReviewedBirthDateCorrection")
+        if dob:
+            target = decision["TargetCanonicalPlayerID"]
+            for provider in ("GSIS", "ESPN", "MFL"):
+                token = (provider, dob[provider])
+                if current_claim_owners.get(token, set()) != {target}:
+                    raise ValueError(f"{decision['Provenance']}: reviewed DOB claim owner changed: {token}")
+                current_claim_sources[(provider, dob[provider], target)].add(decision["Provenance"])
         if decision.get("ReviewedSourceBridge"):
             target = decision["TargetCanonicalPlayerID"]
             for assignment in decision["ProviderAssignments"]:
