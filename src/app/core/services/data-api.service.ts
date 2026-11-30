@@ -7,6 +7,7 @@ import type { DecisionWindowsReadModel } from '../models/decision-window.models'
 import type { RawDraft } from '../models/draft.models';
 import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../models/fantasy-game-context.models';
 import type { DataTimestamps, RawLeague } from '../models/league.models';
+import type { NflScheduleReadModel } from '../models/nfl-schedule.models';
 import type { MatchupsReadModel } from '../models/matchup.models';
 import type { MatchupProjectionsReadModel } from '../models/matchup-projections.models';
 import type { PlayerWeekFantasyReadModel } from '../models/player-week-fantasy.models';
@@ -55,6 +56,7 @@ export interface PastSeasonIndexEntry {
     FantasyGameContext?: PastSeasonResourceIndex;
     WeeklyRecaps?: PastSeasonResourceIndex;
     SeasonStatistics?: PastSeasonResourceIndex;
+    NflSchedule?: PastSeasonResourceIndex;
   };
 }
 
@@ -182,6 +184,14 @@ export class DataApiService {
   }
 
   /** Context of all finished weeks of the running season (League Live); the file may not exist yet. */
+  getNflScheduleRaw(): Observable<NflScheduleReadModel> {
+    return this.http.get<NflScheduleReadModel>('data/NflSchedule.json');
+  }
+
+  getPastNflScheduleRaw(path: string): Observable<NflScheduleReadModel> {
+    return this.getPastResource<NflScheduleReadModel>(path, 'NflSchedule');
+  }
+
   getFantasyGameContextHistoryRaw(): Observable<HistoricalFantasyGameContextSeason> {
     return this.http.get<HistoricalFantasyGameContextSeason>('data/FantasyGameContextHistory.json');
   }

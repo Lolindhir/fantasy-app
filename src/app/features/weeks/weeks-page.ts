@@ -6,9 +6,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute } from '@angular/router';
-import { catchError, combineLatest, firstValueFrom, map, of, switchMap } from 'rxjs';
+import { catchError, combineLatest, firstValueFrom, map, type Observable, of, switchMap } from 'rxjs';
 
 import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
+import type { NflScheduleReadModel } from '../../core/models/nfl-schedule.models';
+import { buildNflWeekChips, buildNflWeekView, resolveNflWeek, type NflGameTile } from '../../shared/utils/nfl-schedule-view.util';
 import { DataService } from '../../core/services/data.service';
 import type { NFLTeam, PlayerIdentitySummary } from '../../core/models/player.models';
 import {
@@ -32,7 +34,7 @@ import {
   type WeeksSeasonOption
 } from '../../shared/utils/weeks-view.util';
 
-type WeeksTab = 'overview' | 'week';
+type WeeksTab = 'overview' | 'week' | 'nfl';
 
 @Component({
   selector: 'app-weeks-page',
@@ -166,6 +168,46 @@ export class WeeksPageComponent {
   readonly nflTeams = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.nflTeams ?? [] : []);
   readonly recapPlayerIdentities = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.identities ?? [] : []);
 
+  // NFL tab: separate schedule product, independent of the matchup validity logic.
+  readonly pickedNflWeek = signal<number | null>(null);
+  private readonly nflScheduleLoaded = toSignal(
+    toObservable(computed(() => (this.activeTab() === 'nfl' ? this.activeSeason() : null))).pipe(
+      switchMap(option => {
+        if (!option) return of(null);
+        const source: Observable<NflScheduleReadModel | null> = option.isCurrent ? this.dataService.getNflSchedule()
+          : option.nflSchedulePath ? this.dataService.getPastNflScheduleRaw(option.nflSchedulePath) : of(null);
+        return source.pipe(
+          map(schedule => ({ season: option.season, schedule })),
+          catchError(() => of({ season: option.season, schedule: null as NflScheduleReadModel | null }))
+        );
+      })
+    ),
+    { initialValue: null }
+  );
+  private readonly nflTeamsForTab = toSignal(
+    toObservable(computed(() => this.activeTab() === 'nfl')).pipe(
+      switchMap(on => on ? this.dataService.getNflTeams().pipe(catchError(() => of([] as NFLTeam[]))) : of(null))
+    ),
+    { initialValue: null }
+  );
+  readonly nflSchedule = computed(() => {
+    const loaded = this.nflScheduleLoaded();
+    return loaded && loaded.season === this.activeSeason()?.season ? loaded.schedule : null;
+  });
+  readonly nflChips = computed(() => buildNflWeekChips(this.nflSchedule()));
+  readonly hasNflFantasyPlayoff = computed(() => this.nflChips().some(chip => chip.isFantasyPlayoff));
+  readonly selectedNflWeek = computed(() => {
+    const schedule = this.nflSchedule();
+    return schedule ? resolveNflWeek(schedule, this.pickedNflWeek(), this.activeOrNextWeek()) : null;
+  });
+  readonly nflWeekView = computed(() => {
+    const schedule = this.nflSchedule();
+    const week = this.selectedNflWeek();
+    const teams = this.nflTeamsForTab();
+    if (!schedule || week === null || !teams) return null;
+    return buildNflWeekView(schedule, week, teams, this.contextForWeek(week));
+  });
+
   readonly firstPlayoffWeek = computed(() => this.weekTabs().find(tab => tab.isPlayoff)?.week ?? null);
 
   private readonly pointsFormatter = new Intl.NumberFormat('en-US', {
@@ -235,6 +277,66 @@ export class WeeksPageComponent {
     }
   }
 
+  selectNflWeek(week: number): void {
+    this.pickedNflWeek.set(week);
+  }
+
+  nflTileLabel(tile: NflGameTile): string {
+    const base = `${tile.away.abbr} at ${tile.home.abbr}`;
+    if (tile.final && tile.awayScore !== null && tile.homeScore !== null) {
+      return `${base}, ${tile.awayScore} to ${tile.homeScore}, final`;
+    }
+    return tile.kickoffLabel ? `${base}, kickoff ${tile.kickoffLabel}` : `${base}, upcoming`;
+  }
+
+  async openNflGame(gameId: string): Promise<void> {
+    const week = this.selectedNflWeek();
+    const context = this.contextForWeek(week);
+    const seasonData = this.data();
+    const league = this.base()?.leagueData.league;
+    if (!context || !seasonData || !league || this.openingMatchup() !== null) return;
+    this.openingMatchup.set(gameId);
+    this.matchupOpenError.set(false);
+    const isCurrentSelection = () => !this.destroyRef.destroyed && this.data() === seasonData;
+    try {
+      const detailContext = context === seasonData.activeContext
+        ? await firstValueFrom(this.dataService.getFantasyGameContextWithProjections(context).pipe(takeUntilDestroyed(this.destroyRef)))
+        : context;
+      if (!isCurrentSelection()) return;
+      const full = await firstValueFrom(this.dataService.getLeagueWithPlayers().pipe(takeUntilDestroyed(this.destroyRef)));
+      if (!isCurrentSelection()) return;
+      if (String(full.league.Season) !== String(league.Season) || full.league.LeagueID !== league.LeagueID) {
+        this.matchupOpenError.set(true);
+        return;
+      }
+      const data: FantasyGameContextDialogData = {
+        mode: 'game',
+        context: detailContext,
+        decisionWindows: null,
+        matchups: seasonData.matchups,
+        nflTeams: full.nflTeams,
+        league: { ...full.league, Teams: teamsWithSeasonIdentity(full.teams, this.base()?.teamSeasons ?? null, seasonData.season) },
+        gameId,
+        players: full.players ?? []
+      };
+      const { FantasyGameContextDialogComponent } = await import('../../shared/components/fantasy-game-context-dialog/fantasy-game-context-dialog');
+      if (!isCurrentSelection()) return;
+      this.dialog.open(FantasyGameContextDialogComponent, {
+        data,
+        width: 'calc(100vw - 16px)',
+        maxWidth: '760px',
+        maxHeight: 'calc(100dvh - 16px)',
+        autoFocus: false,
+        restoreFocus: true,
+        panelClass: 'fantasy-context-dialog-panel'
+      });
+    } catch {
+      if (isCurrentSelection()) this.matchupOpenError.set(true);
+    } finally {
+      this.openingMatchup.set(null);
+    }
+  }
+
   selectTab(tab: WeeksTab): void {
     this.activeTab.set(tab);
   }
@@ -243,6 +345,7 @@ export class WeeksPageComponent {
     this.matchupOpenError.set(false);
     this.pickedSeason.set(season);
     this.pickedWeek.set(null);
+    this.pickedNflWeek.set(null);
     this.requestedWeek.set(null);
     this.playedExpanded.set(false);
     this.activeTab.set('overview');
