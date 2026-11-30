@@ -506,6 +506,201 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         self.assertFalse(lost, "Existing identities disappeared")
         self.assertFalse(moves, f"Unapproved GSIS owner change: {moves}")
 
+        # Temporary read-only evidence for the #1756 Deep replay gate. Do not
+        # classify any additional loss as allowed just because a rebuild made it.
+        self._audit_replay_stages(root, datasets, season, decisions, prior_by_id,
+                                  rebuilt_by_id, claims, mapping_conflicts, rebuilt)
+
+    def _audit_replay_stages(self, root, datasets, season, decisions, prior_by_id,
+                             rebuilt_by_id, claims, mapping_conflicts, rebuilt):
+        import json
+        from collections import Counter, defaultdict
+        from unittest.mock import patch
+        from nfl_source_data_lib import phase1
+        from nfl_source_data_lib.common import load_json
+        from nfl_source_data_lib.provider_mappings import (
+            build_provider_mapping_payload, retire_merged_duplicate_mappings,
+        )
+        from nfl_source_data_lib.mapping_history import (
+            build_historical_app_mapping_claims, extend_provider_mapping_payload,
+        )
+        from nfl_source_data_lib.provisional_reconciliation import reconcile_provisional_app_mappings
+        from nfl_source_data_lib.draft import build_draft_files
+        from nfl_source_data_lib.combine import build_combine_files
+        from nfl_source_data_lib.materialize import _draft_payloads, _combine_payloads
+        from nfl_source_data_lib.identity_model import ANCHOR_ID_KEYS
+
+        mapping_path = root / "data-source/nfl/identities/provider-mappings.json"
+        previous = load_json(mapping_path)
+        def intervals(payload):
+            result = defaultdict(list)
+            for row in payload.get("Mappings", []):
+                key = (str(row["Provider"]), str(row["ExternalID"]), row["CanonicalPlayerID"])
+                lo, hi = int(row["FirstObservedSeason"]), int(row["LastObservedSeason"])
+                result[key].append((lo, hi))
+            return result
+        def years(spans):
+            return {y for lo, hi in spans for y in range(lo, hi + 1)}
+        def signature(row):
+            return (str(row["Provider"]), str(row["ExternalID"]),
+                    tuple(sorted(row.get("CanonicalPlayerIDs") or [])),
+                    row.get("FirstObservedSeason"), row.get("LastObservedSeason"))
+        old_intervals = intervals(previous)
+        old_conflicts = {signature(c) for c in previous.get("Conflicts", [])}
+        permitted = {}
+        for d in decisions:
+            if not d.get("ReviewedSourceBridge"):
+                continue
+            target = d["TargetCanonicalPlayerID"]
+            for a in d["ProviderAssignments"]:
+                for source in d["SourceCanonicalPlayerIDs"]:
+                    permitted[(a["Provider"], a["ExternalID"], source)] = (
+                        a["Provider"], a["ExternalID"], target)
+            if stale := d.get("StaleTargetESPN"):
+                permitted[("ESPN", stale, target)] = ("ESPN", d["ReviewedSourceBridge"]["ExternalID"], target)
+
+        stage_missing = {}
+        def capture_stage(label, payload):
+            after = intervals(payload)
+            missing = {key: sorted(years(spans) - years(after.get(key, [])))
+                       for key, spans in old_intervals.items()
+                       if years(spans) - years(after.get(key, []))}
+            stage_missing[label] = missing
+            print("IDENTITY_REPLAY_STAGE " + json.dumps({
+                "stage": label, "mappings": len(payload.get("Mappings", [])),
+                "conflicts": len(payload.get("Conflicts", [])), "missing_keys": len(missing),
+                "missing_by_provider": dict(Counter(key[0] for key in missing)),
+                "missing_before_current_season": sum(any(y < season for y in ys) for ys in missing.values()),
+            }, sort_keys=True), flush=True)
+
+        current = build_provider_mapping_payload(root, claims, list(mapping_conflicts), season)
+        capture_stage("current-claims", current)
+        historical_claims, historical_conflicts, historical_stats = build_historical_app_mapping_claims(root, rebuilt)
+        current = extend_provider_mapping_payload(current, historical_claims, historical_conflicts)
+        capture_stage("historical-extension", current)
+        current = reconcile_provisional_app_mappings(current, historical_claims)
+        capture_stage("provisional-reconciliation", current)
+        current = retire_merged_duplicate_mappings(current, decisions)
+        capture_stage("confirmed-duplicate-retirement", current)
+        final_intervals = intervals(current)
+        active_claims_by_owner = defaultdict(list)
+        active_claims_by_token = defaultdict(list)
+        for claim in claims:
+            active_claims_by_owner[(claim["Provider"], claim["CanonicalPlayerID"])].append(claim)
+            active_claims_by_token[(claim["Provider"], claim["ExternalID"])].append(claim)
+        final_owners = defaultdict(list)
+        for (provider, token, cid), spans in final_intervals.items():
+            final_owners[(provider, token)].append((cid, spans))
+        previous_rows = defaultdict(list)
+        for row in previous["Mappings"]:
+            previous_rows[(row["Provider"], row["ExternalID"], row["CanonicalPlayerID"])].append(row)
+        approved_count = 0
+        for key, missing_years in sorted(stage_missing["confirmed-duplicate-retirement"].items()):
+            replacement = permitted.get(key)
+            if replacement and missing_years == [season] and season in years(final_intervals.get(replacement, [])):
+                approved_count += 1
+                continue
+            provider, token, cid = key
+            old, new = prior_by_id.get(cid, {}), rebuilt_by_id.get(cid, {})
+            print("IDENTITY_REPLAY_UNEXPLAINED_MAPPING " + json.dumps({
+                "provider": provider, "token": token, "owner": cid,
+                "name": old.get("Name"), "position": old.get("Position"),
+                "missing_years": missing_years,
+                "missing_stages": {stage: losses.get(key, []) for stage, losses in stage_missing.items()},
+                "previous": previous_rows[key],
+                "old_ids": old.get("IDs"), "new_ids": new.get("IDs"),
+                "old_aliases": old.get("IDAliases"), "new_aliases": new.get("IDAliases"),
+                "current_same_owner_claims": active_claims_by_owner[(provider, cid)],
+                "current_old_token_claims": active_claims_by_token[(provider, token)],
+                "final_old_token_owners": final_owners[(provider, token)],
+                "existing_anchor_replacement_rule": provider in ANCHOR_ID_KEYS,
+            }, sort_keys=True), flush=True)
+        for row in current.get("Conflicts", []):
+            if signature(row) not in old_conflicts:
+                print("IDENTITY_REPLAY_NEW_CONFLICT " + json.dumps(row, sort_keys=True), flush=True)
+        print("IDENTITY_REPLAY_REVIEWED_LOSSES " + str(approved_count), flush=True)
+
+        # Build the same real current-season products without writing any files.
+        # Limit only the season enumeration here; full Deep still checks all seasons.
+        subset = {k: v for k, v in datasets.items() if k in {
+            "nflverse.snap-counts", "nflverse.player-stats", "nflverse.special-teams-fumble-events"}}
+        original_paths = phase1._persisted_season_paths
+        def current_paths(dataset):
+            return [(y, p) for y, p in original_paths(dataset) if y == season]
+        approved_pfr = frozenset((a["ExternalID"], d["TargetCanonicalPlayerID"])
+                                 for d in decisions
+                                 if d["ResolutionKind"] == "confirmed-unowned-provider-token"
+                                 for a in d["ProviderAssignments"] if a["Provider"] == "PFR")
+        with patch.object(phase1, "_persisted_season_paths", side_effect=current_paths):
+            outputs, _, _ = phase1.build_phase1_outputs(
+                root, subset, rebuilt, season, approved_snap_pfr_bindings=approved_pfr)
+        draft_dataset = datasets["nflverse.draft-picks"]
+        draft_grouped, _ = build_draft_files(draft_dataset, rebuilt)
+        drafts, _ = _draft_payloads(root, draft_dataset, draft_grouped, season, force=False)
+        combine_dataset = datasets["nflverse.combine"]
+        combine_grouped, _ = build_combine_files(combine_dataset, rebuilt, drafts)
+        combines, _ = _combine_payloads(root, combine_dataset, combine_grouped, season, force=False)
+        if season in combines:
+            outputs.append((root / "data-source/nfl/combine" / f"{season}.json", combines[season]))
+
+        def record_key(path, row):
+            source_ids = row.get("SourceIDs") or {}
+            if "/combine/" in path:
+                key = [source_ids, row.get("PlayerName"), row.get("Position"), row.get("School")]
+            elif "/snap-counts/" in path:
+                key = [row.get("GameID"), source_ids]
+            elif "/special-teams-fumble-events/" in path:
+                key = [row.get("GameID"), row.get("PlayID"), row.get("EventType"), source_ids]
+            else:
+                key = [row.get("SeasonType"), row.get("Week"), row.get("Team"), source_ids]
+            return json.dumps(key, sort_keys=True)
+        for path, after in outputs:
+            old = load_json(path, None)
+            if old == after:
+                continue
+            relative = str(path.relative_to(root))
+            if not isinstance(old, dict):
+                print("IDENTITY_REPLAY_PRODUCT_DIFF " + json.dumps({"path": relative, "new_partition": True}), flush=True)
+                continue
+            before_rows, after_rows = old.get("Records", []), after.get("Records", [])
+            before_index = defaultdict(list)
+            after_index = defaultdict(list)
+            for row in before_rows:
+                before_index[record_key(relative, row)].append(row)
+            for row in after_rows:
+                after_index[record_key(relative, row)].append(row)
+            field_counts = Counter()
+            owner_changes, fact_examples, ambiguous = [], [], []
+            for key in sorted(before_index.keys() & after_index.keys()):
+                olds, news = before_index[key], after_index[key]
+                if olds == news:
+                    continue
+                if len(olds) != 1 or len(news) != 1:
+                    ambiguous.append(key)
+                    continue
+                a, b = olds[0], news[0]
+                delta = {k: [a.get(k), b.get(k)] for k in sorted(a.keys() | b.keys())
+                         if a.get(k) != b.get(k)}
+                field_counts.update(delta.keys())
+                if "CanonicalPlayerID" in delta:
+                    owner_changes.append({"key": json.loads(key), "name": b.get("PlayerName"),
+                                          "old": a.get("CanonicalPlayerID"), "new": b.get("CanonicalPlayerID")})
+                facts = {k: v for k, v in delta.items() if k != "CanonicalPlayerID"}
+                if facts and len(fact_examples) < 3:
+                    fact_examples.append({"key": json.loads(key), "changes": facts})
+            print("IDENTITY_REPLAY_PRODUCT_DIFF " + json.dumps({
+                "path": relative, "before_rows": len(before_rows), "after_rows": len(after_rows),
+                "metadata_changes": {k: [old.get(k), after.get(k)] for k in old.keys() | after.keys()
+                                     if k != "Records" and old.get(k) != after.get(k)},
+                "removed_keys": len(before_index.keys() - after_index.keys()),
+                "added_keys": len(after_index.keys() - before_index.keys()),
+                "removed_sample": sorted(before_index.keys() - after_index.keys())[:3],
+                "added_sample": sorted(after_index.keys() - before_index.keys())[:3],
+                "ambiguous_changed_keys": ambiguous,
+                "changed_fields": dict(field_counts), "owner_changes": owner_changes,
+                "non_owner_examples": fact_examples,
+            }, sort_keys=True), flush=True)
+
 
 if __name__ == "__main__":
     unittest.main()
