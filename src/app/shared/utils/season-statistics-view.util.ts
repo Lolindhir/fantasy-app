@@ -1,4 +1,4 @@
-import type { LeagueSummary } from '../../core/models/league.models';
+import type { LeagueSummary, RegularSeasonTeam } from '../../core/models/league.models';
 import type { SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../core/models/season-statistics.models';
 
 /** Display-only helpers for the season statistics read model (Issue #506); no calculation of statistics happens here. */
@@ -29,13 +29,39 @@ export function currentStatisticsByTeam(
     const row = byTeam.get(String(team.TeamID));
     const standing = team.Placements?.Current?.Regular;
     if (!row || !standing || typeof team.Owner !== 'string' || !team.Owner.trim() || row.Owner !== team.Owner
-        || row.Games !== completed || [row.Wins, row.Losses, row.Ties].some(value => !Number.isSafeInteger(value) || value < 0)
-        || row.Wins + row.Losses + row.Ties !== completed
-        || row.Wins !== standing.Wins || row.Losses !== standing.Losses || row.Ties !== standing.Ties
-        || !Number.isFinite(row.Points) || !Number.isFinite(row.PointsAgainst)
-        || row.Points !== standing.Points || row.PointsAgainst !== standing.PointsAgainst) return null;
+        || !matchesRegularStanding(row, standing, completed)) return null;
   }
   return byTeam;
+}
+
+function matchesRegularStanding(
+  row: SeasonStatisticsTeam,
+  standing: Pick<RegularSeasonTeam, 'Wins' | 'Losses' | 'Ties' | 'Points' | 'PointsAgainst'>,
+  completed: number
+): boolean {
+  return row.Games === completed && [row.Wins, row.Losses, row.Ties].every(value => Number.isSafeInteger(value) && value >= 0)
+    && row.Wins + row.Losses + row.Ties === completed
+    && row.Wins === standing.Wins && row.Losses === standing.Losses && row.Ties === standing.Ties
+    && Number.isFinite(row.Points) && Number.isFinite(row.PointsAgainst)
+    && row.Points === standing.Points && row.PointsAgainst === standing.PointsAgainst;
+}
+
+/** Compare against that season's published standings, never today's roster identity or cutoff. */
+export function archivedStatisticsByTeam(
+  stats: SeasonStatisticsReadModel | null | undefined, season: string,
+  standings: readonly RegularSeasonTeam[]
+): Map<string, SeasonStatisticsTeam> | null {
+  const games = stats?.RegularSeasonGames;
+  if (!stats?.IsCompleted || String(stats.Season) !== season || games == null || !Number.isSafeInteger(games) || games < 1
+      || stats.AsOf?.CompletedWeeks !== games || !Number.isSafeInteger(stats.AsOf.LeagueScoredWeek)
+      || stats.AsOf.LeagueScoredWeek < games || !Array.isArray(stats.Teams) || !standings.length) return null;
+  const byTeam = statisticsByTeam(stats.Teams);
+  if (byTeam.size !== stats.Teams.length || byTeam.size !== standings.length
+      || new Set(standings.map(team => String(team.TeamID))).size !== standings.length) return null;
+  return standings.every(standing => {
+    const row = byTeam.get(String(standing.TeamID));
+    return row && !!standing.Owner?.trim() && row.Owner === standing.Owner && matchesRegularStanding(row, standing, games);
+  }) ? byTeam : null;
 }
 
 /** English number format with an explicit sign, for example +2.8 or -0.6; null stays unavailable. */

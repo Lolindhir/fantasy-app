@@ -478,11 +478,12 @@ export class DataService {
       switchMap(({ current, index }) => {
         const entries = (index?.Seasons ?? [])
           .map(entry => ({ season: String(entry.Season), path: entry.Resources?.SeasonStatistics }))
-          .filter(item => item.path?.Exists && item.path.Path);
+          .filter((item, _, all) => item.path?.Exists && item.path.Path
+            && all.filter(candidate => candidate.season === item.season).length === 1);
         if (entries.length === 0) return of({ current, bySeason: new Map<string, SeasonStatisticsReadModel>() });
         return forkJoin(entries.map(item =>
           this.getPastSeasonStatisticsRaw(item.path!.Path as string).pipe(
-            map(doc => [item.season, doc] as const),
+            map(doc => String(doc.Season) === item.season ? [item.season, doc] as const : null),
             catchError(() => of(null))
           )
         )).pipe(map(results => ({
