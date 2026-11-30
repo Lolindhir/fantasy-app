@@ -779,6 +779,16 @@ def validate_current_identity_adjudications_against_state(
                 str(adjudication["TargetCanonicalPlayerID"]), set()
             ).update(str(value) for value in adjudication["DuplicateCanonicalPlayerIDs"])
 
+    # Index once; a reviewed batch may contain hundreds of provider tokens.
+    active_mapping_owners: dict[tuple[str, str], set[str]] = {}
+    if any(d.get("ReviewedSourceBridge") or d.get("SuppressedUpstreamClaim") for d in adjudications):
+        for claim in mapping_claims or []:
+            first = int(claim.get("FirstObservedSeason") or observation_season)
+            last = int(claim.get("LastObservedSeason") or first)
+            if first <= observation_season <= last:
+                token = (str(claim.get("Provider")), str(claim.get("ExternalID")))
+                active_mapping_owners.setdefault(token, set()).add(str(claim.get("CanonicalPlayerID")))
+
     statuses: list[dict[str, str]] = []
     for adjudication in adjudications:
         adjudication_id = str(adjudication["AdjudicationID"])
@@ -816,13 +826,8 @@ def validate_current_identity_adjudications_against_state(
             def check_reviewed_token(token, allowed_owners):
                 if token_owners.get(token, set()) - allowed_owners or token in active_conflict_tokens:
                     raise ValueError(f"{adjudication_id}: reviewed token has unexpected owner/conflict: {token}")
-                for claim in mapping_claims or []:
-                    if (str(claim.get("Provider")), str(claim.get("ExternalID"))) != token:
-                        continue
-                    first = int(claim.get("FirstObservedSeason") or observation_season)
-                    last = int(claim.get("LastObservedSeason") or first)
-                    if first <= observation_season <= last and str(claim.get("CanonicalPlayerID")) not in allowed_owners:
-                        raise ValueError(f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}")
+                if active_mapping_owners.get(token, set()) - allowed_owners:
+                    raise ValueError(f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}")
 
             check_reviewed_token(anchor, {target_id})
             if suppression:
