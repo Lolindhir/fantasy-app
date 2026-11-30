@@ -11,7 +11,6 @@ import type {
   PlayerWeekFantasyReadModel,
   PlayerWeekFantasyRecord
 } from '../models/player-week-fantasy.models';
-import type { TeamCapOutlookReadModel } from '../models/team-cap-outlook.models';
 import type { RawTransaction } from '../models/transaction.models';
 import { DataApiService, type MovesDataLoadResult } from './data-api.service';
 import { DataService } from './data.service';
@@ -287,18 +286,13 @@ describe('DataService', () => {
 
 
   describe('published projections', () => {
-    const witness: TeamCapOutlookReadModel = {
-      ContractVersion: 1, CanonicalLeagueID: 'nfl-reise', ProviderLeagueID: 'league-1', Season: 2026,
-      AsOfFinalScoredWeek: 1, Models: { RosterCap: 'roster-cap-v1', AutoCut: 'auto-cut-v1' },
-      SalaryRelevantTeamSize: 1, SalaryCap: 1, SalaryCapProjected: 1, Teams: []
-    };
     function stub(
       context: FantasyGameContextReadModel,
       playerWeekFantasy: PlayerWeekFantasyReadModel | null,
       matchupProjections: MatchupProjectionsReadModel | null
     ): void {
       dataApiService.getFantasyGameContextRaw.and.returnValue(of(context));
-      dataApiService.getTeamCapOutlookRaw.and.returnValue(of(witness));
+      dataApiService.getTeamCapOutlookRaw.and.returnValue(throwError(() => new Error('salary unavailable')));
       dataApiService.getPlayerWeekFantasyRaw.and.returnValue(
         playerWeekFantasy ? of(playerWeekFantasy) : throwError(() => new Error('unavailable'))
       );
@@ -317,7 +311,7 @@ describe('DataService', () => {
 
       expect(dataApiService.getTeamCapOutlookRaw).not.toHaveBeenCalled();
       const enriched = await firstValueFrom(service.getFantasyGameContextWithProjections(base));
-      expect(dataApiService.getTeamCapOutlookRaw).toHaveBeenCalledTimes(1);
+      expect(dataApiService.getTeamCapOutlookRaw).not.toHaveBeenCalled();
       expect(dataApiService.getFantasyGameContextRaw).toHaveBeenCalledTimes(1);
       expect(dataApiService.getPlayerWeekFantasyRaw).toHaveBeenCalledTimes(1);
       expect(dataApiService.getMatchupProjectionsRaw).toHaveBeenCalledTimes(1);
@@ -400,20 +394,40 @@ describe('DataService', () => {
       expect(await firstValueFrom(service.getFantasyGameContext())).toBe(context);
     });
 
-    it('keeps the raw context when league identity evidence is missing, stale or contradictory', async () => {
+    it('keeps the raw context when its own active league identity is missing, stale or contradictory', async () => {
+      const context = createFantasyGameContext();
+      for (const invalid of [
+        { ...context, ProviderLeagueID: 'other-provider' },
+        { ...context, ProviderLeagueID: undefined },
+        { ...context, CanonicalLeagueID: undefined },
+        { ...context, CanonicalLeagueID: ' ' },
+        { ...context, CanonicalLeagueID: ' nfl-reise' },
+        { ...context, Season: '2025' },
+        { ...context, Week: 0 }
+      ]) {
+        stub(invalid, createPlayerWeekFantasy(), createMatchupProjections());
+        expect(await firstValueFrom(service.getFantasyGameContext())).toBe(invalid);
+        expect(await firstValueFrom(service.getFantasyGameContextWithProjections(invalid))).toBe(invalid);
+      }
+      expect(dataApiService.getTeamCapOutlookRaw).not.toHaveBeenCalled();
+    });
+
+    it('keeps both valid projection joins independent from salary availability', async () => {
       const context = createFantasyGameContext();
       stub(context, createPlayerWeekFantasy(), createMatchupProjections());
-      for (const invalid of [
-        { ...witness, ProviderLeagueID: 'other-provider' },
-        { ...witness, Season: 2025 },
-        { ...witness, CanonicalLeagueID: ' ' },
-        { ...witness, ContractVersion: 2 }
-      ]) {
-        dataApiService.getTeamCapOutlookRaw.and.returnValue(of(invalid));
-        expect(await firstValueFrom(service.getFantasyGameContext())).toBe(context);
-      }
-      dataApiService.getTeamCapOutlookRaw.and.returnValue(throwError(() => new Error('unavailable')));
-      expect(await firstValueFrom(service.getFantasyGameContextWithProjections(context))).toBe(context);
+      const enriched = await firstValueFrom(service.getFantasyGameContext());
+      expect(enriched.Games[0].FantasyTeams[0].Players[0].Prediction?.Points).toBe(10);
+      expect(enriched.FantasyMatchups[0].Projection?.Teams.length).toBe(2);
+      expect(dataApiService.getTeamCapOutlookRaw).not.toHaveBeenCalled();
+    });
+
+    it('rejects duplicate context matchup IDs without blocking the independent player join', async () => {
+      const context = createFantasyGameContext();
+      context.FantasyMatchups.push({ ...context.FantasyMatchups[0] });
+      stub(context, createPlayerWeekFantasy(), createMatchupProjections());
+      const result = await firstValueFrom(service.getFantasyGameContext());
+      expect(result.Games[0].FantasyTeams[0].Players[0].Prediction?.Points).toBe(10);
+      expect(result.FantasyMatchups.every(matchup => matchup.Projection === undefined)).toBeTrue();
     });
 
     it('does not attach a matchup projection to contradictory or duplicate participants', async () => {
@@ -532,8 +546,10 @@ describe('DataService', () => {
     };
 
     return {
-      SchemaVersion: 5,
+      SchemaVersion: 6,
       LeagueID: 'league-1',
+      CanonicalLeagueID: 'nfl-reise',
+      ProviderLeagueID: 'league-1',
       Season: '2026',
       Week: 3,
       ScoringState: 'partial',

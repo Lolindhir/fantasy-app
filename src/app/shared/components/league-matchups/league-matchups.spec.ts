@@ -269,6 +269,15 @@ describe('LeagueMatchupsComponent scoring overview', () => {
     expect(component.winChance(component.matchups[0], context)).toBeNull();
   });
 
+  it('shows unavailable projections explicitly while the actual matchup remains usable', () => {
+    const element: HTMLElement = fixture.nativeElement;
+    const plate = element.querySelector<HTMLElement>('.matchup-score-plate');
+    expect(plate?.querySelector('[data-projection-unavailable]')).not.toBeNull();
+    expect(plate?.querySelectorAll('.matchup-projection-value').length).toBe(2);
+    expect(plate?.querySelector('.matchup-projection-value')?.textContent?.trim()).toBe('–');
+    expect(element.querySelector('.matchup-card')?.getAttribute('role')).toBe('button');
+  });
+
   it('renders non-zero scores in one neutral shared score plate without inferring Final', () => {
     const element: HTMLElement = fixture.nativeElement;
     const plate = element.querySelector<HTMLElement>('.matchup-score-plate');

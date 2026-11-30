@@ -145,7 +145,7 @@
                 <span class="matchup-vs" aria-hidden="true">VS</span>
                 <strong class="matchup-score-value matchup-score-value--right">{{ matchup.right.pointsDisplay }}</strong>
                 <ng-container *ngIf="fantasyContextState$ | async as projectionState">
-                  <ng-container *ngIf="matchupProjection(matchup, projectionState.context) as projection">
+                  <ng-container *ngIf="matchupProjection(matchup, projectionState.context) as projection; else unavailableProjection">
                     <span
                       class="matchup-projection-value matchup-score-value--left"
                       [attr.aria-label]="(projection.leftFallback ? 'Season Best Ball efficiency estimate ' : 'Projected final score ') + projection.left"
@@ -158,6 +158,13 @@
                       [attr.title]="projection.rightFallback ? 'Season-to-date Best Ball × historical manager efficiency (fallback)' : null"
                     >{{ projection.right }}</span>
                   </ng-container>
+                  <ng-template #unavailableProjection>
+                    <ng-container *ngIf="interactiveWeekReady && matchup.completionState !== 'final'">
+                      <span class="matchup-projection-value matchup-score-value--left">–</span>
+                      <span class="matchup-vs" data-projection-unavailable title="Published matchup projection unavailable" aria-label="Published matchup projection unavailable">PROJ.</span>
+                      <span class="matchup-projection-value matchup-score-value--right">–</span>
+                    </ng-container>
+                  </ng-template>
                 </ng-container>
               </div>
 
