@@ -620,6 +620,130 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
                 print("IDENTITY_REPLAY_NEW_CONFLICT " + json.dumps(row, sort_keys=True), flush=True)
         print("IDENTITY_REPLAY_REVIEWED_LOSSES " + str(approved_count), flush=True)
 
+        # Compare temporal resolution on the exact tokens in the reviewed
+        # current-year transfer batch. This is a counterfactual only: it does
+        # not change production mapping resolution or historical snapshots.
+        from nfl_source_data_lib import mapping_history
+        import subprocess
+        reviewed_tokens = {key[:2] for key in permitted}
+        season_owners = defaultdict(set)
+        conflicted = set()
+        for (provider, token, cid), spans in old_intervals.items():
+            if (provider, token) in reviewed_tokens:
+                for year in years(spans):
+                    if year < season:
+                        season_owners[(year, provider, token)].add(cid)
+        for row in previous.get("Conflicts", []):
+            provider, token = row["Provider"], str(row["ExternalID"])
+            if (provider, token) in reviewed_tokens:
+                for year in range(int(row["FirstObservedSeason"]), int(row["LastObservedSeason"]) + 1):
+                    if year < season:
+                        conflicted.add((year, provider, token))
+        overlays = defaultdict(dict)
+        for (year, provider, token), owner_set in season_owners.items():
+            if len(owner_set) == 1 and (year, provider, token) not in conflicted:
+                overlays[year][(provider, token)] = next(iter(owner_set))
+
+        orig_app = mapping_history._resolve_snapshot_row
+        orig_crosswalk = mapping_history._resolve_historical_crosswalk_row
+        # Cache the combined lookup per year instead of rebuilding it per row.
+        lookup_cache = {}
+        def cached_resolver(original):
+            def resolve(row, *, season, lookup, source):
+                if season in overlays:
+                    if season not in lookup_cache:
+                        lookup_cache[season] = {**lookup, **overlays[season]}
+                    lookup = lookup_cache[season]
+                return original(row, season=season, lookup=lookup, source=source)
+            return resolve
+        with patch.object(mapping_history, "_resolve_snapshot_row", side_effect=cached_resolver(orig_app)), \
+             patch.object(mapping_history, "_resolve_historical_crosswalk_row", side_effect=cached_resolver(orig_crosswalk)):
+            trial_claims, trial_resolution_conflicts, trial_stats = mapping_history.build_historical_app_mapping_claims(root, rebuilt)
+        trial = build_provider_mapping_payload(root, claims, list(mapping_conflicts), season)
+        trial = extend_provider_mapping_payload(trial, trial_claims, trial_resolution_conflicts)
+        trial = reconcile_provisional_app_mappings(trial, trial_claims)
+        trial = retire_merged_duplicate_mappings(trial, decisions)
+        actual_conflicts = {signature(c) for c in current.get("Conflicts", [])}
+        trial_conflicts = {signature(c) for c in trial.get("Conflicts", [])}
+        def res_sig(c):
+            return json.dumps(c, sort_keys=True)
+        old_res = {res_sig(c) for c in previous.get("HistoricalResolutionConflicts", [])}
+        actual_res = {res_sig(c) for c in current.get("HistoricalResolutionConflicts", [])}
+        trial_res = {res_sig(c) for c in trial.get("HistoricalResolutionConflicts", [])}
+        trial_intervals = intervals(trial)
+        lost_history = [(key, sorted(years(spans) - years(trial_intervals.get(key, []))))
+                        for key, spans in old_intervals.items()
+                        if any(y < season for y in years(spans) - years(trial_intervals.get(key, [])))]
+        print("IDENTITY_REPLAY_TEMPORAL_TRIAL " + json.dumps({
+            "overlay_sizes": {year: len(values) for year, values in overlays.items()},
+            "actual_new_conflicts": len(actual_conflicts - old_conflicts),
+            "trial_new_conflicts": len(trial_conflicts - old_conflicts),
+            "removed_by_trial": sorted(actual_conflicts - trial_conflicts),
+            "introduced_by_trial": sorted(trial_conflicts - actual_conflicts),
+            "actual_new_resolution_conflicts": [json.loads(c) for c in sorted(actual_res - old_res)],
+            "trial_new_resolution_conflicts": [json.loads(c) for c in sorted(trial_res - old_res)],
+            "lost_historical_mappings": lost_history,
+            "actual_current_owner_changes": [
+                (key, sorted(years(spans)), sorted(years(trial_intervals.get(key, []))))
+                for key, spans in final_intervals.items()
+                if (season in years(spans)) != (season in years(trial_intervals.get(key, [])))],
+            "trial_added_current_owners": [key for key, spans in trial_intervals.items()
+                                           if key not in final_intervals and season in years(spans)],
+        }, sort_keys=True), flush=True)
+
+        # The full set of current conflict parties and the two unapproved PFR
+        # moves need evidence, not a bulk acceptance of current graph results.
+        conflict_rows = [c for c in current.get("Conflicts", []) if signature(c) not in old_conflicts]
+        focus_ids = {cid for c in conflict_rows for cid in c["CanonicalPlayerIDs"]}
+        focus_ids.update({"NFLP-845f60bdfa9030f82510", "NFLP-8198e8b8ee27bc509bda",
+                          "NFLP-c646df518b8cad495b71", "NFLP-3a824c8163ed4dcd2e51",
+                          "NFLP-76c16e95bab276d9dcd8", "NFLP-1a74fcc346241da954f0",
+                          "NFLP-c0ffdcb59ec146e09332", "NFLP-c2d8e47df0e16fba5b04",
+                          "NFLP-11951ce48e1a30439a85"})
+        for cid in sorted(focus_ids):
+            old, new = prior_by_id.get(cid), rebuilt_by_id.get(cid)
+            old_claims = [row for key, rows in previous_rows.items() if key[2] == cid for row in rows]
+            relevant = [c for c in conflict_rows if cid in c["CanonicalPlayerIDs"]]
+            print("IDENTITY_REPLAY_CONFLICT_PARTY " + json.dumps({
+                "id": cid, "old": old, "new": new, "old_mappings": old_claims,
+                "new_conflicts": [{"provider": c["Provider"], "token": c["ExternalID"],
+                                   "first": c["FirstObservedSeason"], "last": c["LastObservedSeason"]}
+                                  for c in relevant],
+            }, sort_keys=True), flush=True)
+        pfr_focus = {"NFLP-fa8d43c7b6e0008e4f19", "NFLP-47ad6a4499b474729959",
+                     "NFLP-339a8f6cd057670d0feb", "NFLP-b9b94d39535f35f20214",
+                     "NFLP-845f60bdfa9030f82510", "NFLP-8198e8b8ee27bc509bda"}
+        for cid in sorted(pfr_focus):
+            refs = {}
+            for scope in ("data-source/nfl", "data-source/leagues", "data-derived", "public/data", "fantasy-management"):
+                result = subprocess.run(["git", "grep", "-l", "-F", cid, "--", scope],
+                                        cwd=root, capture_output=True, text=True, timeout=60)
+                if result.returncode not in (0, 1):
+                    raise RuntimeError(result.stderr)
+                paths = [p for p in result.stdout.splitlines() if "/identities/" not in p]
+                if paths:
+                    refs[scope] = {"files": len(paths), "sample": paths[:12]}
+            print("IDENTITY_REPLAY_PFR_REFERENCES " + json.dumps({"id": cid, "refs": refs}), flush=True)
+
+        replacement_checks = []
+        for key, missing_years in sorted(stage_missing["confirmed-duplicate-retirement"].items()):
+            if key in permitted:
+                continue
+            provider, token, cid = key
+            candidates = active_claims_by_owner[(provider, cid)]
+            replacement_checks.append({
+                "owner": cid, "provider": provider, "old": token, "missing_years": missing_years,
+                "replacements": [{
+                    "token": c["ExternalID"],
+                    "current_mapping_owners": sorted(owner for owner, spans in final_owners[(provider, c["ExternalID"])]
+                                                     if season in years(spans)),
+                    "active_conflict": any(c2["Provider"] == provider and c2["ExternalID"] == c["ExternalID"]
+                                           and c2["FirstObservedSeason"] <= season <= c2["LastObservedSeason"]
+                                           for c2 in current.get("Conflicts", [])),
+                } for c in candidates],
+            })
+        print("IDENTITY_REPLAY_REPLACEMENT_CHECKS " + json.dumps(replacement_checks, sort_keys=True), flush=True)
+
         # Build the same real current-season products without writing any files.
         # Limit only the season enumeration here; full Deep still checks all seasons.
         subset = {k: v for k, v in datasets.items() if k in {
