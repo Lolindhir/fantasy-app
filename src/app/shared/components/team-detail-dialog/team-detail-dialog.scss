@@ -62,6 +62,11 @@
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
+.roster-table-scroll .mat-mdc-header-cell { position: sticky; top: 0; z-index: 3; background: #fef8fc; }
+@media (min-width: 701px) {
+  /* Desktop: the table scrolls on both axes, so the vertical scrollbar and the horizontal one stay visible. */
+  .roster-table-scroll { max-height: max(260px, calc(90dvh - 410px)); overflow-y: scroll; }
+}
 .roster-table-scroll app-player-list { display: block; width: max-content; min-width: 100%; }
 .roster-table-scroll .team-roster-metrics {
   width: max-content;
