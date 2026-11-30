@@ -9,9 +9,19 @@ import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-deta
 
 export type TeamLineupPlayerStatus = 'Starter' | 'Bench' | 'Taxi' | 'IR';
 
+export interface TeamLineupPlayerPoints {
+  /** Published points of the played game, "—" when none is published. */
+  pointsText: string;
+  /** Published projection of the week; null without an available projection. */
+  projectedText: string | null;
+  tone: 'above' | 'below' | 'even' | null;
+}
+
 export interface TeamLineupPlayerRow {
   player: Player;
   statuses: TeamLineupPlayerStatus[];
+  /** Only present for played or live games. */
+  points?: TeamLineupPlayerPoints | null;
 }
 
 export function getTeamLineupPlayerStatuses(

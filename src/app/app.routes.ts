@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { OverviewComponent } from './features/overview/overview';
 import { TeamListComponent } from './features/teams/team-list/team-list';
 import { WeeksPageComponent } from './features/weeks/weeks-page';
-import { PlayersPageComponent } from './features/players/players-page/players-page';
 import { DraftsPageComponent } from './features/drafts/drafts-page';
 import { LeagueActivityComponent } from './features/league-activity/league-activity';
 import { TradeSimulatorComponent } from './features/trade/trade-simulator/trade-simulator';
@@ -17,7 +16,7 @@ export const routes: Routes = [
   { path: 'stats', loadComponent: () => import('./features/stats/stats-page').then(m => m.StatsPageComponent) },
   { path: 'hall-of-fame', loadComponent: () => import('./features/hall-of-fame/hall-of-fame-page').then(m => m.HallOfFamePageComponent) },
   { path: 'standings', loadComponent: () => import('./features/standings/standings-page').then(m => m.StandingsPageComponent) },
-  { path: 'players', component: PlayersPageComponent },
+  { path: 'players', loadComponent: () => import('./features/players/players-page/players-page').then(m => m.PlayersPageComponent) },
   { path: 'drafts', component: DraftsPageComponent },
   { path: 'moves', component: LeagueActivityComponent },
   { path: 'league-activity', redirectTo: 'moves', pathMatch: 'full' },
