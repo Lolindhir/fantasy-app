@@ -78,9 +78,19 @@ class RoutingTests(unittest.TestCase):
                 self.assertIn("consumer-restore", result["selected"])
 
     def test_app_consumer_contract_harness_is_angular_only(self):
+        # Exercise the actual inventory registration, not the minimal routing fixture.
+        inventory = json.loads((ci.ROOT / ".github/ci-test-inventory.json").read_text(encoding="utf-8"))
         for path in ("tools/tests/app-consumer-contract.test.cjs", "tools/tests/app_consumer_contract_check.py"):
             with self.subTest(path=path):
-                self.assertEqual(["angular"], self.choose(path)["blocks"])
+                result = ci.select([{"filename": path, "status": "modified"}], inventory)
+                self.assertEqual(["angular"], result["blocks"])
+                self.assertEqual([], result["selected"])
+                self.assertFalse(result["uncertain"])
+
+        # A missing test registration must still fail closed.
+        unregistered = self.choose("tools/tests/app-consumer-contract.test.cjs")
+        self.assertEqual(set(ci.BLOCKS), set(unregistered["blocks"]))
+        self.assertTrue(unregistered["uncertain"])
 
     def test_scheduler_and_powershell_changes_select_their_own_block(self):
         self.assertEqual(["scheduler"], self.choose("tools/run-workflow-scheduler-runtime.cjs")["blocks"])
