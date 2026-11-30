@@ -256,6 +256,102 @@ def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=()) ->
     return not rejected
 
 
+def safe_current_pfr_product_refresh(old, new, *, season, product, reviewed_transfers,
+                                     mapping_owner, draft_index=None):
+    """Classify current snap/combine identity enrichments, never historical edits.
+
+    Source facts must remain identical. An existing owner may change only for
+    the exact confirmed token/from/to decision, and every changed resolution
+    must agree with the unambiguous season-aware provider mapping.
+    """
+    dataset = {"snap-counts": "nflverse.snap-counts", "combine": "nflverse.combine"}[product]
+    if (old.get("Season") != season or new.get("Season") != season
+            or old.get("SourceDataset") != dataset or new.get("SourceDataset") != dataset
+            or {k: v for k, v in old.items() if k != "Records"} !=
+               {k: v for k, v in new.items() if k != "Records"}):
+        return False, []
+    if product == "snap-counts" and old.get("Finalized") is not False:
+        return False, []
+    def index(payload):
+        rows = payload.get("Records")
+        if not isinstance(rows, list):
+            return None
+        result = {}
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("SourceIDs"), dict):
+                return None
+            if product == "snap-counts":
+                key = (row.get("GameID"), row["SourceIDs"].get("PFR"))
+                if not all(key):
+                    return None
+            else:
+                key = json.dumps([row["SourceIDs"], row.get("PlayerName"),
+                                  row.get("Position"), row.get("School")], sort_keys=True)
+            if key in result:
+                return None
+            result[key] = row
+        return result
+    before, after = index(old), index(new)
+    if before is None or after is None or before.keys() != after.keys():
+        return False, []
+    changes = []
+    ignored = {"CanonicalPlayerID"}
+    if product == "combine":
+        ignored |= {"IdentityResolution", "Draft"}
+    for key in before:
+        a, b = before[key], after[key]
+        if a == b:
+            continue
+        if {k: v for k, v in a.items() if k not in ignored} != {k: v for k, v in b.items() if k not in ignored}:
+            return False, changes
+        old_id, new_id = a.get("CanonicalPlayerID"), b.get("CanonicalPlayerID")
+        token = b["SourceIDs"].get("PFR")
+        if not token or not new_id or mapping_owner("PFR", token, season) != new_id:
+            return False, changes
+        if old_id and old_id != new_id and (token, old_id, new_id) not in reviewed_transfers:
+            return False, changes
+        if product == "combine":
+            if b.get("IdentityResolution") != {"Status": "resolved", "Provider": "PFR", "ExternalID": token}:
+                return False, changes
+            if draft_index is None or b.get("Draft") != draft_index.get((season, new_id)):
+                return False, changes
+        changes.append((token, old_id, new_id))
+    return True, changes
+
+
+def safe_current_fumble_append(old, new, *, season, gsis_owner):
+    """Accept only source-keyed current-season additions; all old events stay exact."""
+    if (old.get("Season") != season or new.get("Season") != season
+            or old.get("Finalized") is not False or new.get("Finalized") is not False
+            or old.get("SourceDataset") != "nflverse.special-teams-fumble-events"
+            or {k: v for k, v in old.items() if k != "Records"} !=
+               {k: v for k, v in new.items() if k != "Records"}):
+        return False, 0
+    def index(payload):
+        rows = payload.get("Records")
+        if not isinstance(rows, list):
+            return None
+        result = {}
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("SourceIDs"), dict):
+                return None
+            key = (row.get("GameID"), row.get("PlayID"), row.get("EventType"), row["SourceIDs"].get("GSIS"))
+            if any(v is None or v == "" for v in key) or key in result:
+                return None
+            result[key] = row
+        return result
+    before, after = index(old), index(new)
+    if before is None or after is None or not before.keys() <= after.keys():
+        return False, 0
+    if any(row != after[key] for key, row in before.items()):
+        return False, 0
+    added = after.keys() - before.keys()
+    if any(not after[key].get("CanonicalPlayerID") or
+           gsis_owner(key[-1]) != after[key]["CanonicalPlayerID"] for key in added):
+        return False, 0
+    return True, len(added)
+
+
 def _reviewed_mapping_replacements(decisions, season):
     """Only explicit reviewed current-year transfers or stale ESPN replacements."""
     replacements = {}
@@ -523,6 +619,56 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
     print("#1061 provider and potential-duplicate audit: "
           + json.dumps(report, ensure_ascii=False), flush=True)
     return report
+
+
+class CurrentReviewedProductRefreshTests(unittest.TestCase):
+    def test_snap_owner_move_must_be_reviewed_and_temporally_unambiguous(self):
+        def payload(owner, snaps=15):
+            return {"Season": 2026, "Week": 1, "Finalized": False,
+                    "SourceDataset": "nflverse.snap-counts", "SchemaVersion": 1,
+                    "Records": [{"GameID": "game", "SourceIDs": {"PFR": "Test00"},
+                                 "CanonicalPlayerID": owner, "DefenseSnaps": snaps}]}
+        old, new = payload("NFLP-old"), payload("NFLP-new")
+        allowed = {("Test00", "NFLP-old", "NFLP-new")}
+        def check(a, b, transfers=allowed, owner="NFLP-new"):
+            return safe_current_pfr_product_refresh(
+                a, b, season=2026, product="snap-counts", reviewed_transfers=transfers,
+                mapping_owner=lambda *_: owner)[0]
+        self.assertTrue(check(old, new))
+        self.assertFalse(check(old, new, set()))
+        self.assertFalse(check(old, new, owner=None))
+        self.assertFalse(check(old, payload("NFLP-new", 16)))
+        self.assertFalse(check(dict(old, Finalized=True), dict(new, Finalized=True)))
+        self.assertTrue(check(payload(None), new, set()))
+
+    def test_combine_draft_link_is_checked_against_canonical_draft(self):
+        def payload(owner, draft):
+            return {"Season": 2026, "Finalized": True, "SourceDataset": "nflverse.combine",
+                    "SchemaVersion": 1, "Records": [{"SourceIDs": {"PFR": "Test00"},
+                    "PlayerName": "Test", "Position": "DT", "School": "Test",
+                    "CanonicalPlayerID": owner,
+                    "IdentityResolution": {"Status": "resolved", "Provider": "PFR", "ExternalID": "Test00"},
+                    "Draft": draft}]}
+        before = payload("NFLP-old", {"OverallPick": 1})
+        after = payload("NFLP-new", None)
+        opts = dict(season=2026, product="combine",
+                    reviewed_transfers={("Test00", "NFLP-old", "NFLP-new")},
+                    mapping_owner=lambda *_: "NFLP-new")
+        self.assertTrue(safe_current_pfr_product_refresh(before, after, draft_index={}, **opts)[0])
+        self.assertFalse(safe_current_pfr_product_refresh(
+            before, after, draft_index={(2026, "NFLP-new"): {"OverallPick": 1}}, **opts)[0])
+
+    def test_fumble_append_preserves_old_events_and_validates_new_owner(self):
+        def row(play, owner):
+            return {"GameID": "game", "PlayID": play, "EventType": "forced-fumble",
+                    "SourceIDs": {"GSIS": str(play)}, "CanonicalPlayerID": owner}
+        before = {"Season": 2026, "Week": 12, "Finalized": False,
+                  "SourceDataset": "nflverse.special-teams-fumble-events", "Records": [row(1, "a")]}
+        after = dict(before, Records=[row(1, "a"), row(2, "b")])
+        self.assertEqual((True, 1), safe_current_fumble_append(before, after, season=2026, gsis_owner=lambda _: "b"))
+        self.assertFalse(safe_current_fumble_append(before, after, season=2026, gsis_owner=lambda _: "c")[0])
+        self.assertFalse(safe_current_fumble_append(before, dict(after, Records=[row(1, "c"), row(2, "b")]),
+                                                   season=2026, gsis_owner=lambda _: "b")[0])
 
 
 class SameOwnerESPNRefreshTests(unittest.TestCase):
@@ -915,6 +1061,56 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                     flush=True,
                 )
                 fixed.add(live_profiles)
+            # Only the reviewed current-season PFR corrections and verified
+            # null fills may affect snap/combine identity output. Frozen source
+            # facts and all unrelated output paths retain their existing gate.
+            from nfl_source_data_lib.canonical_identity import identity_lookup, provider_mapping_lookup
+            from nfl_source_data_lib.combine import _draft_index
+            new_identity = json.loads((root / "data-source/nfl/identities/players.json").read_text(
+                encoding="utf-8"))["Players"]
+            new_mapping = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text(
+                encoding="utf-8"))
+            current_lookup = identity_lookup(new_identity)
+            reviewed_pfr_transfers = {
+                (a["ExternalID"], source, d["TargetCanonicalPlayerID"])
+                for d in decisions if d.get("ReviewedSourceBridge")
+                for a in d["ProviderAssignments"] if a["Provider"] == "PFR"
+                for source in d["SourceCanonicalPlayerIDs"]
+            }
+            def mapping_owner(provider, token, year):
+                owner = provider_mapping_lookup(new_mapping, provider, token, year)
+                if owner != current_lookup.get((provider, token)):
+                    return None
+                return owner
+            draft_path = root / f"data-source/nfl/draft/{season}.json"
+            draft_index = _draft_index({season: json.loads(draft_path.read_text(encoding="utf-8"))})
+            for path in changed:
+                if path == f"data-source/nfl/combine/{season}.json" or path.startswith(
+                        f"data-source/nfl/snap-counts/{season}/"):
+                    if not (SOURCE / path).exists() or not (root / path).exists():
+                        continue
+                    a = json.loads((SOURCE / path).read_text(encoding="utf-8"))
+                    b = json.loads((root / path).read_text(encoding="utf-8"))
+                    product = "combine" if "/combine/" in path else "snap-counts"
+                    safe, changes = safe_current_pfr_product_refresh(
+                        a, b, season=season, product=product,
+                        reviewed_transfers=reviewed_pfr_transfers,
+                        mapping_owner=mapping_owner, draft_index=draft_index,
+                    )
+                    print(f"#1756 current {product} identity diff: {path} safe={safe} changes={changes}", flush=True)
+                    if safe:
+                        fixed.add(path)
+                elif path.startswith(f"data-source/nfl/special-teams-fumble-events/{season}/"):
+                    if not (SOURCE / path).exists() or not (root / path).exists():
+                        continue
+                    a = json.loads((SOURCE / path).read_text(encoding="utf-8"))
+                    b = json.loads((root / path).read_text(encoding="utf-8"))
+                    safe, added = safe_current_fumble_append(
+                        a, b, season=season, gsis_owner=lambda token: current_lookup.get(("GSIS", token)),
+                    )
+                    print(f"#1756 current fumble append: {path} safe={safe} added={added}", flush=True)
+                    if safe:
+                        fixed.add(path)
             unexpected = [p for p in changed if p not in fixed and not p.startswith(prefixes)]
             print(
                 "#1061 real isolated materialization: "
