@@ -24,11 +24,11 @@
           <span class="open-pick-cell">Pick Open</span>
         }
       </div>
-      <div class="team-cell owner-cell">
+      <div class="team-cell owner-cell" [appTeamLink]="item.currentOwner.id" [teamLinkSeason]="draftVm.draft.Season" [teamLinkLabel]="item.currentOwner.name">
         <img class="team-cell-avatar" [src]="item.currentOwner.avatar" alt="" />
         <span>{{ item.currentOwner.name }}</span>
       </div>
-      <div class="team-cell origin-cell">
+      <div class="team-cell origin-cell" [appTeamLink]="item.originalOwner.id" [teamLinkSeason]="draftVm.draft.Season" [teamLinkLabel]="item.originalOwner.name">
         <img class="team-cell-avatar" [src]="item.originalOwner.avatar" alt="" />
         <span>{{ item.originalOwner.name }}</span>
       </div>

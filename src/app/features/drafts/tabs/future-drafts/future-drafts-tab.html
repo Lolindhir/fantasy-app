@@ -9,7 +9,7 @@
         <app-draft-shell [draftVm]="draftVm" [showStatus]="false">
           <div class="compact-owner-list">
             @for (ownerGroup of draftVm.ownerPickGroups; track ownerGroup.owner.id) {
-              <div class="compact-owner-row">
+              <div class="compact-owner-row" [appTeamLink]="ownerGroup.owner.id" [teamLinkSeason]="draftVm.draft.Season" [teamLinkLabel]="ownerGroup.owner.name">
                 <img class="team-avatar" [src]="ownerGroup.owner.avatar" alt="" />
                 <span class="compact-team-name">{{ ownerGroup.owner.name }}</span>
                 <div class="compact-round-list">

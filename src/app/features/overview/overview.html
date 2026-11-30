@@ -108,12 +108,8 @@
     </div>
 
     <div *ngIf="vm.champion" class="champion">
-      <app-glyph glyph="🏆"></app-glyph> {{ vm.champion.Owner }}
-      <img
-          *ngIf="vm.champion.OwnerAvatar"
-          [src]="vm.champion.OwnerAvatar"
-          alt="Logo"
-        />
+      <app-glyph glyph="🏆"></app-glyph>
+      <app-team-identity [team]="vm.champion" [season]="+vm.league.Season - 1" [elements]="['owner', 'logo']" size="small"></app-team-identity>
     </div>
   </section>
 
@@ -157,11 +153,14 @@
           <div *ngFor="let pick of draftDashboard.nextPicks" class="pick-overview-row pick-overview-row--next">
             <span class="pick-overview-chip">{{ pick.displayPick }}</span>
             <span class="pick-overview-main pick-overview-owner-main" [title]="pick.owner">
-              <span class="pick-overview-team-logo">
-                <img *ngIf="pick.ownerAvatar" [src]="pick.ownerAvatar" alt="" />
-                <span *ngIf="!pick.ownerAvatar">{{ pick.ownerFallback }}</span>
-              </span>
-              <span class="pick-overview-owner-name">{{ pick.owner }}</span>
+              <app-team-identity *ngIf="pick.ownerTeam; else nextOwnerPlain" [team]="pick.ownerTeam" [elements]="['logo', 'name']" size="small"></app-team-identity>
+              <ng-template #nextOwnerPlain>
+                <span class="pick-overview-team-logo">
+                  <img *ngIf="pick.ownerAvatar" [src]="pick.ownerAvatar" alt="" />
+                  <span *ngIf="!pick.ownerAvatar">{{ pick.ownerFallback }}</span>
+                </span>
+                <span class="pick-overview-owner-name">{{ pick.owner }}</span>
+              </ng-template>
             </span>
           </div>
         </div>
@@ -173,11 +172,14 @@
 
             <span class="pick-overview-recent-content">
               <span class="pick-overview-team-lockup" [title]="pick.owner">
-                <span class="pick-overview-team-logo">
-                  <img *ngIf="pick.ownerAvatar" [src]="pick.ownerAvatar" alt="" />
-                  <span *ngIf="!pick.ownerAvatar">{{ pick.ownerFallback }}</span>
-                </span>
-                <span class="pick-overview-team-abbr">{{ pick.ownerAbbr }}</span>
+                <app-team-identity *ngIf="pick.ownerTeam; else recentOwnerPlain" [team]="pick.ownerTeam" [elements]="['logo', 'abbr']" size="small"></app-team-identity>
+                <ng-template #recentOwnerPlain>
+                  <span class="pick-overview-team-logo">
+                    <img *ngIf="pick.ownerAvatar" [src]="pick.ownerAvatar" alt="" />
+                    <span *ngIf="!pick.ownerAvatar">{{ pick.ownerFallback }}</span>
+                  </span>
+                  <span class="pick-overview-team-abbr">{{ pick.ownerAbbr }}</span>
+                </ng-template>
               </span>
 
               <app-draft-pick-player-card
@@ -227,11 +229,7 @@
           <div class="season-leader-content">
             <div class="season-leader-label">{{ leader.label }}</div>
             <div class="season-leader-team-row">
-              <span class="season-leader-avatar">
-                <img *ngIf="leader.avatar" [src]="leader.avatar" alt="" />
-                <span *ngIf="!leader.avatar">{{ leader.fallback }}</span>
-              </span>
-              <span class="season-leader-team">{{ leader.team }}</span>
+              <app-team-identity [team]="leader.teamRef" [elements]="['logo', 'name']" size="small"></app-team-identity>
             </div>
             <div class="season-leader-value">{{ leader.value }}</div>
             <div class="season-leader-detail">{{ leader.detail }}</div>
@@ -303,8 +301,9 @@
           <span class="cap-space-expand-icon">
             {{ expandedTeamId === t.team.TeamID ? "▼" : "▶" }}
           </span>
-          <img *ngIf="t.team.Avatar" [src]="t.team.Avatar" />
-          <span class="cap-space-team-name">{{ t.team.Team }}</span>
+          <span class="cap-space-team-link" (click)="$event.stopPropagation()">
+            <app-team-identity [team]="t.team" [elements]="['logo', 'name']" size="small"></app-team-identity>
+          </span>
         </div>
 
         <div class="cap-space-stat"

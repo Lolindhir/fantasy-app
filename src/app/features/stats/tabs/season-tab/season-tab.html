@@ -60,7 +60,7 @@
         <div class="stats-row" role="row">
           <span class="stats-place" role="cell">{{ row.place }}</span>
           <span class="stats-team" role="cell" [attr.title]="row.identity.Team || row.identity.Owner">
-            <app-team-identity [team]="row.identity" [elements]="identityElements" [interactive]="false" size="small"></app-team-identity>
+            <app-team-identity [team]="row.identity" [elements]="identityElements" [season]="season" size="small"></app-team-identity>
           </span>
 
           <span class="stats-cell stats-record g-record" role="cell">{{ row.record ?? '–' }}</span>

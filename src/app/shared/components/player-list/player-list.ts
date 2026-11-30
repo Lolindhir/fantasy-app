@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 
 import type { FantasyTeam, Player } from '../../../core/models/fantasy.models';
 import { SharedMaterialImports } from '../../shared-material-imports';
+import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import { formatPlayerFantasyPointsPerGame, getPlayerDepthChartLabel } from '../../utils/player-sort.util';
 import { formatCompactRosterSalary, mobileRosterColumnTrackWidth, mobileRosterFlexibleMetricCount, mobileRosterMinimumTableWidth } from '../../utils/roster-columns.util';
@@ -42,7 +43,8 @@ export type PlayerListTeamColumnDisplay = 'logo' | 'abbr';
   imports: [
     CommonModule,
     SharedMaterialImports,
-    PositionStylePipe
+    PositionStylePipe,
+    TeamIdentityComponent
   ],
   templateUrl: './player-list.html',
   styleUrls: ['./player-list.scss'],

@@ -5,6 +5,7 @@ import type { Player } from '../../../core/models/fantasy.models';
 import { CommonModule } from '@angular/common';
 import { ViewEncapsulation } from '@angular/core';
 import { SharedMaterialImports } from '../../../shared/shared-material-imports';
+import { TeamIdentityComponent } from '../../../shared/components/team-identity/team-identity';
 import { forkJoin } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -17,7 +18,8 @@ import { PlayerDetailDialogComponent } from '../../../shared/components/player-d
   imports: [
     CommonModule,
     FormsModule,
-    SharedMaterialImports
+    SharedMaterialImports,
+    TeamIdentityComponent
   ],
   standalone: true,
   templateUrl: './team-list.html',
