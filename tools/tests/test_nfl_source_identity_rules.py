@@ -264,12 +264,134 @@ class TemporaryIdentityCollisionDiagnostic(unittest.TestCase):
                     ],
                 }, sort_keys=True), flush=True)
 
+        def audit_collision_impact(uf, candidates):
+            import csv
+            import io
+            import subprocess
+            from collections import Counter, defaultdict
+
+            pairs = []
+            gsis_ids = set()
+            for indexes in identity._component_members(uf, candidates).values():
+                members = [candidates[i] for i in indexes]
+                ids = {m.existing_internal_id for m in members if m.existing_internal_id}
+                if len(ids) < 2:
+                    continue
+                pairs.append(sorted(ids))
+                gsis_ids.update(m.ids["GSIS"] for m in members if m.ids.get("GSIS"))
+            affected = {value for pair in pairs for value in pair}
+            print("IDENTITY_IMPACT_BASIS " + json.dumps({
+                "checkout": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
+                "pairs": pairs,
+                "gsis_ids": sorted(gsis_ids),
+                "scope": ["data-source/nfl", "data-source/leagues", "data-source/market",
+                          "data-derived", "public/data", "fantasy-management", "data-meta"],
+            }), flush=True)
+            if not affected:
+                return
+
+            # Lexical reference inventory, not semantic row ownership. Exclude
+            # identity registry/mapping files from downstream counts.
+            scopes = ["data-source/nfl", "data-source/leagues", "data-source/market",
+                      "data-derived", "public/data", "fantasy-management", "data-meta"]
+            pattern = "NFLP-(" + "|".join(sorted(value.removeprefix("NFLP-") for value in affected)) + ")"
+            hits = subprocess.run(
+                ["git", "grep", "-I", "-o", "-E", "--no-color", pattern, "--", *scopes],
+                cwd=root, capture_output=True, text=True, timeout=180,
+            )
+            if hits.returncode not in (0, 1):
+                raise RuntimeError("Read-only reference inventory failed: git grep exit " + str(hits.returncode))
+            counts = defaultdict(Counter)
+            files = defaultdict(lambda: defaultdict(set))
+            for line in hits.stdout.splitlines():
+                path, separator, value = line.rpartition(":")
+                if not separator or value not in affected:
+                    continue
+                if path.startswith("data-source/nfl/identities/"):
+                    continue
+                parts = path.split("/")
+                depth = 3 if parts[0] == "data-source" else 2
+                if path.startswith("public/data/"):
+                    depth = 3
+                family = "/".join(parts[:depth])
+                counts[value][family] += 1
+                files[value][family].add(path)
+
+            mapping_path = root / "data-source/nfl/identities/provider-mappings.json"
+            payload = json.loads(mapping_path.read_text(encoding="utf-8"))
+            mappings = defaultdict(list)
+            for row in payload.get("Mappings", []):
+                value = row.get("CanonicalPlayerID")
+                if value in affected:
+                    mappings[value].append({k: row.get(k) for k in (
+                        "Provider", "ExternalID", "FirstObservedSeason", "LastObservedSeason",
+                    )})
+            conflicts = defaultdict(list)
+            for row in payload.get("Conflicts", []):
+                for value in affected.intersection(row.get("CanonicalPlayerIDs") or []):
+                    conflicts[value].append({k: row.get(k) for k in (
+                        "Provider", "ExternalID", "FirstObservedSeason", "LastObservedSeason",
+                        "CanonicalPlayerIDs", "Status",
+                    )})
+            for value in sorted(affected):
+                print("IDENTITY_IMPACT " + json.dumps({
+                    "canonical_id": value,
+                    "mappings": mappings[value],
+                    "conflicts": conflicts[value],
+                    "reference_occurrences": dict(counts[value]),
+                    "reference_file_counts": {k: len(v) for k, v in files[value].items()},
+                    "sample_paths": {k: sorted(v)[:2] for k, v in files[value].items()},
+                }, sort_keys=True), flush=True)
+
+            # Compare exactly the pinned accepted raw snapshot to the checked-out
+            # raw snapshot. Fetch only the prior commit if the shallow checkout
+            # lacks it; no worktree checkout, publication, or remote write.
+            prior = "f38d30dae1c91d6357e0b31a470e8ac15ff12314"
+            raw_path = "data-source/providers/nflverse/players/raw-latest.csv"
+            try:
+                present = subprocess.run(["git", "cat-file", "-e", prior + "^{commit}"],
+                                         cwd=root, capture_output=True).returncode == 0
+                if not present:
+                    fetch = subprocess.run(["git", "fetch", "--no-tags", "--depth=1", "origin", prior],
+                                           cwd=root, capture_output=True, timeout=120)
+                    if fetch.returncode:
+                        print("IDENTITY_PRIOR_UNAVAILABLE git fetch exit " + str(fetch.returncode), flush=True)
+                        return
+                before_raw = subprocess.check_output(["git", "show", prior + ":" + raw_path],
+                                                     cwd=root, text=True, timeout=60)
+                after_raw = (root / raw_path).read_text(encoding="utf-8-sig")
+
+                def selected_rows(raw):
+                    reader = csv.DictReader(io.StringIO(raw.lstrip("\ufeff")))
+                    result = defaultdict(list)
+                    fields = reader.fieldnames or []
+                    key = next((k for k in fields if k.lower() in {"gsis_id", "gsis"}), None)
+                    if key is None:
+                        raise ValueError("GSIS column missing from prior/current players snapshot")
+                    relevant = [k for k in fields if any(term in k.lower() for term in
+                                ("gsis", "espn", "pfr", "name", "birth", "position", "team", "pff", "esb"))]
+                    for row in reader:
+                        if row.get(key) in gsis_ids:
+                            result[row[key]].append({k: row.get(k) for k in relevant})
+                    return result
+
+                before, after = selected_rows(before_raw), selected_rows(after_raw)
+                for gsis in sorted(gsis_ids):
+                    print("IDENTITY_RAW_COMPARISON " + json.dumps({
+                        "gsis": gsis, "prior_commit": prior,
+                        "prior_rows": before.get(gsis, []),
+                        "current_rows": after.get(gsis, []),
+                    }, sort_keys=True), flush=True)
+            except (subprocess.SubprocessError, OSError, ValueError) as exc:
+                print("IDENTITY_PRIOR_UNAVAILABLE " + type(exc).__name__, flush=True)
+
         def traced_merge(uf, candidates, decisions):
             nonlocal stage
             dump(uf, candidates, "before-confirmed-duplicate-merges")
             stage = "confirmed-duplicate-merges"
             result = original_merge(uf, candidates, decisions)
             dump(uf, candidates, "after-confirmed-duplicate-merges")
+            audit_collision_impact(uf, candidates)
             return result
 
         datasets = {dataset.id: dataset for dataset in load_registry(root)}
