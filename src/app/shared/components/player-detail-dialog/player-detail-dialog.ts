@@ -21,6 +21,9 @@ import { PlayerProjectionComponent } from '../projection-range/player-projection
 import type { PlayerAwardHistoryPlayer } from '../../../core/models/player-award-history.models';
 import { findPlayerAwards, groupPlayerAwardEntries, PLAYER_AWARD_DISPLAY, type PlayerAwardSeasonGroup } from '../../utils/player-award-view.util';
 import { buildInjuryHistoryView, findPlayerInjuryHistory, type InjuryHistorySeasonView } from '../../utils/player-injury-history-view.util';
+import { TeamIdentityComponent } from '../team-identity/team-identity';
+import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
+import type { FantasyTeam } from '../../../core/models/league.models';
 import { SalaryHistoryChartComponent } from '../salary-history-chart/salary-history-chart';
 
 // Registrierung
@@ -41,7 +44,8 @@ Chart.register(LineController, Filler, LineElement, PointElement, LinearScale, C
     PositionStylePipe,
     PlayerProjectionComponent,
     RouterLink,
-    SalaryHistoryChartComponent
+    SalaryHistoryChartComponent,
+    TeamIdentityComponent
   ],
   templateUrl: './player-detail-dialog.html',
   styleUrls: ['./player-detail-dialog.scss']
@@ -63,6 +67,9 @@ export class PlayerDetailDialogComponent implements OnInit {
   };
 
   private readonly dataService = inject(DataService);
+  private readonly teamDetailDialog = inject(TeamDetailDialogService);
+  /** League.Season; journey teams are current identities, so only events of this season may open Team Detail. */
+  private currentSeason: string | null = null;
 
   /** Published projection of the current App week; null while loading or when the player has no record. */
   weekProjection: PlayerWeekProjectionView | null = null;
@@ -129,6 +136,7 @@ export class PlayerDetailDialogComponent implements OnInit {
     this.journeyState = 'loading';
     this.dataService.getPlayerJourneySources().subscribe({
       next: ({ transactions, drafts, teams }) => {
+        this.dataService.getLeagueWithPlayers().subscribe(({ league }) => (this.currentSeason = String(league.Season)));
         this.journey = buildPlayerJourney(this.player.ID, transactions, drafts, teams);
         this.journeyState = 'ready';
       },
@@ -136,6 +144,15 @@ export class PlayerDetailDialogComponent implements OnInit {
         this.journeyState = 'error';
       }
     });
+  }
+
+  /** Historic roster IDs are not franchise IDs (#777); only current-season events link to the current team. */
+  isTeamLinkable(season: string | number | null | undefined): boolean {
+    return this.currentSeason !== null && String(season) === this.currentSeason;
+  }
+
+  openTeam(team: FantasyTeam): void {
+    this.teamDetailDialog.open(team.TeamID);
   }
 
   journeyIcon(event: PlayerJourneyEvent): string {

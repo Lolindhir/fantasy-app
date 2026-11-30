@@ -80,20 +80,20 @@
           <div class="dialog-player-details">
             <div *ngIf="player.TeamFantasy">
               <span class="label">Fantasy Team:</span>
-              <strong>{{ player.TeamFantasy.Team }}</strong>
+              <app-team-identity class="dialog-fantasy-team" [team]="player.TeamFantasy" [elements]="['logo', 'name']" size="small"></app-team-identity>
             </div>
             <div>
-              <span class="label">Alter:</span> {{ player.Age }}
-              <span class="label"> | Jahr:</span> {{ player.Year }}
+              <span class="label">Age:</span> {{ player.Age }}
+              <span class="label"> | Year:</span> {{ player.Year }}
             </div>
             <div>
               <span class="label">College:</span> {{ player.College }}
             </div>
             <div>
-              <span class="label">Gehalt:</span> <strong>{{ player.SalaryDisplay }}</strong>
+              <span class="label">Salary:</span> <strong>{{ player.SalaryDisplay }}</strong>
             </div>
             <div>
-              <span class="label">Projiziert:</span> {{ player.SalaryProjectedDisplay }}
+              <span class="label">Projected:</span> {{ player.SalaryProjectedDisplay }}
             </div>
             <div>
               <span class="label">Market:</span> {{ player.FreeAgentMarketInfo.StatusDisplay}}
@@ -280,12 +280,20 @@
     </mat-tab>
 
     <!-- 🧭 Moves Tab (player timeline) -->
-    <ng-template #journeyTeam let-team>
-      <span class="journey-team" [title]="team.Team">
-        <img *ngIf="team.Avatar" [src]="team.Avatar" alt="" width="20" height="20" />
-        <span class="journey-team__name" [class.journey-team__name--full]="!team.TeamAbbr">{{ team.Team }}</span>
-        @if (team.TeamAbbr) { <span class="journey-team__abbr">{{ team.TeamAbbr }}</span> }
-      </span>
+    <ng-template #journeyTeam let-team let-season="season">
+      @if (isTeamLinkable(season)) {
+        <button type="button" class="journey-team journey-team--link" [title]="team.Team" [attr.aria-label]="'Open ' + team.Team + ' team details'" (click)="openTeam(team)">
+          <img *ngIf="team.Avatar" [src]="team.Avatar" alt="" width="20" height="20" />
+          <span class="journey-team__name" [class.journey-team__name--full]="!team.TeamAbbr">{{ team.Team }}</span>
+          @if (team.TeamAbbr) { <span class="journey-team__abbr">{{ team.TeamAbbr }}</span> }
+        </button>
+      } @else {
+        <span class="journey-team" [title]="team.Team">
+          <img *ngIf="team.Avatar" [src]="team.Avatar" alt="" width="20" height="20" />
+          <span class="journey-team__name" [class.journey-team__name--full]="!team.TeamAbbr">{{ team.Team }}</span>
+          @if (team.TeamAbbr) { <span class="journey-team__abbr">{{ team.TeamAbbr }}</span> }
+        </span>
+      }
     </ng-template>
     <mat-tab label="Weekly Awards" *ngIf="weeklyAwards">
       <div class="weekly-awards">
@@ -331,17 +339,20 @@
                       <div class="journey-title">
                         <strong>{{ journeyTitle(event) }}</strong>
                         @if (event.kind === 'traded') {
-                          @if (event.fromTeam) { <ng-container *ngTemplateOutlet="journeyTeam; context: { $implicit: event.fromTeam }"></ng-container> } @else { <span>Unknown team</span> }
+                          @if (event.fromTeam) { <ng-container *ngTemplateOutlet="journeyTeam; context: { $implicit: event.fromTeam, season: event.season }"></ng-container> } @else { <span>Unknown team</span> }
                           <mat-icon class="journey-arrow" aria-label="to">arrow_forward</mat-icon>
-                          @if (event.team) { <ng-container *ngTemplateOutlet="journeyTeam; context: { $implicit: event.team }"></ng-container> } @else { <span>Unknown team</span> }
+                          @if (event.team) { <ng-container *ngTemplateOutlet="journeyTeam; context: { $implicit: event.team, season: event.season }"></ng-container> } @else { <span>Unknown team</span> }
                         } @else {
                           <span class="journey-by">by</span>
-                          @if (event.team) { <ng-container *ngTemplateOutlet="journeyTeam; context: { $implicit: event.team }"></ng-container> } @else { <span>Unknown team</span> }
+                          @if (event.team) { <ng-container *ngTemplateOutlet="journeyTeam; context: { $implicit: event.team, season: event.season }"></ng-container> } @else { <span>Unknown team</span> }
                         }
                       </div>
                       <div class="journey-meta">
                         <span>{{ event.dateApproximate ? event.season : (event.at | date:'mediumDate') }}</span>
                         <span>{{ event.detail }}</span>
+                        @if (event.transactionID) {
+                          <a class="journey-moves-link" routerLink="/moves" [queryParams]="{ season: event.season, tx: event.transactionID }" (click)="close()">View in Moves</a>
+                        }
                       </div>
                     </div>
                   </li>
