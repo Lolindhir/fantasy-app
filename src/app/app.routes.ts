@@ -5,7 +5,6 @@ import { WeeksPageComponent } from './features/weeks/weeks-page';
 import { DraftsPageComponent } from './features/drafts/drafts-page';
 import { LeagueActivityComponent } from './features/league-activity/league-activity';
 import { TradeSimulatorComponent } from './features/trade/trade-simulator/trade-simulator';
-import { AboutComponent } from './features/handbook/about';
 
 export const routes: Routes = [
   { path: '', component: OverviewComponent },
@@ -21,6 +20,6 @@ export const routes: Routes = [
   { path: 'moves', component: LeagueActivityComponent },
   { path: 'league-activity', redirectTo: 'moves', pathMatch: 'full' },
   { path: 'trade', component: TradeSimulatorComponent },
-  { path: 'handbook', component: AboutComponent },
+  { path: 'handbook', loadComponent: () => import('./features/handbook/about').then(m => m.AboutComponent) },
   { path: '**', redirectTo: '' }
 ];

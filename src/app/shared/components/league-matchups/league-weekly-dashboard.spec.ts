@@ -628,6 +628,7 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     expect(fixture.componentInstance.interactiveWeekReady).toBeTrue();
     expect(host.querySelector('.matchup-card')?.getAttribute('role')).toBe('button');
     expect(host.querySelector('.matchup-rollover-note')).toBeNull();
+    expect(host.querySelector('[data-projection-unavailable]')?.textContent?.trim()).toBe('Projection unavailable');
   });
 
   it('keeps dynamic league size for standings and completed mini-matchups', () => {

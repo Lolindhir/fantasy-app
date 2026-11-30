@@ -49,7 +49,7 @@ import {
   type PastSeasonsIndex
 } from './data-api.service';
 import { FreeAgentMarketService } from './free-agent-market.service';
-import { verifyTeamCapOutlook, type TeamCapOutlookReadModel } from '../models/team-cap-outlook.models';
+import { verifyTeamCapOutlook } from '../models/team-cap-outlook.models';
 
 export interface LeagueWithPlayers {
   league: League;
@@ -90,30 +90,31 @@ function buildProjectionByPlayerID(
   return result;
 }
 
-function buildProjectionByMatchupID(
-  matchupProjections: MatchupProjectionsReadModel
-): Map<string, MatchupProjectionMatchup> | null {
-  const result = new Map<string, MatchupProjectionMatchup>();
-  for (const matchup of matchupProjections.Matchups) {
+function indexMatchups<T extends { FantasyMatchupID: string }>(
+  matchups: readonly T[]
+): Map<string, T> | null {
+  const result = new Map<string, T>();
+  for (const matchup of matchups) {
     const id = matchup.FantasyMatchupID;
-    if (typeof id !== 'string' || id.trim() === '' || result.has(id)) return null;
+    if (!exactNonblankID(id) || result.has(id)) return null;
     result.set(id, matchup);
   }
   return result;
 }
 
-/** Use only the published league identity header, not any cap/roster calculation. */
-function resolveProjectionLeagueID(
-  context: FantasyGameContextReadModel,
-  witness: TeamCapOutlookReadModel | null
-): string | null {
-  if (!witness || witness.ContractVersion !== 1
-      || typeof witness.CanonicalLeagueID !== 'string' || !witness.CanonicalLeagueID.trim()
-      || witness.CanonicalLeagueID !== witness.CanonicalLeagueID.trim()
-      || typeof witness.ProviderLeagueID !== 'string' || !witness.ProviderLeagueID.trim()
-      || witness.ProviderLeagueID !== String(context.LeagueID)
-      || !Number.isSafeInteger(witness.Season) || String(witness.Season) !== String(context.Season)) return null;
-  return witness.CanonicalLeagueID;
+function exactNonblankID(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value === value.trim();
+}
+
+/** The active context publishes its own validated canonical/provider league identity (#1717).
+ * Historical contexts lack this header and must never receive live projections.
+ */
+function resolveProjectionLeagueID(context: FantasyGameContextReadModel): string | null {
+  if (!exactNonblankID(context.CanonicalLeagueID) || !exactNonblankID(context.ProviderLeagueID)
+      || context.ProviderLeagueID !== context.LeagueID
+      || typeof context.Season !== 'string' || !/^[1-9][0-9]{3}$/.test(context.Season)
+      || !Number.isSafeInteger(context.Week) || context.Week <= 0) return null;
+  return context.CanonicalLeagueID;
 }
 
 function sameTarget(
@@ -122,8 +123,7 @@ function sameTarget(
   canonicalLeagueID: string | null
 ): boolean {
   return canonicalLeagueID !== null && snapshot.CanonicalLeagueID === canonicalLeagueID
-    && String(context.Season) === String(snapshot.Season)
-    && Number.isSafeInteger(context.Week) && context.Week > 0
+    && Number.isSafeInteger(snapshot.Season) && String(snapshot.Season) === context.Season
     && snapshot.Week === context.Week;
 }
 
@@ -141,16 +141,15 @@ function matchingProjectionTeams(
 /**
  * Joins published projection data onto the current FantasyGameContext. This is a pure join:
  * projections, ranges, display level and axes are published data and are never calculated here.
- * Each snapshot joins only when the independently witnessed canonical league, Season and Week match and its join keys are unambiguous;
+ * Each snapshot joins only when the active context's canonical league, Season and Week match and its join keys are unambiguous;
  * otherwise that snapshot is ignored without blocking the other snapshot.
  */
 function enrichFantasyGameContextWithProjections(
   context: FantasyGameContextReadModel,
   playerWeekFantasy: PlayerWeekFantasyReadModel | null,
-  matchupProjections: MatchupProjectionsReadModel | null,
-  witness: TeamCapOutlookReadModel | null
+  matchupProjections: MatchupProjectionsReadModel | null
 ): FantasyGameContextReadModel {
-  const canonicalLeagueID = resolveProjectionLeagueID(context, witness);
+  const canonicalLeagueID = resolveProjectionLeagueID(context);
   let result = context;
   const display: FantasyGameContextProjectionDisplay = {
     PlayerRangeLevel: null,
@@ -180,8 +179,10 @@ function enrichFantasyGameContextWithProjections(
     };
   }
 
-  const projectionByMatchupID = matchupProjections && sameTarget(context, matchupProjections, canonicalLeagueID)
-    ? buildProjectionByMatchupID(matchupProjections)
+  const projectionByMatchupID = matchupProjections
+    && sameTarget(context, matchupProjections, canonicalLeagueID)
+    && indexMatchups(context.FantasyMatchups)
+    ? indexMatchups(matchupProjections.Matchups)
     : null;
   if (projectionByMatchupID && matchupProjections) {
     display.TeamRangeLevel = matchupProjections.DisplayLevel;
@@ -371,29 +372,22 @@ export class DataService {
   }
 
   private getFantasyContextProjectionSources() {
-    return forkJoin({
-      playerWeekFantasy: this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
-      matchupProjections: this.getMatchupProjections().pipe(catchError(() => of(null))),
-      // Already-published mapping of provider to canonical league; only read at enrichment.
-      identityWitness: this.dataApiService.getTeamCapOutlookRaw().pipe(catchError(() => of(null)))
-    });
+    return [
+      this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
+      this.getMatchupProjections().pipe(catchError(() => of(null)))
+    ] as const;
   }
 
   /** Enrich an already loaded active context using the same published projection join. */
   getFantasyGameContextWithProjections(context: FantasyGameContextReadModel): Observable<FantasyGameContextReadModel> {
-    return this.getFantasyContextProjectionSources().pipe(
-      map(({ playerWeekFantasy, matchupProjections, identityWitness }) =>
-        enrichFantasyGameContextWithProjections(context, playerWeekFantasy, matchupProjections, identityWitness))
+    return forkJoin(this.getFantasyContextProjectionSources()).pipe(
+      map(([players, matchups]) => enrichFantasyGameContextWithProjections(context, players, matchups))
     );
   }
 
   getFantasyGameContext(): Observable<FantasyGameContextReadModel> {
-    return forkJoin({
-      context: this.getFantasyGameContextBase(),
-      projections: this.getFantasyContextProjectionSources()
-    }).pipe(
-      map(({ context, projections }) =>
-        enrichFantasyGameContextWithProjections(context, projections.playerWeekFantasy, projections.matchupProjections, projections.identityWitness))
+    return forkJoin([this.getFantasyGameContextBase(), ...this.getFantasyContextProjectionSources()]).pipe(
+      map(([context, players, matchups]) => enrichFantasyGameContextWithProjections(context, players, matchups))
     );
   }
 
