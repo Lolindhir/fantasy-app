@@ -256,7 +256,53 @@ def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=()) ->
     return not rejected
 
 
-def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed, previous, rebuilt):
+def _reviewed_mapping_replacements(decisions, season):
+    """Only explicit reviewed current-year transfers or stale ESPN replacements."""
+    replacements = {}
+    for d in decisions:
+        if not d.get("ReviewedSourceBridge") or d["Season"] != season:
+            continue
+        target = d["TargetCanonicalPlayerID"]
+        for a in d["ProviderAssignments"]:
+            provider, value = a["Provider"], a["ExternalID"]
+            for source_id in d["SourceCanonicalPlayerIDs"]:
+                replacements[(provider, value, source_id)] = (provider, value, target)
+        if stale := d.get("StaleTargetESPN"):
+            replacements[("ESPN", stale, target)] = (
+                "ESPN", d["ReviewedSourceBridge"]["ExternalID"], target)
+    return replacements
+
+
+def _classify_mapping_losses(before, after, replacements, season):
+    def covered(low, high, intervals):
+        cursor = low
+        for first, last in sorted(intervals):
+            if first > cursor:
+                break
+            cursor = max(cursor, last + 1)
+            if cursor > high:
+                return True
+        return cursor > high
+
+    unexpected, reviewed = [], []
+    for key, spans in before.items():
+        for low, high in spans:
+            if covered(low, high, after.get(key, [])):
+                continue
+            replacement = replacements.get(key)
+            if (replacement and low <= season <= high
+                    and covered(low, season - 1, after.get(key, []))
+                    and covered(season + 1, high, after.get(key, []))
+                    and covered(season, season, after.get(replacement, []))
+                    and not covered(season, season, after.get(key, []))):
+                reviewed.append((key, (low, high), replacement, season))
+            else:
+                unexpected.append((key, (low, high)))
+    return unexpected, reviewed
+
+
+def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed, previous, rebuilt,
+                                                   decisions=(), season=None):
     """Read-only provider mapping and potential cross-provider duplicate risk audit."""
     from collections import defaultdict
 
@@ -294,19 +340,18 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
     before = claim_intervals(oldmap.get("Mappings", []))
     after = claim_intervals(newmap.get("Mappings", []))
 
-    def covered(low, high, intervals):
-        cursor = low
-        for first, last in sorted(intervals):
-            if first > cursor:
-                break
-            cursor = max(cursor, last + 1)
-            if cursor > high:
-                return True
-        return False
-
-    lost_claims = [
-        (key, interval) for key, spans in before.items()
-        for interval in spans if not covered(*interval, after.get(key, []))
+    replacements = _reviewed_mapping_replacements(decisions, season)
+    lost_claims, reviewed_losses = _classify_mapping_losses(before, after, replacements, season)
+    active_owners = defaultdict(set)
+    if season is not None:
+        for (provider, token, cid), spans in after.items():
+            if any(low <= season <= high for low, high in spans):
+                active_owners[(provider, token)].add(cid)
+    wrong_reviewed_owners = [
+        (key, replacement, sorted(active_owners[replacement[:2]]))
+        for key, replacement in replacements.items()
+        if active_owners[replacement[:2]] != {replacement[2]}
+        or key[2] in active_owners[key[:2]]
     ]
     old_by_token = defaultdict(list)
     for (provider, token, cid), intervals in before.items():
@@ -379,6 +424,9 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
         "new_conflict_count": len(newmap.get("Conflicts", [])),
         "lost_prior_mapping_intervals": len(lost_claims),
         "lost_prior_mapping_sample": lost_claims[:8],
+        "reviewed_current_mapping_losses": len(reviewed_losses),
+        "reviewed_current_mapping_loss_details": reviewed_losses,
+        "wrong_reviewed_mapping_owners": wrong_reviewed_owners,
         "new_ambiguous_conflict_keys": len(new_ambiguous),
         "removed_ambiguous_conflict_keys": len(oldconf - newconf),
         "new_conflicts_involving_new_identity": len(new_ambiguous_for_fresh),
@@ -400,6 +448,22 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
     print("#1061 provider and potential-duplicate audit: "
           + json.dumps(report, ensure_ascii=False), flush=True)
     return report
+
+
+class ReviewedMappingLossTests(unittest.TestCase):
+    def test_only_exact_current_year_loss_with_replacement_is_allowed(self):
+        old = ("Sleeper", "1", "NFLP-old")
+        new = ("Sleeper", "1", "NFLP-new")
+        before = {old: [(2024, 2026)]}
+        after = {old: [(2024, 2025)], new: [(2026, 2026)]}
+        unexpected, reviewed = _classify_mapping_losses(before, after, {old: new}, 2026)
+        self.assertFalse(unexpected)
+        self.assertEqual(1, len(reviewed))
+        for bad in ({old: [(2024, 2024)], new: [(2026, 2026)]},
+                    {old: [(2024, 2025)]},
+                    {old: [(2024, 2025)], new: [(2025, 2025)]}):
+            self.assertTrue(_classify_mapping_losses(before, bad, {old: new}, 2026)[0])
+        self.assertTrue(_classify_mapping_losses(before, after, {}, 2026)[0])
 
 
 class ReviewedSleeperRefreshTests(unittest.TestCase):
@@ -751,10 +815,12 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             new_players = json.loads((root / "data-source/nfl/identities/players.json")
                                      .read_text(encoding="utf-8"))["Players"]
             impact = audit_provider_mapping_and_possible_duplicates(
-                SOURCE, root, weekly_changed, old_players, new_players,
+                SOURCE, root, weekly_changed, old_players, new_players, decisions, season,
             )
             self.assertFalse(impact["lost_prior_mapping_intervals"],
                              "Existing provider mapping validity was lost in source replay")
+            self.assertFalse(impact["wrong_reviewed_mapping_owners"],
+                             f"Reviewed current transfers not reflected in mappings: {impact['wrong_reviewed_mapping_owners'][:10]}")
             self.assertFalse(impact["new_conflicts_involving_new_identity"],
                              "New canonical identity appears in ambiguous provider claim")
             self.assertFalse(impact["new_identity_season_valid_provider_overlap_count"],
