@@ -359,5 +359,78 @@ class ReviewedCurrentIdentityRepairTests(unittest.TestCase):
                 load(d)
 
 
+class CurrentReviewedRepairGraphGuard(unittest.TestCase):
+    def test_reviewed_repair_preserves_existing_gsis_owners(self):
+        """Read-only real-source guard; never authorize an unrelated GSIS move."""
+        import json
+        from collections import defaultdict
+        from unittest.mock import patch
+        from nfl_source_data_lib import identity
+        from nfl_source_data_lib.common import load_registry
+        from nfl_source_data_lib.materialize import _observation_season
+
+        root = TOOLS.parent
+        season = _observation_season(root)
+        decisions, _ = identity.current_identity_adjudication_state(root, season)
+        if not any(d.get("ReviewedSourceBridge") for d in decisions):
+            self.skipTest("no active reviewed repair batch")
+        prior = json.loads((root / "data-source/nfl/identities/players.json").read_text(
+            encoding="utf-8-sig"))["Players"]
+        datasets = {d.id: d for d in load_registry(root) if d.materialize}
+        captured = {}
+        original = identity._apply_duplicate_merges
+
+        def capture(uf, candidates, adjudications):
+            result = original(uf, candidates, adjudications)
+            captured["candidates"] = candidates
+            captured["components"] = identity._component_members(uf, candidates)
+            return result
+
+        with patch.object(identity, "_apply_duplicate_merges", side_effect=capture):
+            rebuilt, _, source_conflicts, claims, mapping_conflicts = identity.build_identities(
+                root, datasets, season)
+
+        def owners(rows):
+            result = defaultdict(set)
+            for row in rows:
+                for gsis in [row.get("IDs", {}).get("GSIS"),
+                             *((row.get("IDAliases") or {}).get("GSIS") or [])]:
+                    if gsis:
+                        result[gsis].add(row["CanonicalPlayerID"])
+            return result
+
+        before, after = owners(prior), owners(rebuilt)
+        moves = {g: (sorted(ids), sorted(after.get(g, set())))
+                 for g, ids in before.items() if ids != after.get(g, set())}
+        prior_by_id = {r["CanonicalPlayerID"]: r for r in prior}
+        rebuilt_by_id = {r["CanonicalPlayerID"]: r for r in rebuilt}
+        added = set(rebuilt_by_id) - set(prior_by_id)
+        affected = {cid for pair in moves.values() for ids in pair for cid in ids} | added
+        tokens = {(k, v) for cid in affected
+                  for r in (prior_by_id.get(cid, {}), rebuilt_by_id.get(cid, {}))
+                  for k, v in (r.get("IDs") or {}).items()}
+        print("IDENTITY_REPAIR_GSIS_IMPACT " + json.dumps({
+            "moves": moves, "new_ids": sorted(added),
+            "before": [prior_by_id[cid] for cid in sorted(affected) if cid in prior_by_id],
+            "after": [rebuilt_by_id[cid] for cid in sorted(affected) if cid in rebuilt_by_id],
+            "current_claims": [c for c in claims if c["CanonicalPlayerID"] in affected],
+            "mapping_conflicts": [c for c in mapping_conflicts
+                                  if (c.get("Provider"), c.get("ExternalID")) in tokens],
+        }, sort_keys=True), flush=True)
+        for indices in captured["components"].values():
+            members = [captured["candidates"][i] for i in indices]
+            if not any(m.existing_internal_id in affected or m.ids.get("GSIS") in moves
+                       or (not m.existing_internal_id and any((k, v) in tokens for k, v in m.ids.items()))
+                       for m in members):
+                continue
+            print("IDENTITY_REPAIR_GSIS_COMPONENT " + json.dumps([
+                {"source": m.source, "ids": m.ids, "name": m.name, "birth_date": m.birth_date,
+                 "position": m.position, "existing_internal_id": m.existing_internal_id}
+                for m in members
+            ], sort_keys=True), flush=True)
+        self.assertFalse(set(prior_by_id) - set(rebuilt_by_id), "Existing identities disappeared")
+        self.assertFalse(moves, f"Unapproved GSIS owner change: {moves}")
+
+
 if __name__ == "__main__":
     unittest.main()
