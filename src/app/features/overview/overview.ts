@@ -1,3 +1,4 @@
+import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
 import { GlyphComponent } from '../../shared/components/glyph/glyph';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
@@ -622,16 +623,6 @@ export class OverviewComponent {
     return `${count}` + Array(1).fill(emoji).join('');
   }
 
-  formatSalaryDollars(amount: number, plus: boolean, afterPoint: number): string {
-    if(amount >= 0){
-      if (plus) {
-        return `+ $${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      } else {
-        return `$${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      }
-    } else {
-      return `- $${(-amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-    }
-  }
+  readonly formatSalaryDollars = formatSalaryDollars;
 
 }

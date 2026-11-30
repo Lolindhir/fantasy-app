@@ -1,3 +1,4 @@
+import { formatSalaryDollars } from '../../utils/salary-format.util';
 import { ChangeDetectionStrategy, Component, Input, ViewEncapsulation } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
@@ -234,13 +235,7 @@ export class PlayerListComponent {
     return formatCompactRosterSalary(amount, withPositiveSign);
   }
 
-  formatSalaryDollars(amount: number, plus: boolean, afterPoint: number): string {
-    if (amount >= 0) {
-      return (plus ? '+ ' : '') + '$' + (amount / 1_000_000).toFixed(afterPoint) + ' Mio.';
-    }
-
-    return '- $' + (-amount / 1_000_000).toFixed(afterPoint) + ' Mio.';
-  }
+  readonly formatSalaryDollars = formatSalaryDollars;
 
   getDynamicColumnValue(player: Player): string {
     if (!this.dynamicColumnValueFn) {

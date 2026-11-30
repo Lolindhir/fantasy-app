@@ -48,8 +48,6 @@ export interface PastSeasonIndexEntry {
     [resourceKey: string]: PastSeasonResourceIndex | undefined;
     Drafts?: PastSeasonResourceIndex;
     Transactions?: PastSeasonResourceIndex;
-    Players?: PastSeasonResourceIndex;
-    Games?: PastSeasonResourceIndex;
     Schedule?: PastSeasonResourceIndex;
     Standings?: PastSeasonResourceIndex;
     Teams?: PastSeasonResourceIndex;

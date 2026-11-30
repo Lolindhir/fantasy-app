@@ -1,3 +1,4 @@
+import { formatSalaryDollars } from '../../../shared/utils/salary-format.util';
 import { Component, OnInit } from '@angular/core';
 import { DataService } from '../../../core/services/data.service';
 import type { Player } from '../../../core/models/fantasy.models';
@@ -158,18 +159,7 @@ export class TeamListComponent implements OnInit {
   }
 
 
-  formatSalaryDollars(amount: number, plus: boolean, afterPoint: number): string {
-
-    if(amount >= 0){
-      if (plus) {
-        return `+ $${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      } else {
-        return `$${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      }
-    } else {
-      return `- $${(-amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-    }
-  }
+  readonly formatSalaryDollars = formatSalaryDollars;
 
   getPositionColor(position: string): string {
     switch (position) {

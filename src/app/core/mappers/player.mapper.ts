@@ -11,6 +11,7 @@ import type {
   RawPlayer
 } from '../models/player.models';
 import { findNflTeam } from '../../shared/utils/nfl-team-key.util';
+import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
 
 export interface PlayerMappingContext {
   nflTeams: RawNFLTeam[];
@@ -89,18 +90,6 @@ export function mapRawPlayerToPlayer(raw: RawPlayer, context: PlayerMappingConte
       context.lastWeek
     )
   };
-}
-
-export function formatSalaryDollars(amount: number): string {
-  if (amount >= 1_000_000) {
-    return `$${(amount / 1_000_000).toFixed(1)} Mio.`;
-  }
-
-  if (amount >= 1_000) {
-    return `$${(amount / 1_000_000).toFixed(2)} Mio.`;
-  }
-
-  return `$0.0 Mio.`;
 }
 
 function mapPlayerStats(raw: RawPlayer, seasonYear: number): PlayerStats {
