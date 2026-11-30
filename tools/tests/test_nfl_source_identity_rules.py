@@ -541,6 +541,53 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
 
         root = TOOLS.parent
         season = _observation_season(root)
+        # Temporary diagnostic: report all reviewed batch preconditions before
+        # the ordinary fail-closed loader stops at its first invalid decision.
+        from nfl_source_data_lib.current_identity_adjudications import (
+            load_current_identity_adjudications, validate_current_identity_adjudications_against_state,
+        )
+        persisted = json.loads((root / "data-source/nfl/identities/players.json").read_text(
+            encoding="utf-8-sig"))["Players"]
+        mapping_state = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text(
+            encoding="utf-8-sig"))
+        loaded = load_current_identity_adjudications(
+            root, {p["CanonicalPlayerID"] for p in persisted}, season)
+        focus = [d for d in loaded if ("-provider-only-" in d["AdjudicationID"]
+                   or "-mfl-only-" in d["AdjudicationID"] or "-namesake-" in d["AdjudicationID"])]
+        focus_tokens = {("GSIS", "00-0040946"), ("ESB", "NIX612810"),
+                        ("NFL", "63023"), ("OTC", "13706")}
+        for d in focus:
+            bridge = d.get("ReviewedSourceBridge")
+            if bridge:
+                focus_tokens.add(("GSIS", bridge["GSIS"]))
+                if bridge.get("ESPN"):
+                    focus_tokens.add(("ESPN", bridge["ESPN"]))
+            focus_tokens.update((a["Provider"], a["ExternalID"]) for a in d["ProviderAssignments"])
+        relevant_conflicts = [c for c in mapping_state["Conflicts"]
+                              if (c["Provider"], str(c["ExternalID"])) in focus_tokens
+                              and int(c.get("FirstObservedSeason") or season) <= season
+                              <= int(c.get("LastObservedSeason") or season)]
+        conflict_parties = {cid for c in relevant_conflicts for cid in c.get("CanonicalPlayerIDs", [])}
+        print("IDENTITY_REPAIR_PRECONDITIONS " + json.dumps({
+            "conflicts": relevant_conflicts,
+            "parties": [p for p in persisted if p["CanonicalPlayerID"] in conflict_parties],
+            "mappings": [m for m in mapping_state["Mappings"]
+                         if (m["Provider"], str(m["ExternalID"])) in focus_tokens
+                         and int(m["FirstObservedSeason"]) <= season <= int(m["LastObservedSeason"])],
+        }, sort_keys=True), flush=True)
+        for d in focus:
+            try:
+                status = validate_current_identity_adjudications_against_state(
+                    [d], persisted, mapping_state["Conflicts"], season,
+                    mapping_claims=mapping_state["Mappings"],
+                )
+                print("IDENTITY_REPAIR_DECISION_PRECONDITION " + json.dumps({
+                    "id": d["AdjudicationID"], "status": status,
+                }), flush=True)
+            except ValueError as error:
+                print("IDENTITY_REPAIR_DECISION_PRECONDITION " + json.dumps({
+                    "id": d["AdjudicationID"], "error": str(error),
+                }), flush=True)
         decisions, _ = identity.current_identity_adjudication_state(root, season)
         reviewed = [d for d in decisions if d.get("ReviewedSourceBridge")
                     or d.get("ReviewedBirthDateCorrection")]
