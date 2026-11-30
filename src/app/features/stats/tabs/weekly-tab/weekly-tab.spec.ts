@@ -42,7 +42,10 @@ const index = {
   GeneratedAt: null,
   Seasons: [{
     Season: '2025',
-    Resources: { Matchups: { Path: 'data/past_seasons/Matchups/Matchups_2025.json', Exists: true } }
+    Resources: {
+      Matchups: { Path: 'data/past_seasons/Matchups/Matchups_2025.json', Exists: true },
+      WeeklyRecaps: { Path: 'data/past_seasons/WeeklyRecaps/WeeklyRecaps_2025.json', Exists: true }
+    }
   }]
 } as unknown as PastSeasonsIndex;
 
@@ -55,19 +58,25 @@ function historicalTeam(id: number, avatar: string | null): RawTeamSeasonTeam {
 }
 
 describe('WeeklyTabComponent', () => {
-  async function create(query: Record<string, string> = {}, missingIdentity = false): Promise<HTMLElement> {
+  async function create(query: Record<string, string> = {}, missingIdentity = false,
+    mismatch?: 'matchups' | 'recaps' | 'duplicate'): Promise<HTMLElement> {
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
-      'getLeagueSummary', 'getLeagueWithPlayers', 'getPastSeasonsIndex', 'getMatchups', 'getWeeklyRecaps', 'getPastMatchupsRaw', 'getPastWeeklyRecapsRaw'
+      'getLeagueSummary', 'getLeagueWithPlayers', 'getPastSeasonsIndex', 'getMatchups', 'getWeeklyRecaps', 'getPastMatchupsRaw', 'getPastWeeklyRecapsRaw',
+      'getFantasyGameContextBase', 'getFantasyGameContextHistory', 'getPastFantasyGameContextRaw'
     ]);
     dataService.getLeagueSummary.and.returnValue(of({ Season: '2026', Teams: [team(1), team(2), team(3)] } as unknown as LeagueSummary));
     dataService.getPastSeasonsIndex.and.returnValue(of(index));
     dataService.getMatchups.and.returnValue(of(matchups('2026', [{ week: 1, stage: 'regular-season' }])));
     dataService.getWeeklyRecaps.and.returnValue(of({ SchemaVersion: 1, Season: '2026', Weeks: [] } as unknown as WeeklyRecapsReadModel));
-    dataService.getPastMatchupsRaw.and.returnValue(of(matchups('2025', [
+    const archived = matchups(mismatch === 'matchups' ? '2024' : '2025', [
       { week: 1, stage: 'regular-season' },
       { week: 2, stage: 'playoffs' }
-    ])));
-    dataService.getPastWeeklyRecapsRaw.and.returnValue(of({ SchemaVersion: 1, Season: '2025', Weeks: [] } as unknown as WeeklyRecapsReadModel));
+    ]);
+    if (mismatch === 'duplicate') archived.Weeks.push(archived.Weeks[0]);
+    dataService.getPastMatchupsRaw.and.returnValue(of(archived));
+    dataService.getPastWeeklyRecapsRaw.and.returnValue(of({
+      SchemaVersion: 1, Season: mismatch === 'recaps' ? '2024' : '2025', Weeks: []
+    } as unknown as WeeklyRecapsReadModel));
 
     const lookup = new TeamSeasonLookup({
       SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026',
@@ -92,6 +101,13 @@ describe('WeeklyTabComponent', () => {
     fixture.detectChanges();
     expect(dataService.getLeagueSummary).toHaveBeenCalledTimes(1);
     expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+    expect(dataService.getFantasyGameContextBase).not.toHaveBeenCalled();
+    expect(dataService.getFantasyGameContextHistory).not.toHaveBeenCalled();
+    expect(dataService.getPastFantasyGameContextRaw).not.toHaveBeenCalled();
+    if (mismatch === 'recaps') {
+      expect(fixture.componentInstance.data()?.matchups?.Season).toBe('2025');
+      expect(fixture.componentInstance.data()?.recaps).toBeNull();
+    }
     return fixture.nativeElement as HTMLElement;
   }
 
@@ -128,6 +144,23 @@ describe('WeeklyTabComponent', () => {
     expect(host.querySelector('.season-grid-team-head')?.textContent).toContain('Team 1');
     expect(host.querySelector('.season-grid-team-head app-team-identity')).toBeNull();
     expect(host.querySelectorAll('.season-grid-cell').length).toBeGreaterThan(0);
+  });
+
+  it('rejects a wrong-season or duplicate-week archive instead of showing the wrong scores', async () => {
+    const host = await create({ season: '2025' }, false, 'matchups');
+    expect(host.querySelector('.season-grid')).toBeNull();
+    expect(host.textContent).toContain('No weekly data is available.');
+  });
+
+  it('rejects duplicate archive weeks', async () => {
+    const host = await create({ season: '2025' }, false, 'duplicate');
+    expect(host.querySelector('.season-grid')).toBeNull();
+  });
+
+  it('preserves valid scores when the recap publication targets a different season', async () => {
+    const host = await create({ season: '2025' }, false, 'recaps');
+    expect(host.querySelector('.season-grid')).not.toBeNull();
+    expect(host.querySelector('.weekly-modes')).toBeNull();
   });
 
   it('links each week number to the Week view of the Schedule', async () => {

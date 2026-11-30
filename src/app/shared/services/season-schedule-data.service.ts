@@ -8,10 +8,13 @@ import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.model
 import { DataService } from '../../core/services/data.service';
 import type { WeeksSeasonOption } from '../utils/weeks-view.util';
 
-export interface SeasonScheduleData {
+export interface SeasonMatchupData {
   season: string;
   matchups: MatchupsReadModel | null;
   recaps: WeeklyRecapsReadModel | null;
+}
+
+export interface SeasonScheduleData extends SeasonMatchupData {
   contexts: FantasyGameContextReadModel[];
   /** Only this raw active publication can receive the optional live projection join. */
   activeContext: FantasyGameContextReadModel | null;
@@ -63,18 +66,18 @@ function validContext(context: FantasyGameContextReadModel | null, season: strin
   });
 }
 
-/** One season-scoped load for Weeks and Team Schedule; never caches across consumers. */
+/** Shared season-scoped loading for Schedule, Team Schedule and Stats Weekly; no cross-consumer cache. */
 @Injectable({ providedIn: 'root' })
 export class SeasonScheduleDataService {
   private readonly dataService = inject(DataService);
 
-  load(option: WeeksSeasonOption, league: LeagueTarget,
-    currentRecaps$?: Observable<WeeklyRecapsReadModel | null>): Observable<SeasonScheduleData> {
-    const leagueID = providerLeagueID(option, league);
+  /** Only the fixtures and recap products; Stats Weekly does not need game detail context. */
+  loadMatchupsAndRecaps(option: WeeksSeasonOption,
+    currentRecaps$?: Observable<WeeklyRecapsReadModel | null>): Observable<SeasonMatchupData> {
     const matchupsSource$: Observable<MatchupsReadModel | null> = option.matchupsPath
       ? this.dataService.getPastMatchupsRaw(option.matchupsPath)
       : option.isCurrent ? this.dataService.getMatchups() : of(null);
-    const matchups$ = matchupsSource$.pipe(catchError(() => of(null)), map(model => validMatchups(model, option.season)));
+    const matchups$ = matchupsSource$.pipe(map(model => validMatchups(model, option.season)), catchError(() => of(null)));
 
     const readCurrentRecaps = () => defer(() => this.dataService.getWeeklyRecaps());
     const recapsSource$: Observable<WeeklyRecapsReadModel | null> = option.isCurrent
@@ -85,18 +88,27 @@ export class SeasonScheduleDataService {
           )
         : readCurrentRecaps()
       : option.recapsPath ? this.dataService.getPastWeeklyRecapsRaw(option.recapsPath) : of(null);
-    const recaps$ = recapsSource$.pipe(catchError(() => of(null)), map(model => validRecaps(model, option.season)));
+    const recaps$ = recapsSource$.pipe(map(model => validRecaps(model, option.season)), catchError(() => of(null)));
 
+    return combineLatest({ matchups: matchups$, recaps: recaps$ }).pipe(
+      map(data => ({ season: option.season, ...data }))
+    );
+  }
+
+  load(option: WeeksSeasonOption, league: LeagueTarget,
+    currentRecaps$?: Observable<WeeklyRecapsReadModel | null>): Observable<SeasonScheduleData> {
+    const leagueID = providerLeagueID(option, league);
     const activeSource$: Observable<FantasyGameContextReadModel | null> = option.isCurrent
       ? this.dataService.getFantasyGameContextBase() : of(null);
     const historySource$: Observable<HistoricalFantasyGameContextSeason | null> = option.isCurrent
       ? this.dataService.getFantasyGameContextHistory()
       : option.contextPath ? this.dataService.getPastFantasyGameContextRaw(option.contextPath) : of(null);
     return combineLatest({
-      matchups: matchups$, recaps: recaps$,
+      data: this.loadMatchupsAndRecaps(option, currentRecaps$),
       active: activeSource$.pipe(catchError(() => of(null))),
       history: historySource$.pipe(catchError(() => of(null)))
-    }).pipe(map(({ matchups, recaps, active, history }): SeasonScheduleData => {
+    }).pipe(map(({ data, active, history }): SeasonScheduleData => {
+      const { matchups } = data;
       const historical = history && leagueID && String(history.LeagueID) === leagueID
         && String(history.Season) === option.season ? history.Weeks ?? [] : [];
       const contexts = historical.filter(context =>
@@ -110,7 +122,7 @@ export class SeasonScheduleDataService {
         activeContext = null;
       }
       return {
-        season: option.season, matchups, recaps, activeContext,
+        ...data, activeContext,
         contexts: activeContext ? [...contexts.filter(context => context.Week !== activeContext!.Week), activeContext] : contexts
       };
     }));
