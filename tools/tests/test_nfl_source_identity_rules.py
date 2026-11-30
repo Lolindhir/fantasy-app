@@ -299,6 +299,61 @@ class ReviewedCurrentIdentityRepairTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.apply([d], self.existing(), self.current() + [candidate({"ESPN": "111"})])
 
+    def test_exact_provider_only_triple_preserves_both_ids(self):
+        d = self.decision(False)
+        values = {"ESB": "ABC123456", "NFL": "123", "OTC": "456"}
+        d["ReviewedSourceBridge"] = {"Source": "nflverse.players", "GSIS": self.gsis,
+                                     "Provider": "ESB", "ExternalID": values["ESB"]}
+        d["ProviderAssignments"] = [{"Provider": k, "ExternalID": v} for k, v in values.items()]
+        players = [{"CanonicalPlayerID": self.target, "IDs": {"GSIS": self.gsis}},
+                   {"CanonicalPlayerID": self.source, "IDs": dict(values)}]
+        self.assertEqual("active", self.validate([d], players, [], 2026)[0]["Status"])
+        t = candidate({"GSIS": self.gsis}, source="canonical-existing")
+        t.existing_internal_id = self.target
+        o = candidate(dict(values), source="canonical-existing")
+        o.existing_internal_id = self.source
+        raw = candidate({"GSIS": self.gsis, **values}, source="nflverse.players")
+        self.apply([d], [t, o], [raw])
+        self.assertEqual({"GSIS": self.gsis, **values}, t.ids)
+        self.assertEqual({}, o.ids)
+        self.assertEqual(self.source, o.existing_internal_id)
+        self.apply([d], [t, o], [raw])
+        raw.ids["OTC"] = "changed"
+        with self.assertRaises(ValueError):
+            self.apply([d], [t, o], [raw])
+        players[1]["IDs"]["GSIS"] = "00-0009999"
+        with self.assertRaises(ValueError):
+            self.validate([d], players, [], 2026)
+
+    def test_exact_mfl_bridge_requires_both_sources_and_no_other_gsis(self):
+        d = self.decision(False)
+        d["ProviderAssignments"] = [{"Provider": "MFL", "ExternalID": "333"}]
+        d["ReviewedSourceBridge"] = {"Source": "nflverse.ff-player-ids", "GSIS": self.gsis,
+                                     "Provider": "MFL", "ExternalID": "333", "ESPN": "222"}
+        players = [{"CanonicalPlayerID": self.target, "IDs": {"GSIS": self.gsis}},
+                   {"CanonicalPlayerID": self.source, "IDs": {"MFL": "333"}}]
+        self.validate([d], players, [], 2026)
+        t = candidate({"GSIS": self.gsis}, source="canonical-existing")
+        t.existing_internal_id = self.target
+        o = candidate({"MFL": "333"}, source="canonical-existing")
+        o.existing_internal_id = self.source
+        nfl = candidate({"GSIS": self.gsis, "ESPN": "222"}, source="nflverse.players")
+        ff = candidate({"ESPN": "222", "MFL": "333"}, source="nflverse.ff-player-ids")
+        self.apply([d], [t, o], [nfl, ff])
+        self.assertEqual("333", t.ids["MFL"])
+        self.assertFalse(o.ids)
+        self.apply([d], [t, o], [nfl, ff])
+        for bad in ([ff], [nfl], [nfl, ff, ff],
+                    [nfl, candidate({"ESPN": "222", "MFL": "333", "GSIS": "00-0009999"},
+                                    source="nflverse.ff-player-ids")],
+                    [nfl, candidate({"ESPN": "999", "MFL": "333"},
+                                    source="nflverse.ff-player-ids")]):
+            with self.assertRaises(ValueError):
+                self.apply([d], [t, o], bad)
+        players[1]["IDs"]["GSIS"] = "00-0009999"
+        with self.assertRaises(ValueError):
+            self.validate([d], players, [], 2026)
+
     def suppression(self):
         return {
             "AdjudicationID": "suppression-test", "Season": 2026,
