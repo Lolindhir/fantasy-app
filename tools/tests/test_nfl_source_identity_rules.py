@@ -440,6 +440,41 @@ class ReviewedBirthdateCorrectionTests(unittest.TestCase):
             self.validate([self.decision], [player], [], 2026, [third_mapping])
 
 
+class ReviewedHistoricalTransferLookupTests(unittest.TestCase):
+    def test_only_exact_recorded_transfer_protects_unique_prior_owner(self):
+        from nfl_source_data_lib.mapping_history import _reviewed_transfer_history_overlays
+        d = {
+            "Season": 2026, "Provenance": "manual.current-identity-adjudication:review",
+            "ReviewedSourceBridge": {"GSIS": "00-0001234"},
+            "TargetCanonicalPlayerID": "NFLP-new", "SourceCanonicalPlayerIDs": ["NFLP-old"],
+            "ProviderAssignments": [{"Provider": "ESPN", "ExternalID": "123"}],
+        }
+        def mapping(owner, first, last, token="123"):
+            return {"Provider": "ESPN", "ExternalID": token, "CanonicalPlayerID": owner,
+                    "FirstObservedSeason": first, "LastObservedSeason": last}
+        record = {"Provider": "ESPN", "ExternalID": "123", "ObservedSeason": 2026,
+                  "CanonicalPlayerID": "NFLP-new", "RetiredCanonicalPlayerIDs": ["NFLP-old"],
+                  "Reason": "current_identity_adjudication_transfers_current_claim",
+                  "Sources": [d["Provenance"]]}
+        payload = {"HistoricalMappingReconciliations": [record],
+                   "Mappings": [mapping("NFLP-old", 2024, 2025),
+                                mapping("NFLP-new", 2026, 2026),
+                                mapping("NFLP-other", 2024, 2025, "456")],
+                   "Conflicts": []}
+        expected = {2024: {("ESPN", "123"): "NFLP-old"}, 2025: {("ESPN", "123"): "NFLP-old"}}
+        self.assertEqual(expected, _reviewed_transfer_history_overlays(payload, [d]))
+        self.assertEqual({}, _reviewed_transfer_history_overlays(payload, []))
+        self.assertEqual({}, _reviewed_transfer_history_overlays(
+            dict(payload, HistoricalMappingReconciliations=[dict(record, Sources=["unrelated"])]), [d]))
+        self.assertEqual({}, _reviewed_transfer_history_overlays(
+            dict(payload, HistoricalMappingReconciliations=[dict(record, RetiredCanonicalPlayerIDs=["NFLP-third"])]), [d]))
+        self.assertEqual({2025: expected[2025]}, _reviewed_transfer_history_overlays(
+            dict(payload, Mappings=payload["Mappings"] + [mapping("NFLP-third", 2024, 2024)]), [d]))
+        self.assertEqual({2024: expected[2024]}, _reviewed_transfer_history_overlays(
+            dict(payload, Conflicts=[dict(mapping("NFLP-old", 2025, 2025),
+                                          CanonicalPlayerIDs=["NFLP-old", "NFLP-third"])]), [d]))
+
+
 class CurrentReviewedRepairGraphGuard(unittest.TestCase):
     def test_reviewed_repair_preserves_existing_gsis_owners(self):
         """Real-source guard: no patched input, no unapproved GSIS move or speculative ID."""
@@ -620,46 +655,15 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
                 print("IDENTITY_REPLAY_NEW_CONFLICT " + json.dumps(row, sort_keys=True), flush=True)
         print("IDENTITY_REPLAY_REVIEWED_LOSSES " + str(approved_count), flush=True)
 
-        # Compare temporal resolution on the exact tokens in the reviewed
-        # current-year transfer batch. This is a counterfactual only: it does
-        # not change production mapping resolution or historical snapshots.
+        # Exercise the actual production historical overlay on the same
+        # input, against the unprotected reference replay above.
         from nfl_source_data_lib import mapping_history
         import subprocess
-        reviewed_tokens = {key[:2] for key in permitted}
-        season_owners = defaultdict(set)
-        conflicted = set()
-        for (provider, token, cid), spans in old_intervals.items():
-            if (provider, token) in reviewed_tokens:
-                for year in years(spans):
-                    if year < season:
-                        season_owners[(year, provider, token)].add(cid)
-        for row in previous.get("Conflicts", []):
-            provider, token = row["Provider"], str(row["ExternalID"])
-            if (provider, token) in reviewed_tokens:
-                for year in range(int(row["FirstObservedSeason"]), int(row["LastObservedSeason"]) + 1):
-                    if year < season:
-                        conflicted.add((year, provider, token))
-        overlays = defaultdict(dict)
-        for (year, provider, token), owner_set in season_owners.items():
-            if len(owner_set) == 1 and (year, provider, token) not in conflicted:
-                overlays[year][(provider, token)] = next(iter(owner_set))
-
-        orig_app = mapping_history._resolve_snapshot_row
-        orig_crosswalk = mapping_history._resolve_historical_crosswalk_row
-        # Cache the combined lookup per year instead of rebuilding it per row.
-        lookup_cache = {}
-        def cached_resolver(original):
-            def resolve(row, *, season, lookup, source):
-                if season in overlays:
-                    if season not in lookup_cache:
-                        lookup_cache[season] = {**lookup, **overlays[season]}
-                    lookup = lookup_cache[season]
-                return original(row, season=season, lookup=lookup, source=source)
-            return resolve
-        with patch.object(mapping_history, "_resolve_snapshot_row", side_effect=cached_resolver(orig_app)), \
-             patch.object(mapping_history, "_resolve_historical_crosswalk_row", side_effect=cached_resolver(orig_crosswalk)):
-            trial_claims, trial_resolution_conflicts, trial_stats = mapping_history.build_historical_app_mapping_claims(root, rebuilt)
         trial = build_provider_mapping_payload(root, claims, list(mapping_conflicts), season)
+        overlays = mapping_history._reviewed_transfer_history_overlays(trial, decisions)
+        trial_claims, trial_resolution_conflicts, trial_stats = mapping_history.build_historical_app_mapping_claims(
+            root, rebuilt, reviewed_mapping_payload=trial, reviewed_decisions=decisions,
+        )
         trial = extend_provider_mapping_payload(trial, trial_claims, trial_resolution_conflicts)
         trial = reconcile_provisional_app_mappings(trial, trial_claims)
         trial = retire_merged_duplicate_mappings(trial, decisions)
@@ -690,6 +694,14 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
             "trial_added_current_owners": [key for key, spans in trial_intervals.items()
                                            if key not in final_intervals and season in years(spans)],
         }, sort_keys=True), flush=True)
+
+        self.assertFalse(lost_history, "Historical validity lost by reviewed transfer protection")
+        self.assertFalse(trial_conflicts - actual_conflicts, "Historical protection introduced a conflict")
+        self.assertFalse([c for c in trial_conflicts - old_conflicts if c[3] < season],
+                         "New ambiguity before reviewed observation year")
+        for key in final_intervals.keys() | trial_intervals.keys():
+            self.assertEqual(season in years(final_intervals.get(key, [])),
+                             season in years(trial_intervals.get(key, [])), key)
 
         # The full set of current conflict parties and the two unapproved PFR
         # moves need evidence, not a bulk acceptance of current graph results.
