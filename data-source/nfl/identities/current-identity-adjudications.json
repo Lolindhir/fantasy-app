@@ -4155,6 +4155,119 @@
           "Summary": "Read-only counterfactual resolved all requested tokens to this target, retained original GSIS and both canonical IDs; observation-season mapping transfer only."
         }
       ]
+    },
+    {
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-11-30",
+      "AdjudicationID": "2026-issue1756-dob-easton-gibbs",
+      "ResolutionKind": "reviewed-birthdate-correction",
+      "ConflictPolicy": "correct-exact-reviewed-birthdate",
+      "TargetCanonicalPlayerID": "NFLP-f31129f6ff13db638920",
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Easton Gibbs LB",
+      "ReviewedBirthDateCorrection": {
+        "Source": "nflverse.ff-player-ids",
+        "GSIS": "00-0039296",
+        "ESPN": "4427265",
+        "MFL": "16853",
+        "Name": "Easton Gibbs",
+        "Position": "LB",
+        "OldBirthDate": "2001-07-27",
+        "CorrectedBirthDate": "2001-04-27"
+      },
+      "Rationale": "Preserve the previously issued GSIS identity and its 2024–2026 mappings. Correct only the reviewed exact birthdate evidence before identity quarantine; do not rewrite raw files or retire IDs.",
+      "Evidence": [
+        {
+          "Source": "https://static.www.nfl.com/image/upload/league/apps/league-site/media-guides/2024/2024_Record_and_Fact_Book_incl_Supplemental.pdf",
+          "Summary": "NFL Record and Fact Book 2024, printed p.224, lists April 27, 2001."
+        },
+        {
+          "Source": "CI job 142182354174",
+          "Summary": "Identical GSIS and ESPN, name, college and position. Exact in-memory correction retained original canonical ID and all tokens; no GSIS drift or Gibbs speculative IDs."
+        }
+      ]
+    },
+    {
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-11-30",
+      "AdjudicationID": "2026-issue1756-dob-kevin-white-cb",
+      "ResolutionKind": "current-provider-reassignment",
+      "ConflictPolicy": "reject-active-conflict",
+      "TargetCanonicalPlayerID": "NFLP-7dcd20587685ecbee819",
+      "SourceCanonicalPlayerIDs": [
+        "NFLP-ce5fde560fdc6d110ccd"
+      ],
+      "ProviderAssignments": [
+        {
+          "Provider": "CBS",
+          "ExternalID": "1752475"
+        },
+        {
+          "Provider": "ESPN",
+          "ExternalID": "2514500"
+        },
+        {
+          "Provider": "FantasyData",
+          "ExternalID": "17094"
+        },
+        {
+          "Provider": "MFL",
+          "ExternalID": "12442"
+        },
+        {
+          "Provider": "NFLCom",
+          "ExternalID": "2553620"
+        },
+        {
+          "Provider": "Rotowire",
+          "ExternalID": "10432"
+        },
+        {
+          "Provider": "Sleeper",
+          "ExternalID": "2626"
+        },
+        {
+          "Provider": "Sportradar",
+          "ExternalID": "aada7f5b-2b2b-456f-a3fa-7b834dbdb52b"
+        },
+        {
+          "Provider": "Yahoo",
+          "ExternalID": "28833"
+        }
+      ],
+      "SubjectLabel": "Kevin White CB",
+      "ReviewedSourceBridge": {
+        "Source": "nflverse.players",
+        "GSIS": "00-0031683",
+        "Provider": "ESPN",
+        "ExternalID": "2514500"
+      },
+      "ReviewedBirthDateCorrection": {
+        "Source": "nflverse.players",
+        "GSIS": "00-0031683",
+        "ESPN": "2514500",
+        "MFL": "12442",
+        "Name": "Kevin White",
+        "Position": "CB",
+        "OldBirthDate": "1992-06-25",
+        "CorrectedBirthDate": "1992-07-15"
+      },
+      "Rationale": "The CB's NFL row has the distinct WR's birthdate. Correct only the exact reviewed CB candidate, preserve both CB canonical IDs and the WR, transfer nine corroborated current provider tokens to the GSIS-bearing CB; no historical reassignment.",
+      "Evidence": [
+        {
+          "Source": "https://library.sfo2.cdn.digitaloceanspaces.com/publications/football/yearbooks/FATLFMG-2015-atlanta-falcons-media-guide.pdf",
+          "Summary": "Atlanta Falcons Media Guide 2015 p.242 lists TCU CB Kevin White born July 15, 1992."
+        },
+        {
+          "Source": "CI job 142182354174",
+          "Summary": "CB NFL/FF rows agree ESPN 2514500, position, TCU, 70 inches, 174 lb. Separate WR GSIS 00-0031545 / ESPN 3042435 has June 25 DOB and West Virginia."
+        }
+      ]
     }
   ]
 }
