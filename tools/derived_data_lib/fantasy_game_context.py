@@ -21,6 +21,7 @@ from .matchup_context import (
     MatchupContextError,
     _blank,
     _read,
+    _sleeper_mapping_strict,
     _text,
     current_matchup_rows,
     fantasy_matchup_id,
@@ -1053,6 +1054,19 @@ def resolve_current_season_history(repo_root: Path, league_id: str, season: int,
     return resolve_historical_season(repo_root, league_id, season, max_week=scored, scoring_state="partial")
 
 
+def _active_league_identity(league: dict[str, Any], league_id: str, season: int, provider_id: Any) -> dict[str, str]:
+    """The active context's canonical/provider identity is witnessed by its own canonical league season."""
+    if (league.get("CanonicalLeagueID") != league_id or league.get("Season") != season
+            or not isinstance(league_id, str) or not league_id or league_id != league_id.strip()):
+        raise MatchupContextError("FantasyGameContext canonical league/season mismatch")
+    mapping = _sleeper_mapping_strict(league.get("ProviderMappings"), f"Canonical league {league_id}/{season}")
+    mapped = mapping.get("ProviderLeagueID")
+    if (not isinstance(mapped, str) or not mapped or mapped != mapped.strip()
+            or not isinstance(provider_id, str) or provider_id != mapped):
+        raise MatchupContextError("FantasyGameContext provider league mismatch")
+    return {"CanonicalLeagueID": league_id, "ProviderLeagueID": mapped}
+
+
 def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc: Any) -> dict[str, Any] | None:
     """The FantasyGameContext of the current lineup week at ``at_utc`` or None when no current matchup week is loadable.
 
@@ -1084,8 +1098,10 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
     derived_path = repo_root / DATA_DERIVED_ROOT / "nfl-games" / f"{season}.json"
     derived = _read(derived_path, "NFL Game Derived") if derived_path.is_file() else None
     schedule = build_schedule(repo_root, season, {"REG"})
-    return build_fantasy_game_context(
-        value_of(decision_facts, "LeagueID"),
+    provider_id = value_of(decision_facts, "LeagueID")
+    identity = _active_league_identity(league, league_id, season, provider_id)
+    context = build_fantasy_game_context(
+        provider_id,
         str(season),
         week,
         decision_facts,
@@ -1096,6 +1112,7 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
         parse_instant_text,
         derived,
     )
+    return {**context, **identity}
 
 
 __all__ = [
