@@ -27,6 +27,16 @@ import { TeamDetailDialogService } from '../../services/team-detail-dialog.servi
 import type { FantasyTeam } from '../../../core/models/league.models';
 import { SalaryHistoryChartComponent } from '../salary-history-chart/salary-history-chart';
 
+/** Dialog data for a player outside Players.json: header plus Moves, Weekly Awards and Injury only (#593). */
+export interface ReducedPlayerDetailData {
+  reduced: true;
+  identity: { ID: string; Name: string; Position?: string | null; Picture?: string | null };
+}
+
+function isReduced(data: Player | ReducedPlayerDetailData): data is ReducedPlayerDetailData {
+  return (data as ReducedPlayerDetailData).reduced === true;
+}
+
 // Registrierung
 Chart.register(LineController, Filler, LineElement, PointElement, LinearScale, CategoryScale, BarController, BarElement, Title, Tooltip, Legend);
 
@@ -95,13 +105,23 @@ export class PlayerDetailDialogComponent implements OnInit {
   journey: PlayerJourney | null = null;
   journeyState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
+  readonly reduced: boolean;
+  player: Player;
+
   constructor(
-    @Inject(MAT_DIALOG_DATA) public player: Player,
+    @Inject(MAT_DIALOG_DATA) data: Player | ReducedPlayerDetailData,
     private dialogRef: MatDialogRef<PlayerDetailDialogComponent>
-  ) {}
+  ) {
+    this.reduced = isReduced(data);
+    // The reduced view only reads ID, Name, Position and Picture; every other field stays absent instead of being invented.
+    this.player = isReduced(data)
+      ? ({ ID: data.identity.ID, Name: data.identity.Name, Position: data.identity.Position ?? '', Picture: data.identity.Picture ?? '' } as unknown as Player)
+      : data;
+  }
 
   ngOnInit(): void {
     this.prepareChart();
+    if (this.reduced) this.loadJourney();
     this.dataService.getPlayerAwardHistory().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(history => {
       this.weeklyAwards = findPlayerAwards(history, this.player.ID);
       this.weeklyAwardGroups = this.weeklyAwards ? groupPlayerAwardEntries(this.weeklyAwards.Entries) : [];

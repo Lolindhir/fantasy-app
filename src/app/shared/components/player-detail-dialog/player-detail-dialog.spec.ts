@@ -4,7 +4,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-game-context.models';
 import type { Player } from '../../../core/models/player.models';
-import { DataService } from '../../../core/services/data.service';
+import { DataService, type LeagueWithPlayers, type PlayerJourneySources } from '../../../core/services/data.service';
 import type { PlayerWeekProjectionView } from '../../utils/player-week-projection.util';
 import { PlayerDetailDialogComponent } from './player-detail-dialog';
 
@@ -93,5 +93,27 @@ describe('PlayerDetailDialogComponent projection fallback', () => {
     pending.next(context('final', 4, 20));
     expect(component.weekResult).toBeNull();
     pending.complete();
+  });
+});
+
+describe('PlayerDetailDialogComponent reduced detail', () => {
+  it('builds only the identity fields and loads the Moves timeline immediately', () => {
+    const data = jasmine.createSpyObj<DataService>('DataService', [
+      'getPlayerAwardHistory', 'getPlayerWeekProjections', 'getFantasyGameContextBase', 'getPlayerJourneySources', 'getLeagueWithPlayers'
+    ]);
+    data.getPlayerAwardHistory.and.returnValue(of(null));
+    data.getPlayerWeekProjections.and.returnValue(of(new Map()));
+    data.getPlayerJourneySources.and.returnValue(of({ transactions: [], drafts: [], teams: [] } as unknown as PlayerJourneySources));
+    data.getLeagueWithPlayers.and.returnValue(of({ league: { Season: 2026 } } as unknown as LeagueWithPlayers));
+    TestBed.configureTestingModule({ providers: [{ provide: DataService, useValue: data }] });
+    const ref = jasmine.createSpyObj<MatDialogRef<PlayerDetailDialogComponent>>('MatDialogRef', ['close']);
+    const component = TestBed.runInInjectionContext(() => new PlayerDetailDialogComponent(
+      { reduced: true, identity: { ID: 'gone', Name: 'Former Player', Position: 'RB', Picture: null } }, ref));
+    component.ngOnInit();
+    expect(component.reduced).toBeTrue();
+    expect(component.player.Name).toBe('Former Player');
+    expect(component.player.Stats).toBeUndefined();
+    expect(data.getPlayerJourneySources).toHaveBeenCalledTimes(1);
+    expect(component.journeyState).toBe('ready');
   });
 });

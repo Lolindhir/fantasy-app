@@ -48,7 +48,10 @@ export class HallOfFameComponent {
     this.playerOpenError = false;
     try {
       const opened = await this.playerDetail.open(identity.id, () => !this.destroyRef.destroyed);
-      if (!opened && !this.destroyRef.destroyed) this.playerOpenError = true;
+      if (!opened && !this.destroyRef.destroyed) {
+        // Not in Players.json (anymore): reduced detail from the published history reference instead of a dead end.
+        await this.playerDetail.openIdentity({ ID: identity.id, Name: identity.name, Picture: identity.picture });
+      }
     } catch {
       if (!this.destroyRef.destroyed) this.playerOpenError = true;
     } finally {
