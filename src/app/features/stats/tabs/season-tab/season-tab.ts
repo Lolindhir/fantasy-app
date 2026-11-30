@@ -19,6 +19,8 @@ import {
   formatSigned,
   signClass,
   statisticsByTeam,
+  currentStatisticsByTeam,
+  archivedStatisticsByTeam,
   type SeasonUpsetCard
 } from '../../../../shared/utils/season-statistics-view.util';
 
@@ -91,10 +93,17 @@ export class SeasonTabComponent {
   }).pipe(
     map(({ league, injury, nflTeams, stats, teamSeasons }): SeasonStatsViewModel => {
       const history = buildSeasonHistory(league).seasons.filter(season => season.regularSeasonStandings.length > 0);
-      const statsDocs = new Map<string, SeasonStatisticsReadModel>(stats.bySeason);
-      if (stats.current) statsDocs.set(String(stats.current.Season), stats.current);
+      const currentSeason = String(league.Season);
+      const statsDocs = new Map<string, SeasonStatisticsReadModel>();
+      for (const [season, doc] of stats.bySeason) {
+        const standings = league.Standings.filter(row => row.Season === season);
+        if (season !== currentSeason && standings.length === 1
+            && archivedStatisticsByTeam(doc, season, standings[0].RegularSeason)) statsDocs.set(season, doc);
+      }
+      if (stats.current && currentStatisticsByTeam(stats.current, league)) statsDocs.set(currentSeason, stats.current);
       const injurySeasons = new Map((injury?.Seasons ?? []).map(season => [String(season.Season), season]));
-      const seasons = history.map(season => season.season).filter(season => statsDocs.has(season) || injurySeasons.has(season));
+      // Keep the standings available even when an optional statistics file is stale or missing.
+      const seasons = history.map(season => season.season).filter(season => /^\d{4}$/.test(season));
       const cache = new Map<string, SeasonStatsRow[]>();
       const currentTeams = new Map(league.Teams.map(team => [String(team.TeamID), team]));
 

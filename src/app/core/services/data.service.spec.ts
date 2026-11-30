@@ -29,6 +29,8 @@ describe('DataService', () => {
       'getNflTeamsRaw',
       'getLeagueData',
       'getPastSeasonsIndex',
+      'getSeasonStatisticsRaw',
+      'getPastSeasonStatisticsRaw',
       'getTransactionsRaw',
       'getPastTransactionsRaw',
       'getPastDraftsRaw',
@@ -284,6 +286,24 @@ describe('DataService', () => {
     expect(latestTimestamp).toBe('2026-07-15T10:00:00Z');
   });
 
+
+  it('keeps archive season statistics isolated by requested season and rejects duplicate index entries', async () => {
+    const current = { Season: 2026, IsCompleted: false, Teams: [], BiggestUpset: null };
+    const archive = (season: string) => ({
+      Season: season, Resources: { SeasonStatistics: { Exists: true, Path: 'data/past_seasons/SeasonStatistics/SeasonStatistics_' + season + '.json' } }
+    });
+    dataApiService.getSeasonStatisticsRaw.and.returnValue(of(current));
+    dataApiService.getPastSeasonsIndex.and.returnValue(of({
+      GeneratedAt: null, Seasons: [archive('2025'), archive('2024'), archive('2023'), archive('2023')]
+    }));
+    dataApiService.getPastSeasonStatisticsRaw.and.callFake(path => of({
+      ...current, Season: path.includes('2025') ? 2025 : 2026
+    }));
+    const result = await firstValueFrom(service.getAllSeasonStatistics());
+    expect(result.current).toBe(current);
+    expect([...result.bySeason.keys()]).toEqual(['2025']);
+    expect(dataApiService.getPastSeasonStatisticsRaw).toHaveBeenCalledTimes(2);
+  });
 
   describe('published projections', () => {
     function stub(
