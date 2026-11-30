@@ -94,7 +94,6 @@ export class PlayersPageComponent implements OnInit {
     'position',
     'team',
     'salary',
-    'weekProjection',
     'dynamicStat',
     'fantasyTeam'
   ];
