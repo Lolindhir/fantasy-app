@@ -7,6 +7,7 @@ import type { MatchupsReadModel } from '../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
 import { DataService } from '../../core/services/data.service';
 import type { WeeksSeasonOption } from '../utils/weeks-view.util';
+import { validMatchups, validRecaps } from '../utils/season-schedule-validation.util';
 
 export interface SeasonMatchupData {
   season: string;
@@ -35,18 +36,6 @@ function unique<T>(items: readonly T[], key: (item: T) => string | number): bool
 
 function validWeek(week: number): boolean {
   return Number.isSafeInteger(week) && week > 0;
-}
-
-function validMatchups(model: MatchupsReadModel | null, season: string): MatchupsReadModel | null {
-  if (!model || String(model.Season) !== season || !unique(model.Weeks, week => week.Week)
-      || model.Weeks.some(week => !validWeek(week.Week)
-        || !unique(week.Matchups, matchup => matchup.FantasyMatchupID))) return null;
-  return model;
-}
-
-function validRecaps(model: WeeklyRecapsReadModel | null, season: string): WeeklyRecapsReadModel | null {
-  return model && String(model.Season) === season && unique(model.Weeks, week => week.Week)
-    && model.Weeks.every(week => validWeek(week.Week)) ? model : null;
 }
 
 function validContext(context: FantasyGameContextReadModel | null, season: string, leagueID: string | null,

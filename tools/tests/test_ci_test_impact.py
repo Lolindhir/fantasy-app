@@ -65,6 +65,23 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(["angular"], result["blocks"])
         self.assertFalse(result["uncertain"])
 
+    def test_app_publisher_only_change_selects_angular_before_generated_data_changes(self):
+        paths = sorted(p.relative_to(ci.ROOT).as_posix()
+                       for p in (ci.ROOT / "tools").glob("*_app_publish.py"))
+        self.assertIn("tools/matchup_context_app_publish.py", paths)
+        self.assertIn("tools/season_statistics_app_publish.py", paths)
+        for path in paths + ["tools/app_delivery.py"]:
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertIn("angular", result["blocks"])
+                self.assertIn("powershell", result["blocks"])
+                self.assertIn("consumer-restore", result["selected"])
+
+    def test_app_consumer_contract_harness_is_angular_only(self):
+        for path in ("tools/tests/app-consumer-contract.test.cjs", "tools/tests/app_consumer_contract_check.py"):
+            with self.subTest(path=path):
+                self.assertEqual(["angular"], self.choose(path)["blocks"])
+
     def test_scheduler_and_powershell_changes_select_their_own_block(self):
         self.assertEqual(["scheduler"], self.choose("tools/run-workflow-scheduler-runtime.cjs")["blocks"])
         self.assertEqual(["scheduler"], self.choose(".github/workflow-schedules.json")["blocks"])
@@ -454,7 +471,7 @@ class FastLaneContractTests(unittest.TestCase):
                                 "./public/requests/ProviderJoinInvariantRegressionTest.ps1",
                                 "./public/requests/DecisionWindowRegressionTest.ps1"],
             "fast-scheduler": ["node --test tools/tests/run-workflow-scheduler*.test.cjs"],
-            "fast-angular": ["Run full Angular unit test suite", "./deploy_action.ps1",
+            "fast-angular": ["python tools/tests/app_consumer_contract_check.py", "Run full Angular unit test suite", "./deploy_action.ps1",
                              "fantasy-team-order", "player-week-fantasy",
                              "overview-weekly-dashboard"],
         }
