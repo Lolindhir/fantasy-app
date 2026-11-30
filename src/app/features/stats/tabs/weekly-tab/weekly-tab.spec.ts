@@ -1,16 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import type { FantasyTeamSummary, LeagueSummary } from '../../../../core/models/league.models';
 import type { MatchupsReadModel } from '../../../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../../../core/models/weekly-recap.models';
 import { DataService } from '../../../../core/services/data.service';
 import type { PastSeasonsIndex } from '../../../../core/services/data-api.service';
+import { TeamSeasonLookup, TeamSeasonService, DEFAULT_TEAM_AVATAR } from '../../../../shared/services/team-season.service';
+import type { RawTeamSeasonTeam } from '../../../../core/models/team-season.models';
 import { WeeklyTabComponent } from './weekly-tab';
 
 function team(id: number): FantasyTeamSummary {
-  return { TeamID: id, Team: `Team ${id}`, TeamAbbr: `T${id}`, Owner: `Owner ${id}`, Avatar: '', OwnerAvatar: '' } as unknown as FantasyTeamSummary;
+  return { TeamID: id, Team: `Current Team ${id}`, TeamAbbr: `NOW${id}`, Owner: `Owner ${id}`, Avatar: `current-${id}.png`, OwnerAvatar: '' } as unknown as FantasyTeamSummary;
 }
 
 function matchups(season: string, weeks: Array<{ week: number; stage: 'regular-season' | 'playoffs' }>): MatchupsReadModel {
@@ -44,12 +46,20 @@ const index = {
   }]
 } as unknown as PastSeasonsIndex;
 
+function historicalTeam(id: number, avatar: string | null): RawTeamSeasonTeam {
+  return {
+    TeamID: id, CanonicalLeagueRosterID: 'old-roster-' + id, CanonicalLeagueMemberID: 'old-member-' + id,
+    OwnerID: 'old-owner-' + id, Owner: 'Old Owner ' + id, OwnerAvatar: null,
+    TeamName: 'Historical Team ' + id, TeamNameSource: 'provider', TeamAbbr: 'OLD' + id, TeamAvatar: avatar
+  };
+}
+
 describe('WeeklyTabComponent', () => {
-  async function create(query: Record<string, string> = {}): Promise<HTMLElement> {
+  async function create(query: Record<string, string> = {}, missingIdentity = false): Promise<HTMLElement> {
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
       'getLeagueSummary', 'getLeagueWithPlayers', 'getPastSeasonsIndex', 'getMatchups', 'getWeeklyRecaps', 'getPastMatchupsRaw', 'getPastWeeklyRecapsRaw'
     ]);
-    dataService.getLeagueSummary.and.returnValue(of({ Season: '2026', Teams: [team(1), team(2)] } as unknown as LeagueSummary));
+    dataService.getLeagueSummary.and.returnValue(of({ Season: '2026', Teams: [team(1), team(2), team(3)] } as unknown as LeagueSummary));
     dataService.getPastSeasonsIndex.and.returnValue(of(index));
     dataService.getMatchups.and.returnValue(of(matchups('2026', [{ week: 1, stage: 'regular-season' }])));
     dataService.getWeeklyRecaps.and.returnValue(of({ SchemaVersion: 1, Season: '2026', Weeks: [] } as unknown as WeeklyRecapsReadModel));
@@ -59,11 +69,19 @@ describe('WeeklyTabComponent', () => {
     ])));
     dataService.getPastWeeklyRecapsRaw.and.returnValue(of({ SchemaVersion: 1, Season: '2025', Weeks: [] } as unknown as WeeklyRecapsReadModel));
 
+    const lookup = new TeamSeasonLookup({
+      SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026',
+      Seasons: [
+        { Season: '2025', Teams: [historicalTeam(1, 'historical-1.png'), historicalTeam(2, null)] },
+        { Season: '2026', Teams: [{ ...historicalTeam(1, 'current-1.png'), CanonicalLeagueMemberID: 'new-member-1' }] }
+      ]
+    });
     await TestBed.configureTestingModule({
       imports: [WeeklyTabComponent],
       providers: [
         provideRouter([]),
         { provide: DataService, useValue: dataService },
+        { provide: TeamSeasonService, useValue: { getLookup: () => missingIdentity ? throwError(() => new Error('unavailable')) : of(lookup) } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } }
       ]
     }).compileComponents();
@@ -85,6 +103,31 @@ describe('WeeklyTabComponent', () => {
     expect(host.querySelector('.season-grid-divider')?.textContent).toContain('Playoffs');
     expect(host.querySelectorAll('.season-grid-cell--high').length).toBeGreaterThan(0);
     expect(host.querySelector('.weekly-modes')).toBeNull();
+  });
+
+  it('uses the historical name, abbreviation and logo, never a current logo or current-only team', async () => {
+    const host = await create({ season: '2025' });
+    const heads = [...host.querySelectorAll('.season-grid-team-head')];
+    expect(heads.length).toBe(2);
+    expect(heads[0].textContent).toContain('OLD1');
+    expect(heads[0].querySelector('[title="Historical Team 1"]')).not.toBeNull();
+    expect(heads[0].querySelector('img')?.getAttribute('src')).toBe('historical-1.png');
+    expect(heads[1].querySelector('img')?.getAttribute('src')).toBe(DEFAULT_TEAM_AVATAR);
+    expect(heads[0].querySelector('button')).toBeNull();
+    expect(host.querySelector('.season-grid-team-head img[src^="current-"]')).toBeNull();
+  });
+
+  it('preserves the current identity on the current season', async () => {
+    const host = await create({ season: '2026' });
+    expect(host.querySelector('.season-grid-team-head')?.textContent).toContain('NOW1');
+    expect(host.querySelector('.season-grid-team-head img')?.getAttribute('src')).toBe('current-1.png');
+  });
+
+  it('uses neutral IDs if the historical identity product fails', async () => {
+    const host = await create({ season: '2025' }, true);
+    expect(host.querySelector('.season-grid-team-head')?.textContent).toContain('Team 1');
+    expect(host.querySelector('.season-grid-team-head app-team-identity')).toBeNull();
+    expect(host.querySelectorAll('.season-grid-cell').length).toBeGreaterThan(0);
   });
 
   it('links each week number to the Week view of the Schedule', async () => {
