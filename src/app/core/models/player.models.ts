@@ -62,6 +62,14 @@ export interface GameHistory {
   Projection?: GameProjection | null;
 }
 
+/** App-only Game Log row. A null Game means no published history entry, not a zero-point game. */
+export interface GameHistoryRow {
+  Week: number;
+  WeekScored: boolean;
+  WeekPlayoff: boolean;
+  Game: GameHistory | null;
+}
+
 /** Result against the projection, classified by the generator: met = points reach the projection (equal counts). */
 export type GameProjectionResult = 'met' | 'missed';
 
@@ -185,6 +193,8 @@ export interface RawPlayer {
   ESPN: string;
   SleeperDepthChartPosition?: string | null;
   SleeperDepthChartOrder?: number | null;
+  /** NFL bye week of the current season; 0 without a team. */
+  ByeWeek?: number | null;
   College: string;
   HighSchool: string;
   Injured: boolean;
@@ -219,8 +229,12 @@ export interface Player extends Omit<RawPlayer, 'TeamID' | 'GamesPlayed' | 'Game
   SalaryDisplay: string;
   SalaryProjectedDisplay: string;
   Stats: PlayerStats;
-  GameHistoryFull?: GameHistory[];
+  GameHistoryFull?: GameHistoryRow[];
 }
+
+/** Current published portrait and NFL identity only; not a partially initialized Player. */
+export type PlayerIdentitySummary = Pick<Player, 'ID' | 'Name' | 'Position' | 'Picture' | 'TeamNFL'>
+  & Partial<Pick<Player, 'NameShort' | 'NameLast'>>;
 
 export interface RawNFLTeam {
   ID: string;

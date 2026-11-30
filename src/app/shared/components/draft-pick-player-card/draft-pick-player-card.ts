@@ -1,8 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, inject } from '@angular/core';
+import { Component, DestroyRef, Injector, Input, inject } from '@angular/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
-import type { Player } from '../../../core/models/fantasy.models';
+import type { Player, PlayerIdentitySummary } from '../../../core/models/player.models';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { take } from 'rxjs/operators';
+import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
 
@@ -11,10 +14,13 @@ import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-deta
   standalone: true,
   imports: [CommonModule, MatDialogModule, PositionStylePipe],
   template: `
+    @if (displayPlayer; as player) {
     <button
       class="draft-pick-player-card"
       type="button"
       [title]="player.Name"
+      [disabled]="loadingPlayer"
+      [attr.aria-busy]="loadingPlayer"
       (click)="openPlayerDetail()"
     >
       <img loading="lazy" decoding="async"
@@ -49,6 +55,10 @@ import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-deta
         </span>
       </span>
     </button>
+    @if (playerError) {
+      <span role="alert">Player detail unavailable. Select the player to retry.</span>
+    }
+    }
   `,
   styles: [`
     :host {
@@ -176,13 +186,49 @@ import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-deta
   `]
 })
 export class DraftPickPlayerCardComponent {
-  private dialog = inject(MatDialog);
+  private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  loadingPlayer = false;
+  playerError = false;
 
-  @Input({ required: true }) player!: Player;
+  /** Existing full-context callers keep their direct detail path. */
+  @Input() player?: Player;
+  /** Lean Drafts callers supply display identity only. */
+  @Input() playerIdentity?: PlayerIdentitySummary;
+
+  get displayPlayer(): PlayerIdentitySummary | undefined {
+    return this.player ?? this.playerIdentity;
+  }
 
   openPlayerDetail(): void {
+    if (this.loadingPlayer) return;
+    if (this.player) {
+      this.showPlayerDetail(this.player);
+      return;
+    }
+    const identity = this.playerIdentity;
+    if (!identity) return;
+    this.loadingPlayer = true;
+    this.playerError = false;
+    this.injector.get(PlayerDetailDialogService).resolveIdentity(identity)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: resolved => {
+          this.loadingPlayer = false;
+          if (this.displayPlayer !== identity) return;
+          if (!resolved) {
+            this.playerError = true;
+            return;
+          }
+          this.showPlayerDetail(resolved);
+        },
+        error: () => { this.loadingPlayer = false; this.playerError = true; }
+      });
+  }
+
+  private showPlayerDetail(player: Player): void {
     this.dialog.open(PlayerDetailDialogComponent, {
-      data: this.player,
+      data: player,
       width: '800px',
       maxHeight: '90vh',
       panelClass: 'player-dialog'

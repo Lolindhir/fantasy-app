@@ -1,10 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, inject } from '@angular/core';
+import { Component, DestroyRef, Injector, Input, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { FantasyTeam } from '../../../core/models/league.models';
-import type { NFLTeam, Player } from '../../../core/models/player.models';
+import type { FantasyTeam, FantasyTeamSummary } from '../../../core/models/league.models';
+import type { NFLTeam, Player, PlayerIdentitySummary } from '../../../core/models/player.models';
 import type {
   WeeklyRecapKeyGame,
   WeeklyPlayerAwardKey,
@@ -14,6 +14,9 @@ import type {
   WeeklyRecapTeamAwards
 } from '../../../core/models/weekly-recap.models';
 import { findNflTeam } from '../../utils/nfl-team-key.util';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { take } from 'rxjs';
+import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
@@ -52,11 +55,17 @@ export interface WeekRecapUpset {
 })
 export class WeekRecapContentComponent {
   @Input() recap: WeekRecapContent | null = null;
-  @Input() teams: readonly FantasyTeam[] = [];
+  @Input() teams: readonly (FantasyTeamSummary | FantasyTeam)[] = [];
+  /** Null = existing full-roster host; an array = explicitly resolved lean roster identities. */
+  @Input() playerIdentities: readonly PlayerIdentitySummary[] | null = null;
   @Input() nflTeams: readonly NFLTeam[] = [];
   @Input() emptyMessage = 'Completed-week recap data is not available yet.';
 
   private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly openingPlayer = signal(false);
+  readonly playerOpenError = signal(false);
   private readonly teamDialog = inject(TeamDetailDialogService);
 
   private readonly fantasyPointsFormatter = new Intl.NumberFormat('en-US', {
@@ -88,13 +97,24 @@ export class WeekRecapContentComponent {
       .filter(chip => chip.entries.length > 0);
   }
 
-  awardPlayer(entry: WeeklyRecapPlayerAwardEntry): Player | null {
-    if (entry.PlayerID === null) return null;
+  private fullRosterPlayer(playerID: string): Player | null {
     for (const team of this.teams) {
-      const resolved = team.Roster.find(candidate => String(candidate.ID) === String(entry.PlayerID));
+      if (!('Roster' in team)) continue;
+      const resolved = team.Roster.find(candidate => String(candidate.ID) === String(playerID));
       if (resolved) return resolved;
     }
     return null;
+  }
+
+  private displayPlayer(playerID: string | null): PlayerIdentitySummary | null {
+    if (playerID === null) return null;
+    if (this.playerIdentities === null) return this.fullRosterPlayer(playerID);
+    const matches = this.playerIdentities.filter(candidate => String(candidate.ID) === String(playerID));
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  awardPlayer(entry: WeeklyRecapPlayerAwardEntry): PlayerIdentitySummary | null {
+    return this.displayPlayer(entry.PlayerID);
   }
 
   awardPlayerName(entry: WeeklyRecapPlayerAwardEntry): string {
@@ -112,9 +132,7 @@ export class WeekRecapContentComponent {
   }
 
   openAwardPlayerDetail(entry: WeeklyRecapPlayerAwardEntry): void {
-    const resolved = this.awardPlayer(entry);
-    if (!resolved) return;
-    this.dialog.open(PlayerDetailDialogComponent, { data: resolved, width: '800px', maxHeight: '90vh', panelClass: 'player-dialog' });
+    if (entry.PlayerID !== null) this.openPlayer(entry.PlayerID);
   }
 
   /** The Week MVP is also the number one of the key players; the badge only marks that player. */
@@ -194,12 +212,8 @@ export class WeekRecapContentComponent {
     return `${this.nflAbbr(game.AwayNFLTeamID)} at ${this.nflAbbr(game.HomeNFLTeamID)}, ${this.formatNflScore(game.AwayScore)} to ${this.formatNflScore(game.HomeScore)}`;
   }
 
-  recapPlayer(player: WeeklyRecapKeyPlayer): Player | null {
-    for (const team of this.teams) {
-      const resolved = team.Roster.find(candidate => String(candidate.ID) === String(player.PlayerID));
-      if (resolved) return resolved;
-    }
-    return null;
+  recapPlayer(player: WeeklyRecapKeyPlayer): PlayerIdentitySummary | null {
+    return this.displayPlayer(player.PlayerID);
   }
 
   recapPlayerName(player: WeeklyRecapKeyPlayer): string {
@@ -216,18 +230,41 @@ export class WeekRecapContentComponent {
   }
 
   openRecapPlayerDetail(player: WeeklyRecapKeyPlayer): void {
-    const resolved = this.recapPlayer(player);
-    if (!resolved) return;
+    this.openPlayer(player.PlayerID);
+  }
 
+  private openPlayer(playerID: string): void {
+    if (this.openingPlayer()) return;
+    if (this.playerIdentities === null) {
+      const full = this.fullRosterPlayer(playerID);
+      if (full) this.showPlayer(full);
+      return;
+    }
+    const identity = this.displayPlayer(playerID);
+    if (!identity) return;
+    const recap = this.recap;
+    this.playerOpenError.set(false);
+    this.openingPlayer.set(true);
+    const stillCurrent = () => this.recap === recap && this.displayPlayer(playerID) === identity;
+    this.injector.get(PlayerDetailDialogService).resolveIdentity(identity, true)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: full => {
+          this.openingPlayer.set(false);
+          if (!stillCurrent()) return;
+          if (full) this.showPlayer(full);
+          else this.playerOpenError.set(true);
+        },
+        error: () => { this.openingPlayer.set(false); if (stillCurrent()) this.playerOpenError.set(true); }
+      });
+  }
+
+  private showPlayer(player: Player): void {
     this.dialog.open(PlayerDetailDialogComponent, {
-      data: resolved,
-      width: '800px',
-      maxHeight: '90vh',
-      panelClass: 'player-dialog'
+      data: player, width: '800px', maxHeight: '90vh', panelClass: 'player-dialog'
     });
   }
 
-  private teamForID(teamID: string | number): FantasyTeam | null {
+  private teamForID(teamID: string | number): FantasyTeamSummary | null {
     return this.teams.find(team => String(team.TeamID) === String(teamID)) ?? null;
   }
 }

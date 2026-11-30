@@ -20,7 +20,7 @@ export class DraftPickContextTriggerComponent {
 
   get positionForColor(): string | undefined {
     const historical = this.context.pick?.PlayerRef;
-    return historical ? historical.Position ?? undefined : this.context.selectedPlayer?.Position;
+    return historical ? historical.Position ?? undefined : (this.context.selectedPlayer ?? this.context.selectedPlayerIdentity)?.Position;
   }
 
   get usePositionColor(): boolean {

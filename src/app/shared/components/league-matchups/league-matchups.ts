@@ -27,6 +27,7 @@ import type {
 import type { NFLTeam } from '../../../core/models/player.models';
 import type { WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
 import { DataService } from '../../../core/services/data.service';
+import { OverviewDataScope } from '../../services/overview-data-scope.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import {
   getMustWatchGames,
@@ -43,6 +44,7 @@ import {
 } from '../../utils/matchups-overview-view.util';
 import {
   buildOverviewTopContext,
+  isOverviewCurrentWeekSurfaceReady,
   orderOverviewCurrentMatchups,
   resolveOverviewDisplayWeek,
   resolveOverviewWeeklyPhase,
@@ -125,6 +127,7 @@ export class LeagueMatchupsComponent {
   @Input({ required: true }) league!: League;
 
   private readonly dataService = inject(DataService);
+  private readonly overviewData = inject(OverviewDataScope, { optional: true });
   private readonly dialog = inject(MatDialog);
   private readonly teamDialog = inject(TeamDetailDialogService);
   private readonly rivalryService = inject(TeamRivalryService);
@@ -152,7 +155,7 @@ export class LeagueMatchupsComponent {
     { initialValue: null }
   );
 
-  private readonly nflTeams$ = this.dataService.getNflTeams().pipe(
+  private readonly nflTeams$ = (this.overviewData?.nflTeams$ ?? this.dataService.getNflTeams()).pipe(
     catchError(() => of([] as NFLTeam[])),
     shareReplay({ bufferSize: 1, refCount: true })
   );
@@ -168,7 +171,7 @@ export class LeagueMatchupsComponent {
 
   readonly fantasyContextState$ = combineLatest({
     context: this.dataService.getFantasyGameContext().pipe(catchError(() => of(null))),
-    decisionWindows: this.dataService.getDecisionWindows().pipe(catchError(() => of(null))),
+    decisionWindows: (this.overviewData?.decisionWindows$ ?? this.dataService.getDecisionWindows()).pipe(catchError(() => of(null))),
     matchups: this.matchups$,
     nflTeams: this.nflTeams$
   }).pipe(
@@ -262,13 +265,7 @@ export class LeagueMatchupsComponent {
   }
 
   get week(): number | null {
-    const state = this.fantasyContextStateSignal();
-    return resolveOverviewDisplayWeek(
-      this.league,
-      this.currentMatchupsReadModel(),
-      state.decisionWindows,
-      state.context
-    );
+    return resolveOverviewDisplayWeek(this.league, this.currentMatchupsReadModel());
   }
 
   get currentWeekSurfaceReady(): boolean {
@@ -277,13 +274,20 @@ export class LeagueMatchupsComponent {
     return week !== null && !!readModel?.Weeks.find(candidate => candidate.Week === week);
   }
 
+  get interactiveWeekReady(): boolean {
+    const state = this.fantasyContextStateSignal();
+    return isOverviewCurrentWeekSurfaceReady(
+      this.league, this.currentMatchupsReadModel(), state.decisionWindows, state.context
+    );
+  }
+
   get overviewPhase(): OverviewWeeklyPhase {
     return resolveOverviewWeeklyPhase(this.currentMatchupsReadModel(), this.nowSignal(), this.week);
   }
 
   get topContext(): OverviewTopContext | null {
     if (!this.hasOverviewContextData) return null;
-    return buildOverviewTopContext(this.league, this.currentMatchupsReadModel(), this.week);
+    return buildOverviewTopContext(this.league, this.currentMatchupsReadModel());
   }
 
   get weeklyRecap(): OverviewRecapSelection | null {
@@ -342,7 +346,7 @@ export class LeagueMatchupsComponent {
   }
 
   currentContext(context: FantasyGameContextReadModel | null): FantasyGameContextReadModel | null {
-    return isFantasyGameContextForLeagueWeek(context, this.league.Season, this.week) ? context : null;
+    return this.interactiveWeekReady && isFantasyGameContextForLeagueWeek(context, this.league.Season, this.week) ? context : null;
   }
 
   matchupContext(
@@ -438,11 +442,12 @@ export class LeagueMatchupsComponent {
   }
 
   openMatchupDetailFromOverview(matchup: LeagueMatchupView): void {
-    if (this.latestFantasyContextState) this.openMatchupDetail(matchup, this.latestFantasyContextState);
+    if (this.interactiveWeekReady && this.latestFantasyContextState) this.openMatchupDetail(matchup, this.latestFantasyContextState);
   }
 
   matchupAriaLabel(matchup: LeagueMatchupView): string {
-    return `Open ${this.teamShortName(matchup.left.team)} versus ${this.teamShortName(matchup.right.team)} matchup details`;
+    const pairing = `${this.teamShortName(matchup.left.team)} versus ${this.teamShortName(matchup.right.team)}`;
+    return this.interactiveWeekReady ? `Open ${pairing} matchup details` : pairing;
   }
 
   teamShortName(team: FantasyTeam): string {
@@ -659,7 +664,7 @@ export class LeagueMatchupsComponent {
 
   private currentDecisionWindows(): DecisionWindowsReadModel | null {
     const decisionWindows = this.latestFantasyContextState?.decisionWindows ?? null;
-    return decisionWindows
+    return this.interactiveWeekReady && decisionWindows
       && decisionWindows.Season === this.league.Season
       && decisionWindows.LineupWeek === this.week
       ? decisionWindows

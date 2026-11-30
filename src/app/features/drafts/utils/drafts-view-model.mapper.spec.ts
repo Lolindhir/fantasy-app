@@ -1,3 +1,10 @@
+import { DraftPickPlayerCardComponent } from '../../../shared/components/draft-pick-player-card/draft-pick-player-card';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of, Subject, throwError } from 'rxjs';
+import { DataService, type LeagueWithPlayers } from '../../../core/services/data.service';
+import { DraftPickContextPopoverComponent } from '../../../shared/components/draft-pick-context/draft-pick-context-popover';
+import { PlayerDetailDialogComponent } from '../../../shared/components/player-detail-dialog/player-detail-dialog';
 import type { DraftPick, Player, RawDraft } from '../../../core/models/fantasy.models';
 import { DraftPickCardComponent } from '../components/draft-pick-card/draft-pick-card';
 import { createDraftViewModels } from './drafts-view-model.mapper';
@@ -71,6 +78,15 @@ describe('historical draft identity in the routed Drafts page', () => {
     expect(card.tileContextLabel).toBe('Tom Brady');
   });
 
+  it('keeps published legacy names when a reused ID contradicts the current player or is ambiguous', () => {
+    const olderPick = { ...pick, PlayerRef: undefined };
+    const vm = createDraftViewModels([{ ...draft, Picks: [olderPick] }], [], [reusedIdPlayer])[0];
+    expect(vm.orderedPicks[0].selectedPlayer).toBeUndefined();
+    expect(vm.orderedPicks[0].selectedPlayerName).toBe('Tom Brady');
+    const ambiguous = createDraftViewModels([{ ...draft, Picks: [{ ...olderPick, PlayerName: null }] }], [], [reusedIdPlayer, reusedIdPlayer])[0];
+    expect(ambiguous.orderedPicks[0].selectedPlayer).toBeUndefined();
+  });
+
   it('retains the existing current-player fallback for older App JSON with no PlayerRef', () => {
     const olderPick = { ...pick, PlayerRef: undefined, PlayerName: null };
     const vm = createDraftViewModels([{ ...draft, Picks: [olderPick] }], [], [reusedIdPlayer])[0];
@@ -79,8 +95,114 @@ describe('historical draft identity in the routed Drafts page', () => {
     card.draftVm = vm;
 
     expect(card.item.selectedPlayer).toBe(reusedIdPlayer);
+    expect(card.context.selectedPlayerIdentity).toBe(reusedIdPlayer);
+    expect(card.context.selectedPlayer).toBeUndefined();
     expect(card.item.selectedPlayerName).toBe('Wrong');
     expect(card.selectedPlayerPicture).toBe('/current.png');
     expect(card.tileContextLabel).toBe('Current');
+  });
+
+  describe('shared popover detail boundary', () => {
+    function createPopover() {
+      const data = jasmine.createSpyObj<DataService>('DataService', ['getLeagueWithPlayers']);
+      const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+      TestBed.configureTestingModule({ providers: [
+        { provide: DataService, useValue: data },
+        { provide: MatDialog, useValue: dialog }
+      ] });
+      const popover = TestBed.runInInjectionContext(() => new DraftPickContextPopoverComponent());
+      const legacy = { ...pick, PlayerRef: undefined, PlayerName: null };
+      const identity = { ID: reusedIdPlayer.ID, Name: reusedIdPlayer.Name, Position: reusedIdPlayer.Position,
+        Picture: reusedIdPlayer.Picture, TeamNFL: reusedIdPlayer.TeamNFL };
+      popover.context = { draft, pick: legacy, label: legacy.DisplayPick, isTradedPick: false, selectedPlayerIdentity: identity };
+      return { data, dialog, popover, identity };
+    }
+    const contextWith = (players: Player[]) => ({ players } as unknown as LeagueWithPlayers);
+
+    it('opens the actual full player only after explicit click, suppressing duplicate requests', () => {
+      const { data, dialog, popover, identity } = createPopover();
+      const pending = new Subject<LeagueWithPlayers>();
+      data.getLeagueWithPlayers.and.returnValue(pending);
+      expect(popover.selectedPlayer).toBe(identity);
+      expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+      popover.openPlayerDetail(identity);
+      popover.openPlayerDetail(identity);
+      expect(data.getLeagueWithPlayers).toHaveBeenCalledTimes(1);
+      expect(dialog.open).not.toHaveBeenCalled();
+      pending.next(contextWith([reusedIdPlayer]));
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
+      expect(popover.loadingPlayer).toBeFalse();
+    });
+
+    it('does not navigate on missing or contradictory identity, and allows retry', () => {
+      const { data, dialog, popover, identity } = createPopover();
+      data.getLeagueWithPlayers.and.returnValues(
+        of(contextWith([{ ...reusedIdPlayer, Name: 'Another person' }])),
+        throwError(() => new Error('unavailable')),
+        of(contextWith([reusedIdPlayer]))
+      );
+      popover.openPlayerDetail(identity);
+      expect(popover.playerError).toBeTrue();
+      popover.openPlayerDetail(identity);
+      expect(popover.playerError).toBeTrue();
+      expect(dialog.open).not.toHaveBeenCalled();
+      popover.openPlayerDetail(identity);
+      expect(popover.playerError).toBeFalse();
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves direct full-player callers and never links a present historical ref', () => {
+      const { data, dialog, popover, identity } = createPopover();
+      popover.context = { ...popover.context, selectedPlayer: reusedIdPlayer };
+      popover.openPlayerDetail(reusedIdPlayer);
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+      expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+      popover.context = { ...popover.context, pick: { ...pick, PlayerRef: { Name: null, Position: null, Picture: null } } };
+      expect(popover.selectedPlayer).toBeUndefined();
+      popover.openPlayerDetail(identity);
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+      expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+    });
+  });
+
+
+  describe('shared draft list card detail boundary', () => {
+    function createCard() {
+      const data = jasmine.createSpyObj<DataService>('DataService', ['getLeagueWithPlayers']);
+      const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+      TestBed.configureTestingModule({ providers: [
+        { provide: DataService, useValue: data },
+        { provide: MatDialog, useValue: dialog }
+      ] });
+      const card = TestBed.runInInjectionContext(() => new DraftPickPlayerCardComponent());
+      const identity = { ID: reusedIdPlayer.ID, Name: reusedIdPlayer.Name, Position: reusedIdPlayer.Position,
+        Picture: reusedIdPlayer.Picture, TeamNFL: reusedIdPlayer.TeamNFL };
+      return { data, dialog, card, identity };
+    }
+
+    it('opens existing full players directly without loading a second context', () => {
+      const { data, dialog, card } = createCard();
+      card.player = reusedIdPlayer;
+      card.openPlayerDetail();
+      expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
+    });
+
+    it('loads the full player only on a lean-card click and rejects ambiguous identity', () => {
+      const { data, dialog, card, identity } = createCard();
+      card.playerIdentity = identity;
+      expect(card.displayPlayer).toBe(identity);
+      expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+      data.getLeagueWithPlayers.and.returnValues(
+        of({ players: [reusedIdPlayer, reusedIdPlayer] } as unknown as LeagueWithPlayers),
+        of({ players: [reusedIdPlayer] } as unknown as LeagueWithPlayers)
+      );
+      card.openPlayerDetail();
+      expect(card.playerError).toBeTrue();
+      expect(dialog.open).not.toHaveBeenCalled();
+      card.openPlayerDetail();
+      expect(card.playerError).toBeFalse();
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
+    });
   });
 });

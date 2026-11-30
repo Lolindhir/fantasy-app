@@ -1,5 +1,7 @@
 import { Injectable } from '@angular/core';
-import type { FantasyTeam, League, Player, RawDraft } from '../../../core/models/fantasy.models';
+import type { RawDraft } from '../../../core/models/fantasy.models';
+import type { FantasyTeamSummary, LeagueSummary } from '../../../core/models/league.models';
+import type { PlayerIdentitySummary } from '../../../core/models/player.models';
 import type { DraftsViewModel, DraftViewModel } from '../models/drafts-view.models';
 import {
   createDraftsViewModel as createDraftsViewModelFromData,
@@ -11,18 +13,18 @@ import {
 })
 export class DraftsViewModelService {
   createDraftsViewModel(
-    league: League,
+    league: Pick<LeagueSummary, 'Season'>,
     drafts: RawDraft[],
-    teams: FantasyTeam[],
-    players: Player[] = []
+    teams: FantasyTeamSummary[],
+    players: PlayerIdentitySummary[] = []
   ): DraftsViewModel {
     return createDraftsViewModelFromData(league, drafts, teams, players);
   }
 
   createDraftViewModels(
     drafts: RawDraft[],
-    teams: FantasyTeam[],
-    players: Player[] = []
+    teams: FantasyTeamSummary[],
+    players: PlayerIdentitySummary[] = []
   ): DraftViewModel[] {
     return createDraftViewModelsFromData(drafts, teams, players);
   }

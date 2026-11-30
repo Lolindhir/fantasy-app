@@ -2,8 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
 
-import { mapRawLeagueData } from '../mappers/league.mapper';
-import { mapRawPlayerToPlayer } from '../mappers/player.mapper';
+import { mapRawLeagueData, mapRawLeagueSummary } from '../mappers/league.mapper';
+import { mapRawPlayerIdentity, mapRawPlayerToPlayer } from '../mappers/player.mapper';
 import { mapRawTransactions } from '../mappers/transaction.mapper';
 import type { DecisionWindowsReadModel } from '../models/decision-window.models';
 import type { RawDraft } from '../models/draft.models';
@@ -12,8 +12,8 @@ import type {
   FantasyGameContextReadModel,
   HistoricalFantasyGameContextSeason
 } from '../models/fantasy-game-context.models';
-import type { FantasyTeam, League, RawLeague } from '../models/league.models';
-import type { MatchupProjectionsReadModel } from '../models/matchup-projections.models';
+import type { FantasyTeam, League, LeagueSummary, RawLeague } from '../models/league.models';
+import type { MatchupProjectionMatchup, MatchupProjectionsReadModel } from '../models/matchup-projections.models';
 import type { MatchupsReadModel } from '../models/matchup.models';
 import type {
   PlayerWeekFantasyProjection,
@@ -22,6 +22,7 @@ import type {
 import type {
   NFLTeam,
   Player,
+  PlayerIdentitySummary,
   SortField,
   TopPlayersSalaryResult
 } from '../models/player.models';
@@ -33,6 +34,7 @@ import type { PlayerAwardHistoryReadModel } from '../models/player-award-history
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
+import type { LeagueRecordsReadModel } from '../models/league-records.models';
 import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
 import { mergeCompletedRawTransactions } from '../utils/transaction-history.util';
 import { buildPlayerWeekProjections, type PlayerWeekProjectionView } from '../../shared/utils/player-week-projection.util';
@@ -47,13 +49,20 @@ import {
   type PastSeasonsIndex
 } from './data-api.service';
 import { FreeAgentMarketService } from './free-agent-market.service';
-import { verifyTeamCapOutlook } from '../models/team-cap-outlook.models';
+import { verifyTeamCapOutlook, type TeamCapOutlookReadModel } from '../models/team-cap-outlook.models';
 
 export interface LeagueWithPlayers {
   league: League;
   players: Player[];
   teams: FantasyTeam[];
   drafts: RawDraft[];
+  nflTeams: NFLTeam[];
+}
+
+/** Current roster membership plus the existing League.json-only display summary. */
+export interface LeagueRosterSummary {
+  league: LeagueSummary;
+  rosterPlayerIds: readonly string[];
 }
 
 export interface PlayerJourneySources {
@@ -81,24 +90,67 @@ function buildProjectionByPlayerID(
   return result;
 }
 
+function buildProjectionByMatchupID(
+  matchupProjections: MatchupProjectionsReadModel
+): Map<string, MatchupProjectionMatchup> | null {
+  const result = new Map<string, MatchupProjectionMatchup>();
+  for (const matchup of matchupProjections.Matchups) {
+    const id = matchup.FantasyMatchupID;
+    if (typeof id !== 'string' || id.trim() === '' || result.has(id)) return null;
+    result.set(id, matchup);
+  }
+  return result;
+}
+
+/** Use only the published league identity header, not any cap/roster calculation. */
+function resolveProjectionLeagueID(
+  context: FantasyGameContextReadModel,
+  witness: TeamCapOutlookReadModel | null
+): string | null {
+  if (!witness || witness.ContractVersion !== 1
+      || typeof witness.CanonicalLeagueID !== 'string' || !witness.CanonicalLeagueID.trim()
+      || witness.CanonicalLeagueID !== witness.CanonicalLeagueID.trim()
+      || typeof witness.ProviderLeagueID !== 'string' || !witness.ProviderLeagueID.trim()
+      || witness.ProviderLeagueID !== String(context.LeagueID)
+      || !Number.isSafeInteger(witness.Season) || String(witness.Season) !== String(context.Season)) return null;
+  return witness.CanonicalLeagueID;
+}
+
 function sameTarget(
   context: FantasyGameContextReadModel,
-  snapshot: { Season: string | number; Week: number }
+  snapshot: { CanonicalLeagueID: string; Season: string | number; Week: number },
+  canonicalLeagueID: string | null
 ): boolean {
-  return String(context.Season) === String(snapshot.Season)
-    && Number(context.Week) === Number(snapshot.Week);
+  return canonicalLeagueID !== null && snapshot.CanonicalLeagueID === canonicalLeagueID
+    && String(context.Season) === String(snapshot.Season)
+    && Number.isSafeInteger(context.Week) && context.Week > 0
+    && snapshot.Week === context.Week;
+}
+
+function matchingProjectionTeams(
+  teamIDs: Array<string | number>, projection: MatchupProjectionMatchup | undefined
+): MatchupProjectionMatchup | null {
+  if (!projection || !Array.isArray(projection.Teams) || !Array.isArray(teamIDs)) return null;
+  const expected = teamIDs.map(String);
+  const actual = projection.Teams.map(team => String(team.FantasyTeamID));
+  return expected.length > 0 && expected.length === actual.length
+    && new Set(expected).size === expected.length && new Set(actual).size === actual.length
+    && actual.every(id => expected.includes(id)) ? projection : null;
 }
 
 /**
  * Joins published projection data onto the current FantasyGameContext. This is a pure join:
  * projections, ranges, display level and axes are published data and are never calculated here.
- * Each snapshot joins only when its Season and Week match; otherwise the context is left as is.
+ * Each snapshot joins only when the independently witnessed canonical league, Season and Week match and its join keys are unambiguous;
+ * otherwise that snapshot is ignored without blocking the other snapshot.
  */
 function enrichFantasyGameContextWithProjections(
   context: FantasyGameContextReadModel,
   playerWeekFantasy: PlayerWeekFantasyReadModel | null,
-  matchupProjections: MatchupProjectionsReadModel | null
+  matchupProjections: MatchupProjectionsReadModel | null,
+  witness: TeamCapOutlookReadModel | null
 ): FantasyGameContextReadModel {
+  const canonicalLeagueID = resolveProjectionLeagueID(context, witness);
   let result = context;
   const display: FantasyGameContextProjectionDisplay = {
     PlayerRangeLevel: null,
@@ -106,7 +158,8 @@ function enrichFantasyGameContextWithProjections(
     TeamRangeLevel: null
   };
 
-  const projectionByPlayerID = playerWeekFantasy && sameTarget(context, playerWeekFantasy)
+  const projectionByPlayerID = playerWeekFantasy && sameTarget(context, playerWeekFantasy, canonicalLeagueID)
+    && String(playerWeekFantasy.ScoringProfile?.Season) === String(context.Season)
     ? buildProjectionByPlayerID(playerWeekFantasy)
     : null;
   if (projectionByPlayerID && playerWeekFantasy) {
@@ -127,16 +180,16 @@ function enrichFantasyGameContextWithProjections(
     };
   }
 
-  if (matchupProjections && sameTarget(context, matchupProjections)) {
-    const projectionByMatchupID = new Map(
-      matchupProjections.Matchups.map(matchup => [matchup.FantasyMatchupID, matchup])
-    );
+  const projectionByMatchupID = matchupProjections && sameTarget(context, matchupProjections, canonicalLeagueID)
+    ? buildProjectionByMatchupID(matchupProjections)
+    : null;
+  if (projectionByMatchupID && matchupProjections) {
     display.TeamRangeLevel = matchupProjections.DisplayLevel;
     result = {
       ...result,
       FantasyMatchups: result.FantasyMatchups.map(matchup => ({
         ...matchup,
-        Projection: projectionByMatchupID.get(matchup.FantasyMatchupID) ?? null
+        Projection: matchingProjectionTeams(matchup.TeamIDs, projectionByMatchupID.get(matchup.FantasyMatchupID))
       }))
     };
   }
@@ -211,6 +264,31 @@ export class DataService {
     return this.getLeagueWithPlayers(sortFields).pipe(map(res => res.players));
   }
 
+  /** Standings and identity only; full team/player detail remains a separate explicit load. */
+  getLeagueSummary(): Observable<LeagueSummary> {
+    return this.dataApiService.getLeagueRaw().pipe(map(mapRawLeagueSummary));
+  }
+
+  /** Keep raw Roster membership separate from display teams; do not resolve non-rostered players. */
+  getLeagueRosterSummary(): Observable<LeagueRosterSummary> {
+    return this.dataApiService.getLeagueRaw().pipe(map(raw => ({
+      league: mapRawLeagueSummary(raw),
+      rosterPlayerIds: [...new Set(raw.Teams.flatMap(team => team.Roster ?? []))]
+    })));
+  }
+
+  /** Display-only lookup by published player IDs; no league, draft or cap context is required. */
+  getPlayerIdentitySummaries(playerIds: readonly string[], knownNflTeams?: readonly NFLTeam[]): Observable<PlayerIdentitySummary[]> {
+    const ids = new Set(playerIds.map(String));
+    if (ids.size === 0) return of([]);
+    return forkJoin({
+      players: this.dataApiService.getPlayersRaw(),
+      nflTeams: knownNflTeams !== undefined ? of(knownNflTeams) : this.dataApiService.getNflTeamsRaw()
+    }).pipe(map(({ players, nflTeams }) => players
+      .filter(player => ids.has(String(player.ID)))
+      .map(player => mapRawPlayerIdentity(player, nflTeams))));
+  }
+
   getLeague(sortFields: SortField[] = ['NameLast']): Observable<League> {
     return this.getLeagueWithPlayers(sortFields).pipe(map(res => res.league));
   }
@@ -250,7 +328,7 @@ export class DataService {
    */
   getPlayerJourneySources(): Observable<PlayerJourneySources> {
     this.playerJourneySources$ ??= this.getLeagueWithPlayers().pipe(
-      switchMap(({ league, drafts, teams }) =>
+      switchMap(({ league, drafts, teams, players }) =>
         this.getPastSeasonsIndex().pipe(
           // All-or-nothing (Issue #1425): a failed index or past file must surface as an error, never as a
           // silently shorter journey. shareReplay resets on error, so the next request retries.
@@ -266,7 +344,7 @@ export class DataService {
               ? forkJoin(draftPaths.map(path => this.getPastDraftsRaw(path)))
               : of([] as RawDraft[][]);
             return forkJoin({
-              transactions: this.getTransactionsForSources(true, transactionPaths),
+              transactions: this.getTransactionsForContext({ teams, players }, true, transactionPaths),
               pastDrafts: pastDrafts$
             }).pipe(
               map(({ transactions, pastDrafts }) => ({
@@ -287,14 +365,35 @@ export class DataService {
     return this.dataApiService.getMatchupProjectionsRaw();
   }
 
+  /** Published context and membership without optional projection enrichment. */
+  getFantasyGameContextBase(): Observable<FantasyGameContextReadModel> {
+    return this.dataApiService.getFantasyGameContextRaw();
+  }
+
+  private getFantasyContextProjectionSources() {
+    return forkJoin({
+      playerWeekFantasy: this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
+      matchupProjections: this.getMatchupProjections().pipe(catchError(() => of(null))),
+      // Already-published mapping of provider to canonical league; only read at enrichment.
+      identityWitness: this.dataApiService.getTeamCapOutlookRaw().pipe(catchError(() => of(null)))
+    });
+  }
+
+  /** Enrich an already loaded active context using the same published projection join. */
+  getFantasyGameContextWithProjections(context: FantasyGameContextReadModel): Observable<FantasyGameContextReadModel> {
+    return this.getFantasyContextProjectionSources().pipe(
+      map(({ playerWeekFantasy, matchupProjections, identityWitness }) =>
+        enrichFantasyGameContextWithProjections(context, playerWeekFantasy, matchupProjections, identityWitness))
+    );
+  }
+
   getFantasyGameContext(): Observable<FantasyGameContextReadModel> {
     return forkJoin({
-      context: this.dataApiService.getFantasyGameContextRaw(),
-      playerWeekFantasy: this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
-      matchupProjections: this.getMatchupProjections().pipe(catchError(() => of(null)))
+      context: this.getFantasyGameContextBase(),
+      projections: this.getFantasyContextProjectionSources()
     }).pipe(
-      map(({ context, playerWeekFantasy, matchupProjections }) =>
-        enrichFantasyGameContextWithProjections(context, playerWeekFantasy, matchupProjections))
+      map(({ context, projections }) =>
+        enrichFantasyGameContextWithProjections(context, projections.playerWeekFantasy, projections.matchupProjections, projections.identityWitness))
     );
   }
 
@@ -315,6 +414,29 @@ export class DataService {
     historicalPaths: string[],
     sortFields: SortField[] = ['NameLast']
   ): Observable<Transaction[]> {
+    return forkJoin({
+      context: this.getLeagueWithPlayers(sortFields),
+      raw: this.loadCompletedRawTransactions(includeCurrent, historicalPaths)
+    }).pipe(map(({ context, raw }) =>
+      mapRawTransactions(raw, context.teams, context.players)));
+  }
+
+  /** Resolve selected transaction sources against an already loaded, mapped league context. */
+  getTransactionsForContext(
+    context: Pick<LeagueWithPlayers, 'teams' | 'players'>,
+    includeCurrent: boolean,
+    historicalPaths: string[]
+  ): Observable<Transaction[]> {
+    return this.loadCompletedRawTransactions(includeCurrent, historicalPaths).pipe(
+      map(raw => mapRawTransactions(raw, context.teams, context.players))
+    );
+  }
+
+  /** Source selection and completed-transaction merge are shared by Moves and Player Journey. */
+  private loadCompletedRawTransactions(
+    includeCurrent: boolean,
+    historicalPaths: string[]
+  ): Observable<RawTransaction[]> {
     const normalizedHistoricalPaths = Array.from(new Set(
       (historicalPaths ?? []).filter(path => !!path)
     ));
@@ -326,21 +448,7 @@ export class DataService {
       ? forkJoin(transactionSources)
       : of([] as RawTransaction[][]);
 
-    return forkJoin({
-      leagueData: this.dataApiService.getLeagueData(),
-      transactionLists: transactionLists$
-    }).pipe(
-      map(({ leagueData, transactionLists }) => {
-        const mappedLeagueData = this.mapLeagueData(leagueData, sortFields);
-        const transactionsRaw = mergeCompletedRawTransactions(transactionLists);
-
-        return mapRawTransactions(
-          transactionsRaw,
-          mappedLeagueData.teams,
-          mappedLeagueData.players
-        );
-      })
-    );
+    return transactionLists$.pipe(map(mergeCompletedRawTransactions));
   }
 
   /** Weekly player award history; null when the file is unavailable so callers hide the feature. */
@@ -356,6 +464,11 @@ export class DataService {
   /** Fantasy Injury Impact per team and week; null when the file is unavailable so the column is hidden. */
   getInjuryImpact(): Observable<InjuryImpactReadModel | null> {
     return this.dataApiService.getInjuryImpactRaw().pipe(catchError(() => of(null)));
+  }
+
+  /** Optional published all-time records; a missing file is not a null record. */
+  getLeagueRecords(): Observable<LeagueRecordsReadModel | null> {
+    return this.dataApiService.getLeagueRecordsRaw().pipe(catchError(() => of(null)));
   }
 
   getSeasonStatistics(): Observable<SeasonStatisticsReadModel> {
@@ -396,6 +509,10 @@ export class DataService {
 
   getPastSeasonsIndex(): Observable<PastSeasonsIndex> {
     return this.dataApiService.getPastSeasonsIndex();
+  }
+
+  getDraftsRaw(): Observable<RawDraft[]> {
+    return this.dataApiService.getDraftsRaw();
   }
 
   getPastDraftsRaw(path: string): Observable<RawDraft[]> {
@@ -490,7 +607,8 @@ export class DataService {
       league,
       players: sortPlayers(players, sortFields),
       teams,
-      drafts
+      drafts,
+      nflTeams: data.nflTeamsRaw
     };
   }
 }

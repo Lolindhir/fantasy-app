@@ -1,0 +1,73 @@
+:host {
+  display: block;
+}
+
+.hof-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (min-width: 768px) {
+  .hof-page {
+    max-width: 900px;
+    margin: auto;
+  }
+}
+
+.hof-champions__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.hof-champions__crest {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.hof-champions h2 {
+  margin: 0;
+}
+
+/* All champions: dense wrapping tiles without banner. */
+.hof-champions__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hof-champion {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 4px 6px;
+  border: 1px solid #c8aa72;
+  border-radius: 11px;
+  background: linear-gradient(150deg, #fff 55%, #fbf7ec);
+  box-shadow: 0 1px 3px rgba(146, 115, 65, 0.12);
+  font: inherit;
+  cursor: pointer;
+}
+
+.hof-champion:hover { background: #fbf7ec; }
+.hof-champion:focus-visible { outline: 2px solid var(--mat-sys-primary, #4f46e5); outline-offset: 2px; }
+.hof-champion__ring { width: 44px; height: 44px; object-fit: contain; }
+.hof-champion__logo { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+
+.hof-champion__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hof-champion__season { font-size: 0.68rem; color: #6b7280; }

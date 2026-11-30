@@ -1,9 +1,41 @@
+import type { LeagueSummary } from '../../core/models/league.models';
 import type { SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../core/models/season-statistics.models';
 
 /** Display-only helpers for the season statistics read model (Issue #506); no calculation of statistics happens here. */
 
 export function statisticsByTeam(teams: readonly SeasonStatisticsTeam[] | null | undefined): Map<string, SeasonStatisticsTeam> {
   return new Map((teams ?? []).map(team => [String(team.TeamID), team]));
+}
+
+/** Validate the displayed regular-season snapshot before attaching optional statistics. */
+export function currentStatisticsByTeam(
+  stats: SeasonStatisticsReadModel | null | undefined,
+  league: Pick<LeagueSummary, 'Season' | 'FinalScoredWeek' | 'PlayoffStartWeek' | 'Teams'>
+): Map<string, SeasonStatisticsTeam> | null {
+  const regularGames = league.PlayoffStartWeek - 1;
+  if (!stats || String(stats.Season) !== String(league.Season)
+      || !Number.isSafeInteger(regularGames) || regularGames < 1
+      || !Number.isSafeInteger(league.FinalScoredWeek) || league.FinalScoredWeek < 0
+      || stats.RegularSeasonGames !== regularGames || !stats.AsOf
+      || !Number.isSafeInteger(stats.AsOf.LeagueScoredWeek) || stats.AsOf.LeagueScoredWeek < 0
+      || !Array.isArray(stats.Teams)) return null;
+  const completed = Math.min(league.FinalScoredWeek, regularGames);
+  if (stats.AsOf.CompletedWeeks !== completed ||
+      Math.min(stats.AsOf.LeagueScoredWeek, regularGames) !== completed) return null;
+  const byTeam = statisticsByTeam(stats.Teams);
+  if (!league.Teams.length || byTeam.size !== stats.Teams.length || byTeam.size !== league.Teams.length
+      || new Set(league.Teams.map(team => String(team.TeamID))).size !== league.Teams.length) return null;
+  for (const team of league.Teams) {
+    const row = byTeam.get(String(team.TeamID));
+    const standing = team.Placements?.Current?.Regular;
+    if (!row || !standing || typeof team.Owner !== 'string' || !team.Owner.trim() || row.Owner !== team.Owner
+        || row.Games !== completed || [row.Wins, row.Losses, row.Ties].some(value => !Number.isSafeInteger(value) || value < 0)
+        || row.Wins + row.Losses + row.Ties !== completed
+        || row.Wins !== standing.Wins || row.Losses !== standing.Losses || row.Ties !== standing.Ties
+        || !Number.isFinite(row.Points) || !Number.isFinite(row.PointsAgainst)
+        || row.Points !== standing.Points || row.PointsAgainst !== standing.PointsAgainst) return null;
+  }
+  return byTeam;
 }
 
 /** English number format with an explicit sign, for example +2.8 or -0.6; null stays unavailable. */
@@ -41,39 +73,6 @@ export function formatPercent(value: number | null | undefined, digits = 1): str
 export function signClass(value: number | null | undefined): 'pos' | 'neg' | 'zero' {
   if (value === null || value === undefined || value === 0) return 'zero';
   return value > 0 ? 'pos' : 'neg';
-}
-
-export interface BiggestUpsetHighlight {
-  key: string;
-  icon: string;
-  title: string;
-  owner: string;
-  valueDisplay: string;
-  reason: string;
-}
-
-/** Hall of Fame tile of the all-time biggest upset; the generator chose the game, this only renders it. */
-export function buildBiggestUpsetHighlight(
-  current: SeasonStatisticsReadModel | null,
-  bySeason: ReadonlyMap<string, SeasonStatisticsReadModel>
-): BiggestUpsetHighlight | null {
-  const upset = current?.BiggestUpsetAllTime;
-  if (!upset) return null;
-  const doc = upset.Season === current?.Season ? current : bySeason.get(String(upset.Season));
-  const teams = statisticsByTeam(doc?.Teams);
-  const winner = teams.get(String(upset.WinnerTeamID));
-  const loser = teams.get(String(upset.LoserTeamID));
-  if (!winner) return null;
-  const chance = Math.round(upset.WinnerPregameWinProbability * 100);
-  return {
-    key: 'biggest-upset',
-    icon: '💥',
-    title: 'Biggest Upset',
-    owner: winner.Owner,
-    valueDisplay: `${chance}% win chance`,
-    reason: `${upset.Season} Week ${upset.Week}: ${winner.TeamName} beat ${loser?.TeamName ?? 'the favorite'} `
-      + `${formatDecimal(upset.WinnerPoints, 2)}-${formatDecimal(upset.LoserPoints, 2)} with a ${chance}% pregame win chance.`
-  };
 }
 
 export interface SeasonUpsetCard {

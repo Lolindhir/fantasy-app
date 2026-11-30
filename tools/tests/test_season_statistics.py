@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import unittest
+import tempfile
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -14,6 +15,9 @@ from derived_data_lib.models.season_stats import v1  # noqa: E402
 from derived_data_lib.models.team_range import v1 as team_range  # noqa: E402
 from derived_data_lib.models.win_prob import v1 as win_prob  # noqa: E402
 from derived_data_lib import season_statistics as ss  # noqa: E402
+from derived_data_lib import weekly_recaps as wr  # noqa: E402
+from derived_data_lib import historical_pregame_inputs as inputs  # noqa: E402
+from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT  # noqa: E402
 from season_statistics_app_publish import with_team_abbreviations  # noqa: E402
 from derived_data_lib.league_teams import team_abbreviation  # noqa: E402
 
@@ -38,6 +42,39 @@ def week(number, *games):
 
 def team(result, team_id):
     return next(t for t in result["Teams"] if t["TeamID"] == team_id)
+
+
+class SharedHistoricalInputTests(unittest.TestCase):
+    def test_stats_and_recaps_use_the_same_adapters_and_legacy_errors(self):
+        for name in ("_load_matchup_rows", "_pwf_projections", "_weekly_roster_rows",
+                     "roster_identity_map", "EvidenceGap"):
+            self.assertIs(getattr(ss, name), getattr(inputs, name))
+            self.assertIs(getattr(wr, name), getattr(inputs, name))
+        self.assertIs(wr.WeeklyRecapsError, inputs.WeeklyRecapsError)
+        self.assertTrue(issubclass(wr.EvidenceGap, wr.WeeklyRecapsError))
+
+    def test_missing_and_malformed_evidence_preserve_legacy_behavior(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            season_dir = root / DATA_SOURCE_ROOT / "leagues" / "test" / "seasons" / "2025"
+            self.assertIsNone(inputs._load_matchup_rows(season_dir, 1))
+            self.assertEqual({}, inputs._pwf_projections(root, "test", 2025, 1))
+            with self.assertRaises(wr.EvidenceGap):
+                inputs._weekly_roster_rows(root, 2025, 1)
+            target = root / DATA_DERIVED_ROOT / "player-week-fantasy" / "test" / "2025" / "01.json"
+            target.parent.mkdir(parents=True)
+            target.write_text("{", encoding="utf-8")
+            with self.assertRaises(wr.WeeklyRecapsError) as caught:
+                inputs._pwf_projections(root, "test", 2025, 1)
+            self.assertNotIsInstance(caught.exception, wr.EvidenceGap)
+
+    def test_identity_keeps_both_provider_and_canonical_keys(self):
+        rows = [{"CanonicalPlayerID": " c ", "SourceIDs": {"Sleeper": " 123 "},
+                 "Team": "dal", "Position": "k"}]
+        identity = inputs.roster_identity_map(rows)
+        expected = {"CanonicalPlayerID": "c", "PlayerID": "123",
+                    "TeamAbbr": "DAL", "Position": "K"}
+        self.assertEqual({"ByCanonical": {"c": expected}, "ByPlayer": {"123": expected}}, identity)
 
 
 class BestBallTests(unittest.TestCase):
@@ -128,6 +165,31 @@ class AllPlayTests(unittest.TestCase):
         self.assertIsNone(team(result, 1)["ExpectedWins"])
         self.assertIsNone(team(result, 1)["Luck"])
         self.assertIsNone(result["BiggestUpset"])
+
+
+class PointFiguresTests(unittest.TestCase):
+    def test_point_figures_are_plain_arithmetic_on_the_totals(self) -> None:
+        figures = ss._point_figures({"Games": 3, "Points": 850.0, "PointsAgainst": 790.0}, v1.DIGITS)
+        self.assertEqual(figures["PointDifferential"], 60.0)
+        self.assertAlmostEqual(figures["PointsPerGame"], 283.3333, places=4)
+        self.assertAlmostEqual(figures["PointsAgainstPerGame"], 263.3333, places=4)
+
+    def test_no_game_gives_null_never_zero(self) -> None:
+        figures = ss._point_figures({"Games": 0, "Points": 0, "PointsAgainst": 0}, v1.DIGITS)
+        self.assertEqual(set(figures.values()), {None})
+
+    def test_negative_zero_is_normalized(self) -> None:
+        figures = ss._point_figures({"Games": 2, "Points": 10.0, "PointsAgainst": 10.0}, v1.DIGITS)
+        self.assertEqual(str(figures["PointDifferential"]), "0.0")
+
+    def test_persisted_products_carry_consistent_point_figures(self) -> None:
+        for path in (REPO / "data-derived" / "season-statistics").glob("*/*.json"):
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            if doc.get("SchemaVersion", 1) < 2:
+                continue  # older files are replaced by the next full materialization
+            for item in doc["Teams"]:
+                self.assertEqual({k: item[k] for k in ("PointDifferential", "PointsPerGame", "PointsAgainstPerGame")},
+                                 ss._point_figures(item, v1.DIGITS), path.name)
 
 
 class StrengthAndTimingTests(unittest.TestCase):
@@ -221,6 +283,55 @@ class WeekGamesTests(unittest.TestCase):
         self.assertIsNone(missing[0]["Teams"][1]["PregameProjection"])
 
 
+    def test_historical_recap_and_statistics_legacy_projection_parity(self) -> None:
+        z = team_range.z_for_level(0.9)
+
+        def projection(points, sigma):
+            return {"Status": "available", "Points": points,
+                    "PredictionRanges": [{"Level": 0.9, "Lower": points - sigma * z,
+                                          "Upper": points + sigma * z}]}
+
+        facts = [{"FantasyMatchupID": "m", "Teams": [
+            {"FantasyTeamID": "1", "FinalScore": 90, "Players": [
+                {"PlayerID": " p1 ", "CanonicalPlayerID": " c1 ", "IsStarter": True},
+                {"PlayerID": "bench", "IsStarter": False},
+            ]},
+            {"FantasyTeamID": "2", "FinalScore": 100, "Players": [
+                {"PlayerID": "p2", "CanonicalPlayerID": "", "IsStarter": True},
+            ]},
+        ]}]
+        identity = {"ByPlayer": {
+            "p1": {"CanonicalPlayerID": "wrong"},
+            "p2": {"CanonicalPlayerID": " c2 "},
+        }, "ByCanonical": {}}
+        team_values = {"1": 1, "2": 2}
+        cases = [
+            ({"c1": projection(120, 10), "c2": projection(100, 10)}, 120.0, 100.0,
+             win_prob.win_probability(120, 10, 100, 10)),
+            ({"c1": projection(-5, 0), "c2": projection(-5, 0)}, -5.0, -5.0, 0.5),
+            ({"c1": projection(0, 0), "c2": projection(-5, 0)}, 0.0, -5.0, 1.0),
+            ({"c1": projection(100, 10)}, 100.0, None, None),
+            ({"c1": projection(100, 10), "c2": {"Status": "insufficient-history"}}, 100.0, None, None),
+            ({}, None, None, None),
+        ]
+        for projections, a, b, raw in cases:
+            with self.subTest(projections=projections):
+                # The identity embedded in the matchup takes precedence over
+                # conflicting fallback evidence, and unknown bench players do not count.
+                projections = {**projections, "wrong": projection(999, 0)}
+                stats = ss.week_games(facts, identity, projections, team_range, win_prob)[0]
+                recap = wr.pregame_win_probabilities(
+                    facts, team_values, identity, projections, team_range, win_prob,
+                )[0]
+                self.assertEqual([a, b], [t["PregameProjection"] for t in stats["Teams"]])
+                self.assertEqual(raw, stats["WinProbability"])
+                pair = win_prob.percent_pair(raw)
+                self.assertEqual(list(pair) if pair else [None, None],
+                                 [t["PregameWinProbability"] for t in recap["Teams"]])
+                winner_probability = 1.0 - raw if raw is not None else None
+                self.assertEqual(win_prob.is_upset(winner_probability), recap["Upset"])
+                self.assertEqual(win_prob.upset_level(winner_probability), recap["UpsetLevel"])
+
 class TeamAbbreviationTests(unittest.TestCase):
     """Issue #1621: the season-specific abbreviation follows the rule of League.json TeamAbbr (tools/derived_data_lib/league_teams.py team_abbreviation)."""
 
@@ -283,6 +394,135 @@ class PersistedProductTests(unittest.TestCase):
             summary = derived_data.materialize_season_statistics(REPO, out_root, league, None, True)
             self.assertEqual([], [s["Season"] for s in summary["Seasons"] if s.get("WouldWrite")])
 
+
+
+def reference_biggest_upset(documents):
+    """Frozen pre-ADR-100 selection, retained only for migration regression tests."""
+    candidates = [{"Season": year, **doc["BiggestUpset"]} for year, doc in documents.items()
+                  if doc["BiggestUpset"] is not None]
+    return min(candidates, key=lambda x: (x["WinnerPregameWinProbability"], x["Season"], x["Week"]),
+               default=None)
+
+
+class LeagueRecordsFoundationTests(unittest.TestCase):
+    def source(self, year, chance=None, week=3):
+        return {
+            "Product": "season-statistics", "SchemaVersion": 2,
+            "CanonicalLeagueID": "league-test", "Season": year,
+            "Models": {"SeasonStats": "season-stats-v1", "WinProb": "win-prob-v1"},
+            "Thresholds": {"UpsetWinProbability": 0.35},
+            "AsOf": {"LeagueScoredWeek": 4, "CompletedWeeks": 4},
+            "RegularSeasonGames": 14,
+            "Teams": [{"TeamID": i, "CanonicalLeagueRosterID": f"league-test-{year}-{i}",
+                       "KnownChanceGames": 4} for i in (1, 2)],
+            "BiggestUpset": None if chance is None else {
+                "Week": week, "WinnerTeamID": 1, "LoserTeamID": 2,
+                "WinnerPoints": 100.0, "LoserPoints": 90.0,
+                "WinnerPregameWinProbability": chance,
+            },
+        }
+
+    def test_ties_and_identity_and_null(self):
+        from derived_data_lib.league_records import build, legacy_biggest_upset
+        docs = {2025: self.source(2025, 0.1, 1), 2024: self.source(2024, 0.1, 3)}
+        result = build("league-test", [2025, 2024], docs)
+        self.assertEqual(2024, legacy_biggest_upset(result)["Season"])
+        self.assertEqual("league-test-2024-1", result["Records"]["BiggestUpset"]["WinnerCanonicalLeagueRosterID"])
+        self.assertEqual(result, build("league-test", [2024, 2025], dict(reversed(list(docs.items())))))
+        self.assertIsNone(legacy_biggest_upset(build("league-test", [2024], {2024: self.source(2024)})))
+
+    def test_rejects_missing_season_and_wrong_identity_and_incomplete_weeks(self):
+        from derived_data_lib.league_records import build
+        doc = self.source(2024, 0.1)
+        with self.assertRaises(ValueError):
+            build("league-test", [2024, 2025], {2024: doc})
+        with self.assertRaises(ValueError):
+            build("wrong-league", [2024], {2024: doc})
+        doc["AsOf"]["CompletedWeeks"] = 3
+        with self.assertRaises(ValueError):
+            build("league-test", [2024], {2024: doc})
+
+    def test_materializer_noop_and_legacy_parity(self):
+        import tempfile
+        from league_records_materialize import materialize
+        from derived_data_lib.league_records import legacy_biggest_upset
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            source = output / "season-statistics" / "league-test"
+            source.mkdir(parents=True)
+            docs = {2024: self.source(2024, 0.2), 2025: self.source(2025, 0.1)}
+            for year, doc in docs.items():
+                (source / f"{year}.json").write_text(json.dumps(doc), encoding="utf-8")
+            from unittest.mock import patch
+            lineage = {"CanonicalLeagueID": "league-test", "CurrentCanonicalLeagueSeasonID": "league-test-2025",
+                       "Seasons": [{"Season": year} for year in docs]}
+            with patch("league_records_materialize.manifest", return_value=lineage):
+                preview = materialize(REPO, output, "league-test")
+                path = output / "league-records" / "league-test.json"
+                self.assertFalse(path.exists())
+                self.assertEqual(1, preview["WouldWrite"])
+                first = materialize(REPO, output, "league-test", write=True)
+                self.assertEqual(1, first["Written"])
+                before = path.read_bytes()
+                self.assertEqual(0, materialize(REPO, output, "league-test", write=True)["Written"])
+                self.assertEqual(before, path.read_bytes())
+                self.assertEqual(reference_biggest_upset(docs), legacy_biggest_upset(first["Document"]))
+                (source / "2024.json").unlink()
+                with self.assertRaises(OSError):
+                    materialize(REPO, output, "league-test", write=True)
+                self.assertEqual(before, path.read_bytes())
+
+    def test_delivery_and_compatibility_field_read_same_persisted_record(self):
+        import tempfile
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        from app_delivery import Writer
+        from derived_data_lib.league_records import build, legacy_biggest_upset
+        from league_records_app_publish import publish as publish_records
+        from season_statistics_app_publish import publish as publish_stats
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            output = root / "data-derived"
+            source = output / "season-statistics" / "league-test"
+            source.mkdir(parents=True)
+            docs = {2024: self.source(2024, 0.1), 2025: self.source(2025, 0.2)}
+            for year, doc in docs.items():
+                (source / f"{year}.json").write_text(json.dumps(doc), encoding="utf-8")
+            product = build("league-test", list(docs), docs)
+            folder = output / "league-records"
+            folder.mkdir()
+            path = folder / "league-test.json"
+            path.write_text(json.dumps(product), encoding="utf-8")
+            lineage = {"CurrentCanonicalLeagueSeasonID": "league-test-2025"}
+            with patch("season_statistics_app_publish.manifest", return_value=lineage):
+                first = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
+                publish_records(root, "league-test", first)
+                publish_stats(root, "league-test", "current", first)
+                first.finish()
+                records = json.loads((first.data / "LeagueRecords.json").read_text())
+                statistics = json.loads((first.data / "SeasonStatistics.json").read_text())
+                self.assertEqual(product, records)
+                self.assertEqual(legacy_biggest_upset(product), statistics["BiggestUpsetAllTime"])
+                second = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
+                publish_records(root, "league-test", second)
+                publish_stats(root, "league-test", "current", second)
+                self.assertEqual([], second.finish())
+                path.unlink()
+                with self.assertRaises(OSError):
+                    publish_records(root, "league-test", second)
+                publish_stats(root, "league-test", "current", second)
+                statistics = json.loads((second.data / "SeasonStatistics.json").read_text())
+                self.assertEqual(legacy_biggest_upset(product), statistics["BiggestUpsetAllTime"])
+                self.assertEqual([], second.finish())
+
+    def test_persisted_inputs_match_existing_selection(self):
+        from derived_data_lib.league_records import legacy_biggest_upset
+        from league_records_materialize import resolve
+        from season_statistics_app_publish import persisted_documents
+        output = REPO / "data-derived"
+        for league in sorted(p.name for p in (output / "season-statistics").iterdir() if p.is_dir()):
+            self.assertEqual(reference_biggest_upset(persisted_documents(output, league)),
+                             legacy_biggest_upset(resolve(REPO, output, league)))
 
 if __name__ == "__main__":
     unittest.main()

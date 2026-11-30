@@ -114,4 +114,49 @@
       }
     </div>
   }
+
+  @if (!loading && playedWindows.length) {
+    <div class="lineup-window-list lineup-played" aria-label="Played lineup windows for this team">
+      <h3 class="lineup-played-heading">Played</h3>
+      @for (windowView of playedWindows; track windowView.windowId) {
+        <section class="lineup-window-section lineup-window-section--played">
+          <header class="lineup-window-divider">
+            <div class="lineup-window-chapter">
+              <span class="eyebrow">Played Window</span>
+              <strong>{{ playedWindowLabel(windowView) }}</strong>
+              <span class="lineup-window-meta">{{ windowView.games.length }} {{ windowView.games.length === 1 ? 'game' : 'games' }}</span>
+            </div>
+            @if (windowView.live) {
+              <span class="lineup-live-badge">Live</span>
+            }
+          </header>
+
+          <div class="lineup-game-list">
+            @for (gameView of windowView.games; track gameView.game.GameID) {
+              <article class="lineup-game-group">
+                <div class="lineup-game-heading" aria-label="NFL matchup">
+                  <app-team-lineup-matchup [game]="gameView.game" [nflTeams]="nflTeams" />
+                  <span class="lineup-game-state" [class.lineup-game-state--live]="gameView.live">
+                    {{ gameView.live ? 'Live' : 'Final' }}
+                  </span>
+                </div>
+
+                @if (playedRows(gameView); as rows) {
+                  @if (rows.length) {
+                    <app-team-lineup-player-list [rows]="rows" />
+                  }
+                }
+
+                @if (unresolvedPlayedCount(gameView); as unresolvedCount) {
+                  <p class="lineup-resolution-note">
+                    {{ unresolvedCount }} {{ unresolvedCount === 1 ? 'player is' : 'players are' }} unavailable in the current player view.
+                  </p>
+                }
+              </article>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
 </div>

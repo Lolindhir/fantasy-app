@@ -5,7 +5,8 @@ import { TeamIdentityComponent, type TeamIdentityElement } from '../team-identit
 import type { CurrentStandingRow } from '../../utils/league-standings-view.util';
 import {
   formatPlayoffCell,
-  formatPlayoffPercent,
+  formatPlacePercent,
+  isZeroPlaceLabel,
   type PlayoffOddsView
 } from '../../utils/schedule-outlook-view.util';
 import { PlayoffOddsPillComponent } from '../playoff-odds-pill/playoff-odds-pill';
@@ -41,6 +42,10 @@ export class PlayoffPictureComponent {
   expanded = false;
   readonly identityElements: readonly TeamIdentityElement[] = ['logo', 'abbr'];
 
+  get basis(): string {
+    return this.odds.basis ?? 'the published playoff model';
+  }
+
   get placeNumbers(): number[] {
     return Array.from({ length: this.odds.teamCount }, (_, index) => index + 1);
   }
@@ -51,10 +56,10 @@ export class PlayoffPictureComponent {
       if (!team) return [];
       const cells = team.places.map((probability, index): PicturePlaceCell => ({
         place: index + 1,
-        text: formatPlayoffCell(probability),
+        text: team.placeLabels ? (isZeroPlaceLabel(team.placeLabels[index]) ? '' : team.placeLabels[index].replace('%', '')) : formatPlayoffCell(probability),
         intensity: probability,
         inPlayoffs: this.odds.playoffTeams !== null && index < this.odds.playoffTeams,
-        label: `Place ${index + 1}: ${formatPlayoffPercent(probability)}`
+        label: `Place ${index + 1}: ${team.placeLabels?.[index] ?? formatPlacePercent(probability)}`
       }));
       return [{ row, cells, hasPlaces: cells.length > 0 }];
     });

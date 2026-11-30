@@ -1,4 +1,6 @@
-import type { DraftPick, Player, RawDraft } from '../../../core/models/fantasy.models';
+import type { DraftPick, RawDraft } from '../../../core/models/fantasy.models';
+
+import type { PlayerIdentitySummary } from '../../../core/models/player.models';
 
 export type TeamDisplayViewModel = {
   id: number;
@@ -16,7 +18,7 @@ export interface DraftPickViewModel {
   isPicked: boolean;
   selectedPlayerName?: string;
   selectedPlayerPosition?: string;
-  selectedPlayer?: Player;
+  selectedPlayer?: PlayerIdentitySummary;
 }
 
 export interface DraftRoundViewModel {

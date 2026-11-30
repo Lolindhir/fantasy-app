@@ -1135,6 +1135,9 @@ decisions:
       frequency, freshness polling and dependency orchestration are technical
       pipeline concerns and must not be encoded as Domain Rules. A later dependency
       DAG may use these boundaries to trigger only the affected derivations.
+      Issue #1618 M2a reserves data-canonical and a dormant Combine partition
+      locator in the existing root owners; no production route, data ownership,
+      persistence or publisher authorization changes in this checkpoint.
       This ADR fixes logical ownership and boundaries, not the final physical
       repository directory names. Existing source-data/**, public/data/**,
       public/requests/**, Metadata.json and fantasy-management/** paths remain valid
@@ -2665,6 +2668,9 @@ decisions:
       writer, write prefix or permission. The PowerShell modules are removed once their test cases exist as Python Fast tests;
       ConvertTo-FgcCanonicalMatchupFacts, Get-MatchupParticipantOrderMap and their helpers stay until section 4 (Weekly Recaps)
       because WeeklyRecapUtils.psm1 uses them. Contract: .ai-context/manual/matchup-context.yaml.
+      Issue #1717 CP10b: the active FantasyGameContext producer carries additive CanonicalLeagueID and ProviderLeagueID from
+      the same canonical season and Decision Windows evidence. Existing PWF and MatchupProjections canonical IDs suffice for
+      their joins; no projection model values or archive shape change. Producer publication precedes frontend cutover.
     rationale: >
       One central implementation lets App and Python consumers share the same facts, restores the layering (product before
       consumer), keeps the clock explicit, aligns the week-final rule with ADR-071 and puts the projection method under the model
@@ -2806,6 +2812,8 @@ decisions:
       Only explicitly hypothetical Trade Simulator rosters and manual legacy
       Exclude scenarios may calculate top-N salary locally, subject to pinned
       parity tests. No independently scheduled writer or backend RPC is added.
+      Issue #1717 CP10b: TeamCapOutlook is not a projection-identity owner. Its temporary Angular identity-witness read is
+      retired only after the active FantasyGameContext identity header is productively delivered (ADR-075 addendum).
     rationale: >
       A static app needs instant exploratory what-if interactions, while real
       salary rules must have a single canonical owner. Explicit freshness
@@ -3153,7 +3161,7 @@ decisions:
       nfl-games), data-meta model choices or the model versions; the periodic historical pass is the weekly update-transactions run,
       the current pass is League Live. New write prefixes (data-derived/matchup-context, data-derived/weekly-recaps,
       data-derived/team-cap-outlook) are added only to the existing writers league-live.yml (current season; the team-cap-outlook
-      steps are fail-closed in the command chain, the other new products fail-soft where noted) and update-transactions.yml (history); no new workflow, scheduler target, credential or
+      steps are fail-soft: the scripts warn and exit 0 on expected input errors, only unexpected exceptions abort; the other new products fail-soft where noted) and update-transactions.yml (history); no new workflow, scheduler target, credential or
       permission. Rollback: remove the prefix and the materializer call; the App files fall back to the computed functions.
     rationale: >-
       A persisted product gives every consumer the same neutral values per league with history, removes the feedback loop of
@@ -3431,3 +3439,48 @@ decisions:
         - Until steps 2 to 4 land the existing consumers and publishers keep their current paths.
         - Owner changes of a roster inside a season are not represented (snapshot per season).
 
+  - id: ADR-099
+    title: Exact neutral W/T/L playoff scenarios replace strength-weighted odds from the 2026 selection
+    status: accepted
+    amends: [ADR-090, ADR-093]
+    context: >-
+      Issue #1693 identified false certainty in finite Monte Carlo samples and inconsistent independently rounded place shares.
+    decision: >-
+      Robert authorized A1/A2 through production on 2026-11-26. A1 (playoff-odds-v3) is the equally weighted exact reference;
+      A2 (playoff-odds-v4) is selected in nfl-reise 2026, with a fixed global 1 percent tie assumption (not an empirical rate).
+      Earlier seasons preserve their selected immutable v2 model. Before completion only records and remaining pairings determine
+      exact integer place masses; equal records share occupied places. The official standings model resolves completed seasons.
+      The dynamic progress gate and deterministic state/transition limits fail closed. MatchupForecast separately retains analytic
+      strength-based single-game forecasts. Angular displays authoritative exact support and jointly rounded place labels without
+      computing domain probabilities. Existing league-live and update-history publication paths remain unchanged; rollback is
+      metadata selection to v2 and normal regeneration. Release requires real historical source replay, CI and live/no-op checks.
+    consequences:
+      positive:
+        - Mathematical support and status no longer depend on a finite sample.
+        - Existing schedule forecasts and historical model selections remain reproducible.
+      negative:
+        - A2 is a neutral scenario model, not an empirically calibrated team forecast.
+        - Early or computationally excessive cuts explicitly report unavailable odds.
+
+  - id: ADR-100
+    title: Cross-season league records have a dedicated Shared Derived owner
+    status: accepted
+    context: >-
+      The existing BiggestUpsetAllTime is selected by the season statistics App generator.
+      Issue #1672 requires a reusable owner before more All-Time Bests are added.
+    decision: >-
+      Robert approved the bounded league-records migration on 2026-11-27, including the
+      new data-derived/league-records write prefix in the existing League Live and History
+      rebuild-and-retry writers. One versioned document per league contains season coverage,
+      model provenance and season-specific roster identity. V1 preserves the existing minimum
+      pregame probability and earlier season/week tie rule over regular-season source records.
+      Existing published App fields stay unchanged until the first product publication is
+      verified; then App delivery and the compatibility field read the shared product.
+      No new record definition, source acquisition, workflow, permission or trigger is approved.
+    consequences:
+      positive:
+        - A single reusable record owner for App and other consumers.
+        - No domain selection in Angular or new consumer-specific record logic.
+      negative:
+        - Additional small derived document and two existing writer steps.
+        - Incomplete chance coverage remains visible; no claim of all-game coverage.

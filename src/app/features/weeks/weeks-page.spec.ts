@@ -1,15 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
 
-import type { FantasyTeam } from '../../core/models/league.models';
+import type { FantasyTeam, LeagueSummary } from '../../core/models/league.models';
+import type { Player, PlayerIdentitySummary } from '../../core/models/player.models';
 import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../../core/models/fantasy-game-context.models';
 import type { MatchupsReadModel } from '../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
 import { DataService, type LeagueWithPlayers } from '../../core/services/data.service';
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
 import { TeamDetailDialogService } from '../../shared/services/team-detail-dialog.service';
+import { WeekRecapContentComponent } from '../../shared/components/week-recap-content/week-recap-content';
+import { By } from '@angular/platform-browser';
 import { WeeksPageComponent } from './weeks-page';
 
 function team(id: number): FantasyTeam {
@@ -103,6 +107,8 @@ describe('WeeksPageComponent', () => {
   beforeEach(() => {
     dataService = jasmine.createSpyObj<DataService>('DataService', [
       'getLeagueWithPlayers',
+      'getLeagueRosterSummary',
+      'getPlayerIdentitySummaries',
       'getPastSeasonsIndex',
       'getNflTeams',
       'getMatchups',
@@ -110,6 +116,8 @@ describe('WeeksPageComponent', () => {
       'getPastMatchupsRaw',
       'getPastWeeklyRecapsRaw',
       'getFantasyGameContext',
+      'getFantasyGameContextBase',
+      'getFantasyGameContextWithProjections',
       'getPastFantasyGameContextRaw',
       'getFantasyGameContextHistory',
       'getTeamSeasons'
@@ -117,9 +125,15 @@ describe('WeeksPageComponent', () => {
     dataService.getTeamSeasons.and.returnValue(of({
       SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026', Seasons: []
     }));
+    dataService.getLeagueRosterSummary.and.returnValue(of({
+      league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past', Teams: [team(1), team(2)] } as unknown as LeagueSummary,
+      rosterPlayerIds: []
+    }));
+    dataService.getPlayerIdentitySummaries.and.returnValue(of([]));
     dataService.getLeagueWithPlayers.and.returnValue(of({
-      league: { Season: '2026' },
-      teams: [team(1), team(2)]
+      league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past' },
+      teams: [team(1), team(2)],
+      nflTeams: [], players: []
     } as unknown as LeagueWithPlayers));
     dataService.getPastSeasonsIndex.and.returnValue(of(index));
     dataService.getNflTeams.and.returnValue(of([]));
@@ -134,7 +148,8 @@ describe('WeeksPageComponent', () => {
       { week: 2, stage: 'playoffs', state: 'final' }
     ])));
     dataService.getPastWeeklyRecapsRaw.and.returnValue(of(recaps('2025', [1])));
-    dataService.getFantasyGameContext.and.returnValue(throwError(() => new Error('missing')));
+    dataService.getFantasyGameContextBase.and.returnValue(throwError(() => new Error('missing')));
+    dataService.getFantasyGameContextWithProjections.and.callFake(context => of(context));
     dataService.getFantasyGameContextHistory.and.returnValue(throwError(() => new Error('missing')));
     dataService.getPastFantasyGameContextRaw.and.returnValue(throwError(() => new Error('missing')));
   });
@@ -149,6 +164,9 @@ describe('WeeksPageComponent', () => {
     ])));
     const host = await create({}, 'overview');
 
+    expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+    expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+    expect(dataService.getNflTeams).not.toHaveBeenCalled();
     expect(host.querySelectorAll('.schedule-upcoming .schedule-week').length).toBe(2);
     expect(Array.from(host.querySelectorAll('.schedule-upcoming .schedule-week-link'))
       .map(node => node.textContent?.trim())).toEqual(['Week 3', 'Week 4']);
@@ -374,16 +392,86 @@ describe('WeeksPageComponent', () => {
 
   it('opens schedule matchups only when that particular week has context', async () => {
     const context = (week: number) => ({
-      Season: '2026', Week: week, FantasyMatchups: [{ FantasyMatchupID: `2026-${week}` }]
+      Season: '2026', LeagueID: 'league-current', Week: week, FantasyMatchups: [{ FantasyMatchupID: `2026-${week}`, TeamIDs: [1, 2] }]
     }) as unknown as FantasyGameContextReadModel;
-    dataService.getFantasyGameContext.and.returnValue(of(context(3)));
-    dataService.getFantasyGameContextHistory.and.returnValue(of({ Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
+    dataService.getFantasyGameContextBase.and.returnValue(of(context(3)));
+    dataService.getFantasyGameContextHistory.and.returnValue(of({ Season: '2026', LeagueID: 'league-current', Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
     const host = await create({}, 'overview');
 
     expect((host.querySelector('.schedule-upcoming .week-matchup') as HTMLButtonElement).disabled).toBeFalse();
+    expect(dataService.getFantasyGameContext).not.toHaveBeenCalled();
+    expect(dataService.getFantasyGameContextWithProjections).not.toHaveBeenCalled();
+    expect(dataService.getNflTeams).not.toHaveBeenCalled();
     (host.querySelector('.schedule-played-toggle') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect((host.querySelector('.schedule-played .week-matchup') as HTMLButtonElement).disabled).toBeFalse();
+  });
+
+  it('enriches only the active context on explicit detail opening, without reloading membership', async () => {
+    const active = { Season: '2026', LeagueID: 'league-current', Week: 3, FantasyMatchups: [{ FantasyMatchupID: '2026-3', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
+    const finished = { Season: '2026', LeagueID: 'league-current', Week: 2, FantasyMatchups: [{ FantasyMatchupID: '2026-2', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
+    dataService.getFantasyGameContextBase.and.returnValue(of(active));
+    dataService.getFantasyGameContextHistory.and.returnValue(of({ Season: '2026', LeagueID: 'league-current', Weeks: [finished] } as unknown as HistoricalFantasyGameContextSeason));
+    const enriched = { ...active };
+    dataService.getFantasyGameContextWithProjections.and.returnValue(of(enriched));
+    await create({}, 'overview');
+    const open = spyOn(fixture.debugElement.injector.get(MatDialog), 'open').and.stub();
+    await fixture.componentInstance.openWeekMatchup(3, 'missing');
+    expect(open).not.toHaveBeenCalled();
+    await fixture.componentInstance.openWeekMatchup(2, '2026-2');
+    expect(dataService.getFantasyGameContextWithProjections).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.calls.mostRecent()?.args[1]?.data.context).toBe(finished);
+    expect(dataService.getLeagueWithPlayers).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.matchupOpenError()).toBeFalse();
+    await fixture.componentInstance.openWeekMatchup(3, '2026-3');
+    expect(dataService.getFantasyGameContextWithProjections).toHaveBeenCalledOnceWith(active);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open.calls.mostRecent()?.args[1]?.data.context).toBe(enriched);
+    expect(fixture.componentInstance.matchupOpenError()).toBeFalse();
+    expect(dataService.getFantasyGameContextBase).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps valid historical detail when same-week active context has the wrong season or league', async () => {
+    const finished = { Season: '2026', LeagueID: 'league-current', Week: 2,
+      FantasyMatchups: [{ FantasyMatchupID: '2026-2', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
+    dataService.getFantasyGameContextHistory.and.returnValue(of({
+      Season: '2026', LeagueID: 'league-current', Weeks: [finished]
+    } as unknown as HistoricalFantasyGameContextSeason));
+    dataService.getFantasyGameContextBase.and.returnValue(of({ ...finished, Season: '2025' }));
+    await create({}, 'overview');
+    expect(fixture.componentInstance.data()?.contexts).toEqual([finished]);
+    expect(fixture.componentInstance.data()?.activeContext).toBeNull();
+    expect(fixture.componentInstance.canOpenWeekMatchup(2, '2026-2')).toBeTrue();
+  });
+
+  it('rejects wrong-season matchups and recaps independently', async () => {
+    dataService.getMatchups.and.returnValue(of(matchups('2025', [])));
+    dataService.getWeeklyRecaps.and.returnValue(of(recaps('2026', [2])));
+    await create({}, 'overview');
+    expect(fixture.componentInstance.data()?.matchups).toBeNull();
+    expect(fixture.componentInstance.data()?.recaps?.Season).toBe('2026');
+  });
+
+  it('does not open a stale active matchup after changing seasons during projection loading', async () => {
+    const active = { Season: '2026', LeagueID: 'league-current', Week: 3, FantasyMatchups: [{ FantasyMatchupID: '2026-3', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
+    dataService.getFantasyGameContextBase.and.returnValue(of(active));
+    const pending = new Subject<FantasyGameContextReadModel>();
+    dataService.getFantasyGameContextWithProjections.and.returnValue(pending);
+    await create({}, 'overview');
+    const open = spyOn(fixture.debugElement.injector.get(MatDialog), 'open').and.stub();
+    const component = fixture.componentInstance;
+    const request = component.openWeekMatchup(3, '2026-3');
+    await component.openWeekMatchup(3, '2026-3');
+    expect(dataService.getFantasyGameContextWithProjections).toHaveBeenCalledTimes(1);
+    component.selectSeason('2025');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    pending.next(active);
+    pending.complete();
+    await request;
+    expect(open).not.toHaveBeenCalled();
+    expect(component.openingMatchup()).toBeNull();
   });
 
   it('opens the last completed week of the current season with scores and a recap', async () => {
@@ -395,6 +483,41 @@ describe('WeeksPageComponent', () => {
     expect(host.querySelector('.week-matchup-score')?.textContent?.trim()).toBe('102');
     expect(host.querySelector('.weekly-recap-shell')).not.toBeNull();
     expect(dataService.getMatchups).toHaveBeenCalled();
+  });
+
+  it('loads only selected recap identities with current roster membership and opens full detail on demand', async () => {
+    const identity = { ID: 'missing-player', Name: 'Example Player', NameShort: 'E. Player', Position: 'QB',
+      Picture: '/player.png', TeamNFL: { ID: 'BUF', Name: 'Bills', Abv: 'BUF', Logo: '/buf.png' } } as PlayerIdentitySummary;
+    const full = { ...identity, Salary: 123 } as Player;
+    const member = { ...team(1), Roster: [full] };
+    const currentLeague = { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past', Teams: [member, team(2)] };
+    dataService.getLeagueRosterSummary.and.returnValue(of({
+      league: currentLeague as unknown as LeagueSummary, rosterPlayerIds: ['missing-player', 'other-member']
+    }));
+    dataService.getPlayerIdentitySummaries.and.returnValue(of([identity]));
+    const host = await create({}, 'overview');
+    expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+    fixture.componentInstance.selectTab('week');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(dataService.getPlayerIdentitySummaries).toHaveBeenCalledOnceWith(['missing-player'], []);
+    expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+    expect(host.querySelector('.weekly-recap-player-copy strong')?.textContent).toContain('E. Player');
+    const child = fixture.debugElement.query(By.directive(WeekRecapContentComponent)).componentInstance as WeekRecapContentComponent;
+    const open = spyOn(fixture.debugElement.injector.get(MatDialog), 'open').and.stub();
+    dataService.getLeagueWithPlayers.and.returnValue(of({
+      league: currentLeague, teams: [team(1), team(2)], players: [full], nflTeams: [], drafts: []
+    } as unknown as LeagueWithPlayers));
+    child.openRecapPlayerDetail(child.recap!.players[0]);
+    expect(open).not.toHaveBeenCalled();
+    expect(child.playerOpenError()).toBeTrue();
+    dataService.getLeagueWithPlayers.and.returnValue(of({
+      league: currentLeague, teams: [member, team(2)], players: [full], nflTeams: [], drafts: []
+    } as unknown as LeagueWithPlayers));
+    child.openRecapPlayerDetail(child.recap!.players[0]);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.calls.mostRecent()?.args[1]?.data).toBe(full);
   });
 
   it('shows a visible fallback instead of a name when a recap player no longer resolves', async () => {
@@ -466,12 +589,12 @@ describe('WeeksPageComponent', () => {
 
   it('enables the matchup detail for a finished week of the running season from the history file', async () => {
     const context = (week: number) => ({
-      Season: '2026',
+      Season: '2026', LeagueID: 'league-current',
       Week: week,
-      FantasyMatchups: [{ FantasyMatchupID: `2026-${week}` }]
+      FantasyMatchups: [{ FantasyMatchupID: `2026-${week}`, TeamIDs: [1, 2] }]
     }) as unknown as FantasyGameContextReadModel;
-    dataService.getFantasyGameContext.and.returnValue(of(context(3)));
-    dataService.getFantasyGameContextHistory.and.returnValue(of({ Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
+    dataService.getFantasyGameContextBase.and.returnValue(of(context(3)));
+    dataService.getFantasyGameContextHistory.and.returnValue(of({ Season: '2026', LeagueID: 'league-current', Weeks: [context(2)] } as unknown as HistoricalFantasyGameContextSeason));
     const host = await create();
 
     // Default week is the last settled week (2), which only the history file covers.

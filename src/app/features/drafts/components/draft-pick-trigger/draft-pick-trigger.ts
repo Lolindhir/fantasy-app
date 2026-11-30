@@ -33,7 +33,7 @@ export class DraftPickTriggerComponent {
       label: this.item?.pick.DisplayPick ?? this.compactPick?.label ?? 'Pick',
       currentOwner: this.item?.currentOwner ?? this.currentOwner,
       originalOwner: this.item?.originalOwner ?? this.compactPick?.originalOwner,
-      selectedPlayer: this.item?.selectedPlayer,
+      selectedPlayerIdentity: this.item?.selectedPlayer,
       selectedPlayerName: this.item?.selectedPlayerName ?? this.item?.pick.PlayerName ?? undefined,
       isTradedPick: this.item?.isCurrentlyTraded ?? this.compactPick?.isCurrentlyTraded ?? false,
       roundColor: this.item?.roundColor ?? this.compactPick?.color

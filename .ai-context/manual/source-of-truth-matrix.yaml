@@ -1221,7 +1221,7 @@ consumerReadClassification:
         legacy:past_seasons: app-output-owner
         legacy:SeasonStatistics: app-output-owner
         legacy:Timestamps: app-output-owner
-      note: 'Consumer generator of the season statistics (Issue #506). write renders SeasonStatistics.json from the persisted Shared Derived product season-statistics (materialized beforehand by derived_data.py materialize --product season-statistics --scope ..., Issue #1571 L4) and renders and the past_seasons SeasonStatistics files from it, only on a semantic difference. It reads the existing App file only to detect that difference and updates the SeasonStatistics key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+      note: 'Consumer generator of the season statistics (Issue #506). write renders SeasonStatistics.json from the persisted Shared Derived product season-statistics (materialized beforehand by derived_data.py materialize --product season-statistics --scope ..., Issue #1571 L4) and renders the past_seasons SeasonStatistics files from it, only on a semantic difference. The BiggestUpsetAllTime compatibility field is projected from the persisted league-records product (ADR-100). It reads the existing App file only to detect that difference and updates the SeasonStatistics key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
     tools/league_schedule_outlook_app_publish.py:
       reads:
         legacy:ScheduleOutlook: app-output-owner
@@ -1232,6 +1232,11 @@ consumerReadClassification:
         legacy:Rivalry: app-output-owner
         legacy:Timestamps: app-output-owner
       note: 'Consumer generator of the rivalry statistic (Issue #1455). write renders Rivalry.json from the persisted Shared Derived product league-rivalry (materialized beforehand by derived_data.py materialize --product league-rivalry, Issue #1571 L4), only on a semantic difference. It reads the existing App file only to detect that difference and updates the Rivalry key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+    tools/league_records_app_publish.py:
+      reads:
+        legacy:LeagueRecords: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: 'ADR-100, #1672: renders LeagueRecords.json from persisted Shared Derived league-records only; existing App output and timestamps are used solely for semantic no-op delivery.'
     tools/team_seasons_app_publish.py:
       reads:
         legacy:TeamSeasons: app-output-owner
@@ -2615,7 +2620,8 @@ angularDomainGuard:
   test: tools/tests/test_consumer_read_classification.py (test_g6_angular_*, test_g6_overview_cap_comes_from_central_outlook, test_g6_rivalry_comes_from_the_product)
   purpose: >
     Narrow text rules over src/app (comments stripped, no AST) that keep the delivery consumer a delivery
-    consumer: a loader, a generated-data URL or an archive path outside DataApiService, a central model ID in
+    consumer: a loader, a generated-data URL or an archive path outside DataApiService, an undocumented direct
+    native fetch call, a central model ID in
     executable code and a cap-limit input (SalaryRelevantTeamSize) outside the documented what-if files fail the
     test. They do not forbid aggregation, sorting or display logic in Angular (ADR-005); the frontend may still
     compute explicitly hypothetical values. Real team cap usage and predicted cap cuts come only from the central
@@ -2628,6 +2634,15 @@ angularDomainGuard:
     DataApiService is the one loader of generated JSON (ADR-004). about.ts loads the static handbook markdown
     under docs/, not generated data. The cache-busting interceptor (ADR-022) names the data/ and
     data/past_seasons/ prefixes to exempt the archives from build-version query parameters; it loads nothing.
+  nativeFetchAssets:
+    src/app/app.ts:
+      - index.html
+      - build-info.json
+  nativeFetchNote: >
+    Direct native fetch calls are restricted to the existing build-refresh assets and their cache-buster
+    template in app.ts. All generated read-model loading remains with DataApiService. This narrow text
+    guard catches ordinary direct fetch calls, including dynamic URLs, but does not analyze aliases,
+    computed property calls or data flow.
   archivePathFiles:
     - src/app/core/services/data-api.service.ts
     - src/app/core/interceptors/json-data-cache-busting.interceptor.ts

@@ -1,6 +1,11 @@
 import type { PlayoffOddsStatus, ScheduleOutlookReadModel } from '../../core/models/schedule-outlook.models';
 import {
   formatPlayoffCell,
+  formatPlacePercent,
+  isZeroPlaceLabel,
+  formatExactPlaceShares,
+  playoffPillLabel,
+  playoffOddsBasis,
   formatPlayoffPercent,
   ordinal,
   playoffLockedPlace,
@@ -52,9 +57,13 @@ describe('schedule outlook view', () => {
     expect(formatPlayoffPercent(0.9999)).toBe('>99%');
     expect(formatPlayoffPercent(1)).toBe('100%');
     expect(formatPlayoffPercent(0)).toBe('0%');
-    expect(formatPlayoffCell(0.9972)).toBe('>99');
-    expect(formatPlayoffCell(1)).toBe('100');
+    expect(formatPlayoffCell(0.9972)).toBe('99.7');
+    expect(formatPlayoffCell(1)).toBe('100.0');
     expect(formatPlayoffCell(0)).toBe('');
+    expect(formatPlacePercent(0.00001)).toBe('<0.1%');
+    expect(formatPlacePercent(0.99999)).toBe('>99.9%');
+    expect(isZeroPlaceLabel('0.0%')).toBeTrue();
+    expect(isZeroPlaceLabel('<0.01%')).toBeFalse();
   });
 
   it('maps status to pill text and Overview markers', () => {
@@ -84,6 +93,82 @@ describe('schedule outlook view', () => {
     expect(resolvePlayoffOdds(outlook(), 2027)).toBeNull();
     expect(resolvePlayoffOdds(outlook({ Provenance: { PlayoffTeams: 1, RegularSeasonComplete: true } }), 2026)).toBeNull();
     expect(resolvePlayoffOdds({ ...outlook(), PlayoffOdds: undefined }, 2026)).toBeNull();
+  });
+
+  it('rounds exact rows jointly and preserves positive support even below float precision', () => {
+    expect(formatExactPlaceShares(['0', '8954', '888', '158', '0', '0'], '10000'))
+      .toEqual(['0.0%', '89.5%', '8.9%', '1.6%', '0.0%', '0.0%']);
+    expect(formatExactPlaceShares(['0', '6666863', '2102764', '1156076', '74297', '0'], '10000000'))
+      .toEqual(['0.0%', '66.7%', '21.0%', '11.6%', '0.7%', '0.0%']);
+    expect(formatExactPlaceShares(['999', '1'], '1000')).toEqual(['99.9%', '0.1%']);
+    expect(formatExactPlaceShares(['9999', '1'], '10000')).toEqual(['99.99%', '0.01%']);
+    expect(formatExactPlaceShares(['999999999999999999999999999999', '1'], '1000000000000000000000000000000'))
+      .toEqual(['>99.99%', '<0.01%']);
+    expect(formatExactPlaceShares(['1', '1', '1'], '3')).toEqual(['33.4%', '33.3%', '33.3%']);
+    expect(formatExactPlaceShares(['1', '0'], '1')).toEqual(['100.0%', '0.0%']);
+    expect(formatExactPlaceShares(['2', '0'], '1')).toBeNull();
+    expect(formatExactPlaceShares(['1e5', '0'], '100000')).toBeNull();
+  });
+
+  it('uses the exact support rather than rounded float certainty and labels the right model', () => {
+    const base = outlook();
+    const model = outlook({
+      Model: 'playoff-odds-v4',
+      Provenance: { PlayoffTeams: 1, RegularSeasonComplete: false, PlaceMassDenominator: '100000000000000000000',
+        Method: 'exact-enumeration-wtl-record', TieRule: 'equal-record-teams-share-places',
+        OutcomeWeights: { Loss: 99, Tie: 2, Win: 99 }, OutcomeWeightDenominator: 200 },
+      Teams: [
+        { ...base.PlayoffOdds!.Teams[0], Status: 'alive', PlayoffProbability: 1, PlaceProbabilities: [1, 1e-20, 0],
+          PlaceMassNumerators: ['99999999999999999999', '1', '0'], PossiblePlaces: [1, 2] },
+        { ...base.PlayoffOdds!.Teams[1], Status: 'alive', PlayoffProbability: 1e-20, PlaceProbabilities: [1e-20, 1, 0],
+          PlaceMassNumerators: ['1', '99999999999999999999', '0'], PossiblePlaces: [1, 2] },
+        { ...base.PlayoffOdds!.Teams[2], PlaceMassNumerators: ['0', '0', '100000000000000000000'], PossiblePlaces: [3] }
+      ]
+    });
+    const odds = resolvePlayoffOdds(model, 2026)!;
+    expect(odds.teams.get(1)!.placeLabels).toEqual(['>99.99%', '<0.01%', '0.0%']);
+    expect(playoffPillText(odds.teams.get(1)!)).toBe('>99%');
+    expect(playoffPillLabel(odds.teams.get(1)!)).toContain('1% tie probability');
+    expect(playoffLockedPlace(odds, 1)).toBeNull();
+    expect(playoffLockedPlace(odds, 3)).toBe(3);
+    model.PlayoffOdds!.Model = 'future-exact-model';
+    model.PlayoffOdds!.Provenance!.OutcomeWeights = { Loss: 48, Tie: 4, Win: 48 };
+    model.PlayoffOdds!.Provenance!.OutcomeWeightDenominator = 100;
+    const future = resolvePlayoffOdds(model, 2026)!;
+    expect(future.teams.get(1)!.placeLabels).toEqual(['>99.99%', '<0.01%', '0.0%']);
+    expect(playoffPillLabel(future.teams.get(1)!)).toContain('4% tie probability');
+    model.PlayoffOdds!.Teams[0].PossiblePlaces = [1];
+    expect(resolvePlayoffOdds(model, 2026)).toBeNull();
+  });
+
+  it('does not invent model assumptions when provenance is missing', () => {
+    expect(playoffOddsBasis(undefined)).toBe('the published playoff model');
+    expect(playoffOddsBasis({ PlayoffTeams: 1, RegularSeasonComplete: false, Method: 'exact-enumeration-wtl-record',
+      OutcomeWeights: { Loss: 1, Tie: 1, Win: 1 }, OutcomeWeightDenominator: 3 }))
+      .toContain('equally weighted');
+    expect(resolvePlayoffOdds(outlook({ Model: 'playoff-odds-v4' }), 2026)).toBeNull();
+    expect(resolvePlayoffOdds(outlook({ Model: 'future-exact-model',
+      Provenance: { PlayoffTeams: 1, RegularSeasonComplete: false, Method: 'exact-enumeration-wtl-record' } }), 2026)).toBeNull();
+  });
+
+  it('keeps independent schedule forecasts when exact playoff odds are unavailable', () => {
+    const model = outlook({ Model: 'playoff-odds-v4', Available: false });
+    model.RegularSeason!.MatchupForecast = {
+      Model: 'schedule-matchup-forecast-v1',
+      Provenance: { RegularSeasonComplete: false },
+      Scoring: { LeagueMeanPoints: 190, PointsStdDev: 30, MeanSource: 'current-season' },
+      Teams: [{ TeamID: 1, RemainingExpectedWins: 0.62, RemainingWinProbability: 0.62,
+        Upcoming: [{ Week: 5, OpponentTeamID: 2, WinProbability: 0.62, OpponentExpectedPoints: 171, ExpectedMargin: 12 }] }]
+    };
+    expect(resolvePlayoffOdds(model, 2026)).toBeNull();
+    const view = resolveTeamScheduleOutlook(model, 2026, 1)!;
+    expect(view.remainingExpectedWins).toBe(0.62);
+    expect(view.gameByWeek.get(5)!.margin).toBe(12);
+    expect(view.leagueMeanPoints).toBe(190);
+    model.RegularSeason!.MatchupForecast.Model = 'future-compatible-forecast';
+    expect(resolveTeamScheduleOutlook(model, 2026, 1)!.remainingExpectedWins).toBe(0.62);
+    model.RegularSeason!.MatchupForecast.Provenance.RegularSeasonComplete = true;
+    expect(resolveTeamScheduleOutlook(model, 2026, 1)!.remainingExpectedWins).toBeNull();
   });
 
   it('exposes strength classes per upcoming week and skips unknown ones', () => {

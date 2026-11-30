@@ -1,8 +1,8 @@
 import type { AwardInStanding, FantasyTeam, League } from '../../core/models/fantasy.models';
-import type { LegacyHighlightFact } from '../../core/models/league.models';
+import type { FantasyTeamSummary, LegacyHighlightFact } from '../../core/models/league.models';
 
-export interface CurrentStandingRow {
-  team: FantasyTeam;
+export interface CurrentStandingRow<T extends FantasyTeamSummary = FantasyTeamSummary> {
+  team: T;
   displayPlace: number;
 }
 
@@ -43,8 +43,8 @@ export interface SeasonResultsViewModel {
   regularSeasonChampion?: RegularSeasonAchievementSubject;
 }
 
-export interface AllTimeStandingRow {
-  team: FantasyTeam;
+export interface AllTimeStandingRow<T extends FantasyTeamSummary = FantasyTeamSummary> {
+  team: T;
   place: number;
   owner: string;
   championships: number;
@@ -54,8 +54,8 @@ export interface AllTimeStandingRow {
   placeAverage: number;
 }
 
-export interface AllTimeRegularSeasonStandingRow {
-  team: FantasyTeam;
+export interface AllTimeRegularSeasonStandingRow<T extends FantasyTeamSummary = FantasyTeamSummary> {
+  team: T;
   place: number;
   owner: string;
   wins: number;
@@ -87,10 +87,10 @@ export interface LeagueLegacyHighlight {
   reason: string;
 }
 
-export interface LeagueLegacyViewModel {
+export interface LeagueLegacyViewModel<T extends FantasyTeamSummary = FantasyTeamSummary> {
   highlights: LeagueLegacyHighlight[];
-  overallStandings: AllTimeStandingRow[];
-  regularSeasonStandings: AllTimeRegularSeasonStandingRow[];
+  overallStandings: AllTimeStandingRow<T>[];
+  regularSeasonStandings: AllTimeRegularSeasonStandingRow<T>[];
   awardLegend: AwardLegendItem[];
 }
 
@@ -145,7 +145,7 @@ export interface SeasonHistoryViewModel {
   seasons: SeasonHistorySeasonViewModel[];
 }
 
-export function buildCurrentStandings(league: League, teams: FantasyTeam[]): CurrentStandingRow[] {
+export function buildCurrentStandings<T extends FantasyTeamSummary>(league: Pick<League, 'Season' | 'Standings'>, teams: T[]): CurrentStandingRow<T>[] {
   const currentStanding = league.Standings.find(standing => standing.Season === league.Season);
   const placeByTeamId = new Map(
     currentStanding?.RegularSeason.map(row => [String(row.TeamID), row.Place]) ?? []
@@ -181,6 +181,36 @@ export function buildCurrentStandings(league: League, teams: FantasyTeam[]): Cur
  */
 export function findBestRecordTeam(league: League, teams: FantasyTeam[]): FantasyTeam | undefined {
   return buildCurrentStandings(league, teams)[0]?.team;
+}
+
+/** Presentation-only selection over the published CURRENT streak (e.g. 7W, not the season's longest streak). */
+export function findCurrentWinningStreakLeader(teams: readonly FantasyTeam[]): { team: FantasyTeam; wins: number } | undefined {
+  return teams.map(team => ({
+    team,
+    wins: Number(/^([1-9][0-9]*)W$/.exec(team.Streak?.trim() ?? '')?.[1] ?? 0)
+  })).filter(entry => Number.isSafeInteger(entry.wins) && entry.wins > 0 && Number.isFinite(entry.team.Points))
+    .sort((left, right) => right.wins - left.wins || right.team.Points - left.team.Points)[0];
+}
+
+/** Select the largest published regular-season differential, never derive one from a different snapshot. */
+export function findPublishedPointDifferentialLeader(
+  league: Pick<League, 'Season' | 'Standings'>, teams: readonly FantasyTeam[]
+): { team: FantasyTeam; differential: number } | undefined {
+  const seasons = league.Standings.filter(standing => standing.Season === league.Season);
+  if (seasons.length !== 1) return undefined;
+  const rows = seasons[0].RegularSeason;
+  const byID = new Map(rows.map(row => [String(row.TeamID), row]));
+  if (byID.size !== rows.length || rows.length !== teams.length ||
+      new Set(teams.map(team => String(team.TeamID))).size !== teams.length) return undefined;
+  const values: { team: FantasyTeam; differential: number }[] = [];
+  for (const team of teams) {
+    const row = byID.get(String(team.TeamID));
+    if (!row || typeof row.PointDifference !== 'number' || !Number.isFinite(row.PointDifference)
+        || !Number.isFinite(team.Points) || !Number.isFinite(team.PointsAgainst)
+        || row.Points !== team.Points || row.PointsAgainst !== team.PointsAgainst) return undefined;
+    values.push({ team, differential: row.PointDifference });
+  }
+  return values.sort((left, right) => right.differential - left.differential)[0];
 }
 
 export function buildSeasonResults(teams: FantasyTeam[], league?: League): SeasonResultsViewModel {
@@ -223,7 +253,7 @@ export function buildSeasonResults(teams: FantasyTeam[], league?: League): Seaso
   };
 }
 
-export function buildAllTimeStandings(teams: FantasyTeam[]): AllTimeStandingRow[] {
+export function buildAllTimeStandings<T extends FantasyTeamSummary>(teams: T[]): AllTimeStandingRow<T>[] {
   return teams
     .filter(team => team.Placements.AllTime.Playoffs.Place < 999)
     .map(team => ({
@@ -239,7 +269,7 @@ export function buildAllTimeStandings(teams: FantasyTeam[]): AllTimeStandingRow[
     .sort((a, b) => a.place - b.place);
 }
 
-export function buildAllTimeRegularSeasonStandings(teams: FantasyTeam[]): AllTimeRegularSeasonStandingRow[] {
+export function buildAllTimeRegularSeasonStandings<T extends FantasyTeamSummary>(teams: T[]): AllTimeRegularSeasonStandingRow<T>[] {
   return teams
     .filter(team => team.Placements.AllTime.Regular.Place < 999)
     .map(team => {
@@ -263,7 +293,7 @@ export function buildAllTimeRegularSeasonStandings(teams: FantasyTeam[]): AllTim
 }
 
 /** UI-only projection of the generator-owned legend; no aggregation of season awards. */
-export function buildAwardLegend(league: League): AwardLegendItem[] {
+export function buildAwardLegend(league: Pick<League, 'Standings'>): AwardLegendItem[] {
   const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.AwardLegend ?? [];
   return facts.map(fact => ({
     key: fact.Key,
@@ -276,7 +306,7 @@ export function buildAwardLegend(league: League): AwardLegendItem[] {
   }));
 }
 
-export function buildLeagueLegacy(league: League, teams: FantasyTeam[]): LeagueLegacyViewModel {
+export function buildLeagueLegacy<T extends FantasyTeamSummary>(league: Pick<League, 'Standings'>, teams: T[]): LeagueLegacyViewModel<T> {
   const overallStandings = buildAllTimeStandings(teams);
   const regularSeasonStandings = buildAllTimeRegularSeasonStandings(teams);
   const awardLegend = buildAwardLegend(league);
@@ -293,7 +323,7 @@ export function buildLeagueLegacy(league: League, teams: FantasyTeam[]): LeagueL
   };
 }
 
-export function buildSeasonHistory(league: League): SeasonHistoryViewModel {
+export function buildSeasonHistory(league: Pick<League, 'Standings'>): SeasonHistoryViewModel {
   const seasons = [...(league.Standings ?? [])]
     .map(standing => {
       const playoffSnapshots = new Map(
@@ -379,7 +409,7 @@ export function getCurrentSeasonAwards(league: League): AwardInStanding[] {
 /** The source publishes winner identity and counts; Angular owns labels and visual styling only. */
 function projectLegacyHighlight(
   fact: LegacyHighlightFact,
-  teamById: Map<string, FantasyTeam>
+  teamById: ReadonlyMap<string, FantasyTeamSummary>
 ): LeagueLegacyHighlight | null {
   const owner = teamById.get(String(fact.TeamID))?.Owner ?? `Team ${fact.TeamID}`;
   switch (fact.Key) {

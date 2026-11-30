@@ -1,5 +1,7 @@
 import type { DraftPick, Player, RawDraft } from '../../../core/models/fantasy.models';
 
+import type { PlayerIdentitySummary } from '../../../core/models/player.models';
+
 export interface DraftPickOwnerDisplay {
   id: number;
   name: string;
@@ -14,6 +16,7 @@ export interface DraftPickContext {
   currentOwner?: DraftPickOwnerDisplay;
   originalOwner?: DraftPickOwnerDisplay;
   selectedPlayer?: Player;
+  selectedPlayerIdentity?: PlayerIdentitySummary;
   selectedPlayerName?: string;
   isTradedPick: boolean;
   roundColor?: string;

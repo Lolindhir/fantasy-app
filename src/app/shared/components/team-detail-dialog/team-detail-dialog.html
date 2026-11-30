@@ -21,6 +21,7 @@
     animationDuration="150ms"
     mat-stretch-tabs="false"
     [(selectedIndex)]="selectedTabIndex"
+    (selectedTabChange)="onTabSelected($event.tab.textLabel)"
   >
     <mat-tab label="Overview">
       <div class="tab-content overview-tab">
@@ -90,7 +91,8 @@
       <ng-template matTabContent>
         <div class="tab-content schedule-tab">
           @defer {
-            <app-team-schedule-tab [team]="team" [league]="league" [players]="data.players" />
+            <app-team-schedule-tab [team]="team" [league]="league" [players]="data.players"
+              [nflTeams]="nflTeams" [currentRecaps$]="currentRecaps$" />
           } @placeholder {
             <p class="empty-state">Loading schedule…</p>
           }
@@ -107,6 +109,7 @@
             [fantasyTeamId]="team.TeamID"
             [players]="data.players"
             [nflTeams]="nflTeams"
+            [gameContext]="gameContext"
             [updatedAt]="decisionWindowsUpdatedAt"
             [now]="now"
             [loading]="decisionWindowsLoading"
@@ -150,6 +153,8 @@
               </mat-option>
               <mat-option value="depth">Depth Chart</mat-option>
               <mat-option value="ppgDesc">Avg Game (PPG)</mat-option>
+              <mat-option value="weekPoints">Points This Week</mat-option>
+              <mat-option value="lastWeekPoints">Points Last Week</mat-option>
               <mat-option value="ageAsc">Age ⬆</mat-option>
               <mat-option value="ageDesc">Age ⬇</mat-option>
               <mat-option value="name">Name</mat-option>
@@ -206,6 +211,7 @@
                 [stickyIdentity]="true"
                 [compactRosterSalary]="isMobile"
                 [weekProjections]="weekProjections"
+                [weekPointsContext]="weekPointsContext"
                 [dynamicColumnHeader]="rosterDynamicColumnHeader"
                 [dynamicColumnValueFn]="getRosterDynamicColumnValue"
                 />
@@ -291,8 +297,11 @@
         </section>
         <section class="section-card">
           <span class="eyebrow">Draft History</span><h3>Players drafted by this franchise</h3>
-          @if (draftHistoryLoading) {
-            <p class="empty-state">Loading draft history…</p>
+          @if (draftHistoryState === 'idle' || draftHistoryState === 'loading') {
+            <p class="empty-state" role="status">Loading draft history…</p>
+          } @else if (draftHistoryState === 'error') {
+            <p class="empty-state" role="status">Draft history could not be loaded.</p>
+            <button mat-button type="button" (click)="loadDraftHistory()">Try again</button>
           } @else {
             <div class="historical-drafts">
               @for (group of historicalDraftGroups; track group.draft.DraftKey) {

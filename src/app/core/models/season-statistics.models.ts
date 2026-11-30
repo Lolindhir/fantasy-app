@@ -7,6 +7,12 @@ export interface SeasonStatisticsTeam {
   Wins: number;
   Losses: number;
   Ties: number;
+  Points?: number;
+  PointsAgainst?: number;
+  /** SchemaVersion 2 facts; absent in older files and null without a game. */
+  PointDifferential?: number | null;
+  PointsPerGame?: number | null;
+  PointsAgainstPerGame?: number | null;
   ExpectedWins: number | null;
   Luck: number | null;
   AllPlay: { Wins: number; Losses: number; Ties: number };
@@ -33,9 +39,12 @@ export interface SeasonStatisticsUpset {
 
 export interface SeasonStatisticsReadModel {
   Season: number;
+  /** Published cutoff and structure, optional for legacy delivery. */
+  RegularSeasonGames?: number;
+  AsOf?: { LeagueScoredWeek: number; CompletedWeeks: number };
   IsCompleted: boolean;
   Teams: SeasonStatisticsTeam[];
   BiggestUpset: SeasonStatisticsUpset | null;
-  /** Chosen by the generator over all seasons (current file only). */
+  /** Compatibility projection of league-records (current file only; use LeagueRecords for new consumers). */
   BiggestUpsetAllTime?: (SeasonStatisticsUpset & { Season: number }) | null;
 }

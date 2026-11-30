@@ -1,0 +1,29 @@
+<div class="hof-page" *ngIf="vm$ | async as vm">
+  <section class="hof-champions" aria-label="League champions" *ngIf="vm.champions.length > 0">
+    <header class="hof-champions__head">
+      <span class="hof-champions__crest" aria-hidden="true">🏆</span>
+      <h2>League Champions</h2>
+    </header>
+
+    <ul class="hof-champions__grid" >
+      <li *ngFor="let champion of vm.champions; trackBy: trackSeason">
+        <button type="button" class="hof-champion" (click)="openChampion(champion)" [attr.aria-label]="champion.season + ' champion ' + champion.teamName + ', show details'">
+          <span class="hof-champion__season">{{ champion.season }}</span>
+          <img class="hof-champion__logo" [src]="champion.teamAvatar" alt="" />
+          <span class="hof-champion__name">{{ champion.teamName }}</span>
+          <img class="hof-champion__ring" [src]="ringSrc(champion)" alt="" (error)="onRingError(champion)" />
+        </button>
+      </li>
+    </ul>
+  </section>
+
+  <app-all-time-overview crest="📊" [teamIdentity]="true"
+    [overallStandings]="vm.allTime.overallStandings"
+    [regularSeasonStandings]="vm.allTime.regularSeasonStandings"
+  ></app-all-time-overview>
+
+  <app-hall-of-fame heading="Team Awards" crest="🏅" [compact]="true" [highlights]="vm.sections.legacy"></app-hall-of-fame>
+  <app-hall-of-fame heading="All-Time Bests" crest="⭐" [compact]="true" [highlights]="vm.sections.bests"></app-hall-of-fame>
+  <app-hall-of-fame heading="Player Awards" crest="🎖️" [highlights]="vm.sections.playerLegends"></app-hall-of-fame>
+
+</div>

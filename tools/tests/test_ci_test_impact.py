@@ -96,9 +96,22 @@ class RoutingTests(unittest.TestCase):
         selected = set(self.choose("tools/league_schedule_outlook_preview.py")["selected"])
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
 
+    def test_forecast_dependency_trace_and_manifest_keep_conservative_coverage(self):
+        for path in ("tools/forecast_dependency_trace.py",
+                     "tools/tests/fixtures/forecast_dependency_manifest.json",
+                     "tools/tests/fixtures/forecast_metadata_reader_trace.ps1"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertFalse(result["uncertain"])
+
     def test_schedule_outlook_document_assembler_selects_derived_fast_families(self):
         selected = set(self.choose("tools/derived_data_lib/league_schedule_outlook.py")["selected"])
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
+
+    def test_league_records_product_selects_derived_fast_families(self):
+        for path in ("tools/derived_data_lib/league_records.py", "tools/league_records_materialize.py"):
+            self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(self.choose(path)["selected"]))
 
     def test_league_teams_product_selects_derived_fast_families(self):
         selected = set(self.choose("tools/derived_data_lib/league_teams.py")["selected"])
@@ -754,9 +767,9 @@ class InventoryTests(unittest.TestCase):
     def test_existing_uncovered_baseline_is_frozen_and_auditable(self):
         data = ci.read_inventory()
         report = ci.validate(ci.ROOT, data)
-        self.assertEqual(13, report["legacyUncovered"])
+        self.assertEqual(12, report["legacyUncovered"])
         self.assertEqual(0, report["explicitlyExceptedUncovered"])
-        self.assertEqual(13, report["currentlyNotInPr"])
+        self.assertEqual(12, report["currentlyNotInPr"])
         # Merely adding to the baseline in the manifest must not legitimize a gap.
         data["coveragePolicy"]["legacyUncoveredTests"].append("tools/tests/test_unreviewed.py")
         with self.assertRaisesRegex(ValueError, "Legacy uncovered-test baseline drift"):
@@ -790,7 +803,7 @@ class InventoryTests(unittest.TestCase):
             }
             counts = ci.validate(ci.ROOT, data)
             self.assertEqual(1, counts["explicitlyExceptedUncovered"])
-            self.assertEqual(14, counts["currentlyNotInPr"])
+            self.assertEqual(13, counts["currentlyNotInPr"])
             # A waiver for an already-covered test is stale and must fail.
             data["coveragePolicy"]["exceptions"]["tools/tests/test_ci_test_impact.py"] = {
                 "issue": "#1113",

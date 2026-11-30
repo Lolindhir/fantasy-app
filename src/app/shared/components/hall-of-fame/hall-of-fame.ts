@@ -1,23 +1,66 @@
-import { NgFor, NgIf } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, Injector, Input, inject } from '@angular/core';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 
 import { GlyphComponent } from '../glyph/glyph';
-import { SharedMaterialImports } from '../../shared-material-imports';
-import type { LeagueLegacyHighlight } from '../../utils/league-standings-view.util';
+import { DEFAULT_TEAM_AVATAR_SRC } from '../../utils/championship.util';
+import type { HallOfFameHighlight, HallOfFamePlayerIdentity } from '../../utils/hall-of-fame-view.util';
 
-/**
- * Hall of Fame block: compact record cards that never break mid-word.
- * Reusable on its own (Stats today, possibly a dedicated page later, Issue #1621); it only renders the tiles it is given.
- */
 @Component({
   selector: 'app-hall-of-fame',
   standalone: true,
-  imports: [NgFor, NgIf, SharedMaterialImports, GlyphComponent],
+  imports: [CommonModule, MatTooltipModule, GlyphComponent],
   templateUrl: './hall-of-fame.html',
   styleUrl: './hall-of-fame.scss'
 })
 export class HallOfFameComponent {
-  @Input({ required: true }) highlights: readonly LeagueLegacyHighlight[] | null | undefined;
+  @Input() heading = 'Hall of Fame';
+  @Input() crest = '🏛️';
+  @Input() compact = false;
+  @Input({ required: true }) highlights: readonly HallOfFameHighlight[] | null | undefined;
 
-  trackHighlight = (_: number, item: LeagueLegacyHighlight): string => item.key;
+  private readonly injector = inject(Injector);
+  private readonly playerDetail = inject(PlayerDetailDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+  openingPlayerId: string | null = null;
+  playerOpenError = false;
+  readonly defaultTeamAvatar = DEFAULT_TEAM_AVATAR_SRC;
+  readonly directWinnerLimit = 2;
+  trackHighlight = (_: number, item: HallOfFameHighlight): string => item.key;
+  trackPlayer = (_: number, item: HallOfFamePlayerIdentity): string => item.id;
+
+  openTeam(item: HallOfFameHighlight): void {
+    if (!item.team || !item.teamInteractive) return;
+    this.openTeamId(item.team.TeamID);
+  }
+
+  openTeamId(teamId: number): void {
+    // Match the existing on-demand dialog pattern; keep the display component out
+    // of the eager Team Detail / Matchups dependency graph.
+    void import('../../services/team-detail-dialog.service').then(({ TeamDetailDialogService }) =>
+      this.injector.get(TeamDetailDialogService).open(teamId));
+  }
+
+  async openPlayer(identity: HallOfFamePlayerIdentity): Promise<void> {
+    if (!identity.interactive || this.openingPlayerId !== null) return;
+    this.openingPlayerId = identity.id;
+    this.playerOpenError = false;
+    try {
+      const opened = await this.playerDetail.open(identity.id, () => !this.destroyRef.destroyed);
+      if (!opened && !this.destroyRef.destroyed) this.playerOpenError = true;
+    } catch {
+      if (!this.destroyRef.destroyed) this.playerOpenError = true;
+    } finally {
+      this.openingPlayerId = null;
+    }
+  }
+
+  valueMain(item: HallOfFameHighlight): string {
+    return item.valueDisplay.split(' ')[0];
+  }
+
+  valueCaption(item: HallOfFameHighlight): string {
+    return item.valueDisplay.split(' ').slice(1).join(' ');
+  }
 }

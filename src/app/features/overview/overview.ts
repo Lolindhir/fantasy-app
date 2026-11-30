@@ -13,7 +13,7 @@ import type {
   RawDraft,
   Transaction
 } from '../../core/models/fantasy.models';
-import { DataService } from '../../core/services/data.service';
+import { OverviewDataScope } from '../../shared/services/overview-data-scope.service';
 import { getMoveCategory } from '../league-activity/moves-view-model.util';
 import { AllTimeStandingsComponent } from '../../shared/components/all-time-standings/all-time-standings';
 import { CurrentStandingsComponent } from '../../shared/components/current-standings/current-standings';
@@ -36,6 +36,8 @@ import {
   buildAllTimeStandings,
   buildCurrentStandings,
   findBestRecordTeam,
+  findCurrentWinningStreakLeader,
+  findPublishedPointDifferentialLeader,
   buildSeasonResults,
   getCurrentSeasonAwards,
   buildSeasonAwardItems,
@@ -92,18 +94,6 @@ interface DraftSeasonDashboard {
   recentPicks: DraftPickOverviewRow[];
 }
 
-interface SeasonPulseMetric {
-  label: string;
-  value: string;
-}
-
-interface SeasonPulse {
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  metrics: SeasonPulseMetric[];
-}
-
 interface SeasonLeaderCard {
   icon: string;
   label: string;
@@ -130,12 +120,13 @@ interface SeasonLeaderCard {
     PositionStylePipe
   ],
   standalone: true,
+  providers: [OverviewDataScope],
   templateUrl: './overview.html',
   styleUrls: ['./overview.scss', './active-overview.scss']
 })
 export class OverviewComponent {
 
-  private dataService = inject(DataService);
+  private readonly dataScope = inject(OverviewDataScope);
   private dialog = inject(MatDialog);
   readonly moveCategory = getMoveCategory;
   expandedTeamId: number | null = null;
@@ -145,7 +136,7 @@ export class OverviewComponent {
       this.expandedTeamId === teamId ? null : teamId;
   }
 
-  vm$ = this.dataService.getLeagueWithPlayersAndTransactions().pipe(
+  vm$ = this.dataScope.context$.pipe(
     map(({ league, teams, drafts, players, transactions }) => {
 
       const offSeason = league.Status === 'Off-Season';
@@ -178,7 +169,6 @@ export class OverviewComponent {
         : null;
 
       const draftSeasonDashboard = this.buildDraftSeasonDashboard(drafts, teams, players, currentSeason, draftSeason);
-      const seasonPulse = activeLeague ? this.buildSeasonPulse(league) : null;
       const seasonLeaders = activeLeague ? this.buildSeasonLeaders(league, teams) : [];
       const recentMoves = activeLeague ? this.buildRecentMoves(transactions, currentSeason) : [];
       const lastWaiverPickAt = buildLastWaiverPickByTeam(transactions, currentSeason);
@@ -208,7 +198,6 @@ export class OverviewComponent {
         salaryByTeam,
         capCheckSummary,
         draftSeasonDashboard,
-        seasonPulse,
         seasonLeaders,
         recentMoves,
         lastWaiverPickAt,
@@ -238,50 +227,6 @@ export class OverviewComponent {
     return ['Pre-Season', 'In-Season', 'Playoffs'].includes(status);
   }
 
-  private buildSeasonPulse(league: League): SeasonPulse {
-    const currentWeek = league.CurrentWeek
-      ?? Math.min(Math.max(league.FinalScoredWeek + 1, 1), league.LastLeagueWeek);
-    const commonMetrics: SeasonPulseMetric[] = [
-      { label: 'Current', value: `Week ${currentWeek}` },
-      { label: 'Trade deadline', value: `Week ${league.TradeDeadlineWeek}` },
-      { label: 'Playoffs start', value: `Week ${league.PlayoffStartWeek}` }
-    ];
-
-    if (league.Status === 'Pre-Season') {
-      return {
-        eyebrow: 'Season Pulse',
-        title: `Season ${league.Season} is ready`,
-        subtitle: `Week ${currentWeek} is next · regular season ahead`,
-        metrics: commonMetrics
-      };
-    }
-
-    if (league.Status === 'Playoffs') {
-      return {
-        eyebrow: 'Playoff Pulse',
-        title: `Playoffs · Week ${currentWeek}`,
-        subtitle: `Postseason started in Week ${league.PlayoffStartWeek}`,
-        metrics: [
-          { label: 'Current', value: `Week ${currentWeek}` },
-          { label: 'Last scored', value: `Week ${league.FinalScoredWeek}` },
-          { label: 'League season', value: league.Season }
-        ]
-      };
-    }
-
-    const scoredWeeks = league.FinalScoredWeek;
-    const scoredWeekLabel = scoredWeeks === 1 ? 'week scored' : 'weeks scored';
-
-    return {
-      eyebrow: 'Season Pulse',
-      title: `Week ${currentWeek}`,
-      subtitle: scoredWeeks > 0
-        ? `Regular season · ${scoredWeeks} ${scoredWeekLabel}`
-        : 'Regular season is underway',
-      metrics: commonMetrics
-    };
-  }
-
   private buildSeasonLeaders(league: League, teams: FantasyTeam[]): SeasonLeaderCard[] {
     if (league.FinalScoredWeek <= 0 || teams.length === 0) {
       return [];
@@ -292,10 +237,7 @@ export class OverviewComponent {
       return [];
     }
     const pointsLeader = [...teams].sort((left, right) => right.Points - left.Points)[0];
-    const streakLeader = teams
-      .map(team => ({ team, wins: this.getWinningStreakLength(team.Streak) }))
-      .filter(entry => entry.wins > 0)
-      .sort((left, right) => right.wins - left.wins || right.team.Points - left.team.Points)[0];
+    const streakLeader = findCurrentWinningStreakLeader(teams);
 
     const leaders: SeasonLeaderCard[] = [
       this.buildSeasonLeaderCard(
@@ -323,10 +265,9 @@ export class OverviewComponent {
         `${streakLeader.team.Points.toFixed(1)} PF`
       ));
     } else {
-      const pointDiffLeader = [...teams].sort(
-        (left, right) => (right.Points - right.PointsAgainst) - (left.Points - left.PointsAgainst)
-      )[0];
-      const pointDiff = pointDiffLeader.Points - pointDiffLeader.PointsAgainst;
+      const differential = findPublishedPointDifferentialLeader(league, teams);
+      if (!differential) return leaders;
+      const { team: pointDiffLeader, differential: pointDiff } = differential;
 
       leaders.push(this.buildSeasonLeaderCard(
         'compare_arrows',
@@ -358,11 +299,6 @@ export class OverviewComponent {
       value,
       detail
     };
-  }
-
-  private getWinningStreakLength(streak: string): number {
-    const match = /^W(\d+)$/i.exec(streak?.trim() ?? '');
-    return match ? Number(match[1]) : 0;
   }
 
   private buildRecentMoves(transactions: Transaction[], season: string): Transaction[] {

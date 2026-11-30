@@ -53,7 +53,7 @@ strengthOfSchedule:
   invalidation: input fingerprint of v2 additionally covers the previous-season strengths per TeamID and the model parameters; changing K or a band is a new model version.
 
 playoffOdds:
-  supersededBy: playoffOddsV2 (all seasons select playoff-odds-v2 since Issue #1607; v1 stays immutable and selectable)
+  supersededBy: playoffOddsV2 (all seasons originally selected playoff-odds-v2 in Issue #1607; v1 stays immutable and selectable; nfl-reise 2026 now selects v4 in #1693)
   issue: 1588
   architectureDecision: ADR-090
   model: playoff-odds-v1 (tools/derived_data_lib/models/playoff_odds/v1.py), chosen per season in data-meta Models.PlayoffOdds (no default)
@@ -89,7 +89,7 @@ playoffOdds:
 playoffOddsV2:
   issue: 1607
   architectureDecision: ADR-093
-  model: playoff-odds-v2 (tools/derived_data_lib/models/playoff_odds/v2.py), chosen per season in data-meta Models.PlayoffOdds (all seasons); v1 stays immutable and is no longer selected
+  model: playoff-odds-v2 (tools/derived_data_lib/models/playoff_odds/v2.py), chosen per season in data-meta Models.PlayoffOdds (nfl-reise 2024/2025 remain on v2; 2026 selects v4); v1 stays immutable and is no longer selected
   principle: >
     Strength-based and seeded. The team strength is the RegularSeason.Teams[].Strength.Value of the selected schedule-outlook model computed in the SAME run
     (relative to the league average, 1.0 = average; a test pins this contract); the odds model has no strength formula, so a new outlook version flows in
@@ -121,6 +121,41 @@ playoffOddsV2:
     Measured 2026-11-22 for nfl-reise (6 teams): a full pass over all 47 cutoffs takes about 37 s (about 1 s per cutoff with open games); League Live recomputes only dirty cutoffs.
   noNewWriter: >-
     Same writers, prefix and App file as playoff-odds-v1; ScheduleOutlook.json passes the block unchanged.
+
+
+playoffOddsExact:
+  issue: 1693
+  status: selected-v4-for-nfl-reise-2026-v3-reference
+  models: [playoff-odds-v3, playoff-odds-v4]
+  principle: >
+    A1 counts W/T/L paths with equal weights (1, 1, 1). A2 counts the same paths with integer weights
+    (99, 2, 99), a global 1 percent tie assumption, not a measured Sleeper rate. Every final equal-record
+    block shares its occupied places equally. Exact integer dynamic programming preserves multiplicity and
+    mathematical support; no team strength, form, PF/PA or random sampling affects the open-season odds.
+    At completion use standings-v1; a shared rank crossing the playoff boundary is explicitly unavailable.
+  limits: >
+    At least 2/5 of the regular-season games per team must be completed. Deterministic work bounds
+    750000 states and 8000000 transitions; exceeded bound, unequal final game count or unknown playoff
+    size returns unavailable, never partial odds.
+  exactMass: >
+    PlayoffOdds.Provenance.PlaceMassDenominator and Teams[].PlaceMassNumerators[] are base-10 integer strings.
+    Teams[].PossiblePlaces and Status use exact mass, not rounded floats. PlaceProbabilities,
+    PlayoffProbability and EliminationProbability are convenience floating-point approximations only.
+    The consumer must use exact mass for certainty and display rounding. Compatible future models with exact mass evidence use the same validation;
+    known legacy exact model IDs remain a fail-closed missing-evidence guard, not a basis for display assumptions.
+    App model explanations use published Method, TieRule and OutcomeWeights / OutcomeWeightDenominator; missing provenance is described neutrally.
+  independentScheduleForecast: >
+    For exact candidates, RegularSeason.MatchupForecast (Model schedule-matchup-forecast-v1) carries
+    Scoring, Provenance.StrengthBasis/StrengthReason/RegularSeasonComplete, and Teams rows with the same
+    ExpectedPoints, RemainingExpectedWins, RemainingWinProbability and Upcoming fields as v2.
+    This analytic component reuses the immutable v2 scoring basis and win CDF, without running a playoff
+    simulation; it is available independently of PlayoffOdds.Available. It is not a weight in A1/A2.
+    Legacy v1/v2 snapshot shape is unchanged. Existing publisher transfers the whole document unchanged.
+  invalidation: >
+    Exact model selection and the versioned forecast component ID are explicit fingerprint inputs,
+    in addition to existing records, scored points, strengths, schedule and previous points. No change
+    to legacy fingerprints or writer scope. The 2026 season selects v4; prior seasons keep v2.
+    Revert the metadata selection to v2 and regenerate via the same writers for rollback.
 
 purpose: >
   One reproducible, consumer-neutral shared data product for the remaining
