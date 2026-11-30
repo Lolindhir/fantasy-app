@@ -428,6 +428,100 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
                  "position": m.position, "existing_internal_id": m.existing_internal_id}
                 for m in members
             ], sort_keys=True), flush=True)
+        # The remaining DOB discrepancy is outside the approved 56 transfers.
+        # Inspect actual raw rows and compare a hypothetical normalization in
+        # memory only. Do not alter source, canonical state, or the GSIS guard.
+        if moves:
+            import subprocess
+            from nfl_source_data_lib import identity_sources
+            focus_names = {"easton gibbs", "kevin white"}
+            related = [
+                r for r in prior if str(r.get("Name") or "").casefold() in focus_names
+                or (r.get("IDs") or {}).get("MFL") in {"12442", "16853"}
+            ]
+            related_ids = {r["CanonicalPlayerID"] for r in related} | affected
+            mapping = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text(
+                encoding="utf-8-sig"))
+            raw_rows = {}
+            for dataset_id in ("nflverse.players", "nflverse.ff-player-ids"):
+                raw_rows[dataset_id] = [
+                    row for row in identity_sources.iter_csv(datasets[dataset_id].raw_path)
+                    if str(row.get("display_name") or row.get("name") or "").casefold() in focus_names
+                    or row.get("gsis_id") == "00-0039296"
+                    or row.get("mfl_id") in {"12442", "16853"}
+                ]
+            print("IDENTITY_DOB_RAW_EVIDENCE " + json.dumps({
+                "raw": raw_rows, "persisted": related,
+                "mapping_intervals": [r for r in mapping.get("Mappings", [])
+                                      if r["CanonicalPlayerID"] in related_ids],
+                "source_conflicts": [r for r in source_conflicts
+                                     if str(r.get("Name") or "").casefold() in focus_names],
+            }, sort_keys=True), flush=True)
+            for cid in sorted(related_ids):
+                refs = {}
+                for scope in ("data-source/nfl/weekly-rosters", "data-source/nfl/player-stats",
+                              "data-source/nfl/rosters", "data-source/nfl/drafts",
+                              "data-source/nfl/platform", "data-source/leagues",
+                              "data-derived", "public/data", "fantasy-management"):
+                    found = subprocess.run(
+                        ["git", "grep", "-l", "-F", cid, "--", scope], cwd=root,
+                        capture_output=True, text=True, timeout=60,
+                    )
+                    if found.returncode not in (0, 1):
+                        raise RuntimeError(found.stderr)
+                    if found.stdout:
+                        paths = found.stdout.splitlines()
+                        refs[scope] = {"files": len(paths), "sample": paths[:4]}
+                print("IDENTITY_DOB_REFERENCES " + json.dumps({"id": cid, "refs": refs}), flush=True)
+
+            # A counterfactual, not an assertion that April is independently
+            # proven. Align the two candidate DOBs to the current NFL row to
+            # establish whether the normal graph/FF quarantine can reconnect
+            # them without loosening the rules or adding any canonical ID.
+            gsis = "00-0039296"
+            cid = "NFLP-f31129f6ff13db638920"
+            old_dob, nfl_dob = "2001-07-27", "2001-04-27"
+            ff_matches = [r for r in raw_rows["nflverse.ff-player-ids"]
+                          if r.get("gsis_id") == gsis and r.get("espn_id") == "4427265"
+                          and r.get("mfl_id") == "16853" and r.get("birthdate") == old_dob]
+            nfl_matches = [r for r in raw_rows["nflverse.players"]
+                           if r.get("gsis_id") == gsis and r.get("espn_id") == "4427265"
+                           and r.get("birth_date") == nfl_dob]
+            if len(ff_matches) == len(nfl_matches) == 1:
+                orig_iter = identity_sources.iter_csv
+                orig_existing = identity.existing_identity_candidates
+                def hypothetical_csv(path, *args, **kwargs):
+                    for row in orig_iter(path, *args, **kwargs):
+                        if path == datasets["nflverse.ff-player-ids"].raw_path and row == ff_matches[0]:
+                            row = dict(row, birthdate=nfl_dob)
+                        yield row
+                def hypothetical_existing(path):
+                    rows = orig_existing(path)
+                    for row in rows:
+                        if row.existing_internal_id == cid:
+                            self.assertEqual(old_dob, row.birth_date)
+                            self.assertEqual(gsis, row.ids.get("GSIS"))
+                            row.birth_date = nfl_dob
+                    return rows
+                with patch.object(identity_sources, "iter_csv", side_effect=hypothetical_csv), \
+                     patch.object(identity, "existing_identity_candidates", side_effect=hypothetical_existing):
+                    trial, _, trial_diagnostics, trial_claims, trial_conflicts = identity.build_identities(
+                        root, datasets, season)
+                trial_owners = owners(trial)
+                trial_ids = {r["CanonicalPlayerID"] for r in trial}
+                print("IDENTITY_DOB_COUNTERFACTUAL " + json.dumps({
+                    "gsis_moves": {g: (sorted(ids), sorted(trial_owners.get(g, set())))
+                                   for g, ids in before.items() if ids != trial_owners.get(g, set())},
+                    "new_ids": sorted(trial_ids - set(prior_by_id)),
+                    "lost_ids": sorted(set(prior_by_id) - trial_ids),
+                    "target": next(r for r in trial if r["CanonicalPlayerID"] == cid),
+                    "target_claims": [r for r in trial_claims if r["CanonicalPlayerID"] == cid],
+                    "source_conflicts": len(trial_diagnostics), "mapping_conflicts": len(trial_conflicts),
+                }, sort_keys=True), flush=True)
+            else:
+                print("IDENTITY_DOB_COUNTERFACTUAL_NOT_RUN " + json.dumps({
+                    "ff_matches": len(ff_matches), "nfl_matches": len(nfl_matches)
+                }), flush=True)
         self.assertFalse(set(prior_by_id) - set(rebuilt_by_id), "Existing identities disappeared")
         self.assertFalse(moves, f"Unapproved GSIS owner change: {moves}")
 
