@@ -260,7 +260,8 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
       groupMode,
       sortMode,
       this.roster,
-      lockContextRequired ? this.rosterNextLockContext : undefined
+      lockContextRequired ? this.rosterNextLockContext : undefined,
+      this.weekPointsContext
     );
   }
 
