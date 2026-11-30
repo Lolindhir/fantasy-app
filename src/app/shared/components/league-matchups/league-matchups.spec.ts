@@ -272,9 +272,9 @@ describe('LeagueMatchupsComponent scoring overview', () => {
   it('shows unavailable projections explicitly while the actual matchup remains usable', () => {
     const element: HTMLElement = fixture.nativeElement;
     const plate = element.querySelector<HTMLElement>('.matchup-score-plate');
-    expect(plate?.querySelector('[data-projection-unavailable]')).not.toBeNull();
-    expect(plate?.querySelectorAll('.matchup-projection-value').length).toBe(2);
-    expect(plate?.querySelector('.matchup-projection-value')?.textContent?.trim()).toBe('–');
+    expect(element.querySelector('[data-projection-unavailable]')?.textContent?.trim()).toBe('Projection unavailable');
+    expect(plate?.querySelector('[data-projection-unavailable]')).toBeNull();
+    expect(plate?.querySelectorAll('.matchup-projection-value').length).toBe(0);
     expect(element.querySelector('.matchup-card')?.getAttribute('role')).toBe('button');
   });
 
