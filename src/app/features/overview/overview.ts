@@ -1,4 +1,5 @@
 import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
+import { TeamIdentityComponent } from '../../shared/components/team-identity/team-identity';
 import { GlyphComponent } from '../../shared/components/glyph/glyph';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
@@ -85,6 +86,8 @@ interface DraftPickOverviewRow {
   ownerAbbr: string;
   ownerAvatar: string | null;
   ownerFallback: string;
+  /** Resolved current owner; null when the roster ID is unknown (then the row stays a plain label). */
+  ownerTeam: FantasyTeam | null;
   player: Player | null;
   playerDisplay: string | null;
 }
@@ -101,6 +104,7 @@ interface SeasonLeaderCard {
   team: string;
   avatar: string | null;
   fallback: string;
+  teamRef: FantasyTeam;
   value: string;
   detail: string;
 }
@@ -110,6 +114,7 @@ interface SeasonLeaderCard {
   imports: [
     CommonModule,
     GlyphComponent,
+    TeamIdentityComponent,
     RouterLink,
     SharedMaterialImports,
     SeasonResultsComponent,
@@ -297,6 +302,7 @@ export class OverviewComponent {
       team: teamName,
       avatar: team.Avatar || null,
       fallback: this.formatOwnerFallback(teamName),
+      teamRef: team,
       value,
       detail
     };
@@ -380,6 +386,7 @@ export class OverviewComponent {
       ownerAbbr: owner?.TeamAbbr ?? this.formatOwnerFallback(ownerName),
       ownerAvatar: owner?.Avatar ?? null,
       ownerFallback: this.formatOwnerFallback(ownerName),
+      ownerTeam: owner ?? null,
       player,
       playerDisplay: includePlayer ? player?.NameShort ?? pick.PlayerName ?? 'Selected' : null
     };

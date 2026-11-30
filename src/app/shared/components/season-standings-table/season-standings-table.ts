@@ -18,6 +18,8 @@ import { TeamIdentityComponent, type TeamIdentityElement, type TeamIdentitySubje
 export class SeasonStandingsTableComponent {
   @Input({ required: true }) standings: readonly SeasonHistoryRegularSeasonRow[] | null | undefined;
   @Input() title = 'Regular Season Standings';
+  /** Season of the rows; team links follow the season rule (current season, or same manager verified). */
+  @Input() season: string | number | null = null;
 
   readonly identityElements: readonly TeamIdentityElement[] = ['logo', 'name'];
 

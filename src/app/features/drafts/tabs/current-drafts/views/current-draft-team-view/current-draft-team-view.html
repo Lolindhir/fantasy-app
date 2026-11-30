@@ -1,6 +1,6 @@
 <div class="current-team-owner-list">
   @for (ownerGroup of draftVm.currentOwnerPickGroups; track ownerGroup.owner.id) {
-    <div class="current-team-owner-row">
+    <div class="current-team-owner-row" [appTeamLink]="ownerGroup.owner.id" [teamLinkSeason]="draftVm.draft.Season" [teamLinkLabel]="ownerGroup.owner.name">
       <img class="team-avatar" [src]="ownerGroup.owner.avatar" alt="" />
       <span class="current-team-name">{{ ownerGroup.owner.name }}</span>
       <div class="current-pick-chip-list">
