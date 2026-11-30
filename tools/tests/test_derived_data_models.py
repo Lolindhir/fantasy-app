@@ -114,6 +114,21 @@ class RegistryTests(unittest.TestCase):
 
 
 class PlayerProjectionRegistryTests(unittest.TestCase):
+    def test_deep_parity_module_and_embedded_worker_compile(self) -> None:
+        import ast
+
+        path = TOOLS / "tests" / "test_pwf_registry_parity.py"
+        source = path.read_text(encoding="utf-8")
+        compile(source, str(path), "exec")
+        tree = ast.parse(source, filename=str(path))
+        workers = [node.value for node in tree.body if isinstance(node, ast.Assign)
+                   and any(isinstance(target, ast.Name) and target.id == "WORKER"
+                           for target in node.targets)]
+        self.assertEqual(1, len(workers))
+        worker = ast.literal_eval(workers[0])
+        self.assertIsInstance(worker, str)
+        compile(worker, str(path) + ":WORKER", "exec")
+
     def test_registered_legacy_kernel_definitions_and_reexports(self) -> None:
         import historical_projection_v4_calibration as legacy_point
         import historical_projection_interval_calibration as legacy_interval

@@ -48,7 +48,7 @@ for module in (pwf, batch, players):
     assert Path(module.__file__).resolve().is_relative_to(tools.resolve()), module.__file__
 
 def projection_probes():
-    """Replay current/previous-roster/alternate-scoring cases on identical evidence."""
+    # Replay current/previous-roster/alternate-scoring cases on identical evidence.
     folder = root / "projection-probes"
     folder.mkdir()
     ledger = {}
