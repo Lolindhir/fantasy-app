@@ -4740,51 +4740,6 @@
       "Status": "confirmed",
       "DecisionAuthority": "repository-owner-approved-review",
       "DecisionDate": "2026-12-01",
-      "AdjudicationID": "2026-issue1756-provider-only-jaden-nixon",
-      "ResolutionKind": "current-provider-reassignment",
-      "ConflictPolicy": "reject-active-conflict",
-      "TargetCanonicalPlayerID": "NFLP-b5ae9689506d83179401",
-      "SourceCanonicalPlayerIDs": [
-        "NFLP-e3481680b3cf659f9794"
-      ],
-      "SubjectLabel": "Jaden Nixon RB",
-      "ProviderAssignments": [
-        {
-          "Provider": "ESB",
-          "ExternalID": "NIX612810"
-        },
-        {
-          "Provider": "NFL",
-          "ExternalID": "63023"
-        },
-        {
-          "Provider": "OTC",
-          "ExternalID": "13706"
-        }
-      ],
-      "ReviewedSourceBridge": {
-        "GSIS": "00-0040946",
-        "Source": "nflverse.players",
-        "Provider": "ESB",
-        "ExternalID": "NIX612810"
-      },
-      "Rationale": "Move only the corroborated current ESB/NFL/OTC triple from a provider-only identity to the established GSIS owner; keep both canonical IDs, other tokens and historical facts.",
-      "Evidence": [
-        {
-          "Source": "CI job 142245155848, IDENTITY_REPLAY_CONFLICT_PARTY",
-          "Summary": "Three exact NFL-source provider tokens on the provider-only prior owner match the current GSIS-bearing NFL row. NFL token also matches the target's previously persisted NFLCom value. DOB disagreements are not resolved or rewritten by this transfer."
-        },
-        {
-          "Source": "https://github.com/Lolindhir/fantasy-app/actions/runs/46531044831/job/142245155848",
-          "Summary": "Pinned current graph and persisted mapping audit: target NFLP-b5ae9689506d83179401, GSIS 00-0040946; sole current claims ESB/NIX612810, NFL/63023, OTC/13706 on target, prior season-2026 mapping owner NFLP-e3481680b3cf659f9794. Require exact current source bridge and final sole claim ownership, preserve both IDs and earlier intervals."
-        }
-      ]
-    },
-    {
-      "Season": 2026,
-      "Status": "confirmed",
-      "DecisionAuthority": "repository-owner-approved-review",
-      "DecisionDate": "2026-12-01",
       "AdjudicationID": "2026-issue1756-provider-only-roc-taylor",
       "ResolutionKind": "current-provider-reassignment",
       "ConflictPolicy": "reject-active-conflict",
