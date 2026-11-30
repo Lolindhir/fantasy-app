@@ -987,6 +987,13 @@
       "currentPrCoverage": "build"
     },
     {
+      "path": "tools/tests/app-consumer-contract.test.cjs",
+      "tier": "fast",
+      "deepGroups": [],
+      "fastGroups": [],
+      "currentPrCoverage": "build"
+    },
+    {
       "path": "tools/tests/run-workflow-scheduler-api-errors.test.cjs",
       "tier": "fast",
       "deepGroups": [],
@@ -2842,6 +2849,11 @@
       "workflow": ".github/workflows/build.yml",
       "snippet": "npx ng test --watch=false --browsers=ChromeHeadless",
       "reason": "Angular tests including full suite"
+    },
+    {
+      "workflow": ".github/workflows/build.yml",
+      "snippet": "python tools/tests/app_consumer_contract_check.py",
+      "reason": "Run actual published and freshly rendered App data through the TypeScript consumer contracts before merge"
     },
     {
       "workflow": ".github/workflows/build.yml",

@@ -373,6 +373,13 @@ frontendStructure:
         Weekly share SeasonScheduleDataService's season/unique-week validation of
         Matchups and WeeklyRecaps; Stats Weekly uses only those two resources, no
         FantasyGameContext. Duplicate archive season entries are not selectable.
+        Fast Angular CI runs the same pure TypeScript projection, season-statistics,
+        schedule and cap guards against committed App files and representative
+        outputs of the current Python App publishers (tools/tests/app_consumer_contract_check.py).
+        This read-only test stages producer outputs in an isolated temporary root,
+        never publishes or rewrites checked-in data, and permits independently stale
+        snapshots only through existing fail-soft validation. App-publisher-only
+        changes select Angular before generated data changes.
 
     - path: src/app/core/services/data.service.ts
       responsibility: >
