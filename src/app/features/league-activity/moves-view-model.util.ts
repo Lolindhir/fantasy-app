@@ -58,9 +58,10 @@ export function buildMovesViewModel(
   for (const transaction of filteredTransactions) {
     // UTC grouping matches the former CreatedDate semantics, but now uses
     // the authoritative effective event time (not the day the claim was submitted).
-    const dateKey = Number.isFinite(transaction.EffectiveAt) && transaction.EffectiveAt > 0
-      ? new Date(transaction.EffectiveAt).toISOString().slice(0, 10)
-      : transaction.CreatedDate || 'Unknown date';
+    const date = new Date(transaction.EffectiveAt);
+    const dateKey = Number.isSafeInteger(transaction.EffectiveAt) && transaction.EffectiveAt > 0 && Number.isFinite(date.getTime())
+      ? date.toISOString().slice(0, 10)
+      : 'Unknown date';
     const group = groupsByDate.get(dateKey) ?? [];
     group.push(transaction);
     groupsByDate.set(dateKey, group);
