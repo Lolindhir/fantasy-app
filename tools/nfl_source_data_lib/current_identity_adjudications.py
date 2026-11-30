@@ -11,6 +11,7 @@ _SCHEMA_VERSION = 1
 _REASSIGNMENT_KIND = "current-provider-reassignment"
 _OVERRIDE_KIND = "upstream-claim-override"
 _UNOWNED_KIND = "confirmed-unowned-provider-token"
+SUPPRESSION_KIND = "upstream-claim-suppression"
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
 _MERGE_ANCHOR_CROSS = "cross-provider-id-equality"
 _MERGE_ANCHOR_ATTRIBUTES = "attribute-agreement"
@@ -21,6 +22,7 @@ _CONFLICT_POLICY_BY_KIND = {
     _REASSIGNMENT_KIND: "reject-active-conflict",
     _OVERRIDE_KIND: "override-named-upstream-claim",
     _UNOWNED_KIND: "reject-any-conflict",
+    SUPPRESSION_KIND: "suppress-exact-upstream-claim",
     MERGE_KIND: "reject-conflict-outside-declared-pair",
 }
 _STRONG_ANCHOR_PROVIDERS = frozenset({"GSIS", "ESPN", "PFR", "PFF"})
@@ -539,6 +541,9 @@ def load_current_identity_adjudications(
                     f"'{MERGE_KIND}' (a merge moves every token of the duplicate)"
                 )
             assignments = []
+        elif resolution_kind == SUPPRESSION_KIND:
+            if assignments != []:
+                raise ValueError(f"{context}.ProviderAssignments must be [] for suppression")
         elif not isinstance(assignments, list) or not assignments:
             raise ValueError(f"{context}.ProviderAssignments must be a non-empty array")
 
@@ -589,6 +594,46 @@ def load_current_identity_adjudications(
             override_fields = _validate_duplicate_merge(
                 item, context=context, target_id=target_id, source_ids=list(source_ids)
             )
+
+        # Issue #1756: optional exact-source bridge for reviewed reassignments,
+        # and a separate suppression-only decision with no invented replacement.
+        bridge = item.get("ReviewedSourceBridge")
+        stale = item.get("StaleTargetESPN")
+        suppressed = item.get("SuppressedUpstreamClaim")
+        if bridge is not None:
+            if resolution_kind != _REASSIGNMENT_KIND or len(source_ids) != 1 or not isinstance(bridge, dict):
+                raise ValueError(f"{context}: reviewed bridge requires one reassignment source")
+            if set(bridge) != {"Source", "GSIS", "Provider", "ExternalID"}:
+                raise ValueError(f"{context}: invalid reviewed bridge fields")
+            if bridge["Source"] != "nflverse.players" or bridge["Provider"] not in {"ESPN", "PFR"}:
+                raise ValueError(f"{context}: invalid reviewed bridge source/provider")
+            gsis = _required_text(bridge, "GSIS", context=context)
+            external = _required_text(bridge, "ExternalID", context=context)
+            if (bridge["Provider"], external) not in local_tokens:
+                raise ValueError(f"{context}: reviewed bridge must be an assigned token")
+            override_fields["ReviewedSourceBridge"] = dict(bridge)
+            if stale is not None:
+                if bridge["Provider"] != "ESPN" or not isinstance(stale, str) or not stale.strip() or stale == external:
+                    raise ValueError(f"{context}: invalid stale target ESPN correction")
+                override_fields["StaleTargetESPN"] = stale
+        elif stale is not None:
+            raise ValueError(f"{context}: stale target ESPN requires a reviewed source bridge")
+        if resolution_kind == SUPPRESSION_KIND:
+            if len(source_ids) != 1 or not isinstance(suppressed, dict):
+                raise ValueError(f"{context}: suppression requires one actual owner and exact claim")
+            if set(suppressed) != {"Source", "GSIS", "Provider", "ExternalID"}:
+                raise ValueError(f"{context}: invalid suppression fields")
+            if suppressed["Source"] != "nflverse.players" or suppressed["Provider"] != "PFR":
+                raise ValueError(f"{context}: suppression is limited to exact nflverse.players PFR claims")
+            _required_text(suppressed, "GSIS", context=context)
+            external = _required_text(suppressed, "ExternalID", context=context)
+            key = ("PFR", external, season)
+            if key in overridden_claims:
+                raise ValueError(f"{context}: conflicting suppression/override of {key}")
+            overridden_claims[key] = adjudication_id
+            override_fields["SuppressedUpstreamClaim"] = dict(suppressed)
+        elif suppressed is not None:
+            raise ValueError(f"{context}: suppression field requires suppression resolution kind")
 
         evidence = item.get("Evidence")
         if not isinstance(evidence, list) or not evidence:
@@ -756,6 +801,49 @@ def validate_current_identity_adjudications_against_state(
             str(provider): {str(value) for value in values or [] if str(value or "").strip()}
             for provider, values in (target.get("IDAliases") or {}).items()
         }
+
+        bridge = adjudication.get("ReviewedSourceBridge")
+        suppression = adjudication.get("SuppressedUpstreamClaim")
+        if bridge or suppression:
+            review = bridge or suppression
+            anchor = ("GSIS", str(review["GSIS"]))
+            if target_ids.get("GSIS") != anchor[1] or token_owners.get(anchor) != {target_id}:
+                raise ValueError(f"{adjudication_id}: reviewed GSIS target changed or has another owner")
+            if anchor in active_conflict_tokens:
+                raise ValueError(f"{adjudication_id}: reviewed GSIS anchor is conflicted")
+            allowed = {target_id} | source_ids
+
+            def check_reviewed_token(token, allowed_owners):
+                if token_owners.get(token, set()) - allowed_owners or token in active_conflict_tokens:
+                    raise ValueError(f"{adjudication_id}: reviewed token has unexpected owner/conflict: {token}")
+                for claim in mapping_claims or []:
+                    if (str(claim.get("Provider")), str(claim.get("ExternalID"))) != token:
+                        continue
+                    first = int(claim.get("FirstObservedSeason") or observation_season)
+                    last = int(claim.get("LastObservedSeason") or first)
+                    if first <= observation_season <= last and str(claim.get("CanonicalPlayerID")) not in allowed_owners:
+                        raise ValueError(f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}")
+
+            check_reviewed_token(anchor, {target_id})
+            if suppression:
+                token = ("PFR", str(suppression["ExternalID"]))
+                if target_ids.get("PFR") or target_aliases.get("PFR") or token_owners.get(token) != source_ids:
+                    raise ValueError(f"{adjudication_id}: suppressed PFR must belong solely to the distinct actual owner")
+                check_reviewed_token(token, source_ids)
+                statuses.append({"AdjudicationID": adjudication_id, "Status": "active"})
+                continue
+            for assignment in adjudication["ProviderAssignments"]:
+                check_reviewed_token((assignment["Provider"], assignment["ExternalID"]), allowed)
+            stale = adjudication.get("StaleTargetESPN")
+            if stale:
+                new = bridge["ExternalID"]
+                if target_ids.get("ESPN") not in {stale, new} or target_aliases.get("ESPN"):
+                    raise ValueError(f"{adjudication_id}: target ESPN is neither reviewed old nor new value")
+                check_reviewed_token(("ESPN", stale), {target_id})
+                # Only the exact stale target value is exempt from the general
+                # incompatible-target check below. All other providers stay strict.
+                if target_ids["ESPN"] == stale:
+                    target_ids.pop("ESPN")
 
         if adjudication.get("ResolutionKind") == MERGE_KIND:
             statuses.append(
