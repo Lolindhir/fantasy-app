@@ -188,7 +188,7 @@
 
             <ng-container *ngIf="fantasyContextState$ | async as chanceState">
               <p *ngIf="interactiveWeekReady && matchup.completionState !== 'final' && !matchupProjection(matchup, chanceState.context)"
-                 class="matchup-rollover-note" data-projection-unavailable>Projection unavailable</p>
+                 data-projection-unavailable>Projection unavailable</p>
               <app-win-chance-bar
                 *ngIf="winChance(matchup, chanceState.context) as chance"
                 class="matchup-win-chance"
