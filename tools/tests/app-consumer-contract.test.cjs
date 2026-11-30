@@ -94,6 +94,7 @@ function checkStats(doc, requested, current = false) {
     assert.equal(result?.size ?? 0, coherent ? doc.Teams.length : 0);
     assert.equal(currentStatisticsByTeam({ ...doc, Season: 0 }, league), null);
   } else {
+    assert.equal(doc.IsCompleted, true, 'indexed archive must represent a completed season');
     const standings = league.Standings.find(s => s.Season === requested)?.RegularSeason;
     if (standings?.length && doc.IsCompleted) {
       const coherent = standings.length === doc.Teams.length && standings.every(team => {
@@ -155,12 +156,6 @@ function checkProjection(pwf, context, matchups) {
     assert.ok(Array.isArray(record.Projection.PredictionRanges));
     assert.ok(finiteOrNull(record.Actual.Points));
   }
-  if (!context) return;
-  assert.ok(nonblank(context.CanonicalLeagueID) && nonblank(context.ProviderLeagueID));
-  assert.equal(context.LeagueID, context.ProviderLeagueID);
-  assert.ok(typeof context.Season === 'string' && year(context.Season));
-  unique(context.FantasyMatchups, m => m.FantasyMatchupID);
-  assert.ok(Array.isArray(context.Games));
   if (matchups) {
     assert.ok(nonblank(matchups.CanonicalLeagueID) && Number.isSafeInteger(matchups.Season));
     assert.ok(Number.isSafeInteger(matchups.Week) && matchups.Week > 0);
@@ -172,6 +167,12 @@ function checkProjection(pwf, context, matchups) {
       }
     }
   }
+  if (!context) return;
+  assert.ok(nonblank(context.CanonicalLeagueID) && nonblank(context.ProviderLeagueID));
+  assert.equal(context.LeagueID, context.ProviderLeagueID);
+  assert.ok(typeof context.Season === 'string' && year(context.Season));
+  unique(context.FantasyMatchups, m => m.FantasyMatchupID);
+  assert.ok(Array.isArray(context.Games));
   const result = join(context, pwf, matchups);
   if (targetMatches(context, pwf)) {
     const byID = new Map(pwf.Records.filter(r => r.PlayerID != null).map(r => [r.PlayerID, r.Projection]));

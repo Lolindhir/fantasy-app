@@ -72,7 +72,7 @@ def run() -> None:
         cap.write(root, league)
 
         target = root / "public" / "data"
-        # PWF uses the existing read-only view loader and explicit scratch output.
+        # PWF uses the existing view loader and isolated source inputs/output.
         # If the active context is absent at rollover, use the persisted target
         # of the last published PWF rather than inventing a new week.
         current_doc = root / DATA_DERIVED_ROOT / "matchup-context" / league / str(season) / "current.json"
@@ -83,8 +83,12 @@ def run() -> None:
         if not pwf_path.is_file():
             target_pwf = read(ROOT / "public/data/PlayerWeekFantasy.json")
             print("Active PWF product not yet materialized; validating the retained published target.")
+        copy(Path(DATA_DERIVED_ROOT) / "player-week-fantasy" / league /
+             str(target_pwf["Season"]) / f"{int(target_pwf['Week']):02d}.json")
+        copy(Path(DATA_SOURCE_ROOT) / "nfl" / "identities" / "players.json")
+        copy(Path(DATA_SOURCE_ROOT) / "nfl" / "platform" / "sleeper" / "players.json")
         pwf.materialize_app_player_week_fantasy(
-            ROOT, league, int(target_pwf["Season"]), int(target_pwf["Week"]),
+            root, league, int(target_pwf["Season"]), int(target_pwf["Week"]),
             output_path=target / "PlayerWeekFantasy.json",
         )
 
