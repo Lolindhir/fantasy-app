@@ -150,18 +150,22 @@ describe('transaction.mapper', () => {
     expect(ordered.map(transaction => transaction.TransactionID)).toEqual(['waiver', 'cut']);
     expect(ordered[0].EffectiveAtDate?.toISOString()).toBe('2026-10-18T10:05:47.771Z');
     expect(ordered[0].CreatedAtDate?.toISOString()).toBe('2026-10-17T20:25:27.874Z');
-    const legacy = mapRawTransaction(createRawTransaction({ EffectiveAt: undefined }), [], []);
-    expect(legacy.EffectiveAt).toBe(legacy.CreatedAt);
+  });
+
+  it('rejects missing and invalid effective time rather than reconstructing submission time', () => {
+    for (const EffectiveAt of [undefined, 0, -1, NaN, 1.5, 8640000000000001]) {
+      expect(() => mapRawTransaction(createRawTransaction({ EffectiveAt }), [], [])).toThrowError(/EffectiveAt/);
+    }
   });
 
   it('sorts mapped transactions newest first', () => {
     const older = createRawTransaction({
       TransactionID: 'older',
-      CreatedAt: 100
+      CreatedAt: 100, EffectiveAt: 100
     });
     const newer = createRawTransaction({
       TransactionID: 'newer',
-      CreatedAt: 200
+      CreatedAt: 200, EffectiveAt: 200
     });
 
     const mapped = mapRawTransactions([older, newer], [], []);
@@ -180,6 +184,7 @@ describe('transaction.mapper', () => {
       Season: '2026',
       Week: 1,
       CreatedAt: 1781261326971,
+      EffectiveAt: 1781261326971,
       CreatedDate: '2026-06-12',
       RosterIDs: [1, 2],
       Adds: {},

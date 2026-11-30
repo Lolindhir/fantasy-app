@@ -198,7 +198,7 @@ describe('DataService', () => {
         ]
       }));
       dataApiService.getTransactionsRaw.and.returnValue(of([createRawTransaction()]));
-      const past = { ...createRawTransaction(), Season: '2025', CreatedAt: 1 };
+      const past = { ...createRawTransaction(), Season: '2025', CreatedAt: 1, EffectiveAt: 1 };
       dataApiService.getPastTransactionsRaw.and.returnValue(of([
         past, { ...past }, { ...past, TransactionID: 'pending', Status: 'pending' }
       ]));
@@ -505,6 +505,7 @@ describe('DataService', () => {
       Season: '2026',
       Week: 1,
       CreatedAt: 1782125163269,
+      EffectiveAt: 1782125163269,
       CreatedDate: '2026-06-22',
       RosterIDs: [1],
       Adds: {},
