@@ -799,11 +799,30 @@ def _apply_current_adjudications(
         suppression = decision.get("SuppressedUpstreamClaim")
         if bridge or suppression:
             review = bridge or suppression
-            rows = [
-                candidate for candidate in current_candidates
-                if candidate.source == review["Source"]
-                and candidate.ids.get("GSIS") == review["GSIS"]
-            ]
+            if bridge and bridge["Source"] == "nflverse.ff-player-ids":
+                # A crosswalk row may not itself carry GSIS. Bind its exact
+                # ESPN and MFL to the independently observed NFL GSIS row.
+                nfl_rows = [
+                    c for c in current_candidates
+                    if c.source == "nflverse.players" and c.ids.get("GSIS") == bridge["GSIS"]
+                ]
+                if len(nfl_rows) != 1 or nfl_rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                    raise ValueError(f"{provenance}: reviewed FF bridge NFL anchor changed")
+                rows = [
+                    c for c in current_candidates
+                    if c.source == bridge["Source"]
+                    and (c.ids.get("ESPN") == bridge["ESPN"]
+                         or c.ids.get("MFL") == bridge["ExternalID"])
+                ]
+                if (len(rows) != 1 or rows[0].ids.get("ESPN") != bridge["ESPN"]
+                        or rows[0].ids.get("GSIS") not in (None, bridge["GSIS"])):
+                    raise ValueError(f"{provenance}: reviewed FF bridge changed or ambiguous")
+            else:
+                rows = [
+                    candidate for candidate in current_candidates
+                    if candidate.source == review["Source"]
+                    and candidate.ids.get("GSIS") == review["GSIS"]
+                ]
             if len(rows) != 1:
                 raise ValueError(f"{provenance}: expected one reviewed source row, got {len(rows)}")
             row = rows[0]
@@ -831,6 +850,11 @@ def _apply_current_adjudications(
                 continue
             if row.ids.get(provider) != external:
                 raise ValueError(f"{provenance}: reviewed source bridge changed")
+            if provider == "ESB" and any(
+                row.ids.get(a["Provider"]) != a["ExternalID"]
+                for a in decision["ProviderAssignments"]
+            ):
+                raise ValueError(f"{provenance}: reviewed ESB/NFL/OTC evidence changed")
             stale = decision.get("StaleTargetESPN")
             if stale:
                 if any(c.ids.get("ESPN") == stale for c in current_candidates):
