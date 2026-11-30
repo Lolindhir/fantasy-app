@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { forkJoin, Observable, of } from 'rxjs';
+import { forkJoin, Observable, of, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import type { DecisionWindowsReadModel } from '../models/decision-window.models';
@@ -156,7 +156,7 @@ export class DataApiService {
   }
 
   getPastSeasonStatisticsRaw(path: string): Observable<SeasonStatisticsReadModel> {
-    return this.http.get<SeasonStatisticsReadModel>(this.normalizeDataPath(path));
+    return this.getPastResource<SeasonStatisticsReadModel>(path, 'SeasonStatistics');
   }
 
   getPastSeasonsIndex(): Observable<PastSeasonsIndex> {
@@ -164,23 +164,23 @@ export class DataApiService {
   }
 
   getPastDraftsRaw(path: string): Observable<RawDraft[]> {
-    return this.http.get<RawDraft[] | RawDraft>(this.normalizeDataPath(path)).pipe(
+    return this.getPastResource<RawDraft[] | RawDraft>(path, 'Drafts').pipe(
       map(drafts => Array.isArray(drafts) ? drafts : [drafts])
     );
   }
 
   getPastTransactionsRaw(path: string): Observable<RawTransaction[]> {
-    return this.http.get<RawTransaction[] | RawTransaction>(this.normalizeDataPath(path)).pipe(
+    return this.getPastResource<RawTransaction[] | RawTransaction>(path, 'Transactions').pipe(
       map(transactions => Array.isArray(transactions) ? transactions : [transactions])
     );
   }
 
   getPastMatchupsRaw(path: string): Observable<MatchupsReadModel> {
-    return this.http.get<MatchupsReadModel>(this.normalizeDataPath(path));
+    return this.getPastResource<MatchupsReadModel>(path, 'Matchups');
   }
 
   getPastWeeklyRecapsRaw(path: string): Observable<WeeklyRecapsReadModel> {
-    return this.http.get<WeeklyRecapsReadModel>(this.normalizeDataPath(path));
+    return this.getPastResource<WeeklyRecapsReadModel>(path, 'WeeklyRecaps');
   }
 
   /** Context of all finished weeks of the running season (League Live); the file may not exist yet. */
@@ -189,7 +189,7 @@ export class DataApiService {
   }
 
   getPastFantasyGameContextRaw(path: string): Observable<HistoricalFantasyGameContextSeason> {
-    return this.http.get<HistoricalFantasyGameContextSeason>(this.normalizeDataPath(path));
+    return this.getPastResource<HistoricalFantasyGameContextSeason>(path, 'FantasyGameContext');
   }
 
   getLeagueData(): Observable<LeagueDataLoadResult> {
@@ -214,26 +214,13 @@ export class DataApiService {
     );
   }
 
-  private normalizeDataPath(path: string): string {
-    const normalizedPath = path.replace(/\\/g, '/');
-    const publicDataMarker = '/public/data/';
-    const publicDataIndex = normalizedPath.indexOf(publicDataMarker);
-
-    if (publicDataIndex >= 0) {
-      return `data/${normalizedPath.slice(publicDataIndex + publicDataMarker.length)}`;
-    }
-
-    const dataMarker = '/data/';
-    const dataIndex = normalizedPath.lastIndexOf(dataMarker);
-
-    if (dataIndex >= 0) {
-      return `data/${normalizedPath.slice(dataIndex + dataMarker.length)}`;
-    }
-
-    if (normalizedPath.startsWith('public/data/')) {
-      return normalizedPath.slice('public/'.length);
-    }
-
-    return normalizedPath.startsWith('/') ? normalizedPath.slice(1) : normalizedPath;
+  /** Accept the generated resource path (including legacy absolute filesystem prefixes), never an arbitrary URL. */
+  private getPastResource<T>(path: string, resource: string): Observable<T> {
+    const normalized = typeof path === 'string' ? path.replace(/\\/g, '/') : '';
+    const pattern = new RegExp('(?:^|/)data/(past_seasons/' + resource + '/' + resource + '_[0-9]{4}\\.json)$');
+    const match = pattern.exec(normalized);
+    return match && !normalized.includes('://') && !normalized.startsWith('//')
+      ? this.http.get<T>('data/' + match[1])
+      : throwError(() => new Error('Invalid historical resource path'));
   }
 }

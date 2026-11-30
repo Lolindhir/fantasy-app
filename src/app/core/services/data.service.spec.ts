@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { defer, firstValueFrom, of, throwError } from 'rxjs';
 
 import type { FantasyGameContextReadModel } from '../models/fantasy-game-context.models';
@@ -788,4 +790,41 @@ describe('DataService', () => {
       Standings: []
     };
   }
+});
+
+describe('DataApiService historical resource paths', () => {
+  let api: DataApiService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    api = TestBed.inject(DataApiService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('loads the canonical archive path and normalizes legacy filesystem paths into the same local resource', async () => {
+    const relative = 'data/past_seasons/Matchups/Matchups_2025.json';
+    const document = { Season: '2025', Weeks: [] };
+    for (const path of [relative, 'public/' + relative, '/checkout/public/' + relative,
+      'C:\\repo\\public\\data\\past_seasons\\Matchups\\Matchups_2025.json']) {
+      const result = firstValueFrom(api.getPastMatchupsRaw(path));
+      http.expectOne(relative).flush(document);
+      expect(await result as unknown).toEqual(document);
+    }
+  });
+
+  it('rejects arbitrary URLs, traversal, missing markers and the wrong resource without a request', async () => {
+    for (const path of [
+      'assets/file.json', 'data/League.json', 'https://other.invalid/file.json',
+      'https://other.invalid/data/past_seasons/Matchups/Matchups_2025.json',
+      'data/past_seasons/Matchups/../Matchups/Matchups_2025.json',
+      'data/past_seasons/WeeklyRecaps/WeeklyRecaps_2025.json',
+      'data/past_seasons/Matchups/Matchups_2025.json?x=1'
+    ]) {
+      await expectAsync(firstValueFrom(api.getPastMatchupsRaw(path))).toBeRejectedWithError('Invalid historical resource path');
+    }
+    http.expectNone(() => true);
+  });
 });

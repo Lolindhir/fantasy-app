@@ -2,13 +2,12 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, combineLatest, map, of, switchMap, type Observable } from 'rxjs';
+import { catchError, combineLatest, of, switchMap } from 'rxjs';
 
-import type { MatchupsReadModel } from '../../../../core/models/matchup.models';
-import type { WeeklyRecapsReadModel } from '../../../../core/models/weekly-recap.models';
 import { DataService } from '../../../../core/services/data.service';
 import { TeamIdentityComponent, type TeamIdentityElement, type TeamIdentitySubject } from '../../../../shared/components/team-identity/team-identity';
 import { TeamSeasonService } from '../../../../shared/services/team-season.service';
+import { SeasonScheduleDataService } from '../../../../shared/services/season-schedule-data.service';
 import {
   buildLineupEfficiencyLookup,
   formatEfficiency,
@@ -25,12 +24,6 @@ import {
 
 type SeasonGridMode = 'points' | 'efficiency';
 
-interface SeasonData {
-  season: string;
-  matchups: MatchupsReadModel | null;
-  recaps: WeeklyRecapsReadModel | null;
-}
-
 /** Stats > Weekly: points and lineup efficiency per team and week of a season (Issue #1621). Display only. */
 @Component({
   selector: 'app-stats-weekly-tab',
@@ -41,6 +34,7 @@ interface SeasonData {
 })
 export class WeeklyTabComponent {
   private readonly dataService = inject(DataService);
+  private readonly scheduleData = inject(SeasonScheduleDataService);
   private readonly route = inject(ActivatedRoute);
   private readonly teamSeasons = inject(TeamSeasonService);
   private readonly teamSeasonLookup = toSignal(this.teamSeasons.getLookup().pipe(catchError(() => of(null))), { initialValue: null });
@@ -74,19 +68,7 @@ export class WeeklyTabComponent {
 
   private readonly seasonData = toSignal(
     toObservable(this.activeSeason).pipe(
-      switchMap(option => {
-        if (!option) return of(null);
-        const matchupsSource: Observable<MatchupsReadModel | null> = option.matchupsPath
-          ? this.dataService.getPastMatchupsRaw(option.matchupsPath)
-          : this.dataService.getMatchups();
-        const recapsSource: Observable<WeeklyRecapsReadModel | null> = option.isCurrent
-          ? this.dataService.getWeeklyRecaps()
-          : option.recapsPath ? this.dataService.getPastWeeklyRecapsRaw(option.recapsPath) : of(null);
-        return combineLatest({
-          matchups: matchupsSource.pipe(catchError(() => of(null))),
-          recaps: recapsSource.pipe(catchError(() => of(null)))
-        }).pipe(map(({ matchups, recaps }): SeasonData => ({ season: option.season, matchups, recaps })));
-      })
+      switchMap(option => option ? this.scheduleData.loadMatchupsAndRecaps(option) : of(null))
     ),
     { initialValue: null }
   );

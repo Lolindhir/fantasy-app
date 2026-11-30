@@ -98,8 +98,9 @@ export function buildWeeksSeasonOptions(
   currentSeason: string
 ): WeeksSeasonOption[] {
   const past = (index?.Seasons ?? [])
-    .filter(entry =>
-      entry.Resources?.Matchups?.Exists === true
+    .filter((entry, _, entries) =>
+      entries.filter(candidate => candidate.Season === entry.Season).length === 1
+      && entry.Resources?.Matchups?.Exists === true
       && !!entry.Resources.Matchups.Path
       && Number(entry.Season) < Number(currentSeason))
     .sort((left, right) => Number(right.Season) - Number(left.Season))
