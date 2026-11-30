@@ -1,4 +1,4 @@
-import { formatSalaryDollars } from './player.mapper';
+import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
 import type { DraftPick, RawDraft } from '../models/draft.models';
 import type {
   AwardInStanding,

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { formatSalaryDollars } from '../mappers/player.mapper';
+import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
 import type { FantasyTeam, RawLeague } from '../models/league.models';
 import type { FreeAgentMarketInfo, FreeAgentSalaryMode, Player } from '../models/player.models';
 import type { TeamCapOutlookReadyTeam, TeamCapCut } from '../models/team-cap-outlook.models';

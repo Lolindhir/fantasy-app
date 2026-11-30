@@ -360,7 +360,7 @@
 
         <div *ngIf="t.totalAll > 0">
           <span class="label">⭐ Top 5:</span>
-          <span class="stat">{{ formatSalaryDollars(t.totalTop5, false, 1)}} ({{t.totalTop5/t.totalAll * 100 | number:'1.0-0' }}% of total cap)</span>
+          <span class="stat">{{ formatSalaryDollars(t.totalTop5, false, 1)}} ({{t.totalTop5/t.totalAll * 100 | number:'1.0-0' }}% of roster salary)</span>
         </div>
 
         <div *ngIf="t.team.Roster.length > 0">
