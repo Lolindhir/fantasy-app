@@ -1,10 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { catchError, of } from 'rxjs';
 
 import { DataService } from '../../../core/services/data.service';
 import type { Player } from '../../../core/models/fantasy.models';
 import { SharedMaterialImports } from '../../../shared/shared-material-imports';
+import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-game-context.models';
+import { resolveWeekPointsContext, type WeekPointsContext } from '../../../shared/utils/player-week-points.util';
 import type { PlayerWeekProjectionView } from '../../../shared/utils/player-week-projection.util';
 import { PlayerListColumn, PlayerListComponent } from '../../../shared/components/player-list/player-list';
 import { comparePlayersByDepthChart } from '../../../shared/utils/player-sort.util';
@@ -67,6 +70,8 @@ export class PlayersPageComponent implements OnInit {
   sortOption: PlayerSortOption = 'salaryDesc';
 
   weekProjections: ReadonlyMap<string, PlayerWeekProjectionView> | null = null;
+  weekPointsContext: WeekPointsContext | null = null;
+  private gameContext: FantasyGameContextReadModel | null = null;
   showProjectedSalary = false;
   showProjectedMarket = false;
 
@@ -83,6 +88,9 @@ export class PlayersPageComponent implements OnInit {
     'team',
     'salary',
     'salaryProjected',
+    'weekPoints',
+    'lastWeek',
+    'total',
     'weekProjection',
     'dynamicStat',
     'fantasyTeam'
@@ -93,6 +101,7 @@ export class PlayersPageComponent implements OnInit {
     'rank',
     'name',
     'salary',
+    'weekPoints',
     'dynamicStat',
     'fantasyTeam'
   ];
@@ -107,6 +116,12 @@ export class PlayersPageComponent implements OnInit {
 
     this.dataService.getPlayerWeekProjections().subscribe(projections => {
       this.weekProjections = projections;
+      this.weekPointsContext = resolveWeekPointsContext(projections, this.gameContext);
+    });
+
+    this.dataService.getFantasyGameContextBase().pipe(catchError(() => of(null))).subscribe(context => {
+      this.gameContext = context;
+      this.weekPointsContext = resolveWeekPointsContext(this.weekProjections, context);
     });
 
     this.dataService.getLatestTimestamp().subscribe(ts => {
@@ -126,7 +141,7 @@ export class PlayersPageComponent implements OnInit {
   get columns(): PlayerListColumn[] {
     if (this.isMobile) {
       return this.showProjectedSalary
-        ? ['rank', 'name', 'salaryProjected', 'dynamicStat', 'fantasyTeam']
+        ? ['rank', 'name', 'salaryProjected', 'weekPoints', 'dynamicStat', 'fantasyTeam']
         : this.mobileColumns;
     }
 
@@ -139,6 +154,9 @@ export class PlayersPageComponent implements OnInit {
         'team',
         'salaryProjected',
         'salary',
+        'weekPoints',
+        'lastWeek',
+        'total',
         'weekProjection',
         'dynamicStat',
         'fantasyTeam'

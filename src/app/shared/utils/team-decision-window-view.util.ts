@@ -194,7 +194,7 @@ export function formatDecisionWindowShortLocalTime(window: DecisionWindow): stri
   }).format(startsAt).replace(',', '');
 }
 
-export function formatDecisionWindowCompactLocalDateTime(window: DecisionWindow): string {
+export function formatDecisionWindowCompactLocalDateTime(window: Pick<DecisionWindow, 'StartsAtUtc'>): string {
   const startsAt = parseTimestamp(window.StartsAtUtc);
   if (!startsAt) return 'Unknown';
 

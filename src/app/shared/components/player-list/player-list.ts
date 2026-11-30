@@ -9,6 +9,7 @@ import { formatPlayerFantasyPointsPerGame, getPlayerDepthChartLabel } from '../.
 import { formatCompactRosterSalary, mobileRosterColumnTrackWidth, mobileRosterFlexibleMetricCount, mobileRosterMinimumTableWidth } from '../../utils/roster-columns.util';
 import { getCombinedRanking, getPreviousCombinedRanking } from '../../utils/team-roster-view.util';
 import { weekProjectionText, type PlayerWeekProjectionView } from '../../utils/player-week-projection.util';
+import { lastWeekPointsText, thisWeekPointsCell, totalPointsText, type WeekPointsContext } from '../../utils/player-week-points.util';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
 
 export type PlayerListColumn =
@@ -20,6 +21,9 @@ export type PlayerListColumn =
   | 'depth'
   | 'ppg'
   | 'weekProjection'
+  | 'weekPoints'
+  | 'lastWeek'
+  | 'total'
   | 'ranking'
   | 'age'
   | 'salary'
@@ -74,6 +78,9 @@ export class PlayerListComponent {
   @Input() compactRosterSalary = false;
   /** Published projection of the current week per Sleeper player ID, for the "weekProjection" column. */
   @Input() weekProjections: ReadonlyMap<string, PlayerWeekProjectionView> | null = null;
+
+  /** Real points of the current and previous week for the "weekPoints" / "lastWeek" columns. */
+  @Input() weekPointsContext: WeekPointsContext | null = null;
 
   // Optional für TeamList-Exclude-Use-Case
   @Input() isExcludedFn?: (teamId: string, playerId: string) => boolean;
@@ -176,6 +183,18 @@ export class PlayerListComponent {
     const view = this.weekProjections?.get(String(player.ID));
     if (!view?.rangeText) return null;
     return `Week ${view.week} projection, ${view.levelLabel} range ${view.rangeText}`;
+  }
+
+  getThisWeek(player: Player) {
+    return thisWeekPointsCell(player, this.weekPointsContext);
+  }
+
+  getLastWeekLabel(player: Player): string {
+    return lastWeekPointsText(player, this.weekPointsContext);
+  }
+
+  getTotalLabel(player: Player): string {
+    return totalPointsText(player);
   }
 
   getRankingLabel(player: Player): string {

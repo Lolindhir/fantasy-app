@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import type {
   DecisionWindow,
   DecisionWindowsReadModel
 } from '../../../core/models/decision-window.models';
+import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-game-context.models';
 import type { NFLTeam, Player } from '../../../core/models/player.models';
 import { createAdaptiveCountdownClock } from '../../utils/countdown-clock.util';
 import {
@@ -24,6 +25,7 @@ import {
   type TeamLineupWeekSummaryView,
   type TeamUpcomingLockView
 } from '../../utils/team-decision-window-view.util';
+import { buildTeamPlayedWindows, type TeamPlayedGameView, type TeamPlayedWindowView } from '../../utils/team-played-windows.util';
 import { TeamLineupMatchupComponent } from '../team-lineup-matchup/team-lineup-matchup';
 import {
   getTeamLineupPlayerStatuses,
@@ -38,7 +40,7 @@ import {
   templateUrl: './team-lineup-tab.html',
   styleUrl: './team-lineup-tab.scss'
 })
-export class TeamLineupTabComponent implements OnInit, OnDestroy {
+export class TeamLineupTabComponent implements OnInit, OnChanges, OnDestroy {
   @Input() model: DecisionWindowsReadModel | null = null;
   @Input({ required: true }) fantasyTeamId!: number;
   @Input() players: Player[] = [];
@@ -47,9 +49,20 @@ export class TeamLineupTabComponent implements OnInit, OnDestroy {
   @Input() now = new Date();
   @Input() loading = false;
   @Input() unavailable = false;
+  /** Published fantasy game context (points per played game); null while loading or unavailable. */
+  @Input() gameContext: FantasyGameContextReadModel | null = null;
   @Output() openWindow = new EventEmitter<DecisionWindow>();
 
   private readonly subscriptions = new Subscription();
+  /** Played and live windows of the current week, chronological; recomputed only when inputs change. */
+  playedWindows: TeamPlayedWindowView[] = [];
+
+  ngOnChanges(): void {
+    const context = this.gameContext;
+    // Fail closed: a context of another week than the lineup week is never mixed in.
+    const sameWeek = !!context && (!this.model || context.Week === this.model.LineupWeek);
+    this.playedWindows = sameWeek ? buildTeamPlayedWindows(context, this.fantasyTeamId) : [];
+  }
 
   ngOnInit(): void {
     this.subscriptions.add(
@@ -140,6 +153,28 @@ export class TeamLineupTabComponent implements OnInit, OnDestroy {
           };
         });
     });
+  }
+
+  playedRows(game: TeamPlayedGameView): TeamLineupPlayerRow[] {
+    const playerById = new Map(this.players.map(player => [player.ID, player]));
+    return game.players.flatMap<TeamLineupPlayerRow>(view => {
+      const player = playerById.get(view.playerId);
+      if (!player) return [];
+      return [{
+        player,
+        statuses: getTeamLineupPlayerStatuses(player, view.isStarter),
+        points: { pointsText: view.pointsText, projectedText: view.projectedText, tone: view.tone }
+      }];
+    });
+  }
+
+  unresolvedPlayedCount(game: TeamPlayedGameView): number {
+    const knownIds = new Set(this.players.map(player => player.ID));
+    return game.players.filter(player => !knownIds.has(player.playerId)).length;
+  }
+
+  playedWindowLabel(window: TeamPlayedWindowView): string {
+    return formatDecisionWindowCompactLocalDateTime({ StartsAtUtc: window.startsAtUtc });
   }
 
   unresolvedGamePlayerCount(game: TeamDecisionWindowGameView): number {
