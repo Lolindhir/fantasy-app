@@ -273,6 +273,73 @@ def _reviewed_mapping_replacements(decisions, season):
     return replacements
 
 
+def _same_owner_espn_refresh_replacements(previous, rebuilt, oldmap, newmap, season):
+    """Recognize the existing temporalModel policy, not a cross-person transfer.
+
+    Only stale current-season ESPN claims from nflverse.players, present on the
+    prior canonical row, may disappear. The same canonical GSIS owner must
+    have a currently corroborated, unique, conflict-free ESPN replacement.
+    All other interval years are still checked by _classify_mapping_losses.
+    """
+    from collections import defaultdict
+    if season is None:
+        return {}
+    def tokens(row, provider):
+        return {str(v) for v in [row.get("IDs", {}).get(provider),
+                                 *((row.get("IDAliases") or {}).get(provider) or [])] if v}
+    old_by_id = {r["CanonicalPlayerID"]: r for r in previous}
+    new_by_id = {r["CanonicalPlayerID"]: r for r in rebuilt}
+    new_espn = defaultdict(set)
+    old_gsis = defaultdict(set)
+    new_gsis = defaultdict(set)
+    for r in previous:
+        for v in tokens(r, "GSIS"):
+            old_gsis[v].add(r["CanonicalPlayerID"])
+    for r in rebuilt:
+        for v in tokens(r, "GSIS"):
+            new_gsis[v].add(r["CanonicalPlayerID"])
+        for v in tokens(r, "ESPN"):
+            new_espn[v].add(r["CanonicalPlayerID"])
+    def active(row):
+        return int(row["FirstObservedSeason"]) <= season <= int(row["LastObservedSeason"])
+    current_mappings = defaultdict(set)
+    current_sources = defaultdict(set)
+    for row in newmap.get("Mappings", []):
+        if row.get("Provider") != "ESPN" or not active(row):
+            continue
+        token = str(row["ExternalID"])
+        owner = row["CanonicalPlayerID"]
+        current_mappings[token].add(owner)
+        current_sources[(token, owner)].update(row.get("Sources") or [])
+    blocked = {
+        str(row["ExternalID"])
+        for payload in (oldmap, newmap) for row in payload.get("Conflicts", [])
+        if row.get("Provider") == "ESPN" and active(row)
+    }
+    replacements = {}
+    for row in oldmap.get("Mappings", []):
+        if (row.get("Provider") != "ESPN" or not active(row)
+                or set(row.get("Sources") or []) != {"nflverse.players"}):
+            continue
+        old, cid = str(row["ExternalID"]), row["CanonicalPlayerID"]
+        if old in blocked or new_espn[old] or current_mappings[old]:
+            continue
+        before, after = old_by_id.get(cid), new_by_id.get(cid)
+        if not before or not after or old not in tokens(before, "ESPN"):
+            continue
+        gsis = before.get("IDs", {}).get("GSIS")
+        if (not gsis or after.get("IDs", {}).get("GSIS") != gsis
+                or old_gsis[gsis] != {cid} or new_gsis[gsis] != {cid}):
+            continue
+        candidates = sorted(v for v in tokens(after, "ESPN")
+                            if v not in blocked and new_espn[v] == {cid}
+                            and current_mappings[v] == {cid}
+                            and "nflverse.players" in current_sources[(v, cid)])
+        if len(candidates) == 1:
+            replacements[("ESPN", old, cid)] = ("ESPN", candidates[0], cid)
+    return replacements
+
+
 def _classify_mapping_losses(before, after, replacements, season):
     def covered(low, high, intervals):
         cursor = low
@@ -340,8 +407,14 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
     before = claim_intervals(oldmap.get("Mappings", []))
     after = claim_intervals(newmap.get("Mappings", []))
 
-    replacements = _reviewed_mapping_replacements(decisions, season)
+    reviewed_replacements = _reviewed_mapping_replacements(decisions, season)
+    same_owner_replacements = _same_owner_espn_refresh_replacements(
+        previous, rebuilt, oldmap, newmap, season,
+    )
+    replacements = {**same_owner_replacements, **reviewed_replacements}
     lost_claims, reviewed_losses = _classify_mapping_losses(before, after, replacements, season)
+    ordinary_refresh_losses = [row for row in reviewed_losses if row[0] not in reviewed_replacements]
+    reviewed_losses = [row for row in reviewed_losses if row[0] in reviewed_replacements]
     active_owners = defaultdict(set)
     if season is not None:
         for (provider, token, cid), spans in after.items():
@@ -425,6 +498,8 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
         "lost_prior_mapping_intervals": len(lost_claims),
         "lost_prior_mapping_sample": lost_claims[:8],
         "reviewed_current_mapping_losses": len(reviewed_losses),
+        "same_owner_espn_refresh_losses": len(ordinary_refresh_losses),
+        "same_owner_espn_refresh_details": ordinary_refresh_losses,
         "reviewed_current_mapping_loss_details": reviewed_losses,
         "wrong_reviewed_mapping_owners": wrong_reviewed_owners,
         "new_ambiguous_conflict_keys": len(new_ambiguous),
@@ -448,6 +523,57 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
     print("#1061 provider and potential-duplicate audit: "
           + json.dumps(report, ensure_ascii=False), flush=True)
     return report
+
+
+class SameOwnerESPNRefreshTests(unittest.TestCase):
+    def test_exact_stale_anchor_refresh_only(self):
+        old = {"CanonicalPlayerID": "NFLP-a", "IDs": {"GSIS": "00-0001234", "ESPN": "1"}}
+        new = {"CanonicalPlayerID": "NFLP-a", "IDs": {"GSIS": "00-0001234", "ESPN": "2"}}
+        def mapping(token, owner="NFLP-a", first=2026, last=2026, sources=None):
+            return {"Provider": "ESPN", "ExternalID": token, "CanonicalPlayerID": owner,
+                    "FirstObservedSeason": first, "LastObservedSeason": last,
+                    "Sources": sources or ["nflverse.players"]}
+        before = {"Mappings": [mapping("1")], "Conflicts": []}
+        after = {"Mappings": [mapping("2")], "Conflicts": []}
+        expected = {("ESPN", "1", "NFLP-a"): ("ESPN", "2", "NFLP-a")}
+        check = _same_owner_espn_refresh_replacements
+        self.assertEqual(expected, check([old], [new], before, after, 2026))
+        self.assertEqual({}, check([old], [dict(new, IDs={"GSIS": "00-0009999", "ESPN": "2"})], before, after, 2026))
+        self.assertEqual({}, check([old], [new], before,
+                                   dict(after, Mappings=[mapping("2", "NFLP-b")]), 2026))
+        self.assertEqual({}, check([old], [new], before,
+                                   dict(after, Mappings=[mapping("2"), mapping("1", "NFLP-b")]), 2026))
+        self.assertEqual({}, check([old], [new], before,
+                                   dict(after, Conflicts=[mapping("2")]), 2026))
+        self.assertEqual({}, check([old], [new], dict(before, Mappings=[mapping("1", sources=["nflverse.ff-player-ids"])]), after, 2026))
+        self.assertEqual({}, check([old], [new], before,
+                                   dict(after, Mappings=[mapping("2", sources=["nflverse.ff-player-ids"])]), 2026))
+        self.assertEqual({}, check([old], [new], before,
+                                   dict(after, Mappings=[mapping("2"), mapping("2", "NFLP-b")]), 2026))
+
+    def test_alias_refresh_does_not_replace_other_active_alias_or_past_interval(self):
+        old = {"CanonicalPlayerID": "NFLP-a", "IDs": {"GSIS": "00-0001234", "ESPN": "2"},
+               "IDAliases": {"ESPN": ["1"]}}
+        new = dict(old, IDAliases={"ESPN": ["3"]})
+        def mapping(token, first, last, source):
+            return {"Provider": "ESPN", "ExternalID": token, "CanonicalPlayerID": "NFLP-a",
+                    "FirstObservedSeason": first, "LastObservedSeason": last, "Sources": [source]}
+        before = {"Mappings": [mapping("1", 2024, 2025, "historical"), mapping("1", 2026, 2026, "nflverse.players")]}
+        after = {"Mappings": [mapping("1", 2024, 2025, "historical"),
+                              mapping("2", 2026, 2026, "nflverse.ff-player-ids"),
+                              mapping("3", 2026, 2026, "nflverse.players")]}
+        replacement = _same_owner_espn_refresh_replacements([old], [new], before, after, 2026)
+        self.assertEqual({("ESPN", "1", "NFLP-a"): ("ESPN", "3", "NFLP-a")}, replacement)
+        unexpected, accepted = _classify_mapping_losses(
+            {("ESPN", "1", "NFLP-a"): [(2024, 2026)]},
+            {("ESPN", "1", "NFLP-a"): [(2024, 2025)], ("ESPN", "3", "NFLP-a"): [(2026, 2026)]},
+            replacement, 2026)
+        self.assertFalse(unexpected)
+        self.assertEqual(1, len(accepted))
+        self.assertTrue(_classify_mapping_losses(
+            {("ESPN", "1", "NFLP-a"): [(2024, 2026)]},
+            {("ESPN", "3", "NFLP-a"): [(2026, 2026)]},
+            replacement, 2026)[0])
 
 
 class ReviewedMappingLossTests(unittest.TestCase):
