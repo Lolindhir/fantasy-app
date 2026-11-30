@@ -74,6 +74,12 @@ describe('moves-view-model.util', () => {
     expect(result.Groups[0].Transactions.map(transaction => transaction.TransactionID)).toEqual(['waiver-time', 'cut-time']);
   });
 
+  it('does not group an invalid mapped effective time under the submission day', () => {
+    const move = createTransaction('invalid', 'waiver', 1, 0);
+    move.EffectiveAt = 0;
+    expect(buildMovesViewModel([move]).Groups[0].DateKey).toBe('Unknown date');
+  });
+
   it('filters the visible feed without changing the season summary', () => {
     const transactions = [
       createTransaction('trade-1', 'trade', 1, 1),

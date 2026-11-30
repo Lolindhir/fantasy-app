@@ -28,6 +28,35 @@
   cursor: pointer;
 }
 
+.team-lineup-player-row--scored {
+  grid-template-columns: 20px 46px minmax(0, 1fr) max-content max-content max-content;
+}
+
+.team-lineup-player-points {
+  display: grid;
+  justify-items: end;
+  min-width: 40px;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.team-lineup-player-points-value {
+  font-size: 14px;
+  font-weight: 850;
+  line-height: 1.1;
+}
+
+.team-lineup-player-points--above { color: #2e7d32; }
+.team-lineup-player-points--below { color: #c62828; }
+
+.team-lineup-player-points-projection {
+  color: #64748b;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
 .team-lineup-player-row:last-child {
   border-bottom: 0;
 }
@@ -173,6 +202,10 @@
     min-height: 48px;
     gap: 4px;
     padding: 1px 5px;
+  }
+
+  .team-lineup-player-row--scored {
+    grid-template-columns: 18px 42px minmax(0, 1fr) max-content max-content max-content;
   }
 
   .team-lineup-player-team-logo {

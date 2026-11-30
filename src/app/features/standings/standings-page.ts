@@ -3,7 +3,7 @@ import { Component, inject } from '@angular/core';
 import { catchError, map } from 'rxjs/operators';
 import { forkJoin, of } from 'rxjs';
 
-import { statisticsByTeam } from '../../shared/utils/season-statistics-view.util';
+import { currentStatisticsByTeam } from '../../shared/utils/season-statistics-view.util';
 import { buildInjuryImpactByTeam } from '../../shared/utils/injury-impact-view.util';
 import { DataService } from '../../core/services/data.service';
 import { CurrentStandingsComponent } from '../../shared/components/current-standings/current-standings';
@@ -45,7 +45,7 @@ export class StandingsPageComponent {
       return {
         league,
         teams,
-        currentStatistics: stats && String(stats.Season) === String(league.Season) ? statisticsByTeam(stats.Teams) : null,
+        currentStatistics: currentStatisticsByTeam(stats, league),
         currentInjuryImpact: buildInjuryImpactByTeam((injury?.Seasons ?? []).find(item => String(item.Season) === String(league.Season))),
         currentStandings: buildCurrentStandings(league, teams),
         playoffTeams,

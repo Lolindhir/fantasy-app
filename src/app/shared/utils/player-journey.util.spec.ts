@@ -17,6 +17,7 @@ function raw(overrides: Partial<RawTransaction>): RawTransaction {
     Season: '2026',
     Week: 1,
     CreatedAt: 1,
+    EffectiveAt: 1,
     CreatedDate: '',
     RosterIDs: [],
     Adds: null,

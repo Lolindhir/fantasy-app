@@ -4,13 +4,16 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of, Subject, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 
-import type { FantasyTeam } from '../../core/models/league.models';
+import type { FantasyTeam, LeagueSummary } from '../../core/models/league.models';
+import type { Player, PlayerIdentitySummary } from '../../core/models/player.models';
 import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../../core/models/fantasy-game-context.models';
 import type { MatchupsReadModel } from '../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
 import { DataService, type LeagueWithPlayers } from '../../core/services/data.service';
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
 import { TeamDetailDialogService } from '../../shared/services/team-detail-dialog.service';
+import { WeekRecapContentComponent } from '../../shared/components/week-recap-content/week-recap-content';
+import { By } from '@angular/platform-browser';
 import { WeeksPageComponent } from './weeks-page';
 
 function team(id: number): FantasyTeam {
@@ -104,6 +107,8 @@ describe('WeeksPageComponent', () => {
   beforeEach(() => {
     dataService = jasmine.createSpyObj<DataService>('DataService', [
       'getLeagueWithPlayers',
+      'getLeagueRosterSummary',
+      'getPlayerIdentitySummaries',
       'getPastSeasonsIndex',
       'getNflTeams',
       'getMatchups',
@@ -120,10 +125,15 @@ describe('WeeksPageComponent', () => {
     dataService.getTeamSeasons.and.returnValue(of({
       SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026', Seasons: []
     }));
+    dataService.getLeagueRosterSummary.and.returnValue(of({
+      league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past', Teams: [team(1), team(2)] } as unknown as LeagueSummary,
+      rosterPlayerIds: []
+    }));
+    dataService.getPlayerIdentitySummaries.and.returnValue(of([]));
     dataService.getLeagueWithPlayers.and.returnValue(of({
       league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past' },
       teams: [team(1), team(2)],
-      nflTeams: []
+      nflTeams: [], players: []
     } as unknown as LeagueWithPlayers));
     dataService.getPastSeasonsIndex.and.returnValue(of(index));
     dataService.getNflTeams.and.returnValue(of([]));
@@ -154,6 +164,9 @@ describe('WeeksPageComponent', () => {
     ])));
     const host = await create({}, 'overview');
 
+    expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+    expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+    expect(dataService.getNflTeams).not.toHaveBeenCalled();
     expect(host.querySelectorAll('.schedule-upcoming .schedule-week').length).toBe(2);
     expect(Array.from(host.querySelectorAll('.schedule-upcoming .schedule-week-link'))
       .map(node => node.textContent?.trim())).toEqual(['Week 3', 'Week 4']);
@@ -409,6 +422,7 @@ describe('WeeksPageComponent', () => {
     expect(dataService.getFantasyGameContextWithProjections).not.toHaveBeenCalled();
     expect(open).toHaveBeenCalledTimes(1);
     expect(open.calls.mostRecent()?.args[1]?.data.context).toBe(finished);
+    expect(dataService.getLeagueWithPlayers).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.matchupOpenError()).toBeFalse();
     await fixture.componentInstance.openWeekMatchup(3, '2026-3');
     expect(dataService.getFantasyGameContextWithProjections).toHaveBeenCalledOnceWith(active);
@@ -469,6 +483,41 @@ describe('WeeksPageComponent', () => {
     expect(host.querySelector('.week-matchup-score')?.textContent?.trim()).toBe('102');
     expect(host.querySelector('.weekly-recap-shell')).not.toBeNull();
     expect(dataService.getMatchups).toHaveBeenCalled();
+  });
+
+  it('loads only selected recap identities with current roster membership and opens full detail on demand', async () => {
+    const identity = { ID: 'missing-player', Name: 'Example Player', NameShort: 'E. Player', Position: 'QB',
+      Picture: '/player.png', TeamNFL: { ID: 'BUF', Name: 'Bills', Abv: 'BUF', Logo: '/buf.png' } } as PlayerIdentitySummary;
+    const full = { ...identity, Salary: 123 } as Player;
+    const member = { ...team(1), Roster: [full] };
+    const currentLeague = { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past', Teams: [member, team(2)] };
+    dataService.getLeagueRosterSummary.and.returnValue(of({
+      league: currentLeague as unknown as LeagueSummary, rosterPlayerIds: ['missing-player', 'other-member']
+    }));
+    dataService.getPlayerIdentitySummaries.and.returnValue(of([identity]));
+    const host = await create({}, 'overview');
+    expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+    fixture.componentInstance.selectTab('week');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(dataService.getPlayerIdentitySummaries).toHaveBeenCalledOnceWith(['missing-player'], []);
+    expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+    expect(host.querySelector('.weekly-recap-player-copy strong')?.textContent).toContain('E. Player');
+    const child = fixture.debugElement.query(By.directive(WeekRecapContentComponent)).componentInstance as WeekRecapContentComponent;
+    const open = spyOn(fixture.debugElement.injector.get(MatDialog), 'open').and.stub();
+    dataService.getLeagueWithPlayers.and.returnValue(of({
+      league: currentLeague, teams: [team(1), team(2)], players: [full], nflTeams: [], drafts: []
+    } as unknown as LeagueWithPlayers));
+    child.openRecapPlayerDetail(child.recap!.players[0]);
+    expect(open).not.toHaveBeenCalled();
+    expect(child.playerOpenError()).toBeTrue();
+    dataService.getLeagueWithPlayers.and.returnValue(of({
+      league: currentLeague, teams: [member, team(2)], players: [full], nflTeams: [], drafts: []
+    } as unknown as LeagueWithPlayers));
+    child.openRecapPlayerDetail(child.recap!.players[0]);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.calls.mostRecent()?.args[1]?.data).toBe(full);
   });
 
   it('shows a visible fallback instead of a name when a recap player no longer resolves', async () => {

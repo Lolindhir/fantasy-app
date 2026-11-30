@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
-  "generated_at": "2026-11-28T04:47:06.254333Z",
-  "input_fingerprint": "4a5ef40650d4f1a97fe6c520c3a9c4e43f9084f5a227aee3b2b4a0e32cf43a15",
+  "generated_at": "2026-11-30T04:47:07.194741Z",
+  "input_fingerprint": "452b4f4fcd9227e923046c331ccca693153fc4a409a0c8a850ce125339ea6be7",
   "sources": [
     {
       "id": "canonical_league_settings",
       "path": "data-source/leagues/nfl-reise/seasons/2026/league.json",
-      "content_sha256": "3a3ac1adaac006b5e0cd914c9342b4408bfba21cc8fae0dd23f2d7409ec18fee"
+      "content_sha256": "9c7ace67d3b72dd606845a9f1111b53e9cd6068c5834814f97d65b0f461ff69a"
     },
     {
       "id": "canonical_league_members",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "2972eaa77501f429439ec81293289298dcb03ff29547633bc9eb9ef3c0d6e02a"
+      "content_sha256": "39540757ef8f1c2a79c429f451f50ce79ae5cf3f23a0ad79cb2712a1cfe75f6c"
     },
     {
       "id": "roster_evaluation_state",
@@ -28,7 +28,7 @@
   "evaluation": {
     "mode": "hybrid_manual_v1",
     "seed_as_of": "2026-11-14",
-    "classification_age_days": 14,
+    "classification_age_days": 16,
     "automatic_fields": [
       "roster_membership",
       "roster_area",
@@ -118,11 +118,11 @@
       },
       "RB": {
         "fixed_starter_requirement": 2,
-        "held_count": 11,
-        "current_active_count": 10,
-        "effective_prelock_or_locked_count": 10,
+        "held_count": 10,
+        "current_active_count": 9,
+        "effective_prelock_or_locked_count": 9,
         "startable_count": 7,
-        "backup_count": 3,
+        "backup_count": 2,
         "coverage_floor": null,
         "preferred_coverage": null,
         "status": "pool_managed"
@@ -140,11 +140,11 @@
       },
       "WR": {
         "fixed_starter_requirement": 2,
-        "held_count": 17,
-        "current_active_count": 12,
-        "effective_prelock_or_locked_count": 12,
+        "held_count": 18,
+        "current_active_count": 13,
+        "effective_prelock_or_locked_count": 13,
         "startable_count": 7,
-        "backup_count": 0,
+        "backup_count": 1,
         "coverage_floor": null,
         "preferred_coverage": null,
         "status": "pool_managed"
@@ -257,11 +257,20 @@
       "assignment_status": "current_locked_roster",
       "decision_readiness": "review_required",
       "active_unclassified_count": 3,
-      "current_active_candidate_count": 2,
+      "current_active_candidate_count": 3,
       "current_active_general_churn_count": 0,
-      "candidate_pool_count": 2,
+      "candidate_pool_count": 3,
       "guardrail_status": "review_required",
       "candidate_pool": [
+        {
+          "player_id": "5947",
+          "name": "Jakobi Meyers",
+          "position": "WR",
+          "security": "conditional",
+          "current_area": "active",
+          "boundary_priority": 10,
+          "counts_as_general_churn": false
+        },
         {
           "player_id": "13274",
           "name": "Germie Bernard",
@@ -380,7 +389,7 @@
       },
       "app_data": {
         "status": "Inactive",
-        "age": 23.5,
+        "age": 23.6,
         "years_experience": 2,
         "salary": 13816272,
         "salary_projected": 11837437,
@@ -400,10 +409,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 36,
+        "fantasypros_overall_rank": 31,
         "fantasypros_position_rank": "QB15",
-        "fantasycalc_overall_rank": 50,
-        "fantasycalc_value": 3572
+        "fantasycalc_overall_rank": 49,
+        "fantasycalc_value": 3650
       },
       "coverage_role": "positional_coverage",
       "coverage_protected": true,
@@ -463,10 +472,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 7,
+        "fantasypros_overall_rank": 5,
         "fantasypros_position_rank": "QB5",
         "fantasycalc_overall_rank": 19,
-        "fantasycalc_value": 5483
+        "fantasycalc_value": 5498
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": true,
@@ -529,7 +538,7 @@
         "fantasypros_overall_rank": 14,
         "fantasypros_position_rank": "QB9",
         "fantasycalc_overall_rank": 20,
-        "fantasycalc_value": 5362
+        "fantasycalc_value": 5419
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": true,
@@ -589,10 +598,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 58,
+        "fantasypros_overall_rank": 59,
         "fantasypros_position_rank": "QB19",
-        "fantasycalc_overall_rank": 67,
-        "fantasycalc_value": 2988
+        "fantasycalc_overall_rank": 65,
+        "fantasycalc_value": 3029
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": true,
@@ -652,10 +661,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 48,
+        "fantasypros_overall_rank": 47,
         "fantasypros_position_rank": "RB9",
-        "fantasycalc_overall_rank": 57,
-        "fantasycalc_value": 3366
+        "fantasycalc_overall_rank": 54,
+        "fantasycalc_value": 3437
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -715,10 +724,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 82,
-        "fantasypros_position_rank": "RB19",
-        "fantasycalc_overall_rank": 71,
-        "fantasycalc_value": 2905
+        "fantasypros_overall_rank": 79,
+        "fantasypros_position_rank": "RB18",
+        "fantasycalc_overall_rank": 82,
+        "fantasycalc_value": 2629
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -778,9 +787,9 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 56,
-        "fantasypros_position_rank": "RB12",
-        "fantasycalc_overall_rank": 68,
+        "fantasypros_overall_rank": 51,
+        "fantasypros_position_rank": "RB11",
+        "fantasycalc_overall_rank": 67,
         "fantasycalc_value": 2987
       },
       "coverage_role": "fixed_starter_pool",
@@ -841,10 +850,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 87,
-        "fantasypros_position_rank": "RB20",
-        "fantasycalc_overall_rank": 70,
-        "fantasycalc_value": 2947
+        "fantasypros_overall_rank": 88,
+        "fantasypros_position_rank": "RB21",
+        "fantasycalc_overall_rank": 66,
+        "fantasycalc_value": 3007
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -904,10 +913,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 167,
-        "fantasypros_position_rank": "RB44",
-        "fantasycalc_overall_rank": 180,
-        "fantasycalc_value": 1223
+        "fantasypros_overall_rank": 169,
+        "fantasypros_position_rank": "RB43",
+        "fantasycalc_overall_rank": 174,
+        "fantasycalc_value": 1231
       },
       "coverage_role": "positional_coverage",
       "coverage_protected": false,
@@ -967,10 +976,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 24,
-        "fantasypros_position_rank": "RB5",
-        "fantasycalc_overall_rank": 23,
-        "fantasycalc_value": 4988
+        "fantasypros_overall_rank": 27,
+        "fantasypros_position_rank": "RB6",
+        "fantasycalc_overall_rank": 24,
+        "fantasycalc_value": 5004
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1031,10 +1040,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 158,
+        "fantasypros_overall_rank": 156,
         "fantasypros_position_rank": "RB40",
-        "fantasycalc_overall_rank": 168,
-        "fantasycalc_value": 1278
+        "fantasycalc_overall_rank": 191,
+        "fantasycalc_value": 1174
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -1094,10 +1103,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 19,
+        "fantasypros_overall_rank": 21,
         "fantasypros_position_rank": "RB3",
-        "fantasycalc_overall_rank": 15,
-        "fantasycalc_value": 6078
+        "fantasycalc_overall_rank": 17,
+        "fantasycalc_value": 5831
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1157,10 +1166,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 121,
+        "fantasypros_overall_rank": 124,
         "fantasypros_position_rank": "RB30",
-        "fantasycalc_overall_rank": 120,
-        "fantasycalc_value": 1796
+        "fantasycalc_overall_rank": 124,
+        "fantasycalc_value": 1776
       },
       "coverage_role": "positional_coverage",
       "coverage_protected": false,
@@ -1222,73 +1231,10 @@
       "market": {
         "fantasypros_overall_rank": 77,
         "fantasypros_position_rank": "RB17",
-        "fantasycalc_overall_rank": 90,
-        "fantasycalc_value": 2346
+        "fantasycalc_overall_rank": 92,
+        "fantasycalc_value": 2263
       },
       "coverage_role": "fixed_starter_pool",
-      "coverage_protected": false,
-      "comparison_boundary_eligible": false,
-      "potential_comparison_boundary_after_taxi_reassignment": false,
-      "churn_eligible": false,
-      "potential_churn_after_taxi_reassignment": false
-    },
-    {
-      "player_id": "13424",
-      "name": "Seth McGowan",
-      "position": "RB",
-      "nfl_team": "IND",
-      "roster_area": "active",
-      "roster_sections": [
-        "roster"
-      ],
-      "is_current_active": true,
-      "is_current_taxi": false,
-      "is_current_reserve": false,
-      "roster_role": "backup",
-      "roster_security": "hold",
-      "structural_function": "coverage_reserve",
-      "classification": {
-        "roster_role": "backup",
-        "roster_security": "hold",
-        "boundary_priority": null,
-        "confidence": "high",
-        "source": "fantasy-management/analyses/2026/roster/2026-11-14-roster-role-security-recheck.md",
-        "source_as_of": "2026-11-14",
-        "user_override": false,
-        "notes": [
-          "Produktive Colts-RB2-Rolle hinter Jonathan Taylor, stärkeres Usage-/Contingency-Profil als hypothetischer reiner Stash."
-        ],
-        "evidence": [],
-        "review_status": "seeded_manual"
-      },
-      "app_data": {
-        "status": "Active",
-        "age": 25.1,
-        "years_experience": 1,
-        "salary": 0,
-        "salary_projected": 1065800,
-        "is_free_agent": false
-      },
-      "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Out",
-        "description": "Hamstring",
-        "reported_date": null,
-        "return_date": null,
-        "external_verification_priority": "high",
-        "limitations": [
-          "A missing structured signal is not proof of full health.",
-          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
-        ]
-      },
-      "market": {
-        "fantasypros_overall_rank": 217,
-        "fantasypros_position_rank": "RB59",
-        "fantasycalc_overall_rank": 188,
-        "fantasycalc_value": 1184
-      },
-      "coverage_role": "positional_coverage",
       "coverage_protected": false,
       "comparison_boundary_eligible": false,
       "potential_comparison_boundary_after_taxi_reassignment": false,
@@ -1346,10 +1292,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 50,
+        "fantasypros_overall_rank": 52,
         "fantasypros_position_rank": "TE3",
-        "fantasycalc_overall_rank": 41,
-        "fantasycalc_value": 4136
+        "fantasycalc_overall_rank": 42,
+        "fantasycalc_value": 4065
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1411,8 +1357,8 @@
       "market": {
         "fantasypros_overall_rank": 69,
         "fantasypros_position_rank": "TE5",
-        "fantasycalc_overall_rank": 58,
-        "fantasycalc_value": 3355
+        "fantasycalc_overall_rank": 57,
+        "fantasycalc_value": 3386
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1472,10 +1418,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 34,
+        "fantasypros_overall_rank": 37,
         "fantasypros_position_rank": "TE2",
-        "fantasycalc_overall_rank": 12,
-        "fantasycalc_value": 6264
+        "fantasycalc_overall_rank": 13,
+        "fantasycalc_value": 6092
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1535,10 +1481,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 62,
+        "fantasypros_overall_rank": 65,
         "fantasypros_position_rank": "TE4",
-        "fantasycalc_overall_rank": 63,
-        "fantasycalc_value": 3100
+        "fantasycalc_overall_rank": 59,
+        "fantasycalc_value": 3125
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1596,10 +1542,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 129,
-        "fantasypros_position_rank": "WR54",
-        "fantasycalc_overall_rank": 183,
-        "fantasycalc_value": 1219
+        "fantasypros_overall_rank": 131,
+        "fantasypros_position_rank": "WR55",
+        "fantasycalc_overall_rank": 198,
+        "fantasycalc_value": 1147
       },
       "coverage_role": "unclassified",
       "coverage_protected": false,
@@ -1661,9 +1607,9 @@
       },
       "market": {
         "fantasypros_overall_rank": 111,
-        "fantasypros_position_rank": "WR44",
-        "fantasycalc_overall_rank": 130,
-        "fantasycalc_value": 1687
+        "fantasypros_position_rank": "WR46",
+        "fantasycalc_overall_rank": 132,
+        "fantasycalc_value": 1651
       },
       "coverage_role": "positional_coverage",
       "coverage_protected": false,
@@ -1724,10 +1670,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 107,
-        "fantasypros_position_rank": "WR42",
-        "fantasycalc_overall_rank": 99,
-        "fantasycalc_value": 2100
+        "fantasypros_overall_rank": 109,
+        "fantasypros_position_rank": "WR44",
+        "fantasycalc_overall_rank": 98,
+        "fantasycalc_value": 2116
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -1787,10 +1733,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 104,
-        "fantasypros_position_rank": "WR40",
+        "fantasypros_overall_rank": 103,
+        "fantasypros_position_rank": "WR39",
         "fantasycalc_overall_rank": 134,
-        "fantasycalc_value": 1633
+        "fantasycalc_value": 1628
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -1851,10 +1797,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 132,
+        "fantasypros_overall_rank": 134,
         "fantasypros_position_rank": "WR56",
-        "fantasycalc_overall_rank": 203,
-        "fantasycalc_value": 1087
+        "fantasycalc_overall_rank": 187,
+        "fantasycalc_value": 1190
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -1915,10 +1861,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 114,
-        "fantasypros_position_rank": "WR46",
-        "fantasycalc_overall_rank": 106,
-        "fantasycalc_value": 1989
+        "fantasypros_overall_rank": 110,
+        "fantasypros_position_rank": "WR45",
+        "fantasycalc_overall_rank": 97,
+        "fantasycalc_value": 2135
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1959,7 +1905,7 @@
       },
       "app_data": {
         "status": "Inactive",
-        "age": 23.9,
+        "age": 24,
         "years_experience": 1,
         "salary": 0,
         "salary_projected": 0,
@@ -1981,8 +1927,8 @@
       "market": {
         "fantasypros_overall_rank": 117,
         "fantasypros_position_rank": "WR47",
-        "fantasycalc_overall_rank": 128,
-        "fantasycalc_value": 1708
+        "fantasycalc_overall_rank": 118,
+        "fantasycalc_value": 1850
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -2042,10 +1988,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 39,
+        "fantasypros_overall_rank": 38,
         "fantasypros_position_rank": "WR13",
-        "fantasycalc_overall_rank": 33,
-        "fantasycalc_value": 4529
+        "fantasycalc_overall_rank": 34,
+        "fantasycalc_value": 4335
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2105,10 +2051,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 143,
-        "fantasypros_position_rank": "WR60",
+        "fantasypros_overall_rank": 153,
+        "fantasypros_position_rank": "WR62",
         "fantasycalc_overall_rank": 135,
-        "fantasycalc_value": 1587
+        "fantasycalc_value": 1618
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -2146,7 +2092,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 23.9,
+        "age": 24,
         "years_experience": 2,
         "salary": 448089,
         "salary_projected": 1519606,
@@ -2166,14 +2112,77 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 229,
-        "fantasypros_position_rank": "WR94",
-        "fantasycalc_overall_rank": 211,
-        "fantasycalc_value": 1037
+        "fantasypros_overall_rank": 219,
+        "fantasypros_position_rank": "WR90",
+        "fantasycalc_overall_rank": 208,
+        "fantasycalc_value": 1067
       },
       "coverage_role": "unclassified",
       "coverage_protected": false,
       "comparison_boundary_eligible": false,
+      "potential_comparison_boundary_after_taxi_reassignment": false,
+      "churn_eligible": false,
+      "potential_churn_after_taxi_reassignment": false
+    },
+    {
+      "player_id": "5947",
+      "name": "Jakobi Meyers",
+      "position": "WR",
+      "nfl_team": "JAX",
+      "roster_area": "active",
+      "roster_sections": [
+        "roster"
+      ],
+      "is_current_active": true,
+      "is_current_taxi": false,
+      "is_current_reserve": false,
+      "roster_role": "backup",
+      "roster_security": "conditional",
+      "structural_function": "coverage_reserve",
+      "classification": {
+        "roster_role": "backup",
+        "roster_security": "conditional",
+        "boundary_priority": 10,
+        "confidence": "high",
+        "source": "fantasy-management/analyses/2026/roster/2026-11-14-roster-role-security-recheck.md",
+        "source_as_of": "2026-11-14",
+        "user_override": false,
+        "notes": [
+          "30-jähriger Receiver mit brauchbarem Floor, aber geringerem mehrjährigem Elite-Upside und Trade-Wert als unsere Kernassets. Im sechs-Team-Format erster Opportunity-Cost-Vergleich, keine automatische Cut-Empfehlung."
+        ],
+        "evidence": [],
+        "review_status": "seeded_manual"
+      },
+      "app_data": {
+        "status": "Active",
+        "age": 30.1,
+        "years_experience": 8,
+        "salary": 18235767,
+        "salary_projected": 15092934,
+        "is_free_agent": false
+      },
+      "injury": {
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
+        "reported_date": null,
+        "return_date": null,
+        "external_verification_priority": "routine",
+        "limitations": [
+          "A missing structured signal is not proof of full health.",
+          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
+        ]
+      },
+      "market": {
+        "fantasypros_overall_rank": 123,
+        "fantasypros_position_rank": "WR51",
+        "fantasycalc_overall_rank": 153,
+        "fantasycalc_value": 1380
+      },
+      "coverage_role": "positional_coverage",
+      "coverage_protected": false,
+      "comparison_boundary_eligible": true,
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
       "potential_churn_after_taxi_reassignment": false
@@ -2229,10 +2238,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 74,
-        "fantasypros_position_rank": "WR31",
-        "fantasycalc_overall_rank": 116,
-        "fantasycalc_value": 1844
+        "fantasypros_overall_rank": 73,
+        "fantasypros_position_rank": "WR30",
+        "fantasycalc_overall_rank": 107,
+        "fantasycalc_value": 1967
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2272,7 +2281,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25,
+        "age": 25.1,
         "years_experience": 3,
         "salary": 12989450,
         "salary_projected": 16608006,
@@ -2292,10 +2301,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 63,
+        "fantasypros_overall_rank": 62,
         "fantasypros_position_rank": "WR25",
         "fantasycalc_overall_rank": 85,
-        "fantasycalc_value": 2500
+        "fantasycalc_value": 2574
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2355,10 +2364,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 17,
+        "fantasypros_overall_rank": 18,
         "fantasypros_position_rank": "WR6",
         "fantasycalc_overall_rank": 11,
-        "fantasycalc_value": 6486
+        "fantasycalc_value": 6755
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2418,10 +2427,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 96,
-        "fantasypros_position_rank": "WR36",
-        "fantasycalc_overall_rank": 133,
-        "fantasycalc_value": 1637
+        "fantasypros_overall_rank": 94,
+        "fantasypros_position_rank": "WR35",
+        "fantasycalc_overall_rank": 131,
+        "fantasycalc_value": 1666
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2479,10 +2488,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 154,
+        "fantasypros_overall_rank": 155,
         "fantasypros_position_rank": "WR63",
-        "fantasycalc_overall_rank": 173,
-        "fantasycalc_value": 1250
+        "fantasycalc_overall_rank": 178,
+        "fantasycalc_value": 1213
       },
       "coverage_role": "unclassified",
       "coverage_protected": false,
@@ -2544,8 +2553,8 @@
       "market": {
         "fantasypros_overall_rank": 11,
         "fantasypros_position_rank": "WR3",
-        "fantasycalc_overall_rank": 13,
-        "fantasycalc_value": 6187
+        "fantasycalc_overall_rank": 12,
+        "fantasycalc_value": 6286
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2592,13 +2601,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Soreness",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -2608,7 +2617,7 @@
         "fantasypros_overall_rank": 35,
         "fantasypros_position_rank": "WR11",
         "fantasycalc_overall_rank": 36,
-        "fantasycalc_value": 4263
+        "fantasycalc_value": 4248
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,

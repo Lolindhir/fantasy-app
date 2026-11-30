@@ -59,6 +59,12 @@ export interface LeagueWithPlayers {
   nflTeams: NFLTeam[];
 }
 
+/** Current roster membership plus the existing League.json-only display summary. */
+export interface LeagueRosterSummary {
+  league: LeagueSummary;
+  rosterPlayerIds: readonly string[];
+}
+
 export interface PlayerJourneySources {
   transactions: Transaction[];
   drafts: RawDraft[];
@@ -263,13 +269,21 @@ export class DataService {
     return this.dataApiService.getLeagueRaw().pipe(map(mapRawLeagueSummary));
   }
 
+  /** Keep raw Roster membership separate from display teams; do not resolve non-rostered players. */
+  getLeagueRosterSummary(): Observable<LeagueRosterSummary> {
+    return this.dataApiService.getLeagueRaw().pipe(map(raw => ({
+      league: mapRawLeagueSummary(raw),
+      rosterPlayerIds: [...new Set(raw.Teams.flatMap(team => team.Roster ?? []))]
+    })));
+  }
+
   /** Display-only lookup by published player IDs; no league, draft or cap context is required. */
-  getPlayerIdentitySummaries(playerIds: readonly string[]): Observable<PlayerIdentitySummary[]> {
+  getPlayerIdentitySummaries(playerIds: readonly string[], knownNflTeams?: readonly NFLTeam[]): Observable<PlayerIdentitySummary[]> {
     const ids = new Set(playerIds.map(String));
     if (ids.size === 0) return of([]);
     return forkJoin({
       players: this.dataApiService.getPlayersRaw(),
-      nflTeams: this.dataApiService.getNflTeamsRaw()
+      nflTeams: knownNflTeams !== undefined ? of(knownNflTeams) : this.dataApiService.getNflTeamsRaw()
     }).pipe(map(({ players, nflTeams }) => players
       .filter(player => ids.has(String(player.ID)))
       .map(player => mapRawPlayerIdentity(player, nflTeams))));

@@ -108,6 +108,31 @@ describe('DataService', () => {
     expect(freeAgentMarketService.enrich).toHaveBeenCalledTimes(1);
   });
 
+  it('preserves current Roster IDs separately from the mapped league summary', async () => {
+    const raw = createRawLeague();
+    raw.Teams = [{
+      TeamID: 1, Team: 'Example', Owner: 'Manager', OwnerID: 'owner-1',
+      Roster: ['p1', 'p2', 'p1'], Reserve: ['reserve-only'], Taxi: [], Starter: [], DraftPicks: [],
+      Placements: { Current: { Regular: { Place: 1 } }, Previous: {}, AllTime: { Playoffs: { Place: 1 }, Regular: {} } }
+    }] as unknown as RawFantasyTeam[];
+    dataApiService.getLeagueRaw.and.returnValue(of(raw));
+    const result = await firstValueFrom(service.getLeagueRosterSummary());
+    expect(result.rosterPlayerIds).toEqual(['p1', 'p2']);
+    expect('Roster' in result.league.Teams[0]).toBeFalse();
+    expect(dataApiService.getLeagueData).not.toHaveBeenCalled();
+    expect(dataApiService.getPlayersRaw).not.toHaveBeenCalled();
+  });
+
+  it('reuses supplied NFL teams for lean player identity mapping', async () => {
+    dataApiService.getPlayersRaw.and.returnValue(of([
+      { ID: 'p1', Name: 'Example', Position: 'QB', TeamID: 'AAA', IsFreeAgent: false }
+    ] as RawPlayer[]));
+    const nfl = { ID: 'AAA', Name: 'Alphas', Abv: 'AAA', Logo: 'aaa.png' };
+    const identities = await firstValueFrom(service.getPlayerIdentitySummaries(['p1'], [nfl]));
+    expect(identities[0].TeamNFL).toBe(nfl);
+    expect(dataApiService.getNflTeamsRaw).not.toHaveBeenCalled();
+  });
+
   it('loads only requested player identity summaries from Players and NFL Teams', async () => {
     dataApiService.getPlayersRaw.and.returnValue(of([
       { ID: 'a', Name: 'Example A', NameFirst: 'Example', NameLast: 'A', Position: 'QB', Picture: 'a.png', TeamID: '7', IsFreeAgent: false },
@@ -173,7 +198,7 @@ describe('DataService', () => {
         ]
       }));
       dataApiService.getTransactionsRaw.and.returnValue(of([createRawTransaction()]));
-      const past = { ...createRawTransaction(), Season: '2025', CreatedAt: 1 };
+      const past = { ...createRawTransaction(), Season: '2025', CreatedAt: 1, EffectiveAt: 1 };
       dataApiService.getPastTransactionsRaw.and.returnValue(of([
         past, { ...past }, { ...past, TransactionID: 'pending', Status: 'pending' }
       ]));
@@ -480,6 +505,7 @@ describe('DataService', () => {
       Season: '2026',
       Week: 1,
       CreatedAt: 1782125163269,
+      EffectiveAt: 1782125163269,
       CreatedDate: '2026-06-22',
       RosterIDs: [1],
       Adds: {},

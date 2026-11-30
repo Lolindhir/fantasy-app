@@ -6,6 +6,8 @@ import {
   buildSeasonHistory,
   buildSeasonResults,
   findBestRecordTeam,
+  findCurrentWinningStreakLeader,
+  findPublishedPointDifferentialLeader,
   getCurrentSeasonAwards
 } from './league-standings-view.util';
 
@@ -98,6 +100,34 @@ describe('Best Record', () => {
 
   it('returns undefined without teams', () => {
     expect(findBestRecordTeam(league(false), [])).toBeUndefined();
+  });
+});
+
+describe('Season leader display selections', () => {
+  it('uses the published suffix streak and preserves the points tie-break', () => {
+    const candidates = [
+      { ...team(2, 2), Streak: '7W', Points: 100 },
+      { ...team(4, 4), Streak: '7W', Points: 200 },
+      { ...team(6, 6), Streak: '9L', Points: 300 },
+      { ...team(1, 1), Streak: 'W10', Points: 400 }
+    ];
+    expect(findCurrentWinningStreakLeader(candidates)?.team.TeamID).toBe(4);
+    expect(findCurrentWinningStreakLeader(candidates.slice(2))).toBeUndefined();
+  });
+
+  it('selects only from complete matching published differential facts', () => {
+    const source = league(false);
+    const candidates = [
+      { ...team(4, 4), Points: 100, PointsAgainst: 80 },
+      { ...team(2, 2), Points: 120, PointsAgainst: 90 }
+    ];
+    source.Standings[0].RegularSeason = [
+      { ...source.Standings[0].RegularSeason[0], Points: 100, PointsAgainst: 80, PointDifference: 20 },
+      { ...source.Standings[0].RegularSeason[1], Points: 120, PointsAgainst: 90, PointDifference: 30 }
+    ];
+    expect(findPublishedPointDifferentialLeader(source, candidates)?.team.TeamID).toBe(2);
+    delete source.Standings[0].RegularSeason[0].PointDifference;
+    expect(findPublishedPointDifferentialLeader(source, candidates)).toBeUndefined();
   });
 });
 

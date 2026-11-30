@@ -109,6 +109,31 @@
     </td>
   </ng-container>
 
+  <ng-container matColumnDef="weekPoints">
+    <th mat-header-cell *matHeaderCellDef class="table-text"
+        title="Fantasy points this week. Empty before the game; free agents show points once the NFL stats of the week are complete.">This Week</th>
+    <td mat-cell *matCellDef="let player" class="table-text player-metric">
+      @let week = getThisWeek(player);
+      <span class="week-points-value"
+            [class.week-points--above]="week.tone === 'above'"
+            [class.week-points--below]="week.tone === 'below'">{{ week.text }}</span>
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="lastWeek">
+    <th mat-header-cell *matHeaderCellDef class="table-text" title="Fantasy points last week">Last Week</th>
+    <td mat-cell *matCellDef="let player" class="table-text player-metric">
+      {{ getLastWeekLabel(player) }}
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="total">
+    <th mat-header-cell *matHeaderCellDef class="table-text" title="Fantasy points this season">Total</th>
+    <td mat-cell *matCellDef="let player" class="table-text player-metric">
+      {{ getTotalLabel(player) }}
+    </td>
+  </ng-container>
+
   <ng-container matColumnDef="ranking">
     <th mat-header-cell *matHeaderCellDef class="table-text">Rank</th>
     <td mat-cell *matCellDef="let player" class="table-text player-metric">

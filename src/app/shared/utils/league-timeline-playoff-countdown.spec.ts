@@ -118,6 +118,20 @@ describe('league timeline playoff countdown', () => {
     }));
   });
 
+  it('keeps an absolute kickoff but does not guess a week when lifecycle CurrentWeek is missing', () => {
+    const league = {
+      Status: 'In-Season', FinalScoredWeek: 8, LastLeagueWeek: 17,
+      PlayoffStartWeek: 14, PlayoffStart: '2026-12-10T20:15:00Z',
+      TradeDeadlineWeek: 10, NextWaiverRun: null, Teams: []
+    } as unknown as League;
+    const view = buildLeagueTimelineView({
+      league, drafts: [], decisionWindows: null, decisionWindowsUnavailable: false,
+      now: new Date('2026-11-03T10:00:00Z')
+    });
+    expect(view?.milestones.map(item => item.label)).toEqual(['Playoffs']);
+    expect(view?.milestones[0].gameweeksDetail).toBeUndefined();
+  });
+
   it('suppresses both playoff countdowns when the configured playoff week is invalid', () => {
     const league = {
       Status: 'In-Season',

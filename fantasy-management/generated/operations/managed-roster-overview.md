@@ -1,6 +1,6 @@
 # Mighty Giants – Current Roster Overview
 
-Generated: `2026-11-28T04:47:06.254333Z`  
+Generated: `2026-11-30T04:47:07.194741Z`  
 Evaluation mode: `hybrid_manual_v1`  
 Taxi phase: `locked`
 
@@ -11,7 +11,7 @@ Taxi phase: `locked`
 - Reserve: **5 / 5**
 - Startable Skill Pool: **18 / 10** (margin +8)
 - General churn target: **2**; active general churn: **0**; status: `review_required`
-- Comparison boundary candidates: **2**; decision readiness: `review_required`
+- Comparison boundary candidates: **3**; decision readiness: `review_required`
 
 ## Position coverage
 
@@ -19,9 +19,9 @@ Taxi phase: `locked`
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | K | 1 | 1 | 1 | 0 | 0 | 1 | 1 | preferred_met |
 | QB | 4 | 3 | 2 | 3 | 0 | 3 | 4 | floor_met_below_preferred |
-| RB | 11 | 10 | 2 | 7 | 3 | – | – | pool_managed |
+| RB | 10 | 9 | 2 | 7 | 2 | – | – | pool_managed |
 | TE | 4 | 4 | 2 | 4 | 0 | 3 | 4 | preferred_met |
-| WR | 17 | 12 | 2 | 7 | 0 | – | – | pool_managed |
+| WR | 18 | 13 | 2 | 7 | 1 | – | – | pool_managed |
 
 ## Players
 
@@ -42,7 +42,6 @@ Taxi phase: `locked`
 | RB | Kenneth Walker III | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Kyle Monangai | active | backup | hold | coverage_reserve | positional_coverage | no | no |
 | RB | Saquon Barkley | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
-| RB | Seth McGowan | active | backup | hold | coverage_reserve | positional_coverage | no | no |
 | TE | Colston Loveland | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | TE | Harold Fannin Jr. | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | TE | Trey McBride | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
@@ -57,6 +56,7 @@ Taxi phase: `locked`
 | WR | George Pickens | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | WR | Germie Bernard | active | prospect | conditional | development | development | yes | no |
 | WR | Jack Bech | active | unclassified | unclassified | unclassified | unclassified | no | no |
+| WR | Jakobi Meyers | active | backup | conditional | coverage_reserve | positional_coverage | yes | no |
 | WR | Jaylen Waddle | active | starter_rotation | hold | starter_core | fixed_starter_pool | no | no |
 | WR | Ladd McConkey | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | WR | Malik Nabers | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
@@ -67,6 +67,7 @@ Taxi phase: `locked`
 
 ## Comparison boundary pool
 
+- Jakobi Meyers (WR) — `conditional` — area `active` — priority `10` — general churn: `no`
 - Germie Bernard (WR) — `conditional` — area `active` — priority `40` — general churn: `no`
 - Brian Thomas Jr. (WR) — `hold` — area `active` — priority `50` — general churn: `no`
 

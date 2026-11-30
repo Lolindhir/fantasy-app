@@ -62,6 +62,11 @@
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
+.roster-table-scroll .mat-mdc-header-cell { position: sticky; top: 0; z-index: 3; background: #fef8fc; }
+@media (min-width: 701px) {
+  /* Desktop: the table scrolls on both axes, so the vertical scrollbar and the horizontal one stay visible. */
+  .roster-table-scroll { max-height: max(260px, calc(90dvh - 410px)); overflow-y: scroll; }
+}
 .roster-table-scroll app-player-list { display: block; width: max-content; min-width: 100%; }
 .roster-table-scroll .team-roster-metrics {
   width: max-content;
@@ -81,6 +86,14 @@
 .roster-table-scroll .mat-column-salary { width: 112px; min-width: 112px; max-width: 112px; }
 .roster-table-scroll .mat-column-salaryProjected { width: 144px; min-width: 144px; max-width: 144px; }
 .roster-table-scroll .mat-column-dynamicStat { min-width: 122px; }
+@media (min-width: 701px) {
+  /* Desktop: compact fixed tracks for the weekly-points metrics, so spare width is spread
+     evenly instead of piling up in a single column when only a few columns are selected. */
+  .roster-table-scroll .mat-column-weekPoints,
+  .roster-table-scroll .mat-column-lastWeek,
+  .roster-table-scroll .mat-column-total { width: 84px; min-width: 84px; max-width: 84px; }
+  .roster-table-scroll .mat-column-weekProjection { width: 96px; min-width: 96px; max-width: 96px; }
+}
 .roster-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); gap: 8px; align-items: center; justify-content: start; }
 .roster-control { width: 150px; font-size: 12px; --mat-form-field-container-height: 40px; --mat-form-field-container-vertical-padding: 8px; }
 .roster-control .mat-mdc-form-field-infix { min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
