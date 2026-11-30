@@ -607,9 +607,21 @@ def load_current_identity_adjudications(
         if bridge is not None:
             if resolution_kind != _REASSIGNMENT_KIND or len(source_ids) != 1 or not isinstance(bridge, dict):
                 raise ValueError(f"{context}: reviewed bridge requires one reassignment source")
-            if set(bridge) != {"Source", "GSIS", "Provider", "ExternalID"}:
-                raise ValueError(f"{context}: invalid reviewed bridge fields")
-            if bridge["Source"] != "nflverse.players" or bridge["Provider"] not in {"ESPN", "PFR"}:
+            fields = {"Source", "GSIS", "Provider", "ExternalID"}
+            source = bridge.get("Source")
+            provider = bridge.get("Provider")
+            if source == "nflverse.players" and provider in {"ESPN", "PFR"}:
+                if set(bridge) != fields:
+                    raise ValueError(f"{context}: invalid reviewed bridge fields")
+            elif source == "nflverse.players" and provider == "ESB":
+                if (set(bridge) != fields or len(local_tokens) != 3
+                        or {key for key, _ in local_tokens} != {"ESB", "NFL", "OTC"}):
+                    raise ValueError(f"{context}: ESB bridge requires exact ESB/NFL/OTC assignments")
+            elif source == "nflverse.ff-player-ids" and provider == "MFL":
+                if set(bridge) != fields | {"ESPN"} or local_tokens != {("MFL", bridge.get("ExternalID"))}:
+                    raise ValueError(f"{context}: FF bridge requires exact single MFL assignment and ESPN")
+                _required_text(bridge, "ESPN", context=context)
+            else:
                 raise ValueError(f"{context}: invalid reviewed bridge source/provider")
             gsis = _required_text(bridge, "GSIS", context=context)
             external = _required_text(bridge, "ExternalID", context=context)
@@ -876,6 +888,12 @@ def validate_current_identity_adjudications_against_state(
                     raise ValueError(f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}")
 
             check_reviewed_token(anchor, {target_id})
+            if bridge and bridge["Provider"] in {"ESB", "MFL"}:
+                # These are reviewed provider-only split records, not a way
+                # to merge or transfer the GSIS of a second NFL identity.
+                source_record = by_id[next(iter(source_ids))]
+                if (source_record.get("IDs") or {}).get("GSIS") or (source_record.get("IDAliases") or {}).get("GSIS"):
+                    raise ValueError(f"{adjudication_id}: reviewed provider-only source gained GSIS")
             if suppression:
                 token = ("PFR", str(suppression["ExternalID"]))
                 if target_ids.get("PFR") or target_aliases.get("PFR") or token_owners.get(token) != source_ids:
