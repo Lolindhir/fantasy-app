@@ -227,8 +227,12 @@ def safe_current_odds_refresh(old: dict, new: dict) -> bool:
     return before == after
 
 
-def safe_current_sleeper_refresh(old: dict, new: dict) -> bool:
-    """Provider roster refresh must not reassign previously owned Sleeper IDs."""
+def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=()) -> bool:
+    """Reject ownership changes except exact confirmed season-scoped transfers.
+
+    The caller must derive the allowed tuples from applicable adjudications,
+    never from the observed output differences.
+    """
     before, after = old.get("Records"), new.get("Records")
     if not isinstance(before, list) or not isinstance(after, list):
         return False
@@ -238,12 +242,18 @@ def safe_current_sleeper_refresh(old: dict, new: dict) -> bool:
     old_by_id = {row.get("SleeperPlayerID"): row for row in before}
     if len(old_by_id) != len(before) or None in old_by_id:
         return False
-    return all(
-        not record.get("CanonicalPlayerID")
-        or player_id not in new_by_id
-        or record["CanonicalPlayerID"] == new_by_id[player_id].get("CanonicalPlayerID")
+    allowed = set(reviewed_transfers)
+    changes = {
+        (str(player_id), record["CanonicalPlayerID"], new_by_id[player_id].get("CanonicalPlayerID"))
         for player_id, record in old_by_id.items()
-    )
+        if record.get("CanonicalPlayerID") and player_id in new_by_id
+        and record["CanonicalPlayerID"] != new_by_id[player_id].get("CanonicalPlayerID")
+    }
+    rejected = changes - allowed
+    print("#1756 Sleeper owner changes: " + json.dumps({
+        "reviewed": sorted(changes & allowed), "unexpected": sorted(rejected, key=str)
+    }), flush=True)
+    return not rejected
 
 
 def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed, previous, rebuilt):
@@ -390,6 +400,16 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
     print("#1061 provider and potential-duplicate audit: "
           + json.dumps(report, ensure_ascii=False), flush=True)
     return report
+
+
+class ReviewedSleeperRefreshTests(unittest.TestCase):
+    def test_only_exact_confirmed_owner_transfer_is_accepted(self):
+        old = {"Records": [{"SleeperPlayerID": "1", "CanonicalPlayerID": "NFLP-old"}]}
+        new = {"Records": [{"SleeperPlayerID": "1", "CanonicalPlayerID": "NFLP-new"}]}
+        self.assertFalse(safe_current_sleeper_refresh(old, new))
+        self.assertTrue(safe_current_sleeper_refresh(old, new, {("1", "NFLP-old", "NFLP-new")}))
+        self.assertFalse(safe_current_sleeper_refresh(old, new, {("1", "NFLP-third", "NFLP-new")}))
+        self.assertFalse(safe_current_sleeper_refresh(old, new, {("2", "NFLP-old", "NFLP-new")}))
 
 
 class MutableProfileRefreshTests(unittest.TestCase):
@@ -577,6 +597,16 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 for year, week in TARGETS
             }
             datasets = {d.id: d for d in load_registry(root) if d.materialize}
+            from nfl_source_data_lib.identity import current_identity_adjudication_state
+            from nfl_source_data_lib.materialize import _observation_season
+            season = _observation_season(root)
+            decisions, _ = current_identity_adjudication_state(root, season)
+            reviewed_sleeper_transfers = {
+                (a["ExternalID"], source, d["TargetCanonicalPlayerID"])
+                for d in decisions if d.get("ReviewedSourceBridge")
+                for a in d["ProviderAssignments"] if a["Provider"] == "Sleeper"
+                for source in d["SourceCanonicalPlayerIDs"]
+            }
             first = materialize(root, datasets, force=False)
             once = snapshot(root)
             paths = sorted(set(baseline) | set(once))
@@ -667,7 +697,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 old_sleeper = json.loads((SOURCE / live_sleeper).read_text(encoding="utf-8"))
                 new_sleeper = json.loads((root / live_sleeper).read_text(encoding="utf-8"))
                 self.assertTrue(
-                    safe_current_sleeper_refresh(old_sleeper, new_sleeper),
+                    safe_current_sleeper_refresh(old_sleeper, new_sleeper, reviewed_sleeper_transfers),
                     "Sleeper raw refresh re-mapped a previously owned provider ID",
                 )
                 fixed.add(live_sleeper)
