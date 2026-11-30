@@ -795,6 +795,49 @@ def _apply_current_adjudications(
         target_id = str(decision["TargetCanonicalPlayerID"])
         source_ids = {str(value) for value in decision["SourceCanonicalPlayerIDs"]}
         provenance = str(decision["Provenance"])
+        bridge = decision.get("ReviewedSourceBridge")
+        suppression = decision.get("SuppressedUpstreamClaim")
+        if bridge or suppression:
+            review = bridge or suppression
+            rows = [
+                candidate for candidate in current_candidates
+                if candidate.source == review["Source"]
+                and candidate.ids.get("GSIS") == review["GSIS"]
+            ]
+            if len(rows) != 1:
+                raise ValueError(f"{provenance}: expected one reviewed source row, got {len(rows)}")
+            row = rows[0]
+            provider = review["Provider"]
+            external = review["ExternalID"]
+            if suppression:
+                # The actual PFR owner is a different canonical person.
+                # Never remove the token from another upstream row.
+                observed = row.ids.get(provider)
+                if observed == external:
+                    del row.ids[provider]
+                    overridden.append({
+                        "Source": "identity-resolution",
+                        "Reason": UPSTREAM_CLAIM_OVERRIDDEN_REASON,
+                        "Provider": provider,
+                        "ExternalID": external,
+                        "UpstreamSource": review["Source"],
+                        "GSIS": review["GSIS"],
+                        CANONICAL_PLAYER_ID_FIELD: target_id,
+                        "Provenance": provenance,
+                    })
+                elif observed:
+                    raise ValueError(f"{provenance}: reviewed suppressed source claim changed: {observed}")
+                # Upstream may have removed the bad claim already.
+                continue
+            if row.ids.get(provider) != external:
+                raise ValueError(f"{provenance}: reviewed source bridge changed")
+            stale = decision.get("StaleTargetESPN")
+            if stale:
+                if any(c.ids.get("ESPN") == stale for c in current_candidates):
+                    raise ValueError(f"{provenance}: stale target ESPN still appears in current evidence")
+                for candidate in existing_candidates:
+                    if candidate.existing_internal_id == target_id and candidate.ids.get("ESPN") == stale:
+                        del candidate.ids["ESPN"]
         claim = decision.get("OverriddenUpstreamClaim")
         if claim:
             provider = str(claim["Provider"])
@@ -1057,6 +1100,26 @@ def build_identities(
             continue
         current_claim_sources[(key, value, target_id)].add(provenance)
         current_claim_transfers[(key, value, target_id)].update(source_ids)
+
+    # #1756 reviewed decisions may not silently lose a token or claim it
+    # for another component. The ordinary graph remains authoritative.
+    for decision in adjudications:
+        if decision.get("ReviewedSourceBridge"):
+            target = decision["TargetCanonicalPlayerID"]
+            for assignment in decision["ProviderAssignments"]:
+                token = (assignment["Provider"], assignment["ExternalID"])
+                if current_claim_owners.get(token, set()) != {target}:
+                    raise ValueError(
+                        f"{decision['AdjudicationID']}: reviewed transfer did not resolve "
+                        f"to its target: {token}"
+                    )
+        suppression = decision.get("SuppressedUpstreamClaim")
+        if suppression:
+            token = (suppression["Provider"], suppression["ExternalID"])
+            if current_claim_owners.get(token, set()) != set(decision["SourceCanonicalPlayerIDs"]):
+                raise ValueError(
+                    f"{decision['AdjudicationID']}: suppressed token did not retain its actual owner: {token}"
+                )
 
     lookup_conflicts: list[dict[str, Any]] = []
     mapping_conflicts: list[dict[str, Any]] = []
