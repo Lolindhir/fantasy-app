@@ -1237,6 +1237,12 @@ consumerReadClassification:
         legacy:TeamSeasons: app-output-owner
         legacy:Timestamps: app-output-owner
       note: 'Consumer generator of the season team identity (Issue #774, ADR-098). write renders TeamSeasons.json from the persisted Shared Derived product league-teams (materialized beforehand by derived_data.py materialize --product league-teams), only on a semantic difference. It reads the existing App file only to detect that difference and updates the TeamSeasons key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+    tools/nfl_schedule_app_publish.py:
+      reads:
+        legacy:NflSchedule: app-output-owner
+        legacy:past_seasons: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of the NFL schedule (Issue #1760). write renders NflSchedule.json and the past_seasons NflSchedule files from the persisted Shared Derived product nfl-games (every NFL game per week), adds the FantasyGameContext game key, the bye teams and the fantasy-week flags (canonical league week structure and the NFL team registry for the provider spelling of the key), only on a semantic difference. It reads the existing App files only to detect that difference and updates the NflSchedule key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
     tools/weekly_recaps.py:
       reads:
         legacy:past_seasons: validation-shadow

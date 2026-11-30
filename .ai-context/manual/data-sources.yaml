@@ -629,6 +629,18 @@ dataSources:
       Rendered from the season recap models (Issue #499, ADR-086): Players[] with Counts, Total and Entries per award, Seasons[] with the weeks that have awards. Name, Position and
       Picture come from the league-history PlayerRefs resolver. Timestamps.json key PlayerAwardHistory; written only on a semantic difference.
 
+  nflSchedule:
+    path: public/data/NflSchedule.json and public/data/past_seasons/NflSchedule/NflSchedule_<season>.json
+    generator: tools/nfl_schedule_app_publish.py
+    localDocumentation: public/data/NflSchedule.ai-doc.yaml
+    contract: .ai-context/manual/nfl-games.yaml (appConsumer)
+    category: generated-output
+    role: Every NFL game per NFL week for the Schedule NFL tab
+    description: >
+      Consumer delivery of the persisted Shared Derived product nfl-games (Issue #1760): games with scores of final games, implied points,
+      the FantasyGameContext game key, bye teams and the fantasy-week flags of the league season. Written only on a semantic difference by League Live
+      (current season) and update-history (earlier league seasons from the manifest); Timestamps.json key NflSchedule (current file).
+
   externalMarketSources:
     path: data-source/external-registry.json
     category: source-evidence
