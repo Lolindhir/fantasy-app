@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom, map, type Observable } from 'rxjs';
 import type { Player, PlayerIdentitySummary } from '../../core/models/player.models';
+import type { ReducedPlayerDetailData } from '../components/player-detail-dialog/player-detail-dialog';
 
 import { DataService } from '../../core/services/data.service';
 
@@ -34,4 +35,38 @@ export class PlayerDetailDialogService {
     });
     return true;
   }
+
+  /** Open the full detail of an already published player. */
+  async openPlayer(player: Player): Promise<void> {
+    const { PlayerDetailDialogComponent } = await import('../components/player-detail-dialog/player-detail-dialog');
+    this.dialog.open(PlayerDetailDialogComponent, { data: player, width: '800px', maxHeight: '90vh', panelClass: 'player-dialog' });
+  }
+
+  /**
+   * Open the full detail when the identity resolves to exactly one current Players.json entry, otherwise the reduced detail
+   * (header plus Moves, Awards and Injury) from the identity alone. Never invents data for a player that is not published (#593).
+   */
+  async openIdentity(identity: PlayerIdentitySummary | ReducedPlayerIdentity): Promise<'full' | 'reduced'> {
+    const resolved = this.isSummary(identity) ? await firstValueFrom(this.resolveIdentity(identity)) : null;
+    const { PlayerDetailDialogComponent } = await import('../components/player-detail-dialog/player-detail-dialog');
+    if (resolved) {
+      this.dialog.open(PlayerDetailDialogComponent, { data: resolved, width: '800px', maxHeight: '90vh', panelClass: 'player-dialog' });
+      return 'full';
+    }
+    const data: ReducedPlayerDetailData = { reduced: true, identity };
+    this.dialog.open(PlayerDetailDialogComponent, { data, width: '800px', maxHeight: '90vh', panelClass: 'player-dialog' });
+    return 'reduced';
+  }
+
+  private isSummary(identity: PlayerIdentitySummary | ReducedPlayerIdentity): identity is PlayerIdentitySummary {
+    return 'TeamNFL' in identity;
+  }
+}
+
+/** Identity of a player that may no longer be in Players.json, e.g. from PlayerRefs of history products. */
+export interface ReducedPlayerIdentity {
+  ID: string;
+  Name: string;
+  Position?: string | null;
+  Picture?: string | null;
 }

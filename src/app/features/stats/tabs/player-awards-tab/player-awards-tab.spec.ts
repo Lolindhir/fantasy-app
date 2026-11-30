@@ -35,7 +35,7 @@ describe('player awards view', () => {
     expect(rows[1].name).toBe('Current a');
     expect(rows[1].teamAbbr).toBe('KC');
     expect(rows[0].name).toBe('Ref b');
-    expect(rows[0].interactive).toBeFalse();
+    expect(rows[0].interactive).toBeTrue(); // published history reference: reduced detail
     expect(rows[1].interactive).toBeTrue();
   });
 
@@ -96,17 +96,18 @@ describe('PlayerAwardsTabComponent', () => {
   it('retains published rankings if current identities are unavailable', () => {
     const { root, dataService } = create(history, true);
     expect(names(root)).toEqual(['Ref a', 'Ref b', 'Ref gone']);
-    expect(Array.from(root.querySelectorAll<HTMLButtonElement>('.pa-identity')).every(button => button.disabled)).toBeTrue();
+    expect(Array.from(root.querySelectorAll<HTMLButtonElement>('.pa-identity')).every(button => !button.disabled)).toBeTrue();
     expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
   });
 
-  it('loads the full current player only on demand and keeps historic-only rows noninteractive', async () => {
+  it('loads the full current player only on demand and opens the reduced detail for historic-only rows', async () => {
     const { fixture, root, dataService, open, fullPlayer } = create(history);
     const component = fixture.componentInstance;
     const [active, historical] = component.rows();
-    expect(root.querySelectorAll<HTMLButtonElement>('.pa-identity')[1].disabled).toBeTrue();
+    expect(root.querySelectorAll<HTMLButtonElement>('.pa-identity')[1].disabled).toBeFalse();
     await component.openPlayer(historical);
-    expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+    expect(open.calls.mostRecent().args[1].data).toEqual({ reduced: true, identity: jasmine.objectContaining({ ID: historical.playerId, Name: historical.name }) });
+    dataService.getLeagueWithPlayers.calls.reset();
     await component.openPlayer(active);
     expect(dataService.getLeagueWithPlayers).toHaveBeenCalledTimes(1);
     expect(open.calls.mostRecent().args[1].data).toBe(fullPlayer);
@@ -129,8 +130,10 @@ describe('PlayerAwardsTabComponent', () => {
     expect(open).not.toHaveBeenCalled();
     dataService.getLeagueWithPlayers.and.returnValue(of({ players: [] } as unknown as LeagueWithPlayers));
     await component.openPlayer(row);
-    expect(component.playerOpenError()).toBeTrue();
-    expect(open).not.toHaveBeenCalled();
+    // Not a current player: the published reference opens the reduced detail instead of an error.
+    expect(component.playerOpenError()).toBeFalse();
+    expect(open).toHaveBeenCalledTimes(1);
+    open.calls.reset();
     dataService.getLeagueWithPlayers.and.returnValue(of({ players: [{ ...current('a'), Salary: 123 } as Player] } as LeagueWithPlayers));
     await component.openPlayer(row);
     expect(component.playerOpenError()).toBeFalse();
