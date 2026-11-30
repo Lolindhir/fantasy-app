@@ -197,8 +197,8 @@ describe('WeeksPageComponent', () => {
     });
 
     it('counts fantasy starters and opens only games that the fantasy context contains', async () => {
-      dataService.getFantasyGameContext.and.returnValue(of({
-        Season: '2026', Week: 3, FantasyMatchups: [],
+      dataService.getFantasyGameContextBase.and.returnValue(of({
+        Season: '2026', LeagueID: 'league-current', Week: 3, FantasyMatchups: [{ FantasyMatchupID: '2026-3', TeamIDs: [1, 2] }],
         Games: [{ GameID: '20261001_BBB@AAA', Relevance: { StarterCount: 4 } }]
       } as unknown as FantasyGameContextReadModel));
       const host = await openNfl();
