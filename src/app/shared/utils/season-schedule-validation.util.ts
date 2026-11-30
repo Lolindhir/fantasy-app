@@ -1,3 +1,4 @@
+import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
 import type { MatchupsReadModel } from '../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
 
@@ -19,4 +20,21 @@ export function validMatchups(model: MatchupsReadModel | null, season: string): 
 export function validRecaps(model: WeeklyRecapsReadModel | null, season: string): WeeklyRecapsReadModel | null {
   return model && String(model.Season) === season && unique(model.Weeks, week => week.Week)
     && model.Weeks.every(week => validWeek(week.Week)) ? model : null;
+}
+
+export function validContext(context: FantasyGameContextReadModel | null, season: string, leagueID: string | null,
+  matchups: MatchupsReadModel | null): context is FantasyGameContextReadModel {
+  if (!context || !leagueID || String(context.LeagueID) !== leagueID || String(context.Season) !== season
+      || !validWeek(context.Week) || !context.FantasyMatchups.length
+      || !unique(context.FantasyMatchups, matchup => matchup.FantasyMatchupID)) return false;
+  const week = matchups?.Weeks.find(candidate => candidate.Week === context.Week);
+  if (!week) return false;
+  return context.FantasyMatchups.every(matchup => {
+    const fixture = week.Matchups.find(candidate => candidate.FantasyMatchupID === matchup.FantasyMatchupID);
+    if (!fixture) return false;
+    const ids = matchup.TeamIDs.map(String);
+    const expected = fixture.Participants.map(team => String(team.TeamID));
+    return ids.length > 0 && ids.length === expected.length && unique(ids, id => id)
+      && unique(expected, id => id) && ids.every(id => expected.includes(id));
+  });
 }

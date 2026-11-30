@@ -79,6 +79,10 @@ def run() -> None:
         current = read(current_doc) if current_doc.is_file() else {}
         active = current.get("FantasyGameContext")
         target_pwf = active or read(ROOT / "public/data/PlayerWeekFantasy.json")
+        pwf_path = ROOT / DATA_DERIVED_ROOT / "player-week-fantasy" / league / str(target_pwf["Season"]) / f"{int(target_pwf['Week']):02d}.json"
+        if not pwf_path.is_file():
+            target_pwf = read(ROOT / "public/data/PlayerWeekFantasy.json")
+            print("Active PWF product not yet materialized; validating the retained published target.")
         pwf.materialize_app_player_week_fantasy(
             ROOT, league, int(target_pwf["Season"]), int(target_pwf["Week"]),
             output_path=target / "PlayerWeekFantasy.json",
@@ -98,7 +102,8 @@ def run() -> None:
         if not active:
             print("No active derived context at this lifecycle cut; checking retained publication and other rendered products.")
         print(f"Rendered {len(expected)} App contract files in scratch root for {league}/{season}", flush=True)
-        env = {**os.environ, "APP_CONTRACT_RENDERED_DATA": str(target)}
+        env = {**os.environ, "APP_CONTRACT_RENDERED_DATA": str(target),
+               "APP_CONTRACT_RENDERED_FILES": json.dumps(expected)}
         subprocess.run(["node", "--test", "tools/tests/app-consumer-contract.test.cjs"],
                        cwd=ROOT, env=env, check=True)
 

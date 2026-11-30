@@ -23,7 +23,7 @@ const load = name => require(path.join(ROOT, 'src/app', name));
 const { verifyTeamCapOutlook } = load('core/models/team-cap-outlook.models.ts');
 const { mapRawLeagueSummary } = load('core/mappers/league.mapper.ts');
 const { currentStatisticsByTeam, archivedStatisticsByTeam } = load('shared/utils/season-statistics-view.util.ts');
-const { validMatchups, validRecaps } = load('shared/utils/season-schedule-validation.util.ts');
+const { validMatchups, validRecaps, validContext } = load('shared/utils/season-schedule-validation.util.ts');
 const { buildLineupEfficiencyLookup } = load('shared/utils/lineup-efficiency.util.ts');
 const { enrichFantasyGameContextWithProjections: join } = load('core/utils/fantasy-context-projections.util.ts');
 if (previousLoader) require.extensions['.ts'] = previousLoader;
@@ -68,7 +68,7 @@ function checkSchedule(matchups, recaps) {
   }
 }
 
-function checkStats(doc, requested) {
+function checkStats(doc, requested, current = false) {
   assert.equal(String(doc.Season), requested);
   assert.ok(Number.isSafeInteger(doc.RegularSeasonGames) && doc.RegularSeasonGames > 0);
   assert.ok(Number.isSafeInteger(doc.AsOf.CompletedWeeks));
@@ -80,8 +80,8 @@ function checkStats(doc, requested) {
     assert.ok(row.AllPlay && Number.isSafeInteger(row.AllPlay.Wins));
     assert.equal(row.Games, doc.AsOf.CompletedWeeks);
   }
-  if (requested === league.Season) {
-    const coherent = doc.RegularSeasonGames === league.PlayoffStartWeek - 1 &&
+  if (current) {
+    const coherent = requested === String(league.Season) && doc.RegularSeasonGames === league.PlayoffStartWeek - 1 &&
       doc.AsOf.CompletedWeeks === Math.min(league.FinalScoredWeek, doc.RegularSeasonGames) &&
       Math.min(doc.AsOf.LeagueScoredWeek, doc.RegularSeasonGames) === doc.AsOf.CompletedWeeks &&
       doc.Teams.length === league.Teams.length && league.Teams.every(team => {
@@ -214,24 +214,48 @@ for (const [label, root] of [['published', published], ['current publishers', re
     const matchups = read(root, 'Matchups.json'), recaps = read(root, 'WeeklyRecaps.json');
     checkSchedule(matchups, recaps);
     const stats = read(root, 'SeasonStatistics.json');
-    checkStats(stats, String(stats.Season));
+    checkStats(stats, String(stats.Season), true);
     checkCap(read(root, 'TeamCapOutlook.json'));
     checkTeamSeasons(read(root, 'TeamSeasons.json'));
     const optional = name => fs.existsSync(path.join(root, name)) ? read(root, name) : null;
-    checkProjection(read(root, 'PlayerWeekFantasy.json'), optional('FantasyGameContext.json'), optional('MatchupProjections.json'));
-    for (const entry of index.Seasons) {
-      for (const resource of ['Matchups', 'WeeklyRecaps', 'SeasonStatistics']) {
-        const fact = entry.Resources[resource];
-        if (!fact?.Exists) continue;
-        assert.equal(fact.Path, 'data/past_seasons/' + resource + '/' + resource + '_' + entry.Season + '.json');
-        const archive = fact.Path.slice('data/'.length);
-        if (root === rendered && !fs.existsSync(path.join(root, archive))) continue;
-        const doc = read(root, archive);
-        assert.equal(String(doc.Season), String(entry.Season));
-        if (resource === 'Matchups') assert.equal(validMatchups(doc, String(entry.Season)), doc);
-        if (resource === 'WeeklyRecaps') assert.equal(validRecaps(doc, String(entry.Season)), doc);
-        if (resource === 'SeasonStatistics') checkStats(doc, String(entry.Season));
+    const context = optional('FantasyGameContext.json');
+    const projections = optional('MatchupProjections.json');
+    checkProjection(read(root, 'PlayerWeekFantasy.json'), context, projections);
+    if (context) {
+      // The exact schedule guard rejects a mismatching provider or season.
+      assert.equal(validContext(context, String(context.Season), 'invalid-provider', matchups), false);
+      if (String(context.Season) === String(matchups.Season) && context.FantasyMatchups.length) {
+        const week = matchups.Weeks.find(w => w.Week === context.Week);
+        const coherent = context.FantasyMatchups.every(m => {
+          const fixture = week?.Matchups.find(f => f.FantasyMatchupID === m.FantasyMatchupID);
+          return fixture && m.TeamIDs.length === fixture.Participants.length &&
+            m.TeamIDs.every(id => fixture.Participants.some(p => String(p.TeamID) === String(id)));
+        });
+        assert.equal(validContext(context, context.Season, context.ProviderLeagueID, matchups), coherent);
       }
+    }
+    const archiveFiles = [];
+    if (root === rendered) {
+      archiveFiles.push(...JSON.parse(process.env.APP_CONTRACT_RENDERED_FILES).filter(f => f.startsWith('past_seasons/')));
+    } else {
+      for (const entry of index.Seasons) {
+        for (const resource of ['Matchups', 'WeeklyRecaps', 'SeasonStatistics']) {
+          const fact = entry.Resources[resource];
+          if (!fact?.Exists) continue;
+          assert.equal(fact.Path, 'data/past_seasons/' + resource + '/' + resource + '_' + entry.Season + '.json');
+          archiveFiles.push(fact.Path.slice('data/'.length));
+        }
+      }
+    }
+    for (const archive of archiveFiles) {
+      const match = /^past_seasons\/(Matchups|WeeklyRecaps|SeasonStatistics)\/\1_(\d{4})\.json$/.exec(archive);
+      assert.ok(match, archive);
+      const [, resource, season] = match;
+      const doc = read(root, archive);
+      assert.equal(String(doc.Season), season);
+      if (resource === 'Matchups') assert.equal(validMatchups(doc, season), doc);
+      if (resource === 'WeeklyRecaps') assert.equal(validRecaps(doc, season), doc);
+      if (resource === 'SeasonStatistics') checkStats(doc, season);
     }
   });
 }
