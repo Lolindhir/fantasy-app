@@ -122,3 +122,18 @@ function emptyView(context: WeekPointsContext): PlayerWeekProjectionView {
     result: null
   };
 }
+
+function numericOrNull(text: string): number | null {
+  const value = Number(text.replace(/,/g, ''));
+  return text.trim() !== '' && Number.isFinite(value) ? value : null;
+}
+
+/** Numeric "This Week" points for sorting; null for bye, not played yet or unknown. */
+export function thisWeekPointsValue(player: WeekPlayer, context: WeekPointsContext | null): number | null {
+  return numericOrNull(thisWeekPointsCell(player, context).text);
+}
+
+/** Numeric "Last Week" points for sorting; null for bye or unknown. */
+export function lastWeekPointsValue(player: WeekPlayer, context: WeekPointsContext | null): number | null {
+  return numericOrNull(lastWeekPointsText(player, context));
+}

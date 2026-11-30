@@ -6,8 +6,10 @@ import {
   hasGameStarted,
   isGameLive,
   lastWeekPointsText,
+  lastWeekPointsValue,
   resolveWeekPointsContext,
   thisWeekPointsCell,
+  thisWeekPointsValue,
   totalPointsText,
   type WeekPointsContext
 } from './player-week-points.util';
@@ -91,5 +93,14 @@ describe('player week points', () => {
     const fallback = resolveWeekPointsContext(new Map(), { Season: 2030, Week: 9, Games: [] });
     expect(fallback?.week).toBe(9);
     expect(resolveWeekPointsContext(null, null)).toBeNull();
+  });
+
+  it('gives numeric sort values and null for bye, not played yet and missing data', () => {
+    const ctx = context({ matchupPoints: new Map([['a', 7.5]]) });
+    expect(thisWeekPointsValue(player('a'), ctx)).toBe(7.5);
+    expect(thisWeekPointsValue(player('b'), ctx)).toBeNull();
+    expect(thisWeekPointsValue(player('c', { ByeWeek: WEEK }), ctx)).toBeNull();
+    expect(lastWeekPointsValue(player('a', { GameHistory: [logEntry(WEEK - 1, 11.5)] }), ctx)).toBe(11.5);
+    expect(lastWeekPointsValue(player('b'), ctx)).toBeNull();
   });
 });
