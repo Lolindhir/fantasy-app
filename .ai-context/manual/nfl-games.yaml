@@ -95,17 +95,18 @@ operation:
   check: python3 tools/nfl_games_materialize.py --season 2026 --check
   full: python3 tools/nfl_games_materialize.py --all-seasons
   publication: >
-    After a successful normal full NFL Source sync or a successful targeted
-    nflverse.schedule-odds Source refresh, sync-nfl-source-data.yml runs a
+    After a successful normal full NFL Source sync, a successful targeted
+    nflverse.schedule-odds Source refresh or a successful NFL Live game-finality run
+    (index step only, so final scores follow finality; no GameDetails, no historical replay), sync-nfl-source-data.yml runs a
     dependent nfl_games_derived job that verifies
     real-source clean-root restore, then executes the existing rebuild-and-retry
     publisher from current main with scope nfl-games and only
     data-derived/nfl-games as allowed write destination.
   activation: productive-after-verified-main-publication
   workflow: .github/workflows/sync-nfl-source-data.yml
-  sourceTrigger: full-source-or-scoped-schedule-odds
+  sourceTrigger: full-source-or-scoped-schedule-odds-or-nfl-live-game-finality-index-only
   excludedTriggers:
-    - nfl-live-game-finality
+    - nfl-live-game-finality-gamedetails-and-historical-replay
     - unrelated-targeted-NFL-source-dataset-refresh
     - league-live
   outputScope: data-derived/nfl-games/**
