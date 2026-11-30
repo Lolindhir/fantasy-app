@@ -205,5 +205,79 @@ class NflSourceIdentityRuleTests(unittest.TestCase):
         self.assertIsNone(provider_mapping_lookup(payload, "Sleeper", "133", 2026))
 
 
+class TemporaryIdentityCollisionDiagnostic(unittest.TestCase):
+    """Issue #1756: read-only evidence on this draft branch; do not merge."""
+
+    def test_dump_real_identity_collision(self):
+        import json
+        from dataclasses import asdict
+        from unittest.mock import patch
+        from nfl_source_data_lib import identity
+        from nfl_source_data_lib.common import load_registry
+
+        root = TOOLS.parent
+        target_ids = {
+            "NFLP-019a7b24c0392fd86d37",
+            "NFLP-e26111011c18b7465c15",
+        }
+        original_build = identity._build_components
+        original_merge = identity._apply_duplicate_merges
+        original_union = identity.UnionFind.union
+        edges = []
+        graph_candidates = []
+        stage = "initial"
+
+        def traced_union(uf, left, right):
+            edges.append((stage, left, right))
+            return original_union(uf, left, right)
+
+        def traced_build(candidates):
+            nonlocal stage
+            graph_candidates[:] = candidates
+            stage = "build-components"
+            uf = original_build(candidates)
+            stage = "placeholder-upgrades"
+            return uf
+
+        def dump(uf, candidates, phase):
+            components = identity._component_members(uf, candidates)
+            for indexes in components.values():
+                ids = {
+                    candidates[i].existing_internal_id
+                    for i in indexes
+                    if candidates[i].existing_internal_id
+                }
+                if not (ids & target_ids or len(ids) > 1):
+                    continue
+                chosen = set(indexes)
+                print("IDENTITY_COLLISION_COMPONENT " + json.dumps({
+                    "phase": phase,
+                    "canonical_ids": sorted(ids),
+                    "members": [
+                        {"index": i, **asdict(candidates[i])}
+                        for i in indexes
+                    ],
+                    "union_edges": [
+                        {"stage": s, "left": left, "right": right}
+                        for s, left, right in edges
+                        if left in chosen and right in chosen
+                    ],
+                }, sort_keys=True), flush=True)
+
+        def traced_merge(uf, candidates, decisions):
+            nonlocal stage
+            dump(uf, candidates, "before-confirmed-duplicate-merges")
+            stage = "confirmed-duplicate-merges"
+            result = original_merge(uf, candidates, decisions)
+            dump(uf, candidates, "after-confirmed-duplicate-merges")
+            return result
+
+        datasets = {dataset.id: dataset for dataset in load_registry(root)}
+        with patch.object(identity, "_build_components", side_effect=traced_build), \
+             patch.object(identity, "_apply_duplicate_merges", side_effect=traced_merge), \
+             patch.object(identity.UnionFind, "union", traced_union):
+            identity.build_identities(root, datasets)
+
+
 if __name__ == "__main__":
     unittest.main()
