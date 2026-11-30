@@ -1109,9 +1109,10 @@ jobs:
   nfl_games_derived:
     name: Publish global NFL Game Shared Derived
     needs: sync
-    # After full daily Source or scoped nflverse.schedule-odds refresh only.
-    # NFL Live game-finality and all other targeted datasets remain excluded.
-    if: ${{ needs.sync.result == 'success' && inputs.materialization_scope != 'game-finality' && inputs.materialization_scope != 'injuries' && (!inputs.dataset || inputs.dataset == 'nflverse.schedule-odds') }}
+    # After full daily Source, scoped nflverse.schedule-odds or NFL Live game-finality refresh.
+    # The game-finality run republishes only the index (final scores follow finality at once);
+    # GameDetails and the historical replay stay with full/odds runs. Other targeted datasets remain excluded.
+    if: ${{ needs.sync.result == 'success' && inputs.materialization_scope != 'injuries' && (!inputs.dataset || inputs.dataset == 'nflverse.schedule-odds' || inputs.dataset == 'nflverse.game-finality') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -1139,6 +1140,7 @@ jobs:
           python3 tools/nfl_games_materialize.py --all-seasons --write
 
       - name: Rebuild and publish current-season NFL GameDetails
+        if: ${{ inputs.materialization_scope != 'game-finality' }}
         # Same classified publisher and product root as the existing NFL Games index.
         # Validated source-backed GameIDs only; per-GameID semantic no-op.
         run: >-
@@ -1240,7 +1242,7 @@ jobs:
         shell: bash
         run: |
           echo "## Global NFL Game Shared Derived" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Trigger: successful full NFL Source sync or scoped schedule-odds refresh (not game-finality live)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Trigger: successful full NFL Source sync, scoped schedule-odds refresh or NFL Live game-finality (index only, no GameDetails)" >> "$GITHUB_STEP_SUMMARY"
           echo "- Generated write-set: data-derived/nfl-games/** only" >> "$GITHUB_STEP_SUMMARY"
           echo "- Publisher: rebuild-and-retry from latest main, no-op on unchanged content" >> "$GITHUB_STEP_SUMMARY"
 
