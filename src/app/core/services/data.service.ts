@@ -90,11 +90,11 @@ function buildProjectionByPlayerID(
   return result;
 }
 
-function buildProjectionByMatchupID(
-  matchupProjections: MatchupProjectionsReadModel
-): Map<string, MatchupProjectionMatchup> | null {
-  const result = new Map<string, MatchupProjectionMatchup>();
-  for (const matchup of matchupProjections.Matchups) {
+function indexMatchups<T extends { FantasyMatchupID: string }>(
+  matchups: readonly T[]
+): Map<string, T> | null {
+  const result = new Map<string, T>();
+  for (const matchup of matchups) {
     const id = matchup.FantasyMatchupID;
     if (!exactNonblankID(id) || result.has(id)) return null;
     result.set(id, matchup);
@@ -179,12 +179,10 @@ function enrichFantasyGameContextWithProjections(
     };
   }
 
-  const contextMatchupIDs = context.FantasyMatchups.map(matchup => matchup.FantasyMatchupID);
-  const uniqueContextMatchups = contextMatchupIDs.every(exactNonblankID)
-    && new Set(contextMatchupIDs).size === contextMatchupIDs.length;
-  const projectionByMatchupID = matchupProjections && uniqueContextMatchups
+  const projectionByMatchupID = matchupProjections
     && sameTarget(context, matchupProjections, canonicalLeagueID)
-    ? buildProjectionByMatchupID(matchupProjections)
+    && indexMatchups(context.FantasyMatchups)
+    ? indexMatchups(matchupProjections.Matchups)
     : null;
   if (projectionByMatchupID && matchupProjections) {
     display.TeamRangeLevel = matchupProjections.DisplayLevel;
@@ -374,27 +372,22 @@ export class DataService {
   }
 
   private getFantasyContextProjectionSources() {
-    return forkJoin({
-      playerWeekFantasy: this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
-      matchupProjections: this.getMatchupProjections().pipe(catchError(() => of(null)))
-    });
+    return [
+      this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
+      this.getMatchupProjections().pipe(catchError(() => of(null)))
+    ] as const;
   }
 
   /** Enrich an already loaded active context using the same published projection join. */
   getFantasyGameContextWithProjections(context: FantasyGameContextReadModel): Observable<FantasyGameContextReadModel> {
-    return this.getFantasyContextProjectionSources().pipe(
-      map(({ playerWeekFantasy, matchupProjections }) =>
-        enrichFantasyGameContextWithProjections(context, playerWeekFantasy, matchupProjections))
+    return forkJoin(this.getFantasyContextProjectionSources()).pipe(
+      map(([players, matchups]) => enrichFantasyGameContextWithProjections(context, players, matchups))
     );
   }
 
   getFantasyGameContext(): Observable<FantasyGameContextReadModel> {
-    return forkJoin({
-      context: this.getFantasyGameContextBase(),
-      projections: this.getFantasyContextProjectionSources()
-    }).pipe(
-      map(({ context, projections }) =>
-        enrichFantasyGameContextWithProjections(context, projections.playerWeekFantasy, projections.matchupProjections))
+    return forkJoin([this.getFantasyGameContextBase(), ...this.getFantasyContextProjectionSources()]).pipe(
+      map(([context, players, matchups]) => enrichFantasyGameContextWithProjections(context, players, matchups))
     );
   }
 
