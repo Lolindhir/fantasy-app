@@ -77,6 +77,43 @@ class RoutingTests(unittest.TestCase):
                 self.assertIn("powershell", result["blocks"])
                 self.assertIn("consumer-restore", result["selected"])
 
+    def test_app_upstream_producer_only_change_selects_angular(self):
+        # The independent review's singleton paths must select Angular without
+        # relying on generated files or a CI/config change to trigger it.
+        shared = ("tools/derived_data_lib/fantasy_game_context.py",
+                  "tools/derived_data_lib/matchup_context.py",
+                  "tools/derived_data_lib/weekly_recaps.py",
+                  "tools/derived_data_lib/season_statistics.py",
+                  "tools/derived_data_lib/models/team_range/v1.py")
+        materializers = ("tools/matchup_context_materialize.py",
+                         "tools/season_statistics_materialize.py",
+                         "tools/weekly_recaps_materialize.py")
+        for path in shared + materializers:
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(["angular", "powershell"], result["blocks"])
+                self.assertIn("consumer-restore", result["selected"])
+                self.assertFalse(result["uncertain"])
+
+    def test_app_upstream_routing_covers_existing_shared_modules_and_materializers(self):
+        # Discover existing paths to avoid a stale hand-maintained product list.
+        root = ci.ROOT / "tools"
+        shared = sorted((root / "derived_data_lib").rglob("*.py"))
+        materializers = sorted(root.glob("*_materialize.py"))
+        self.assertTrue(shared)
+        self.assertTrue(materializers)
+        for file in shared + materializers:
+            with self.subTest(path=file.relative_to(ci.ROOT).as_posix()):
+                result = self.choose(file.relative_to(ci.ROOT).as_posix())
+                self.assertIn("angular", result["blocks"])
+                self.assertIn("powershell", result["blocks"])
+                self.assertIn("consumer-restore", result["selected"])
+
+    def test_non_producer_consumer_restore_change_does_not_select_angular(self):
+        result = self.choose("tools/league_live_output_revision_audit.py")
+        self.assertEqual(["powershell"], result["blocks"])
+        self.assertFalse(result["uncertain"])
+
     def test_app_consumer_contract_harness_is_angular_only(self):
         # Exercise the actual inventory registration, not the minimal routing fixture.
         inventory = json.loads((ci.ROOT / ".github/ci-test-inventory.json").read_text(encoding="utf-8"))
