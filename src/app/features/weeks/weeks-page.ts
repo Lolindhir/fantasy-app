@@ -195,7 +195,6 @@ export class WeeksPageComponent {
     return loaded && loaded.season === this.activeSeason()?.season ? loaded.schedule : null;
   });
   readonly nflChips = computed(() => buildNflWeekChips(this.nflSchedule()));
-  readonly hasNflFantasyPlayoff = computed(() => this.nflChips().some(chip => chip.isFantasyPlayoff));
   readonly selectedNflWeek = computed(() => {
     const schedule = this.nflSchedule();
     return schedule ? resolveNflWeek(schedule, this.pickedNflWeek(), this.activeOrNextWeek()) : null;
