@@ -22,9 +22,9 @@ export function validRecaps(model: WeeklyRecapsReadModel | null, season: string)
     && model.Weeks.every(week => validWeek(week.Week)) ? model : null;
 }
 
-export function validContext(context: FantasyGameContextReadModel | null, season: string, leagueID: string | null,
+export function validContext(context: FantasyGameContextReadModel | null, season: string, leagueIDs: readonly string[],
   matchups: MatchupsReadModel | null): context is FantasyGameContextReadModel {
-  if (!context || !leagueID || String(context.LeagueID) !== leagueID || String(context.Season) !== season
+  if (!context || !leagueIDs.includes(String(context.LeagueID)) || String(context.Season) !== season
       || !validWeek(context.Week) || !context.FantasyMatchups.length
       || !unique(context.FantasyMatchups, matchup => matchup.FantasyMatchupID)) return false;
   const week = matchups?.Weeks.find(candidate => candidate.Week === context.Week);
