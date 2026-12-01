@@ -86,7 +86,7 @@ Neben den 13 Startern:
 | Jonathon Brooks | Reserve | 0 | Reha-/Stash-Pfad |
 | Davante Adams | Reserve | 0 | Availability beobachten |
 | Alec Pierce | Reserve | 0 | Availability / Bye W13 |
-| Darius Stribling | Reserve | 0 | Entwicklungs-/Reserve-Pfad |
+| De'Zhaun Stribling | Reserve | 0 | Entwicklungs-/Reserve-Pfad |
 | Antonio Williams | Taxi | 7,20 | Stash gesichert; keine frei verfügbare aktive Alternative |
 | Chris Bell | Taxi | 5,40 | Stash gesichert |
 
