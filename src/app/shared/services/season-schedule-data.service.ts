@@ -67,18 +67,23 @@ export class SeasonScheduleDataService {
     const historySource$: Observable<HistoricalFantasyGameContextSeason | null> = option.isCurrent
       ? this.dataService.getFantasyGameContextHistory()
       : option.contextPath ? this.dataService.getPastFantasyGameContextRaw(option.contextPath) : of(null);
+    // Active publications carry the provider league ID, historical documents the canonical one; accept exactly these two.
+    const canonicalLeagueID$ = defer(() => this.dataService.getTeamSeasons()).pipe(
+      map(model => model.CanonicalLeagueID || null), catchError(() => of(null)));
     return combineLatest({
       data: this.loadMatchupsAndRecaps(option, currentRecaps$),
       active: activeSource$.pipe(catchError(() => of(null))),
-      history: historySource$.pipe(catchError(() => of(null)))
-    }).pipe(map(({ data, active, history }): SeasonScheduleData => {
+      history: historySource$.pipe(catchError(() => of(null))),
+      canonicalLeagueID: canonicalLeagueID$
+    }).pipe(map(({ data, active, history, canonicalLeagueID }): SeasonScheduleData => {
       const { matchups } = data;
-      const historical = history && leagueID && String(history.LeagueID) === leagueID
+      const leagueIDs = [leagueID, canonicalLeagueID].filter((id): id is string => !!id);
+      const historical = history && leagueIDs.includes(String(history.LeagueID))
         && String(history.Season) === option.season ? history.Weeks ?? [] : [];
       const contexts = historical.filter(context =>
         historical.filter(candidate => candidate.Week === context.Week).length === 1
-        && validContext(context, option.season, leagueID, matchups));
-      let activeContext = validContext(active, option.season, leagueID, matchups) ? active : null;
+        && validContext(context, option.season, leagueIDs, matchups));
+      let activeContext = validContext(active, option.season, leagueIDs, matchups) ? active : null;
       const previous = contexts.find(context => context.Week === activeContext?.Week);
       // An incomplete active snapshot must not erase valid historical matchup membership.
       if (previous && activeContext && previous.FantasyMatchups.some(matchup =>

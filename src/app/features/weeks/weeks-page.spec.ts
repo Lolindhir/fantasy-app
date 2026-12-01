@@ -407,6 +407,35 @@ describe('WeeksPageComponent', () => {
     expect((host.querySelector('.schedule-played .week-matchup') as HTMLButtonElement).disabled).toBeFalse();
   });
 
+  it('opens finished weeks whose published history carries the canonical league ID, and rejects foreign leagues', async () => {
+    const context = (week: number, leagueID: string) => ({
+      Season: '2026', LeagueID: leagueID, Week: week, FantasyMatchups: [{ FantasyMatchupID: `2026-${week}`, TeamIDs: [1, 2] }]
+    }) as unknown as FantasyGameContextReadModel;
+    dataService.getFantasyGameContextBase.and.returnValue(of(context(3, 'league-current')));
+    // Published history documents use the canonical league ID (the mocked team-season lookup), the active file the provider ID.
+    dataService.getFantasyGameContextHistory.and.returnValue(of({
+      Season: '2026', LeagueID: 'test', Weeks: [context(2, 'test')]
+    } as unknown as HistoricalFantasyGameContextSeason));
+    const host = await create({}, 'overview');
+    (host.querySelector('.schedule-played-toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect((host.querySelector('.schedule-played .week-matchup') as HTMLButtonElement).disabled).toBeFalse();
+  });
+
+  it('keeps finished weeks of a foreign league history disabled', async () => {
+    const context = (week: number, leagueID: string) => ({
+      Season: '2026', LeagueID: leagueID, Week: week, FantasyMatchups: [{ FantasyMatchupID: `2026-${week}`, TeamIDs: [1, 2] }]
+    }) as unknown as FantasyGameContextReadModel;
+    dataService.getFantasyGameContextBase.and.returnValue(of(context(3, 'league-current')));
+    dataService.getFantasyGameContextHistory.and.returnValue(of({
+      Season: '2026', LeagueID: 'other-league', Weeks: [context(2, 'other-league')]
+    } as unknown as HistoricalFantasyGameContextSeason));
+    const host = await create({}, 'overview');
+    (host.querySelector('.schedule-played-toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect((host.querySelector('.schedule-played .week-matchup') as HTMLButtonElement).disabled).toBeTrue();
+  });
+
   it('enriches only the active context on explicit detail opening, without reloading membership', async () => {
     const active = { Season: '2026', LeagueID: 'league-current', Week: 3, FantasyMatchups: [{ FantasyMatchupID: '2026-3', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
     const finished = { Season: '2026', LeagueID: 'league-current', Week: 2, FantasyMatchups: [{ FantasyMatchupID: '2026-2', TeamIDs: [1, 2] }] } as unknown as FantasyGameContextReadModel;
