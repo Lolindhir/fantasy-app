@@ -28,7 +28,7 @@ export interface RawTransaction {
   Week: number;
   CreatedAt: number; // Submission provenance, not the effective league event time.
   CreatedDate: string;
-  EffectiveAt?: number; // Shared Derived v2; optional when reading pre-migration app files.
+  EffectiveAt?: number; // Authoritative Shared Derived v2 field; missing legacy/malformed delivery is rejected by the mapper.
   RosterIDs: Array<number | string>;
   Adds: TransactionPlayerRosterMap | null;
   Drops: TransactionPlayerRosterMap | null;

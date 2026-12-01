@@ -45,6 +45,8 @@ import { DecisionWindowContextPopoverComponent } from '../decision-window-contex
 import { DraftPickContextTriggerComponent } from '../draft-pick-context/draft-pick-context-trigger';
 import type { DraftPickContext, DraftPickOwnerDisplay } from '../draft-pick-context/draft-pick-context.models';
 import type { PlayerWeekProjectionView } from '../../utils/player-week-projection.util';
+import { resolveWeekPointsContext, type WeekPointsContext } from '../../utils/player-week-points.util';
+import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-game-context.models';
 import { PlayerListComponent, type PlayerListColumn } from '../player-list/player-list';
 import { SalaryAssetLeaderboardComponent } from '../salary-asset-leaderboard/salary-asset-leaderboard';
 import { SalaryHealthIndicatorComponent } from '../salary-health-indicator/salary-health-indicator';
@@ -151,6 +153,9 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
   /** Season lineup efficiency of this team (generator value of WeeklyRecaps.json); null while unknown. */
   lineupEfficiency: WeeklyRecapSeasonEfficiency | null = null;
   weekProjections: ReadonlyMap<string, PlayerWeekProjectionView> | null = null;
+  /** Published fantasy game context of the current week (points per game); null while loading or unavailable. */
+  gameContext: FantasyGameContextReadModel | null = null;
+  weekPointsContext: WeekPointsContext | null = null;
   /** Rivals is the last tab: seven fixed tabs before it plus the conditional Lineup tab. */
   selectedTabIndex = this.data.initialTab === 'lineup' && this.decisionWindowPhaseActive
     ? 2
@@ -183,6 +188,11 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     }));
     this.subscriptions.add(this.dataService.getPlayerWeekProjections().subscribe(projections => {
       this.weekProjections = projections;
+      this.weekPointsContext = resolveWeekPointsContext(projections, this.gameContext);
+    }));
+    this.subscriptions.add(this.dataService.getFantasyGameContext().pipe(catchError(() => of(null))).subscribe(context => {
+      this.gameContext = context;
+      this.weekPointsContext = resolveWeekPointsContext(this.weekProjections, context);
     }));
     if (!this.decisionWindowPhaseActive) return;
 
@@ -250,7 +260,8 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
       groupMode,
       sortMode,
       this.roster,
-      lockContextRequired ? this.rosterNextLockContext : undefined
+      lockContextRequired ? this.rosterNextLockContext : undefined,
+      this.weekPointsContext
     );
   }
 

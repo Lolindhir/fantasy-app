@@ -24,6 +24,13 @@
           (click)="selectTab('week')">
           Week
         </button>
+        <button
+          class="activity-tab"
+          type="button"
+          [class.active]="activeTab() === 'nfl'"
+          (click)="selectTab('nfl')">
+          NFL
+        </button>
       </div>
 
       <mat-form-field appearance="outline" class="weeks-season-select" subscriptSizing="dynamic">
@@ -43,7 +50,7 @@
       <mat-card class="weeks-empty-card">
         <mat-card-content>Loading season…</mat-card-content>
       </mat-card>
-    } @else if (weekTabs().length === 0) {
+    } @else if (weekTabs().length === 0 && activeTab() !== 'nfl') {
       <mat-card class="weeks-empty-card">
         <mat-card-content>No matchup data is available for {{ activeSeason()!.season }}.</mat-card-content>
       </mat-card>
@@ -125,9 +132,6 @@
           </button>
         }
       </nav>
-      @if (firstPlayoffWeek() !== null) {
-        <p class="week-bar-legend">Playoff weeks are outlined in violet.</p>
-      }
 
       <section class="week-section" aria-label="Week results">
         <h2 class="week-title">
@@ -151,11 +155,99 @@
             <app-week-recap-content
               [recap]="recap().content"
               [teams]="teams()"
+              [playerIdentities]="recapPlayerIdentities()"
               [nflTeams]="nflTeams()"
               emptyMessage="No recap is available for this week."></app-week-recap-content>
           }
         </section>
       </section>
+    } @else if (activeTab() === 'nfl') {
+      @if (!nflWeekView()) {
+        <mat-card class="weeks-empty-card">
+          <mat-card-content>No NFL schedule is available for {{ activeSeason()!.season }}.</mat-card-content>
+        </mat-card>
+      } @else {
+        <nav class="week-bar" aria-label="NFL weeks">
+          @for (chip of nflChips(); track chip.week) {
+            <button
+              type="button"
+              class="week-chip"
+              [class.week-chip--active]="chip.week === selectedNflWeek()"
+              [class.week-chip--playoff]="chip.isFantasyPlayoff"
+              [class.week-chip--first-playoff]="chip.isFirstFantasyPlayoff"
+              [class.week-chip--outside]="chip.isOutsideFantasy"
+              [attr.aria-pressed]="chip.week === selectedNflWeek()"
+              [attr.aria-label]="'NFL week ' + chip.week + (chip.isFantasyPlayoff ? ' (fantasy playoffs)' : '')"
+              (click)="selectNflWeek(chip.week)">
+              {{ chip.week }}
+            </button>
+          }
+        </nav>
+
+        <section class="week-section nfl-week" aria-label="NFL games">
+          @if (nflWeekView(); as view) {
+            @if (view.isOutsideFantasy) {
+              <p class="nfl-week-note">No fantasy games this week. NFL games are shown for reference only.</p>
+            }
+            @for (day of view.days; track day.key) {
+              <section class="nfl-day">
+                <h3 class="nfl-day-title">{{ day.label }}</h3>
+                <div class="nfl-tiles">
+                  @for (tile of day.tiles; track tile.gameId) {
+                    <button
+                      type="button"
+                      class="nfl-tile"
+                      [class.nfl-tile--static]="!tile.clickable"
+                      [disabled]="!tile.clickable"
+                      [attr.aria-label]="nflTileLabel(tile)"
+                      (click)="openNflGame(tile.appGameId)">
+                      <span class="nfl-tile-main">
+                        <span class="nfl-team" [class.nfl-team--winner]="tile.awayWon">
+                          @if (tile.away.logo) { <img class="nfl-logo" [src]="tile.away.logo" alt="" loading="lazy" /> }
+                          <span class="nfl-abbr">{{ tile.away.abbr }}</span>
+                        </span>
+                        <span class="nfl-score">
+                          @if (tile.final) {
+                            <span [class.nfl-score--winner]="tile.awayWon">{{ tile.awayScore }}</span>
+                            <span class="nfl-score-sep">–</span>
+                            <span [class.nfl-score--winner]="tile.homeWon">{{ tile.homeScore }}</span>
+                          } @else {
+                            <span class="nfl-kickoff">{{ tile.kickoffLabel ?? 'TBD' }}</span>
+                          }
+                        </span>
+                        <span class="nfl-team nfl-team--right" [class.nfl-team--winner]="tile.homeWon">
+                          <span class="nfl-abbr">{{ tile.home.abbr }}</span>
+                          @if (tile.home.logo) { <img class="nfl-logo" [src]="tile.home.logo" alt="" loading="lazy" /> }
+                        </span>
+                      </span>
+                      <span class="nfl-tile-footer">
+                        <span class="nfl-status" [class.nfl-status--final]="tile.final">{{ tile.statusLabel }}</span>
+                        @if (tile.starterCount !== null) {
+                          <span class="nfl-stars" [class.nfl-stars--none]="tile.starterCount === 0">{{ tile.starterCount }} ★</span>
+                        }
+                      </span>
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+            @if (view.byes.length) {
+              <section class="nfl-byes" aria-label="Teams on bye">
+                <h3 class="nfl-day-title">Bye</h3>
+                <div class="nfl-bye-list">
+                  @for (team of view.byes; track team.key) {
+                    @if (team.logo) {
+                      <img class="nfl-bye-logo" [src]="team.logo" [alt]="team.abbr" [title]="team.abbr" loading="lazy" />
+                    } @else {
+                      <span class="nfl-bye-abbr">{{ team.abbr }}</span>
+                    }
+                  }
+                </div>
+              </section>
+            }
+          }
+        </section>
+      }
     }
   }
 </div>

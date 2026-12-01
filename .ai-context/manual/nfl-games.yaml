@@ -95,17 +95,18 @@ operation:
   check: python3 tools/nfl_games_materialize.py --season 2026 --check
   full: python3 tools/nfl_games_materialize.py --all-seasons
   publication: >
-    After a successful normal full NFL Source sync or a successful targeted
-    nflverse.schedule-odds Source refresh, sync-nfl-source-data.yml runs a
+    After a successful normal full NFL Source sync, a successful targeted
+    nflverse.schedule-odds Source refresh or a successful NFL Live game-finality run
+    (index step only, so final scores follow finality; no GameDetails, no historical replay), sync-nfl-source-data.yml runs a
     dependent nfl_games_derived job that verifies
     real-source clean-root restore, then executes the existing rebuild-and-retry
     publisher from current main with scope nfl-games and only
     data-derived/nfl-games as allowed write destination.
   activation: productive-after-verified-main-publication
   workflow: .github/workflows/sync-nfl-source-data.yml
-  sourceTrigger: full-source-or-scoped-schedule-odds
+  sourceTrigger: full-source-or-scoped-schedule-odds-or-nfl-live-game-finality-index-only
   excludedTriggers:
-    - nfl-live-game-finality
+    - nfl-live-game-finality-gamedetails-and-historical-replay
     - unrelated-targeted-NFL-source-dataset-refresh
     - league-live
   outputScope: data-derived/nfl-games/**
@@ -122,7 +123,18 @@ guards:
   - stable-sort-game-id-week-type
   - no-op-on-identical-content
   - clean-root-restorable-from-three-canonical-inputs
-  - no-UI-or-fantasy-projection-consumer-in-this-issue
+  - no-UI-or-fantasy-projection-consumer-in-this-issue-1077-app-consumer-is-issue-1760
+appConsumer:
+  issue: 1760
+  generator: tools/nfl_schedule_app_publish.py
+  outputs:
+    - public/data/NflSchedule.json
+    - public/data/past_seasons/NflSchedule/NflSchedule_<season>.json
+  rules:
+    - Pure reshaping of the persisted index per NFL week; seasons come from the league manifest, no season or week is hard-coded.
+    - Adds the FantasyGameContext game key (AppGameID), the bye teams (teams of the season that do not play in a regular-season week) and the fantasy-week flags from the canonical league week structure.
+    - Scores only for final games; no live score exists in any source. Overtime is not part of the product, so the App shows Final without an overtime marker.
+    - Written only on a semantic difference by the existing League Live (current season, fail-soft) and update-history (earlier seasons) writers; public/data is an already declared prefix.
 futureGameDetailDirection:
   confirmedAt: 2026-11-14
   status: v2-dynamic-derived-writer-productive

@@ -84,10 +84,12 @@ describe('Team detail scoped data loading', () => {
     return { component, data, dialog };
   }
 
-  it('passes the exact NFL teams from the full mapped context to the dialog', () => {
+  it('passes the exact NFL teams from the full mapped context to the dialog', async () => {
     const { data, dialog } = create();
     new TeamDetailDialogService(data, dialog).open(1, { initialTab: 'rivals' });
     expect(data.getLeagueWithPlayers).toHaveBeenCalledOnceWith(['Salary']);
+    // The service opens the dialog after a lazy import, so wait for the call.
+    for (let i = 0; i < 50 && dialog.open.calls.count() === 0; i++) await new Promise(resolve => setTimeout(resolve, 10));
     expect(dialog.open).toHaveBeenCalledTimes(1);
     const passedData = dialog.open.calls.mostRecent()?.args[1]?.data;
     if (!passedData || typeof passedData !== 'object' || !('nflTeams' in passedData) || !('initialTab' in passedData)) {

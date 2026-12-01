@@ -1,5 +1,6 @@
+import type { LeagueSummary } from '../../core/models/league.models';
 import type { SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../core/models/season-statistics.models';
-import { buildSeasonUpsetCard, formatExpectedRecord, formatPercent, formatSigned, statisticsByTeam } from './season-statistics-view.util';
+import { buildSeasonUpsetCard, formatExpectedRecord, formatPercent, formatSigned, statisticsByTeam, currentStatisticsByTeam } from './season-statistics-view.util';
 
 function team(id: number, owner: string): SeasonStatisticsTeam {
   return {
@@ -27,6 +28,24 @@ describe('season statistics view util', () => {
 
   it('indexes teams by TeamID text', () => {
     expect(statisticsByTeam([team(1, 'Ann')]).get('1')?.Owner).toBe('Ann');
+  });
+
+  it('attaches stats only to a complete coherent regular-season standings snapshot', () => {
+    const source = doc(2026, {
+      RegularSeasonGames: 13, AsOf: { LeagueScoredWeek: 3, CompletedWeeks: 3 },
+      Teams: [team(1, 'Ann'), team(2, 'Bob')].map(t => ({ ...t, Points: 100, PointsAgainst: 120 }))
+    });
+    const league = {
+      Season: '2026', FinalScoredWeek: 3, PlayoffStartWeek: 14,
+      Teams: source.Teams.map(t => ({ TeamID: t.TeamID, Owner: t.Owner,
+        Placements: { Current: { Regular: { Wins: t.Wins, Losses: t.Losses, Ties: t.Ties, Points: t.Points, PointsAgainst: t.PointsAgainst } } } }))
+    } as unknown as LeagueSummary;
+    expect(currentStatisticsByTeam(source, league)?.size).toBe(2);
+    expect(currentStatisticsByTeam(source, { ...league, FinalScoredWeek: 4 })).toBeNull();
+    expect(currentStatisticsByTeam({ ...source, Teams: [source.Teams[0], source.Teams[0]] }, league)).toBeNull();
+    expect(currentStatisticsByTeam({ ...source, Teams: [{ ...source.Teams[0], Owner: 'Other' }, source.Teams[1]] }, league)).toBeNull();
+    expect(currentStatisticsByTeam({ ...source, Teams: [{ ...source.Teams[0], Points: 99 }, source.Teams[1]] }, league)).toBeNull();
+    expect(currentStatisticsByTeam({ ...source, AsOf: undefined }, league)).toBeNull();
   });
 
   it('formats percentages and keeps unknown visible', () => {

@@ -9,7 +9,7 @@ import type { FantasyTeam } from '../../../core/models/league.models';
 import { MatMenuModule } from '@angular/material/menu';
 import { DraftPickContextPopoverComponent } from '../draft-pick-context/draft-pick-context-popover';
 import type { DraftPickContext } from '../draft-pick-context/draft-pick-context.models';
-import type { Player } from '../../../core/models/player.models';
+import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
@@ -39,6 +39,7 @@ export class TransactionCardComponent {
   @Input() teams: readonly FantasyTeam[] = [];
 
   private readonly dialog = inject(MatDialog);
+  private readonly playerDetail = inject(PlayerDetailDialogService);
   private readonly cache = new WeakMap<TransactionParticipant, {
     incoming: TransactionCardAsset[];
     outgoing: TransactionCardAsset[];
@@ -96,13 +97,16 @@ export class TransactionCardComponent {
     this.expanded = !this.expanded;
   }
 
-  openPlayer(player: Player | undefined): void {
-    if (!player) return;
-    this.dialog.open(PlayerDetailDialogComponent, {
-      data: player,
-      width: '800px',
-      maxHeight: '90vh',
-      panelClass: 'player-dialog'
-    });
+  openPlayer(asset: TransactionCardAsset): void {
+    if (asset.player) {
+      this.dialog.open(PlayerDetailDialogComponent, {
+        data: asset.player,
+        width: '800px',
+        maxHeight: '90vh',
+        panelClass: 'player-dialog'
+      });
+    } else if (asset.identity) {
+      void this.playerDetail.openReference(asset.identity);
+    }
   }
 }

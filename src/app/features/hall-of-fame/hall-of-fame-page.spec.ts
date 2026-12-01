@@ -161,14 +161,14 @@ describe('HallOfFamePageComponent', () => {
     expect(overview.querySelector('.all-time-crest')?.textContent).toBe('📊');
     expect(overview.querySelector('.all-time-heading h2')?.textContent).toBe('All-Time Standings');
     expect(overview.querySelector('[aria-selected="true"]')?.textContent?.trim()).toBe('Overall');
-    expect(overview.querySelector('.all-time-team-name')?.textContent).toBe('Renamed Aces');
-    expect(overview.querySelector('.all-time-team-logo')?.getAttribute('src')).toBe('team.png');
+    expect(overview.querySelector('.team-identity__name')?.textContent).toBe('Renamed Aces');
+    expect(overview.querySelector('.team-identity__avatar img')?.getAttribute('src')).toBe('team.png');
     expect(overview.querySelector('.all-time-owner')).toBeNull();
     (overview.querySelectorAll('button[role="tab"]')[1] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(overview.querySelector('[aria-selected="true"]')?.textContent?.trim()).toBe('Regular Season');
-    expect(overview.querySelector('.regular-team-name')?.textContent).toBe('Renamed Aces');
-    expect(overview.querySelector('.regular-team-logo')?.getAttribute('src')).toBe('team.png');
+    expect(overview.querySelector('.team-identity__name')?.textContent).toBe('Renamed Aces');
+    expect(overview.querySelector('.team-identity__avatar img')?.getAttribute('src')).toBe('team.png');
     expect(overview.querySelector('.regular-owner')).toBeNull();
   });
 

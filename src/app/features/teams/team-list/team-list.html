@@ -80,14 +80,14 @@
     <ng-container matColumnDef="fantasyTeam">
       <th mat-header-cell *matHeaderCellDef class="table-text"> Owner </th>
       <td mat-cell *matCellDef="let player" class="table-text">
-        <img 
-          *ngIf="player.TeamFantasy?.Avatar" 
-          [src]="player.TeamFantasy.Avatar" 
-          alt="Logo" 
-          width="25"
-          matTooltip="{{ player.TeamFantasy.Owner }}" 
+        <app-team-identity
+          *ngIf="player.TeamFantasy as fantasyTeam"
+          [team]="fantasyTeam"
+          [elements]="['logo']"
+          size="small"
+          matTooltip="{{ fantasyTeam.Owner }}"
           matTooltipPosition="above"
-        />
+        ></app-team-identity>
       </td>
     </ng-container>
 

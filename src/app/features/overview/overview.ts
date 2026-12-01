@@ -1,3 +1,5 @@
+import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
+import { TeamIdentityComponent } from '../../shared/components/team-identity/team-identity';
 import { GlyphComponent } from '../../shared/components/glyph/glyph';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
@@ -36,6 +38,8 @@ import {
   buildAllTimeStandings,
   buildCurrentStandings,
   findBestRecordTeam,
+  findCurrentWinningStreakLeader,
+  findPublishedPointDifferentialLeader,
   buildSeasonResults,
   getCurrentSeasonAwards,
   buildSeasonAwardItems,
@@ -82,6 +86,8 @@ interface DraftPickOverviewRow {
   ownerAbbr: string;
   ownerAvatar: string | null;
   ownerFallback: string;
+  /** Resolved current owner; null when the roster ID is unknown (then the row stays a plain label). */
+  ownerTeam: FantasyTeam | null;
   player: Player | null;
   playerDisplay: string | null;
 }
@@ -92,24 +98,13 @@ interface DraftSeasonDashboard {
   recentPicks: DraftPickOverviewRow[];
 }
 
-interface SeasonPulseMetric {
-  label: string;
-  value: string;
-}
-
-interface SeasonPulse {
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  metrics: SeasonPulseMetric[];
-}
-
 interface SeasonLeaderCard {
   icon: string;
   label: string;
   team: string;
   avatar: string | null;
   fallback: string;
+  teamRef: FantasyTeam;
   value: string;
   detail: string;
 }
@@ -119,6 +114,7 @@ interface SeasonLeaderCard {
   imports: [
     CommonModule,
     GlyphComponent,
+    TeamIdentityComponent,
     RouterLink,
     SharedMaterialImports,
     SeasonResultsComponent,
@@ -179,7 +175,6 @@ export class OverviewComponent {
         : null;
 
       const draftSeasonDashboard = this.buildDraftSeasonDashboard(drafts, teams, players, currentSeason, draftSeason);
-      const seasonPulse = activeLeague ? this.buildSeasonPulse(league) : null;
       const seasonLeaders = activeLeague ? this.buildSeasonLeaders(league, teams) : [];
       const recentMoves = activeLeague ? this.buildRecentMoves(transactions, currentSeason) : [];
       const lastWaiverPickAt = buildLastWaiverPickByTeam(transactions, currentSeason);
@@ -209,7 +204,6 @@ export class OverviewComponent {
         salaryByTeam,
         capCheckSummary,
         draftSeasonDashboard,
-        seasonPulse,
         seasonLeaders,
         recentMoves,
         lastWaiverPickAt,
@@ -239,50 +233,6 @@ export class OverviewComponent {
     return ['Pre-Season', 'In-Season', 'Playoffs'].includes(status);
   }
 
-  private buildSeasonPulse(league: League): SeasonPulse {
-    const currentWeek = league.CurrentWeek
-      ?? Math.min(Math.max(league.FinalScoredWeek + 1, 1), league.LastLeagueWeek);
-    const commonMetrics: SeasonPulseMetric[] = [
-      { label: 'Current', value: `Week ${currentWeek}` },
-      { label: 'Trade deadline', value: `Week ${league.TradeDeadlineWeek}` },
-      { label: 'Playoffs start', value: `Week ${league.PlayoffStartWeek}` }
-    ];
-
-    if (league.Status === 'Pre-Season') {
-      return {
-        eyebrow: 'Season Pulse',
-        title: `Season ${league.Season} is ready`,
-        subtitle: `Week ${currentWeek} is next · regular season ahead`,
-        metrics: commonMetrics
-      };
-    }
-
-    if (league.Status === 'Playoffs') {
-      return {
-        eyebrow: 'Playoff Pulse',
-        title: `Playoffs · Week ${currentWeek}`,
-        subtitle: `Postseason started in Week ${league.PlayoffStartWeek}`,
-        metrics: [
-          { label: 'Current', value: `Week ${currentWeek}` },
-          { label: 'Last scored', value: `Week ${league.FinalScoredWeek}` },
-          { label: 'League season', value: league.Season }
-        ]
-      };
-    }
-
-    const scoredWeeks = league.FinalScoredWeek;
-    const scoredWeekLabel = scoredWeeks === 1 ? 'week scored' : 'weeks scored';
-
-    return {
-      eyebrow: 'Season Pulse',
-      title: `Week ${currentWeek}`,
-      subtitle: scoredWeeks > 0
-        ? `Regular season · ${scoredWeeks} ${scoredWeekLabel}`
-        : 'Regular season is underway',
-      metrics: commonMetrics
-    };
-  }
-
   private buildSeasonLeaders(league: League, teams: FantasyTeam[]): SeasonLeaderCard[] {
     if (league.FinalScoredWeek <= 0 || teams.length === 0) {
       return [];
@@ -293,10 +243,7 @@ export class OverviewComponent {
       return [];
     }
     const pointsLeader = [...teams].sort((left, right) => right.Points - left.Points)[0];
-    const streakLeader = teams
-      .map(team => ({ team, wins: this.getWinningStreakLength(team.Streak) }))
-      .filter(entry => entry.wins > 0)
-      .sort((left, right) => right.wins - left.wins || right.team.Points - left.team.Points)[0];
+    const streakLeader = findCurrentWinningStreakLeader(teams);
 
     const leaders: SeasonLeaderCard[] = [
       this.buildSeasonLeaderCard(
@@ -324,10 +271,9 @@ export class OverviewComponent {
         `${streakLeader.team.Points.toFixed(1)} PF`
       ));
     } else {
-      const pointDiffLeader = [...teams].sort(
-        (left, right) => (right.Points - right.PointsAgainst) - (left.Points - left.PointsAgainst)
-      )[0];
-      const pointDiff = pointDiffLeader.Points - pointDiffLeader.PointsAgainst;
+      const differential = findPublishedPointDifferentialLeader(league, teams);
+      if (!differential) return leaders;
+      const { team: pointDiffLeader, differential: pointDiff } = differential;
 
       leaders.push(this.buildSeasonLeaderCard(
         'compare_arrows',
@@ -356,14 +302,10 @@ export class OverviewComponent {
       team: teamName,
       avatar: team.Avatar || null,
       fallback: this.formatOwnerFallback(teamName),
+      teamRef: team,
       value,
       detail
     };
-  }
-
-  private getWinningStreakLength(streak: string): number {
-    const match = /^W(\d+)$/i.exec(streak?.trim() ?? '');
-    return match ? Number(match[1]) : 0;
   }
 
   private buildRecentMoves(transactions: Transaction[], season: string): Transaction[] {
@@ -444,6 +386,7 @@ export class OverviewComponent {
       ownerAbbr: owner?.TeamAbbr ?? this.formatOwnerFallback(ownerName),
       ownerAvatar: owner?.Avatar ?? null,
       ownerFallback: this.formatOwnerFallback(ownerName),
+      ownerTeam: owner ?? null,
       player,
       playerDisplay: includePlayer ? player?.NameShort ?? pick.PlayerName ?? 'Selected' : null
     };
@@ -687,16 +630,6 @@ export class OverviewComponent {
     return `${count}` + Array(1).fill(emoji).join('');
   }
 
-  formatSalaryDollars(amount: number, plus: boolean, afterPoint: number): string {
-    if(amount >= 0){
-      if (plus) {
-        return `+ $${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      } else {
-        return `$${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      }
-    } else {
-      return `- $${(-amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-    }
-  }
+  readonly formatSalaryDollars = formatSalaryDollars;
 
 }

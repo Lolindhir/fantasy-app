@@ -1,6 +1,6 @@
 import type { RawTeamSeasonTeam, TeamSeasonsReadModel } from '../../core/models/team-season.models';
 import type { FantasyTeam } from '../../core/models/league.models';
-import { DEFAULT_TEAM_AVATAR, TeamSeasonLookup, teamsWithSeasonIdentity } from './team-season.service';
+import { DEFAULT_TEAM_AVATAR, TeamSeasonLookup, canOpenTeamForSeason, teamsWithSeasonIdentity } from './team-season.service';
 
 const team = (teamId: number, name: string, abbr: string, avatar: string | null): RawTeamSeasonTeam => ({
   TeamID: teamId, CanonicalLeagueRosterID: `r${teamId}`, CanonicalLeagueMemberID: `m${teamId}`, OwnerID: `u${teamId}`,
@@ -66,5 +66,31 @@ describe('teamsWithSeasonIdentity', () => {
     expect(teamsWithSeasonIdentity(current, lookup, 2025)[0].Team).toBe('New Name');
     expect(teamsWithSeasonIdentity(current, null, '2024')[0].Team).toBe('New Name');
     expect(teamsWithSeasonIdentity(current, lookup, '2020')[0].Team).toBe('New Name');
+  });
+});
+
+describe('canOpenTeamForSeason', () => {
+  const sameManager: TeamSeasonsReadModel = {
+    ...model,
+    Seasons: [
+      { Season: '2024', Teams: [team(1, 'A', 'A', null), { ...team(2, 'B', 'B', null), OwnerID: 'other' }] },
+      { Season: '2025', Teams: [team(1, 'A', 'A', null), team(2, 'B', 'B', null)] }
+    ]
+  };
+  const lookup = new TeamSeasonLookup(sameManager);
+
+  it('always opens the current season and treats a missing season as current context', () => {
+    expect(canOpenTeamForSeason(lookup, '2025', 2)).toBeTrue();
+    expect(canOpenTeamForSeason(null, null, 2)).toBeTrue();
+  });
+
+  it('opens an earlier season only for the verified same manager', () => {
+    expect(canOpenTeamForSeason(lookup, 2024, 1)).toBeTrue();
+    expect(canOpenTeamForSeason(lookup, 2024, 2)).toBeFalse();
+    expect(canOpenTeamForSeason(lookup, 2024, 9)).toBeFalse();
+  });
+
+  it('does not open a season-bound reference without a lookup', () => {
+    expect(canOpenTeamForSeason(null, '2024', 1)).toBeFalse();
   });
 });

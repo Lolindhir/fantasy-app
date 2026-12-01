@@ -5,20 +5,17 @@ import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
 import { mapRawLeagueData, mapRawLeagueSummary } from '../mappers/league.mapper';
 import { mapRawPlayerIdentity, mapRawPlayerToPlayer } from '../mappers/player.mapper';
 import { mapRawTransactions } from '../mappers/transaction.mapper';
+import type { NflScheduleReadModel } from '../models/nfl-schedule.models';
 import type { DecisionWindowsReadModel } from '../models/decision-window.models';
 import type { RawDraft } from '../models/draft.models';
 import type {
-  FantasyGameContextProjectionDisplay,
   FantasyGameContextReadModel,
   HistoricalFantasyGameContextSeason
 } from '../models/fantasy-game-context.models';
 import type { FantasyTeam, League, LeagueSummary, RawLeague } from '../models/league.models';
-import type { MatchupProjectionMatchup, MatchupProjectionsReadModel } from '../models/matchup-projections.models';
+import type { MatchupProjectionsReadModel } from '../models/matchup-projections.models';
 import type { MatchupsReadModel } from '../models/matchup.models';
-import type {
-  PlayerWeekFantasyProjection,
-  PlayerWeekFantasyReadModel
-} from '../models/player-week-fantasy.models';
+import type { PlayerWeekFantasyReadModel } from '../models/player-week-fantasy.models';
 import type {
   NFLTeam,
   Player,
@@ -36,6 +33,7 @@ import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-histo
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
 import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
+import { enrichFantasyGameContextWithProjections } from '../utils/fantasy-context-projections.util';
 import { mergeCompletedRawTransactions } from '../utils/transaction-history.util';
 import { buildPlayerWeekProjections, type PlayerWeekProjectionView } from '../../shared/utils/player-week-projection.util';
 import { sortPlayers } from '../../shared/utils/player-sort.util';
@@ -59,6 +57,12 @@ export interface LeagueWithPlayers {
   nflTeams: NFLTeam[];
 }
 
+/** Current roster membership plus the existing League.json-only display summary. */
+export interface LeagueRosterSummary {
+  league: LeagueSummary;
+  rosterPlayerIds: readonly string[];
+}
+
 export interface PlayerJourneySources {
   transactions: Transaction[];
   drafts: RawDraft[];
@@ -67,97 +71,6 @@ export interface PlayerJourneySources {
 
 export interface LeagueWithPlayersAndTransactions extends LeagueWithPlayers {
   transactions: Transaction[];
-}
-
-function buildProjectionByPlayerID(
-  playerWeekFantasy: PlayerWeekFantasyReadModel
-): Map<string, PlayerWeekFantasyProjection> | null {
-  const result = new Map<string, PlayerWeekFantasyProjection>();
-
-  for (const record of playerWeekFantasy.Records ?? []) {
-    if (record.PlayerID === null || record.PlayerID === undefined || String(record.PlayerID).trim() === '') continue;
-    const playerID = String(record.PlayerID);
-    if (result.has(playerID)) return null;
-    result.set(playerID, record.Projection);
-  }
-
-  return result;
-}
-
-function buildProjectionByMatchupID(
-  matchupProjections: MatchupProjectionsReadModel
-): Map<string, MatchupProjectionMatchup> | null {
-  const result = new Map<string, MatchupProjectionMatchup>();
-  for (const matchup of matchupProjections.Matchups) {
-    const id = matchup.FantasyMatchupID;
-    if (typeof id !== 'string' || id.trim() === '' || result.has(id)) return null;
-    result.set(id, matchup);
-  }
-  return result;
-}
-
-function sameTarget(
-  context: FantasyGameContextReadModel,
-  snapshot: { Season: string | number; Week: number }
-): boolean {
-  return String(context.Season) === String(snapshot.Season)
-    && Number(context.Week) === Number(snapshot.Week);
-}
-
-/**
- * Joins published projection data onto the current FantasyGameContext. This is a pure join:
- * projections, ranges, display level and axes are published data and are never calculated here.
- * Each snapshot joins only when its Season and Week match and its join keys are unambiguous;
- * otherwise that snapshot is ignored without blocking the other snapshot.
- */
-function enrichFantasyGameContextWithProjections(
-  context: FantasyGameContextReadModel,
-  playerWeekFantasy: PlayerWeekFantasyReadModel | null,
-  matchupProjections: MatchupProjectionsReadModel | null
-): FantasyGameContextReadModel {
-  let result = context;
-  const display: FantasyGameContextProjectionDisplay = {
-    PlayerRangeLevel: null,
-    PlayerRangeAxis: null,
-    TeamRangeLevel: null
-  };
-
-  const projectionByPlayerID = playerWeekFantasy && sameTarget(context, playerWeekFantasy)
-    ? buildProjectionByPlayerID(playerWeekFantasy)
-    : null;
-  if (projectionByPlayerID && playerWeekFantasy) {
-    display.PlayerRangeLevel = playerWeekFantasy.Display?.RangeLevel ?? null;
-    display.PlayerRangeAxis = playerWeekFantasy.Display?.RangeAxis ?? null;
-    result = {
-      ...result,
-      Games: result.Games.map(game => ({
-        ...game,
-        FantasyTeams: game.FantasyTeams.map(team => ({
-          ...team,
-          Players: team.Players.map(player => ({
-            ...player,
-            Prediction: projectionByPlayerID.get(String(player.PlayerID)) ?? null
-          }))
-        }))
-      }))
-    };
-  }
-
-  const projectionByMatchupID = matchupProjections && sameTarget(context, matchupProjections)
-    ? buildProjectionByMatchupID(matchupProjections)
-    : null;
-  if (projectionByMatchupID && matchupProjections) {
-    display.TeamRangeLevel = matchupProjections.DisplayLevel;
-    result = {
-      ...result,
-      FantasyMatchups: result.FantasyMatchups.map(matchup => ({
-        ...matchup,
-        Projection: projectionByMatchupID.get(matchup.FantasyMatchupID) ?? null
-      }))
-    };
-  }
-
-  return result === context ? context : { ...result, ProjectionDisplay: display };
 }
 
 @Injectable({
@@ -232,13 +145,21 @@ export class DataService {
     return this.dataApiService.getLeagueRaw().pipe(map(mapRawLeagueSummary));
   }
 
+  /** Keep raw Roster membership separate from display teams; do not resolve non-rostered players. */
+  getLeagueRosterSummary(): Observable<LeagueRosterSummary> {
+    return this.dataApiService.getLeagueRaw().pipe(map(raw => ({
+      league: mapRawLeagueSummary(raw),
+      rosterPlayerIds: [...new Set(raw.Teams.flatMap(team => team.Roster ?? []))]
+    })));
+  }
+
   /** Display-only lookup by published player IDs; no league, draft or cap context is required. */
-  getPlayerIdentitySummaries(playerIds: readonly string[]): Observable<PlayerIdentitySummary[]> {
+  getPlayerIdentitySummaries(playerIds: readonly string[], knownNflTeams?: readonly NFLTeam[]): Observable<PlayerIdentitySummary[]> {
     const ids = new Set(playerIds.map(String));
     if (ids.size === 0) return of([]);
     return forkJoin({
       players: this.dataApiService.getPlayersRaw(),
-      nflTeams: this.dataApiService.getNflTeamsRaw()
+      nflTeams: knownNflTeams !== undefined ? of(knownNflTeams) : this.dataApiService.getNflTeamsRaw()
     }).pipe(map(({ players, nflTeams }) => players
       .filter(player => ids.has(String(player.ID)))
       .map(player => mapRawPlayerIdentity(player, nflTeams))));
@@ -326,27 +247,22 @@ export class DataService {
   }
 
   private getFantasyContextProjectionSources() {
-    return forkJoin({
-      playerWeekFantasy: this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
-      matchupProjections: this.getMatchupProjections().pipe(catchError(() => of(null)))
-    });
+    return [
+      this.getPlayerWeekFantasy().pipe(catchError(() => of(null))),
+      this.getMatchupProjections().pipe(catchError(() => of(null)))
+    ] as const;
   }
 
   /** Enrich an already loaded active context using the same published projection join. */
   getFantasyGameContextWithProjections(context: FantasyGameContextReadModel): Observable<FantasyGameContextReadModel> {
-    return this.getFantasyContextProjectionSources().pipe(
-      map(({ playerWeekFantasy, matchupProjections }) =>
-        enrichFantasyGameContextWithProjections(context, playerWeekFantasy, matchupProjections))
+    return forkJoin(this.getFantasyContextProjectionSources()).pipe(
+      map(([players, matchups]) => enrichFantasyGameContextWithProjections(context, players, matchups))
     );
   }
 
   getFantasyGameContext(): Observable<FantasyGameContextReadModel> {
-    return forkJoin({
-      context: this.getFantasyGameContextBase(),
-      projections: this.getFantasyContextProjectionSources()
-    }).pipe(
-      map(({ context, projections }) =>
-        enrichFantasyGameContextWithProjections(context, projections.playerWeekFantasy, projections.matchupProjections))
+    return forkJoin([this.getFantasyGameContextBase(), ...this.getFantasyContextProjectionSources()]).pipe(
+      map(([context, players, matchups]) => enrichFantasyGameContextWithProjections(context, players, matchups))
     );
   }
 
@@ -437,11 +353,12 @@ export class DataService {
       switchMap(({ current, index }) => {
         const entries = (index?.Seasons ?? [])
           .map(entry => ({ season: String(entry.Season), path: entry.Resources?.SeasonStatistics }))
-          .filter(item => item.path?.Exists && item.path.Path);
+          .filter((item, _, all) => item.path?.Exists && item.path.Path
+            && all.filter(candidate => candidate.season === item.season).length === 1);
         if (entries.length === 0) return of({ current, bySeason: new Map<string, SeasonStatisticsReadModel>() });
         return forkJoin(entries.map(item =>
           this.getPastSeasonStatisticsRaw(item.path!.Path as string).pipe(
-            map(doc => [item.season, doc] as const),
+            map(doc => String(doc.Season) === item.season ? [item.season, doc] as const : null),
             catchError(() => of(null))
           )
         )).pipe(map(results => ({
@@ -470,6 +387,14 @@ export class DataService {
 
   getPastDraftsRaw(path: string): Observable<RawDraft[]> {
     return this.dataApiService.getPastDraftsRaw(path);
+  }
+
+  getNflSchedule(): Observable<NflScheduleReadModel> {
+    return this.dataApiService.getNflScheduleRaw();
+  }
+
+  getPastNflScheduleRaw(path: string): Observable<NflScheduleReadModel> {
+    return this.dataApiService.getPastNflScheduleRaw(path);
   }
 
   getFantasyGameContextHistory(): Observable<HistoricalFantasyGameContextSeason> {

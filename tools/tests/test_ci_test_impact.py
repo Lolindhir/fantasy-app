@@ -65,6 +65,70 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(["angular"], result["blocks"])
         self.assertFalse(result["uncertain"])
 
+    def test_app_publisher_only_change_selects_angular_before_generated_data_changes(self):
+        paths = sorted(p.relative_to(ci.ROOT).as_posix()
+                       for p in (ci.ROOT / "tools").glob("*_app_publish.py"))
+        self.assertIn("tools/matchup_context_app_publish.py", paths)
+        self.assertIn("tools/season_statistics_app_publish.py", paths)
+        for path in paths + ["tools/app_delivery.py"]:
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertIn("angular", result["blocks"])
+                self.assertIn("powershell", result["blocks"])
+                self.assertIn("consumer-restore", result["selected"])
+
+    def test_app_upstream_producer_only_change_selects_angular(self):
+        # The independent review's singleton paths must select Angular without
+        # relying on generated files or a CI/config change to trigger it.
+        shared = ("tools/derived_data_lib/fantasy_game_context.py",
+                  "tools/derived_data_lib/matchup_context.py",
+                  "tools/derived_data_lib/weekly_recaps.py",
+                  "tools/derived_data_lib/season_statistics.py",
+                  "tools/derived_data_lib/models/team_range/v1.py")
+        materializers = ("tools/matchup_context_materialize.py",
+                         "tools/season_statistics_materialize.py",
+                         "tools/weekly_recaps_materialize.py")
+        for path in shared + materializers:
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(["angular", "powershell"], result["blocks"])
+                self.assertIn("consumer-restore", result["selected"])
+                self.assertFalse(result["uncertain"])
+
+    def test_app_upstream_routing_covers_existing_shared_modules_and_materializers(self):
+        # Discover existing paths to avoid a stale hand-maintained product list.
+        root = ci.ROOT / "tools"
+        shared = sorted((root / "derived_data_lib").rglob("*.py"))
+        materializers = sorted(root.glob("*_materialize.py"))
+        self.assertTrue(shared)
+        self.assertTrue(materializers)
+        for file in shared + materializers:
+            with self.subTest(path=file.relative_to(ci.ROOT).as_posix()):
+                result = self.choose(file.relative_to(ci.ROOT).as_posix())
+                self.assertIn("angular", result["blocks"])
+                self.assertIn("powershell", result["blocks"])
+                self.assertIn("consumer-restore", result["selected"])
+
+    def test_non_producer_consumer_restore_change_does_not_select_angular(self):
+        result = self.choose("tools/league_live_output_revision_audit.py")
+        self.assertEqual(["powershell"], result["blocks"])
+        self.assertFalse(result["uncertain"])
+
+    def test_app_consumer_contract_harness_is_angular_only(self):
+        # Exercise the actual inventory registration, not the minimal routing fixture.
+        inventory = json.loads((ci.ROOT / ".github/ci-test-inventory.json").read_text(encoding="utf-8"))
+        for path in ("tools/tests/app-consumer-contract.test.cjs", "tools/tests/app_consumer_contract_check.py"):
+            with self.subTest(path=path):
+                result = ci.select([{"filename": path, "status": "modified"}], inventory)
+                self.assertEqual(["angular"], result["blocks"])
+                self.assertEqual([], result["selected"])
+                self.assertFalse(result["uncertain"])
+
+        # A missing test registration must still fail closed.
+        unregistered = self.choose("tools/tests/app-consumer-contract.test.cjs")
+        self.assertEqual(set(ci.BLOCKS), set(unregistered["blocks"]))
+        self.assertTrue(unregistered["uncertain"])
+
     def test_scheduler_and_powershell_changes_select_their_own_block(self):
         self.assertEqual(["scheduler"], self.choose("tools/run-workflow-scheduler-runtime.cjs")["blocks"])
         self.assertEqual(["scheduler"], self.choose(".github/workflow-schedules.json")["blocks"])
@@ -454,7 +518,7 @@ class FastLaneContractTests(unittest.TestCase):
                                 "./public/requests/ProviderJoinInvariantRegressionTest.ps1",
                                 "./public/requests/DecisionWindowRegressionTest.ps1"],
             "fast-scheduler": ["node --test tools/tests/run-workflow-scheduler*.test.cjs"],
-            "fast-angular": ["Run full Angular unit test suite", "./deploy_action.ps1",
+            "fast-angular": ["python tools/tests/app_consumer_contract_check.py", "Run full Angular unit test suite", "./deploy_action.ps1",
                              "fantasy-team-order", "player-week-fantasy",
                              "overview-weekly-dashboard"],
         }

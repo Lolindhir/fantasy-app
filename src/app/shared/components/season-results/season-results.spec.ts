@@ -1,6 +1,9 @@
+import { NEVER } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import type { SeasonResultsViewModel } from '../../utils/league-standings-view.util';
+import { TeamSeasonService } from '../../services/team-season.service';
+import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import { SeasonResultsComponent } from './season-results';
 
 describe('SeasonResultsComponent remaining playoff placements', () => {
@@ -8,7 +11,11 @@ describe('SeasonResultsComponent remaining playoff placements', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [SeasonResultsComponent]
+      imports: [SeasonResultsComponent],
+      providers: [
+        { provide: TeamDetailDialogService, useValue: { open: () => undefined } },
+        { provide: TeamSeasonService, useValue: { getLookup: () => NEVER } }
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(SeasonResultsComponent);

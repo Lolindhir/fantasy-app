@@ -94,7 +94,7 @@ contract:
   appDelivery:
     current: public/data/SeasonStatistics.json is the product document of the current season plus BiggestUpsetAllTime ({ Season } + BiggestUpset fields), a compatibility projection of the persisted league-records product (ADR-100); the last coherent current file is retained if that input is unavailable; both the current and the past_seasons App files carry an additive TeamAbbr per team row, derived by the generator (tools/team_abbreviation.py, same rule as League.json TeamAbbr) from the team name of that season (Issue #1621)
     history: public/data/past_seasons/SeasonStatistics/SeasonStatistics_<season>.json is the product document of a completed earlier season; indexed by PastSeasonsIndex.json (ConfigUtils PastSeasonResources key SeasonStatistics)
-    frontendRule: Angular displays the values and selects nothing and calculates nothing (Regel 4). Strength of schedule is not displayed.
+    frontendRule: Angular displays published statistics without recomputing them (Regel 4). Standings and Stats Season share currentStatisticsByTeam validation against season, completed regular-season cutoff, unique team coverage, owner, record and PF/PA. Historical Stats validate against the requested season's completed standings and published season-specific cutoff, never current roster identity. Wrong-season or duplicate archive index entries are rejected; standings and independent injury data remain available when optional statistics are unknown. Strength of schedule is not displayed.
 
 writers:
   - workflow: .github/workflows/league-live.yml

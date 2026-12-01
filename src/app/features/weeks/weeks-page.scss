@@ -69,12 +69,6 @@
   color: #fff;
 }
 
-.week-bar-legend {
-  margin: -6px 2px 0;
-  color: var(--weekly-muted);
-  font-size: 0.68rem;
-}
-
 /* Week results */
 .week-section {
   display: flex;
@@ -396,4 +390,176 @@
   .schedule-week { padding: 9px 7px 10px; }
   .schedule-week-header { padding: 0 5px; }
   .week-matchup--schedule { padding: 6px 7px; }
+}
+
+/* NFL tab (Issue #1760): every NFL game of a week as compact tiles */
+.week-chip--outside {
+  border-style: dashed;
+}
+
+.nfl-week {
+  gap: 10px;
+}
+
+.nfl-week-note {
+  margin: 0 5px;
+  color: var(--weekly-muted);
+  font-size: 0.8rem;
+}
+
+.nfl-day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nfl-day-title {
+  margin: 0 8px;
+  color: var(--weekly-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nfl-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 5px;
+}
+
+@media (min-width: 900px) {
+  .nfl-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.nfl-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--weekly-card-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--weekly-card-shadow);
+  color: var(--weekly-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nfl-tile--static,
+.nfl-tile:disabled {
+  cursor: default;
+  color: var(--weekly-text);
+}
+
+.nfl-tile-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+
+.nfl-team {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--weekly-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.nfl-team--right {
+  justify-content: flex-end;
+}
+
+.nfl-logo {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.nfl-score {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  color: var(--weekly-muted);
+  font-size: 1rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.nfl-score--winner {
+  color: var(--weekly-text);
+}
+
+.nfl-score-sep {
+  color: #cbd5e1;
+}
+
+.nfl-kickoff {
+  color: #2563eb;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 520px) {
+  .nfl-kickoff,
+  .nfl-score {
+    font-size: 0.8rem;
+  }
+}
+
+.nfl-tile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.nfl-status {
+  color: #2563eb;
+}
+
+.nfl-status--final {
+  color: #15803d;
+}
+
+.nfl-stars {
+  color: var(--weekly-text);
+}
+
+.nfl-stars--none {
+  color: #94a3b8;
+}
+
+.nfl-byes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nfl-bye-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 8px;
+}
+
+.nfl-bye-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.nfl-bye-abbr {
+  color: var(--weekly-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
 }

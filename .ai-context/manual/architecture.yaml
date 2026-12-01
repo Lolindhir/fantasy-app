@@ -365,9 +365,24 @@ frontendStructure:
       responsibility: >
         Low-level HTTP loader for generated JSON files. It loads the common league
         data bundle, Transactions.json for the Moves feature and historical resources.
-        For Past Drafts it reads PastSeasonsIndex.json, normalizes legacy absolute
-        index paths into app-relative data/... URLs and accepts historical Drafts
-        resources stored either as one RawDraft object or as an array of RawDrafts.
+        Historical resource paths from PastSeasonsIndex.json must match the generated
+        data/past_seasons/<resource>/<resource>_<season>.json layout for the requested
+        resource. Legacy absolute filesystem prefixes are normalized to the same
+        local URL; invalid paths fail without an HTTP request. Historical Drafts
+        accept one RawDraft object or an array. Schedule, Team Schedule and Stats
+        Weekly share SeasonScheduleDataService's season/unique-week validation of
+        Matchups and WeeklyRecaps; Stats Weekly uses only those two resources, no
+        FantasyGameContext. Duplicate archive season entries are not selectable.
+        Fast Angular CI runs the same pure TypeScript projection, season-statistics,
+        schedule and cap guards against committed App files and representative
+        outputs of the current Python App publishers (tools/tests/app_consumer_contract_check.py).
+        This read-only test stages producer outputs in an isolated temporary root,
+        never publishes or rewrites checked-in data, and permits independently stale
+        snapshots only through existing fail-soft validation. App publishers, shared
+        Derived modules and materializers select Angular before generated data
+        changes, retaining existing Fast family coverage. The scratch check uses
+        persisted product inputs, not fresh upstream materialization; producer
+        regressions and restore tests remain responsible for validating those inputs.
 
     - path: src/app/core/services/data.service.ts
       responsibility: >

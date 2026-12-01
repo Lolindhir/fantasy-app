@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { TeamLinkDirective } from '../../../../../../shared/directives/team-link.directive';
 import { Component, Input } from '@angular/core';
 import { DraftPickPlayerCardComponent } from '../../../../../../shared/components/draft-pick-player-card/draft-pick-player-card';
 import { CurrentDraftPickChipComponent } from '../../components/current-draft-pick-chip/current-draft-pick-chip';
@@ -7,7 +8,7 @@ import type { DraftPickViewModel, DraftViewModel } from '../../../../models/draf
 @Component({
   selector: 'app-current-draft-list-view',
   standalone: true,
-  imports: [CommonModule, CurrentDraftPickChipComponent, DraftPickPlayerCardComponent],
+  imports: [CommonModule, TeamLinkDirective, CurrentDraftPickChipComponent, DraftPickPlayerCardComponent],
   templateUrl: './current-draft-list-view.html',
   styleUrl: './current-draft-list-view.scss'
 })

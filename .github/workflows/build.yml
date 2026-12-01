@@ -210,6 +210,14 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Setup Python for App publisher contract checks
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run App producer-consumer contract checks
+        run: |
+          python -m pip install "PyYAML>=6,<7"
+          python tools/tests/app_consumer_contract_check.py
       - name: Run fantasy-team ordering regression tests
         run: npx ng test --watch=false --browsers=ChromeHeadless --configuration=fantasy-team-order --include=src/app/shared/utils/fantasy-team-order.util.spec.ts
       - name: Run PlayerWeekFantasy consumer regression tests

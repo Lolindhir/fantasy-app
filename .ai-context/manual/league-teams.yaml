@@ -25,6 +25,7 @@ architecture:
     - Manager fields (OwnerID, Owner, OwnerAvatar) and fantasy-team fields (TeamName, TeamNameSource, TeamAbbr, TeamAvatar) are separate. There is no mixed Avatar field; the manager avatar is never a fallback for the team logo.
     - The name rule and the abbreviation rule keep their previous content (formerly CanonicalLeagueCoreUtils.psm1, TeamUtils.psm1 and the standings loader); only their implementation is unified and the duplicates are removed (Issue #774 step 4).
     - Presentation defaults (neutral default team logo, display fallbacks) belong to the consumer; the product keeps null for missing values.
+    - Stats > Weekly resolves historical matchup participants through TeamSeasonLookup for the selected season. Missing identity shows only a neutral team ID, not today's name or logo. Historical detail navigation requires a matching canonical member for the current team ID; it does not assert franchise continuity (#777).
     - TeamID is the provider roster ID like in standings and rivalry. Franchise continuity and ownership history across seasons stay with Issue #777.
 
 identity:

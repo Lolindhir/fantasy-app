@@ -193,6 +193,8 @@ export interface RawPlayer {
   ESPN: string;
   SleeperDepthChartPosition?: string | null;
   SleeperDepthChartOrder?: number | null;
+  /** NFL bye week of the current season; 0 without a team. */
+  ByeWeek?: number | null;
   College: string;
   HighSchool: string;
   Injured: boolean;

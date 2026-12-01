@@ -18,7 +18,12 @@ class NflGamesPublisherContractTests(unittest.TestCase):
         self.assertEqual(job["needs"], "sync")
         condition = job["if"]
         self.assertIn("needs.sync.result == 'success'", condition)
-        self.assertIn("inputs.materialization_scope != 'game-finality'", condition)
+        self.assertNotIn("inputs.materialization_scope != 'game-finality'", condition)
+        self.assertIn("inputs.dataset == 'nflverse.game-finality'", condition)
+        details = next(
+            step for step in job["steps"] if step["name"].startswith("Rebuild and publish current-season NFL GameDetails")
+        )
+        self.assertIn("inputs.materialization_scope != 'game-finality'", details["if"])
         self.assertIn("!inputs.dataset", condition)
         self.assertIn("inputs.dataset == 'nflverse.schedule-odds'", condition)
         self.assertEqual(job["timeout-minutes"], 90)
@@ -38,13 +43,15 @@ class NflGamesPublisherContractTests(unittest.TestCase):
         self.assertIn("finality", contract["invalidation"])
         self.assertIn("Moneyline", contract["ignoreForThisProduct"])
         operation = contract["operation"]
-        self.assertEqual("full-source-or-scoped-schedule-odds", operation["sourceTrigger"])
+        self.assertEqual(
+            "full-source-or-scoped-schedule-odds-or-nfl-live-game-finality-index-only", operation["sourceTrigger"]
+        )
         self.assertIn("unrelated-targeted-NFL-source-dataset-refresh", operation["excludedTriggers"])
-        self.assertIn("nfl-live-game-finality", operation["excludedTriggers"])
+        self.assertIn("nfl-live-game-finality-gamedetails-and-historical-replay", operation["excludedTriggers"])
         self.assertIn("targeted", operation["publication"])
         self.assertIn("nflverse.schedule-odds", operation["publication"])
         workflow = (ROOT / ".github/workflows/sync-nfl-source-data.yml").read_text(encoding="utf-8")
-        self.assertIn("full NFL Source sync or scoped schedule-odds refresh", workflow)
+        self.assertIn("full NFL Source sync, scoped schedule-odds refresh or NFL Live game-finality", workflow)
         self.assertNotIn("successful full NFL Source sync only", workflow)
         producer = (ROOT / "tools/nfl_games_materialize.py").read_text(encoding="utf-8")
         self.assertIn("Read-only by default; --write is a deliberate opt-in used by the dependent", producer)

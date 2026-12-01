@@ -38,6 +38,7 @@ describe('transaction-history.util', () => {
       Season: season,
       Week: 1,
       CreatedAt: 1,
+      EffectiveAt: 1,
       CreatedDate: `${season}-01-01`,
       RosterIDs: [1],
       Adds: {},

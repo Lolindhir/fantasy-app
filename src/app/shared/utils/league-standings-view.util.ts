@@ -183,6 +183,36 @@ export function findBestRecordTeam(league: League, teams: FantasyTeam[]): Fantas
   return buildCurrentStandings(league, teams)[0]?.team;
 }
 
+/** Presentation-only selection over the published CURRENT streak (e.g. 7W, not the season's longest streak). */
+export function findCurrentWinningStreakLeader(teams: readonly FantasyTeam[]): { team: FantasyTeam; wins: number } | undefined {
+  return teams.map(team => ({
+    team,
+    wins: Number(/^([1-9][0-9]*)W$/.exec(team.Streak?.trim() ?? '')?.[1] ?? 0)
+  })).filter(entry => Number.isSafeInteger(entry.wins) && entry.wins > 0 && Number.isFinite(entry.team.Points))
+    .sort((left, right) => right.wins - left.wins || right.team.Points - left.team.Points)[0];
+}
+
+/** Select the largest published regular-season differential, never derive one from a different snapshot. */
+export function findPublishedPointDifferentialLeader(
+  league: Pick<League, 'Season' | 'Standings'>, teams: readonly FantasyTeam[]
+): { team: FantasyTeam; differential: number } | undefined {
+  const seasons = league.Standings.filter(standing => standing.Season === league.Season);
+  if (seasons.length !== 1) return undefined;
+  const rows = seasons[0].RegularSeason;
+  const byID = new Map(rows.map(row => [String(row.TeamID), row]));
+  if (byID.size !== rows.length || rows.length !== teams.length ||
+      new Set(teams.map(team => String(team.TeamID))).size !== teams.length) return undefined;
+  const values: { team: FantasyTeam; differential: number }[] = [];
+  for (const team of teams) {
+    const row = byID.get(String(team.TeamID));
+    if (!row || typeof row.PointDifference !== 'number' || !Number.isFinite(row.PointDifference)
+        || !Number.isFinite(team.Points) || !Number.isFinite(team.PointsAgainst)
+        || row.Points !== team.Points || row.PointsAgainst !== team.PointsAgainst) return undefined;
+    values.push({ team, differential: row.PointDifference });
+  }
+  return values.sort((left, right) => right.differential - left.differential)[0];
+}
+
 export function buildSeasonResults(teams: FantasyTeam[], league?: League): SeasonResultsViewModel {
   const seasonStanding = league?.Standings?.find(standing => standing.Season === league.Season);
   // A completed playoff result is required before a seasonal achievement is awarded.

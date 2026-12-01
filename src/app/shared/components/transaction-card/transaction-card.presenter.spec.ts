@@ -86,6 +86,7 @@ describe('transaction-card presenter', () => {
     }
     expect(assets[0].player).toBeUndefined();
     expect(assets[1].player).toBeUndefined();
+    expect(assets[0].identity).toEqual({ ID: '3321', Name: 'Tyreek Hill', Position: 'WR', Picture: '/tyreek.png' });
 
     const noPortrait = getTransactionCardAssets({
       ...participant,

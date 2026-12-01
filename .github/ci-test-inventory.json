@@ -879,6 +879,13 @@
       "currentPrCoverage": "build"
     },
     {
+      "path": "src/app/shared/utils/player-week-points.util.spec.ts",
+      "tier": "fast",
+      "deepGroups": [],
+      "fastGroups": [],
+      "currentPrCoverage": "build"
+    },
+    {
       "path": "src/app/shared/utils/player-sort.util.spec.ts",
       "tier": "fast",
       "deepGroups": [],
@@ -900,6 +907,13 @@
       "currentPrCoverage": "build"
     },
     {
+      "path": "src/app/shared/utils/team-played-windows.util.spec.ts",
+      "tier": "fast",
+      "deepGroups": [],
+      "fastGroups": [],
+      "currentPrCoverage": "build"
+    },
+    {
       "path": "src/app/shared/utils/team-injury-report.util.spec.ts",
       "tier": "fast",
       "deepGroups": [],
@@ -915,6 +929,13 @@
     },
     {
       "path": "src/app/shared/services/overview-data-scope.service.spec.ts",
+      "tier": "fast",
+      "deepGroups": [],
+      "fastGroups": [],
+      "currentPrCoverage": "build"
+    },
+    {
+      "path": "src/app/shared/services/player-detail-dialog.service.spec.ts",
       "tier": "fast",
       "deepGroups": [],
       "fastGroups": [],
@@ -971,6 +992,13 @@
     },
     {
       "path": "src/app/testing/overview-weekly-dashboard.karma.spec.ts",
+      "tier": "fast",
+      "deepGroups": [],
+      "fastGroups": [],
+      "currentPrCoverage": "build"
+    },
+    {
+      "path": "tools/tests/app-consumer-contract.test.cjs",
       "tier": "fast",
       "deepGroups": [],
       "fastGroups": [],
@@ -1843,6 +1871,15 @@
       "deepGroups": [],
       "fastGroups": [],
       "currentPrCoverage": "not-in-current-pr-ci"
+    },
+    {
+      "path": "tools/tests/test_nfl_schedule_app_publish.py",
+      "tier": "fast",
+      "deepGroups": [],
+      "fastGroups": [
+        "league-pwf-twp"
+      ],
+      "currentPrCoverage": "build"
     },
     {
       "path": "tools/tests/test_nfl_schedule_parity.py",
@@ -2841,6 +2878,11 @@
       "workflow": ".github/workflows/build.yml",
       "snippet": "npx ng test --watch=false --browsers=ChromeHeadless",
       "reason": "Angular tests including full suite"
+    },
+    {
+      "workflow": ".github/workflows/build.yml",
+      "snippet": "python tools/tests/app_consumer_contract_check.py",
+      "reason": "Run actual published and freshly rendered App data through the TypeScript consumer contracts before merge"
     },
     {
       "workflow": ".github/workflows/build.yml",

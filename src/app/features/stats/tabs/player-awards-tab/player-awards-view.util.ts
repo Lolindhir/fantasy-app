@@ -15,7 +15,7 @@ export interface PlayerAwardRow {
   teamAbbr: string | null;
   counts: Record<PlayerAwardKey, number>;
   total: number;
-  /** Current identity exists; full details are resolved only on an explicit click. */
+  /** A current identity (full detail) or a published history reference (reduced detail) exists; resolved only on an explicit click. */
   interactive: boolean;
 }
 
@@ -54,7 +54,7 @@ export function buildPlayerAwardsView(history: PlayerAwardHistoryReadModel | nul
         teamAbbr: current?.TeamNFL?.ID || null,
         counts: item.Counts,
         total: item.Total,
-        interactive: current !== null
+        interactive: current !== null || ref !== undefined
       }];
     });
   };
