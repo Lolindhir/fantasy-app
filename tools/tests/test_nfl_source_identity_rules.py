@@ -632,6 +632,53 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
                 print("IDENTITY_REPAIR_DECISION_PRECONDITION " + json.dumps({
                     "id": d["AdjudicationID"], "error": str(error),
                 }), flush=True)
+        # The PR merge checkout can include a newer provider snapshot than
+        # the reviewed batch. Enumerate every changed exact source bridge
+        # before invoking the unchanged production fail-closed validator.
+        from nfl_source_data_lib.identity_sources import raw_identity_candidates
+        raw_candidates, _, ff_candidates, raw_diagnostics = raw_identity_candidates(
+            root, diagnostic_datasets, [d for d in loaded if d.get("ReviewedBirthDateCorrection")],
+        )
+        current_candidates = list({id(c): c for c in
+                                   [*raw_candidates, *(c for c in ff_candidates if c is not None)]}.values())
+        from collections import defaultdict
+        from nfl_source_data_lib.identity import existing_identity_candidates, _apply_current_adjudications
+        bridge_failures = []
+        # Use a fresh copy for each decision: this is independent validation,
+        # not a partial production replay and never publishes any changes.
+        import copy
+        baseline_existing = existing_identity_candidates(root)
+        for d in loaded:
+            bridge = d.get("ReviewedSourceBridge")
+            suppression = d.get("SuppressedUpstreamClaim")
+            if not (bridge or suppression):
+                continue
+            review = bridge or suppression
+            anchor = review["GSIS"]
+            token = (review["Provider"], review["ExternalID"])
+            relevant = [c for c in current_candidates if c.ids.get("GSIS") == anchor
+                        or c.ids.get(token[0]) == token[1]]
+            if bridge and bridge.get("ESPN"):
+                relevant = list({id(c): c for c in [*relevant, *(c for c in current_candidates
+                            if c.ids.get("ESPN") == bridge["ESPN"])]}.values())
+            try:
+                _apply_current_adjudications([d], copy.deepcopy(
+                    [c for c in baseline_existing if c.existing_internal_id in
+                     {d["TargetCanonicalPlayerID"], *d["SourceCanonicalPlayerIDs"]}]),
+                    copy.deepcopy(relevant))
+            except ValueError as error:
+                # The narrow subset cannot establish absence of a stale token
+                # elsewhere, so also report those raw owners explicitly.
+                bridge_failures.append({
+                    "id": d["AdjudicationID"], "error": str(error), "review": review,
+                    "relevant_current": [{"source": c.source, "name": c.name,
+                                          "dob": c.birth_date, "position": c.position,
+                                          "ids": c.ids} for c in relevant],
+                    "stale_current": [{"source": c.source, "ids": c.ids}
+                                      for c in current_candidates if d.get("StaleTargetESPN")
+                                      and c.ids.get("ESPN") == d["StaleTargetESPN"]],
+                })
+        print("IDENTITY_REPAIR_CHANGED_BRIDGES " + json.dumps(bridge_failures, sort_keys=True), flush=True)
         decisions, _ = identity.current_identity_adjudication_state(root, season)
         reviewed = [d for d in decisions if d.get("ReviewedSourceBridge")
                     or d.get("ReviewedBirthDateCorrection")]
