@@ -554,8 +554,16 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
             root, {p["CanonicalPlayerID"] for p in persisted}, season)
         focus = [d for d in loaded if ("-provider-only-" in d["AdjudicationID"]
                    or "-mfl-only-" in d["AdjudicationID"] or "-namesake-" in d["AdjudicationID"])]
-        focus_tokens = {("GSIS", "00-0040946"), ("ESB", "NIX612810"),
-                        ("NFL", "63023"), ("OTC", "13706")}
+        held_gsis = {"00-0040946", "00-0040531", "00-0041403"}
+        held_ids = {"NFLP-b5ae9689506d83179401", "NFLP-e3481680b3cf659f9794",
+                    "NFLP-086689fb7232091d55fd", "NFLP-3c166332017939167e7a",
+                    "NFLP-cba068350814eee48346", "NFLP-60af69d11def45b210a0"}
+        focus_tokens = {("GSIS", gsis) for gsis in held_gsis}
+        focus_tokens.update({
+            ("ESB", "NIX612810"), ("NFL", "63023"), ("OTC", "13706"),
+            ("ESB", "TAY648195"), ("NFL", "58977"), ("OTC", "12866"),
+            ("ESB", "JON700194"), ("NFL", "62896"), ("OTC", "13801"),
+        })
         for d in focus:
             bridge = d.get("ReviewedSourceBridge")
             if bridge:
@@ -574,6 +582,42 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
             "mappings": [m for m in mapping_state["Mappings"]
                          if (m["Provider"], str(m["ExternalID"])) in focus_tokens
                          and int(m["FirstObservedSeason"]) <= season <= int(m["LastObservedSeason"])],
+        }, sort_keys=True), flush=True)
+        # Held GSIS cases: establish source facts and downstream impact,
+        # without applying a transfer, modifying the GSIS guard or inferring DOB.
+        import subprocess
+        from nfl_source_data_lib.common import iter_csv
+        from nfl_source_data_lib.identity_model import ids_from_players, ids_from_ff
+        diagnostic_datasets = {d.id: d for d in load_registry(root) if d.materialize}
+        held_rows = [p for p in persisted if p["CanonicalPlayerID"] in held_ids]
+        held_tokens = {(k, str(v)) for p in held_rows
+                       for k, v in (p.get("IDs") or {}).items() if v}
+        held_tokens.update(("NFLCom", value) for provider, value in list(held_tokens) if provider == "NFL")
+        held_tokens.update(("NFL", value) for provider, value in list(held_tokens) if provider == "NFLCom")
+        evidence_tokens = {token for token in held_tokens if token[0] in
+                           {"GSIS", "ESPN", "ESB", "NFL", "NFLCom", "OTC", "MFL", "Sleeper"}}
+        evidence = {}
+        for dataset_id, extract in (("nflverse.players", ids_from_players),
+                                    ("nflverse.ff-player-ids", ids_from_ff)):
+            evidence[dataset_id] = [row for row in iter_csv(diagnostic_datasets[dataset_id].raw_path)
+                                    if set(extract(row).items()) & evidence_tokens]
+        refs = {}
+        for cid in sorted(held_ids):
+            result = subprocess.run(
+                ["git", "grep", "-l", "-F", cid, "--", "data-source/nfl",
+                 "data-source/leagues", "data-derived", "public/data", "fantasy-management"],
+                cwd=root, capture_output=True, text=True, timeout=60,
+            )
+            if result.returncode not in (0, 1):
+                raise RuntimeError(result.stderr)
+            paths = [p for p in result.stdout.splitlines() if "/identities/" not in p]
+            refs[cid] = {"files": len(paths), "sample": paths[:25]}
+        print("IDENTITY_REPAIR_HELD_GSIS_EVIDENCE " + json.dumps({
+            "canonical_rows": held_rows, "raw_rows": evidence, "references": refs,
+            "all_mapping_intervals": [m for m in mapping_state["Mappings"]
+                                     if m["CanonicalPlayerID"] in held_ids],
+            "all_gsis_conflicts": [c for c in mapping_state["Conflicts"]
+                                   if c["Provider"] == "GSIS" and c["ExternalID"] in held_gsis],
         }, sort_keys=True), flush=True)
         for d in focus:
             try:
