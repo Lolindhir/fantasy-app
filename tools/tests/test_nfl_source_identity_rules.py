@@ -952,6 +952,7 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         from test_nfl_source_historical_identity_replay import (
             _same_owner_espn_refresh_replacements, _classify_mapping_losses,
             safe_current_pfr_product_refresh, safe_current_fumble_append,
+            current_snap_raw_fact_index, indexed_temporal_owner_lookup,
         )
         same_owner = _same_owner_espn_refresh_replacements(
             list(prior_by_id.values()), rebuilt, previous, trial, season,
@@ -1042,11 +1043,16 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         if season in combines:
             outputs.append((root / "data-source/nfl/combine" / f"{season}.json", combines[season]))
 
-        from nfl_source_data_lib.canonical_identity import identity_lookup, provider_mapping_lookup
+        from nfl_source_data_lib.canonical_identity import identity_lookup
+        from nfl_source_data_lib.common import iter_csv
         from nfl_source_data_lib.combine import _draft_index
         current_lookup = identity_lookup(rebuilt)
+        temporal_owner = indexed_temporal_owner_lookup(trial)
+        snap_raw_facts = current_snap_raw_fact_index(
+            iter_csv(datasets["nflverse.snap-counts"].raw_path_for(season)), season,
+        )
         def mapping_owner(provider, token, year):
-            owner = provider_mapping_lookup(trial, provider, token, year)
+            owner = temporal_owner(provider, token, year)
             return owner if owner == current_lookup.get((provider, token)) else None
         reviewed_pfr_transfers = {(token, old, target[2])
                                   for (provider, token, old), target in permitted.items()
@@ -1064,8 +1070,12 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
                     old, after, season=season, product=product,
                     reviewed_transfers=reviewed_pfr_transfers, mapping_owner=mapping_owner,
                     draft_index=replay_draft_index,
+                    snap_raw_facts=snap_raw_facts,
+                    snap_owner_pair=lambda token: (current_lookup.get(("PFR", token)),
+                                                   temporal_owner("PFR", token, season)),
                 )
-                preflight.append({"path": relative, "safe": safe, "owner_changes": changes})
+                preflight.append({"path": relative, "safe": safe, "owner_changes": changes,
+                                  "added": len(after.get("Records", [])) - len(old.get("Records", []))})
             elif "/special-teams-fumble-events/" in relative:
                 safe, added = safe_current_fumble_append(
                     old, after, season=season, gsis_owner=lambda token: current_lookup.get(("GSIS", token)),
