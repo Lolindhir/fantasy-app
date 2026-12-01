@@ -129,6 +129,61 @@ class PlayerProjectionRegistryTests(unittest.TestCase):
         self.assertIsInstance(worker, str)
         compile(worker, str(path) + ":WORKER", "exec")
 
+    def test_ac6b_migration_witness_lifecycle_is_explicit(self) -> None:
+        import importlib.util
+        import json
+        import os
+        from unittest.mock import patch
+        import yaml
+
+        root = TOOLS.parent
+        inventory = json.loads((root / ".github/ci-test-inventory.json").read_text(encoding="utf-8"))
+        note = inventory["provenance"]["ac6bMigrationParity"]
+        self.assertEqual("tools/tests/test_pwf_registry_parity.py", note["path"])
+        self.assertIn("After successful AC6B merge", note["lifecycle"])
+        workflow = yaml.safe_load((root / ".github/workflows/build.yml").read_text(encoding="utf-8"))
+        job = workflow["jobs"]["deep-league"]
+        condition = job["env"]["CI_AC6B_K2"]
+        self.assertEqual(
+            "${{ github.event_name == 'workflow_dispatch' && github.ref == "
+            "'refs/heads/refactor/1451-ac6b-pwf-registry' && '1' || '0' }}",
+            condition,
+        )
+        fetch = next(step for step in job["steps"] if step.get("name", "").startswith("Fetch pinned AC6B"))
+        self.assertEqual("${{ env.CI_AC6B_K2 == '1' }}", fetch["if"])
+        # Import without executing the worker; default/main audits must skip it.
+        for value, expected in (("0", True), ("1", False)):
+            with patch.dict(os.environ, {"CI_AC6B_K2": value, "CI_TEST_TIER": "deep"}):
+                spec = importlib.util.spec_from_file_location("_ac6b_migration_probe", root / note["path"])
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                self.assertEqual(expected, getattr(module.PwfRegistryParityTests, "__unittest_skip__", False))
+
+    def test_pwf_model_selection_documented_as_invalidation(self) -> None:
+        import yaml
+
+        manual = TOOLS.parent / ".ai-context/manual"
+        pwf = yaml.safe_load((manual / "player-week-fantasy.yaml").read_text(encoding="utf-8"))
+        dependency = pwf["dependencies"]["selectedProjectionModels"]
+        self.assertEqual({"Models.PlayerPoint", "Models.PlayerInterval"}, set(dependency["keys"]))
+        self.assertEqual({"Projection", "PredictionRange"}, set(dependency["invalidates"]))
+        sources = yaml.safe_load((manual / "data-sources.yaml").read_text(encoding="utf-8"))
+        # Find the one canonical PWF source contract in the parsed document.
+        def find_pwf(node):
+            if isinstance(node, dict):
+                if node.get("outputPattern") == "data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<week>.json":
+                    yield node
+                for value in node.values():
+                    yield from find_pwf(value)
+            elif isinstance(node, list):
+                for value in node:
+                    yield from find_pwf(value)
+        product, = find_pwf(sources)
+        invalidation = " ".join(product["invalidation"])
+        for key in dependency["keys"]:
+            self.assertIn(key, invalidation)
+        self.assertIn("before any v2 model", product["modelProvenance"])
+
     def test_registered_legacy_kernel_definitions_and_reexports(self) -> None:
         import historical_projection_v4_calibration as legacy_point
         import historical_projection_interval_calibration as legacy_interval
@@ -203,6 +258,49 @@ class PlayerProjectionRegistryTests(unittest.TestCase):
                 (meta_root / "beta" / "metadata.json").write_text(json.dumps(broken), encoding="utf-8")
                 with self.assertRaises(league_metadata.LeagueMetadataError):
                     materializer._selected_projection_models(root, "beta", 2026)
+
+    def test_mixed_season_model_selection_uses_target_not_scoring_season(self) -> None:
+        import copy
+        import json
+        import tempfile
+        from types import ModuleType
+        from unittest.mock import patch
+        import league_metadata
+        import player_week_fantasy_materialize as materializer
+
+        fake = ModuleType("test_player_point_v2")
+        fake.MODEL_ID = "player-point-test-v2"
+        fake.KIND = "player-point"
+        base = copy.deepcopy(league_metadata.load_league_metadata("nfl-reise"))
+        base["Seasons"]["2025"]["Models"]["PlayerPoint"] = fake.MODEL_ID
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "nfl-reise" / "metadata.json"
+            target.parent.mkdir()
+            target.write_text(json.dumps(base), encoding="utf-8")
+            # Test-only catalogue and registry entries. No productive fake model.
+            with patch.dict(registry._REGISTRY, {fake.MODEL_ID: fake}), patch.dict(
+                league_metadata.KNOWN_MODEL_IDS, {"PlayerPoint": frozenset({"player-point-v1", fake.MODEL_ID})}
+            ), patch.object(materializer, "data_meta_root", return_value=root):
+                self.assertIs(materializer._selected_projection_models(root, "nfl-reise", 2024)[0],
+                              materializer.player_point_v1)
+                self.assertIs(materializer._selected_projection_models(root, "nfl-reise", 2025)[0], fake)
+                # Execute the real build's selection, stopping at the scoring IO boundary.
+                # 2025 selects Fake even when scored with 2024's profile, and vice versa.
+                for target_year, scoring_year, expected in (
+                    (2025, 2024, fake.MODEL_ID), (2024, 2025, "player-point-v1")
+                ):
+                    with patch.object(materializer, "get_model", wraps=registry.get_model) as get, patch.object(
+                        materializer, "_scoring_settings", side_effect=ValueError("scoring sentinel")
+                    ) as scoring:
+                        with self.assertRaisesRegex(ValueError, "scoring sentinel"):
+                            materializer.build_player_week_fantasy_dataset(
+                                root, league_id="nfl-reise", season=target_year, week=1,
+                                scoring_season=scoring_year)
+                        get.assert_any_call(expected, "player-point")
+                        get.assert_any_call("player-interval-v1", "player-interval")
+                        scoring.assert_called_once_with(root.resolve(), "nfl-reise", scoring_year)
+        self.assertNotIn(fake.MODEL_ID, registry.model_ids())
 
     def test_selected_point_features_are_shared_and_walk_forward(self) -> None:
         import historical_projection_v2_calibration as legacy_v2

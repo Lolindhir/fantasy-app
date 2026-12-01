@@ -4,11 +4,22 @@ The baseline is a pinned Git code revision, not the possibly stale published PWF
 Both versions run in separate interpreters with isolated outputs and the same
 source, metadata, accepted valuation and explicit clock. No source or App
 publication is performed in the checkout.
+
+Lifecycle (#1451 AC6B / PR #1745):
+    This is a temporary migration witness, not a permanent regression.
+    CI runs it only on a manual full or league-pwf-twp dispatch of the
+    AC6B branch, with CI_AC6B_K2=1. Local execution also requires that
+    explicit opt-in and the pinned legacy commit. Scheduled/main audits
+    skip it. After successful AC6B merge, remove this module, its inventory
+    entry/lifecycle note, the Fast syntax/lifecycle guard and the conditional
+    legacy fetch/environment in build.yml together. Preserve the K2 audit
+    evidence in Issue #1451; the clean-root Restore Gate remains permanent.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -276,6 +287,8 @@ def _run(tools: Path, root: Path) -> dict:
 
 
 @deep_only("Full historical PWF and Players delivery comparison with pinned legacy code")
+@unittest.skipUnless(os.environ.get("CI_AC6B_K2") == "1",
+                     "Temporary AC6B migration witness: explicit manual opt-in required")
 class PwfRegistryParityTests(unittest.TestCase):
     def test_all_scored_partitions_and_players_delivery_are_identical(self):
         checkout = TOOLS.parent.resolve()

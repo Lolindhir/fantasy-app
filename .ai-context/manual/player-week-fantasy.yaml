@@ -130,6 +130,7 @@ projection:
       rangeQuality: unavailable
   acceptedPointModel:
     id: V4-C
+    registrySelection: Models.PlayerPoint selects player-point-v1 for the target season.
     evidence: issue-697-and-PR-771
     productionImplementationState: productive-materializer
     rule: >
@@ -149,6 +150,12 @@ projection:
       - Negative lower bounds are allowed when scoring permits negative outcomes.
       - Bounds are prediction limits, not guaranteed floor/ceiling values.
       - Team ranges must not be built by summing player lower/upper bounds.
+  modelProvenance: >-
+    AC6B preserves the published PWF legacy labels V4-C and V4-C-PI1 and
+    existing provenance fields byte-for-byte; the registry IDs are selected
+    internally and are not added to the published PWF contract in this migration.
+    A separate model-provenance contract decision is required before any v2
+    point or interval model is introduced or selected.
   historyGames: >
     Count of pregame historical played games available to the uncertainty layer;
     target-week outcome is excluded.
@@ -188,6 +195,21 @@ dependencies:
       - Projection
       - PredictionRange
     key: SettingsHash
+  selectedProjectionModels:
+    owner: data-meta/<CanonicalLeagueID>/metadata.json::Seasons.<season>.Models
+    keys:
+      - Models.PlayerPoint
+      - Models.PlayerInterval
+    invalidates:
+      - Projection
+      - PredictionRange
+    rule: >-
+      A change to either model selection for a target league and season requires
+      recomputing the affected PWF partitions and downstream projections using
+      the newly selected pair, with the selected scoring profile unchanged.
+      A scoring-season override does not select models from that scoring season.
+      Actual depends on scoring evidence and settings, not the projection model IDs.
+      This documents the dependency; it does not authorize v2 selection or a new writer.
   weeklyPlayerAnchor:
     owner: data-source/nfl/weekly-rosters/<season>/<week>.json
     liveRefreshFallback: >
