@@ -53,7 +53,8 @@ export class WeeksPageComponent {
   readonly openingMatchup = signal<string | null>(null);
   readonly matchupOpenError = signal(false);
 
-  readonly activeTab = signal<WeeksTab>(parseWeekParam(this.route.snapshot.queryParamMap.get('week')) !== null ? 'week' : 'overview');
+  readonly activeTab = signal<WeeksTab>(this.route.snapshot.queryParamMap.get('tab') === 'nfl' ? 'nfl'
+    : parseWeekParam(this.route.snapshot.queryParamMap.get('week')) !== null ? 'week' : 'overview');
   readonly playedExpanded = signal(false);
   readonly identityElements: readonly TeamIdentityElement[] = ['logo', 'name'];
   readonly logoOnlyElements: readonly TeamIdentityElement[] = ['logo'];
@@ -169,7 +170,7 @@ export class WeeksPageComponent {
   readonly recapPlayerIdentities = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.identities ?? [] : []);
 
   // NFL tab: separate schedule product, independent of the matchup validity logic.
-  readonly pickedNflWeek = signal<number | null>(null);
+  readonly pickedNflWeek = signal<number | null>(parseWeekParam(this.route.snapshot.queryParamMap.get('week')));
   private readonly nflScheduleLoaded = toSignal(
     toObservable(computed(() => (this.activeTab() === 'nfl' ? this.activeSeason() : null))).pipe(
       switchMap(option => {

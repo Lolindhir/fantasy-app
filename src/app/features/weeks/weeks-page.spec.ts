@@ -209,6 +209,14 @@ describe('WeeksPageComponent', () => {
       expect(tiles.map(tile => tile.disabled)).toEqual([false, true]);
     });
 
+    it('opens the NFL tab on the requested week from the tab and week query parameters', async () => {
+      dataService.getNflSchedule.and.returnValue(of(nflSchedule));
+      const host = await create({ tab: 'nfl', week: '9' }, 'overview');
+
+      expect(host.querySelector('.week-chip--active')?.textContent?.trim()).toBe('9');
+      expect(host.querySelectorAll('.nfl-tile').length).toBe(1);
+    });
+
     it('keeps weeks without fantasy games visible with a note and without greying them out', async () => {
       const host = await openNfl();
       (Array.from(host.querySelectorAll('.week-chip')).find(chip => chip.textContent?.trim() === '9') as HTMLElement).click();

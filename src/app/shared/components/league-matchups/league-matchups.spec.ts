@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import type {
@@ -177,6 +178,7 @@ describe('LeagueMatchupsComponent scoring overview', () => {
     await TestBed.configureTestingModule({
       imports: [LeagueMatchupsComponent],
       providers: [
+        provideRouter([]),
         { provide: DataService, useValue: dataService },
         { provide: MatDialog, useValue: jasmine.createSpyObj<MatDialog>('MatDialog', ['open']) },
         { provide: TeamDetailDialogService, useValue: jasmine.createSpyObj<TeamDetailDialogService>('TeamDetailDialogService', ['open']) }
