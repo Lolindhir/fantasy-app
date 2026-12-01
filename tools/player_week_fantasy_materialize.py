@@ -319,7 +319,7 @@ def _current_scored_played_games(
     season: int,
     week: int,
     scoring: dict[str, Any],
-    opportunity_value: Callable[[str, dict[str, Any]], float] = _opportunity_value,
+    opportunity_value: Callable[[str, dict[str, Any]], float | None],
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
     week_final, final_game_ids = _week_finality(
         repo_root,
@@ -439,7 +439,7 @@ def _completed_observations(
     scoring: dict[str, Any],
     last_week: int,
     current_season: bool = False,
-    opportunity_value: Callable[[str, dict[str, Any]], float] = _opportunity_value,
+    opportunity_value: Callable[[str, dict[str, Any]], float | None],
 ) -> dict[int, list[dict[str, Any]]]:
     if last_week <= 0:
         return {}
@@ -555,6 +555,7 @@ def _compute_model_state(
             season=season,
             scoring=scoring,
             last_week=18,
+            opportunity_value=point_model.features._opportunity_value,
         )
         usage[season] = _usage_by_week(
             repo_root,

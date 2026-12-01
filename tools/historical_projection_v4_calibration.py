@@ -226,6 +226,7 @@ def build_v4_report(
             season=season,
             first_week=first_week,
             last_week=last_week,
+            opportunity_value=_opportunity_value,
         )
 
     examples = build_v4_examples(

@@ -19,8 +19,6 @@ from historical_fantasy_scoring import (
 )
 from data_roots import DATA_SOURCE_ROOT
 
-from .models.player_point.features_v1 import _opportunity_value
-
 
 FANTASY_POSITIONS = {"QB", "RB", "WR", "TE", "FB", "K"}
 
@@ -236,7 +234,7 @@ def _usage_by_week(
     season: int,
     first_week: int,
     last_week: int,
-    opportunity_value: Callable[[str, dict[str, Any]], float] = _opportunity_value,
+    opportunity_value: Callable[[str, dict[str, Any]], float | None],
 ) -> dict[int, dict[str, dict[str, Any]]]:
     result: dict[int, dict[str, dict[str, Any]]] = {}
 

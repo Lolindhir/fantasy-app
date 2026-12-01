@@ -12,6 +12,7 @@ from typing import Any, Iterable
 from historical_projection_backtest import _scoring_profile, build_scored_played_games
 from historical_projection_v4_calibration import (
     VARIANT_COMBINED,
+    _opportunity_value,
     _position_group,
     _usage_by_week,
     _v3_rows,
@@ -231,6 +232,7 @@ def build_interval_report(
             season=season,
             first_week=first_week,
             last_week=last_week,
+            opportunity_value=_opportunity_value,
         )
 
     examples = build_v4_examples(

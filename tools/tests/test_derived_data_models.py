@@ -348,6 +348,21 @@ class PlayerProjectionRegistryTests(unittest.TestCase):
         self.assertEqual(legacy_v4.evaluate_variant(rows, fit=fit, clip=point.CLIP)["Rows"],
                          point.calibration_rows(rows, fitted=fit))
 
+    def test_opportunity_adapter_requires_explicit_model_function(self) -> None:
+        import ast
+        import inspect
+        import player_week_fantasy_materialize as materializer
+        from derived_data_lib import player_projection_inputs as inputs
+
+        for adapter in (inputs._usage_by_week, materializer._current_scored_played_games,
+                        materializer._completed_observations):
+            parameter = inspect.signature(adapter).parameters["opportunity_value"]
+            self.assertIs(parameter.default, inspect.Parameter.empty)
+        tree = ast.parse(Path(inputs.__file__).read_text(encoding="utf-8"))
+        self.assertFalse(any(isinstance(node, ast.ImportFrom) and
+                             "models.player_point" in (node.module or "")
+                             for node in ast.walk(tree)))
+
     def test_projection_inputs_and_training_are_shared_without_research_imports(self) -> None:
         import ast
         import historical_projection_backtest as research

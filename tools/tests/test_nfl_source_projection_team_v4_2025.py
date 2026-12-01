@@ -36,6 +36,7 @@ from historical_projection_v4_calibration import (  # noqa: E402
     _adjustment,
     _fallback_older_current_mean,
     _historical_usage_baseline,
+    _opportunity_value,
     _position_group,
     _recent_mean,
     _usage_by_week,
@@ -171,6 +172,7 @@ class ProjectionV4Team2025Backtest(unittest.TestCase):
                 season=season,
                 first_week=1,
                 last_week=18,
+                opportunity_value=_opportunity_value,
             )
             for season in (2023, 2024, 2025)
         }
