@@ -849,7 +849,34 @@ def _apply_current_adjudications(
                 # Upstream may have removed the bad claim already.
                 continue
             if row.ids.get(provider) != external:
-                raise ValueError(f"{provenance}: reviewed source bridge changed")
+                # A previously reviewed anchor can disappear upstream without
+                # contradicting its assignment. Only a separately documented
+                # exact two-source bridge may corroborate this missing value.
+                fallback = bridge.get("MissingESPNEvidence")
+                if not fallback or provider != "ESPN" or row.ids.get("ESPN"):
+                    raise ValueError(f"{provenance}: reviewed source bridge changed")
+                def matches_reviewed_person(c):
+                    return (normalize_person_name(c.name) == normalize_person_name(fallback["Name"])
+                            and c.birth_date == fallback["BirthDate"]
+                            and c.position == fallback["Position"])
+                ff_rows = [
+                    c for c in current_candidates
+                    if c.source == "nflverse.ff-player-ids"
+                    and (c.ids.get("ESPN") == external or c.ids.get("MFL") == fallback["MFL"])
+                ]
+                if (not matches_reviewed_person(row)
+                        or row.ids.get("ESB") != fallback["ESB"]
+                        or row.ids.get("PFF") != fallback["PFF"]
+                        or len(ff_rows) != 1
+                        or not matches_reviewed_person(ff_rows[0])
+                        or ff_rows[0].ids.get("MFL") != fallback["MFL"]
+                        or ff_rows[0].ids.get("GSIS") not in (None, review["GSIS"])
+                        or any(ff_rows[0].ids.get(a["Provider"]) != a["ExternalID"]
+                               for a in decision["ProviderAssignments"])
+                        or any(c is not ff_rows[0] and c.ids.get("ESPN") == external
+                               for c in current_candidates
+                               if c.source in {"nflverse.players", "nflverse.ff-player-ids"})):
+                    raise ValueError(f"{provenance}: reviewed missing ESPN evidence changed or ambiguous")
             if provider == "ESB" and any(
                 row.ids.get(a["Provider"]) != a["ExternalID"]
                 for a in decision["ProviderAssignments"]
