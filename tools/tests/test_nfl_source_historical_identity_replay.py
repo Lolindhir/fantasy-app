@@ -292,8 +292,18 @@ def safe_current_pfr_product_refresh(old, new, *, season, product, reviewed_tran
             result[key] = row
         return result
     before, after = index(old), index(new)
-    if before is None or after is None or before.keys() != after.keys():
+    if before is None or after is None or not before.keys() <= after.keys():
         return False, []
+    # Current, non-finalized snap partitions can grow as games arrive.
+    # Combine is not a live game feed and still requires identical row keys.
+    added = after.keys() - before.keys()
+    if added and product != "snap-counts":
+        return False, []
+    for key in added:
+        row = after[key]
+        token = row["SourceIDs"]["PFR"]
+        if row.get("CanonicalPlayerID") != mapping_owner("PFR", token, season):
+            return False, []
     changes = []
     ignored = {"CanonicalPlayerID"}
     if product == "combine":
@@ -640,6 +650,23 @@ class CurrentReviewedProductRefreshTests(unittest.TestCase):
         self.assertFalse(check(old, payload("NFLP-new", 16)))
         self.assertFalse(check(dict(old, Finalized=True), dict(new, Finalized=True)))
         self.assertTrue(check(payload(None), new, set()))
+
+    def test_live_snap_append_requires_preserved_rows_and_verified_new_owners(self):
+        def row(game, token, owner):
+            return {"GameID": game, "SourceIDs": {"PFR": token}, "CanonicalPlayerID": owner,
+                    "DefenseSnaps": 15}
+        before = {"Season": 2026, "Week": 12, "Finalized": False,
+                  "SourceDataset": "nflverse.snap-counts", "Records": [row("a", "One00", "one")]}
+        after = dict(before, Records=before["Records"] + [row("b", "Two00", "two")])
+        def check(a, b):
+            return safe_current_pfr_product_refresh(
+                a, b, season=2026, product="snap-counts", reviewed_transfers=set(),
+                mapping_owner=lambda p, t, y: {"One00": "one", "Two00": "two"}.get(t))[0]
+        self.assertTrue(check(before, after))
+        self.assertFalse(check(before, dict(after, Records=[row("b", "Two00", "two")])))
+        self.assertFalse(check(before, dict(after, Records=before["Records"] + [row("b", "Two00", "wrong")])))
+        self.assertFalse(check(before, dict(after, Records=before["Records"] + [row("b", "Two00", None)])))
+        self.assertFalse(check(dict(before, Finalized=True), dict(after, Finalized=True)))
 
     def test_combine_draft_link_is_checked_against_canonical_draft(self):
         def payload(owner, draft):
