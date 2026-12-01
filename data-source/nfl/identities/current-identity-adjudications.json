@@ -2737,7 +2737,15 @@
         "Source": "nflverse.players",
         "GSIS": "00-0036108",
         "Provider": "ESPN",
-        "ExternalID": "4246885"
+        "ExternalID": "4246885",
+        "MissingESPNEvidence": {
+          "Name": "Solomon Ajayi",
+          "BirthDate": "1997-07-16",
+          "Position": "LB",
+          "ESB": "AJA782506",
+          "PFF": "57921",
+          "MFL": "15072"
+        }
       },
       "Rationale": "Preserve the GSIS-bearing canonical identity with established NFL history. Reassign only current corroborated source tokens, retain the previous canonical ID and historical mapping intervals.",
       "Evidence": [
@@ -2748,6 +2756,22 @@
         {
           "Source": "CI job 142135630067",
           "Summary": "Read-only counterfactual resolved all requested tokens to this target, retained original GSIS and both canonical IDs; observation-season mapping transfer only."
+        },
+        {
+          "Source": "https://github.com/Lolindhir/fantasy-app/actions/runs/46607374363/job/142503950771",
+          "Summary": "Actual current raw candidate comparison: NFL GSIS 00-0036108 now has no ESPN, retains ESB AJA782506/PFF 57921; one FF row retains all seven reviewed assignments including ESPN 4246885 and MFL 15072. Both rows agree Solomon Ajayi, LB, 1997-07-16. Missing-only evidence is exact, no different non-null NFL ESPN or new assignment permitted."
+        },
+        {
+          "Source": "https://www.foxsports.com/nfl/solomon-ajayi-player-bio",
+          "Summary": "Independent player profile confirms name and DOB 1997-07-16."
+        },
+        {
+          "Source": "https://fftoolbox.fulltimefantasy.com/profiles/profile_display.cfm?player_id=15072",
+          "Summary": "Independent fantasy profile names Solomon Ajayi for exact player ID 15072."
+        },
+        {
+          "Source": "https://www.argonauts.ca/2022/01/11/argos-ink-lb-solomon-ajayi-deal/",
+          "Summary": "Official team report confirms Solomon Ajayi LB, Liberty, formerly Cleveland Browns."
         }
       ]
     },
