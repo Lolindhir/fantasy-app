@@ -283,8 +283,9 @@
     </mat-tab>
 
     <!-- 🧭 Moves Tab (player timeline) -->
-    <ng-template #journeyTeam let-team let-season="season">
-      @if (isTeamLinkable(season)) {
+    <ng-template #journeyTeam let-current let-season="season">
+      @let team = seasonTeam(current, season);
+      @if (isTeamLinkable(season, current)) {
         <button type="button" class="journey-team journey-team--link" [title]="team.Team" [attr.aria-label]="'Open ' + team.Team + ' team details'" (click)="openTeam(team)">
           <img *ngIf="team.Avatar" [src]="team.Avatar" alt="" width="20" height="20" />
           <span class="journey-team__name" [class.journey-team__name--full]="!team.TeamAbbr">{{ team.Team }}</span>

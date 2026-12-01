@@ -6,6 +6,8 @@ import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-g
 import type { Player } from '../../../core/models/player.models';
 import { DataService, type LeagueWithPlayers, type PlayerJourneySources } from '../../../core/services/data.service';
 import type { PlayerWeekProjectionView } from '../../utils/player-week-projection.util';
+import { NEVER } from 'rxjs';
+import { TeamSeasonService } from '../../services/team-season.service';
 import { PlayerDetailDialogComponent } from './player-detail-dialog';
 
 describe('PlayerDetailDialogComponent projection fallback', () => {
@@ -27,7 +29,7 @@ describe('PlayerDetailDialogComponent projection fallback', () => {
     data.getPlayerAwardHistory.and.returnValue(of(null));
     data.getPlayerWeekProjections.and.returnValue(of(new Map(view ? [['p1', view]] : [])));
     data.getFantasyGameContextBase.and.returnValue(of(context()));
-    TestBed.configureTestingModule({ providers: [{ provide: DataService, useValue: data }] });
+    TestBed.configureTestingModule({ providers: [{ provide: DataService, useValue: data }, { provide: TeamSeasonService, useValue: { getLookup: () => NEVER } }] });
     const player = { ID: 'p1', GameHistory: gameHistory } as unknown as Player;
     const ref = jasmine.createSpyObj<MatDialogRef<PlayerDetailDialogComponent>>('MatDialogRef', ['close']);
     const component = TestBed.runInInjectionContext(() => new PlayerDetailDialogComponent(player, ref));
@@ -105,7 +107,7 @@ describe('PlayerDetailDialogComponent reduced detail', () => {
     data.getPlayerWeekProjections.and.returnValue(of(new Map()));
     data.getPlayerJourneySources.and.returnValue(of({ transactions: [], drafts: [], teams: [] } as unknown as PlayerJourneySources));
     data.getLeagueWithPlayers.and.returnValue(of({ league: { Season: 2026 } } as unknown as LeagueWithPlayers));
-    TestBed.configureTestingModule({ providers: [{ provide: DataService, useValue: data }] });
+    TestBed.configureTestingModule({ providers: [{ provide: DataService, useValue: data }, { provide: TeamSeasonService, useValue: { getLookup: () => NEVER } }] });
     const ref = jasmine.createSpyObj<MatDialogRef<PlayerDetailDialogComponent>>('MatDialogRef', ['close']);
     const component = TestBed.runInInjectionContext(() => new PlayerDetailDialogComponent(
       { reduced: true, identity: { ID: 'gone', Name: 'Former Player', Position: 'RB', Picture: null } }, ref));
@@ -115,5 +117,27 @@ describe('PlayerDetailDialogComponent reduced detail', () => {
     expect(component.player.Stats).toBeUndefined();
     expect(data.getPlayerJourneySources).toHaveBeenCalledTimes(1);
     expect(component.journeyState).toBe('ready');
+  });
+});
+
+describe('PlayerDetailDialogComponent journey team identity', () => {
+  it('shows the season name and links earlier seasons for the same manager', () => {
+    const data = jasmine.createSpyObj<DataService>('DataService', ['getPlayerAwardHistory', 'getPlayerWeekProjections', 'getFantasyGameContextBase']);
+    data.getPlayerAwardHistory.and.returnValue(of(null));
+    data.getPlayerWeekProjections.and.returnValue(of(new Map()));
+    (data as unknown as { getPlayerJourneySources: jasmine.Spy; getLeagueWithPlayers: jasmine.Spy }).getPlayerJourneySources = jasmine.createSpy().and.returnValue(of({ transactions: [], drafts: [], teams: [] }));
+    (data as unknown as { getLeagueWithPlayers: jasmine.Spy }).getLeagueWithPlayers = jasmine.createSpy().and.returnValue(of({ league: { Season: 2026 } }));
+    const lookup = {
+      currentSeason: '2026',
+      roster: (s: string) => ({ TeamID: 't1', OwnerID: 'o1', Season: s }),
+      identity: (s: string | number, id: string) => ({ TeamID: id, Team: String(s) === '2025' ? 'Old Name' : 'New Name', TeamAbbr: 'ON', Avatar: null, Owner: 'M', OwnerAvatar: null })
+    };
+    TestBed.configureTestingModule({ providers: [{ provide: DataService, useValue: data }, { provide: TeamSeasonService, useValue: { getLookup: () => of(lookup) } }] });
+    const ref = jasmine.createSpyObj<MatDialogRef<PlayerDetailDialogComponent>>('MatDialogRef', ['close']);
+    const c = TestBed.runInInjectionContext(() => new PlayerDetailDialogComponent({ Name: 'P', ID: '1' } as unknown as Player, ref));
+    c.ngOnInit();
+    (c as unknown as { loadJourney(): void }).loadJourney();
+    const team = { TeamID: 't1', Team: 'New Name', Owner: 'M', OwnerID: 'o1' } as unknown as Parameters<typeof c.seasonTeam>[0];
+    expect(c.seasonTeam(team, 2025).Team).toBe('Old Name');
   });
 });

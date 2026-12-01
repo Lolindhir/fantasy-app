@@ -24,6 +24,7 @@ import { findPlayerAwards, groupPlayerAwardEntries, PLAYER_AWARD_DISPLAY, type P
 import { buildInjuryHistoryView, findPlayerInjuryHistory, type InjuryHistorySeasonView } from '../../utils/player-injury-history-view.util';
 import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
+import { TeamSeasonService, canOpenTeamForSeason, teamsWithSeasonIdentity, type TeamSeasonLookup } from '../../services/team-season.service';
 import type { FantasyTeam } from '../../../core/models/league.models';
 import { SalaryHistoryChartComponent } from '../salary-history-chart/salary-history-chart';
 
@@ -79,8 +80,10 @@ export class PlayerDetailDialogComponent implements OnInit {
 
   private readonly dataService = inject(DataService);
   private readonly teamDetailDialog = inject(TeamDetailDialogService);
-  /** League.Season; journey teams are current identities, so only events of this season may open Team Detail. */
-  private currentSeason: string | null = null;
+  private readonly teamSeasons = inject(TeamSeasonService);
+  /** Season identities (name, logo, manager per season); null until loaded or when unavailable. */
+  private seasonLookup: TeamSeasonLookup | null = null;
+  private readonly seasonTeams = new Map<string, FantasyTeam>();
   private readonly destroyRef = inject(DestroyRef);
 
   /** Published projection of the current App week; null while loading or when the player has no record. */
@@ -169,7 +172,10 @@ export class PlayerDetailDialogComponent implements OnInit {
     this.journeyState = 'loading';
     this.dataService.getPlayerJourneySources().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ transactions, drafts, teams }) => {
-        this.dataService.getLeagueWithPlayers().subscribe(({ league }) => (this.currentSeason = String(league.Season)));
+        this.teamSeasons.getLookup().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: lookup => { this.seasonLookup = lookup; this.seasonTeams.clear(); },
+          error: () => { this.seasonLookup = null; }
+        });
         this.journey = buildPlayerJourney(this.player.ID, transactions, drafts, teams);
         this.journeyState = 'ready';
       },
@@ -179,9 +185,20 @@ export class PlayerDetailDialogComponent implements OnInit {
     });
   }
 
-  /** Historic roster IDs are not franchise IDs (#777); only current-season events link to the current team. */
-  isTeamLinkable(season: string | number | null | undefined): boolean {
-    return this.currentSeason !== null && String(season) === this.currentSeason;
+  /** Same rule as app-team-identity (#593, #777): current season always, earlier seasons only for the verified same manager. */
+  isTeamLinkable(season: string | number | null | undefined, team: FantasyTeam): boolean {
+    return canOpenTeamForSeason(this.seasonLookup, season, team.TeamID);
+  }
+
+  /** The team as it was named in that season (name, abbreviation, logo); stable reference so change detection stays quiet. */
+  seasonTeam(team: FantasyTeam, season: string | number | null | undefined): FantasyTeam {
+    const key = `${season}:${team.TeamID}`;
+    let resolved = this.seasonTeams.get(key);
+    if (!resolved) {
+      resolved = teamsWithSeasonIdentity([team], this.seasonLookup, season)[0];
+      if (this.seasonLookup) this.seasonTeams.set(key, resolved);
+    }
+    return resolved;
   }
 
   openTeam(team: FantasyTeam): void {
