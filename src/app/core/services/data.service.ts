@@ -5,6 +5,7 @@ import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
 import { mapRawLeagueData, mapRawLeagueSummary } from '../mappers/league.mapper';
 import { mapRawPlayerIdentity, mapRawPlayerToPlayer } from '../mappers/player.mapper';
 import { mapRawTransactions } from '../mappers/transaction.mapper';
+import type { NflScheduleReadModel } from '../models/nfl-schedule.models';
 import type { DecisionWindowsReadModel } from '../models/decision-window.models';
 import type { RawDraft } from '../models/draft.models';
 import type {
@@ -386,6 +387,14 @@ export class DataService {
 
   getPastDraftsRaw(path: string): Observable<RawDraft[]> {
     return this.dataApiService.getPastDraftsRaw(path);
+  }
+
+  getNflSchedule(): Observable<NflScheduleReadModel> {
+    return this.dataApiService.getNflScheduleRaw();
+  }
+
+  getPastNflScheduleRaw(path: string): Observable<NflScheduleReadModel> {
+    return this.dataApiService.getPastNflScheduleRaw(path);
   }
 
   getFantasyGameContextHistory(): Observable<HistoricalFantasyGameContextSeason> {
