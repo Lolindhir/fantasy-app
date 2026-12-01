@@ -299,6 +299,57 @@ class ReviewedCurrentIdentityRepairTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.apply([d], self.existing(), self.current() + [candidate({"ESPN": "111"})])
 
+    def test_missing_espn_bridge_requires_exact_reviewed_two_source_evidence(self):
+        import copy
+        d = self.decision(False)
+        d["ProviderAssignments"].append({"Provider": "MFL", "ExternalID": "444"})
+        d["ReviewedSourceBridge"]["MissingESPNEvidence"] = {
+            "Name": "Test Player", "BirthDate": "2000-01-01", "Position": "WR",
+            "ESB": "ABC123456", "PFF": "555", "MFL": "444",
+        }
+        t = candidate({"GSIS": self.gsis}, source="canonical-existing")
+        t.existing_internal_id = self.target
+        o = candidate({"ESPN": "222", "Sleeper": "333", "MFL": "444"}, source="canonical-existing")
+        o.existing_internal_id = self.source
+        nfl = candidate({"GSIS": self.gsis, "ESB": "ABC123456", "PFF": "555"}, source="nflverse.players")
+        ff = candidate({"ESPN": "222", "Sleeper": "333", "MFL": "444"}, source="nflverse.ff-player-ids")
+        def apply(rows, decision=d):
+            return self.apply([decision], copy.deepcopy([t, o]), rows)
+        transfers, diagnostics = apply([nfl, ff])
+        self.assertEqual(self.target, transfers[("ESPN", "222")][0])
+        self.assertEqual([], diagnostics)
+        self.assertNotIn("ESPN", nfl.ids)
+        # Exact originally reviewed anchor is still supported.
+        present = copy.deepcopy(nfl)
+        present.ids["ESPN"] = "222"
+        apply([present, ff])
+        # Changed or ambiguous evidence never authorizes the fallback.
+        for provider, token in (("ESPN", "999"), ("ESB", "changed"), ("PFF", "changed")):
+            changed = copy.deepcopy(nfl)
+            changed.ids[provider] = token
+            with self.assertRaises(ValueError):
+                apply([changed, ff])
+        for attribute, value in (("name", "Another Player"), ("birth_date", "2000-01-02"),
+                                  ("position", "RB")):
+            changed = copy.deepcopy(ff)
+            setattr(changed, attribute, value)
+            with self.assertRaises(ValueError):
+                apply([nfl, changed])
+        for provider, token in (("ESPN", "999"), ("MFL", "999"), ("Sleeper", "999"),
+                                ("GSIS", "00-0009999")):
+            changed = copy.deepcopy(ff)
+            changed.ids[provider] = token
+            with self.assertRaises(ValueError):
+                apply([nfl, changed])
+        third = candidate({"GSIS": "00-0009999", "ESPN": "222"}, source="nflverse.players")
+        for rows in ([nfl], [nfl, ff, copy.deepcopy(ff)], [nfl, ff, third]):
+            with self.assertRaises(ValueError):
+                apply(rows)
+        no_fallback = copy.deepcopy(d)
+        del no_fallback["ReviewedSourceBridge"]["MissingESPNEvidence"]
+        with self.assertRaises(ValueError):
+            apply([nfl, ff], no_fallback)
+
     def test_exact_provider_only_triple_preserves_both_ids(self):
         d = self.decision(False)
         values = {"ESB": "ABC123456", "NFL": "123", "OTC": "456"}
