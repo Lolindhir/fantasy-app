@@ -106,7 +106,7 @@ export class TransactionCardComponent {
         panelClass: 'player-dialog'
       });
     } else if (asset.identity) {
-      void this.playerDetail.openIdentity(asset.identity);
+      void this.playerDetail.openReference(asset.identity);
     }
   }
 }
