@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "dataset_id": "free-agent-movement-events",
-  "generated_at": "2026-12-01T04:32:35.414933Z",
-  "input_fingerprint": "52710f97bb3460e6cd11213f2031183625e40276d38efc9dc53fafe9d1b06778",
+  "generated_at": "2026-12-01T04:47:34.903125Z",
+  "input_fingerprint": "f06788a9483929d8c69116d6c8d29ac4b46e7349e489fad1f4e1ce2762676fe5",
   "source": {
     "movement_signals": {
       "path": "fantasy-management/generated/operations/free-agent-movement-signals.json",
       "dataset_id": "free-agent-movement-signals",
-      "input_fingerprint": "ee0db3684280785e1182ff5f3a407cb19fa827e0c448c48f4e88bf4b596d24ac"
+      "input_fingerprint": "aeefe5709d5ca6c5af40000f41d43507288672f19bc33e26865fb738717f7f76"
     },
     "previous_movement_signals": {
       "status": "available",
-      "input_fingerprint": "b95d3f30d2f548c2175f30bff9f57aa3eead5a77fa9945e029e908131b36b297"
+      "input_fingerprint": "ee0db3684280785e1182ff5f3a407cb19fa827e0c448c48f4e88bf4b596d24ac"
     },
     "comparison_policy": "stable material state ignores window churn; pure materiality-contract migrations with identical evidence are silently rebaselined; contract plus evidence changes fail open"
   },
@@ -23,26 +23,53 @@
       "TE",
       "WR"
     ],
-    "current_discovery_count": 234,
+    "current_discovery_count": 235,
     "previous_discovery_count": 234,
-    "event_count": 0,
-    "event_type_counts": {},
-    "event_priority_counts": {},
+    "event_count": 1,
+    "event_type_counts": {
+      "new": 1
+    },
+    "event_priority_counts": {
+      "medium": 1
+    },
     "baseline_mode": "comparison"
   },
   "contract_migration": {
     "status": "not_needed",
     "current_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
     "previous_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
-    "current_evidence_fingerprint": "db121a84725f86f3fd6f057061f23cc1dbced927a868893bd106c920fd59c275",
+    "current_evidence_fingerprint": "da547829a486fae038a32143f00e44368b50aed475252188b7dd6f9a707444b4",
     "previous_evidence_fingerprint": "db121a84725f86f3fd6f057061f23cc1dbced927a868893bd106c920fd59c275",
     "contract_changed": false,
-    "evidence_changed": false,
-    "comparison_event_count_before_suppression": 0,
+    "evidence_changed": true,
+    "comparison_event_count_before_suppression": 1,
     "suppressed_event_count": 0,
     "suppressed_event_type_counts": {}
   },
-  "events": [],
+  "events": [
+    {
+      "player_id": "5119",
+      "name": "Jason Sanders",
+      "position": "K",
+      "event_type": "new",
+      "event_priority": "medium",
+      "current_research_priority": "medium",
+      "previous_research_priority": null,
+      "current_state_hash": "798ade1490e2932b9f4790e7c767ad93961be511c40834f1fce047b7c1a658a9",
+      "previous_state_hash": null,
+      "changed_dimensions": [
+        "new_discovery"
+      ],
+      "current_material_families": [],
+      "previous_material_families": [],
+      "current_replacement_classification": "near_rostered_boundary",
+      "previous_replacement_classification": null,
+      "threshold_summary": [],
+      "cross_signal_summary": [],
+      "structural_changes": [],
+      "final_roster_recommendation": null
+    }
+  ],
   "quality": {
     "status": "warning",
     "movement_quality_status": "warning",
