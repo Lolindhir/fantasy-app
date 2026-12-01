@@ -256,13 +256,58 @@ def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=()) ->
     return not rejected
 
 
+def indexed_temporal_owner_lookup(payload):
+    """Reuse the ordinary seasonal resolver without scanning every token repeatedly."""
+    from collections import defaultdict
+    from nfl_source_data_lib.common import normalize_legacy_canonical_player_fields
+    from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
+    by_token = defaultdict(lambda: {"Mappings": [], "Conflicts": []})
+    normalized = normalize_legacy_canonical_player_fields(payload)
+    for field in ("Mappings", "Conflicts"):
+        for row in normalized.get(field, []):
+            by_token[(row["Provider"], str(row["ExternalID"]))][field].append(row)
+    def lookup(provider, token, year):
+        return provider_mapping_lookup(by_token.get((provider, str(token)), {}), provider, token, year)
+    return lookup
+
+
+def current_snap_raw_fact_index(rows, season):
+    """Independent field-by-field source evidence for newly published snap rows."""
+    from nfl_source_data_lib.common import clean, as_int, as_float
+    result = {}
+    for raw in rows:
+        token = clean(raw.get("pfr_player_id"))
+        if not token:
+            continue
+        game, week = clean(raw.get("game_id")), as_int(raw.get("week"))
+        if as_int(raw.get("season")) != season or not game or week is None:
+            raise ValueError("Invalid current snap source season/game/week")
+        key = (week, game, token)
+        if key in result:
+            raise ValueError(f"Duplicate current snap source key: {key}")
+        result[key] = {
+            "SourceIDs": {"PFR": token}, "GameID": game,
+            "PFRGameID": clean(raw.get("pfr_game_id")),
+            "GameType": clean(raw.get("game_type")), "Week": week,
+            "PlayerName": clean(raw.get("player")), "Position": clean(raw.get("position")),
+            "Team": clean(raw.get("team")), "OpponentTeam": clean(raw.get("opponent")),
+            "OffenseSnaps": as_int(raw.get("offense_snaps")), "OffensePct": as_float(raw.get("offense_pct")),
+            "DefenseSnaps": as_int(raw.get("defense_snaps")), "DefensePct": as_float(raw.get("defense_pct")),
+            "SpecialTeamsSnaps": as_int(raw.get("st_snaps")), "SpecialTeamsPct": as_float(raw.get("st_pct")),
+        }
+    return result
+
+
 def safe_current_pfr_product_refresh(old, new, *, season, product, reviewed_transfers,
-                                     mapping_owner, draft_index=None):
+                                     mapping_owner, draft_index=None, snap_raw_facts=None,
+                                     snap_owner_pair=None):
     """Classify current snap/combine identity enrichments, never historical edits.
 
-    Source facts must remain identical. An existing owner may change only for
-    the exact confirmed token/from/to decision, and every changed resolution
-    must agree with the unambiguous season-aware provider mapping.
+    Existing source facts must remain identical. An existing owner may change
+    only for the exact confirmed token/from/to decision, and every changed
+    resolution must agree with the unambiguous season-aware provider mapping.
+    New current snap rows require exact independent raw evidence and matching
+    graph/temporal ownership, including agreement on any unresolved null.
     """
     dataset = {"snap-counts": "nflverse.snap-counts", "combine": "nflverse.combine"}[product]
     if (old.get("Season") != season or new.get("Season") != season
@@ -297,13 +342,19 @@ def safe_current_pfr_product_refresh(old, new, *, season, product, reviewed_tran
     # Current, non-finalized snap partitions can grow as games arrive.
     # Combine is not a live game feed and still requires identical row keys.
     added = after.keys() - before.keys()
-    if added and product != "snap-counts":
-        return False, []
-    for key in added:
-        row = after[key]
-        token = row["SourceIDs"]["PFR"]
-        if row.get("CanonicalPlayerID") != mapping_owner("PFR", token, season):
+    if added:
+        if product != "snap-counts" or snap_raw_facts is None or snap_owner_pair is None:
             return False, []
+        for game, token in added:
+            row = after[(game, token)]
+            facts = {k: v for k, v in row.items() if k != "CanonicalPlayerID"}
+            if (row.get("Week") != new.get("Week")
+                    or facts != snap_raw_facts.get((new.get("Week"), game, token))
+                    or "CanonicalPlayerID" not in row):
+                return False, []
+            graph_owner, temporal_owner = snap_owner_pair(token)
+            if graph_owner != temporal_owner or row["CanonicalPlayerID"] != graph_owner:
+                return False, []
     changes = []
     ignored = {"CanonicalPlayerID"}
     if product == "combine":
@@ -651,22 +702,50 @@ class CurrentReviewedProductRefreshTests(unittest.TestCase):
         self.assertFalse(check(dict(old, Finalized=True), dict(new, Finalized=True)))
         self.assertTrue(check(payload(None), new, set()))
 
-    def test_live_snap_append_requires_preserved_rows_and_verified_new_owners(self):
-        def row(game, token, owner):
-            return {"GameID": game, "SourceIDs": {"PFR": token}, "CanonicalPlayerID": owner,
-                    "DefenseSnaps": 15}
-        before = {"Season": 2026, "Week": 12, "Finalized": False,
-                  "SourceDataset": "nflverse.snap-counts", "Records": [row("a", "One00", "one")]}
-        after = dict(before, Records=before["Records"] + [row("b", "Two00", "two")])
-        def check(a, b):
+    def test_current_snap_append_requires_exact_raw_facts_and_owner_agreement(self):
+        raw = {"season": "2026", "week": "12", "game_id": "game", "pfr_player_id": "New00",
+               "player": "New Player", "defense_snaps": "15", "defense_pct": "0.5"}
+        evidence = current_snap_raw_fact_index([raw], 2026)
+        row = dict(evidence[(12, "game", "New00")], CanonicalPlayerID="NFLP-new")
+        old = {"Season": 2026, "Week": 12, "Finalized": False,
+               "SourceDataset": "nflverse.snap-counts", "Records": []}
+        new = dict(old, Records=[row])
+        def check(a=old, b=new, facts=evidence, pair=("NFLP-new", "NFLP-new")):
             return safe_current_pfr_product_refresh(
                 a, b, season=2026, product="snap-counts", reviewed_transfers=set(),
-                mapping_owner=lambda p, t, y: {"One00": "one", "Two00": "two"}.get(t))[0]
-        self.assertTrue(check(before, after))
-        self.assertFalse(check(before, dict(after, Records=[row("b", "Two00", "two")])))
-        self.assertFalse(check(before, dict(after, Records=before["Records"] + [row("b", "Two00", "wrong")])))
-        self.assertFalse(check(before, dict(after, Records=before["Records"] + [row("b", "Two00", None)])))
-        self.assertFalse(check(dict(before, Finalized=True), dict(after, Finalized=True)))
+                mapping_owner=lambda *_: None, snap_raw_facts=facts,
+                snap_owner_pair=lambda _: pair,
+            )[0]
+        self.assertTrue(check())
+        self.assertFalse(check(facts={}))
+        self.assertFalse(check(pair=("NFLP-new", None)))
+        self.assertFalse(check(b=dict(new, Records=[dict(row, DefenseSnaps=16)])))
+        self.assertFalse(check(b=dict(new, Records=[dict(row, CanonicalPlayerID="NFLP-wrong")])))
+        self.assertFalse(check(b=dict(new, Records=[dict(row, Week=13)])))
+        self.assertFalse(check(b=dict(new, Records=[row, row])))
+        self.assertFalse(check(a=new, b=old))
+        self.assertFalse(check(a=dict(old, Finalized=True), b=dict(new, Finalized=True)))
+        self.assertTrue(check(b=dict(new, Records=[dict(row, CanonicalPlayerID=None)]), pair=(None, None)))
+        self.assertFalse(check(b=dict(new, Records=[dict(row, CanonicalPlayerID=None)]), pair=(None, "NFLP-new")))
+        with self.assertRaises(ValueError):
+            current_snap_raw_fact_index([raw, raw], 2026)
+
+    def test_indexed_temporal_lookup_matches_ordinary_conflict_aware_resolver(self):
+        from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
+        def mapping(token, owner, first, last):
+            return {"Provider": "PFR", "ExternalID": token, "CanonicalPlayerID": owner,
+                    "FirstObservedSeason": first, "LastObservedSeason": last}
+        payload = {"Mappings": [mapping("A", "NFLP-a", 2024, 2025),
+                                mapping("A", "NFLP-b", 2026, 2026),
+                                mapping("B", "NFLP-c", 2026, 2026)],
+                   "Conflicts": [{"Provider": "PFR", "ExternalID": "B",
+                                  "FirstObservedSeason": 2026, "LastObservedSeason": 2026,
+                                  "CanonicalPlayerIDs": ["NFLP-c", "NFLP-d"]}]}
+        lookup = indexed_temporal_owner_lookup(payload)
+        for token in ("A", "B", "missing"):
+            for year in (2024, 2025, 2026, 2027):
+                self.assertEqual(provider_mapping_lookup(payload, "PFR", token, year),
+                                 lookup("PFR", token, year))
 
     def test_combine_draft_link_is_checked_against_canonical_draft(self):
         def payload(owner, draft):
@@ -1091,13 +1170,18 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             # Only the reviewed current-season PFR corrections and verified
             # null fills may affect snap/combine identity output. Frozen source
             # facts and all unrelated output paths retain their existing gate.
-            from nfl_source_data_lib.canonical_identity import identity_lookup, provider_mapping_lookup
+            from nfl_source_data_lib.canonical_identity import identity_lookup
+            from nfl_source_data_lib.common import iter_csv
             from nfl_source_data_lib.combine import _draft_index
             new_identity = json.loads((root / "data-source/nfl/identities/players.json").read_text(
                 encoding="utf-8"))["Players"]
             new_mapping = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text(
                 encoding="utf-8"))
             current_lookup = identity_lookup(new_identity)
+            temporal_owner = indexed_temporal_owner_lookup(new_mapping)
+            snap_raw_facts = current_snap_raw_fact_index(
+                iter_csv(datasets["nflverse.snap-counts"].raw_path_for(season)), season,
+            )
             reviewed_pfr_transfers = {
                 (a["ExternalID"], source, d["TargetCanonicalPlayerID"])
                 for d in decisions if d.get("ReviewedSourceBridge")
@@ -1105,7 +1189,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 for source in d["SourceCanonicalPlayerIDs"]
             }
             def mapping_owner(provider, token, year):
-                owner = provider_mapping_lookup(new_mapping, provider, token, year)
+                owner = temporal_owner(provider, token, year)
                 if owner != current_lookup.get((provider, token)):
                     return None
                 return owner
@@ -1123,6 +1207,9 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                         a, b, season=season, product=product,
                         reviewed_transfers=reviewed_pfr_transfers,
                         mapping_owner=mapping_owner, draft_index=draft_index,
+                        snap_raw_facts=snap_raw_facts,
+                        snap_owner_pair=lambda token: (current_lookup.get(("PFR", token)),
+                                                       temporal_owner("PFR", token, season)),
                     )
                     print(f"#1756 current {product} identity diff: {path} safe={safe} changes={changes}", flush=True)
                     if safe:
