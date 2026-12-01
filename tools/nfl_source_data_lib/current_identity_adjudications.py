@@ -611,8 +611,19 @@ def load_current_identity_adjudications(
             source = bridge.get("Source")
             provider = bridge.get("Provider")
             if source == "nflverse.players" and provider in {"ESPN", "PFR"}:
-                if set(bridge) != fields:
-                    raise ValueError(f"{context}: invalid reviewed bridge fields")
+                fallback = bridge.get("MissingESPNEvidence")
+                if fallback is None:
+                    if set(bridge) != fields:
+                        raise ValueError(f"{context}: invalid reviewed bridge fields")
+                else:
+                    fallback_fields = {"Name", "BirthDate", "Position", "ESB", "PFF", "MFL"}
+                    if (provider != "ESPN" or stale is not None
+                            or set(bridge) != fields | {"MissingESPNEvidence"}
+                            or not isinstance(fallback, dict) or set(fallback) != fallback_fields
+                            or any(not isinstance(v, str) or not v.strip() for v in fallback.values())
+                            or ("MFL", fallback["MFL"]) not in local_tokens):
+                        raise ValueError(f"{context}: invalid exact missing ESPN evidence")
+                    date.fromisoformat(fallback["BirthDate"])
             elif source == "nflverse.players" and provider == "ESB":
                 if (set(bridge) != fields or len(local_tokens) != 3
                         or {key for key, _ in local_tokens} != {"ESB", "NFL", "OTC"}):
