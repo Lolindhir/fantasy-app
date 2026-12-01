@@ -378,8 +378,11 @@ frontendStructure:
         outputs of the current Python App publishers (tools/tests/app_consumer_contract_check.py).
         This read-only test stages producer outputs in an isolated temporary root,
         never publishes or rewrites checked-in data, and permits independently stale
-        snapshots only through existing fail-soft validation. App-publisher-only
-        changes select Angular before generated data changes.
+        snapshots only through existing fail-soft validation. App publishers, shared
+        Derived modules and materializers select Angular before generated data
+        changes, retaining existing Fast family coverage. The scratch check uses
+        persisted product inputs, not fresh upstream materialization; producer
+        regressions and restore tests remain responsible for validating those inputs.
 
     - path: src/app/core/services/data.service.ts
       responsibility: >

@@ -342,8 +342,14 @@ def blocks_for(path: str, groups: set[str], rule: str) -> set[str]:
         return {"scheduler"}
     if path.startswith(ANGULAR_PATHS) or path == "tools/tests/app_consumer_contract_check.py":
         return {"angular"}
-    # App publishers can change a consumer contract before public/data is refreshed.
-    if path.startswith("tools/") and (path.endswith("_app_publish.py") or path == "tools/app_delivery.py"):
+    # Upstream producers and their shared models can change an App contract
+    # before either the persisted product or public/data is refreshed. Keep
+    # existing family selection; add the existing Angular contract-check lane.
+    # Shared Derived modules/materializers are deliberately conservative because
+    # their dependencies can feed more than one App-delivered product.
+    if (path.startswith("tools/derived_data_lib/")
+            or (path.startswith("tools/") and path.endswith(("_app_publish.py", "_materialize.py")))
+            or path == "tools/app_delivery.py"):
         return {"angular", "powershell"}
     if path.startswith("public/data/"):
         return {"angular", "powershell"}
