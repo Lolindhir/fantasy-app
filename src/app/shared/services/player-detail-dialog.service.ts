@@ -58,6 +58,20 @@ export class PlayerDetailDialogService {
     return 'reduced';
   }
 
+  /**
+   * Open a player known only by a historical reference (ID, name): the full detail when exactly one current Players.json entry has
+   * that ID and the same name, otherwise the reduced detail. A reused ID with another name never opens the wrong player (#593).
+   */
+  async openReference(identity: ReducedPlayerIdentity): Promise<'full' | 'reduced'> {
+    const { players } = await firstValueFrom(this.dataService.getLeagueWithPlayers());
+    const matches = players.filter(candidate => candidate.ID === identity.ID && candidate.Name === identity.Name);
+    if (matches.length === 1) {
+      await this.openPlayer(matches[0]);
+      return 'full';
+    }
+    return this.openIdentity(identity);
+  }
+
   private isSummary(identity: PlayerIdentitySummary | ReducedPlayerIdentity): identity is PlayerIdentitySummary {
     return 'TeamNFL' in identity;
   }
