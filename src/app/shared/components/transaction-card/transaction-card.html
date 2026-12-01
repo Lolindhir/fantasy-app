@@ -172,9 +172,9 @@
       <button
         type="button"
         class="transaction-card__player"
-        [disabled]="!asset.player"
-        [attr.aria-label]="asset.player ? 'Open ' + asset.label + ' player details' : null"
-        (click)="openPlayer(asset.player)"
+        [disabled]="!asset.player && !asset.identity"
+        [attr.aria-label]="asset.player || asset.identity ? 'Open ' + asset.label + ' player details' : null"
+        (click)="openPlayer(asset)"
       >
         <span class="transaction-card__portrait">
           @if (asset.portrait) {

@@ -1,4 +1,5 @@
 import { sizedPlayerPicture } from '../../utils/player-picture.util';
+import type { ReducedPlayerIdentity } from '../../services/player-detail-dialog.service';
 import type {
   TransactionDraftPick,
   TransactionParticipant,
@@ -36,6 +37,8 @@ export interface TransactionCardAsset {
   nflTeamAbv?: string;
   position?: string;
   player?: Player;
+  /** Historical reference identity; opens the reduced Player Detail (#593). */
+  identity?: ReducedPlayerIdentity;
   pickRound?: number;
   originalOwner?: string;
   pick?: TransactionDraftPick;
@@ -73,7 +76,8 @@ function presentPlayerAsset(asset: TransactionPlayerAsset): TransactionCardAsset
     position: historical ? historical.Position ?? undefined : player?.Position,
     // Current snapshots carry no temporal identity proof. Do not open the
     // wrong current Player when a historical provider ID has been reused.
-    player: historical ? undefined : player
+    player: historical ? undefined : player,
+    identity: historical ? { ID: asset.PlayerID, Name: historical.Name || `Player ${asset.PlayerID}`, Position: historical.Position, Picture: historical.Picture } : undefined
   };
 }
 
