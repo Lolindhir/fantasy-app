@@ -1,0 +1,206 @@
+"""Global award presentation catalogue, independent of league and result history.
+
+Stable IDs are explicit, not generated from editable display names. Legacy names
+are accepted only at the compatibility boundary. Catalogue documents are pure
+deliveries: neither selection nor rendering reads a previously delivered file.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from typing import Any
+
+SCHEMA_VERSION = 1
+_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_HEX = re.compile(r"[0-9A-F]{1,6}")
+_SEASON_MODELS = ("awards-v1", "awards-v2", "awards-v3")
+
+# These names are immutable legacy *input aliases*, not presentation keys.
+SEASON_ALIASES = (
+    ("Best Performer", "best-performer"),
+    ("Streaker", "streaker"),
+    ("Overperformer", "overperformer"),
+    ("Brick Wall", "brick-wall"),
+    ("Clutch Peaker", "clutch-peaker"),
+    ("Most Improved", "most-improved"),
+)
+PLAYER_ALIASES = (
+    ("MVP", "week-mvp"),
+    ("MatchupHero", "matchup-hero"),
+    ("Heartbreaker", "heartbreaker"),
+    ("UnsungHero", "unsung-hero"),
+)
+LEGACY_ALIASES = (
+    ("ChampOfChamps", "league-legacy-all-time-leader"),
+    ("RegularSeasonKing", "league-legacy-regular-season-king"),
+    ("PodiumMachine", "league-legacy-podium-machine"),
+    ("AwardCollector", "league-legacy-award-collector"),
+)
+
+
+def legacy_definition_id(family: str, key: str) -> str:
+    """Translate a known legacy token, never a current display name."""
+    aliases = {"season": SEASON_ALIASES, "player": PLAYER_ALIASES, "legacy": LEGACY_ALIASES}
+    try:
+        return dict(aliases[family])[key]
+    except (KeyError, TypeError) as exc:
+        raise ValueError(f"Unknown legacy award alias: {family!r}/{key!r}") from exc
+
+
+def unicode_icon(emoji: str) -> dict[str, Any]:
+    icon = {"Kind": "unicode", "CodePoints": [f"{ord(char):X}" for char in emoji]}
+    validate_icon(icon)
+    return icon
+
+
+def validate_icon(icon: dict[str, Any]) -> None:
+    """The first supported kind is Unicode. Future asset kinds need explicit support."""
+    if not isinstance(icon, dict) or set(icon) != {"Kind", "CodePoints"} or icon["Kind"] != "unicode":
+        raise ValueError("Unsupported icon descriptor")
+    points = icon["CodePoints"]
+    if not isinstance(points, list) or not points:
+        raise ValueError("Unicode icon must contain code points")
+    for point in points:
+        if not isinstance(point, str) or not _HEX.fullmatch(point):
+            raise ValueError("Invalid Unicode code point")
+        value = int(point, 16)
+        if value > 0x10FFFF or 0xD800 <= value <= 0xDFFF or value < 0x20 or 0x7F <= value <= 0x9F:
+            raise ValueError("Invalid Unicode icon scalar")
+
+
+def _category(key: str, label: str, order: int) -> dict[str, Any]:
+    return {"ID": key, "Name": label, "Order": order}
+
+
+def _rule(rule_id: str, description: str | None = None,
+          metrics: tuple[str, ...] = ()) -> dict[str, Any]:
+    # Metric IDs are declared here; values and units come from source evidence.
+    return {"RuleID": rule_id, "Description": description,
+            "MetricDefinitions": [{"ID": metric} for metric in metrics]}
+
+
+def _definition(key: str, name: str, icon: str | None, category: dict[str, Any],
+                order: int, *, kind: str = "award", subject: str = "team",
+                period: str = "season", plural: str | None = None,
+                description: str | None = None, rules: list[dict[str, Any]] | None = None,
+                variants: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {
+        "DefinitionID": key, "Kind": kind, "SubjectKind": subject, "PeriodKind": period,
+        "Display": {
+            "Name": name, "Plural": plural, "Description": description,
+            "Icon": unicode_icon(icon) if icon is not None else None,
+            "Category": dict(category), "Order": order,
+            **({"Variants": variants} if variants else {}),
+        },
+        "RulePresentations": rules or [],
+    }
+
+
+def _season_rules(description: str | None = None, metrics: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    return [_rule(model, description, metrics) for model in _SEASON_MODELS]
+
+
+def definitions() -> list[dict[str, Any]]:
+    """Return fresh JSON-ready definitions, in explicit stable catalogue order."""
+    regular = _category("regular-season", "Regular Season", 2)
+    special = _category("special", "Special", 1)
+    weekly_team = _category("weekly-team", "Team Awards", 1)
+    weekly_player = _category("weekly-player", "Player Awards", 2)
+    achievement = _category("placement", "Achievements", 1)
+    legacy = _category("league-legacy", "League Legacy", 1)
+    records = _category("league-record", "Records", 1)
+    summaries = _category("weekly-summary", "Weekly Summary", 3)
+    result = [
+        _definition("best-performer", "Best Performer", "🔥", regular, 1,
+                    rules=_season_rules("Highest regular-season points.", ("points", "points-per-game"))),
+        _definition("streaker", "Streaker", "⚡", regular, 2,
+                    rules=_season_rules("Highest win streak score.", ("longest-win-streak", "win-streak-score"))),
+        _definition("overperformer", "Overperformer", "🚀", regular, 3, rules=[
+            _rule("awards-v1", "Highest legacy efficiency score.", ("efficiency-score",)),
+            _rule("awards-v2", "Highest mean points above pregame projection.", ("projection-delta", "projection-games")),
+            _rule("awards-v3", "Highest mean points above pregame projection, adjusted by the league mean.",
+                  ("projection-delta", "projection-games", "league-adjusted-projection-delta")),
+        ]),
+        _definition("brick-wall", "Brick Wall", "🧱", regular, 4, rules=[
+            _rule("awards-v1", "Highest legacy Iron Will score.", ("iron-will-score",)),
+            _rule("awards-v2", "Most wins against opponents scoring above their own season average.",
+                  ("above-average-opponent-wins", "above-average-opponents")),
+            _rule("awards-v3", "Most wins against opponents scoring above their own season average; includes surplus withstood.",
+                  ("above-average-opponent-wins", "above-average-opponents", "opponent-surplus-withstood")),
+        ]),
+        _definition("clutch-peaker", "Clutch Peaker", "🎯", special, 5,
+                    rules=_season_rules("Highest improvement from regular-season to playoff placement, including the playoff-place adjustment.",
+                                        ("regular-place", "playoff-place", "clutch-peaker-score"))),
+        _definition("most-improved", "Most Improved", "💪", regular, 6,
+                    rules=_season_rules("Highest improvement score compared with the previous season.", ("improvement-score",))),
+        _definition("best-manager", "Best Manager", "🏅", weekly_team, 1, period="week",
+                    description="Highest legal best-ball potential points."),
+        _definition("best-coach", "Best Coach", "🎯", weekly_team, 2, period="week",
+                    description="Highest actual lineup efficiency."),
+    ]
+    for order, (key, label, plural, icon, hint, metrics) in enumerate((
+        ("week-mvp", "Week MVP", "Week MVPs", "🏆", "Highest-scoring player of the week", ("points",)),
+        ("matchup-hero", "Matchup Hero", "Matchup Heroes", "⚡", "Decided a win that would otherwise have been lost", ("points", "swing", "margin")),
+        ("heartbreaker", "Heartbreaker", "Heartbreakers", "💔", "Big week, but the team still lost", ("points", "margin")),
+        ("unsung-hero", "Unsung Hero", "Unsung Heroes", "🪑", "Bench player who would have flipped a lost matchup", ("points", "gain", "margin")),
+    ), 1):
+        result.append(_definition(key, label, icon, weekly_player, order, subject="player", period="week",
+                                  plural=plural, rules=[_rule("weekly-recap-v2", hint, metrics)],
+                                  variants={"leaderboard": {"Name": f"Most {plural}"}}))
+    for order, (key, label, icon) in enumerate((
+        ("champion", "Champion", "🏆"),
+        ("runner-up", "Runner-up", "🥈"),
+        ("third-place", "Third Place", "🥉"),
+        ("regular-season-winner", "Regular Season Winner", "👑"),
+    ), 1):
+        result.append(_definition(key, label, icon, achievement, order, kind="achievement"))
+    for order, (key, label, icon, hint, variants) in enumerate((
+        ("league-legacy-all-time-leader", "Champ of Champs", "🏆", "Best all-time overall placement", {"leaderboard": {"Name": "All-Time Leader"}}),
+        ("league-legacy-regular-season-king", "Regular Season King", "👑", "Best all-time regular-season table", None),
+        ("league-legacy-podium-machine", "Podium Machine", "🥇", "Most top-3 playoff finishes", None),
+        ("league-legacy-award-collector", "Award Collector", "🎖️", "Most historical season awards", None),
+    ), 1):
+        result.append(_definition(key, label, icon, legacy, order, kind="leaderboard", period="all-time",
+                                  description=hint, variants=variants))
+    result.extend([
+        _definition("award-legend", "Award Legend", None, legacy, 5, kind="summary", subject="league", period="all-time"),
+        _definition("player-award-history", "Player Awards", None, weekly_player, 5, kind="leaderboard", subject="player", period="all-time"),
+        _definition("biggest-upset", "Biggest Upset", "💥", records, 1, kind="record", subject="matchup", period="all-time",
+                    rules=[_rule("league-records-v1", "Lowest recorded pregame win chance of a regular-season upset winner.",
+                                 ("winner-pregame-win-probability", "winner-points", "loser-points"))]),
+        _definition("biggest-underdog-win", "Biggest Underdog Win", None, summaries, 1, kind="summary", subject="matchup", period="week"),
+        _definition("all-favorites-won", "All Favorites Won", None, summaries, 2, kind="summary", subject="league", period="week"),
+    ])
+    return result
+
+
+def semantic_digest(value: Any) -> str:
+    """Hash a caller's explicit projection, not a whole unrelated source document."""
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def validate_definitions(items: list[dict[str, Any]]) -> None:
+    seen: set[str] = set()
+    for item in items:
+        key = item["DefinitionID"]
+        if not isinstance(key, str) or not _ID.fullmatch(key) or key in seen:
+            raise ValueError(f"Invalid or duplicate definition ID: {key!r}")
+        seen.add(key)
+        display = item["Display"]
+        if display["Icon"] is not None:
+            validate_icon(display["Icon"])
+        if not isinstance(display["Name"], str) or not display["Name"].strip():
+            raise ValueError(f"Missing display name: {key}")
+        rule_ids = [rule["RuleID"] for rule in item["RulePresentations"]]
+        if len(set(rule_ids)) != len(rule_ids):
+            raise ValueError(f"Duplicate rule presentation: {key}")
+
+
+def build_catalog() -> dict[str, Any]:
+    """The two future delivery copies use this exact pure function."""
+    items = definitions()
+    validate_definitions(items)
+    return {"SchemaVersion": SCHEMA_VERSION, "Product": "season-awards", "Partition": "catalog",
+            "CatalogRevision": semantic_digest(items), "Definitions": items}
