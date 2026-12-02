@@ -650,9 +650,18 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             [decision], players, conflicts, 2026, mapping_claims=claims)
         self.assertEqual("active", status["Status"])
         players, conflicts, claims = self._stale_state(conflict=False)
+        claims = [{"Provider": "ESPN", "ExternalID": "555", "FirstObservedSeason": 2026,
+                   "LastObservedSeason": 2026, "CanonicalPlayerID": "NFLP-target"}]
         (status,) = validate_current_identity_adjudications_against_state(
             [decision], players, conflicts, 2026, mapping_claims=claims)
         self.assertEqual("superseded-by-upstream", status["Status"])
+
+    def test_stale_mapping_superseded_requires_target_mapping(self) -> None:
+        decision = self._stale_decision()
+        players, conflicts, claims = self._stale_state(conflict=False)
+        with self.assertRaises(ValueError):
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims)
 
     def test_stale_mapping_state_fails_closed_on_any_deviation(self) -> None:
         decision = self._stale_decision()

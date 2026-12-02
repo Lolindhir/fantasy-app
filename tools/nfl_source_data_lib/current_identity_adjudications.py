@@ -1131,7 +1131,16 @@ def _validate_stale_mapping_against_state(
         raise ValueError(f"{adjudication_id}: ambiguous stale state for {token}")
     if conflicts and not stale_mappings or stale_mappings and not conflicts:
         raise ValueError(f"{adjudication_id}: stale mapping and conflict must occur together for {token}")
-    return "active" if conflicts else "superseded-by-upstream"
+    if not conflicts:
+        covered = any(
+            str(item.get("CanonicalPlayerID")) == target_id
+            and int(item.get("FirstObservedSeason") or 0) <= season <= int(item.get("LastObservedSeason") or 0)
+            for item in mappings
+        )
+        if not covered:
+            raise ValueError(f"{adjudication_id}: retired state lacks the target mapping for {token}")
+        return "superseded-by-upstream"
+    return "active"
 
 
 def _validate_merge_against_state(
