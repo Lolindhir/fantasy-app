@@ -172,6 +172,31 @@ def definitions() -> list[dict[str, Any]]:
         _definition("biggest-underdog-win", "Biggest Underdog Win", None, summaries, 1, kind="summary", subject="matchup", period="week"),
         _definition("all-favorites-won", "All Favorites Won", None, summaries, 2, kind="summary", subject="league", period="week"),
     ])
+    # Fixed reducer metadata and data-owned result templates.
+    by_id = {item["DefinitionID"]: item for item in result}
+    legacy_templates = {
+        "league-legacy-all-time-leader": {"Value": "#1 Overall", "LeaderboardValue": "#1 Overall standings"},
+        "league-legacy-regular-season-king": {"Value": "#1 Regular Season", "LeaderboardValue": "#1 Regular season standings"},
+        "league-legacy-podium-machine": {"ValueSingular": "{Count} Podium", "ValuePlural": "{Count} Podiums",
+                                          "LeaderboardValueSingular": "{Count} Playoff podium", "LeaderboardValuePlural": "{Count} Playoff podiums"},
+        "league-legacy-award-collector": {"ValueSingular": "{Count} Award", "ValuePlural": "{Count} Awards",
+                                          "LeaderboardValueSingular": "{Count} Season award", "LeaderboardValuePlural": "{Count} Season awards"},
+    }
+    for key, templates in legacy_templates.items():
+        by_id[key]["RulePresentations"] = [{**_rule("league-legacy-v1"), "Templates": templates}]
+    by_id["award-legend"]["RulePresentations"] = [_rule("award-legend-v1")]
+    by_id["player-award-history"]["RulePresentations"] = [_rule("player-award-history-v1")]
+    for _, key in PLAYER_ALIASES:
+        by_id[key]["RulePresentations"].append({
+            **_rule("player-award-history-v1"),
+            "Templates": {"LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."},
+        })
+    for key in ("biggest-underdog-win", "all-favorites-won"):
+        by_id[key]["RulePresentations"] = [_rule("weekly-underdog-summary-v1")]
+    by_id["biggest-upset"]["RulePresentations"][0]["Templates"] = {
+        "Value": "{ChanceWholePercent}% win chance",
+        "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance.",
+    }
     return result
 
 
