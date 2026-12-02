@@ -10,6 +10,7 @@ from .auto_cut import v1 as auto_cut_v1
 from .awards import v1 as awards_v1
 from .awards import v2 as awards_v2
 from .awards import v3 as awards_v3
+from .fixed_awards import legacy_v1, legend_v1, player_history_v1, records_v1, underdog_v1
 from .grading import v1 as grading_v1
 from .injury_impact import v1 as injury_impact_v1
 from .lifecycle import v1 as lifecycle_v1
@@ -31,31 +32,50 @@ from .weekly_recap import v1 as weekly_recap_v1
 from .weekly_recap import v2 as weekly_recap_v2
 from .win_prob import v1 as win_prob_v1
 
-_MODULES: tuple[ModuleType, ...] = (salary_v1, salary_cap_v1, roster_cap_v1, auto_cut_v1, grading_v1, standings_v1, awards_v1, awards_v2, awards_v3, lifecycle_v1, repairability_v1, team_range_v1, win_prob_v1, season_stats_v1, schedule_outlook_v1, schedule_outlook_v2, schedule_outlook_v3, playoff_odds_v1, playoff_odds_v2, playoff_odds_v3, playoff_odds_v4, rivalry_v1, rivalry_v2, weekly_recap_v1, weekly_recap_v2, injury_impact_v1)
-_REGISTRY: dict[str, ModuleType] = {module.MODEL_ID: module for module in _MODULES}
+SELECTABLE = "selectable"
+FIXED = "fixed"
 
-KINDS = ("auto-cut", "awards", "grading", "injury-impact", "lifecycle", "playoff-odds", "repairability", "rivalry", "roster-cap", "salary", "salary-cap", "schedule-outlook", "season-stats", "standings", "team-range", "weekly-recap", "win-prob")
+_SELECTABLE_MODULES: tuple[ModuleType, ...] = (salary_v1, salary_cap_v1, roster_cap_v1, auto_cut_v1, grading_v1, standings_v1, awards_v1, awards_v2, awards_v3, lifecycle_v1, repairability_v1, team_range_v1, win_prob_v1, season_stats_v1, schedule_outlook_v1, schedule_outlook_v2, schedule_outlook_v3, playoff_odds_v1, playoff_odds_v2, playoff_odds_v3, playoff_odds_v4, rivalry_v1, rivalry_v2, weekly_recap_v1, weekly_recap_v2, injury_impact_v1)
+_FIXED_MODULES = (legacy_v1, legend_v1, player_history_v1, records_v1, underdog_v1)
+_MODULES = _SELECTABLE_MODULES + _FIXED_MODULES
+_REGISTRY: dict[str, ModuleType] = {module.MODEL_ID: module for module in _MODULES}
+if len(_REGISTRY) != len(_MODULES):
+    raise RuntimeError("Duplicate model IDs in derivation registry")
+_SELECTION = {module.MODEL_ID: selection for selection, modules in
+              ((SELECTABLE, _SELECTABLE_MODULES), (FIXED, _FIXED_MODULES)) for module in modules}
+
+KINDS = ("auto-cut", "awards", "grading", "injury-impact", "lifecycle", "playoff-odds", "repairability", "rivalry", "roster-cap", "salary", "salary-cap", "schedule-outlook", "season-stats", "standings", "team-range", "weekly-recap", "win-prob") + tuple(module.KIND for module in _FIXED_MODULES)
 
 
 class UnknownModelError(ValueError):
     """Raised for an unregistered model ID or an ID that belongs to another kind."""
 
 
-def model_ids() -> list[str]:
-    return sorted(_REGISTRY)
+def model_ids(*, selection: str | None = None) -> list[str]:
+    """All IDs by default; metadata validation must use SELECTABLE only."""
+    if selection not in (None, SELECTABLE, FIXED):
+        raise ValueError(f"Unknown model selection class {selection!r}")
+    return sorted(mid for mid in _REGISTRY if selection is None or _SELECTION[mid] == selection)
 
 
-def get_model(model_id: str, kind: str | None = None) -> ModuleType:
+def model_selection(model_id: str) -> str:
+    get_model(model_id)
+    return _SELECTION[model_id]
+
+
+def get_model(model_id: str, kind: str | None = None, *, selection: str | None = None) -> ModuleType:
     """Return the implementation module of ``model_id``; ``kind`` additionally checks the model kind."""
     module = _REGISTRY.get(model_id) if isinstance(model_id, str) else None
     if module is None:
         raise UnknownModelError(f"Unknown model ID {model_id!r}; registered: {', '.join(model_ids())}")
     if kind is not None and module.KIND != kind:
         raise UnknownModelError(f"Model {model_id!r} is a {module.KIND!r} model, not {kind!r}")
+    if selection is not None and _SELECTION[model_id] != selection:
+        raise UnknownModelError(f"Model {model_id!r} is not {selection!r}")
     return module
 
 
 def describe(model_id: str) -> dict[str, object]:
     """ID, kind, PARAMS and docstring of a model, for snapshot provenance and reports."""
     module = get_model(model_id)
-    return {"ModelId": module.MODEL_ID, "Kind": module.KIND, "Params": dict(module.PARAMS), "Description": module.__doc__}
+    return {"ModelId": module.MODEL_ID, "Kind": module.KIND, "Params": dict(module.PARAMS), "Description": module.__doc__, "Selection": model_selection(model_id)}
