@@ -339,13 +339,77 @@ def historical_weekly_roster_identity_candidates(
     return candidates
 
 
+def _reviewed_birthdate_rows(
+    player_rows: list[dict[str, str]],
+    ff_rows: list[dict[str, str]],
+    decisions: list[dict[str, Any]],
+) -> tuple[list[dict[str, str]], list[dict[str, str]], list[dict[str, Any]]]:
+    """Normalize copies of two exact corroborating source rows, never raw bytes."""
+    diagnostics = []
+    for decision in decisions:
+        dob = decision.get("ReviewedBirthDateCorrection")
+        if not dob:
+            continue
+        provenance = decision["Provenance"]
+        nfl = [i for i, row in enumerate(player_rows)
+               if clean(row.get("gsis_id")) == dob["GSIS"]
+               or clean(row.get("espn_id")) == dob["ESPN"]]
+        ff = [i for i, row in enumerate(ff_rows)
+              if clean(row.get("gsis_id")) == dob["GSIS"]
+              or clean(row.get("espn_id")) == dob["ESPN"]
+              or clean(row.get("mfl_id")) == dob["MFL"]]
+        if len(nfl) != 1 or len(ff) != 1:
+            raise ValueError(f"{provenance}: ambiguous or missing reviewed birthdate source rows")
+        n, f = player_rows[nfl[0]], ff_rows[ff[0]]
+        if (clean(n.get("gsis_id")) != dob["GSIS"]
+                or clean(n.get("espn_id")) != dob["ESPN"]
+                or clean(f.get("espn_id")) != dob["ESPN"]
+                or clean(f.get("mfl_id")) != dob["MFL"]
+                or clean(f.get("gsis_id")) not in (None, dob["GSIS"])
+                or (dob["Source"] == "nflverse.ff-player-ids"
+                    and clean(f.get("gsis_id")) != dob["GSIS"])
+                or clean(n.get("display_name")) != dob["Name"]
+                or clean(f.get("name")) != dob["Name"]
+                or clean(n.get("position")) != dob["Position"]
+                or clean(f.get("position")) != dob["Position"]):
+            raise ValueError(f"{provenance}: reviewed birthdate source anchors/person changed")
+        corrected, old = dob["CorrectedBirthDate"], dob["OldBirthDate"]
+        for source, rows, index, field in (
+            ("nflverse.players", player_rows, nfl[0], "birth_date"),
+            ("nflverse.ff-player-ids", ff_rows, ff[0], "birthdate"),
+        ):
+            observed = clean(rows[index].get(field))
+            if source != dob["Source"]:
+                if observed != corrected:
+                    raise ValueError(f"{provenance}: corroborating birthdate changed")
+                continue
+            if observed not in {old, corrected}:
+                raise ValueError(f"{provenance}: reviewed birthdate changed: {observed}")
+            if observed == old:
+                rows[index] = dict(rows[index], **{field: corrected})
+                diagnostics.append({
+                    "Source": source, "Reason": "reviewed_birthdate_correction",
+                    "GSIS": dob["GSIS"], "ESPN": dob["ESPN"], "MFLID": dob["MFL"],
+                    "Name": dob["Name"], "BirthDate": observed,
+                    "ResolvedBirthDate": corrected,
+                    "CanonicalPlayerID": decision["TargetCanonicalPlayerID"],
+                    "Provenance": provenance,
+                })
+    return player_rows, ff_rows, diagnostics
+
+
 def raw_identity_candidates(
     repo_root: Path,
     datasets: dict[str, Dataset],
+    reviewed_decisions: list[dict[str, Any]] | None = None,
 ) -> tuple[list[IdentityCandidate], list[dict[str, str]], list[IdentityCandidate | None], list[dict[str, Any]]]:
     existing_replay_index = _existing_weak_replay_index(repo_root)
     candidates: list[IdentityCandidate] = []
     player_rows = list(iter_csv(datasets["nflverse.players"].raw_path))
+    original_ff_rows = list(iter_csv(datasets["nflverse.ff-player-ids"].raw_path))
+    player_rows, normalized_ff_rows, reviewed_diagnostics = _reviewed_birthdate_rows(
+        player_rows, list(original_ff_rows), reviewed_decisions or [],
+    )
     for row in player_rows:
         ids = ids_from_players(row)
         if not ids:
@@ -377,10 +441,10 @@ def raw_identity_candidates(
     anchors = _player_birthdate_anchors(player_rows)
     ff_rows: list[dict[str, str]] = []
     ff_candidates: list[IdentityCandidate | None] = []
-    source_conflicts: list[dict[str, Any]] = []
+    source_conflicts: list[dict[str, Any]] = list(reviewed_diagnostics)
 
-    for row in iter_csv(datasets["nflverse.ff-player-ids"].raw_path):
-        ff_rows.append(row)
+    for original_row, row in zip(original_ff_rows, normalized_ff_rows, strict=True):
+        ff_rows.append(original_row)
         raw_ids = ids_from_ff(row)
         ids = dict(raw_ids)
         name = clean(row.get("name"))
