@@ -1,14 +1,14 @@
 {
   "schema_version": 2,
   "dataset_id": "source-freshness-gate",
-  "generated_at": "2026-12-01T17:07:00.106724Z",
-  "berlin_date": "2026-12-01",
+  "generated_at": "2026-12-02T04:23:35.382656Z",
+  "berlin_date": "2026-12-02",
   "timezone": "Europe/Berlin",
   "domain_context": {
     "schema_version": 1,
     "season": 2026,
     "phase": "regular_season",
-    "as_of_date": "2026-12-01",
+    "as_of_date": "2026-12-02",
     "current_week": 12,
     "regular_season": {
       "first_game_date": "2026-09-09",
@@ -60,8 +60,8 @@
   },
   "population": {
     "source_count": 6,
-    "fresh_count": 4,
-    "stale_count": 2,
+    "fresh_count": 3,
+    "stale_count": 3,
     "missing_count": 0,
     "failed_count": 0,
     "invalid_count": 0
@@ -73,10 +73,12 @@
     "no_event_conclusion_allowed": false,
     "unfresh_source_ids": [
       "fantasy-football-calculator",
+      "fftoday",
       "cbs-sports"
     ],
     "blocking_source_ids": [],
     "no_event_blocking_source_ids": [
+      "fftoday",
       "cbs-sports"
     ],
     "affected_signal_families": [
@@ -98,8 +100,8 @@
       ],
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
-      "checked_at": "2026-12-01T04:47:28.829503Z",
-      "age_minutes": 739.52,
+      "checked_at": "2026-12-02T04:22:32.258742Z",
+      "age_minutes": 1.05,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -116,8 +118,8 @@
       ],
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
-      "checked_at": "2026-12-01T04:47:30.918807Z",
-      "age_minutes": 739.49,
+      "checked_at": "2026-12-02T04:22:37.127957Z",
+      "age_minutes": 0.97,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -134,7 +136,7 @@
       "status": "stale",
       "reason": "heartbeat_exceeds_max_age",
       "checked_at": "2026-11-22T04:22:23.389986Z",
-      "age_minutes": 13724.61,
+      "age_minutes": 14401.2,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -148,10 +150,10 @@
       "affected_signal_families": [
         "season_projection"
       ],
-      "status": "fresh",
-      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "status": "stale",
+      "reason": "heartbeat_not_from_current_berlin_date",
       "checked_at": "2026-12-01T04:47:33.383403Z",
-      "age_minutes": 739.45,
+      "age_minutes": 1416.03,
       "content_changed": false,
       "trigger": "repository_dispatch"
     },
@@ -168,7 +170,7 @@
       "status": "stale",
       "reason": "heartbeat_exceeds_max_age",
       "checked_at": "2026-11-22T04:22:21.330038Z",
-      "age_minutes": 13724.65,
+      "age_minutes": 14401.23,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -184,8 +186,8 @@
       ],
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
-      "checked_at": "2026-12-01T04:47:36.004490Z",
-      "age_minutes": 739.4,
+      "checked_at": "2026-12-02T04:22:33.311878Z",
+      "age_minutes": 1.03,
       "content_changed": true,
       "trigger": "repository_dispatch"
     }
