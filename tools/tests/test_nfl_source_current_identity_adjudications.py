@@ -587,15 +587,168 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
                 decisions, wrong_position, [], 2026
             )
 
+    # --- Issue #1779: stale-temporal-mapping-retirement (mapping-only) ---------
+    @classmethod
+    def _stale(cls, provider: str = "ESPN") -> dict[str, Any]:
+        value = cls._entry(adjudication_id="2026-stale-mapping")
+        value.update({
+            "ResolutionKind": "stale-temporal-mapping-retirement",
+            "ConflictPolicy": "retire-exact-stale-temporal-mapping",
+            "ProviderAssignments": [{"Provider": provider, "ExternalID": "555"}],
+            "ReviewedSourceBridge": {
+                "Source": "nflverse.players", "GSIS": "00-0001", "Provider": provider,
+                "ExternalID": "555",
+            },
+        })
+        return value
+
+    def test_stale_mapping_loader_is_narrow(self) -> None:
+        ids = {"NFLP-target", "NFLP-provisional"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_source(root, [self._stale()])
+            (decision,) = load_current_identity_adjudications(root, ids, 2026)
+            self.assertEqual("stale-temporal-mapping-retirement", decision["ResolutionKind"])
+            self.assertEqual("00-0001", decision["ReviewedSourceBridge"]["GSIS"])
+            broken = []
+            no_bridge = self._stale(); del no_bridge["ReviewedSourceBridge"]; broken.append(no_bridge)
+            wrong_source = self._stale(); wrong_source["ReviewedSourceBridge"]["Source"] = "nflverse.ff-player-ids"; broken.append(wrong_source)
+            sleeper = self._stale("Sleeper"); broken.append(sleeper)
+            two = self._stale(); two["ProviderAssignments"].append({"Provider": "PFR", "ExternalID": "x"}); broken.append(two)
+            stale_espn = self._stale(); stale_espn["StaleTargetESPN"] = "1"; broken.append(stale_espn)
+            fallback = self._stale(); fallback["ReviewedSourceBridge"]["MissingESPNEvidence"] = {}; broken.append(fallback)
+            policy = self._stale(); policy["ConflictPolicy"] = "reject-active-conflict"; broken.append(policy)
+            for entry in broken:
+                self._write_source(root, [entry])
+                with self.assertRaises(ValueError, msg=str(entry)):
+                    load_current_identity_adjudications(root, ids, 2026)
+
+    @staticmethod
+    def _stale_state(*, conflict: bool = True) -> tuple[list, list, list]:
+        players = [
+            {"CanonicalPlayerID": "NFLP-target", "IDs": {"GSIS": "00-0001", "ESPN": "555"}},
+            {"CanonicalPlayerID": "NFLP-provisional", "IDs": {"GSIS": "00-0002"}},
+        ]
+        span = {"FirstObservedSeason": 2026, "LastObservedSeason": 2026}
+        conflicts = [{"Provider": "ESPN", "ExternalID": "555", "Status": "ambiguous", **span,
+                      "CanonicalPlayerIDs": ["NFLP-target", "NFLP-provisional"]}] if conflict else []
+        claims = [{"Provider": "ESPN", "ExternalID": "555", **span,
+                   "CanonicalPlayerID": "NFLP-provisional"}] if conflict else []
+        return players, conflicts, claims
+
+    def _stale_decision(self) -> dict[str, Any]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_source(root, [self._stale()])
+            return load_current_identity_adjudications(
+                root, {"NFLP-target", "NFLP-provisional"}, 2026)[0]
+
+    def test_stale_mapping_state_reports_active_then_superseded(self) -> None:
+        decision = self._stale_decision()
+        players, conflicts, claims = self._stale_state()
+        (status,) = validate_current_identity_adjudications_against_state(
+            [decision], players, conflicts, 2026, mapping_claims=claims)
+        self.assertEqual("active", status["Status"])
+        players, conflicts, claims = self._stale_state(conflict=False)
+        claims = [{"Provider": "ESPN", "ExternalID": "555", "FirstObservedSeason": 2026,
+                   "LastObservedSeason": 2026, "CanonicalPlayerID": "NFLP-target"}]
+        (status,) = validate_current_identity_adjudications_against_state(
+            [decision], players, conflicts, 2026, mapping_claims=claims)
+        self.assertEqual("superseded-by-upstream", status["Status"])
+
+    def test_stale_mapping_superseded_requires_target_mapping(self) -> None:
+        decision = self._stale_decision()
+        players, conflicts, claims = self._stale_state(conflict=False)
+        with self.assertRaises(ValueError):
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims)
+
+    def test_stale_mapping_state_fails_closed_on_any_deviation(self) -> None:
+        decision = self._stale_decision()
+
+        def run(mutate) -> None:
+            players, conflicts, claims = self._stale_state()
+            mutate(players, conflicts, claims)
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims)
+
+        mutations = {
+            "third conflict party": lambda p, c, m: c[0]["CanonicalPlayerIDs"].append("NFLP-x"),
+            "multi-season conflict": lambda p, c, m: c[0].update(FirstObservedSeason=2025),
+            "multi-season stale mapping": lambda p, c, m: m[0].update(FirstObservedSeason=2025),
+            "third mapping owner": lambda p, c, m: m.append(dict(m[0], CanonicalPlayerID="NFLP-x")),
+            "token alias on source": lambda p, c, m: p[1].update(IDAliases={"ESPN": ["555"]}),
+            "token on source": lambda p, c, m: p[1]["IDs"].update(ESPN="555"),
+            "third canonical owner": lambda p, c, m: p.append(
+                {"CanonicalPlayerID": "NFLP-x", "IDs": {"ESPN": "555", "GSIS": "00-0009"}}),
+            "same GSIS person": lambda p, c, m: p[1]["IDs"].update(GSIS="00-0001"),
+            "source without GSIS": lambda p, c, m: p[1]["IDs"].pop("GSIS"),
+            "target GSIS changed": lambda p, c, m: p[0]["IDs"].update(GSIS="00-0003"),
+            "target alias": lambda p, c, m: p[0].update(IDAliases={"ESPN": ["1"]}),
+            "conflict without stale mapping": lambda p, c, m: m.clear(),
+            "stale mapping without conflict": lambda p, c, m: c.clear(),
+            "other conflict status": lambda p, c, m: c[0].update(Status="resolved"),
+            "target token differs": lambda p, c, m: p[0]["IDs"].update(ESPN="556"),
+        }
+        for label, mutate in mutations.items():
+            with self.subTest(label), self.assertRaises(ValueError):
+                run(mutate)
+
+    def test_stale_mapping_builder_keeps_graph_and_retires_only_the_stale_interval(self) -> None:
+        from nfl_source_data_lib.identity import _apply_current_adjudications
+        from nfl_source_data_lib.provider_mappings import _retire_transferred_claims
+        from nfl_source_data_lib.identity_model import IdentityCandidate
+        decision = self._stale_decision()
+        players, conflicts, claims = self._stale_state()
+
+        def make(ids: dict[str, str], source: str) -> IdentityCandidate:
+            return IdentityCandidate(
+                ids=dict(ids), name="X", first_name=None, last_name=None, birth_date=None,
+                position="DB", latest_team=None, source=source, priority=10,
+            )
+
+        target = make({"GSIS": "00-0001", "ESPN": "555"}, "canonical-existing")
+        target.existing_internal_id = "NFLP-target"
+        stale = make({"GSIS": "00-0002"}, "canonical-existing")
+        stale.existing_internal_id = "NFLP-provisional"
+        row = make({"GSIS": "00-0001", "ESPN": "555"}, "nflverse.players")
+        transfers, overridden = _apply_current_adjudications([decision], [target, stale], [row])
+        self.assertEqual({"GSIS": "00-0001", "ESPN": "555"}, target.ids)
+        self.assertEqual({"GSIS": "00-0002"}, stale.ids)
+        self.assertEqual([], overridden)
+        self.assertEqual(
+            ("NFLP-target", ("NFLP-provisional",)),
+            transfers[("ESPN", "555")][:2])
+        # Changed raw evidence fails closed.
+        row.ids["ESPN"] = "556"
+        with self.assertRaises(ValueError):
+            _apply_current_adjudications([decision], [target, stale], [row])
+        # The ordinary mapping stage retires exactly the observation-season interval.
+        earlier = dict(claims[0], FirstObservedSeason=2025, LastObservedSeason=2026)
+        provider_claims = [{"Provider": "ESPN", "ExternalID": "555",
+                            "CanonicalPlayerID": "NFLP-target", "Sources": ["nflverse.players"],
+                            "TransferredFromCanonicalPlayerIDs": ["NFLP-provisional"]}]
+        mappings = [dict(claims[0])]
+        recon = _retire_transferred_claims(provider_claims, mappings, conflicts, 2026)
+        self.assertEqual([], mappings)
+        self.assertEqual([], conflicts)
+        self.assertEqual(["NFLP-provisional"], recon[0]["RetiredCanonicalPlayerIDs"])
+        mappings = [earlier]
+        _retire_transferred_claims(provider_claims, mappings, [], 2026)
+        self.assertEqual([2025], [m["LastObservedSeason"] for m in mappings])
+        # Replay on the corrected state changes nothing.
+        self.assertEqual([], _retire_transferred_claims(provider_claims, [], [], 2026))
+
     def test_repository_source_is_valid_against_current_identity_state(self) -> None:
         players = json.loads(
             (ROOT / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
         ).get("Players", [])
-        conflicts = json.loads(
+        mappings = json.loads(
             (ROOT / "data-source/nfl/identities/provider-mappings.json").read_text(
                 encoding="utf-8-sig"
             )
-        ).get("Conflicts", [])
+        )
+        conflicts = mappings.get("Conflicts", [])
         known_ids = {
             str(item.get("CanonicalPlayerID") or "")
             for item in players
@@ -612,7 +765,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         self.assertEqual([], load_current_identity_adjudications(ROOT, known_ids, 2027))
 
         statuses = validate_current_identity_adjudications_against_state(
-            decisions, players, conflicts, 2026
+            decisions, players, conflicts, 2026, mapping_claims=mappings.get("Mappings", [])
         )
         self.assertEqual(len(decisions), len(statuses))
         # Consumed by the identity builder since #347 B5: after the first
