@@ -1,0 +1,224 @@
+"""Fast deterministic C1 contracts; no generated-data writes or real team fixtures."""
+from __future__ import annotations
+
+import copy
+import re
+import sys
+import unittest
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
+
+from derived_data_lib.league_awards import adapters, catalog, contracts, compare
+from derived_data_lib.models import registry
+from derived_data_lib.models.fixed_awards import legacy_v1, legend_v1, player_history_v1, records_v1, underdog_v1
+from derived_data_lib import league_records, weekly_recaps
+from league_standings_app_publish import render_legacy_highlights, render_award_legend
+from league_metadata import KNOWN_MODEL_IDS
+
+
+def witnesses(league="test-league", season=2024):
+    scope = contracts.Scope(league, season, f"{league}-{season}")
+    teams = [{"TeamID": n, "CanonicalLeagueRosterID": f"{league}-{season}-roster-{n}",
+              "CanonicalLeagueMemberID": f"{league}-member-{n}", "OwnerID": f"10000000000000000{n}",
+              "Owner": "Same Name", "TeamName": "Same Team"}
+             for n in (1, 2)]
+    doc = {"Product": "league-teams", "CanonicalLeagueID": league,
+           "Seasons": [{"Season": str(season), "Teams": teams}]}
+    return contracts.TeamWitnesses(scope, doc)
+
+
+def season_fixture(w):
+    award = {"Name": "Best Performer", "Type": {"Name": "RegularSeason", "DisplayText": "Regular Season", "Order": 2},
+             "IconUnicode": "1F525", "StatDisplay": "Points: 99.9 | Points per Game: 9.99",
+             "TeamID": 2, "Owner": "Same Name", "TeamName": "Same Team"}
+    doc = {"Product": "league-standings", "CanonicalLeagueID": w.scope.league, "Season": w.scope.season,
+           "Models": {"Awards": "awards-v3"}, "IsCompleted": True,
+           "Teams": list(w.by_team.values()), "RegularSeason": [{"TeamID": 2, "Points": 99.9, "PointsPerGame": 9.99}],
+           "Awards": [award], "Playoffs": [],
+           "AllTime": {"Playoffs": [{"TeamID": 1, "Place": 1, "Championships": 1, "RunnerUps": 0, "Thirds": 0}],
+                       "RegularSeason": [{"TeamID": 2, "Place": 1}]}}
+    missing = {key: ("not-applicable", "fixture") for _, key in catalog.SEASON_ALIASES if key != "best-performer"}
+    return doc, missing
+
+
+def player_fixture():
+    p1 = {"PlayerID": "100", "CanonicalPlayerID": "nflp-1", "FantasyTeamID": 1, "FantasyMatchupID": "fgm-1",
+          "Position": "QB", "Points": 20}
+    p2 = {**p1, "PlayerID": "200", "CanonicalPlayerID": "nflp-2", "FantasyTeamID": 2}
+    return {"State": "available", "MVP": [p1, p2], "MatchupHero": [],
+            "Heartbreaker": [{**p2, "Margin": 5}],
+            "UnsungHero": [{**p2, "Gain": 6, "Margin": 5, "ReplacedPlayerID": None}]}
+
+
+class CatalogueTests(unittest.TestCase):
+    def test_global_catalogue_fresh_deterministic_and_registered(self):
+        a, b = catalog.build_catalog(), catalog.build_catalog()
+        self.assertEqual(a, b)
+        self.assertNotIn("CanonicalLeagueID", a)
+        self.assertEqual(a["CatalogRevision"], catalog.semantic_digest(a["Definitions"]))
+        by_id = {row["DefinitionID"]: row for row in a["Definitions"]}
+        self.assertEqual(len(by_id), len(a["Definitions"]))
+        self.assertEqual(25, len(by_id))
+        for aliases in (catalog.SEASON_ALIASES, catalog.PLAYER_ALIASES, catalog.LEGACY_ALIASES):
+            self.assertTrue(all(key in by_id for _, key in aliases))
+        for row in a["Definitions"]:
+            for rule in row["RulePresentations"]:
+                registry.get_model(rule["RuleID"])
+        a["Definitions"][0]["Display"]["Name"] = "Renamed"
+        self.assertEqual(b, catalog.build_catalog())
+        self.assertEqual("best-performer", catalog.legacy_definition_id("season", "Best Performer"))
+        with self.assertRaises(ValueError):
+            catalog.legacy_definition_id("season", "Renamed")
+
+    def test_unicode_compound_and_invalid_icons(self):
+        self.assertEqual({"Kind": "unicode", "CodePoints": ["1F396", "FE0F"]}, catalog.unicode_icon("🎖️"))
+        for bad in ({"Kind": "asset", "AssetID": "x"}, {"Kind": "unicode", "CodePoints": ["D800"]},
+                    {"Kind": "unicode", "CodePoints": ["110000"]}, {"Kind": "unicode", "CodePoints": []}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                catalog.validate_icon(bad)
+
+    def test_rule_correct_descriptions_and_text_template(self):
+        defs = {row["DefinitionID"]: row for row in catalog.definitions()}
+        over = defs["overperformer"]["RulePresentations"]
+        self.assertEqual(["awards-v1", "awards-v2", "awards-v3"], [row["RuleID"] for row in over])
+        self.assertEqual(3, len({row["Description"] for row in over}))
+        self.assertEqual("1 Award", catalog.render_text("league-legacy-award-collector", "league-legacy-v1",
+                                                       "ValueSingular", {"Count": 1}))
+        self.assertEqual("3 Awards", catalog.render_text("league-legacy-award-collector", "league-legacy-v1",
+                                                        "ValuePlural", {"Count": 3}))
+        with self.assertRaises(ValueError):
+            catalog.render_text("league-legacy-award-collector", "league-legacy-v1", "ValuePlural", {})
+
+
+class FixedRegistryTests(unittest.TestCase):
+    def test_fixed_ids_not_selectable_and_python_ps_catalogues_aligned(self):
+        expected = {"league-legacy-v1", "award-legend-v1", "player-award-history-v1",
+                    "weekly-underdog-summary-v1", "league-records-v1"}
+        self.assertEqual(expected, set(registry.model_ids(selection=registry.FIXED)))
+        allowed = {mid for ids in KNOWN_MODEL_IDS.values() for mid in ids}
+        self.assertEqual(allowed, set(registry.model_ids(selection=registry.SELECTABLE)))
+        ps = (TOOLS.parent / "public/requests/utils/LeagueMetadataUtils.psm1").read_text(encoding="utf-8-sig")
+        # Inspect the existing PowerShell selectable catalogue, not unrelated strings.
+        entries = re.findall(r"^\s*(\w+)\s*=\s*@\(([^\n]+)\)", ps, re.MULTILINE)
+        ps_models = {key: set(re.findall(r"'([a-z0-9-]+-v\d+)'", values))
+                     for key, values in entries if key in KNOWN_MODEL_IDS}
+        self.assertEqual({key: set(ids) for key, ids in KNOWN_MODEL_IDS.items()}, ps_models)
+        for mid in expected:
+            self.assertEqual(registry.FIXED, registry.model_selection(mid))
+            with self.assertRaises(registry.UnknownModelError):
+                registry.get_model(mid, selection=registry.SELECTABLE)
+        self.assertIs(records_v1.build, league_records.build)
+
+    def test_pinned_rule_parameters(self):
+        self.assertEqual("current-season", legacy_v1.PARAMS["RankedRosterScope"])
+        self.assertEqual("legacy-provider-team-id", legacy_v1.PARAMS["CollectorGrouping"])
+        self.assertEqual("legacy-award-category", legend_v1.PARAMS["Grouping"])
+        self.assertEqual("all-positive-maxima", player_history_v1.PARAMS["LeaderTies"])
+        self.assertEqual(("persisted-winner-chance-asc", "season-asc", "week-asc"), records_v1.PARAMS["Order"])
+        self.assertEqual(("upset-first", "published-winner-chance-asc", "input-stable"), underdog_v1.PARAMS["Order"])
+
+
+class ContractAdapterTests(unittest.TestCase):
+    def test_same_names_different_ids_and_historical_attribution(self):
+        a, b = witnesses(), witnesses("other-league")
+        self.assertNotEqual(a.team(1)["CanonicalLeagueRosterID"], a.team(2)["CanonicalLeagueRosterID"])
+        self.assertNotEqual(a.team(1)["CanonicalLeagueRosterID"], b.team(1)["CanonicalLeagueRosterID"])
+        self.assertEqual("season-snapshot-only", a.team(1)["AttributionState"])
+        self.assertEqual("100000000000000001", a.team(1)["OwnerID"])
+        self.assertEqual("unavailable", a.team(3)["AttributionState"])
+        with self.assertRaises(ValueError):
+            a.team(1, a.team(2)["CanonicalLeagueRosterID"])
+
+    def test_season_projection_exact_and_missing_states_explicit(self):
+        w = witnesses()
+        doc, missing = season_fixture(w)
+        result = adapters.season_awards(doc, w, absent=missing)
+        self.assertEqual(doc["Awards"], adapters.legacy_season_results(result, w))
+        self.assertEqual(6, len(result))
+        self.assertEqual("not-applicable", result[-1]["ResultState"])
+        self.assertEqual(2, result[0]["Winners"][0]["Subject"]["TeamID"])
+        self.assertNotIn("Name", result[0])
+        with self.assertRaises(ValueError):
+            adapters.season_awards(doc, w, absent={})
+
+    def test_twp_projects_source_order_without_reselecting(self):
+        w = witnesses()
+        rosters = [w.team(n)["CanonicalLeagueRosterID"] for n in (1, 2)]
+        doc = {"CanonicalLeagueID": w.scope.league, "Season": w.scope.season, "Week": 2, "ContractVersion": 1,
+               "Awards": {"BestManagerRosterIDs": [rosters[1], rosters[0]], "BestCoachRosterIDs": [rosters[0]]},
+               "Teams": [{"CanonicalLeagueRosterID": roster, "PotentialPoints": 100.0,
+                          "EfficiencyPercent": 95.0, "ActualStarterPoints": 95.0, "MissedPoints": 5.0} for roster in rosters]}
+        result = adapters.team_week_awards(doc, w)
+        self.assertIsNone(result[0]["RuleID"])
+        self.assertEqual(1, result[0]["SourceRef"]["ContractVersion"])
+        self.assertEqual([2, 1], [row["Subject"]["TeamID"] for row in result[0]["Winners"]])
+        projected = adapters.legacy_team_week_results(result)
+        self.assertEqual([rosters[1], rosters[0]], [row["CanonicalLeagueRosterID"] for row in projected["BestManager"]])
+        self.assertEqual(95.0, projected["BestCoach"][0]["EfficiencyPercent"])
+        invalid = copy.deepcopy(result[0])
+        invalid["SourceRef"]["Season"] = 2025
+        with self.assertRaises(ValueError):
+            contracts.validate_result(invalid, w.scope)
+
+    def test_player_roundtrip_ties_disabled_and_missing(self):
+        w, original = witnesses(), player_fixture()
+        results = adapters.player_week_awards(original, w, 1, "weekly-recap-v2", matchup_ids={"fgm-1": "canonical-matchup"})
+        self.assertEqual(original, adapters.legacy_player_week_results(results))
+        self.assertEqual("canonical-matchup", results[0]["Winners"][0]["MatchupRef"]["CanonicalLeagueMatchupID"])
+        self.assertEqual("no-winner", results[1]["ResultState"])
+        disabled = adapters.player_week_awards(None, w, 1, "weekly-recap-v1")
+        self.assertIsNone(adapters.legacy_player_week_results(disabled))
+        unavailable = adapters.player_week_awards(None, w, 1, "weekly-recap-v2")
+        self.assertEqual("unavailable", unavailable[0]["ResultState"])
+        self.assertEqual("unavailable", adapters.legacy_player_week_results(unavailable)["State"])
+        with self.assertRaises(ValueError):
+            adapters.player_week_awards(original, w, 1, "weekly-recap-v2", player_ids={"100": "wrong"})
+
+    def test_digest_projection_and_comparator(self):
+        source = {"Used": [1, 2], "Unrelated": 0}
+        def receipt():
+            return contracts.input_receipt("facts", "data-source/example.json", "facts-v1", source["Used"])
+        first = receipt()
+        source["Unrelated"] = 9
+        self.assertEqual(first, receipt())
+        source["Used"].reverse()
+        self.assertNotEqual(first, receipt())
+        self.assertFalse(compare.compare_same_input(lambda x: x, lambda x: list(reversed(x)), [1, 2])["Equal"])
+        self.assertFalse(compare.compare_same_input(lambda x: x, lambda x: (x.append(3), x)[1], [1, 2])["Equal"])
+        self.assertTrue(compare.compare_same_input(lambda x: x, lambda x: x, [1, 2])["Equal"])
+        with self.assertRaises(ValueError):
+            contracts.metric("bad", float("nan"), "points")
+
+
+class LegacyReducerTests(unittest.TestCase):
+    def test_fixed_reducers_compare_to_existing_owners(self):
+        doc, _ = season_fixture(witnesses())
+        self.assertTrue(compare.compare_same_input(render_legacy_highlights, legacy_v1.compute, {2024: doc}, 2024)["Equal"])
+        self.assertTrue(compare.compare_same_input(render_award_legend, legend_v1.compute, {2024: doc})["Equal"])
+        models = {2024: {"Weeks": [{"Week": 1, "PlayerAwards": player_fixture()}]}}
+        def refs(pid, season):
+            return {"Name": "Same Name", "CanonicalPlayerID": None, "Position": None, "Picture": None}
+        self.assertTrue(compare.compare_same_input(lambda data: weekly_recaps.player_award_history(data, refs),
+                                                  lambda data: player_history_v1.compute(data, refs), models)["Equal"])
+
+    def test_underdog_marked_order_and_favorites_evidence(self):
+        def row(mid, level, winner, chance):
+            return {"FantasyMatchupID": mid, "UpsetLevel": level, "UnderdogWinnerFantasyTeamID": winner,
+                    "Upset": level == "upset", "Teams": [{"FantasyTeamID": 1, "PregameWinProbability": chance},
+                                                       {"FantasyTeamID": 2, "PregameWinProbability": 100-chance}]}
+        rows = [row("a", "underdog", 1, 20), row("b", "upset", 1, 30), row("c", "upset", 1, 30)]
+        self.assertEqual(["b", "c", "a"], [x["matchupID"] for x in underdog_v1.select_recapped_upsets(rows)])
+        neutral = row("a", None, None, 60)
+        week = {"CompletionState": "final", "Matchups": [{"FantasyMatchupID": "a", "CompletionState": "final",
+                "Result": {"Type": "win", "WinnerTeamID": 1}, "Participants": [{"TeamID": 1}, {"TeamID": 2}]}]}
+        self.assertTrue(underdog_v1.all_favorites_won([neutral], week))
+        missing = dict(neutral)
+        del missing["UpsetLevel"]
+        self.assertFalse(underdog_v1.all_favorites_won([missing], week))
+        self.assertFalse(underdog_v1.all_favorites_won([row("a", None, None, 50)], week))
+
+
+if __name__ == "__main__":
+    unittest.main()
