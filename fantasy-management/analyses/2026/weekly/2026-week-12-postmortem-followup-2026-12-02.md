@@ -78,6 +78,31 @@ Basis: `fantasy-management/generated/operations/managed-roster-overview.json` Bl
 
 Keine neuen endgültigen Role-/Security-Klassifikationen oder Baselines: kurzfristiger Review liefert noch nicht den vollständigen aktuellen Markt-/Salary-/Coverage- und Ownership-Nachweis für einen kanonischen Seed-Wechsel. Insbesondere keine Herabstufung eines Dynasty-Core-Assets allein aus Week 12. Der bestehende Churn-Bedarf wird nicht künstlich durch neue Labels „gelöst“. Konkrete Recheck-Thesen sind datiert in diesem Review, nicht als verifizierte Material-State-Baselines gespeichert. Nächster Schritt: tatsächliche aktuelle Waiver-Ownership, aktuelle Market-/Salary-Inputs und vollständige Boundary-Alternativen prüfen; erst dann klassifizieren bzw. ggf. ein eigenständiges Watch-Target für bestätigten FA mit Baseline vorschlagen.
 
+### Ergänzender Markt-/Ownership-Abgleich am 02.12.2026
+
+Nach dem ersten Review wurden die folgenden aktuellen Repository-Inputs gelesen: Canonical `rosters.json` bb951d6124d8db5b0a387c8582d796cb512084c6 (alle 6 Rosters inkl. Reserve/Taxi), `transactions/week-13.json` fe51488c7066f6687ef680d6bfaa4f7768ef205c (leer), `managed-roster-signals.json` 9d1f3b9caffbea1d43ab3429b0441fb4312731e6. Eigener 37er-Pool stimmt mit aktueller Canonical Ownership überein. Das FA-Board 95995c2a4aeb7d667d719665adc08208d95ce705 meldet quality=ok, keine aktive FA-Draft-Zuordnung und Josh Cameron (Sleeper 13394) als available, Active-Slot-Kosten 1, keine Reserve-/Taxi-Eligibility; auch in Canonical Ownership kein Besitzer. Das ist der bestätigte Repository-Snapshot, kein Beweis eines aktuellen Sleeper-Liveabrufs; vor tatsächlicher Transaktion revalidieren. Der frühere offene Ownership-Punkt im Abschnitt 3 ist damit für diesen Snapshot geklärt.
+
+Markt-Snapshots vom 02.12., FantasyPros (04:47 UTC) `data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-12-02/ranking.csv` 9d5c8695e9277f146bc04b3ae107a85c022f77f9; FantasyCalc (Raw 04:47 UTC) `data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/snapshots/2026-12-02/ranking.csv` 61e5412acc789f6cc5dbd12722acbd5b28d94897. Letzteres ist ein 8-Team-Superflex-Proxy, kein eigener 6-Team-Tradepreis. Keine neue Live-API-Aktualisierung ausgelöst; reine Prüfung/Beobachtung, kein verbindlicher Trade- oder Waiver-Preis.
+
+| Spieler | FP Pos-Rank | FC Wert | FC 30d Δ | Salary / Projected (Mio., gerundet) |
+|---|---:|---:|---:|---:|
+| Hall | RB10 | 3.202 | −250 | 26,53 / 19,61 |
+| Brown | RB13 | 2.726 | −432 | 22,96 / 28,58 |
+| Barkley | RB18 | 2.160 | −743 | 35,62 / 27,01 |
+| Fannin | TE5 | 3.456 | +670 | 7,54 / 11,90 |
+| Harrison | WR37 | 1.979 | −25 | 8,14 / 9,63 |
+| Thomas | WR43 | 1.583 | −221 | 13,60 / 12,79 |
+| Meyers | WR50 | 1.448 | +124 | 18,24 / 15,30 |
+| Mitchell | WR49 | 1.320 | +135 | 1,96 / 4,42 |
+| Bernard | WR55 | 1.595 | −412 | 0 / 3,29 |
+| Bryant | WR58 | 1.231 | +15 | 1,14 / 3,29 |
+| Bech | WR87 | 1.075 | +631 | 0,45 / 1,34 |
+| Cameron | WR105 | 1.108 | +452 | nicht aus eigenem Roster-Signal ablesbar |
+
+Interpretation: Brown ist im zukünftigen Salary teurer als Hall; die früheren ungefähren Salary-Angaben im ursprünglichen Review sind historische Werte. Thomas ist am Markt weiterhin wertvoller als Cameron; insbesondere ein Drop ohne Trade-Check würde Asset-Wert riskieren. Meyers bietet aktuelle Win-now-Utility, hat aber höhere projizierte Salary als Thomas; die jungen günstigen Mitchell/Bryant/Bech benötigen einen gemeinsamen Retention-Vergleich, nicht pauschale Promotion oder Cuts aufgrund einer Woche. Bechs 30-Tage-Trend trotz schwachem aktuellem Outcome verdient Ursachenprüfung. Roster-Classification bleibt bewusst unverändert: dies ist ein gezieltes Boundary-Review, kein vollständiger aktueller Role-/Security-Audit einschließlich Vertrag, Depth-Chart, Mehrwochen-Usage, Injury- und Coverage-Alternativen.
+
+**Cameron-Watch-Vorschlag:** `josh-cameron-2026`, Player-ID 13394, Profile role-opportunity und market-movement (Priorität medium), Recheck bei Washington-Rückkehr und nach zwei weiteren Jacksonville-Spielen. RotoWire [Week 12](https://www.rotowire.com/football/article/nfl-box-score-breakdown-week-12-recap-usage-stats-149449) berichtet in zugänglichen Suchauszügen 23 Routes (72 %), 6 Targets (20 %) und 5/58, Thomas ebenfalls 23 Routes, aber nur 2 Targets. [DraftSharks](https://www.draftsharks.com/fantasy-football-news/84588/josh-cameron-leads-jacksonville-in-slot-snaps-and-is-worth-a-waiver-add) bestätigt die gestiegene Slot-Rolle bei Washingtons Ausfall, mit abweichender Snap-Zählung (40 vs RotoWire 39). [DraftKings Network 01.12.](https://dknetwork.draftkings.com/2026/12/01/is-josh-cameron-a-week-13-fantasy-football-sleeper-if-parker-washington-sits/) stützt den bedingten Einsatzpfad. [RotoBaller 02.12.](https://www.rotoballer.com/player-news/parker-washington-not-expected-to-practice-wednesday-but-is-feeling-better/2010206) zitiert den Coach zur Woche-zu-Woche-Verletzung; tatsächliche Practice/Return nicht unabhängig offiziell bestätigt. Beobachtung auch bei rückläufigem Trending sinnvoll, solange eigenständige Rolle ungeklärt; Exit bei nachhaltig verlorener Opportunity und fehlender liga-spezifischer Retention-Relevanz. Keine automatisch übertragene Redraft-Add-Empfehlung. Spezifische Watch-Konfiguration/Erstbaseline erst als eigener genehmigter, validierter State-Schritt; noch keine dauerhafte Watch aktiviert.
+
 ## 4. Forschungs- und Prozess-Handoff
 
 #1780 verfolgt situative PBP-Usage als Shared-Data-Forschung, nicht als neuer Fantasy-Operations-Source-Store. #204 bleibt Consumer-Kontext. Weather-Check / manuelle Quellenprüfung separat über #206. Keine Änderung der bestehenden FLEX-Regeln, V4-C, Source-/Derived-Writer, Monitoring-Automation, Roster-State oder Ex-ante-Akte.
