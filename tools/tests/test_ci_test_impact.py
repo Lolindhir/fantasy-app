@@ -173,6 +173,16 @@ class RoutingTests(unittest.TestCase):
         selected = set(self.choose("tools/derived_data_lib/league_schedule_outlook.py")["selected"])
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
 
+    def test_awards_foundation_selects_existing_derived_families(self):
+        for path in ("tools/derived_data_lib/league_awards/catalog.py",
+                     "tools/derived_data_lib/league_awards/adapters.py",
+                     "tools/derived_data_lib/models/fixed_awards/records_v1.py"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(result["selected"]))
+                self.assertFalse(result["uncertain"])
+                self.assertEqual({"angular", "powershell"}, set(result["blocks"]))
+
     def test_league_records_product_selects_derived_fast_families(self):
         for path in ("tools/derived_data_lib/league_records.py", "tools/league_records_materialize.py"):
             self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(self.choose(path)["selected"]))
