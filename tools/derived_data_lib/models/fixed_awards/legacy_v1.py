@@ -9,6 +9,8 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Any
 
+from ...league_awards.catalog import legacy_definition_id
+
 MODEL_ID = "league-legacy-v1"
 KIND = "league-legacy"
 PARAMS = MappingProxyType({
@@ -61,7 +63,7 @@ def compute(documents: dict[int, dict[str, Any]], league_year: int) -> list[dict
             team_id = str(award["TeamID"])
             entry = award_counts.setdefault(team_id, {"TeamID": award["TeamID"], "Count": 0, "Types": set()})
             entry["Count"] += 1
-            entry["Types"].add(award["Name"])
+            entry["Types"].add(legacy_definition_id("season", award["Name"]))
     if award_counts:
         overall_places = {str(row["TeamID"]): row["Place"] for row in overall}
         winner = sorted(
