@@ -1,0 +1,227 @@
+"""Pure neutral award contract primitives (#1672 C1).
+
+No materialization, filesystem access or fallback to current identities.
+A scope comes from the manifest and team identities from the matching season
+witness; source provenance, not names, establishes joins.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from typing import Any, Mapping
+
+from .catalog import build_catalog, semantic_digest
+from ..models import registry
+
+STATES = frozenset({"awarded", "no-winner", "unavailable", "not-applicable"})
+FINALITIES = frozenset({"provisional", "final", "unknown"})
+IDENTITIES = frozenset({"verified", "unavailable", "ambiguous"})
+ATTRIBUTIONS = frozenset({"event-verified", "season-snapshot-only", "unavailable", "ambiguous", "not-applicable"})
+
+
+def _require(test: bool, message: str) -> None:
+    if not test:
+        raise ValueError(message)
+
+
+def _id(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and value == value.strip()
+
+
+def _optional_id(value: Any) -> bool:
+    return value is None or _id(value)
+
+
+@dataclass(frozen=True)
+class Scope:
+    league: str
+    season: int
+    season_id: str
+
+    def __post_init__(self) -> None:
+        _require(_id(self.league) and type(self.season) is int and self.season > 0 and _id(self.season_id),
+                 "Invalid league-season scope")
+
+    @classmethod
+    def from_manifest(cls, manifest: Mapping[str, Any], season: int) -> Scope:
+        matches = [row for row in manifest["Seasons"] if row["Season"] == season]
+        _require(len(matches) == 1, "Missing or ambiguous manifest season")
+        return cls(manifest["CanonicalLeagueID"], season, matches[0]["CanonicalLeagueSeasonID"])
+
+    def period(self, week: int | None = None, *, scope: str = "mixed") -> dict[str, Any]:
+        _require(week is None or (type(week) is int and week > 0), "Invalid week")
+        return {"Kind": "week" if week is not None else "season", "Season": self.season,
+                **({"Week": week} if week is not None else {}), "Scope": scope}
+
+
+class TeamWitnesses:
+    """Verified matching-season source identity input, never a current-team fallback."""
+
+    def __init__(self, scope: Scope, document: Mapping[str, Any]):
+        _require(document.get("Product") == "league-teams" and document.get("CanonicalLeagueID") == scope.league,
+                 "Wrong league identity witness")
+        seasons = [row for row in document["Seasons"] if str(row["Season"]) == str(scope.season)]
+        _require(len(seasons) == 1, "Missing or ambiguous same-season identity witness")
+        self.scope = scope
+        self.by_team: dict[int, dict[str, Any]] = {}
+        self.by_roster: dict[str, dict[str, Any]] = {}
+        for source in seasons[0]["Teams"]:
+            row = dict(source)
+            team_id, roster = row["TeamID"], row["CanonicalLeagueRosterID"]
+            _require(type(team_id) is int and team_id > 0 and _id(roster), "Invalid roster witness")
+            _require(team_id not in self.by_team and roster not in self.by_roster, "Duplicate roster witness")
+            owner, member = row.get("OwnerID"), row.get("CanonicalLeagueMemberID")
+            _require(_optional_id(owner) and _optional_id(member) and ((owner is None) == (member is None)),
+                     "Inconsistent member witness")
+            self.by_team[team_id] = row
+            self.by_roster[roster] = row
+
+    def team(self, team_id: int, roster_id: str | None = None) -> dict[str, Any]:
+        _require(type(team_id) is int and team_id > 0, "Invalid TeamID")
+        _require(_optional_id(roster_id), "Invalid roster ID")
+        witness = self.by_team.get(team_id)
+        if witness is not None:
+            _require(roster_id is None or witness["CanonicalLeagueRosterID"] == roster_id,
+                     "Contradictory canonical roster witness")
+            roster_id = witness["CanonicalLeagueRosterID"]
+        elif roster_id in self.by_roster:
+            raise ValueError("Roster ID belongs to another team")
+        owner = witness.get("OwnerID") if witness else None
+        member = witness.get("CanonicalLeagueMemberID") if witness else None
+        return {"Kind": "team", "Season": self.scope.season,
+                "CanonicalLeagueSeasonID": self.scope.season_id,
+                "CanonicalLeagueRosterID": roster_id, "TeamID": team_id,
+                "CanonicalLeagueMemberID": member, "OwnerID": owner,
+                "CanonicalPlayerID": None, "PlayerID": None,
+                "IdentityState": "verified" if witness else "unavailable",
+                "AttributionState": "season-snapshot-only" if owner is not None else "unavailable"}
+
+    def player(self, team_id: int, player_id: str, canonical_id: str | None,
+               roster_id: str | None = None) -> dict[str, Any]:
+        _require(_id(player_id) and _optional_id(canonical_id), "Invalid player identity")
+        result = self.team(team_id, roster_id)
+        result.update(Kind="player", PlayerID=player_id, CanonicalPlayerID=canonical_id,
+                      IdentityState="verified" if canonical_id and result["IdentityState"] == "verified" else "unavailable")
+        return result
+
+
+def metric(key: str, value: Any, unit: str) -> dict[str, Any]:
+    result = {"ID": key, "Value": value, "Unit": unit}
+    validate_metrics([result])
+    return result
+
+
+def validate_metrics(items: list[dict[str, Any]]) -> None:
+    keys: set[str] = set()
+    for item in items:
+        key, value = item["ID"], item["Value"]
+        _require(_id(key) and key not in keys and _id(item["Unit"]), "Invalid or duplicate metric")
+        keys.add(key)
+        _require(value is None or isinstance(value, str) or
+                 (type(value) in (int, float) and math.isfinite(value)), "Invalid metric value")
+
+
+def validate_subject(subject: Mapping[str, Any], scope: Scope) -> None:
+    _require(subject["Season"] == scope.season and subject["CanonicalLeagueSeasonID"] == scope.season_id,
+             "Subject outside result scope")
+    _require(subject["Kind"] in {"team", "player", "matchup", "league"}, "Invalid subject kind")
+    for key in ("CanonicalLeagueRosterID", "CanonicalLeagueMemberID", "OwnerID", "CanonicalPlayerID", "PlayerID"):
+        _require(_optional_id(subject[key]), f"Invalid {key}")
+    team = subject["TeamID"]
+    _require(team is None or (type(team) is int and team > 0), "Invalid TeamID")
+    _require(subject["IdentityState"] in IDENTITIES and subject["AttributionState"] in ATTRIBUTIONS,
+             "Invalid identity/attribution state")
+    owner, member = subject["OwnerID"], subject["CanonicalLeagueMemberID"]
+    _require((owner is None) == (member is None), "Incomplete owner/member reference")
+    if subject["AttributionState"] in {"event-verified", "season-snapshot-only"}:
+        _require(owner is not None and member is not None, "Attribution lacks identity witness")
+    if subject["Kind"] == "player":
+        _require(_id(subject["PlayerID"]) or _id(subject["CanonicalPlayerID"]), "Missing player identity")
+    if subject["Kind"] in {"team", "player"}:
+        _require(team is not None or _id(subject["CanonicalLeagueRosterID"]), "Missing team identity")
+    if subject["IdentityState"] == "verified" and subject["Kind"] in {"team", "player"}:
+        _require(_id(subject["CanonicalLeagueRosterID"]), "Verified identity lacks canonical roster")
+        if subject["Kind"] == "player":
+            _require(_id(subject["CanonicalPlayerID"]), "Verified player lacks canonical identity")
+
+
+def winner(subject: dict[str, Any], metrics: list[dict[str, Any]], order: int,
+           *, matchup: dict[str, Any] | None = None, stat_display: str | None = None) -> dict[str, Any]:
+    return {"Subject": subject, "MatchupRef": matchup, "Metrics": metrics,
+            "StatDisplay": stat_display, "Order": order}
+
+
+def make_result(scope: Scope, definition_id: str, rule_id: str | None,
+                period: dict[str, Any], state: str, finality: str,
+                winners: list[dict[str, Any]], *, reason: str | None = None,
+                source_ref: dict[str, Any] | None = None,
+                participants: list[dict[str, Any]] | None = None,
+                stat_display: str | None = None) -> dict[str, Any]:
+    result = {"DefinitionID": definition_id, "RuleID": rule_id, "Period": period,
+              "ResultState": state, "Finality": finality, "ReasonCode": reason,
+              "Winners": winners, "Participants": participants or [], "Metrics": [],
+              "StatDisplay": stat_display}
+    if source_ref is not None:
+        result["SourceRef"] = source_ref
+    validate_result(result, scope)
+    return result
+
+
+def validate_result(result: Mapping[str, Any], scope: Scope) -> None:
+    definitions = {item["DefinitionID"]: item for item in build_catalog()["Definitions"]}
+    definition = definitions.get(result["DefinitionID"])
+    _require(definition is not None, "Unknown award definition")
+    rule_id = result["RuleID"]
+    if rule_id is None:
+        ref = result.get("SourceRef")
+        _require(isinstance(ref, dict) and ref.get("Product") == "team-week-performance"
+                 and type(ref.get("ContractVersion")) is int and ref["ContractVersion"] > 0,
+                 "Projection requires actual upstream contract provenance")
+    else:
+        registry.get_model(rule_id)
+        presentations = definition["RulePresentations"]
+        if presentations:
+            _require(any(item["RuleID"] == rule_id for item in presentations),
+                     "Definition incompatible with selected rule")
+    period = result["Period"]
+    _require(period["Season"] == scope.season and period["Kind"] in {"week", "season"},
+             "Result outside season scope")
+    if period["Kind"] == "week":
+        _require(type(period.get("Week")) is int and period["Week"] > 0, "Invalid result week")
+    _require(result["ResultState"] in STATES and result["Finality"] in FINALITIES, "Invalid result state")
+    winners = result["Winners"]
+    _require(bool(winners) == (result["ResultState"] == "awarded"), "Winner/state contradiction")
+    _require(_optional_id(result["ReasonCode"]), "Invalid reason code")
+    if result["ResultState"] == "unavailable":
+        _require(_id(result["ReasonCode"]), "Unavailable result needs reason")
+    validate_metrics(result["Metrics"])
+    seen = set()
+    for order, entry in enumerate(winners):
+        subject = entry["Subject"]
+        validate_subject(subject, scope)
+        _require(entry["Order"] == order, "Winner order is not explicit and contiguous")
+        validate_metrics(entry["Metrics"])
+        match = entry["MatchupRef"]
+        if match is not None:
+            _require(_optional_id(match["CanonicalLeagueMatchupID"]) and _optional_id(match["FantasyMatchupID"])
+                     and bool(match["CanonicalLeagueMatchupID"] or match["FantasyMatchupID"]), "Invalid matchup reference")
+        key = (subject["Kind"], subject["CanonicalLeagueRosterID"] or subject["TeamID"],
+               subject["CanonicalPlayerID"] or subject["PlayerID"],
+               None if match is None else match["CanonicalLeagueMatchupID"] or match["FantasyMatchupID"])
+        _require(key not in seen, "Duplicate award winner")
+        seen.add(key)
+    for participant in result["Participants"]:
+        _require(_id(participant["Role"]), "Invalid participant role")
+        if participant["Subject"] is not None:
+            validate_subject(participant["Subject"], scope)
+    for text in [result["StatDisplay"], *(entry["StatDisplay"] for entry in winners)]:
+        _require(text is None or isinstance(text, str), "Invalid result text")
+
+
+def input_receipt(role: str, path: str, projection_id: str, value: Any, *, present: bool = True) -> dict[str, Any]:
+    """The caller supplies only the consumed projection. Missing is not JSON null."""
+    _require(_id(role) and _id(projection_id) and _id(path) and not path.startswith("/")
+             and ".." not in path.split("/") and "\\" not in path, "Invalid input receipt")
+    return {"Role": role, "Path": path, "ProjectionID": projection_id,
+            "State": "present" if present else "missing",
+            "Digest": semantic_digest(value) if present else None}
