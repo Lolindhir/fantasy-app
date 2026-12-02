@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from string import Formatter
 from typing import Any
 
 SCHEMA_VERSION = 1
@@ -229,3 +230,25 @@ def build_catalog() -> dict[str, Any]:
     validate_definitions(items)
     return {"SchemaVersion": SCHEMA_VERSION, "Product": "season-awards", "Partition": "catalog",
             "CatalogRevision": semantic_digest(items), "Definitions": items}
+
+
+def render_text(definition_id: str, rule_id: str, template_id: str, values: dict[str, Any]) -> str:
+    """Format a code-owned plain-text template; no attribute/index evaluation."""
+    item = next((item for item in definitions() if item["DefinitionID"] == definition_id), None)
+    if item is None:
+        raise ValueError(f"Unknown definition {definition_id!r}")
+    rule = next((rule for rule in item["RulePresentations"] if rule["RuleID"] == rule_id), None)
+    if rule is None or template_id not in rule.get("Templates", {}):
+        raise ValueError("Unknown rule presentation template")
+    template = rule["Templates"][template_id]
+    parts = []
+    for literal, field, spec, conversion in Formatter().parse(template):
+        parts.append(literal)
+        if field is not None:
+            if not field.isidentifier() or spec or conversion or field not in values:
+                raise ValueError(f"Unsupported or missing template field {field!r}")
+            value = values[field]
+            if type(value) not in (str, int, float):
+                raise ValueError("Template values must be display scalars")
+            parts.append(str(value))
+    return "".join(parts)
