@@ -180,6 +180,12 @@ def validate_result(result: Mapping[str, Any], scope: Scope) -> None:
                  "Projection requires actual upstream contract provenance")
     else:
         registry.get_model(rule_id)
+        if definition["Kind"] == "achievement":
+            ref = result.get("SourceRef")
+            _require(registry.get_model(rule_id).KIND == "standings" and isinstance(ref, dict)
+                     and ref.get("Product") == "league-standings" and ref.get("Model") == rule_id
+                     and ref.get("CanonicalLeagueID") == scope.league and ref.get("Season") == scope.season,
+                     "Placement projection must reference its standings model")
         presentations = definition["RulePresentations"]
         if presentations:
             disabled_player_model = (rule_id == "weekly-recap-v1" and definition["SubjectKind"] == "player"
@@ -236,3 +242,87 @@ def input_receipt(role: str, path: str, projection_id: str, value: Any, *, prese
     return {"Role": role, "Path": path, "ProjectionID": projection_id,
             "State": "present" if present else "missing",
             "Digest": semantic_digest(value) if present else None}
+
+
+def validate_season_partition(document: Mapping[str, Any], scope: Scope) -> None:
+    """Validate the neutral season envelope and its ordered occurrences.
+
+    This is independent of a materializer; C2 will supply the actual coverage
+    witnesses and consumed-field receipts. Unknown product/schema fails closed.
+    """
+    _require(document.get("SchemaVersion") == 1 and document.get("Partition") == "season",
+             "Unsupported season partition")
+    _require(document.get("Product") in {"season-awards", "weekly-awards"}, "Invalid award product")
+    _require((document.get("CanonicalLeagueID"), document.get("CanonicalLeagueSeasonID"), document.get("Season")) ==
+             (scope.league, scope.season_id, scope.season), "Partition identity mismatch")
+    models = document["Models"]
+    _require(isinstance(models, dict), "Invalid selected models")
+    for model_id in models.values():
+        registry.get_model(model_id, selection=registry.SELECTABLE)
+    for rule_id in document["Rules"]:
+        registry.get_model(rule_id, selection=registry.FIXED)
+    coverage = document["Coverage"]
+    expected, evaluated = coverage["ExpectedWeeks"], coverage["EvaluatedWeeks"]
+    _require(all(type(w) is int and w > 0 for w in expected) and expected == sorted(set(expected)),
+             "Invalid expected week coverage")
+    _require(all(type(w) is int for w in evaluated) and evaluated == sorted(set(evaluated))
+             and set(evaluated) <= set(expected), "Invalid evaluated coverage")
+    for gap in coverage["Gaps"]:
+        _require(gap["Week"] in expected and _id(gap["ReasonCode"]), "Invalid coverage gap")
+    receipts = document["Inputs"]
+    keys = set()
+    for entry in receipts:
+        key = (entry["Role"], entry["Path"], entry["ProjectionID"])
+        _require(key not in keys and all(_id(value) for value in key), "Duplicate or invalid input receipt")
+        keys.add(key)
+        digest = entry["Digest"]
+        _require((entry["State"] == "missing" and digest is None) or
+                 (entry["State"] == "present" and isinstance(digest, str)
+                  and len(digest) == 71 and digest.startswith("sha256:")
+                  and all(char in "0123456789abcdef" for char in digest[7:])), "Invalid input digest")
+    if document["Product"] == "season-awards":
+        _require("Weeks" not in document, "Wrong season product shape")
+        groups = [(None, document["Results"])]
+    else:
+        _require("Results" not in document, "Wrong weekly product shape")
+        weeks = document["Weeks"]
+        _require([entry["Week"] for entry in weeks] == expected, "Weekly partitions must cover expected weeks")
+        for entry in weeks:
+            _require(entry["EvaluationState"] in {"evaluated", "partial", "unavailable", "not-applicable"},
+                     "Invalid weekly evaluation state")
+        groups = [(entry["Week"], entry["Results"]) for entry in weeks]
+    for week, results in groups:
+        seen = set()
+        for result in results:
+            validate_result(result, scope)
+            key = result["DefinitionID"]
+            _require(key not in seen and result["Period"].get("Week") == week,
+                     "Duplicate definition or wrong occurrence week")
+            seen.add(key)
+
+
+def validate_history_envelope(document: Mapping[str, Any], league: str,
+                              expected_seasons: list[int]) -> None:
+    """Check cross-season scope; reducers take sibling season docs, never this envelope."""
+    _require(document.get("SchemaVersion") == 1 and document.get("Partition") == "history"
+             and document.get("Product") in {"season-awards", "weekly-awards"}
+             and document.get("CanonicalLeagueID") == league, "Invalid history envelope")
+    _require(expected_seasons == sorted(set(expected_seasons)) and bool(expected_seasons)
+             and document["ExpectedSeasons"] == expected_seasons
+             and document["CurrentSeason"] in expected_seasons, "History season coverage mismatch")
+    _require("Results" not in document and "Weeks" not in document, "Wrong history shape")
+    definitions = {item["DefinitionID"] for item in build_catalog()["Definitions"]}
+    seen = set()
+    for aggregation in document["Aggregations"]:
+        key = (aggregation["DefinitionID"], aggregation["RuleID"],
+               semantic_digest(aggregation["Period"]), aggregation["GroupingRuleID"])
+        _require(key not in seen and key[0] in definitions and _id(key[3]), "Invalid history aggregation key")
+        seen.add(key)
+        registry.get_model(aggregation["RuleID"], selection=registry.FIXED)
+        for row in aggregation["Rows"]:
+            _require(isinstance(row["SubjectKey"], dict) and _id(row["SubjectKey"].get("Kind"))
+                     and _id(row["SubjectKey"].get("ID")), "History needs typed subject key")
+            validate_metrics(row["Metrics"])
+            for occurrence in row.get("OccurrenceRefs", []):
+                _require(occurrence["Season"] in expected_seasons and occurrence["DefinitionID"] in definitions,
+                         "Occurrence outside history coverage")
