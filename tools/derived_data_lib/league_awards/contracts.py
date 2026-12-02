@@ -173,6 +173,7 @@ def validate_result(result: Mapping[str, Any], scope: Scope) -> None:
     _require(definition is not None, "Unknown award definition")
     rule_id = result["RuleID"]
     if rule_id is None:
+        _require(result["DefinitionID"] in {"best-manager", "best-coach"}, "Missing selection rule")
         ref = result.get("SourceRef")
         _require(isinstance(ref, dict) and ref.get("Product") == "team-week-performance"
                  and type(ref.get("ContractVersion")) is int and ref["ContractVersion"] > 0,
@@ -181,11 +182,17 @@ def validate_result(result: Mapping[str, Any], scope: Scope) -> None:
         registry.get_model(rule_id)
         presentations = definition["RulePresentations"]
         if presentations:
-            _require(any(item["RuleID"] == rule_id for item in presentations),
+            disabled_player_model = (rule_id == "weekly-recap-v1" and definition["SubjectKind"] == "player"
+                                     and result["ResultState"] == "not-applicable")
+            _require(disabled_player_model or any(item["RuleID"] == rule_id for item in presentations),
                      "Definition incompatible with selected rule")
     period = result["Period"]
     _require(period["Season"] == scope.season and period["Kind"] in {"week", "season"},
              "Result outside season scope")
+    _require(period["Kind"] == definition["PeriodKind"], "Definition period mismatch")
+    if rule_id is None:
+        _require(ref.get("CanonicalLeagueID") == scope.league and ref.get("Season") == scope.season
+                 and ref.get("Week") == period.get("Week"), "Projection source scope mismatch")
     if period["Kind"] == "week":
         _require(type(period.get("Week")) is int and period["Week"] > 0, "Invalid result week")
     _require(result["ResultState"] in STATES and result["Finality"] in FINALITIES, "Invalid result state")
@@ -199,6 +206,7 @@ def validate_result(result: Mapping[str, Any], scope: Scope) -> None:
     for order, entry in enumerate(winners):
         subject = entry["Subject"]
         validate_subject(subject, scope)
+        _require(subject["Kind"] == definition["SubjectKind"], "Definition subject mismatch")
         _require(entry["Order"] == order, "Winner order is not explicit and contiguous")
         validate_metrics(entry["Metrics"])
         match = entry["MatchupRef"]
@@ -212,6 +220,9 @@ def validate_result(result: Mapping[str, Any], scope: Scope) -> None:
         seen.add(key)
     for participant in result["Participants"]:
         _require(_id(participant["Role"]), "Invalid participant role")
+        if "WinnerOrder" in participant:
+            _require(type(participant["WinnerOrder"]) is int and 0 <= participant["WinnerOrder"] < len(winners),
+                     "Participant refers to unknown winner")
         if participant["Subject"] is not None:
             validate_subject(participant["Subject"], scope)
     for text in [result["StatDisplay"], *(entry["StatDisplay"] for entry in winners)]:
