@@ -795,6 +795,100 @@ def _apply_current_adjudications(
         target_id = str(decision["TargetCanonicalPlayerID"])
         source_ids = {str(value) for value in decision["SourceCanonicalPlayerIDs"]}
         provenance = str(decision["Provenance"])
+        bridge = decision.get("ReviewedSourceBridge")
+        suppression = decision.get("SuppressedUpstreamClaim")
+        if bridge or suppression:
+            review = bridge or suppression
+            if bridge and bridge["Source"] == "nflverse.ff-player-ids":
+                # A crosswalk row may not itself carry GSIS. Bind its exact
+                # ESPN and MFL to the independently observed NFL GSIS row.
+                nfl_rows = [
+                    c for c in current_candidates
+                    if c.source == "nflverse.players" and c.ids.get("GSIS") == bridge["GSIS"]
+                ]
+                if len(nfl_rows) != 1 or nfl_rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                    raise ValueError(f"{provenance}: reviewed FF bridge NFL anchor changed")
+                rows = [
+                    c for c in current_candidates
+                    if c.source == bridge["Source"]
+                    and (c.ids.get("ESPN") == bridge["ESPN"]
+                         or c.ids.get("MFL") == bridge["ExternalID"])
+                ]
+                if (len(rows) != 1 or rows[0].ids.get("ESPN") != bridge["ESPN"]
+                        or rows[0].ids.get("GSIS") not in (None, bridge["GSIS"])):
+                    raise ValueError(f"{provenance}: reviewed FF bridge changed or ambiguous")
+            else:
+                rows = [
+                    candidate for candidate in current_candidates
+                    if candidate.source == review["Source"]
+                    and candidate.ids.get("GSIS") == review["GSIS"]
+                ]
+            if len(rows) != 1:
+                raise ValueError(f"{provenance}: expected one reviewed source row, got {len(rows)}")
+            row = rows[0]
+            provider = review["Provider"]
+            external = review["ExternalID"]
+            if suppression:
+                # The actual PFR owner is a different canonical person.
+                # Never remove the token from another upstream row.
+                observed = row.ids.get(provider)
+                if observed == external:
+                    del row.ids[provider]
+                    overridden.append({
+                        "Source": "identity-resolution",
+                        "Reason": UPSTREAM_CLAIM_OVERRIDDEN_REASON,
+                        "Provider": provider,
+                        "ExternalID": external,
+                        "UpstreamSource": review["Source"],
+                        "GSIS": review["GSIS"],
+                        CANONICAL_PLAYER_ID_FIELD: target_id,
+                        "Provenance": provenance,
+                    })
+                elif observed:
+                    raise ValueError(f"{provenance}: reviewed suppressed source claim changed: {observed}")
+                # Upstream may have removed the bad claim already.
+                continue
+            if row.ids.get(provider) != external:
+                # A previously reviewed anchor can disappear upstream without
+                # contradicting its assignment. Only a separately documented
+                # exact two-source bridge may corroborate this missing value.
+                fallback = bridge.get("MissingESPNEvidence")
+                if not fallback or provider != "ESPN" or row.ids.get("ESPN"):
+                    raise ValueError(f"{provenance}: reviewed source bridge changed")
+                def matches_reviewed_person(c):
+                    return (normalize_person_name(c.name) == normalize_person_name(fallback["Name"])
+                            and c.birth_date == fallback["BirthDate"]
+                            and c.position == fallback["Position"])
+                ff_rows = [
+                    c for c in current_candidates
+                    if c.source == "nflverse.ff-player-ids"
+                    and (c.ids.get("ESPN") == external or c.ids.get("MFL") == fallback["MFL"])
+                ]
+                if (not matches_reviewed_person(row)
+                        or row.ids.get("ESB") != fallback["ESB"]
+                        or row.ids.get("PFF") != fallback["PFF"]
+                        or len(ff_rows) != 1
+                        or not matches_reviewed_person(ff_rows[0])
+                        or ff_rows[0].ids.get("MFL") != fallback["MFL"]
+                        or ff_rows[0].ids.get("GSIS") not in (None, review["GSIS"])
+                        or any(ff_rows[0].ids.get(a["Provider"]) != a["ExternalID"]
+                               for a in decision["ProviderAssignments"])
+                        or any(c is not ff_rows[0] and c.ids.get("ESPN") == external
+                               for c in current_candidates
+                               if c.source in {"nflverse.players", "nflverse.ff-player-ids"})):
+                    raise ValueError(f"{provenance}: reviewed missing ESPN evidence changed or ambiguous")
+            if provider == "ESB" and any(
+                row.ids.get(a["Provider"]) != a["ExternalID"]
+                for a in decision["ProviderAssignments"]
+            ):
+                raise ValueError(f"{provenance}: reviewed ESB/NFL/OTC evidence changed")
+            stale = decision.get("StaleTargetESPN")
+            if stale:
+                if any(c.ids.get("ESPN") == stale for c in current_candidates):
+                    raise ValueError(f"{provenance}: stale target ESPN still appears in current evidence")
+                for candidate in existing_candidates:
+                    if candidate.existing_internal_id == target_id and candidate.ids.get("ESPN") == stale:
+                        del candidate.ids["ESPN"]
         claim = decision.get("OverriddenUpstreamClaim")
         if claim:
             provider = str(claim["Provider"])
@@ -952,16 +1046,32 @@ def build_identities(
     list[dict[str, Any]],
     list[dict[str, Any]],
 ]:
-    raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(repo_root, datasets)
-    existing_candidates = existing_identity_candidates(repo_root)
-    raw_candidates.extend(historical_weekly_roster_identity_candidates(
-        repo_root, datasets, [*existing_candidates, *raw_candidates],
-    ))
     if observation_season is None:
         from .materialize import _observation_season
 
         observation_season = _observation_season(repo_root)
     adjudications, _ = current_identity_adjudication_state(repo_root, observation_season)
+    reviewed_dob = [d for d in adjudications if d.get("ReviewedBirthDateCorrection")]
+    if reviewed_dob:
+        raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(
+            repo_root, datasets, reviewed_dob,
+        )
+    else:
+        raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(repo_root, datasets)
+    existing_candidates = existing_identity_candidates(repo_root)
+    for decision in reviewed_dob:
+        dob = decision["ReviewedBirthDateCorrection"]
+        target = decision["TargetCanonicalPlayerID"]
+        matches = [c for c in existing_candidates if c.existing_internal_id == target]
+        if not matches or not any(c.ids.get("GSIS") == dob["GSIS"] for c in matches):
+            raise ValueError(f"{decision['Provenance']}: missing reviewed persisted DOB candidate")
+        for candidate in matches:
+            if candidate.birth_date not in {dob["OldBirthDate"], dob["CorrectedBirthDate"]}:
+                raise ValueError(f"{decision['Provenance']}: persisted candidate DOB changed")
+            candidate.birth_date = dob["CorrectedBirthDate"]
+    raw_candidates.extend(historical_weekly_roster_identity_candidates(
+        repo_root, datasets, [*existing_candidates, *raw_candidates],
+    ))
     adjudicated_transfers, overridden_claims = _apply_current_adjudications(
         adjudications,
         existing_candidates,
@@ -1057,6 +1167,34 @@ def build_identities(
             continue
         current_claim_sources[(key, value, target_id)].add(provenance)
         current_claim_transfers[(key, value, target_id)].update(source_ids)
+
+    # #1756 reviewed decisions may not silently lose a token or claim it
+    # for another component. The ordinary graph remains authoritative.
+    for decision in adjudications:
+        dob = decision.get("ReviewedBirthDateCorrection")
+        if dob:
+            target = decision["TargetCanonicalPlayerID"]
+            for provider in ("GSIS", "ESPN", "MFL"):
+                token = (provider, dob[provider])
+                if current_claim_owners.get(token, set()) != {target}:
+                    raise ValueError(f"{decision['Provenance']}: reviewed DOB claim owner changed: {token}")
+                current_claim_sources[(provider, dob[provider], target)].add(decision["Provenance"])
+        if decision.get("ReviewedSourceBridge"):
+            target = decision["TargetCanonicalPlayerID"]
+            for assignment in decision["ProviderAssignments"]:
+                token = (assignment["Provider"], assignment["ExternalID"])
+                if current_claim_owners.get(token, set()) != {target}:
+                    raise ValueError(
+                        f"{decision['AdjudicationID']}: reviewed transfer did not resolve "
+                        f"to its target: {token}"
+                    )
+        suppression = decision.get("SuppressedUpstreamClaim")
+        if suppression:
+            token = (suppression["Provider"], suppression["ExternalID"])
+            if current_claim_owners.get(token, set()) != set(decision["SourceCanonicalPlayerIDs"]):
+                raise ValueError(
+                    f"{decision['AdjudicationID']}: suppressed token did not retain its actual owner: {token}"
+                )
 
     lookup_conflicts: list[dict[str, Any]] = []
     mapping_conflicts: list[dict[str, Any]] = []
