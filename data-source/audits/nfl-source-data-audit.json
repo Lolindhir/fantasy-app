@@ -75,8 +75,8 @@
     "earliestSeason": 2000,
     "latestSeason": 2026,
     "recordCount": 8968,
-    "resolvedIdentityCount": 7084,
-    "unresolvedIdentityCount": 1884,
+    "resolvedIdentityCount": 7086,
+    "unresolvedIdentityCount": 1882,
     "ambiguousIdentityRecordCount": 6,
     "ambiguousIdentitySourceCount": 3,
     "ambiguousIdentitySources": [
@@ -136,7 +136,7 @@
       }
     ],
     "withoutPfrIdCount": 1531,
-    "canonicalDraftLinkedCount": 5571,
+    "canonicalDraftLinkedCount": 5570,
     "currentAppResolvedPlayerCount": 969,
     "currentAppPlayersWithCombine": 593,
     "currentAppPlayersWithoutCombine": 376,
@@ -327,10 +327,10 @@
       },
       "2026": {
         "records": 319,
-        "resolvedIdentity": 241,
-        "unresolvedIdentity": 78,
+        "resolvedIdentity": 243,
+        "unresolvedIdentity": 76,
         "ambiguousIdentityRecords": 0,
-        "canonicalDraftLinked": 194
+        "canonicalDraftLinked": 193
       }
     }
   },
@@ -338,17 +338,23 @@
     "duplicateLinkProviderIDs": {},
     "duplicateLinkProviderIDCount": 0
   },
-  "identityWeakProviderCollisionCount": 456,
+  "identityWeakProviderCollisionCount": 465,
   "identityWeakProviderCollisions": {
     "OTC": [
       "116",
       "1222",
+      "12866",
+      "13706",
       "13753",
+      "13801",
       "497"
     ],
     "NFL": [
       "35536",
       "38676",
+      "58977",
+      "62896",
+      "63023",
       "63568"
     ],
     "NFLCom": [
@@ -365,12 +371,15 @@
       "EKE080143",
       "FRA164787",
       "HEL088990",
+      "JON700194",
       "KPE415291",
       "MEN827422",
       "MOS527558",
+      "NIX612810",
       "PRY456541",
       "RIC070406",
-      "SPE088890"
+      "SPE088890",
+      "TAY648195"
     ],
     "FantasyPros": [
       "27715",
@@ -823,10 +832,10 @@
       "3725"
     ]
   },
-  "identityAliasCount": 44,
+  "identityAliasCount": 38,
   "identityAliasesByProvider": {
     "CBS": 4,
-    "ESPN": 10,
+    "ESPN": 4,
     "GSIS": 8,
     "MFL": 10,
     "NFLCom": 3,
@@ -834,13 +843,38 @@
     "Rotowire": 7,
     "Sportradar": 1
   },
-  "identitySourceMappingConflictCount": 472,
+  "identitySourceMappingConflictCount": 475,
   "identitySourceMappingConflictsByReason": {
-    "birthdate_conflict_with_nflverse_players": 470,
-    "upstream_claim_overridden_by_current_adjudication": 1,
+    "reviewed_birthdate_correction": 2,
+    "birthdate_conflict_with_nflverse_players": 469,
+    "upstream_claim_overridden_by_current_adjudication": 3,
     "provider_id_maps_to_multiple_people": 1
   },
   "identitySourceMappingConflicts": [
+    {
+      "Source": "nflverse.ff-player-ids",
+      "Reason": "reviewed_birthdate_correction",
+      "GSIS": "00-0039296",
+      "ESPN": "4427265",
+      "MFLID": "16853",
+      "Name": "Easton Gibbs",
+      "BirthDate": "2001-07-27",
+      "ResolvedBirthDate": "2001-04-27",
+      "CanonicalPlayerID": "NFLP-f31129f6ff13db638920",
+      "Provenance": "manual.current-identity-adjudication:2026-issue1756-dob-easton-gibbs"
+    },
+    {
+      "Source": "nflverse.players",
+      "Reason": "reviewed_birthdate_correction",
+      "GSIS": "00-0031683",
+      "ESPN": "2514500",
+      "MFLID": "12442",
+      "Name": "Kevin White",
+      "BirthDate": "1992-06-25",
+      "ResolvedBirthDate": "1992-07-15",
+      "CanonicalPlayerID": "NFLP-7dcd20587685ecbee819",
+      "Provenance": "manual.current-identity-adjudication:2026-issue1756-dob-kevin-white-cb"
+    },
     {
       "Source": "nflverse.ff-player-ids",
       "Reason": "birthdate_conflict_with_nflverse_players",
@@ -972,51 +1006,6 @@
       ],
       "MatchingAnchors": [],
       "SuppressedIDs": {}
-    },
-    {
-      "Source": "nflverse.ff-player-ids",
-      "Reason": "birthdate_conflict_with_nflverse_players",
-      "QuarantineScope": "mapping",
-      "MFLID": "17555",
-      "Name": "Peter Woods",
-      "BirthDate": "2005-03-05",
-      "Position": "DT",
-      "DraftYear": "2026",
-      "ConflictingAnchors": [
-        {
-          "Provider": "PFR",
-          "ID": "WoodPe00",
-          "NFLVerseBirthDates": [
-            "1955-11-29"
-          ]
-        }
-      ],
-      "MatchingAnchors": [
-        {
-          "Provider": "GSIS",
-          "ID": "00-0041545",
-          "NFLVerseBirthDates": [
-            "2005-03-05"
-          ]
-        },
-        {
-          "Provider": "ESPN",
-          "ID": "4871063",
-          "NFLVerseBirthDates": [
-            "2005-03-05"
-          ]
-        },
-        {
-          "Provider": "PFF",
-          "ID": "170034",
-          "NFLVerseBirthDates": [
-            "2005-03-05"
-          ]
-        }
-      ],
-      "SuppressedIDs": {
-        "PFR": "WoodPe00"
-      }
     },
     {
       "Source": "nflverse.ff-player-ids",
@@ -1682,7 +1671,7 @@
     {
       "Source": "nflverse.ff-player-ids",
       "Reason": "birthdate_conflict_with_nflverse_players",
-      "QuarantineScope": "row",
+      "QuarantineScope": "mapping",
       "MFLID": "17767",
       "Name": "James Thompson Jr.",
       "BirthDate": "2002-08-29",
@@ -1697,13 +1686,6 @@
           ]
         },
         {
-          "Provider": "ESPN",
-          "ID": "4693371",
-          "NFLVerseBirthDates": [
-            "1953-01-09"
-          ]
-        },
-        {
           "Provider": "PFR",
           "ID": "ThomJa01",
           "NFLVerseBirthDates": [
@@ -1711,22 +1693,24 @@
           ]
         }
       ],
-      "MatchingAnchors": [],
+      "MatchingAnchors": [
+        {
+          "Provider": "ESPN",
+          "ID": "4693371",
+          "NFLVerseBirthDates": [
+            "2002-08-29"
+          ]
+        }
+      ],
       "SuppressedIDs": {
         "GSIS": "THO581952",
-        "Sleeper": "13656",
-        "ESPN": "4693371",
-        "PFR": "ThomJa01",
-        "Sportradar": "7966d800-41c2-11f1-97c2-df58e9195611",
-        "CBS": "3175784",
-        "Rotowire": "19611",
-        "FantasyData": "28200"
+        "PFR": "ThomJa01"
       }
     },
     {
       "Source": "nflverse.ff-player-ids",
       "Reason": "birthdate_conflict_with_nflverse_players",
-      "QuarantineScope": "row",
+      "QuarantineScope": "mapping",
       "MFLID": "17772",
       "Name": "Kenneth Harris",
       "BirthDate": "2002-05-02",
@@ -1739,24 +1723,19 @@
           "NFLVerseBirthDates": [
             "1986-08-10"
           ]
-        },
+        }
+      ],
+      "MatchingAnchors": [
         {
           "Provider": "ESPN",
           "ID": "4685970",
           "NFLVerseBirthDates": [
-            "1986-08-10"
+            "2002-05-02"
           ]
         }
       ],
-      "MatchingAnchors": [],
       "SuppressedIDs": {
-        "GSIS": "00-0026836",
-        "Sleeper": "13965",
-        "ESPN": "4685970",
-        "Sportradar": "8b54ab40-4b1e-11f1-9b2a-e76f3805cd45",
-        "CBS": "3161523",
-        "Rotowire": "19831",
-        "FantasyData": "28461"
+        "GSIS": "00-0026836"
       }
     },
     {
@@ -6282,13 +6261,6 @@
         {
           "Provider": "GSIS",
           "ID": "00-0027452",
-          "NFLVerseBirthDates": [
-            "1988-07-03"
-          ]
-        },
-        {
-          "Provider": "ESPN",
-          "ID": "3884368",
           "NFLVerseBirthDates": [
             "1988-07-03"
           ]
@@ -12433,7 +12405,7 @@
     {
       "Source": "nflverse.ff-player-ids",
       "Reason": "birthdate_conflict_with_nflverse_players",
-      "QuarantineScope": "row",
+      "QuarantineScope": "mapping",
       "MFLID": "10728",
       "Name": "Jeff Fuller",
       "BirthDate": "1990-04-20",
@@ -12448,13 +12420,6 @@
           ]
         },
         {
-          "Provider": "ESPN",
-          "ID": "15348",
-          "NFLVerseBirthDates": [
-            "1962-08-08"
-          ]
-        },
-        {
           "Provider": "PFR",
           "ID": "FullJe20",
           "NFLVerseBirthDates": [
@@ -12462,21 +12427,26 @@
           ]
         }
       ],
-      "MatchingAnchors": [],
+      "MatchingAnchors": [
+        {
+          "Provider": "ESPN",
+          "ID": "15348",
+          "NFLVerseBirthDates": [
+            "1990-04-20"
+          ]
+        }
+      ],
       "SuppressedIDs": {
         "GSIS": "FUL249174",
-        "ESPN": "15348",
-        "PFR": "FullJe20",
-        "NFLCom": "2532844",
-        "Sportradar": "a2748fc1-5458-41e2-96cb-1e8953efd147",
-        "CBS": "1620863",
-        "Rotowire": "8097"
+        "PFR": "FullJe20"
       }
     },
     {
       "Source": "nflverse.ff-player-ids",
       "Reason": "birthdate_conflict_with_nflverse_players",
-      "QuarantineScope": "row",
+      "QuarantineScope": "birthdate-only",
+      "Resolution": "strong_anchor_consensus",
+      "ResolvedBirthDate": "1987-11-01",
       "MFLID": "10766",
       "Name": "Bruce Irvin",
       "BirthDate": "1987-01-11",
@@ -12486,6 +12456,13 @@
         {
           "Provider": "GSIS",
           "ID": "00-0029193",
+          "NFLVerseBirthDates": [
+            "1987-11-01"
+          ]
+        },
+        {
+          "Provider": "ESPN",
+          "ID": "14946",
           "NFLVerseBirthDates": [
             "1987-11-01"
           ]
@@ -12506,21 +12483,7 @@
         }
       ],
       "MatchingAnchors": [],
-      "SuppressedIDs": {
-        "GSIS": "00-0029193",
-        "Sleeper": "1242",
-        "ESPN": "14946",
-        "PFR": "IrviBr00",
-        "PFF": "7021",
-        "NFLCom": "2532871",
-        "FantasyPros": "11243",
-        "Sportradar": "6fc3f73e-9c19-41cf-aa95-df4d83e29e9e",
-        "Yahoo": "25725",
-        "CBS": "1779111",
-        "CFBRef": "bruce-irvin-1",
-        "Rotowire": "8199",
-        "FantasyData": "14583"
-      }
+      "SuppressedIDs": {}
     },
     {
       "Source": "nflverse.ff-player-ids",
@@ -12789,7 +12752,7 @@
     {
       "Source": "nflverse.ff-player-ids",
       "Reason": "birthdate_conflict_with_nflverse_players",
-      "QuarantineScope": "row",
+      "QuarantineScope": "mapping",
       "MFLID": "10977",
       "Name": "David Douglas",
       "BirthDate": "1989-06-27",
@@ -12804,13 +12767,6 @@
           ]
         },
         {
-          "Provider": "ESPN",
-          "ID": "15528",
-          "NFLVerseBirthDates": [
-            "1963-03-20"
-          ]
-        },
-        {
           "Provider": "PFR",
           "ID": "DougDa20",
           "NFLVerseBirthDates": [
@@ -12818,14 +12774,18 @@
           ]
         }
       ],
-      "MatchingAnchors": [],
+      "MatchingAnchors": [
+        {
+          "Provider": "ESPN",
+          "ID": "15528",
+          "NFLVerseBirthDates": [
+            "1989-06-27"
+          ]
+        }
+      ],
       "SuppressedIDs": {
         "GSIS": "DOU242249",
-        "ESPN": "15528",
-        "PFR": "DougDa20",
-        "Sportradar": "8fc75f53-61a4-4706-8cd6-68fffdd81217",
-        "CBS": "1979424",
-        "Rotowire": "8586"
+        "PFR": "DougDa20"
       }
     },
     {
@@ -19598,13 +19558,6 @@
           ]
         },
         {
-          "Provider": "ESPN",
-          "ID": "2511102",
-          "NFLVerseBirthDates": [
-            "1965-12-30"
-          ]
-        },
-        {
           "Provider": "PFR",
           "ID": "JoneTo00",
           "NFLVerseBirthDates": [
@@ -19850,13 +19803,6 @@
           ]
         },
         {
-          "Provider": "ESPN",
-          "ID": "2514269",
-          "NFLVerseBirthDates": [
-            "1956-06-13"
-          ]
-        },
-        {
           "Provider": "PFR",
           "ID": "HarrJo24",
           "NFLVerseBirthDates": [
@@ -20041,6 +19987,26 @@
     {
       "Source": "identity-resolution",
       "Reason": "upstream_claim_overridden_by_current_adjudication",
+      "Provider": "PFR",
+      "ExternalID": "GrahJe00",
+      "UpstreamSource": "nflverse.players",
+      "GSIS": "00-0006209",
+      "CanonicalPlayerID": "NFLP-c4e94374e843807b9c35",
+      "Provenance": "manual.current-identity-adjudication:2026-issue1756-00-0006209"
+    },
+    {
+      "Source": "identity-resolution",
+      "Reason": "upstream_claim_overridden_by_current_adjudication",
+      "Provider": "PFR",
+      "ExternalID": "JackDa01",
+      "UpstreamSource": "nflverse.players",
+      "GSIS": "00-0034519",
+      "CanonicalPlayerID": "NFLP-b66e0773efaf4a7ad86b",
+      "Provenance": "manual.current-identity-adjudication:2026-issue1756-suppress-darius-jackson-dl"
+    },
+    {
+      "Source": "identity-resolution",
+      "Reason": "upstream_claim_overridden_by_current_adjudication",
       "Provider": "Sleeper",
       "ExternalID": "11376",
       "UpstreamSource": "nflverse.ff-player-ids",
@@ -20066,23 +20032,23 @@
       }
     }
   ],
-  "providerMappingConflictCount": 1029,
+  "providerMappingConflictCount": 1052,
   "providerMappingConflictsByProvider": {
     "CBS": 20,
     "CFBRef": 4,
-    "ESB": 9,
-    "ESPN": 18,
+    "ESB": 12,
+    "ESPN": 30,
     "FantasyData": 5,
     "FantasyPros": 3,
     "Fleaflicker": 4,
     "GSIS": 13,
     "KTC": 1,
     "MFL": 393,
-    "NFL": 3,
+    "NFL": 6,
     "NFLCom": 9,
-    "OTC": 4,
+    "OTC": 7,
     "PFF": 13,
-    "PFR": 10,
+    "PFR": 12,
     "Rotowire": 18,
     "Sleeper": 198,
     "Sportradar": 11,
@@ -20572,6 +20538,22 @@
     },
     {
       "Provider": "ESB",
+      "ExternalID": "JON700194",
+      "CanonicalPlayerIDs": [
+        "NFLP-60af69d11def45b210a0",
+        "NFLP-cba068350814eee48346"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-cba068350814eee48346": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESB",
       "ExternalID": "KPE415291",
       "CanonicalPlayerIDs": [
         "NFLP-91709673b7d598537cb3",
@@ -20620,6 +20602,22 @@
     },
     {
       "Provider": "ESB",
+      "ExternalID": "NIX612810",
+      "CanonicalPlayerIDs": [
+        "NFLP-b5ae9689506d83179401",
+        "NFLP-e3481680b3cf659f9794"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-b5ae9689506d83179401": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESB",
       "ExternalID": "RIC070406",
       "CanonicalPlayerIDs": [
         "NFLP-9bcd4521373258e843af",
@@ -20646,6 +20644,22 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-9a7d09d723e368854149": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESB",
+      "ExternalID": "TAY648195",
+      "CanonicalPlayerIDs": [
+        "NFLP-086689fb7232091d55fd",
+        "NFLP-3c166332017939167e7a"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-086689fb7232091d55fd": [
           "nflverse.players"
         ]
       }
@@ -20832,6 +20846,182 @@
     },
     {
       "Provider": "ESPN",
+      "ExternalID": "2184059",
+      "CanonicalPlayerIDs": [
+        "NFLP-418ea85f3b6307a2951b",
+        "NFLP-4b603abfdb8f4f6bcfae"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-418ea85f3b6307a2951b": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "2972063",
+      "CanonicalPlayerIDs": [
+        "NFLP-669afd0497308bc38469",
+        "NFLP-d2461617f1abb1235775"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-669afd0497308bc38469": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "3884368",
+      "CanonicalPlayerIDs": [
+        "NFLP-45147056558027246304",
+        "NFLP-78a49b5e49a0177af864"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-78a49b5e49a0177af864": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "3932392",
+      "CanonicalPlayerIDs": [
+        "NFLP-04e904703e7f229c0c57",
+        "NFLP-f6e90946a0e9c1570f58"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-f6e90946a0e9c1570f58": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "4040172",
+      "CanonicalPlayerIDs": [
+        "NFLP-24006f2053d4d93d1250",
+        "NFLP-8f1c2fb01d83121c6b51"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-8f1c2fb01d83121c6b51": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "4245162",
+      "CanonicalPlayerIDs": [
+        "NFLP-8259d31b7d039104720e",
+        "NFLP-b8e3b21c4d9faa43bb9e"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-8259d31b7d039104720e": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "4339828",
+      "CanonicalPlayerIDs": [
+        "NFLP-722edee90729cc383110",
+        "NFLP-7410af2e0491be9eaca5"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-722edee90729cc383110": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "4361807",
+      "CanonicalPlayerIDs": [
+        "NFLP-1cd6050d06ed17f65096",
+        "NFLP-61182d2e1ed5afdfda6a"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-61182d2e1ed5afdfda6a": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "4362500",
+      "CanonicalPlayerIDs": [
+        "NFLP-4002f9caad4125ddde7c",
+        "NFLP-6b171fef36c1feb2b4e5"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-4002f9caad4125ddde7c": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "4368881",
+      "CanonicalPlayerIDs": [
+        "NFLP-023908353cafac6d9309",
+        "NFLP-86a52573666352799905"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-023908353cafac6d9309": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "4372028",
+      "CanonicalPlayerIDs": [
+        "NFLP-ade942860242a87d9376",
+        "NFLP-c36908b79bfeb94fc1f2"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-ade942860242a87d9376": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
       "ExternalID": "4431597",
       "CanonicalPlayerIDs": [
         "NFLP-086689fb7232091d55fd",
@@ -20843,7 +21033,24 @@
       "SourcesByCanonicalPlayerID": {
         "NFLP-086689fb7232091d55fd": [
           "app.Players",
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "ESPN",
+      "ExternalID": "4570858",
+      "CanonicalPlayerIDs": [
+        "NFLP-7c95eb5a796d926b00d0",
+        "NFLP-bba747807c296f5183ba"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-7c95eb5a796d926b00d0": [
+          "nflverse.players"
         ]
       }
     },
@@ -20859,7 +21066,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-b5ae9689506d83179401": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -20943,7 +21151,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-cba068350814eee48346": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -21292,7 +21501,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-086689fb7232091d55fd": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -21308,7 +21518,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-b5ae9689506d83179401": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -21357,7 +21568,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-cba068350814eee48346": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -27702,6 +27914,54 @@
     },
     {
       "Provider": "NFL",
+      "ExternalID": "58977",
+      "CanonicalPlayerIDs": [
+        "NFLP-086689fb7232091d55fd",
+        "NFLP-3c166332017939167e7a"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-086689fb7232091d55fd": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "NFL",
+      "ExternalID": "62896",
+      "CanonicalPlayerIDs": [
+        "NFLP-60af69d11def45b210a0",
+        "NFLP-cba068350814eee48346"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-cba068350814eee48346": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "NFL",
+      "ExternalID": "63023",
+      "CanonicalPlayerIDs": [
+        "NFLP-b5ae9689506d83179401",
+        "NFLP-e3481680b3cf659f9794"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-b5ae9689506d83179401": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "NFL",
       "ExternalID": "63568",
       "CanonicalPlayerIDs": [
         "NFLP-a391a47611574d2eb5bb",
@@ -27900,6 +28160,38 @@
     },
     {
       "Provider": "OTC",
+      "ExternalID": "12866",
+      "CanonicalPlayerIDs": [
+        "NFLP-086689fb7232091d55fd",
+        "NFLP-3c166332017939167e7a"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-086689fb7232091d55fd": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "OTC",
+      "ExternalID": "13706",
+      "CanonicalPlayerIDs": [
+        "NFLP-b5ae9689506d83179401",
+        "NFLP-e3481680b3cf659f9794"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-b5ae9689506d83179401": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "OTC",
       "ExternalID": "13753",
       "CanonicalPlayerIDs": [
         "NFLP-a391a47611574d2eb5bb",
@@ -27910,6 +28202,22 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-a391a47611574d2eb5bb": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "OTC",
+      "ExternalID": "13801",
+      "CanonicalPlayerIDs": [
+        "NFLP-60af69d11def45b210a0",
+        "NFLP-cba068350814eee48346"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-cba068350814eee48346": [
           "nflverse.players"
         ]
       }
@@ -27942,7 +28250,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-086689fb7232091d55fd": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -27958,7 +28267,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-b5ae9689506d83179401": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -28007,7 +28317,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-cba068350814eee48346": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -28145,6 +28456,22 @@
     },
     {
       "Provider": "PFR",
+      "ExternalID": "BatePh00",
+      "CanonicalPlayerIDs": [
+        "NFLP-1099b536241fb80e2975",
+        "NFLP-a38946a1a26f7ab3ba63"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-1099b536241fb80e2975": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "PFR",
       "ExternalID": "CurrRe99",
       "CanonicalPlayerIDs": [
         "NFLP-998babaf6b2094b2fc7a",
@@ -28211,6 +28538,22 @@
     },
     {
       "Provider": "PFR",
+      "ExternalID": "GordTh00",
+      "CanonicalPlayerIDs": [
+        "NFLP-be477a8b98204f444022",
+        "NFLP-f9f83b14c5e94a84d522"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-f9f83b14c5e94a84d522": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "PFR",
       "ExternalID": "JoneRo03",
       "CanonicalPlayerIDs": [
         "NFLP-60af69d11def45b210a0",
@@ -28221,7 +28564,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-cba068350814eee48346": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -28303,7 +28647,8 @@
       "Status": "ambiguous",
       "SourcesByCanonicalPlayerID": {
         "NFLP-086689fb7232091d55fd": [
-          "nflverse.ff-player-ids"
+          "nflverse.ff-player-ids",
+          "nflverse.players"
         ]
       }
     },
@@ -36945,17 +37290,17 @@
     "externalSnapshotSeasonCount": 7,
     "externalSnapshotCount": 14,
     "externalSnapshotPlayerCount": 142941,
-    "externalResolvedPlayerCount": 60920,
+    "externalResolvedPlayerCount": 60913,
     "externalUnresolvedPlayerCount": 81861,
     "externalInsufficientCorroborationCount": 81861,
-    "externalConflictingPlayerCount": 160,
-    "externalHistoricalClaimCount": 144610,
-    "externalSleeperClaimCount": 31744,
-    "historicalClaimCount": 144610
+    "externalConflictingPlayerCount": 167,
+    "externalHistoricalClaimCount": 144591,
+    "externalSleeperClaimCount": 31739,
+    "historicalClaimCount": 144591
   },
-  "historicalResolutionConflictCount": 264,
+  "historicalResolutionConflictCount": 271,
   "historicalResolutionConflictsByReason": {
-    "historical_crosswalk_provider_disagreement": 264
+    "historical_crosswalk_provider_disagreement": 271
   },
   "historicalResolutionConflicts": [
     {
@@ -39283,6 +39628,25 @@
     {
       "Reason": "historical_crosswalk_provider_disagreement",
       "Season": 2025,
+      "SleeperID": "13120",
+      "ProviderIDs": {
+        "ESPN": "5083297",
+        "GSIS": "00-0040317",
+        "PFF": "157518",
+        "PFR": "JoneJa15",
+        "Sleeper": "13120"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-845f60bdfa9030f82510",
+        "GSIS": "NFLP-845f60bdfa9030f82510",
+        "PFF": "NFLP-845f60bdfa9030f82510",
+        "PFR": "NFLP-8198e8b8ee27bc509bda"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2025.closing@d77ab8ae83ad"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2025,
       "SleeperID": "1351",
       "ProviderIDs": {
         "ESPN": "14660",
@@ -39708,6 +40072,21 @@
     {
       "Reason": "historical_crosswalk_provider_disagreement",
       "Season": 2025,
+      "SleeperID": "6169",
+      "ProviderIDs": {
+        "ESPN": "3884368",
+        "GSIS": "00-0027452",
+        "Sleeper": "6169"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-78a49b5e49a0177af864",
+        "GSIS": "NFLP-45147056558027246304"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2025.closing@d77ab8ae83ad"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2025,
       "SleeperID": "634",
       "ProviderIDs": {
         "ESPN": "13253",
@@ -39778,6 +40157,25 @@
     {
       "Reason": "historical_crosswalk_provider_disagreement",
       "Season": 2026,
+      "SleeperID": "13120",
+      "ProviderIDs": {
+        "ESPN": "5083297",
+        "GSIS": "00-0040317",
+        "PFF": "157518",
+        "PFR": "JoneJa15",
+        "Sleeper": "13120"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-845f60bdfa9030f82510",
+        "GSIS": "NFLP-845f60bdfa9030f82510",
+        "PFF": "NFLP-845f60bdfa9030f82510",
+        "PFR": "NFLP-8198e8b8ee27bc509bda"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.opening@4c6a909b2f24"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
       "SleeperID": "13305",
       "ProviderIDs": {
         "ESPN": "4686658",
@@ -39844,6 +40242,38 @@
     {
       "Reason": "historical_crosswalk_provider_disagreement",
       "Season": 2026,
+      "SleeperID": "13656",
+      "ProviderIDs": {
+        "ESPN": "4693371",
+        "GSIS": "THO581952",
+        "PFR": "ThomJa01",
+        "Sleeper": "13656"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-7d1e5dc03ac67062e0c4",
+        "GSIS": "NFLP-609cd12a770ee11f09c8",
+        "PFR": "NFLP-609cd12a770ee11f09c8"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@d78f87cf9f69"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "13965",
+      "ProviderIDs": {
+        "ESPN": "4685970",
+        "GSIS": "00-0026836",
+        "Sleeper": "13965"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-ad88f5d3158828e8cf25",
+        "GSIS": "NFLP-210425e4d64ad0daf7c3"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@d78f87cf9f69"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
       "SleeperID": "1773",
       "ProviderIDs": {
         "ESPN": "15256",
@@ -41390,6 +41820,36 @@
         "GSIS": "NFLP-42576532019be29ed0cc",
         "PFF": "NFLP-a15e0185c49aa0056f54",
         "PFR": "NFLP-a15e0185c49aa0056f54"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.opening@4c6a909b2f24"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "6169",
+      "ProviderIDs": {
+        "ESPN": "3884368",
+        "GSIS": "00-0027452",
+        "Sleeper": "6169"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-78a49b5e49a0177af864",
+        "GSIS": "NFLP-45147056558027246304"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@d78f87cf9f69"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "6169",
+      "ProviderIDs": {
+        "ESPN": "3884368",
+        "GSIS": "00-0027452",
+        "Sleeper": "6169"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-78a49b5e49a0177af864",
+        "GSIS": "NFLP-45147056558027246304"
       },
       "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.opening@4c6a909b2f24"
     },
@@ -42392,32 +42852,32 @@
     "scheduleOdds": {
       "seasonCount": 28,
       "gameCount": 7548,
-      "gamesWithAnyOdds": 7468,
-      "gamesWithCompleteLines": 7468,
-      "gamesWithoutCompleteLines": 80,
+      "gamesWithAnyOdds": 7484,
+      "gamesWithCompleteLines": 7484,
+      "gamesWithoutCompleteLines": 64,
       "earliestSeason": 1999,
       "latestSeason": 2026
     },
     "gameFinality": {
-      "releasedEvidenceCount": 7442,
+      "releasedEvidenceCount": 7453,
       "scheduleGameCount": 7548,
-      "finalGameCount": 7442,
-      "weekFinalCount": 581,
+      "finalGameCount": 7453,
+      "weekFinalCount": 582,
       "unknownReleasedGameIDs": []
     },
     "rosters": {
       "partitionCount": 28,
-      "recordCount": 69507,
-      "resolvedIdentityCount": 69507,
+      "recordCount": 69513,
+      "resolvedIdentityCount": 69513,
       "unresolvedIdentityCount": 0,
       "missingProviderIDRowCount": 25,
       "equivalentDuplicateRowCount": 31,
       "legacyWeeklyStatusSuppressedRowCount": 0
     },
     "weeklyRosters": {
-      "partitionCount": 521,
-      "recordCount": 918036,
-      "resolvedIdentityCount": 918036,
+      "partitionCount": 522,
+      "recordCount": 920305,
+      "resolvedIdentityCount": 920305,
       "unresolvedIdentityCount": 0,
       "missingProviderIDRowCount": 160,
       "equivalentDuplicateRowCount": 17456,
@@ -42425,59 +42885,59 @@
     },
     "playerStats": {
       "partitionCount": 584,
-      "recordCount": 487301,
-      "resolvedIdentityCount": 487259,
+      "recordCount": 488062,
+      "resolvedIdentityCount": 488020,
       "unresolvedIdentityCount": 42,
       "missingProviderIDRowCount": 542
     },
     "specialTeamsFumbleEvents": {
       "partitionCount": 584,
       "emptyFinalizedPartitionCount": 43,
-      "eventCount": 4351,
+      "eventCount": 4362,
       "eventTypeCounts": {
-        "forced-fumble": 1326,
-        "fumble-recovery": 3025
+        "forced-fumble": 1330,
+        "fumble-recovery": 3032
       },
-      "resolvedIdentityCount": 4351,
+      "resolvedIdentityCount": 4362,
       "unresolvedIdentityCount": 0,
       "unresolvedGSISIDs": [],
       "equivalentDuplicateEventCount": 0
     },
     "playerGameLongGains": {
       "partitionCount": 1,
-      "coveredGameCount": 168,
-      "recordCount": 3739,
+      "coveredGameCount": 179,
+      "recordCount": 3976,
       "recordTypeCounts": {
-        "LongReception": 2391,
-        "LongRush": 1348
+        "LongReception": 2538,
+        "LongRush": 1438
       },
-      "resolvedIdentityCount": 3739,
+      "resolvedIdentityCount": 3976,
       "unresolvedIdentityCount": 0,
       "unresolvedGSISIDs": []
     },
     "snapCounts": {
       "partitionCount": 290,
-      "recordCount": 340293,
-      "resolvedIdentityCount": 340077,
-      "unresolvedIdentityCount": 216,
+      "recordCount": 341320,
+      "resolvedIdentityCount": 341216,
+      "unresolvedIdentityCount": 104,
       "missingProviderIDRowCount": 0
     },
     "qbrWeek": {
       "partitionCount": 1,
-      "recordCount": 336,
-      "resolvedIdentityCount": 336,
+      "recordCount": 357,
+      "resolvedIdentityCount": 357,
       "unresolvedIdentityCount": 0,
-      "publishedGameCount": 168,
-      "notYetAvailableGameCount": 104
+      "publishedGameCount": 179,
+      "notYetAvailableGameCount": 93
     },
     "sleeperPlayers": {
       "recordCount": 12229,
-      "resolvedIdentityCount": 6603,
-      "unresolvedIdentityCount": 5626
+      "resolvedIdentityCount": 6606,
+      "unresolvedIdentityCount": 5623
     },
     "playerProfiles": {
-      "sourceRowCount": 24872,
-      "recordCount": 24872,
+      "sourceRowCount": 26512,
+      "recordCount": 26512,
       "unresolvedIdentityCount": 0
     },
     "teams": {
@@ -42500,6 +42960,6 @@
       "nflverse.weekly-rosters",
       "sleeper.players"
     ],
-    "canonicalOutputFileCount": 2096
+    "canonicalOutputFileCount": 2097
   }
 }
