@@ -1,0 +1,254 @@
+"""Lossless, non-selecting adapters from existing award facts (#1672 C1).
+
+These adapters accept explicit upstream documents and same-season identity
+witnesses. They do not derive missing winners, re-rank rounded scores or read
+App output. The compatibility projection is an old/new harness, not a second
+productive owner.
+"""
+from __future__ import annotations
+
+from typing import Any, Mapping
+
+from .catalog import SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id
+from .contracts import Scope, TeamWitnesses, make_result, metric, winner
+
+_SEASON_META = {
+    "best-performer": ("RegularSeason", "1F525"),
+    "streaker": ("RegularSeason", "26A1"),
+    "overperformer": ("RegularSeason", "1F680"),
+    "brick-wall": ("RegularSeason", "1F9F1"),
+    "clutch-peaker": ("Special", "1F3AF"),
+    "most-improved": ("RegularSeason", "1F4AA"),
+}
+_TEAM_AWARDS = (
+    ("BestManager", "best-manager", (("PotentialPoints", "potential-points", "points"),)),
+    ("BestCoach", "best-coach", (
+        ("EfficiencyPercent", "efficiency-percent", "percent"),
+        ("ActualStarterPoints", "actual-starter-points", "points"),
+        ("PotentialPoints", "potential-points", "points"),
+        ("MissedPoints", "missed-points", "points"),
+    )),
+)
+_PLAYER_METRICS = (
+    ("Points", "points", "points"), ("Swing", "swing", "points"),
+    ("Margin", "margin", "points"), ("Gain", "gain", "points"),
+    ("Position", "position", "position"),
+)
+
+
+def _values(row: Mapping[str, Any], fields: tuple[tuple[str, str, str], ...]) -> list[dict[str, Any]]:
+    return [metric(target, row[source], unit) for source, target, unit in fields if source in row]
+
+
+def _metrics_map(entry: Mapping[str, Any]) -> dict[str, Any]:
+    return {m["ID"]: m["Value"] for m in entry["Metrics"]}
+
+
+def _scope(document: Mapping[str, Any], scope: Scope, product: str) -> None:
+    if (document.get("Product"), document.get("CanonicalLeagueID"), document.get("Season")) != (
+            product, scope.league, scope.season):
+        raise ValueError(f"Wrong {product} identity")
+
+
+def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
+                  *, absent: Mapping[str, tuple[str, str | None]],
+                  statistics: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Project exactly the existing winners; missing-state reasons are explicit inputs.
+
+    No absent award is classified by guessing from its missing legacy row.
+    The caller owns eligibility and selects the corresponding absent state.
+    Only persisted metrics are copied; unavailable raw selection evidence is null.
+    """
+    scope = witnesses.scope
+    _scope(document, scope, "league-standings")
+    rule = document["Models"]["Awards"]
+    if rule not in {"awards-v1", "awards-v2", "awards-v3"}:
+        raise ValueError("Unsupported season award model")
+    if statistics is not None:
+        _scope(statistics, scope, "season-statistics")
+    rows = {r["TeamID"]: r for r in document["RegularSeason"]}
+    if len(rows) != len(document["RegularSeason"]):
+        raise ValueError("Duplicate standings team")
+    roster = {r["TeamID"]: r["CanonicalLeagueRosterID"] for r in document["Teams"]}
+    if len(roster) != len(document["Teams"]):
+        raise ValueError("Duplicate standings roster")
+    stats = {r["TeamID"]: r for r in (statistics or {}).get("Teams", [])}
+    playoffs = {r["TeamID"]: r for r in document.get("Playoffs", [])}
+    found = {}
+    for award in document["Awards"]:
+        key = legacy_definition_id("season", award["Name"])
+        if key in found:
+            raise ValueError("Duplicate season award definition")
+        team_id = award["TeamID"]
+        subject = witnesses.team(team_id, roster[team_id])
+        row = rows[team_id]
+        if key == "best-performer":
+            fields = (("Points", "points", "points"), ("PointsPerGame", "points-per-game", "points"))
+        elif key == "streaker":
+            fields = (("LongestWinStreak", "longest-win-streak", "games"), ("WinStreakScore", "win-streak-score", "score"))
+        elif key == "overperformer" and rule == "awards-v1":
+            fields = (("EfficiencyScore", "efficiency-score", "score"),)
+        elif key == "brick-wall" and rule == "awards-v1":
+            fields = (("IronWillScore", "iron-will-score", "score"),)
+        elif key == "clutch-peaker":
+            fields = (("Place", "regular-place", "rank"), ("ClutchPeakerScore", "clutch-peaker-score", "score"))
+        elif key == "most-improved":
+            fields = (("ImprovementScore", "improvement-score", "score"),)
+        else:
+            fields = ()
+        metrics = _values(row, fields)
+        if key == "clutch-peaker":
+            metrics.append(metric("playoff-place", playoffs.get(team_id, {}).get("Place"), "rank"))
+        if key == "overperformer" and rule != "awards-v1":
+            metrics.extend(_values(stats.get(team_id, {}), (("ProjectionDelta", "projection-delta", "points"),
+                                                            ("ProjectionGames", "projection-games", "games"))))
+            if rule == "awards-v3":
+                metrics.append(metric("league-adjusted-projection-delta", None, "points"))
+        if key == "brick-wall" and rule != "awards-v1":
+            metrics.extend(_values(stats.get(team_id, {}), (("AboveAverageOpponentWins", "above-average-opponent-wins", "games"),
+                                                            ("AboveAverageOpponents", "above-average-opponents", "games"))))
+            if rule == "awards-v3":
+                metrics.append(metric("opponent-surplus-withstood", None, "points"))
+        period = scope.period(scope="mixed" if key == "clutch-peaker" else "regular-season")
+        found[key] = make_result(scope, key, rule, period, "awarded",
+                                 "final" if document["IsCompleted"] else "provisional",
+                                 [winner(subject, metrics, 0, stat_display=award["StatDisplay"])])
+    expected = {key for _, key in SEASON_ALIASES}
+    if set(absent) != expected - set(found):
+        raise ValueError("Explicit absent states must cover exactly the missing definitions")
+    for key, (state, reason) in absent.items():
+        found[key] = make_result(scope, key, rule,
+                                 scope.period(scope="mixed" if key == "clutch-peaker" else "regular-season"),
+                                 state, "final" if document["IsCompleted"] else "provisional", [], reason=reason)
+    return [found[key] for _, key in SEASON_ALIASES]
+
+
+def legacy_season_results(results: list[dict[str, Any]], witnesses: TeamWitnesses) -> list[dict[str, Any]]:
+    """Compatibility oracle only: historical identity text is resolved by ID."""
+    names = {key: name for name, key in SEASON_ALIASES}
+    projected = []
+    for result in results:
+        if result["ResultState"] != "awarded":
+            continue
+        key = result["DefinitionID"]
+        if len(result["Winners"]) != 1:
+            raise ValueError("Legacy season award requires one winner")
+        entry = result["Winners"][0]
+        subject = entry["Subject"]
+        witness = witnesses.by_team[subject["TeamID"]]
+        if subject["CanonicalLeagueRosterID"] != witness["CanonicalLeagueRosterID"]:
+            raise ValueError("Contradictory historical identity")
+        category, icon = _SEASON_META[key]
+        projected.append({"Name": names[key],
+                          "Type": {"Name": category, "DisplayText": "Special" if category == "Special" else "Regular Season",
+                                   "Order": 1 if category == "Special" else 2},
+                          "IconUnicode": icon, "StatDisplay": entry["StatDisplay"],
+                          "TeamID": subject["TeamID"], "Owner": witness["Owner"], "TeamName": witness["TeamName"]})
+    return projected
+
+
+def team_week_awards(document: Mapping[str, Any], witnesses: TeamWitnesses) -> list[dict[str, Any]]:
+    """Read TWP selected roster IDs verbatim; never calculate a winner again."""
+    scope = witnesses.scope
+    # TWP has ContractVersion, not a Product field.
+    if (document["CanonicalLeagueID"], document["Season"]) != (scope.league, scope.season):
+        raise ValueError("Wrong TWP identity")
+    week = document["Week"]
+    rows = {row["CanonicalLeagueRosterID"]: row for row in document["Teams"]}
+    if len(rows) != len(document["Teams"]):
+        raise ValueError("Duplicate TWP roster")
+    source = {"Product": "team-week-performance", "ContractVersion": document["ContractVersion"],
+              "CanonicalLeagueID": scope.league, "Season": scope.season, "Week": week}
+    result = []
+    for legacy, key, fields in _TEAM_AWARDS:
+        winners = []
+        for order, roster_id in enumerate(document["Awards"][legacy + "RosterIDs"]):
+            row = rows[roster_id]
+            team_id = witnesses.by_roster[roster_id]["TeamID"]
+            metrics = [metric(target, row[source_key], unit) for source_key, target, unit in fields]
+            winners.append(winner(witnesses.team(team_id, roster_id), metrics, order))
+        result.append(make_result(scope, key, None, scope.period(week, scope="all-league-weeks"),
+                                  "awarded" if winners else "no-winner", "final", winners, source_ref=dict(source)))
+    return result
+
+
+def legacy_team_week_results(results: list[dict[str, Any]]) -> dict[str, Any]:
+    projected: dict[str, Any] = {"State": "available"}
+    by_id = {row["DefinitionID"]: row for row in results}
+    for legacy, key, fields in _TEAM_AWARDS:
+        projected[legacy] = []
+        for entry in by_id[key]["Winners"]:
+            subject, metrics = entry["Subject"], _metrics_map(entry)
+            projected[legacy].append({"CanonicalLeagueRosterID": subject["CanonicalLeagueRosterID"],
+                                      "FantasyTeamID": subject["TeamID"],
+                                      **{source: metrics[target] for source, target, _ in fields}})
+    return projected
+
+
+def player_week_awards(awards: Mapping[str, Any] | None, witnesses: TeamWitnesses, week: int,
+                       model_id: str, *, matchup_ids: Mapping[str, str] | None = None,
+                       player_ids: Mapping[str, str] | None = None,
+                       unavailable_reason: str = "legacy-evidence-gap") -> list[dict[str, Any]]:
+    """Project available legacy entries with direct canonical player IDs.
+
+    Canonical matchup IDs and missing player mappings may be supplied by the
+    actual source resolver. No ID is guessed from a provider token.
+    """
+    scope = witnesses.scope
+    if model_id not in {"weekly-recap-v1", "weekly-recap-v2"}:
+        raise ValueError("Unsupported weekly recap model")
+    if model_id == "weekly-recap-v1" and awards is not None:
+        raise ValueError("Disabled player award model has award payload")
+    if awards is not None and awards.get("State") not in {"available", "unavailable"}:
+        raise ValueError("Invalid legacy player award state")
+    available = awards is not None and awards["State"] == "available"
+    if not available and awards and any(awards.get(alias) for alias, _ in PLAYER_ALIASES):
+        raise ValueError("Unavailable player award contains winners")
+    results = []
+    for alias, key in PLAYER_ALIASES:
+        winners, participants = [], []
+        for order, entry in enumerate(awards[alias] if available else ()):
+            player_id, canonical = entry["PlayerID"], entry.get("CanonicalPlayerID")
+            mapped = (player_ids or {}).get(player_id)
+            if canonical is not None and mapped is not None and canonical != mapped:
+                raise ValueError("Contradictory canonical player mapping")
+            subject = witnesses.player(entry["FantasyTeamID"], player_id, canonical or mapped)
+            matchup_id = entry["FantasyMatchupID"]
+            matchup = {"CanonicalLeagueMatchupID": (matchup_ids or {}).get(matchup_id),
+                       "FantasyMatchupID": matchup_id}
+            winners.append(winner(subject, _values(entry, _PLAYER_METRICS), order, matchup=matchup))
+            if "ReplacedPlayerID" in entry:
+                replaced = entry["ReplacedPlayerID"]
+                participants.append({"Role": "replaced-player", "WinnerOrder": order,
+                                     "Subject": None if replaced is None else witnesses.player(
+                                         entry["FantasyTeamID"], replaced, (player_ids or {}).get(replaced))})
+        state = ("not-applicable" if model_id == "weekly-recap-v1" else
+                 ("awarded" if winners else "no-winner") if available else "unavailable")
+        results.append(make_result(scope, key, model_id, scope.period(week, scope="all-league-weeks"),
+                                   state, "final" if available else "unknown", winners,
+                                   reason=None if available else ("model-disabled" if model_id == "weekly-recap-v1" else unavailable_reason),
+                                   participants=participants))
+    return results
+
+
+def legacy_player_week_results(results: list[dict[str, Any]]) -> dict[str, Any] | None:
+    by_id = {row["DefinitionID"]: row for row in results}
+    if all(row["ResultState"] == "not-applicable" for row in results):
+        return None
+    available = all(row["ResultState"] in {"awarded", "no-winner"} for row in results)
+    projected: dict[str, Any] = {"State": "available" if available else "unavailable"}
+    for alias, key in PLAYER_ALIASES:
+        result = by_id[key]
+        entries = []
+        for entry in result["Winners"]:
+            subject, metrics = entry["Subject"], _metrics_map(entry)
+            row = {"PlayerID": subject["PlayerID"], "CanonicalPlayerID": subject["CanonicalPlayerID"],
+                   "FantasyTeamID": subject["TeamID"], "FantasyMatchupID": entry["MatchupRef"]["FantasyMatchupID"],
+                   **{source: metrics[target] for source, target, _ in _PLAYER_METRICS if target in metrics}}
+            for participant in result["Participants"]:
+                if participant["Role"] == "replaced-player" and participant["WinnerOrder"] == entry["Order"]:
+                    replaced = participant["Subject"]
+                    row["ReplacedPlayerID"] = None if replaced is None else replaced["PlayerID"]
+            entries.append(row)
+        projected[alias] = entries
+    return projected
