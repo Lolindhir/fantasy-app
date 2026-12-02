@@ -252,3 +252,67 @@ def legacy_player_week_results(results: list[dict[str, Any]]) -> dict[str, Any] 
             entries.append(row)
         projected[alias] = entries
     return projected
+
+
+def placement_achievements(document: Mapping[str, Any], witnesses: TeamWitnesses, *,
+                           regular_final: bool, playoffs_final: bool) -> list[dict[str, Any]]:
+    """Project actual tied standings places; no independent ranking.
+
+    The caller supplies authoritative phase finality. Legacy first-winner
+    display behavior is a compatibility projection, not the shared fact.
+    """
+    scope = witnesses.scope
+    _scope(document, scope, "league-standings")
+    model = document["Models"]["Standings"]
+    rosters = {row["TeamID"]: row["CanonicalLeagueRosterID"] for row in document["Teams"]}
+    source = {"Product": "league-standings", "Model": model, "CanonicalLeagueID": scope.league,
+              "Season": scope.season}
+    results = []
+    for key, section, place, final in (
+            ("champion", "Playoffs", 1, playoffs_final),
+            ("runner-up", "Playoffs", 2, playoffs_final),
+            ("third-place", "Playoffs", 3, playoffs_final),
+            ("regular-season-winner", "RegularSeason", 1, regular_final)):
+        winners = []
+        if final:
+            for row in document[section]:
+                if row["Place"] == place:
+                    team_id = row["TeamID"]
+                    winners.append(winner(witnesses.team(team_id, rosters[team_id]),
+                                          [metric("place", place, "rank")], len(winners)))
+        state = "awarded" if winners else "no-winner" if final else "not-applicable"
+        results.append(make_result(scope, key, model, scope.period(
+            scope="playoffs" if section == "Playoffs" else "regular-season"),
+            state, "final" if final else "provisional", winners, source_ref=dict(source)))
+    return results
+
+
+def biggest_upset_item(document: Mapping[str, Any], witnesses: TeamWitnesses | None = None,
+                       *, matchup_ref: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Project the existing v1 record; no schema or record selection change."""
+    if (document.get("Product"), document.get("SchemaVersion"), document.get("Model")) != (
+            "league-records", 1, "league-records-v1"):
+        raise ValueError("Unsupported league records contract")
+    fact = document["Records"]["BiggestUpset"]
+    result = {"DefinitionID": "biggest-upset", "RuleID": "league-records-v1",
+              "ResultState": "awarded" if fact is not None else "no-winner",
+              "Period": {"Kind": "all-time", "Scope": "regular-season"},
+              "Metrics": [], "Participants": [], "MatchupRef": None,
+              "StatDisplay": None}
+    if fact is None:
+        return result
+    if witnesses is None or (document["CanonicalLeagueID"], fact["Season"]) != (
+            witnesses.scope.league, witnesses.scope.season):
+        raise ValueError("Record requires same-season identity witness")
+    result["Period"].update(Season=fact["Season"], Week=fact["Week"])
+    result["Participants"] = [
+        {"Role": role.lower(), "Subject": witnesses.team(fact[role + "TeamID"], fact[role + "CanonicalLeagueRosterID"])}
+        for role in ("Winner", "Loser")
+    ]
+    result["Metrics"] = [
+        metric("winner-pregame-win-probability", fact["WinnerPregameWinProbability"], "probability"),
+        metric("winner-points", fact["WinnerPoints"], "points"),
+        metric("loser-points", fact["LoserPoints"], "points"),
+    ]
+    result["MatchupRef"] = matchup_ref
+    return result
