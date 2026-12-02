@@ -2,17 +2,17 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-signals",
   "generated_at": "2026-12-02T04:47:24.726444Z",
-  "input_fingerprint": "a13d4d223a3276fbad4dba71f279c3913f9c0454bcd4c0b2500570ddfc047c1b",
+  "input_fingerprint": "2af7795e040de37b702a6616097ef075980d48fd10155fd6f18ef945f6dfc829",
   "source": {
     "free_agent_signals": {
       "path": "fantasy-management/generated/operations/free-agent-signals.json",
       "dataset_id": "free-agent-signals",
-      "input_fingerprint": "00fcc40af48ac52ee4a7ba8bec18eea291d120d86d01da1f5cd7e1860f2c9d6e"
+      "input_fingerprint": "4a955e4babb9ff8384d7132d83875bf9795248a0e858e8c28ccc2f5342bc0083"
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
       "dataset_id": "player-signals",
-      "input_fingerprint": "6571c7a628f9ba82bce833b2b147849c8249a70ca900fdcb7c700bab6e0844bf"
+      "input_fingerprint": "94af93584552512b0a5734bdf50ee1dfb7f949e2f9b9b6fa6da0d4890211275b"
     },
     "canonical_league_scoring": {
       "canonical_league_id": "nfl-reise",
@@ -34,7 +34,7 @@
     "comparison_anchor_policy": "calendar windows are anchored to the evaluation date; each source uses the last available snapshot at or before the cutoff",
     "previous_free_agent_signals": {
       "status": "available",
-      "input_fingerprint": "8251e200afca5127d3681d18517b9a61109eb8c2df3d76dd95b446f59d09d766"
+      "input_fingerprint": "00fcc40af48ac52ee4a7ba8bec18eea291d120d86d01da1f5cd7e1860f2c9d6e"
     },
     "ranking_histories": {
       "cbs-sports-redraft-kicker-preseason": {
@@ -3345,9 +3345,12 @@
           }
         ],
         "structural_day_over_day": {
-          "comparison_status": "no_previous_player_baseline",
-          "team_comparison_status": "no_previous_player_baseline",
-          "changes": []
+          "comparison_status": "compared",
+          "team_comparison_status": "compared",
+          "previous_nfl_team_source": "canonical_sleeper_team",
+          "current_nfl_team_source": "canonical_sleeper_team",
+          "changes": [],
+          "activity_changes": []
         }
       },
       "activity": {
@@ -122295,6 +122298,6 @@
     "fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db"
   },
   "evidence": {
-    "input_fingerprint": "4d7f6fabddbdef4abd02843e8d7505f137619f3a40d01da358cf8677a748f24e"
+    "input_fingerprint": "b96dc376bb0bb93f91c48c96fadfbf23865b63fec4c608effcd05a8013c4af7a"
   }
 }
