@@ -176,6 +176,51 @@ class ContractAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapters.player_week_awards(original, w, 1, "weekly-recap-v2", player_ids={"100": "wrong"})
 
+    def test_partition_scope_and_coverage(self):
+        w = witnesses()
+        doc, missing = season_fixture(w)
+        partition = {"SchemaVersion": 1, "Product": "season-awards", "Partition": "season",
+                     "CanonicalLeagueID": w.scope.league, "CanonicalLeagueSeasonID": w.scope.season_id,
+                     "Season": w.scope.season, "Models": {"Awards": "awards-v3"}, "Rules": [],
+                     "Coverage": {"ExpectedWeeks": [1], "EvaluatedWeeks": [1], "Gaps": [], "Sources": []},
+                     "Inputs": [contracts.input_receipt("facts", "data-source/example.json", "facts-v1", [1])],
+                     "Results": adapters.season_awards(doc, w, absent=missing)}
+        contracts.validate_season_partition(partition, w.scope)
+        broken = copy.deepcopy(partition)
+        broken["Results"].append(broken["Results"][0])
+        with self.assertRaises(ValueError):
+            contracts.validate_season_partition(broken, w.scope)
+        with self.assertRaises(ValueError):
+            contracts.validate_season_partition(partition, witnesses("other-league").scope)
+        history = {"SchemaVersion": 1, "Product": "weekly-awards", "Partition": "history",
+                   "CanonicalLeagueID": w.scope.league, "CurrentSeason": 2024,
+                   "ExpectedSeasons": [2024], "Aggregations": [], "Models": {}, "Rules": [],
+                   "Coverage": {}, "Inputs": []}
+        contracts.validate_history_envelope(history, w.scope.league, [2024])
+        with self.assertRaises(ValueError):
+            contracts.validate_history_envelope(history, w.scope.league, [2023, 2024])
+
+    def test_placement_and_record_are_upstream_projections(self):
+        w = witnesses()
+        doc, _ = season_fixture(w)
+        doc["Models"]["Standings"] = "standings-v1"
+        doc["RegularSeason"][0]["Place"] = 1
+        doc["Playoffs"] = [{"TeamID": n, "Place": 1} for n in (1, 2)]
+        results = adapters.placement_achievements(doc, w, regular_final=True, playoffs_final=True)
+        self.assertEqual([1, 2], [row["Subject"]["TeamID"] for row in results[0]["Winners"]])
+        self.assertEqual("standings-v1", results[0]["SourceRef"]["Model"])
+        fact = {"Season": w.scope.season, "Week": 2, "WinnerTeamID": 1, "LoserTeamID": 2,
+                "WinnerCanonicalLeagueRosterID": w.team(1)["CanonicalLeagueRosterID"],
+                "LoserCanonicalLeagueRosterID": w.team(2)["CanonicalLeagueRosterID"],
+                "WinnerPoints": 102, "LoserPoints": 100, "WinnerPregameWinProbability": 0.1}
+        record = {"Product": "league-records", "SchemaVersion": 1, "Model": "league-records-v1",
+                  "CanonicalLeagueID": w.scope.league, "Records": {"BiggestUpset": fact}}
+        item = adapters.biggest_upset_item(record, w)
+        self.assertEqual([1, 2], [p["Subject"]["TeamID"] for p in item["Participants"]])
+        self.assertEqual("awarded", item["ResultState"])
+        with self.assertRaises(ValueError):
+            adapters.biggest_upset_item(record, witnesses("other-league"))
+
     def test_digest_projection_and_comparator(self):
         source = {"Used": [1, 2], "Unrelated": 0}
         def receipt():
