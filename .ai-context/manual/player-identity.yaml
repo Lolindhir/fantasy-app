@@ -425,7 +425,10 @@ identityModel:
         identities); it retires only that owner's mapping and exact two-party
         conflict for the adjudicated token and season, records a reconciliation
         (historical_identity_adjudication_retires_stale_mapping) and fails closed on
-        a third owner or other conflict parties.
+        a third owner or other conflict parties. The anchors are present-day bridges
+        from the persisted identities (identification of the person, not season proof);
+        the loader fails closed without persisted identities, and an entry with nothing
+        left to retire is a deliberate no-op so replays stay idempotent.
       requirements:
         - Status must be confirmed; unresolved review candidates do not belong in the canonical adjudication source.
         - Every decision requires a stable AdjudicationID, DecisionAuthority, DecisionDate, rationale and non-empty evidence references.

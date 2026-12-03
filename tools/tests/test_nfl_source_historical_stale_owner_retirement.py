@@ -151,6 +151,38 @@ class StaleOwnerRetirementTests(unittest.TestCase):
         owners = {(m["CanonicalPlayerID"], m["FirstObservedSeason"], m["LastObservedSeason"]) for m in twice["Mappings"]}
         self.assertEqual({(STALE, 2024, 2024), (STALE, 2026, 2026), (TARGET, 2025, 2025)}, owners)
 
+    def test_two_season_claims_for_one_token_retire_in_sequence(self) -> None:
+        claims = self._load([_entry(), _entry(AdjudicationID="t-2026-sleeper-9", Season=2026)])
+        result = apply_identity_adjudications(self._payload([_mapping(STALE, 2025, 2026)]), claims)
+        owners = {(m["CanonicalPlayerID"], m["FirstObservedSeason"], m["LastObservedSeason"]) for m in result["Mappings"]}
+        self.assertEqual({(TARGET, 2025, 2026)}, owners)
+        self.assertEqual(2, len(result["HistoricalMappingReconciliations"]))
+        self.assertEqual(result, apply_identity_adjudications(result, claims))
+
+    def test_multi_season_two_party_conflict_is_split_not_dropped(self) -> None:
+        claims = self._load([_entry()])
+        conflict = {"Provider": "Sleeper", "ExternalID": "9", "CanonicalPlayerIDs": sorted([STALE, TARGET]),
+                    "FirstObservedSeason": 2024, "LastObservedSeason": 2026, "Status": "ambiguous"}
+        result = apply_identity_adjudications(self._payload([], [conflict]), claims)
+        spans = sorted((c["FirstObservedSeason"], c["LastObservedSeason"]) for c in result["Conflicts"])
+        self.assertEqual([(2024, 2024), (2026, 2026)], spans)
+
+    def test_entry_without_stale_mapping_is_a_documented_noop_that_still_assigns_target(self) -> None:
+        # Required for replay idempotence: after the first run nothing is left to retire.
+        claims = self._load([_entry()])
+        result = apply_identity_adjudications(self._payload([]), claims)
+        self.assertEqual([], result["HistoricalMappingReconciliations"])
+        self.assertEqual({(TARGET, 2025, 2025)}, {(m["CanonicalPlayerID"], m["FirstObservedSeason"], m["LastObservedSeason"]) for m in result["Mappings"]})
+
+    def test_missing_persisted_identities_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "data-source/nfl/identities"
+            base.mkdir(parents=True)
+            (base / "historical-identity-adjudications.json").write_text(
+                json.dumps({"SchemaVersion": 1, "Adjudications": [_entry()]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_identity_adjudication_claims(Path(tmp), {TARGET, STALE, THIRD})
+
     def test_without_stale_owner_existing_rule_still_rejects_other_owner(self) -> None:
         claims = self._load([_entry(RetiresStaleOwner=None)])
         with self.assertRaisesRegex(ValueError, "season-valid owner"):
