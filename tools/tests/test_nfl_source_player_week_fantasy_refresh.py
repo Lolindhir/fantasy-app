@@ -442,17 +442,18 @@ class ModelStateMemoTests(unittest.TestCase):
     def _calls(self, scope):
         built = []
 
-        def fake(repo_root, *, target_season, scoring):
+        def fake(repo_root, *, target_season, scoring, point_model, interval_model):
             built.append((target_season, dict(scoring)))
             return {"Season": target_season, "n": len(built)}
 
         with mock.patch.object(self.materialize, "_compute_model_state", fake):
             with scope():
                 root = Path(".")
-                first = self.materialize._build_model_state(root, target_season=2026, scoring={"a": 1, "b": 2})
-                second = self.materialize._build_model_state(root, target_season=2026, scoring={"b": 2, "a": 1})
-                other_season = self.materialize._build_model_state(root, target_season=2025, scoring={"a": 1, "b": 2})
-                other_scoring = self.materialize._build_model_state(root, target_season=2026, scoring={"a": 9})
+                models = dict(point_model=self.materialize.player_point_v1, interval_model=self.materialize.player_interval_v1)
+                first = self.materialize._build_model_state(root, target_season=2026, scoring={"a": 1, "b": 2}, **models)
+                second = self.materialize._build_model_state(root, target_season=2026, scoring={"b": 2, "a": 1}, **models)
+                other_season = self.materialize._build_model_state(root, target_season=2025, scoring={"a": 1, "b": 2}, **models)
+                other_scoring = self.materialize._build_model_state(root, target_season=2026, scoring={"a": 9}, **models)
         return built, first, second, other_season, other_scoring
 
     def test_identical_inputs_compute_once_inside_the_scope(self):
@@ -466,6 +467,18 @@ class ModelStateMemoTests(unittest.TestCase):
         built, first, second, *_ = self._calls(contextlib.nullcontext)
         self.assertEqual(4, len(built))
         self.assertIsNot(first, second)
+
+    def test_model_ids_are_part_of_memo_identity(self):
+        from types import SimpleNamespace
+        point = self.materialize.player_point_v1
+        interval = self.materialize.player_interval_v1
+        candidate = SimpleNamespace(MODEL_ID="test-point-other")
+        with mock.patch.object(self.materialize, "_compute_model_state", side_effect=[{}, {}]) as compute:
+            with self.materialize.memoized_model_state():
+                args = dict(target_season=2026, scoring={}, interval_model=interval)
+                self.materialize._build_model_state(Path("."), point_model=point, **args)
+                self.materialize._build_model_state(Path("."), point_model=candidate, **args)
+                self.assertEqual(2, compute.call_count)
 
     def test_scope_ends_and_leaves_no_state_behind(self):
         with self.materialize.memoized_model_state():

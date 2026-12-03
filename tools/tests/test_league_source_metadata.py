@@ -44,7 +44,7 @@ class LeagueMetadataLoaderTests(unittest.TestCase):
         current = int(manifest["CurrentCanonicalLeagueSeasonID"].rsplit("-", 1)[1])
         self.assertTrue(all(lm.cap_deadline(meta, current)))
         for kind, expected in (("Salary", "salary-v1"), ("SalaryCap", "salary-cap-v1"), ("Grading", "grading-v1"),
-                               ("Standings", "standings-v1"), ("Awards", "awards-v3"), ("Lifecycle", "lifecycle-v1"), ("Repairability", "repairability-v1"), ("TeamRange", "team-range-v1"), ("WinProb", "win-prob-v1"), ("RosterCap", "roster-cap-v1"), ("AutoCut", "auto-cut-v1"), ("SeasonStats", "season-stats-v1"), ("Rivalry", "rivalry-v2"), ("WeeklyRecap", "weekly-recap-v2"), ("ScheduleOutlook", "schedule-outlook-v3")):
+                               ("Standings", "standings-v1"), ("Awards", "awards-v3"), ("Lifecycle", "lifecycle-v1"), ("Repairability", "repairability-v1"), ("TeamRange", "team-range-v1"), ("WinProb", "win-prob-v1"), ("RosterCap", "roster-cap-v1"), ("AutoCut", "auto-cut-v1"), ("SeasonStats", "season-stats-v1"), ("Rivalry", "rivalry-v2"), ("WeeklyRecap", "weekly-recap-v2"), ("ScheduleOutlook", "schedule-outlook-v3"), ("PlayerPoint", "player-point-v1"), ("PlayerInterval", "player-interval-v1")):
             for season in meta["Seasons"]:
                 self.assertEqual(expected, lm.model_for(meta, season, kind))
         self.assertFalse((REPO_ROOT / "public/data/Metadata.json").exists())
@@ -81,7 +81,10 @@ class LeagueMetadataLoaderTests(unittest.TestCase):
         def duplicate_owner(d): d["Owners"]["Marcel"] = d["Owners"]["Robert"]
         def bad_timezone(d): d["LeagueTimeZone"] = "Nowhere/Land"
         def wrong_id(d): d["CanonicalLeagueID"] = "other"
-        for mutate in (unknown_model, missing_model, unknown_key, half_deadline, duplicate_slot, duplicate_owner, bad_timezone, wrong_id):
+        def wrong_point_kind(d): d["Seasons"]["2026"]["Models"]["PlayerPoint"] = "player-interval-v1"
+        def missing_interval(d): del d["Seasons"]["2026"]["Models"]["PlayerInterval"]
+        def unknown_interval(d): d["Seasons"]["2026"]["Models"]["PlayerInterval"] = "player-interval-v99"
+        for mutate in (unknown_model, missing_model, unknown_key, half_deadline, duplicate_slot, duplicate_owner, bad_timezone, wrong_id, wrong_point_kind, missing_interval, unknown_interval):
             with self.subTest(mutate.__name__), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 self.write_league(root, "alpha", mutate)

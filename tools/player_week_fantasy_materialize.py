@@ -8,7 +8,7 @@ import json
 import math
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from derived_data_lib.week_finality import stats_complete_weeks
 from historical_fantasy_scoring import (
@@ -17,46 +17,16 @@ from historical_fantasy_scoring import (
     number,
     read_json,
 )
-from historical_projection_backtest import FANTASY_POSITIONS, build_scored_played_games
-from historical_projection_interval_calibration import (
-    MIN_GROUP_SIZE,
-    STRATEGY_POSITION_PROJECTION_VOLATILITY,
-    _enrich_volatility,
-    _interval_for_row,
-    _population_std,
-    _projection_thresholds,
-    _residual_groups,
-    _volatility_thresholds,
-    build_prior_score_volatility,
-)
-from historical_projection_v2_calibration import (
-    _leave_one_player_out_mean,
-    _season_position_aggregates,
-)
-from historical_projection_v3_calibration import (
-    HISTORY_TWO_SEASON,
-    _history_components,
-    _player_baseline,
-    _player_season_summaries,
-)
-from historical_projection_v4_calibration import (
-    FEATURE_OPPORTUNITY,
-    FEATURE_SNAP,
-    HISTORY_DECAY,
-    RECENT_WINDOW,
-    VARIANT_COMBINED,
-    _adjustment,
-    _fallback_older_current_mean,
-    _historical_usage_baseline,
-    _opportunity_value,
-    _position_group,
-    _recent_mean,
-    _usage_by_week,
-    _usage_season_summaries,
-    _v3_rows,
+from derived_data_lib.player_projection_inputs import FANTASY_POSITIONS, build_scored_played_games, _usage_by_week
+from derived_data_lib.player_projection_training import fit_model_state, training_seasons
+from derived_data_lib.models.player_point.features_v1 import (
+    FEATURE_OPPORTUNITY, FEATURE_SNAP, HISTORY_DECAY, HISTORY_TWO_SEASON, RECENT_WINDOW,
+    _current_player_scores, _current_usage_history, _fallback_older_current_mean,
+    _historical_usage_baseline, _history_components, _leave_one_player_out_mean,
+    _opportunity_value, _player_baseline, _player_season_summaries,
+    _position_group, _position_prior, _recent_mean, _season_position_aggregates,
+    _usage_features, _usage_season_summaries, _v3_rows, _v3_target_projection,
     build_v4_examples,
-    evaluate_variant,
-    fit_variant,
 )
 from player_week_fantasy import (
     PARTICIPATION_CONDITION,
@@ -67,13 +37,21 @@ from player_week_fantasy import (
     derive_actual_points,
 )
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
-from league_metadata import data_meta_root, default_league_id
+from league_metadata import data_meta_root, default_league_id, load_league_metadata, model_for
 
-POINT_MODEL = "V4-C"
-INTERVAL_MODEL = "V4-C-PI1"
-V4_C_RIDGE = 64.0
-V4_C_CLIP = 4.0
+from derived_data_lib.models.registry import get_model
+
+# Compatibility names for legacy research/tests; productive selection is per target season.
+# These aliases do not select a model for a materialization.
+player_point_v1 = get_model("player-point-v1", "player-point")
+player_interval_v1 = get_model("player-interval-v1", "player-interval")
+MIN_GROUP_SIZE = player_interval_v1.MIN_GROUP_SIZE
+POINT_MODEL = player_point_v1.LEGACY_ID
+INTERVAL_MODEL = player_interval_v1.LEGACY_ID
+V4_C_RIDGE = player_point_v1.RIDGE
+V4_C_CLIP = player_point_v1.CLIP
 INTERVAL_LEVEL = PRIMARY_INTERVAL_LEVEL
+_history_values_for_interval = player_interval_v1.history_values  # compatibility alias
 EXCLUDED_WEEKLY_ROSTER_STATUSES = {"RET"}
 
 
@@ -341,6 +319,7 @@ def _current_scored_played_games(
     season: int,
     week: int,
     scoring: dict[str, Any],
+    opportunity_value: Callable[[str, dict[str, Any]], float | None],
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
     week_final, final_game_ids = _week_finality(
         repo_root,
@@ -447,7 +426,7 @@ def _current_scored_played_games(
                 if position == "K"
                 else (max(snap_values) if snap_values else None)
             ),
-            "Opportunity": _opportunity_value(position, stats),
+            "Opportunity": opportunity_value(position, stats),
         }
 
     return observations, usage
@@ -460,6 +439,7 @@ def _completed_observations(
     scoring: dict[str, Any],
     last_week: int,
     current_season: bool = False,
+    opportunity_value: Callable[[str, dict[str, Any]], float | None],
 ) -> dict[int, list[dict[str, Any]]]:
     if last_week <= 0:
         return {}
@@ -480,6 +460,7 @@ def _completed_observations(
             season=season,
             week=week,
             scoring=scoring,
+            opportunity_value=opportunity_value,
         )
         result[week] = observations
     return result
@@ -503,38 +484,15 @@ def _score_history(
     return values
 
 
-def _current_player_scores(
-    observations_by_week: dict[int, list[dict[str, Any]]],
-) -> dict[str, list[float]]:
-    result: dict[str, list[float]] = defaultdict(list)
-    for week in sorted(observations_by_week):
-        for row in observations_by_week[week]:
-            result[str(row["CanonicalPlayerID"])].append(float(row["FantasyPoints"]))
-    return dict(result)
+def _selected_projection_models(repo_root: Path, league_id: str, season: int):
+    metadata = load_league_metadata(league_id, data_meta_root(repo_root))
+    return (
+        get_model(model_for(metadata, season, "PlayerPoint"), "player-point"),
+        get_model(model_for(metadata, season, "PlayerInterval"), "player-interval"),
+    )
 
 
-def _current_usage_history(
-    observations_by_week: dict[int, list[dict[str, Any]]],
-    usage_by_week: dict[int, dict[str, dict[str, Any]]],
-) -> dict[str, list[dict[str, Any]]]:
-    result: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for week in sorted(observations_by_week):
-        played = {str(row["CanonicalPlayerID"]) for row in observations_by_week[week]}
-        usage_rows = usage_by_week.get(week, {})
-        for player_id in played:
-            usage = usage_rows.get(player_id)
-            if not isinstance(usage, dict):
-                continue
-            result[player_id].append(
-                {
-                    "SnapShare": usage.get("SnapShare"),
-                    "Opportunity": usage.get("Opportunity"),
-                }
-            )
-    return dict(result)
-
-
-_MODEL_STATE_MEMO: dict[tuple[str, int, str], dict[str, Any]] | None = None
+_MODEL_STATE_MEMO: dict[tuple[str, int, str, str, str], dict[str, Any]] | None = None
 
 
 @contextlib.contextmanager
@@ -542,7 +500,7 @@ def memoized_model_state():
     """Process-internal memo of the calibrated model state for one refresh run (Issue #1263, G5 E3).
 
     Opt-in and never persisted: inside the scope, repeated builds with identical inputs
-    (repository root, target season, scoring settings) reuse one result instead of re-parsing
+    (repository root, target season, scoring settings, model IDs) reuse one result instead of re-parsing
     five seasons of stats. The state depends only on those inputs and the canonical player-stats,
     snap-count and fumble-event partitions, which a refresh run does not modify. Outside the
     scope every call recomputes, as before.
@@ -561,17 +519,21 @@ def _build_model_state(
     *,
     target_season: int,
     scoring: dict[str, Any],
+    point_model,
+    interval_model,
 ) -> dict[str, Any]:
     memo = _MODEL_STATE_MEMO
     if memo is None:
-        return _compute_model_state(repo_root, target_season=target_season, scoring=scoring)
+        return _compute_model_state(repo_root, target_season=target_season, scoring=scoring, point_model=point_model, interval_model=interval_model)
     key = (
         str(repo_root.resolve()),
         target_season,
         json.dumps(scoring, sort_keys=True, default=str),
+        point_model.MODEL_ID,
+        interval_model.MODEL_ID,
     )
     if key not in memo:
-        memo[key] = _compute_model_state(repo_root, target_season=target_season, scoring=scoring)
+        memo[key] = _compute_model_state(repo_root, target_season=target_season, scoring=scoring, point_model=point_model, interval_model=interval_model)
     return memo[key]
 
 
@@ -580,11 +542,10 @@ def _compute_model_state(
     *,
     target_season: int,
     scoring: dict[str, Any],
+    point_model,
+    interval_model,
 ) -> dict[str, Any]:
-    point_fit_seasons = [target_season - 3, target_season - 2, target_season - 1]
-    interval_fit_seasons = [target_season - 3, target_season - 2]
-    interval_calibration_season = target_season - 1
-    required_seasons = list(range(target_season - 5, target_season))
+    required_seasons = training_seasons(target_season, point_model, interval_model)
 
     observations: dict[int, dict[int, list[dict[str, Any]]]] = {}
     usage: dict[int, dict[int, dict[str, dict[str, Any]]]] = {}
@@ -594,76 +555,20 @@ def _compute_model_state(
             season=season,
             scoring=scoring,
             last_week=18,
+            opportunity_value=point_model.features._opportunity_value,
         )
         usage[season] = _usage_by_week(
             repo_root,
             season=season,
             first_week=1,
             last_week=18,
+            opportunity_value=point_model.features._opportunity_value,
         )
 
-    examples = build_v4_examples(
-        observations,
-        usage,
-        target_seasons=point_fit_seasons,
+    return fit_model_state(
+        observations, usage, target_season=target_season,
+        point_model=point_model, interval_model=interval_model,
     )
-
-    production_fit_rows = _v3_rows(examples, seasons=set(point_fit_seasons))
-    if not production_fit_rows:
-        raise ValueError("V4-C production fit has no calibration rows")
-    production_fit = fit_variant(
-        production_fit_rows,
-        variant=VARIANT_COMBINED,
-        ridge=V4_C_RIDGE,
-    )
-
-    interval_fit_rows = _v3_rows(examples, seasons=set(interval_fit_seasons))
-    interval_calibration_v3 = _v3_rows(
-        examples,
-        seasons={interval_calibration_season},
-    )
-    if not interval_fit_rows or not interval_calibration_v3:
-        raise ValueError("V4-C-PI1 rolling interval calibration has no rows")
-
-    interval_base_fit = fit_variant(
-        interval_fit_rows,
-        variant=VARIANT_COMBINED,
-        ridge=V4_C_RIDGE,
-    )
-    interval_rows = evaluate_variant(
-        interval_calibration_v3,
-        fit=interval_base_fit,
-        clip=V4_C_CLIP,
-    )["Rows"]
-
-    volatility = build_prior_score_volatility(
-        observations,
-        target_seasons=[interval_calibration_season],
-    )
-    interval_rows = _enrich_volatility(interval_rows, volatility)
-    projection_thresholds = _projection_thresholds(interval_rows)
-    volatility_thresholds = _volatility_thresholds(
-        interval_rows,
-        projection_thresholds,
-    )
-    residual_groups = _residual_groups(
-        interval_rows,
-        projection_thresholds=projection_thresholds,
-        volatility_thresholds=volatility_thresholds,
-    )
-
-    return {
-        "Observations": observations,
-        "Usage": usage,
-        "ProductionFit": production_fit,
-        "PointFitSeasons": point_fit_seasons,
-        "IntervalFitSeasons": interval_fit_seasons,
-        "IntervalCalibrationSeason": interval_calibration_season,
-        "IntervalCalibrationRows": len(interval_rows),
-        "ProjectionThresholds": projection_thresholds,
-        "VolatilityThresholds": volatility_thresholds,
-        "ResidualGroups": residual_groups,
-    }
 
 
 def _target_projection_context(
@@ -673,6 +578,7 @@ def _target_projection_context(
     target_week: int,
     scoring: dict[str, Any],
     model_state: dict[str, Any],
+    point_model,
 ) -> dict[str, Any]:
     observations = dict(model_state["Observations"])
     usage = dict(model_state["Usage"])
@@ -683,6 +589,7 @@ def _target_projection_context(
         scoring=scoring,
         last_week=target_week - 1,
         current_season=True,
+        opportunity_value=point_model.features._opportunity_value,
     )
     current_usage: dict[int, dict[str, dict[str, Any]]] = {}
     for prior_week in range(1, target_week):
@@ -691,168 +598,15 @@ def _target_projection_context(
             season=target_season,
             week=prior_week,
             scoring=scoring,
+            opportunity_value=point_model.features._opportunity_value,
         )
         current_usage[prior_week] = week_usage
     observations[target_season] = current_observations
     usage[target_season] = current_usage
 
-    season_summaries = {
-        season: _player_season_summaries(rows)
-        for season, rows in observations.items()
-    }
-    previous_aggregates = _season_position_aggregates(
-        observations[target_season - 1]
+    return point_model.features.build_target_context(
+        observations, usage, target_season=target_season,
     )
-    usage_summaries = {
-        season: _usage_season_summaries(
-            usage[season],
-            {
-                week: {str(row["CanonicalPlayerID"]) for row in rows}
-                for week, rows in observations[season].items()
-            },
-        )
-        for season in (target_season - 2, target_season - 1)
-    }
-
-    return {
-        "Observations": observations,
-        "Usage": usage,
-        "SeasonSummaries": season_summaries,
-        "PreviousAggregates": previous_aggregates,
-        "CurrentScores": _current_player_scores(current_observations),
-        "CurrentUsageHistory": _current_usage_history(
-            current_observations,
-            current_usage,
-        ),
-        "UsageSummaries": usage_summaries,
-    }
-
-
-def _position_prior(
-    player_id: str,
-    position: str,
-    previous_aggregates: tuple[
-        dict[str, float],
-        dict[str, int],
-        dict[str, float],
-        dict[str, int],
-    ],
-) -> float | None:
-    (
-        player_sums,
-        player_counts,
-        position_sums,
-        position_counts,
-    ) = previous_aggregates
-    return _leave_one_player_out_mean(
-        position=position,
-        player_id=player_id,
-        player_sums=player_sums,
-        player_counts=player_counts,
-        position_sums=position_sums,
-        position_counts=position_counts,
-    )
-
-
-def _v3_target_projection(
-    *,
-    player_id: str,
-    position: str,
-    target_season: int,
-    context: dict[str, Any],
-) -> tuple[float | None, bool, int]:
-    current_scores = context["CurrentScores"].get(player_id, [])
-    prior_games = len(current_scores)
-    current_ppg = (
-        sum(current_scores) / prior_games
-        if prior_games > 0
-        else None
-    )
-
-    history_ppg, effective_history_games = _history_components(
-        player_id,
-        target_season=target_season,
-        season_summaries=context["SeasonSummaries"],
-        variant=HISTORY_TWO_SEASON,
-        decay=HISTORY_DECAY,
-    )
-    history_backed = history_ppg is not None and effective_history_games > 0
-
-    # Product rule from #697: a true no-history cold start does not receive a
-    # synthetic position-only point projection.
-    if prior_games == 0 and not history_backed:
-        return None, False, 0
-
-    baseline = _player_baseline(
-        history_ppg=history_ppg,
-        effective_history_games=effective_history_games,
-        position_prior=_position_prior(
-            player_id,
-            position,
-            context["PreviousAggregates"],
-        ),
-        history_k=0.0,
-    )
-    if baseline is None:
-        return None, history_backed, prior_games
-
-    if prior_games <= 0 or current_ppg is None:
-        return float(baseline), history_backed, prior_games
-
-    current_k = 1.0
-    weight = prior_games / (prior_games + current_k)
-    return (
-        float(current_ppg) * weight + float(baseline) * (1.0 - weight),
-        history_backed,
-        prior_games,
-    )
-
-
-def _usage_features(
-    *,
-    player_id: str,
-    target_season: int,
-    context: dict[str, Any],
-) -> dict[str, float]:
-    history = context["CurrentUsageHistory"].get(player_id, [])
-    result: dict[str, float] = {}
-
-    for feature, history_key in (
-        (FEATURE_SNAP, "SnapShare"),
-        (FEATURE_OPPORTUNITY, "Opportunity"),
-    ):
-        recent = _recent_mean(history, history_key)
-        baseline = _historical_usage_baseline(
-            player_id,
-            target_season=target_season,
-            feature=history_key,
-            season_summaries=context["UsageSummaries"],
-        )
-        if baseline is None:
-            baseline = _fallback_older_current_mean(history, history_key)
-        result[feature] = (
-            float(recent) - float(baseline)
-            if recent is not None and baseline is not None
-            else 0.0
-        )
-    return result
-
-
-def _history_values_for_interval(
-    *,
-    player_id: str,
-    target_season: int,
-    context: dict[str, Any],
-) -> list[float]:
-    values: list[float] = []
-    for season in (target_season - 2, target_season - 1):
-        summary_rows = context["Observations"].get(season, {})
-        for rows in summary_rows.values():
-            for row in rows:
-                if row.get("CanonicalPlayerID") == player_id:
-                    values.append(float(row["FantasyPoints"]))
-    values.extend(context["CurrentScores"].get(player_id, []))
-    return values
 
 
 def _projection_for_player(
@@ -862,12 +616,12 @@ def _projection_for_player(
     has_game: bool,
     context: dict[str, Any],
     model_state: dict[str, Any],
+    point_model,
+    interval_model,
 ) -> dict[str, Any]:
     player_id = str(player["CanonicalPlayerID"])
-    point_model = POINT_MODEL
-    interval_model = INTERVAL_MODEL
 
-    history_values = _history_values_for_interval(
+    history_values = interval_model.history_values(
         player_id=player_id,
         target_season=target_season,
         context=context,
@@ -884,11 +638,11 @@ def _projection_for_player(
             "HistoryGames": history_games,
             "ParticipationCondition": PARTICIPATION_CONDITION,
             "AvailabilityAdjustmentApplied": False,
-            "PointModel": point_model,
-            "IntervalModel": interval_model,
+            "PointModel": point_model.LEGACY_ID,
+            "IntervalModel": interval_model.LEGACY_ID,
         }
 
-    v3_projection, history_backed, prior_games = _v3_target_projection(
+    v3_projection, history_backed, prior_games = point_model.features._v3_target_projection(
         player_id=player_id,
         position=str(player["Position"]),
         target_season=target_season,
@@ -905,39 +659,30 @@ def _projection_for_player(
             "HistoryGames": history_games,
             "ParticipationCondition": PARTICIPATION_CONDITION,
             "AvailabilityAdjustmentApplied": False,
-            "PointModel": point_model,
-            "IntervalModel": interval_model,
+            "PointModel": point_model.LEGACY_ID,
+            "IntervalModel": interval_model.LEGACY_ID,
         }
 
-    features = _usage_features(
+    features = point_model.features._usage_features(
         player_id=player_id,
         target_season=target_season,
         context=context,
     )
     row = {
-        "PositionGroup": _position_group(str(player["Position"])),
-        FEATURE_SNAP: features[FEATURE_SNAP],
-        FEATURE_OPPORTUNITY: features[FEATURE_OPPORTUNITY],
+        "PositionGroup": point_model.features._position_group(str(player["Position"])),
+        point_model.FEATURE_SNAP: features[point_model.FEATURE_SNAP],
+        point_model.FEATURE_OPPORTUNITY: features[point_model.FEATURE_OPPORTUNITY],
     }
-    raw_adjustment = _adjustment(row, model_state["ProductionFit"])
-    adjustment = max(-V4_C_CLIP, min(V4_C_CLIP, raw_adjustment))
-    projection = float(v3_projection) + adjustment
+    projection = point_model.predict(v3_projection, row, model_state["ProductionFit"])
 
-    volatility = _population_std(history_values)
+    volatility = interval_model._population_std(history_values)
     interval_row = {
         "PositionGroup": row["PositionGroup"],
         "Projection": projection,
         "PriorScoreVolatility": volatility,
     }
     intervals = {
-        level: _interval_for_row(
-            interval_row,
-            level=level,
-            strategy=STRATEGY_POSITION_PROJECTION_VOLATILITY,
-            groups=model_state["ResidualGroups"],
-            projection_thresholds=model_state["ProjectionThresholds"],
-            volatility_thresholds=model_state["VolatilityThresholds"],
-        )
+        level: interval_model.predict(interval_row, level=level, fitted=model_state)
         for level in PUBLISHED_INTERVAL_LEVELS
     }
     interval = intervals[INTERVAL_LEVEL]
@@ -968,8 +713,8 @@ def _projection_for_player(
         "HistoryGames": history_games,
         "ParticipationCondition": PARTICIPATION_CONDITION,
         "AvailabilityAdjustmentApplied": False,
-        "PointModel": point_model,
-        "IntervalModel": interval_model,
+        "PointModel": point_model.LEGACY_ID,
+        "IntervalModel": interval_model.LEGACY_ID,
     }
 
 
@@ -1073,6 +818,8 @@ def build_player_week_fantasy_dataset(
 ) -> dict[str, Any]:
     root = repo_root.resolve()
     scoring_season = season if scoring_season is None else scoring_season
+    # The target season selects the algorithm; a scoring-season override only changes scoring.
+    point_model, interval_model = _selected_projection_models(root, league_id, season)
     scoring, scoring_profile = _scoring_settings(root, league_id, scoring_season)
     roster, roster_finalized, roster_source_week = _target_roster(
         root, season, week, allow_provisional_roster=allow_provisional_roster
@@ -1083,6 +830,8 @@ def build_player_week_fantasy_dataset(
         root,
         target_season=season,
         scoring=scoring,
+        point_model=point_model,
+        interval_model=interval_model,
     )
     context = _target_projection_context(
         root,
@@ -1090,6 +839,7 @@ def build_player_week_fantasy_dataset(
         target_week=week,
         scoring=scoring,
         model_state=model_state,
+        point_model=point_model,
     )
     actual_finalized, stats_by_player, events_by_player = _final_actual_inputs(
         root,
@@ -1111,6 +861,8 @@ def build_player_week_fantasy_dataset(
                     has_game=has_game,
                     context=context,
                     model_state=model_state,
+                    point_model=point_model,
+                    interval_model=interval_model,
                 ),
                 "Actual": _actual_for_player(
                     player,
@@ -1131,17 +883,17 @@ def build_player_week_fantasy_dataset(
         records=records,
     )
     contract["ProjectionModel"] = {
-        "PointModel": POINT_MODEL,
-        "IntervalModel": INTERVAL_MODEL,
-        "V4CRidge": V4_C_RIDGE,
-        "V4CAdjustmentClip": V4_C_CLIP,
+        "PointModel": point_model.LEGACY_ID,
+        "IntervalModel": interval_model.LEGACY_ID,
+        "V4CRidge": point_model.RIDGE,
+        "V4CAdjustmentClip": point_model.CLIP,
         "PointFitSeasons": model_state["PointFitSeasons"],
         "IntervalCalibrationSeason": model_state["IntervalCalibrationSeason"],
         "IntervalCalibrationPointFitSeasons": model_state["IntervalFitSeasons"],
         "IntervalCalibrationRows": model_state["IntervalCalibrationRows"],
         "IntervalLevel": INTERVAL_LEVEL,
         "IntervalLevels": list(PUBLISHED_INTERVAL_LEVELS),
-        "MinimumConditionalGroupSize": MIN_GROUP_SIZE,
+        "MinimumConditionalGroupSize": interval_model.MIN_GROUP_SIZE,
         "ParticipationCondition": PARTICIPATION_CONDITION,
     }
     contract["Materialization"] = {

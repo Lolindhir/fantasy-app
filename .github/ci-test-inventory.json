@@ -4,7 +4,11 @@
   "provenance": {
     "issue": 1095,
     "baselineRun": 39056138565,
-    "doNotTreatAsActivatedGate": true
+    "doNotTreatAsActivatedGate": true,
+    "ac6bMigrationParity": {
+      "path": "tools/tests/test_pwf_registry_parity.py",
+      "lifecycle": "Temporary migration witness for #1451 AC6B / PR #1745. Run only on an explicit manual full or league-pwf-twp audit of the AC6B branch (CI_AC6B_K2=1); never on scheduled/main audits. After successful AC6B merge, remove this test, its inventory entry and lifecycle note, its Fast syntax/lifecycle guard, and the conditional pinned legacy fetch/environment from build.yml together. Keep the successful K2 audit evidence in Issue #1451; permanent coverage is the existing clean-root Restore Gate and normal regression suites."
+    }
   },
   "groups": {
     "nfl-identity-replay": "Historical NFL source + canonical player/provider identity replay",
@@ -1537,6 +1541,15 @@
       "fastGroups": [
         "league-pwf-twp"
       ],
+      "currentPrCoverage": "build"
+    },
+    {
+      "path": "tools/tests/test_pwf_registry_parity.py",
+      "tier": "deep",
+      "deepGroups": [
+        "league-pwf-twp"
+      ],
+      "fastGroups": [],
       "currentPrCoverage": "build"
     },
     {

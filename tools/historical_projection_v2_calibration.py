@@ -14,6 +14,11 @@ from historical_projection_backtest import (
     build_scored_played_games,
 )
 
+from derived_data_lib.models.player_point.features_v1 import (
+    _season_position_aggregates,
+    _leave_one_player_out_mean,
+)
+
 BASELINE_PREVIOUS_POSITION_MEAN = "previous-season-position-mean-loo"
 BASELINE_CURRENT_POSITION_MEAN = "current-season-position-mean-loo"
 BASELINE_VARIANTS = (
@@ -24,55 +29,6 @@ BASELINE_VARIANTS = (
 # Fine enough to calibrate rather than hand-pick, with a long tail to detect
 # whether the optimum wants effectively complete shrinkage to the baseline.
 K_GRID = tuple([index / 4 for index in range(0, 81)] + [24.0, 32.0, 48.0, 64.0])
-
-
-def _season_position_aggregates(
-    observations_by_week: dict[int, list[dict[str, Any]]],
-) -> tuple[
-    dict[str, dict[str, float]],
-    dict[str, dict[str, int]],
-    dict[str, float],
-    dict[str, int],
-]:
-    player_sums: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-    player_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    position_sums: dict[str, float] = defaultdict(float)
-    position_counts: dict[str, int] = defaultdict(int)
-
-    for rows in observations_by_week.values():
-        for row in rows:
-            position = str(row["Position"])
-            player_id = str(row["CanonicalPlayerID"])
-            points = float(row["FantasyPoints"])
-            player_sums[position][player_id] += points
-            player_counts[position][player_id] += 1
-            position_sums[position] += points
-            position_counts[position] += 1
-
-    return (
-        {position: dict(values) for position, values in player_sums.items()},
-        {position: dict(values) for position, values in player_counts.items()},
-        dict(position_sums),
-        dict(position_counts),
-    )
-
-
-def _leave_one_player_out_mean(
-    *,
-    position: str,
-    player_id: str,
-    player_sums: dict[str, dict[str, float]],
-    player_counts: dict[str, dict[str, int]],
-    position_sums: dict[str, float],
-    position_counts: dict[str, int],
-) -> float | None:
-    total = float(position_sums.get(position, 0.0))
-    count = int(position_counts.get(position, 0))
-    total -= float(player_sums.get(position, {}).get(player_id, 0.0))
-    count -= int(player_counts.get(position, {}).get(player_id, 0))
-    if count <= 0:
-        return None
-    return total / count
 
 
 def build_v2_examples(

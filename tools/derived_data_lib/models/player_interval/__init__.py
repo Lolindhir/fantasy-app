@@ -1,0 +1,1 @@
+"""Versioned player interval models."""

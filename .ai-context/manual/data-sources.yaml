@@ -838,6 +838,8 @@ sharedDerivedData:
         - data-source/nfl/snap-counts/**
         - data-source/nfl/special-teams-fumble-events/**
         - data-source/leagues/<CanonicalLeagueID>/seasons/<scoring-season>/league.json::ScoringSettings
+        - data-meta/<CanonicalLeagueID>/metadata.json::Seasons.<target-season>.Models.PlayerPoint
+        - data-meta/<CanonicalLeagueID>/metadata.json::Seasons.<target-season>.Models.PlayerInterval
       outputSemantics:
         - scoring-specific Actual
         - V4-C pregame Projection
@@ -847,6 +849,11 @@ sharedDerivedData:
         - historical scoring/stat/snap/usage changes used by calibration
         - final scoring/finality evidence changes
         - semantic ScoringSettings / SettingsHash changes
+        - target-season Models.PlayerPoint or Models.PlayerInterval selection changes in data-meta require recomputation of affected PWF Projection and PredictionRange partitions and downstream projections; Actual is unaffected by model selection alone
+      modelProvenance: >-
+        Published PWF provenance retains the existing legacy labels V4-C and
+        V4-C-PI1 and fields through AC6B. Registry-ID provenance and pair
+        compatibility require a separate contract decision before any v2 model.
       publicationState: app-publication-bridge-consumed-by-fantasy-game-context
       appPublication:
         output: public/data/PlayerWeekFantasy.json

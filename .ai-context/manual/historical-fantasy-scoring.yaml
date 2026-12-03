@@ -185,6 +185,7 @@ parityValidation:
 projectionBacktest:
   issue: 697
   implementation: tools/historical_projection_backtest.py
+  sharedHistoricalInputs: tools/derived_data_lib/player_projection_inputs.py
   v1:
     model: current-season-ppg
     formula: mean(prior confirmed played-game fantasy points in the same season)

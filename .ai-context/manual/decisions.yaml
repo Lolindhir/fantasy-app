@@ -3484,3 +3484,27 @@ decisions:
       negative:
         - Additional small derived document and two existing writer steps.
         - Incomplete chance coverage remains visible; no claim of all-game coverage.
+
+  - id: ADR-101
+    title: Player point and interval kernels use the existing seasonal model registry
+    status: accepted
+    context: >-
+      Issue #1451 AC6B removes fixed producer model selection without changing
+      historical numbers or introducing another registry.
+    decision: >-
+      User explicitly approved the atomic additive league metadata migration on 2026-11-28.
+      Models.PlayerPoint and Models.PlayerInterval are required for every configured
+      season, including future entries, in both Python and PowerShell exact validators.
+      Existing seasons select player-point-v1 and player-interval-v1, which reproduce
+      V4-C and V4-C-PI1. Selection follows target season, not a scoring override.
+      Immutable definitions and explicit fitted state are separate; memo keys include both IDs.
+      Published PWF labels, schema, formulas, fitting windows, writers and prefixes stay unchanged.
+      Release is gated by full same-input historical PWF and Players delivery byte parity,
+      fitted-state parity and independent review. Rollback reverts the atomic metadata
+      and code migration together; no generated-data manual edits.
+    consequences:
+      positive:
+        - Explicit season selection and fail-closed kind checking reuse ADR-054 and ADR-055.
+      negative:
+        - All metadata readers require the coordinated additive schema change.
+        - No new model activation or persistence of fitted state is authorized.

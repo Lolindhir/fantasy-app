@@ -939,6 +939,15 @@
       "note": "Reviewed existing historical PWF/TWP read boundary; runtime coverage pending."
     },
     {
+      "id": "pwf-selected-model-metadata",
+      "root": "meta",
+      "pattern": "*/metadata.json",
+      "reader": "tools/league_metadata.py:load_league_metadata",
+      "caller": "tools/player_week_fantasy_materialize.py:_selected_projection_models",
+      "role": "input",
+      "note": "AC6B target-season explicit point/interval selection; not scoring override."
+    },
+    {
       "id": "pwf-batch-metadata",
       "root": "meta",
       "pattern": "*/metadata.json",
@@ -1033,7 +1042,7 @@
       "root": "source",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
-      "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
+      "caller": "tools/derived_data_lib/player_projection_inputs.py:_require_finalized_partition",
       "role": "input",
       "note": "Reviewed existing historical PWF/TWP read boundary; runtime coverage pending."
     },
@@ -1042,7 +1051,7 @@
       "root": "source",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
-      "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
+      "caller": "tools/derived_data_lib/player_projection_inputs.py:_require_finalized_partition",
       "role": "input",
       "note": "Reviewed existing historical PWF/TWP read boundary; runtime coverage pending."
     },
@@ -1051,7 +1060,7 @@
       "root": "source",
       "pattern": "nfl/special-teams-fumble-events/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
-      "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
+      "caller": "tools/derived_data_lib/player_projection_inputs.py:_require_finalized_partition",
       "role": "input",
       "note": "Reviewed existing historical PWF/TWP read boundary; runtime coverage pending."
     },

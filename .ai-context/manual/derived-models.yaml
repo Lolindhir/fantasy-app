@@ -57,6 +57,8 @@ identity:
       - repairability-v1
       - team-range-v1
       - win-prob-v1
+      - player-point-v1
+      - player-interval-v1
       - season-stats-v1
       - schedule-outlook-v1
       - schedule-outlook-v2
@@ -74,6 +76,16 @@ identity:
       - kind uses hyphens in the ID (salary-cap-v1) and underscores in the module path (salary_cap/v1.py).
       - N is a positive integer without gaps in meaning; v2 never silently reuses v1 semantics.
   kinds:
+    player-point:
+      module: tools/derived_data_lib/models/player_point/v1.py
+      produces: Legacy V4-C combined snap/opportunity ridge correction of the supplied V3 baseline
+      status: selected-legacy-kernel-all-configured-seasons-ac6b
+      legacyLabel: V4-C
+    player-interval:
+      module: tools/derived_data_lib/models/player_interval/v1.py
+      produces: Legacy V4-C-PI1 empirical signed-residual prediction intervals using explicit fitted groups
+      status: selected-legacy-kernel-all-configured-seasons-ac6b
+      legacyLabel: V4-C-PI1
     salary:
       module: tools/derived_data_lib/models/salary/v1.py
       produces: Salary and SalaryProjected in whole dollars
@@ -154,8 +166,25 @@ registry:
     - Listing models is deterministic (sorted by ID).
     - The registry exposes PARAMS and the module docstring so a snapshot can record which models produced it.
   leagueSelection:
+    ac6bSelection: >
+      Issue #1451 selects the unchanged legacy V4-C and V4-C-PI1 kernels
+      through PlayerPoint and PlayerInterval for the target season. All existing
+      configured seasons explicitly select v1. A scoring-season override only
+      changes scoring settings, not the target-season model choice. Fitted
+      coefficients, thresholds and residual groups remain caller-owned state,
+      not immutable parameters; process-local memo identity includes both IDs.
+      Serialized PWF legacy labels remain unchanged. No fallback or new fitted
+      state persistence is introduced. Pure V4-C history, usage, baseline and
+      training-row construction live in models/player_point/features_v1.py;
+      the selected point model supplies these functions and calibration rows.
+      Legacy research modules re-export the same functions. Historical source
+      reads belong to derived_data_lib/player_projection_inputs.py. The
+      selected versions supply rolling fit/calibration windows, history and
+      opportunities; pure player_projection_training.py composes the fits from
+      explicit input histories. The materializer owns I/O and process-local
+      memoization. Full historical parity remains a release gate.
     owner: data-meta/<CanonicalLeagueID>/metadata.json (#986)
-    shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact } -> model IDs
+    shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, PlayerPoint, PlayerInterval } -> model IDs
     rule: >
       The league metadata chooses model IDs per season. A new version applies from
       the season in which the metadata first names it; earlier seasons keep their

@@ -40,6 +40,8 @@ foreach ($s in $manifest.Seasons) {
     $expectedPlayoffOdds = if ([int]$s.Season -eq 2026) { 'playoff-odds-v4' } else { 'playoff-odds-v2' }
     Assert-Equal $expectedPlayoffOdds (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayoffOdds') "PlayoffOdds model $($s.Season)."
     Assert-Equal 'injury-impact-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'InjuryImpact') "InjuryImpact model $($s.Season)."
+    Assert-Equal 'player-point-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayerPoint') "PlayerPoint model $($s.Season)."
+    Assert-Equal 'player-interval-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayerInterval') "PlayerInterval model $($s.Season)."
 }
 foreach ($retired in @('public/data/Metadata.json', 'public/data/Metadata.ai-doc.yaml', 'data-source/leagues/_bootstrap', 'public/requests/config.ps1')) {
     if (Test-Path (Join-Path $repoRoot $retired)) { throw "Retired legacy path still exists: $retired" }
@@ -60,6 +62,12 @@ try {
     Assert-Throws { Get-LeagueSeasonEntry -Metadata (Get-LeagueMetadata -LeagueId 'alpha' -Root $tmp) -Season 1999 } 'Missing season.'
 
     $bad = Get-Content (Join-Path $tmp 'alpha/metadata.json') -Raw | ConvertFrom-Json
+    $wrongKind = Get-LeagueMetadata -LeagueId 'beta' -Root $tmp
+    $wrongKind.Seasons.'2026'.Models.PlayerPoint = 'player-interval-v1'
+    Assert-Throws { Test-LeagueMetadata -Metadata $wrongKind } 'Wrong player model kind.'
+    $missingInterval = Get-LeagueMetadata -LeagueId 'beta' -Root $tmp
+    $missingInterval.Seasons.'2026'.Models.PSObject.Properties.Remove('PlayerInterval')
+    Assert-Throws { Test-LeagueMetadata -Metadata $missingInterval } 'Missing interval model.'
     $bad.Seasons.'2026'.Models.Salary = 'salary-v99'
     $bad | ConvertTo-Json -Depth 10 | Out-File (Join-Path $tmp 'alpha/metadata.json') -Encoding UTF8
     Assert-Throws { Get-LeagueMetadata -LeagueId 'alpha' -Root $tmp } 'Unknown model ID.'
