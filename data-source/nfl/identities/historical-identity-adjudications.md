@@ -11,6 +11,7 @@
 - The materializer retains `manual.identity-adjudication:<AdjudicationID>` in provider-mapping provenance.
 - A confirmed observation may join same-owner mapping intervals only when the confirmed season makes them contiguous. It never bridges another unobserved gap.
 - A manual confirmation cannot override an active provider-mapping conflict or a different season-valid owner. Those cases continue to fail closed.
+- An observation may carry `RetiresStaleOwner` (Issue #1779, owner approved 2026-12-03). It names one wrongly mapped existing CanonicalPlayerID and at least two anchors of distinct non-Sleeper providers. The persisted identities must prove that the target holds every anchor, the stale owner holds none and both have different GSIS values. Only that stale owner's mapping and its exact two-party conflict for exactly the adjudicated token and season are removed (a recorded `HistoricalMappingReconciliations` entry keeps the retired sources); a third owner or a conflict with other parties fails closed. Replay is idempotent. No identity, GSIS, birth date or raw snapshot changes.
 - Raw provider evidence is never rewritten. Historical source disagreements remain visible in `HistoricalResolutionConflicts` even when the exact Sleeper identity is separately adjudicated.
 - Display names are descriptive review context only; the automated identity graph must not start using names as merge keys because an adjudication exists.
 
