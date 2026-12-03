@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
   "generated_at": "2026-12-03T04:46:51.137900Z",
-  "input_fingerprint": "59223330e5fce8073775985d1f0742c66e26e589740037b0c85ca078ba49625a",
+  "input_fingerprint": "8d6e0cc959da1996e9445ec42b4f84707aaee53cb8269ba5d640e3b297b454ac",
   "sources": [
     {
       "id": "canonical_league_settings",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "2ceec87ff4c540faa6ebbc173c18e003e6162307f28db8e93022fcf6eab6c942"
+      "content_sha256": "d3db1a2fdf2d54452b9bce92fd4008ead4356c146cc52867ef6bf7e1b229fc8b"
     },
     {
       "id": "roster_evaluation_state",
@@ -121,7 +121,7 @@
         "held_count": 10,
         "current_active_count": 9,
         "effective_prelock_or_locked_count": 9,
-        "startable_count": 7,
+        "startable_count": 6,
         "backup_count": 2,
         "coverage_floor": null,
         "preferred_coverage": null,
@@ -157,8 +157,8 @@
         "TE"
       ],
       "required_skill_lineup_slots": 10,
-      "startable_skill_pool": 18,
-      "skill_pool_margin": 8,
+      "startable_skill_pool": 17,
+      "skill_pool_margin": 7,
       "startable_players": [
         {
           "player_id": "4866",
@@ -244,11 +244,6 @@
           "player_id": "12526",
           "name": "Tetairoa McMillan",
           "position": "WR"
-        },
-        {
-          "player_id": "13287",
-          "name": "Jeremiyah Love",
-          "position": "RB"
         }
       ]
     },
@@ -257,9 +252,9 @@
       "assignment_status": "current_locked_roster",
       "decision_readiness": "review_required",
       "active_unclassified_count": 3,
-      "current_active_candidate_count": 3,
+      "current_active_candidate_count": 4,
       "current_active_general_churn_count": 0,
-      "candidate_pool_count": 3,
+      "candidate_pool_count": 4,
       "guardrail_status": "review_required",
       "candidate_pool": [
         {
@@ -287,6 +282,15 @@
           "security": "hold",
           "current_area": "active",
           "boundary_priority": 50,
+          "counts_as_general_churn": false
+        },
+        {
+          "player_id": "11583",
+          "name": "Jonathon Brooks",
+          "position": "RB",
+          "security": "conditional",
+          "current_area": "active",
+          "boundary_priority": null,
           "counts_as_general_churn": false
         }
       ],
@@ -930,13 +934,14 @@
       "name": "Jeremiyah Love",
       "position": "RB",
       "nfl_team": "ARI",
-      "roster_area": "active",
+      "roster_area": "reserve",
       "roster_sections": [
+        "reserve",
         "roster"
       ],
-      "is_current_active": true,
+      "is_current_active": false,
       "is_current_taxi": false,
-      "is_current_reserve": false,
+      "is_current_reserve": true,
       "roster_role": "core_starter",
       "roster_security": "locked",
       "structural_function": "starter_core",
@@ -993,14 +998,13 @@
       "name": "Jonathon Brooks",
       "position": "RB",
       "nfl_team": "CAR",
-      "roster_area": "reserve",
+      "roster_area": "active",
       "roster_sections": [
-        "reserve",
         "roster"
       ],
-      "is_current_active": false,
+      "is_current_active": true,
       "is_current_taxi": false,
-      "is_current_reserve": true,
+      "is_current_reserve": false,
       "roster_role": "prospect",
       "roster_security": "conditional",
       "structural_function": "development",
@@ -1047,7 +1051,7 @@
       },
       "coverage_role": "development",
       "coverage_protected": false,
-      "comparison_boundary_eligible": false,
+      "comparison_boundary_eligible": true,
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
       "potential_churn_after_taxi_reassignment": false

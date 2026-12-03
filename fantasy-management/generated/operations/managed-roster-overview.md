@@ -9,9 +9,9 @@ Taxi phase: `locked`
 - Active: **30 / 30** (delta +0)
 - Taxi: **2 / 2**; binding: **yes**
 - Reserve: **5 / 5**
-- Startable Skill Pool: **18 / 10** (margin +8)
+- Startable Skill Pool: **17 / 10** (margin +7)
 - General churn target: **2**; active general churn: **0**; status: `review_required`
-- Comparison boundary candidates: **3**; decision readiness: `review_required`
+- Comparison boundary candidates: **4**; decision readiness: `review_required`
 
 ## Position coverage
 
@@ -19,7 +19,7 @@ Taxi phase: `locked`
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | K | 1 | 1 | 1 | 0 | 0 | 1 | 1 | preferred_met |
 | QB | 4 | 3 | 2 | 3 | 0 | 3 | 4 | floor_met_below_preferred |
-| RB | 10 | 9 | 2 | 7 | 2 | – | – | pool_managed |
+| RB | 10 | 9 | 2 | 6 | 2 | – | – | pool_managed |
 | TE | 4 | 4 | 2 | 4 | 0 | 3 | 4 | preferred_met |
 | WR | 18 | 13 | 2 | 7 | 1 | – | – | pool_managed |
 
@@ -37,8 +37,8 @@ Taxi phase: `locked`
 | RB | Chase Brown | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | D'Andre Swift | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | Dylan Sampson | active | backup | hold | coverage_reserve | positional_coverage | no | no |
-| RB | Jeremiyah Love | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
-| RB | Jonathon Brooks | reserve | prospect | conditional | development | development | no | no |
+| RB | Jeremiyah Love | reserve | core_starter | locked | starter_core | fixed_starter_pool | no | no |
+| RB | Jonathon Brooks | active | prospect | conditional | development | development | yes | no |
 | RB | Kenneth Walker III | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Kyle Monangai | active | backup | hold | coverage_reserve | positional_coverage | no | no |
 | RB | Saquon Barkley | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
@@ -70,6 +70,7 @@ Taxi phase: `locked`
 - Jakobi Meyers (WR) — `conditional` — area `active` — priority `10` — general churn: `no`
 - Germie Bernard (WR) — `conditional` — area `active` — priority `40` — general churn: `no`
 - Brian Thomas Jr. (WR) — `hold` — area `active` — priority `50` — general churn: `no`
+- Jonathon Brooks (RB) — `conditional` — area `active` — priority `None` — general churn: `no`
 
 ## Interpretation
 
