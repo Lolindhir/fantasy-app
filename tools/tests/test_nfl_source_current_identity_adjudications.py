@@ -18,6 +18,14 @@ from nfl_source_data_lib.current_identity_adjudications import (
 )
 
 
+def load_one(entry: dict[str, Any]) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        CurrentIdentityAdjudicationTests._write_source(root, [entry])
+        (decision,) = load_current_identity_adjudications(root, {"NFLP-target", "NFLP-provisional"}, 2026)
+        return decision
+
+
 class CurrentIdentityAdjudicationTests(unittest.TestCase):
     @staticmethod
     def _entry(
@@ -742,6 +750,91 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         self.assertEqual([2025], [m["LastObservedSeason"] for m in mappings])
         # Replay on the corrected state changes nothing.
         self.assertEqual([], _retire_transferred_claims(provider_claims, [], [], 2026))
+
+    @classmethod
+    def _split(cls, **overrides: Any) -> dict[str, Any]:
+        value = cls._entry(
+            adjudication_id="2026-split",
+            assignments=[
+                {"Provider": "ESB", "ExternalID": "ESB1"},
+                {"Provider": "NFL", "ExternalID": "N1"},
+                {"Provider": "OTC", "ExternalID": "O1"},
+                {"Provider": "GSIS", "ExternalID": "00-0000001"},
+            ],
+        )
+        value["ReviewedSourceBridge"] = {
+            "Source": "nflverse.players",
+            "GSIS": "00-0000001",
+            "Provider": "ESB",
+            "ExternalID": "ESB1",
+            "SplitScope": "exact-two-party-conflicts",
+        }
+        value.update(overrides)
+        return value
+
+    def test_provider_only_split_loader_is_bounded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            known = {"NFLP-target", "NFLP-provisional"}
+            self._write_source(root, [self._split()])
+            self.assertEqual(1, len(load_current_identity_adjudications(root, known, 2026)))
+            bad_scope = self._split()
+            bad_scope["ReviewedSourceBridge"] = {**bad_scope["ReviewedSourceBridge"], "SplitScope": "any"}
+            no_core = self._split(ProviderAssignments=[
+                {"Provider": "ESB", "ExternalID": "ESB1"}, {"Provider": "GSIS", "ExternalID": "00-0000001"}])
+            foreign = self._split()
+            foreign["ProviderAssignments"] = foreign["ProviderAssignments"] + [
+                {"Provider": "Sleeper", "ExternalID": "1"}]
+            for entry in (bad_scope, no_core, foreign):
+                self._write_source(root, [entry])
+                with self.assertRaisesRegex(ValueError, "provider-only split"):
+                    load_current_identity_adjudications(root, known, 2026)
+
+    def test_provider_only_split_state_accepts_only_exact_two_party_conflicts(self) -> None:
+        target = {"CanonicalPlayerID": "NFLP-target", "IDs": {"GSIS": "00-0000001"}, "IDAliases": {}}
+        shell = {"CanonicalPlayerID": "NFLP-provisional",
+                 "IDs": {"ESB": "ESB1", "NFL": "N1", "OTC": "O1"}, "IDAliases": {}}
+        decision = load_one(self._split())
+        pair = ["NFLP-target", "NFLP-provisional"]
+
+        def conflict(token, members):
+            return {"Provider": token[0], "ExternalID": token[1], "CanonicalPlayerIDs": members,
+                    "FirstObservedSeason": 2026, "LastObservedSeason": 2026, "Status": "ambiguous"}
+
+        two_party = [conflict(("GSIS", "00-0000001"), pair), conflict(("ESB", "ESB1"), pair)]
+        statuses = validate_current_identity_adjudications_against_state(
+            [decision], [target, shell], two_party, 2026)
+        self.assertEqual("active", statuses[0]["Status"])
+        third = [conflict(("GSIS", "00-0000001"), pair + ["NFLP-third"])]
+        with self.assertRaisesRegex(ValueError, "conflicted"):
+            validate_current_identity_adjudications_against_state([decision], [target, shell], third, 2026)
+        # Without the split scope the same exact two-party GSIS conflict stays rejected.
+        plain = self._split()
+        del plain["ReviewedSourceBridge"]["SplitScope"]
+        plain["ProviderAssignments"] = plain["ProviderAssignments"][:3]
+        with self.assertRaisesRegex(ValueError, "conflicted"):
+            validate_current_identity_adjudications_against_state(
+                [load_one(plain)], [target, shell], two_party, 2026)
+
+    def test_gsis_split_tokens_are_resolved_in_persisted_state(self) -> None:
+        mappings = json.loads(
+            (ROOT / "data-source/nfl/identities/provider-mappings.json").read_text(encoding="utf-8-sig")
+        )
+        cases = {
+            "NFLP-b5ae9689506d83179401": ("GSIS", "00-0040946"),
+            "NFLP-086689fb7232091d55fd": ("GSIS", "00-0040531"),
+            "NFLP-cba068350814eee48346": ("GSIS", "00-0041403"),
+        }
+        for target, token in cases.items():
+            owners = {
+                m["CanonicalPlayerID"]
+                for m in mappings["Mappings"]
+                if (m["Provider"], m["ExternalID"]) == token and m["FirstObservedSeason"] <= 2026 <= m["LastObservedSeason"]
+            }
+            self.assertEqual({target}, owners)
+            self.assertFalse([
+                c for c in mappings["Conflicts"] if (c["Provider"], c["ExternalID"]) == token
+            ])
 
     def test_phil_bates_pfr_token_is_mapping_only_and_conflict_free(self) -> None:
         mappings = json.loads(

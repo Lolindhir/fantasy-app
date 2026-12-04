@@ -877,7 +877,22 @@ def _apply_current_adjudications(
                                for c in current_candidates
                                if c.source in {"nflverse.players", "nflverse.ff-player-ids"})):
                     raise ValueError(f"{provenance}: reviewed missing ESPN evidence changed or ambiguous")
-            if provider == "ESB" and any(
+            if provider == "ESB" and bridge.get("SplitScope"):
+                # Provider-only shell split: every assigned token must be observed upstream
+                # on the one GSIS person, in the NFL row or the crosswalk row of that GSIS.
+                person_rows = [
+                    c for c in current_candidates
+                    if c.source in {"nflverse.players", "nflverse.ff-player-ids"}
+                    and c.ids.get("GSIS") == review["GSIS"]
+                ]
+                missing = sorted(
+                    f"{a['Provider']}/{a['ExternalID']}"
+                    for a in decision["ProviderAssignments"]
+                    if not any(c.ids.get(a["Provider"]) == a["ExternalID"] for c in person_rows)
+                )
+                if missing:
+                    raise ValueError(f"{provenance}: reviewed split token evidence changed: {missing}")
+            elif provider == "ESB" and any(
                 row.ids.get(a["Provider"]) != a["ExternalID"]
                 for a in decision["ProviderAssignments"]
             ):
