@@ -127,7 +127,10 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
         weeks.append({"Week": week, "Phase": "regular-season" if week < playoff else "playoffs",
                       "EvaluationState": state, "ReasonCode": None if not unavailable else "award-coverage-gap",
                       "Results": results})
-        inputs.append(_receipt("team-week-performance", scope, team, week=week, present=twp is not None))
+        inputs.append(_receipt("team-week-performance", scope,
+                               {"Results": team, "Provenance": {key: twp[key] for key in
+                                ("ContractVersion", "FinalityEvidence", "LineupDefinitionHash", "ScoringProfile")}}
+                               if twp is not None else None, week=week, present=twp is not None))
         inputs.append(input_receipt("matchup-award-witnesses",
                                     f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/matchups/week-{week}.json",
                                     "award-identity-projection-v1", identities, present=bool(rows)))
