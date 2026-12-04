@@ -60,6 +60,7 @@ def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
     derived = data_derived_dir(repo_root)
     source = data_source_dir(repo_root) / "leagues" / league / "seasons"
     season_docs, weekly_docs = {}, {}
+    previous = None
     for year in expected:
         scope = contracts.Scope.from_manifest(lineage, year)
         witness = contracts.TeamWitnesses(scope, {"Product": "league-teams", "CanonicalLeagueID": league,
@@ -68,7 +69,8 @@ def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
         statistics = read_season_statistics(derived, league, year) if (
             model_for(metadata, year, "Awards") != "awards-v1") else None
         season_docs[year] = partitions.build_season(
-            witness, finality, old_standings[year], statistics, has_previous=year != expected[0])
+            witness, finality, old_standings[year], statistics, has_previous=previous is not None, previous=previous)
+        previous = old_standings[year]
         recap, skips = resolve_with_skips(repo_root, league, year)
         old_recaps[year] = recap
         weeks = range(finality["StartWeek"], finality["LeagueScoredWeek"] + 1)
@@ -136,6 +138,11 @@ def write_batch(repo_root: Path, out_root: Path, files: dict[Path, dict],
         if target.exists() and not target.is_file():
             raise ValueError(f"Scratch target is not a regular file: {relative}")
         encoded[relative] = serialize(doc)
+    # A full scratch batch must not silently leave orphan partitions behind.
+    for directory in {p.parent for p in encoded}:
+        for existing in (root / directory).rglob("*.json"):
+            if existing.relative_to(root) not in encoded:
+                raise ValueError(f"Unexpected existing scratch partition: {existing.relative_to(root)}")
     changes = [p for p, text in sorted(encoded.items())
                if not (root / p).is_file() or (root / p).read_bytes() != text.encode("utf-8")]
     if not check_only:
