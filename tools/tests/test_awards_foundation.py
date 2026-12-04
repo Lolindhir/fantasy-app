@@ -707,6 +707,42 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "receipt"):
             history.render_player_history(lineage, broken, documents, refs)
 
+    def test_player_history_rejects_contradictory_aggregate_rows_and_leaders(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        season = w.scope.season
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        documents = {season: doc}
+        lineage = self.lineage(w)
+        summary = history.weekly_history(lineage, documents, season)
+        self.assertEqual(weekly_recaps.player_award_history({season: recap}, lambda *_: {}),
+                         history.render_player_history(lineage, summary, documents, lambda *_: {}))
+
+        def change_category(row):
+            old = next(k for k, v in row["Counts"].items() if v)
+            new = next(k for k in row["Counts"] if k != old)
+            row["Counts"][old] -= 1
+            row["Counts"][new] += 1
+
+        for label, corrupt in (
+            ("category count", lambda d: change_category(d["Aggregations"][0]["Rows"][0])),
+            ("all-time rank", lambda d: d["Aggregations"][0]["Rows"].reverse()),
+            ("all-time occurrence order", lambda d: d["Aggregations"][0]["Rows"][0]["OccurrenceRefs"].reverse()),
+            ("season count", lambda d: change_category(d["Aggregations"][1]["Rows"][0])),
+            ("season occurrence", lambda d: d["Aggregations"][1]["Rows"][0]["OccurrenceRefs"].pop()),
+            ("season omitted player", lambda d: d["Aggregations"][1]["Rows"].pop()),
+            ("season rank", lambda d: d["Aggregations"][1]["Rows"].reverse()),
+            ("missing aggregation", lambda d: d["Aggregations"].pop(1)),
+            ("missing tie", lambda d: d["Aggregations"][2]["Leaders"].pop()),
+            ("leader candidate count", lambda d: d["Aggregations"][2]["Rows"][0].update(Count=99)),
+            ("leader candidate omitted", lambda d: d["Aggregations"][2]["Rows"].pop()),
+            ("leader tie order", lambda d: d["Aggregations"][2]["Leaders"].reverse()),
+        ):
+            with self.subTest(label=label):
+                broken = json.loads(json.dumps(summary))
+                corrupt(broken)
+                with self.assertRaises(ValueError):
+                    history.render_player_history(lineage, broken, documents, lambda *_: {})
+
     def test_history_receipts_include_models_coverage_not_cosmetics(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)

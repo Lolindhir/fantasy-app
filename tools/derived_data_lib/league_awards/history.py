@@ -247,9 +247,14 @@ def render_player_history(manifest: dict, summary: dict, documents: dict[int, di
             raise ValueError("Invalid player history aggregation")
         aggregations[key] = aggregation
     period = {"Kind": "all-time", "ThroughSeason": current, "Scope": "all-league-weeks"}
+    expected_aggregations = {("player-award-history", None)} | {
+        ("player-award-history", item["Season"]) for item in covered if item["Weeks"]
+    } | {(definition, None) for definition in definitions}
+    if set(aggregations) != expected_aggregations:
+        raise ValueError("Wrong player history aggregation inventory")
     overall = aggregations[("player-award-history", None)]
-    if overall["Period"] != period:
-        raise ValueError("Wrong all-time player history period")
+    if overall["Period"] != period or overall["Coverage"] != summary["Coverage"] or overall["Leaders"]:
+        raise ValueError("Wrong all-time player history period or coverage")
 
     def player_id(key):
         pid = key["ID"]
@@ -266,6 +271,29 @@ def render_player_history(manifest: dict, summary: dict, documents: dict[int, di
             raise ValueError("Invalid published player history counts")
         return projected
 
+    # Validate the published aggregates against their occurrence witnesses.
+    # These checks never replace a published value or sort a delivery row.
+    # A contradiction aborts; the materializer remains the only reducer.
+    def validate_counts(row, witnesses):
+        if not witnesses or row["OccurrenceRefs"] != witnesses:
+            raise ValueError("Player history occurrence inventory contradiction")
+        if row["Subject"] != _player_subject(witnesses) or row["Metrics"]:
+            raise ValueError("Player history subject contradiction")
+        observed = {definition: sum(r["DefinitionID"] == definition for r in witnesses)
+                    for definition in definitions}
+        if row["Counts"] != observed or row["Count"] != len(witnesses):
+            raise ValueError("Player history category count contradiction")
+        counts(row)
+
+    def validate_rank(rows):
+        keys = [(-r["Count"], player_id(r["SubjectKey"])) for r in rows]
+        if any(left >= right for left, right in zip(keys, keys[1:])):
+            raise ValueError("Player history rank order contradiction")
+
+    witnesses_by_id = defaultdict(list)
+    for occurrence, entry in index.values():
+        witnesses_by_id[entry["PlayerID"]].append(occurrence)
+    validate_rank(overall["Rows"])
     players = []
     by_id = {}
     used = set()
@@ -292,6 +320,7 @@ def render_player_history(manifest: dict, summary: dict, documents: dict[int, di
                             **{k: v for k, v in entry.items() if k not in ("PlayerID", "CanonicalPlayerID", "Position")}})
         if first is None or row["Count"] != len(entries):
             raise ValueError("Player history occurrence count contradiction")
+        validate_counts(row, witnesses_by_id[pid])
         ref = refs(pid, last_season)
         player = {"PlayerID": pid, "CanonicalPlayerID": ref.get("CanonicalPlayerID") or first["CanonicalPlayerID"],
                   "Name": ref.get("Name"), "Position": ref.get("Position") or first["Position"],
@@ -308,24 +337,44 @@ def render_player_history(manifest: dict, summary: dict, documents: dict[int, di
         season = item["Season"]
         aggregation = aggregations[("player-award-history", season)]
         if (aggregation["Period"] != {"Kind": "season", "Season": season, "Scope": "all-league-weeks"}
-                or aggregation["Coverage"] != {"Season": season, "EvaluatedWeeks": item["Weeks"]}):
+                or aggregation["Coverage"] != {"Season": season, "EvaluatedWeeks": item["Weeks"]}
+                or aggregation["Leaders"]):
             raise ValueError("Wrong season player history coverage")
+        validate_rank(aggregation["Rows"])
+        season_witnesses = {pid: [r for r in occurrences if r["Season"] == season]
+                            for pid, occurrences in witnesses_by_id.items()}
         ranking = []
         seen = set()
         for row in aggregation["Rows"]:
             pid = player_id(row["SubjectKey"])
             if pid not in by_id or pid in seen:
                 raise ValueError("Invalid season player history row")
+            validate_counts(row, season_witnesses[pid])
             seen.add(pid)
             ranking.append({"PlayerID": pid, "Counts": counts(row), "Total": row["Count"]})
+        if seen != {pid for pid, occurrences in season_witnesses.items() if occurrences}:
+            raise ValueError("Player history season row inventory contradiction")
         seasons.append({**item, "Players": ranking})
 
     leaders = {}
     for alias, definition in aliases.items():
         aggregation = aggregations[(definition, None)]
-        if aggregation["Period"] != period:
-            raise ValueError("Wrong player leader period")
+        if aggregation["Period"] != period or aggregation["Coverage"] != summary["Coverage"]:
+            raise ValueError("Wrong player leader period or coverage")
+        expected_candidates = [p for p in players if p["Counts"][alias] > 0]
+        if [player_id(row["SubjectKey"]) for row in aggregation["Rows"]] != [
+                p["PlayerID"] for p in expected_candidates]:
+            raise ValueError("Player leader candidate inventory or order contradiction")
+        for row, player in zip(aggregation["Rows"], expected_candidates, strict=True):
+            witnesses = [r for r in witnesses_by_id[player["PlayerID"]] if r["DefinitionID"] == definition]
+            if (row["OccurrenceRefs"] != witnesses or row["Count"] != player["Counts"][alias]
+                    or row["Subject"] != _player_subject(witnesses) or row["Metrics"]):
+                raise ValueError("Player leader candidate evidence contradiction")
         candidates = {player_id(row["SubjectKey"]): row["Count"] for row in aggregation["Rows"]}
+        top = max(candidates.values(), default=0)
+        if aggregation["Leaders"] != [p["SubjectKey"] for p in overall["Rows"]
+                                       if top > 0 and candidates.get(player_id(p["SubjectKey"])) == top]:
+            raise ValueError("Player leader tie inventory or order contradiction")
         leaders[alias] = []
         seen = set()
         for subject in aggregation["Leaders"]:
