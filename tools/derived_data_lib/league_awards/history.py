@@ -39,7 +39,7 @@ def _prepare(product: str, manifest: dict, documents: dict[int, dict], current: 
     if current not in expected or not set(documents) <= set(expected):
         raise ValueError("Unexpected history scope")
     for season, doc in documents.items():
-        contracts.validate_season_partition(doc, contracts.Scope.from_manifest(manifest, season))
+        contracts.validate_complete_partition(doc, contracts.Scope.from_manifest(manifest, season))
         if doc["Product"] != product:
             raise ValueError("Wrong sibling product")
     coverage = {"ExpectedSeasons": expected, "PresentSeasons": sorted(documents),

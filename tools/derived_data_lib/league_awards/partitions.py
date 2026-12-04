@@ -12,7 +12,7 @@ from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from ..models.awards import v3
 from ..season_statistics import SCHEMA_VERSION as STATISTICS_SCHEMA_VERSION
 from . import adapters, catalog, contracts, weekly_witnesses
-from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_season_partition
+from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_complete_partition
 
 TEAM_KEYS = ("best-manager", "best-coach")
 PLAYER_KEYS = tuple(key for _, key in catalog.PLAYER_ALIASES)
@@ -178,7 +178,7 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
                                                      "TeamAwards": w["TeamAwards"]} for w in recap["Weeks"]]))
     doc = _envelope("weekly-awards", scope, {"WeeklyRecap": model}, expected, evaluated, gaps, sources, inputs)
     doc["Weeks"] = weeks
-    validate_season_partition(doc, scope)
+    validate_complete_partition(doc, scope)
     return doc
 
 
@@ -297,5 +297,5 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     doc = _envelope("season-awards", scope, standings["Models"], regular, evaluated, gaps, sources, inputs)
     doc["Results"] = results
     doc["HistoryBasis"] = basis
-    validate_season_partition(doc, scope)
+    validate_complete_partition(doc, scope)
     return doc

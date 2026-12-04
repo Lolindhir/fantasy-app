@@ -378,6 +378,35 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finality"):
             build()
 
+    def test_complete_partition_rejects_malformed_sibling(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        def validate(candidate):
+            contracts.validate_complete_partition(candidate, w.scope,
+                selected_models={"WeeklyRecap": "weekly-recap-v2"}, expected_weeks=[1, 2])
+        validate(doc)
+        for label, corrupt in (
+            ("model", lambda d: d["Models"].update(WeeklyRecap="weekly-recap-v1")),
+            ("kind", lambda d: d["Models"].update(WeeklyRecap="standings-v1")),
+            ("missing model", lambda d: d["Models"].clear()),
+            ("missing definition", lambda d: d["Weeks"][0]["Results"].pop(0)),
+            ("missing receipt", lambda d: d["Inputs"].pop(0)),
+            ("state", lambda d: d["Weeks"][1].update(EvaluationState="evaluated")),
+            ("empty scored coverage", lambda d: d["Coverage"].update(ExpectedWeeks=[])),
+        ):
+            with self.subTest(label=label):
+                broken = copy.deepcopy(doc)
+                corrupt(broken)
+                with self.assertRaises(ValueError):
+                    validate(broken)
+        with self.assertRaisesRegex(ValueError, "canonical bounds"):
+            contracts.validate_complete_partition(doc, w.scope, expected_weeks=[1, 2, 3])
+        empty = partitions.build_weekly(w, {**self.finality(w), "LeagueScoredWeek": 0},
+            {"SchemaVersion": 1, "Season": str(w.scope.season), "Weeks": []},
+            "weekly-recap-v1", {}, {})
+        contracts.validate_complete_partition(empty, w.scope,
+            selected_models={"WeeklyRecap": "weekly-recap-v1"}, expected_weeks=[])
+
     def test_weekly_history_preserves_legacy_counts_and_shared_ties(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)

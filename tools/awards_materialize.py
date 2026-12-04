@@ -13,10 +13,11 @@ import sys
 from pathlib import Path
 
 from data_roots import data_derived_dir, data_meta_dir
-from league_metadata import list_league_ids, load_league_metadata, validate_against_manifest
+from league_metadata import list_league_ids, load_league_metadata, model_for, validate_against_manifest
 from league_standings_sources import current_season, manifest
 from weekly_recaps_materialize import read_model, seasons_for_scope
 from derived_data_lib.weekly_recaps import resolve_with_skips
+from derived_data_lib.week_finality import resolve_week_finality
 from derived_data_lib.league_awards import assembly, contracts, storage
 
 SEASON = "season-awards"
@@ -70,9 +71,14 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
             path = storage.safe_path(derived, relative)
             if scope != "all" and path.is_file():
                 document = _read(path)
-                contracts.validate_season_partition(document, contracts.Scope.from_manifest(lineage, season))
                 if document["Product"] != WEEKLY:
                     raise ValueError("Wrong weekly sibling product")
+                season_scope = contracts.Scope.from_manifest(lineage, season)
+                models = {"WeeklyRecap": model_for(metadata, season, "WeeklyRecap")}
+                bounds = resolve_week_finality(repo_root, league, season)
+                weeks = list(range(bounds["StartWeek"], bounds["LeagueScoredWeek"] + 1))
+                contracts.validate_complete_partition(document, season_scope, selected_models=models,
+                                                      expected_weeks=weeks)
                 siblings[season] = document
     # In a full restore never consume previously persisted awards. Lifecycle-
     # excluded seasons are gaps; current/history use the other writer's siblings.
