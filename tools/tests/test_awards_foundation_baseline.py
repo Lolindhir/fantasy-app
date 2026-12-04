@@ -17,6 +17,7 @@ ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
 from data_roots import data_derived_dir, data_meta_dir, data_source_dir
+from derived_data import materialize_league_standings
 from league_metadata import list_league_ids, load_league_metadata, model_for
 from league_standings_sources import manifest, manifest_seasons, current_season
 from league_standings_app_publish import render_legacy_highlights, render_award_legend
@@ -176,10 +177,12 @@ class HistoricalBaselineTests(unittest.TestCase):
                 derived = data_derived_dir(root)
                 derived.mkdir()
                 for source in data_derived_dir(ROOT).iterdir():
-                    if source.name not in {"season-awards", "weekly-awards", "weekly-recaps"}:
+                    if source.name not in {"season-awards", "weekly-awards", "weekly-recaps", "league-standings"}:
                         (derived / source.name).symlink_to(source, target_is_directory=source.is_dir())
-                # Rebuild the legacy upstream on exactly the inputs the shadows
-                # will see; no stale persisted recap is used as the oracle.
+                # Rebuild both legacy upstreams against the identical snapshot
+                # the shadows will see. A live one-tick statistics/standings lag
+                # is not a same-input parity failure. Never write linked inputs.
+                materialize_league_standings(root, derived, league, None, False)
                 materialize_recaps(root, derived, league, "all", fail_on_error=True)
                 current = current_season(manifest(root, league))
                 family = derived / "weekly-awards" / league
