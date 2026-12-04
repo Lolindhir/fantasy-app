@@ -218,7 +218,8 @@ class WeeklyHistoricalPWFPublicationTests(unittest.TestCase):
         match = re.search(r"\[ValidateSet\((.*?)\)\]", helper, re.DOTALL)
         self.assertIsNotNone(match, "Commit helper Scope ValidateSet must be present")
         allowed = set(re.findall(r'"([^"]+)"', match.group(1)))
-        scopes = re.findall(r"--scope\s+([A-Za-z0-9_-]+)", workflow)
+        scopes = re.findall(r"^\s*--scope\s+([A-Za-z0-9_-]+)\s*$", workflow, re.MULTILINE)
+        self.assertIn("awards_materialize.py --product season-awards --scope all --write", workflow)
         self.assertEqual(["standings", "player-week-fantasy", "team-week-performance"], scopes)
         self.assertTrue(set(scopes).issubset(allowed),
                         f"Unsupported publication scopes: {set(scopes) - allowed}")

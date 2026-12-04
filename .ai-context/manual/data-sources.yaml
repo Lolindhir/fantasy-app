@@ -905,3 +905,11 @@ sharedDerivedLeagueHistory:
     productive workflows.
     Since Issue #471 step 3 the League Live league job also rematerializes the current season of both products
     every ten minutes (tools/league_live_derived_refresh.py, ADR-070); older seasons stay with the weekly run.
+
+leagueAwardsShadow:
+  contract: .ai-context/manual/league-awards.yaml
+  products: [data-derived/season-awards, data-derived/weekly-awards]
+  materializer: tools/awards_materialize.py
+  inputs: Canonical league and season identity, selected legacy models, persisted standings and weekly recap parity, independent team-week-performance, season-statistics as required by the existing model.
+  delivery: public/data/AwardCatalog.json via tools/award_catalog_app_publish.py (code-owned definitions, no result ownership).
+  ownership: C2b shadows only; current productive readers remain unchanged. No consumer file is an input.

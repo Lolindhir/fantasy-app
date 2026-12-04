@@ -20,8 +20,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "league-live.yml"
-OUTPUTS_COPIED = ("public/data/Standings.json", "public/data/Timestamps.json", "data-derived/league-standings")
-HASHED = ("public/data/Standings.json", "data-derived/league-standings")
+OUTPUTS_COPIED = ("public/data/Standings.json", "public/data/Timestamps.json", "data-derived/league-standings",
+                  "public/data/AwardCatalog.json", "data-derived/season-awards")
+HASHED = ("public/data/Standings.json", "data-derived/league-standings",
+          "public/data/AwardCatalog.json", "data-derived/season-awards")
 
 
 def standings_profile() -> list[str]:
@@ -82,6 +84,12 @@ def regenerate(tree: Path) -> dict[str, str]:
     )
     if result.returncode != 0:
         raise AssertionError(result.stderr[-1500:])
+    for command in (("awards_materialize.py", "--product", "season-awards", "--scope", "all", "--write"),
+                    ("award_catalog_app_publish.py", "write")):
+        result = subprocess.run([sys.executable, str(ROOT / "tools" / command[0]), "--repo-root", str(tree), *command[1:]],
+                                capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr[-1500:])
     digests = {}
     for rel in HASHED:
         path = tree / rel
@@ -99,15 +107,20 @@ class StandingsSparseProfileTest(unittest.TestCase):
             "/data-source/nfl/schedules/", "/data-source/nfl/game-finality/",
             "/public/data/League.json", "/public/data/Standings.json", "/public/data/Timestamps.json",
             "/data-derived/league-standings/", "/data-derived/season-statistics/",
+            "/data-derived/season-awards/", "/public/data/AwardCatalog.json",
         ):
             self.assertIn(required, profile)
         # historical player-stats feed NflStatsComplete only, never LeagueScoredWeek used by Standings
         self.assertFalse([p for p in profile if "player-stats" in p])
 
-    def test_publication_scope_is_unchanged(self) -> None:
+    def test_publication_scope_includes_only_approved_shadow_product(self) -> None:
         source = WORKFLOW.read_text(encoding="utf-8")
         block = source.split("Rebuild and publish Standings data", 1)[1].split("league:", 1)[0]
+        self.assertEqual({"public/data", "data-derived/league-standings", "data-derived/season-awards"},
+                         {line.strip().split()[1] for line in block.splitlines() if line.strip().startswith("--path ")})
         for fragment in ("--scope standings", "--path public/data", "--path data-derived/league-standings",
+                         "python3 tools/awards_materialize.py --product season-awards --scope all --write",
+                         "python3 tools/award_catalog_app_publish.py write",
                          "python3 tools/league_standings_app_publish.py write"):
             self.assertIn(fragment, block)
 

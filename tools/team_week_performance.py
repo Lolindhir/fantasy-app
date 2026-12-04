@@ -199,6 +199,47 @@ def build_team_week_performance(
     }
 
 
+def audit_snapshot_provenance(document: Mapping[str, Any], *,
+                              scoring_settings: Mapping[str, Any],
+                              slots: Sequence[StartingSlot] | None,
+                              matchup_rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Read-only owner-side checks without rebuilding or reranking the optimizer.
+
+    v1 persists no full candidate/position input digest. Matching observable
+    fields therefore does NOT establish complete freshness. Official score
+    corrections are allowed to await the existing TWP refresh; mismatched
+    configuration identities are hard contradictions.
+    """
+    profile = build_scoring_profile_identity(document["CanonicalLeagueID"], document["Season"], scoring_settings)
+    if document["ScoringProfile"] != profile:
+        raise ValueError("TWP scoring profile differs from canonical season settings")
+    slot_hash = _slot_fingerprint(slots) if slots is not None else None
+    if slot_hash is not None and document["LineupDefinitionHash"] != slot_hash:
+        raise ValueError("TWP lineup definition differs from canonical historical slots")
+    source = {r["CanonicalLeagueRosterID"]: r for r in matchup_rows}
+    persisted = {r["CanonicalLeagueRosterID"]: r for r in document["Teams"]}
+    if len(source) != len(matchup_rows) or len(persisted) != len(document["Teams"]) or set(source) != set(persisted):
+        raise ValueError("TWP roster population differs from canonical matchup rows")
+    mismatches = []
+    for roster in sorted(source):
+        row, old = source[roster], persisted[roster]
+        starters = _point_map(row["StarterPoints"], f"{roster}.StarterPoints")
+        points = _point_map(row["PlayerPoints"], f"{roster}.PlayerPoints")
+        if _number(sum(starters.values(), Decimal(0))) != old["ActualStarterPoints"]:
+            mismatches.append({"RosterID": roster, "Field": "ActualStarterPoints"})
+        if _number(_decimal(row["Points"], f"{roster}.Points")) != old["OfficialMatchupPoints"]:
+            mismatches.append({"RosterID": roster, "Field": "OfficialMatchupPoints"})
+        if any(item["CanonicalPlayerID"] not in points or
+               _number(points[item["CanonicalPlayerID"]]) != item["Points"]
+               for item in old["OptimalLineup"]):
+            mismatches.append({"RosterID": roster, "Field": "OptimalLineup"})
+    return {"State": "official-facts-stale" if mismatches else
+                     "lineup-witness-unavailable" if slots is None else "observable-facts-match",
+            "CompleteFreshnessVerified": False, "SettingsHash": profile["SettingsHash"],
+            "LineupDefinitionHash": slot_hash, "ComparedRosters": len(source),
+            "Mismatches": mismatches}
+
+
 def output_path(repo_root: Path, model: Mapping[str, Any]) -> Path:
     league_id = model.get("CanonicalLeagueID")
     season, week = model.get("Season"), model.get("Week")

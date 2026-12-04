@@ -33,17 +33,25 @@ def _aggregation(definition: str, rule: str, period: dict, grouping: str, covera
             "GroupingRuleID": grouping, "Coverage": coverage, "Rows": rows, "Leaders": leaders}
 
 
-def _prepare(product: str, manifest: dict, documents: dict[int, dict], current: int) -> tuple[dict, list[int]]:
+def _prepare(product: str, manifest: dict, documents: dict[int, dict], current: int, *, missing: dict[int, str] | None = None) -> tuple[dict, list[int]]:
     league = manifest["CanonicalLeagueID"]
     expected = sorted(row["Season"] for row in manifest["Seasons"] if row["Season"] <= current)
     if current not in expected or not set(documents) <= set(expected):
         raise ValueError("Unexpected history scope")
     for season, doc in documents.items():
-        contracts.validate_season_partition(doc, contracts.Scope.from_manifest(manifest, season))
+        contracts.validate_complete_partition(doc, contracts.Scope.from_manifest(manifest, season))
         if doc["Product"] != product:
             raise ValueError("Wrong sibling product")
+    absent = [s for s in expected if s not in documents]
+    missing = missing or {}
+    if not set(missing) <= set(absent):
+        raise ValueError("Missing sibling reason contradicts history coverage")
     coverage = {"ExpectedSeasons": expected, "PresentSeasons": sorted(documents),
-                "MissingSeasons": [s for s in expected if s not in documents]}
+                "MissingSeasons": absent,
+                "MissingSeasonReasons": [{"Season": s, "ReasonCode": missing.get(s, "sibling-not-published")}
+                                         for s in absent],
+                "SeasonCoverage": [{"Season": s, **_coverage_projection(documents[s])}
+                                   for s in sorted(documents)]}
     root = {"SchemaVersion": 1, "Product": product, "Partition": "history", "CanonicalLeagueID": league,
             "CurrentSeason": current, "ExpectedSeasons": expected,
             "Models": {str(s): documents[s]["Models"] for s in sorted(documents)},
@@ -51,9 +59,43 @@ def _prepare(product: str, manifest: dict, documents: dict[int, dict], current: 
     return root, expected
 
 
+def _coverage_projection(doc: dict) -> dict:
+    """Only eligibility/coverage evidence, not display, metric or entire files."""
+    coverage = doc["Coverage"]
+    result = {"Models": deepcopy(doc["Models"]),
+              "ExpectedWeeks": list(coverage["ExpectedWeeks"]),
+              "EvaluatedWeeks": list(coverage["EvaluatedWeeks"]),
+              "Gaps": deepcopy(coverage["Gaps"]),
+              "Sources": [{k: deepcopy(source[k]) for k in (
+                  "Product", "Season", "Week", "State", "LeagueScoredWeek", "CompletedWeeks", "ModelIDs")
+                           if k in source} for source in coverage["Sources"]]}
+    def states(results):
+        return [{k: r[k] for k in ("DefinitionID", "RuleID", "ResultState", "Finality", "ReasonCode")}
+                for r in results]
+    if doc["Product"] == "weekly-awards":
+        # These are observations from the season snapshot, not a fresh
+        # historical lineup/official-points audit by the history reducer.
+        team_refs = {week["Week"]: next(r["SourceRef"] for r in week["Results"]
+                                     if r["DefinitionID"] == "best-manager")
+                     for week in doc["Weeks"]}
+        for source in result["Sources"]:
+            if source["Product"] == "team-week-performance":
+                source["ObservationScope"] = "partition-build-snapshot"
+                snapshot = team_refs[source["Week"]].get("Freshness")
+                source["SnapshotSettingsHash"] = None if snapshot is None else snapshot["SettingsHash"]
+                source["SnapshotLineupDefinitionHash"] = None if snapshot is None else snapshot["SnapshotLineupDefinitionHash"]
+        result["Weeks"] = [{"Week": week["Week"], "Phase": week["Phase"],
+                            "EvaluationState": week["EvaluationState"], "ReasonCode": week["ReasonCode"],
+                            "ResultStates": states(week["Results"])} for week in doc["Weeks"]]
+    else:
+        result["ResultStates"] = states(doc["Results"])
+    return result
+
+
 def _sibling_receipt(product: str, league: str, season: int, value: Any, present: bool) -> dict:
     return contracts.input_receipt("sibling-season", f"{DATA_DERIVED_ROOT}/{product}/{league}/{season}.json",
-                                   "award-history-occurrences-v1", value, present=present)
+                                   "award-history-occurrences-coverage-v3" if product == "weekly-awards"
+                                   else "award-history-occurrences-coverage-v2", value, present=present)
 
 
 def _player_subject(refs: list[dict]) -> dict:
@@ -65,8 +107,9 @@ def _player_subject(refs: list[dict]) -> dict:
     return subject
 
 
-def weekly_history(manifest: dict, documents: dict[int, dict], current: int) -> dict:
-    root, expected = _prepare("weekly-awards", manifest, documents, current)
+def weekly_history(manifest: dict, documents: dict[int, dict], current: int, *,
+                   missing: dict[int, str] | None = None) -> dict:
+    root, expected = _prepare("weekly-awards", manifest, documents, current, missing=missing)
     league = root["CanonicalLeagueID"]
     root["Rules"] = [player_history_v1.MODEL_ID]
     by_player: dict[str, list[dict]] = defaultdict(list)
@@ -86,13 +129,16 @@ def weekly_history(manifest: dict, documents: dict[int, dict], current: int) -> 
                 raise ValueError("Incomplete player definitions in sibling season")
             raw = adapters.legacy_player_week_results(results)
             model["Weeks"].append({"Week": week["Week"], "PlayerAwards": raw})
-            for result in results:
-                for winner in result["Winners"]:
-                    by_player[winner["Subject"]["PlayerID"]].append(_occurrence(result, winner))
-            consumed.append({"Week": week["Week"], "PlayerAwards": raw,
+            if raw is not None and raw["State"] == "available":
+                for result in results:
+                    for winner in result["Winners"]:
+                        by_player[winner["Subject"]["PlayerID"]].append(_occurrence(result, winner))
+            consumed.append({"Week": week["Week"],
+                             "PlayerAwardsState": None if raw is None else raw["State"],
                              "Occurrences": [_occurrence(r, w) for r in results for w in r["Winners"]]})
         models[season] = model
-        root["Inputs"].append(_sibling_receipt("weekly-awards", league, season, consumed, True))
+        root["Inputs"].append(_sibling_receipt("weekly-awards", league, season,
+                                             {"Coverage": _coverage_projection(doc), "Occurrences": consumed}, True))
     # No display reference lookup here. The fixed reducer is used only for
     # grouping/count/order/ties; historical identities are the occurrences.
     legacy = player_history_v1.compute(models, lambda pid, season: {})
@@ -174,7 +220,7 @@ def season_history(manifest: dict, documents: dict[int, dict], current: int) -> 
                            "IconUnicode": icon})
         old_docs[season] = {"Teams": basis["Teams"], "AllTime": basis["AllTime"], "Awards": awards}
         root["Inputs"].append(_sibling_receipt("season-awards", league, season,
-                                             {"HistoryBasis": basis, "Occurrences": refs}, True))
+                                             {"Coverage": _coverage_projection(doc), "HistoryBasis": basis, "Occurrences": refs}, True))
     # A missing sibling is never silently treated as a complete all-time history.
     if len(old_docs) == len(expected):
         teams = {row["TeamID"]: row for row in documents[current]["HistoryBasis"]["Teams"]}

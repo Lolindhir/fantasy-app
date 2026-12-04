@@ -35,7 +35,8 @@ STAGE_INPUTS = {
     ),
 }
 STAGE_OUTPUTS = {
-    "standings": ("public/data/Standings.json", f"{DATA_DERIVED_ROOT}/league-standings"),
+    "standings": ("public/data/Standings.json", f"{DATA_DERIVED_ROOT}/league-standings",
+                  "public/data/AwardCatalog.json", f"{DATA_DERIVED_ROOT}/season-awards"),
     "league": ("public/data/League.json", "public/data/DecisionWindows.json",
                "public/data/Matchups.json", "public/data/FantasyGameContext.json",
                "public/data/PlayerWeekFantasy.json", "public/data/WeeklyRecaps.json",
@@ -44,7 +45,8 @@ STAGE_OUTPUTS = {
                # future-season partitions and owner parity require separate
                # canonical evidence before any real early exit.
                "public/data/Drafts.json", "public/data/Transactions.json",
-               f"{DATA_DERIVED_ROOT}/league-drafts", f"{DATA_DERIVED_ROOT}/league-transactions"),
+               f"{DATA_DERIVED_ROOT}/league-drafts", f"{DATA_DERIVED_ROOT}/league-transactions",
+               f"{DATA_DERIVED_ROOT}/weekly-awards"),
 }
 
 

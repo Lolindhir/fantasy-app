@@ -41,6 +41,7 @@ from derived_data import (
     materialize_league_history, materialize_league_rivalry, materialize_league_standings, materialize_league_teams, materialize_player_valuation, materialize_season_statistics, serialize,
 )
 from league_records_materialize import PRODUCT as LEAGUE_RECORDS, materialize as materialize_league_records
+from awards_materialize import SEASON as SEASON_AWARDS, WEEKLY as WEEKLY_AWARDS, materialize as materialize_awards
 from historical_pwf_batch import materialize_historical
 from league_metadata import list_league_ids, load_league_metadata
 from league_schedule_outlook_preview import preview_all
@@ -69,7 +70,7 @@ NFL_PLAYER_AVAILABILITY = "nfl-player-availability"
 PRODUCTS = (
     PLAYER_VALUATION, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS,
     PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY, SEASON_STATISTICS,
-    LEAGUE_RECORDS, LEAGUE_STANDINGS, LEAGUE_RIVALRY, LEAGUE_TEAMS, MATCHUP_CONTEXT, WEEKLY_RECAPS,
+    LEAGUE_RECORDS, LEAGUE_STANDINGS, LEAGUE_RIVALRY, LEAGUE_TEAMS, SEASON_AWARDS, MATCHUP_CONTEXT, WEEKLY_RECAPS, WEEKLY_AWARDS,
 )
 GLOBAL_PRODUCTS = frozenset({NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY})
 
@@ -175,6 +176,8 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
         return _written(materialize_league_history(root, output, league, product, None, False)), 0
     if product == LEAGUE_STANDINGS:
         return _written(materialize_league_standings(root, output, league, None, False)), 0
+    if product in (SEASON_AWARDS, WEEKLY_AWARDS):
+        return int(materialize_awards(root, product, "all", league=league, check_only=False)["Written"]), 0
     if product == LEAGUE_RIVALRY:
         return _written(materialize_league_rivalry(root, output, league, None, False)), 0
     if product == LEAGUE_RECORDS:

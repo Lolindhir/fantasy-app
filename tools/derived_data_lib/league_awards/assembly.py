@@ -1,0 +1,113 @@
+"""Shared read-only family assembly for the C2a replay and C2b scoped writers.
+
+The caller supplies the same-input legacy standings or recap and skip
+witnesses. Family builders never read or write App output or the other
+Award family. History accepts only validated sibling season documents.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from data_roots import data_derived_dir, data_source_dir
+from derived_data import read_season_statistics
+from league_metadata import model_for
+from league_standings_sources import manifest_seasons
+from team_week_performance import audit_snapshot_provenance
+from team_week_performance_sources import (_league_source, resolve_week_positions,
+                                           resolve_slots_from_league, WeekSourceNotReady)
+from ..league_teams import season_teams_for
+from ..week_finality import resolve_week_finality
+from . import catalog, contracts, history, partitions
+
+
+def expected_seasons(lineage: dict, current: int) -> list[int]:
+    expected = sorted(s for s in manifest_seasons(lineage) if s <= current)
+    if not expected or current not in expected or len(expected) != len(set(expected)):
+        raise ValueError("Invalid award season scope")
+    return expected
+
+
+def _witness(repo_root: Path, league: str, lineage: dict, season: int) -> contracts.TeamWitnesses:
+    scope = contracts.Scope.from_manifest(lineage, season)
+    if scope.league != league:
+        raise ValueError("Wrong award league scope")
+    return contracts.TeamWitnesses(scope, {"Product": "league-teams", "CanonicalLeagueID": league,
+        "Seasons": [{"Season": season, "Teams": season_teams_for(repo_root, league, season)}]})
+
+
+def build_season_family(repo_root: Path, league: str, lineage: dict, current: int,
+                        metadata: dict, standings: dict[int, dict]) -> dict[Path, dict]:
+    """All season-awards partitions, using already computed standings facts."""
+    expected = expected_seasons(lineage, current)
+    if set(standings) != set(expected):
+        raise ValueError("Incomplete standings award scope")
+    docs = {}
+    previous = None
+    for season in expected:
+        doc = standings[season]
+        if any(doc["Models"][kind] != model_for(metadata, season, kind) for kind in ("Awards", "Standings")):
+            raise ValueError("Standings award model differs from metadata")
+        witness = _witness(repo_root, league, lineage, season)
+        finality = resolve_week_finality(repo_root, league, season)
+        statistics = read_season_statistics(data_derived_dir(repo_root), league, season) if (
+            doc["Models"]["Awards"] != "awards-v1") else None
+        docs[season] = partitions.build_season(
+            witness, finality, doc, statistics, has_previous=previous is not None, previous=previous)
+        previous = doc
+    root = Path("season-awards") / league
+    files = {root / f"{season}.json": doc for season, doc in docs.items()}
+    files[root / "history.json"] = history.season_history(lineage, docs, current)
+    files[root / "catalog.json"] = catalog.build_catalog()
+    return files
+
+
+def _optional(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def build_weekly_partition(repo_root: Path, league: str, lineage: dict, season: int,
+                           metadata: dict, recap: dict, evidence_skips: set[int]) -> dict:
+    """One season only; the upstream recap owner supplies its exact evidence."""
+    witness = _witness(repo_root, league, lineage, season)
+    finality = resolve_week_finality(repo_root, league, season)
+    derived = data_derived_dir(repo_root)
+    source = data_source_dir(repo_root) / "leagues" / league / "seasons" / str(season)
+    matchups, twp, provenance = {}, {}, {}
+    _, league_source = _league_source(repo_root, league, season)
+    for week in range(finality["StartWeek"], finality["LeagueScoredWeek"] + 1):
+        rows = _optional(source / "matchups" / f"week-{week}.json")
+        matchups[week] = [] if rows is None else rows if isinstance(rows, list) else [rows]
+        twp[week] = _optional(derived / "team-week-performance" / league / str(season) / f"{week:02d}.json")
+        if twp[week] is not None:
+            try:
+                positions = resolve_week_positions(repo_root, season, week, matchups[week])
+            except WeekSourceNotReady:
+                slots = None
+            else:
+                slots = resolve_slots_from_league(league_source["RosterPositions"], positions)
+            provenance[week] = audit_snapshot_provenance(
+                twp[week], scoring_settings=league_source["ScoringSettings"],
+                slots=slots, matchup_rows=matchups[week])
+    return partitions.build_weekly(
+        witness, finality, recap, model_for(metadata, season, "WeeklyRecap"), matchups, twp,
+        evidence_skips=evidence_skips, twp_provenance=provenance)
+
+
+def assemble_weekly_family(lineage: dict, current: int, selected: dict[int, dict],
+                           siblings: dict[int, dict], *, missing: dict[int, str] | None = None) -> dict[Path, dict]:
+    """Return only selected season writes plus history over selected and other siblings.
+
+    An omitted sibling is explicit missing coverage; overlapping inputs are
+    forbidden, so an old selected-season document cannot hide a new result.
+    The previous history and catalogue are never inputs.
+    """
+    expected = set(expected_seasons(lineage, current))
+    if set(selected) & set(siblings) or not (set(selected) | set(siblings)) <= expected:
+        raise ValueError("Invalid weekly award sibling scope")
+    summary = history.weekly_history(lineage, {**siblings, **selected}, current, missing=missing)
+    root = Path("weekly-awards") / lineage["CanonicalLeagueID"]
+    files = {root / f"{season}.json": doc for season, doc in sorted(selected.items())}
+    files[root / "history.json"] = summary
+    return files
