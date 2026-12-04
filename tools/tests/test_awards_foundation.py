@@ -460,6 +460,76 @@ class ScratchPartitionTests(unittest.TestCase):
                     publish.write_award_history(root, w.scope.league, writer)
                 self.assertEqual(before, target.read_bytes())
 
+    def test_app_history_missing_and_lagged_siblings_preserve_delivery_contract(self):
+        import weekly_recaps_app_publish as publish
+        w, recap, rows, twp = self.weekly_fixture()
+        league, season = w.scope.league, w.scope.season
+        current = season + 1
+        cw = witnesses(league, current)
+        lineage = self.lineage(w)
+        lineage["Seasons"].append({"Season": current, "CanonicalLeagueSeasonID": cw.scope.season_id})
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        lagged = partitions.build_weekly(cw, {**self.finality(cw), "LeagueScoredWeek": 0},
+            {"SchemaVersion": 1, "Season": str(current), "Weeks": []}, "weekly-recap-v2", {}, {})
+        expected = weekly_recaps.player_award_history({season: recap}, lambda pid, year: {})
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "data-derived" / "weekly-awards" / league
+            out.mkdir(parents=True)
+            historical_path = out / f"{season}.json"
+            current_path = out / f"{current}.json"
+            summary_path = out / "history.json"
+
+            def put(path, value):
+                path.write_text(json.dumps(value), encoding="utf-8")
+
+            put(historical_path, doc)
+            with patch.object(publish, "manifest", return_value=lineage), patch.object(
+                    publish, "current_season", return_value=current), patch.object(
+                    publish, "manifest_seasons", return_value=[season, current]), patch.object(
+                    publish, "load_league_metadata", return_value={}), patch.object(
+                    publish, "model_for", return_value="weekly-recap-v2"), patch(
+                    "derived_data_lib.league_player_refs.LeaguePlayerReferenceResolver.from_repo") as resolver:
+                resolver.return_value.resolve.return_value = {}
+                for reason in ("sibling-not-published", "current-sibling-scored-week-lag"):
+                    with self.subTest(reason=reason):
+                        if reason == "current-sibling-scored-week-lag":
+                            put(current_path, lagged)
+                        summary = history.weekly_history(lineage, {season: doc}, current,
+                                                         missing={current: reason})
+                        put(summary_path, summary)
+                        self.assertEqual(expected, publish.award_history_document(root, league))
+                writer = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
+                publish.write_award_history(root, league, writer)
+                writer.finish()
+                target = root / "public" / "data" / "PlayerAwardHistory.json"
+                before = target.read_bytes()
+                stamps = root / "public" / "data" / "Timestamps.json"
+                before_stamps = stamps.read_bytes()
+
+                # A summary that claims a present sibling must actually resolve it.
+                complete = history.weekly_history(lineage, {season: doc, current: lagged}, current)
+                put(summary_path, complete)
+                current_path.unlink()
+                with self.assertRaises(weekly_recaps.WeeklyRecapsError):
+                    publish.award_history_document(root, league)
+                put(current_path, lagged)
+                # A structurally valid but differently covered sibling is not
+                # interchangeable with the one bound by the history receipts.
+                changed = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp, {2})
+                put(historical_path, changed)
+                with self.assertRaises(weekly_recaps.WeeklyRecapsError):
+                    publish.award_history_document(root, league)
+                for scope in ("current", "history", "all"):
+                    with self.subTest(scope=scope):
+                        args = publish.parse_args(["--repo-root", str(root), "write", "--league", league,
+                                                   "--scope", scope, "--fail-on-error"])
+                        self.assertEqual(1, publish.run_write(args))
+                        self.assertEqual(before, target.read_bytes())
+                        self.assertEqual(before_stamps, stamps.read_bytes())
+                        self.assertFalse((root / "public" / "data" / "WeeklyRecaps.json").exists())
+                        self.assertFalse((root / "public" / "data" / "past_seasons").exists())
+
     def test_weekly_coverage_and_team_awards_independent_of_recap(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
