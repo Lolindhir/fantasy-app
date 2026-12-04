@@ -255,6 +255,26 @@ class HistoricalBaselineTests(unittest.TestCase):
                 print("C2b scoped publication receipt:", league, len(both),
                       sum(len(value) for value in both.values()), "bytes")
 
+                # C3 rebuilds both products without reading any prior selected
+                # output. Retain the C2b byte baseline for recap delivery.
+                recap_dir = derived / "weekly-recaps" / league
+                recap_baseline = {p.name: p.read_bytes() for p in recap_dir.glob("*.json")}
+                def c3(scope, check=False):
+                    return materialize_awards(root, "weekly-awards", scope, league=league,
+                                              check_only=check, source_weekly=True)
+                c3("current")
+                c3("history")
+                expected_c3 = snapshot()
+                self.assertEqual(recap_baseline, {p.name: p.read_bytes() for p in recap_dir.glob("*.json")})
+                self.assertEqual(0, c3("all", True)["WouldWrite"])
+                shutil.rmtree(family)
+                shutil.rmtree(recap_dir)
+                c3("history")
+                c3("current")
+                self.assertEqual(expected_c3, snapshot())
+                self.assertEqual(recap_baseline, {p.name: p.read_bytes() for p in recap_dir.glob("*.json")})
+                self.assertEqual(0, c3("all", True)["WouldWrite"])
+
     def test_twp_original_generator_byte_parity_in_scratch(self):
         targets = discover_finalized_weeks(ROOT)
         self.assertTrue(targets)

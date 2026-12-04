@@ -321,7 +321,9 @@ def team_awards_and_performance(
     matchup_rows: list[Any],
     participants: set[str],
     identity_map: dict[str, dict[str, dict[str, str]]] | None = None,
-) -> tuple[dict[str, Any], list[dict[str, Any]] | None]:
+    *,
+    project_awards: bool = True,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]] | None]:
     """TeamAwards plus the per-team lineup efficiency of one week from the same validated partition.
 
     The efficiency list is ``None`` (unknown, never zero) when the partition is missing. ``OptimalLineup`` players carry the Sleeper
@@ -329,7 +331,8 @@ def team_awards_and_performance(
     """
     path = repo_root / DATA_DERIVED_ROOT / "team-week-performance" / league_id / str(season) / f"{week:02d}.json"
     if not path.is_file():
-        return {"State": "unavailable", "BestManager": [], "BestCoach": []}, None
+        return ({"State": "unavailable", "BestManager": [], "BestCoach": []}
+                if project_awards else None), None
     derived = _read(path, "TeamWeekPerformance partition")
     where = f"{season}/W{week}"
     if (
@@ -378,7 +381,7 @@ def team_awards_and_performance(
     # An empty winner array is valid (for example zero potential), absent fields are not.
     if not isinstance(awards, dict) or "BestManagerRosterIDs" not in awards or "BestCoachRosterIDs" not in awards:
         raise WeeklyRecapsError(f"WeeklyRecaps TeamAwards derived winner evidence is missing: {where}")
-    result: dict[str, Any] = {"State": "available", "BestManager": [], "BestCoach": []}
+    result = {"State": "available", "BestManager": [], "BestCoach": []} if project_awards else None
     for name in ("BestManager", "BestCoach"):
         seen: set[str] = set()
         winners: list[dict[str, Any]] = []
@@ -388,6 +391,10 @@ def team_awards_and_performance(
                 raise WeeklyRecapsError(f"WeeklyRecaps TeamAwards winner has invalid/duplicate roster ID: {where}")
             seen.add(roster_id)
             team = teams[roster_id]
+            if not project_awards:
+                if name == "BestCoach" and value_of(team, "EfficiencyPercent") is None:
+                    raise WeeklyRecapsError(f"WeeklyRecaps TeamAwards coach winner lacks efficiency: {where}")
+                continue
             if name == "BestManager":
                 winners.append(
                     {
@@ -410,7 +417,8 @@ def team_awards_and_performance(
                         "MissedPoints": _num(value_of(team, "MissedPoints") or 0),
                     }
                 )
-        result[name] = sorted(winners, key=lambda w: w["CanonicalLeagueRosterID"])
+        if result is not None:
+            result[name] = sorted(winners, key=lambda w: w["CanonicalLeagueRosterID"])
     by_canonical = (identity_map or {}).get("ByCanonical", {})
     performance: list[dict[str, Any]] = []
     for roster_id, team in teams.items():
@@ -639,6 +647,7 @@ def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[di
 def resolve_core_with_skips(
     repo_root: Path, league_id: str, season: int, *,
     eligibility_evidence: dict[int, dict[str, Any]] | None = None,
+    include_team_awards: bool = True,
 ) -> tuple[dict[str, Any], list[tuple[int, str]], dict[int, PlayerAwardInputs]]:
     """Recap core and eligible player-award inputs, without player award selection.
 
@@ -741,9 +750,13 @@ def resolve_core_with_skips(
         except EvidenceGap as exc:
             skipped.append((week, str(exc)))
             continue
-        recap["TeamAwards"], recap["TeamPerformance"] = team_awards_and_performance(
-            repo_root, league_id, season, week, rows, set(team_values), identity_map
+        team_awards, performance = team_awards_and_performance(
+            repo_root, league_id, season, week, rows, set(team_values), identity_map,
+            project_awards=include_team_awards,
         )
+        if include_team_awards:
+            recap["TeamAwards"] = team_awards
+        recap["TeamPerformance"] = performance
         recap["WinProbabilities"] = pregame_win_probabilities(
             facts, team_values, identity_map, _pwf_projections(repo_root, league_id, season, week), team_range_model, win_prob_model
         )

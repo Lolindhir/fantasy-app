@@ -828,6 +828,74 @@ class ScratchPartitionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "finality receipt mismatch"):
                     award_materializer.plan_league(root, league, "weekly-awards", "current")
 
+    def test_source_weekly_paired_batch_scope_and_poisoned_outputs(self):
+        league, historical, current = "test-league", 2024, 2025
+        years = [historical, current]
+        lineage = {"CanonicalLeagueID": league, "Seasons": [
+            {"Season": year, "CanonicalLeagueSeasonID": f"{league}-{year}"} for year in years]}
+        def bounds(year):
+            return {**self.finality(witnesses(league, year)), "LeagueScoredWeek": 0}
+        def candidate(year, source=True):
+            recap = {"SchemaVersion": 1, "Season": str(year), "Weeks": [],
+                     "SeasonEfficiency": [], "UpsetCounts": []}
+            doc = partitions.build_weekly(witnesses(league, year), bounds(year), recap,
+                "weekly-recap-v1", {}, {}, source_evidence={"Eligibility": {}, "PlayerSelection": {}} if source else None)
+            return doc, recap
+        def scope_plan(root, league_id, scope):
+            return current, {"current": [current], "history": [historical], "all": years}[scope]
+        def forbid_legacy(*args, **kwargs):
+            raise AssertionError("C3 cannot read or replay a legacy recap")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            derived = root / "data-derived"
+            with patch.multiple(award_materializer, manifest=lambda *_: lineage,
+                                current_season=lambda *_: current, load_league_metadata=lambda *_: {},
+                                validate_against_manifest=lambda *_: None, model_for=lambda *_: "weekly-recap-v1",
+                                seasons_for_scope=scope_plan, resolve_week_finality=lambda r, l, y: bounds(y),
+                                resolve_with_skips=forbid_legacy, read_model=forbid_legacy), \
+                 patch.object(assembly, "build_weekly_from_core",
+                              side_effect=lambda r, l, ln, y, md, *, source_receipts: candidate(y, source_receipts)):
+                def materialize(scope, check=False):
+                    return award_materializer.materialize(root, "weekly-awards", scope, league=league,
+                        check_only=check, source_weekly=True)
+                def snapshot():
+                    return {p.relative_to(derived): p.read_bytes() for p in derived.rglob("*.json")}
+                old, recap = candidate(historical, False)
+                old_path = Path("weekly-awards") / league / f"{historical}.json"
+                recap_path = Path("weekly-recaps") / league / f"{historical}.json"
+                for relative, value in ((old_path, storage.serialize(old)), (recap_path, storage.serialize_recap(recap))):
+                    path = derived / relative
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(value, encoding="utf-8")
+                prior = snapshot()
+                self.assertEqual(3, materialize("current")["Written"])
+                mixed = snapshot()
+                self.assertEqual(prior[old_path], mixed[old_path])
+                self.assertEqual(prior[recap_path], mixed[recap_path])
+                self.assertEqual(0, materialize("current", True)["WouldWrite"])
+                materialize("history")
+                expected = snapshot()
+                self.assertEqual(5, len(expected))
+                self.assertEqual(0, materialize("all", True)["WouldWrite"])
+                current_award = Path("weekly-awards") / league / f"{current}.json"
+                current_recap = Path("weekly-recaps") / league / f"{current}.json"
+                for path in (current_award, current_recap, current_award.with_name("history.json")):
+                    (derived / path).write_text("poison", encoding="utf-8")
+                materialize("current")
+                self.assertEqual(expected, snapshot())
+                files, siblings = award_materializer.plan_league(root, league, "weekly-awards", "current",
+                                                                  source_weekly=True)
+                files[current_recap]["Season"] = str(historical)
+                with self.assertRaisesRegex(ValueError, "Recap document/path/eligibility"):
+                    storage.write_batch(derived, files, allowed=set(files), siblings=siblings, include_recaps=True)
+                self.assertEqual(expected, snapshot())
+                clean = root / "clean"
+                for scope in ("history", "current"):
+                    award_materializer.materialize(clean, "weekly-awards", scope, league=league,
+                                                  check_only=False, source_weekly=True)
+                self.assertEqual(expected, {p.relative_to(clean / "data-derived"): p.read_bytes()
+                                           for p in (clean / "data-derived").rglob("*.json")})
+
     def test_scoped_storage_leaves_siblings_and_preflights_every_path(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)

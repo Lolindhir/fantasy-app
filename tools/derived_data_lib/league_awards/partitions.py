@@ -193,11 +193,12 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
             player_raw, witness, week, model, matchup_ids=identities["MatchupIDs"],
             player_ids=identities["PlayerIDs"], unavailable_reason=reason)
         if raw is not None:
-            if twp is not None:
-                _require(adapters.legacy_team_week_results(team) == raw["TeamAwards"],
-                         "TWP winner/metric parity failure")
-            else:
-                _require(raw["TeamAwards"]["State"] == "unavailable", "Recap has awards without TWP")
+            if source_evidence is None or "TeamAwards" in raw:
+                if twp is not None:
+                    _require(adapters.legacy_team_week_results(team) == raw["TeamAwards"],
+                             "TWP winner/metric parity failure")
+                else:
+                    _require(raw["TeamAwards"]["State"] == "unavailable", "Recap has awards without TWP")
             _require(adapters.legacy_player_week_results(player) == player_raw,
                      "Player award replay parity failure")
         results = team + player

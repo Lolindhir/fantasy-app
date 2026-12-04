@@ -114,7 +114,8 @@ def build_weekly_from_core(repo_root: Path, league: str, lineage: dict, season: 
     eligibility = {} if input_evidence is not None or source_receipts else None
     selections = {}
     core, skips, award_inputs = resolve_core_with_skips(
-        repo_root, league, season, eligibility_evidence=eligibility)
+        repo_root, league, season, eligibility_evidence=eligibility,
+        include_team_awards=not source_receipts)
     model = model_for(metadata, season, "WeeklyRecap")
     expected = {row["Week"] for row in core["Weeks"]} if model == "weekly-recap-v2" else set()
     if set(award_inputs) != expected or any(
@@ -124,7 +125,9 @@ def build_weekly_from_core(repo_root: Path, league: str, lineage: dict, season: 
     # adapter, not as a second independently persisted legacy recap.
     projection = {**core, "Weeks": []}
     for row in core["Weeks"]:
-        item = {"Week": row["Week"], "TeamAwards": row["TeamAwards"]}
+        item = {"Week": row["Week"]}
+        if not source_receipts:
+            item["TeamAwards"] = row["TeamAwards"]
         evidence = award_inputs.get(row["Week"])
         if evidence is not None:
             item["PlayerAwards"], selection = evidence.select_with_evidence(repo_root, season, row["Week"])
