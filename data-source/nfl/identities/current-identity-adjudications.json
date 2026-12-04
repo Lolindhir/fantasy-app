@@ -5428,6 +5428,39 @@
           "Summary": "nflverse.players row GSIS 00-0040697 (Northwestern TE, born 2000-09-05) carries PFR GordTh00; the stale temporal owner is GSIS 00-0030773 (Michigan DB, born 1991-03-20) without that PFR token. Pro-Football-Reference page https://www.pro-football-reference.com/players/G/GordTh00.htm lists a Northwestern TE (secondary evidence, reviewed in the issue; the page is not machine-verifiable here because of a Cloudflare challenge)."
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-issue1779-pfr-BatePh00",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-04",
+      "TargetCanonicalPlayerID": "NFLP-1099b536241fb80e2975",
+      "SourceCanonicalPlayerIDs": [
+        "NFLP-a38946a1a26f7ab3ba63"
+      ],
+      "SubjectLabel": "Phil Bates",
+      "ResolutionKind": "stale-temporal-mapping-retirement",
+      "ConflictPolicy": "retire-exact-stale-temporal-mapping",
+      "ProviderAssignments": [
+        {
+          "Provider": "PFR",
+          "ExternalID": "BatePh00"
+        }
+      ],
+      "ReviewedSourceBridge": {
+        "Source": "nflverse.players",
+        "GSIS": "00-0029389",
+        "Provider": "PFR",
+        "ExternalID": "BatePh00"
+      },
+      "Rationale": "Only the 2026 temporal PFR mapping of the provider-only placeholder record and the resulting two-party ambiguity are retired for the observation season; the token is claimed by the GSIS-bearing canonical record in the current nflverse.players row. No token other than BatePh00 moves, no CanonicalPlayerID is created, merged or retired, the placeholder keeps its ESB token and every earlier season stays untouched. Whether the two records are one person is not decided here (see the open merge question in Issue 1779).",
+      "Evidence": [
+        {
+          "Source": "Issue 1779 pinned audit and reviewed evidence",
+          "Summary": "nflverse.players row GSIS 00-0029389 (WR, last season 2014) carries PFR BatePh00 as the sole observed claimant; the placeholder (ESB BAT138483, WR, Ohio/Iowa State, born 1989-09-20, 2012-2014) holds the token only through a 2026 temporal mapping. Pro-Football-Reference https://www.pro-football-reference.com/players/B/BatePh00.htm lists Phil Bates, WR, born 1989-09-20, one 2014 game (secondary evidence, not machine-verifiable here because of a Cloudflare challenge)."
+        }
+      ]
     }
   ]
 }

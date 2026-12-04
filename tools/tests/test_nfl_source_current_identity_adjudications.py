@@ -743,6 +743,27 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         # Replay on the corrected state changes nothing.
         self.assertEqual([], _retire_transferred_claims(provider_claims, [], [], 2026))
 
+    def test_phil_bates_pfr_token_is_mapping_only_and_conflict_free(self) -> None:
+        mappings = json.loads(
+            (ROOT / "data-source/nfl/identities/provider-mappings.json").read_text(encoding="utf-8-sig")
+        )
+        owners = {
+            (m["CanonicalPlayerID"], m["FirstObservedSeason"], m["LastObservedSeason"])
+            for m in mappings["Mappings"]
+            if m["Provider"] == "PFR" and m["ExternalID"] == "BatePh00"
+        }
+        self.assertEqual({("NFLP-1099b536241fb80e2975", 2026, 2026)}, owners)
+        self.assertFalse(
+            [c for c in mappings["Conflicts"] if c["Provider"] == "PFR" and c["ExternalID"] == "BatePh00"]
+        )
+        # Mapping-only: the placeholder keeps its own ESB token and both records still exist.
+        placeholder = {
+            m["ExternalID"]
+            for m in mappings["Mappings"]
+            if m["CanonicalPlayerID"] == "NFLP-a38946a1a26f7ab3ba63" and m["Provider"] == "ESB"
+        }
+        self.assertEqual({"BAT138483"}, placeholder)
+
     def test_repository_source_is_valid_against_current_identity_state(self) -> None:
         players = json.loads(
             (ROOT / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
