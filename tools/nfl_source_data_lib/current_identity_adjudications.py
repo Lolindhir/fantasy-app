@@ -16,6 +16,12 @@ SUPPRESSION_KIND = "upstream-claim-suppression"
 DOB_KIND = "reviewed-birthdate-correction"
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
 STALE_MAPPING_KIND = "stale-temporal-mapping-retirement"
+# Decisions that state a fact about an exact upstream row rather than about one season's
+# temporal mapping state; they keep applying in later observation seasons. Every season the
+# state validation re-checks them and fails closed on contradiction.
+CARRY_FORWARD_KINDS = frozenset(
+    {SUPPRESSION_KIND, MERGE_KIND, DOB_KIND, _REASSIGNMENT_KIND, _OVERRIDE_KIND, _UNOWNED_KIND}
+)
 _MERGE_ANCHOR_CROSS = "cross-provider-id-equality"
 _MERGE_ANCHOR_ATTRIBUTES = "attribute-agreement"
 _MERGE_ANCHOR_SHARED = "shared-provider-token"
@@ -708,7 +714,9 @@ def load_current_identity_adjudications(
             _required_text(evidence_item, "Source", context=evidence_context)
             _required_text(evidence_item, "Summary", context=evidence_context)
 
-        if season != observation_season:
+        if season > observation_season or (
+            season != observation_season and resolution_kind not in CARRY_FORWARD_KINDS
+        ):
             continue
 
         decisions.append(
@@ -731,8 +739,28 @@ def load_current_identity_adjudications(
         )
 
     _validate_merge_topology(entries)
+    _validate_carry_forward_topology(entries)
     decisions.sort(key=lambda item: item["AdjudicationID"])
     return decisions
+
+
+def _validate_carry_forward_topology(entries: list[dict[str, Any]]) -> None:
+    """Carried decisions of different seasons apply together later, so they must agree."""
+    carried = [item for item in entries if item["ResolutionKind"] in CARRY_FORWARD_KINDS]
+    token_targets: dict[tuple[str, str], tuple[str, str]] = {}
+    for item in carried:
+        for assignment in item.get("ProviderAssignments") or []:
+            token = (str(assignment["Provider"]), str(assignment["ExternalID"]))
+            target = str(item["TargetCanonicalPlayerID"])
+            previous = token_targets.setdefault(token, (target, item["AdjudicationID"]))
+            if previous[0] != target:
+                raise ValueError(
+                    "Carried identity adjudications assign one provider token to different "
+                    f"players across seasons: {token[0]}/{token[1]} "
+                    f"({previous[1]}, {item['AdjudicationID']})"
+                )
+    # Merge chains and double merges are checked over all seasons at once.
+    _validate_merge_topology([{**item, "Season": 0} for item in carried])
 
 
 def _validate_merge_topology(entries: list[dict[str, Any]]) -> None:
