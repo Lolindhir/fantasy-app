@@ -7,6 +7,7 @@ by name or reads an earlier history.json. Catalogue delivery is not an input.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
 
@@ -178,6 +179,165 @@ def weekly_history(manifest: dict, documents: dict[int, dict], current: int, *,
                                                 grouping, root["Coverage"], candidates, leaders))
     contracts.validate_history_envelope(root, league, expected)
     return root
+
+
+
+def render_player_history(manifest: dict, summary: dict, documents: dict[int, dict],
+                          refs: Callable[[str, int], dict[str, Any]]) -> dict:
+    """Legacy App delivery from central aggregations and their occurrence refs.
+
+    No grouping, sorting, winner selection or leader computation. Detail metrics
+    remain owned by the season partitions; only the existing season-aware
+    reference lookup supplies display names/pictures.
+    """
+    current = summary["CurrentSeason"]
+    missing = {row["Season"]: row["ReasonCode"]
+               for row in summary["Coverage"]["MissingSeasonReasons"]}
+    root, expected = _prepare("weekly-awards", manifest, documents, current, missing=missing)
+    league = root["CanonicalLeagueID"]
+    contracts.validate_history_envelope(summary, league, expected)
+    if summary["Product"] != "weekly-awards" or summary["Rules"] != [player_history_v1.MODEL_ID]:
+        raise ValueError("Wrong weekly history contract")
+    if summary["Models"] != root["Models"] or any(
+            summary["Coverage"].get(key) != value for key, value in root["Coverage"].items()):
+        raise ValueError("History/season coverage contradiction")
+
+    aliases = dict(catalog.PLAYER_ALIASES)
+    definitions = set(aliases.values())
+    index = {}
+    covered = []
+    receipts = []
+    for season in expected:
+        doc = documents.get(season)
+        weeks = []
+        consumed = []
+        if doc is None:
+            receipts.append(_sibling_receipt("weekly-awards", league, season, None, False))
+        else:
+            for week in doc["Weeks"]:
+                results = [r for r in week["Results"] if r["DefinitionID"] in definitions]
+                raw = adapters.legacy_player_week_results(results)
+                occurrences = [_occurrence(r, w) for r in results for w in r["Winners"]]
+                consumed.append({"Week": week["Week"],
+                                 "PlayerAwardsState": None if raw is None else raw["State"],
+                                 "Occurrences": occurrences})
+                if raw is None or raw["State"] != "available":
+                    continue
+                weeks.append(week["Week"])
+                for result in results:
+                    definition = result["DefinitionID"]
+                    alias = next(k for k, v in aliases.items() if v == definition)
+                    for winner, entry in zip(result["Winners"], raw[alias], strict=True):
+                        occurrence = _occurrence(result, winner)
+                        key = (season, week["Week"], definition, winner["Order"])
+                        if key in index:
+                            raise ValueError("Duplicate season occurrence")
+                        index[key] = (occurrence, entry)
+            receipts.append(_sibling_receipt("weekly-awards", league, season,
+                                             {"Coverage": _coverage_projection(doc), "Occurrences": consumed}, True))
+        covered.append({"Season": season, "Weeks": weeks})
+    if summary["Inputs"] != receipts or summary["Coverage"]["PlayerAwardWeeks"] != covered:
+        raise ValueError("History/season receipt contradiction")
+
+    aggregations = {}
+    for aggregation in summary["Aggregations"]:
+        key = (aggregation["DefinitionID"], aggregation["Period"].get("Season"))
+        if (key in aggregations or aggregation["RuleID"] != player_history_v1.MODEL_ID
+                or aggregation["GroupingRuleID"] != "legacy-provider-player-id"):
+            raise ValueError("Invalid player history aggregation")
+        aggregations[key] = aggregation
+    period = {"Kind": "all-time", "ThroughSeason": current, "Scope": "all-league-weeks"}
+    overall = aggregations[("player-award-history", None)]
+    if overall["Period"] != period:
+        raise ValueError("Wrong all-time player history period")
+
+    def player_id(key):
+        pid = key["ID"]
+        if key != _key("legacy-provider-player-id", pid, league):
+            raise ValueError("Wrong player history subject key")
+        return pid
+
+    def counts(row):
+        if set(row["Counts"]) != definitions:
+            raise ValueError("Wrong player history definition inventory")
+        projected = {alias: row["Counts"][definition] for alias, definition in aliases.items()}
+        if (any(type(value) is not int or value < 0 for value in projected.values())
+                or row["Count"] != sum(projected.values())):
+            raise ValueError("Invalid published player history counts")
+        return projected
+
+    players = []
+    by_id = {}
+    used = set()
+    for row in overall["Rows"]:
+        pid = player_id(row["SubjectKey"])
+        if pid in by_id:
+            raise ValueError("Duplicate player history row")
+        entries = []
+        first = None
+        last_season = None
+        for occurrence in row["OccurrenceRefs"]:
+            key = (occurrence["Season"], occurrence["Week"], occurrence["DefinitionID"], occurrence["WinnerOrder"])
+            match = index.get(key)
+            if (match is None or key in used or match[0] != occurrence
+                    or match[1]["PlayerID"] != pid):
+                raise ValueError("Unresolved or contradictory player history occurrence")
+            used.add(key)
+            entry = match[1]
+            if first is None:
+                first = entry
+            last_season = key[0] if last_season is None else max(last_season, key[0])
+            entries.append({"Season": key[0], "Week": key[1],
+                            "Award": next(alias for alias, definition in aliases.items() if definition == key[2]),
+                            **{k: v for k, v in entry.items() if k not in ("PlayerID", "CanonicalPlayerID", "Position")}})
+        if first is None or row["Count"] != len(entries):
+            raise ValueError("Player history occurrence count contradiction")
+        ref = refs(pid, last_season)
+        player = {"PlayerID": pid, "CanonicalPlayerID": ref.get("CanonicalPlayerID") or first["CanonicalPlayerID"],
+                  "Name": ref.get("Name"), "Position": ref.get("Position") or first["Position"],
+                  "Picture": ref.get("Picture"), "Counts": counts(row), "Total": row["Count"], "Entries": entries}
+        players.append(player)
+        by_id[pid] = player
+    if used != set(index):
+        raise ValueError("Player history omits season occurrences")
+
+    seasons = []
+    for item in covered:
+        if not item["Weeks"]:
+            continue
+        season = item["Season"]
+        aggregation = aggregations[("player-award-history", season)]
+        if (aggregation["Period"] != {"Kind": "season", "Season": season, "Scope": "all-league-weeks"}
+                or aggregation["Coverage"] != {"Season": season, "EvaluatedWeeks": item["Weeks"]}):
+            raise ValueError("Wrong season player history coverage")
+        ranking = []
+        seen = set()
+        for row in aggregation["Rows"]:
+            pid = player_id(row["SubjectKey"])
+            if pid not in by_id or pid in seen:
+                raise ValueError("Invalid season player history row")
+            seen.add(pid)
+            ranking.append({"PlayerID": pid, "Counts": counts(row), "Total": row["Count"]})
+        seasons.append({**item, "Players": ranking})
+
+    leaders = {}
+    for alias, definition in aliases.items():
+        aggregation = aggregations[(definition, None)]
+        if aggregation["Period"] != period:
+            raise ValueError("Wrong player leader period")
+        candidates = {player_id(row["SubjectKey"]): row["Count"] for row in aggregation["Rows"]}
+        leaders[alias] = []
+        seen = set()
+        for subject in aggregation["Leaders"]:
+            pid = player_id(subject)
+            player = by_id.get(pid)
+            count = candidates.get(pid)
+            if player is None or pid in seen or count != player["Counts"][alias] or not count:
+                raise ValueError("Invalid player leader reference")
+            seen.add(pid)
+            leaders[alias].append({"PlayerID": pid, "Name": player["Name"],
+                                   "Position": player["Position"], "Count": count})
+    return {"SchemaVersion": 1, "Awards": list(aliases), "Seasons": seasons, "Leaders": leaders, "Players": players}
 
 
 def season_history(manifest: dict, documents: dict[int, dict], current: int) -> dict:

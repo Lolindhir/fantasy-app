@@ -547,6 +547,35 @@ class ScratchPartitionTests(unittest.TestCase):
                                    ("PlayerID", "CanonicalPlayerID", "Position")}})
             self.assertEqual(expected["Entries"], entries)
 
+    def test_render_player_history_uses_central_aggregates_and_season_details(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        documents = {w.scope.season: doc}
+        lineage = self.lineage(w)
+        summary = history.weekly_history(lineage, documents, w.scope.season)
+        def refs(pid, season):
+            self.assertEqual(w.scope.season, season)
+            return {"Name": "Same Name", "Position": None, "Picture": None, "CanonicalPlayerID": None}
+        baseline = weekly_recaps.player_award_history({w.scope.season: recap}, refs)
+        self.assertEqual(baseline, history.render_player_history(lineage, summary, documents, refs))
+        changed = copy.deepcopy(doc)
+        result = changed["Weeks"][0]["Results"][2]
+        result["Winners"][0]["Metrics"][0]["Value"] += 1
+        self.assertEqual(summary, history.weekly_history(lineage, {w.scope.season: changed}, w.scope.season))
+        rendered = history.render_player_history(lineage, summary, {w.scope.season: changed}, refs)
+        self.assertNotEqual(baseline, rendered)
+        self.assertEqual([p["Counts"] for p in baseline["Players"]], [p["Counts"] for p in rendered["Players"]])
+        broken = copy.deepcopy(summary)
+        broken["Aggregations"][0]["Rows"][0]["OccurrenceRefs"][0]["WinnerOrder"] = 99
+        with self.assertRaisesRegex(ValueError, "occurrence"):
+            history.render_player_history(lineage, broken, documents, refs)
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            history.render_player_history(lineage, summary, {}, refs)
+        broken = copy.deepcopy(summary)
+        broken["Inputs"][0]["Digest"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "receipt"):
+            history.render_player_history(lineage, broken, documents, refs)
+
     def test_history_receipts_include_models_coverage_not_cosmetics(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
