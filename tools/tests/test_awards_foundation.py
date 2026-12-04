@@ -366,6 +366,31 @@ class ScratchPartitionTests(unittest.TestCase):
         self.assertEqual("unavailable", absent["Weeks"][1]["EvaluationState"])
         self.assertIsNone(absent["Weeks"][1]["Results"][0]["SourceRef"]["ContractVersion"])
 
+    def test_team_compatibility_projection_distinguishes_missing_and_empty(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        twp[2] = None
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        team = doc["Weeks"][1]["Results"][:2]
+        self.assertEqual({"State": "unavailable", "BestManager": [], "BestCoach": []},
+                         adapters.legacy_team_week_results(team))
+        empty = copy.deepcopy(team)
+        for result in empty:
+            result["ResultState"] = "no-winner"
+        self.assertEqual({"State": "available", "BestManager": [], "BestCoach": []},
+                         adapters.legacy_team_week_results(empty))
+        mixed = copy.deepcopy(team)
+        mixed[0]["ResultState"] = "no-winner"
+        with self.assertRaisesRegex(ValueError, "availability"):
+            adapters.legacy_team_week_results(mixed)
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            adapters.legacy_team_week_results(team[:1])
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            adapters.legacy_team_week_results([team[0], team[0]])
+        bad = copy.deepcopy(team)
+        bad[0]["Winners"] = doc["Weeks"][0]["Results"][0]["Winners"]
+        with self.assertRaisesRegex(ValueError, "contains winners"):
+            adapters.legacy_team_week_results(bad)
+
     def test_weekly_receipts_ignore_unconsumed_fields_and_reject_bad_evidence(self):
         w, recap, rows, twp = self.weekly_fixture()
         def build():

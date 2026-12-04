@@ -173,8 +173,19 @@ def team_week_awards(document: Mapping[str, Any], witnesses: TeamWitnesses) -> l
 
 
 def legacy_team_week_results(results: list[dict[str, Any]]) -> dict[str, Any]:
-    projected: dict[str, Any] = {"State": "available"}
     by_id = {row["DefinitionID"]: row for row in results}
+    if len(by_id) != len(results) or set(by_id) != {key for _, key, _ in _TEAM_AWARDS}:
+        raise ValueError("Invalid team award definition inventory")
+    states = {row["ResultState"] for row in results}
+    if states == {"unavailable"}:
+        if any(row["Winners"] for row in results):
+            raise ValueError("Unavailable team award contains winners")
+        return {"State": "unavailable", **{legacy: [] for legacy, _, _ in _TEAM_AWARDS}}
+    if not states <= {"awarded", "no-winner"}:
+        raise ValueError("Contradictory team award availability")
+    if any((row["ResultState"] == "awarded") != bool(row["Winners"]) for row in results):
+        raise ValueError("Contradictory team award winners")
+    projected: dict[str, Any] = {"State": "available"}
     for legacy, key, fields in _TEAM_AWARDS:
         projected[legacy] = []
         for entry in by_id[key]["Winners"]:
