@@ -11,7 +11,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
-from derived_data_lib.league_awards import adapters, catalog, contracts, compare, weekly_witnesses, partitions, history, scratch
+from derived_data_lib.league_awards import adapters, catalog, contracts, compare, weekly_witnesses, partitions, history, scratch, assembly
 from derived_data_lib.models import registry
 from derived_data_lib.models.awards import v1 as awards_v1
 from data_roots import DATA_SOURCE_ROOT
@@ -372,6 +372,26 @@ class ScratchPartitionTests(unittest.TestCase):
         self.assertEqual([{"Season": w.scope.season, "Weeks": [1]}], summary["Coverage"]["PlayerAwardWeeks"])
         with self.assertRaises(ValueError):
             history.weekly_history(self.lineage(witnesses("other-league")), {w.scope.season: doc}, w.scope.season)
+
+    def test_scoped_weekly_assembly_only_returns_selected_seasons(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        lineage = self.lineage(w)
+        current = w.scope.season + 1
+        lineage["Seasons"].append({"Season": current, "CanonicalLeagueSeasonID": f"{w.scope.league}-{current}"})
+        root = Path("weekly-awards") / w.scope.league
+        history_path = root / "history.json"
+        selected_path = root / f"{w.scope.season}.json"
+        historical = assembly.assemble_weekly_family(lineage, current, {w.scope.season: doc}, {})
+        self.assertEqual({selected_path, history_path}, set(historical))
+        self.assertEqual([current], historical[history_path]["Coverage"]["MissingSeasons"])
+        current_run = assembly.assemble_weekly_family(lineage, current, {}, {w.scope.season: doc})
+        self.assertEqual({history_path}, set(current_run))
+        self.assertEqual(historical[history_path], current_run[history_path])
+        with self.assertRaisesRegex(ValueError, "sibling scope"):
+            assembly.assemble_weekly_family(lineage, current, {w.scope.season: doc}, {w.scope.season: doc})
+        with self.assertRaisesRegex(ValueError, "sibling scope"):
+            assembly.assemble_weekly_family(lineage, current, {current + 1: doc}, {})
 
     def test_season_replay_and_history_preserve_legacy_winners(self):
         w = witnesses()

@@ -13,23 +13,13 @@ import re
 from pathlib import Path
 from typing import Any
 
-from data_roots import data_derived_dir, data_meta_dir, data_source_dir
-from derived_data import build_league_standings, read_season_statistics
-from league_metadata import list_league_ids, load_league_metadata, model_for, validate_against_manifest
-from league_standings_sources import current_season, manifest, manifest_seasons
+from data_roots import data_meta_dir
+from derived_data import build_league_standings
+from league_metadata import list_league_ids, load_league_metadata, validate_against_manifest
+from league_standings_sources import current_season, manifest
 from weekly_recaps_materialize import _atomic_write
-from ..league_teams import season_teams_for
-from ..week_finality import resolve_week_finality
 from ..weekly_recaps import resolve_with_skips
-from . import catalog, contracts, history, partitions
-
-
-def _read(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _optional(path: Path) -> Any:
-    return _read(path) if path.is_file() else None
+from . import assembly
 
 
 def _league_id(value: str) -> str:
@@ -51,46 +41,17 @@ def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
     current = current_season(lineage)
     metadata = load_league_metadata(league, data_meta_dir(repo_root))
     validate_against_manifest(metadata, lineage)
-    expected = [s for s in manifest_seasons(lineage) if s <= current]
-    if not expected or current not in expected:
-        raise ValueError("Missing current league season")
+    expected = assembly.expected_seasons(lineage, current)
     old_standings = build_league_standings(repo_root, league)
     old_standings = {s: old_standings[s] for s in expected}
-    old_recaps = {}
-    derived = data_derived_dir(repo_root)
-    source = data_source_dir(repo_root) / "leagues" / league / "seasons"
-    season_docs, weekly_docs = {}, {}
-    previous = None
+    files = assembly.build_season_family(repo_root, league, lineage, current, metadata, old_standings)
+    old_recaps, weekly_docs = {}, {}
     for year in expected:
-        scope = contracts.Scope.from_manifest(lineage, year)
-        witness = contracts.TeamWitnesses(scope, {"Product": "league-teams", "CanonicalLeagueID": league,
-            "Seasons": [{"Season": year, "Teams": season_teams_for(repo_root, league, year)}]})
-        finality = resolve_week_finality(repo_root, league, year)
-        statistics = read_season_statistics(derived, league, year) if (
-            model_for(metadata, year, "Awards") != "awards-v1") else None
-        season_docs[year] = partitions.build_season(
-            witness, finality, old_standings[year], statistics, has_previous=previous is not None, previous=previous)
-        previous = old_standings[year]
         recap, skips = resolve_with_skips(repo_root, league, year)
         old_recaps[year] = recap
-        weeks = range(finality["StartWeek"], finality["LeagueScoredWeek"] + 1)
-        matchups, twp = {}, {}
-        for week in weeks:
-            path = source / str(year) / "matchups" / f"week-{week}.json"
-            rows = _optional(path)
-            matchups[week] = [] if rows is None else rows if isinstance(rows, list) else [rows]
-            twp[week] = _optional(derived / "team-week-performance" / league / str(year) / f"{week:02d}.json")
-        weekly_docs[year] = partitions.build_weekly(
-            witness, finality, recap, model_for(metadata, year, "WeeklyRecap"), matchups, twp,
-            evidence_skips={w for w, _ in skips})
-    files = {}
-    for product, docs, reducer in (("season-awards", season_docs, history.season_history),
-                                   ("weekly-awards", weekly_docs, history.weekly_history)):
-        root = Path(product) / league
-        for year in expected:
-            files[root / f"{year}.json"] = docs[year]
-        files[root / "history.json"] = reducer(lineage, docs, current)
-    files[Path("season-awards") / league / "catalog.json"] = catalog.build_catalog()
+        weekly_docs[year] = assembly.build_weekly_partition(
+            repo_root, league, lineage, year, metadata, recap, {w for w, _ in skips})
+    files.update(assembly.assemble_weekly_family(lineage, current, weekly_docs, {}))
     return files, {"Standings": old_standings, "Recaps": old_recaps, "CurrentSeason": current}
 
 
