@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""C2b shadow materializer for the existing standings and recap writer scopes.
+
+Read-only --check or explicit --write. No App delivery, model selection
+changes or consumer cutover. The same candidate materializer is used by
+the clean-root restore probe; no prior selected output is an input.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from data_roots import data_derived_dir, data_meta_dir
+from league_metadata import list_league_ids, load_league_metadata, validate_against_manifest
+from league_standings_sources import current_season, manifest
+from weekly_recaps_materialize import read_model, seasons_for_scope
+from derived_data_lib.weekly_recaps import resolve_with_skips
+from derived_data_lib.league_awards import assembly, contracts, storage
+
+SEASON = "season-awards"
+WEEKLY = "weekly-awards"
+
+
+def _read(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple[dict[Path, dict], set[Path]]:
+    """Plan a complete league batch. Only unselected weekly siblings may be read."""
+    league = storage.league_id(league)
+    lineage = manifest(repo_root, league)
+    if lineage["CanonicalLeagueID"] != league:
+        raise ValueError("Award manifest identity mismatch")
+    current = current_season(lineage)
+    expected = assembly.expected_seasons(lineage, current)
+    metadata = load_league_metadata(league, data_meta_dir(repo_root))
+    validate_against_manifest(metadata, lineage)
+    derived = data_derived_dir(repo_root)
+    if product == SEASON and scope == "all":
+        standings = {year: _read(derived / "league-standings" / league / f"{year}.json") for year in expected}
+        return assembly.build_season_family(repo_root, league, lineage, current, metadata, standings), set()
+    if product != WEEKLY or scope not in {"current", "history", "all"}:
+        raise ValueError("Invalid award product/scope")
+    witness_current, seasons = seasons_for_scope(repo_root, league, scope)
+    if witness_current != current or not set(seasons) <= set(expected):
+        raise ValueError("Weekly award lifecycle scope mismatch")
+    selected, siblings = {}, {}
+    root = Path(WEEKLY) / league
+    sibling_paths = set()
+    for season in expected:
+        if season in seasons:
+            recap, skips = resolve_with_skips(repo_root, league, season)
+            persisted = read_model(derived, league, season)
+            # The replay retains the explicit skip witnesses not stored in the
+            # old recap schema. Never publish against a different legacy snapshot.
+            if persisted != recap:
+                raise ValueError(f"{league}/{season}: weekly recap shadow parity mismatch")
+            selected[season] = assembly.build_weekly_partition(
+                repo_root, league, lineage, season, metadata, recap, {week for week, _ in skips})
+        else:
+            relative = root / f"{season}.json"
+            sibling_paths.add(relative)
+            path = storage.safe_path(derived, relative)
+            if scope != "all" and path.is_file():
+                document = _read(path)
+                contracts.validate_season_partition(document, contracts.Scope.from_manifest(lineage, season))
+                if document["Product"] != WEEKLY:
+                    raise ValueError("Wrong weekly sibling product")
+                siblings[season] = document
+    # In a full restore never consume previously persisted awards. Lifecycle-
+    # excluded seasons are gaps; current/history use the other writer's siblings.
+    return assembly.assemble_weekly_family(lineage, current, selected, siblings), sibling_paths
+
+
+def materialize(repo_root: Path, product: str, scope: str, *, league: str | None = None,
+                check_only: bool = True) -> dict:
+    leagues = [league] if league is not None else sorted(list_league_ids(data_meta_dir(repo_root)))
+    if not leagues:
+        raise ValueError("No configured award leagues")
+    files, siblings = {}, set()
+    for league_id in leagues:
+        batch, read_only = plan_league(repo_root, league_id, product, scope)
+        files.update(batch)
+        siblings.update(read_only)
+    return storage.write_batch(data_derived_dir(repo_root), files, allowed=set(files),
+                               siblings=siblings, check_only=check_only)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--product", choices=(SEASON, WEEKLY), required=True)
+    parser.add_argument("--scope", choices=("all", "current", "history"), required=True)
+    parser.add_argument("--league")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--write", action="store_true")
+    mode.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        report = materialize(args.repo_root, args.product, args.scope, league=args.league, check_only=args.check)
+    except (ValueError, KeyError, TypeError, OSError, RuntimeError) as error:
+        print(f"awards shadow materialization: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, sort_keys=True))
+    return int(bool(report.get("WouldWrite")))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

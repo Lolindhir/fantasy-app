@@ -11,7 +11,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
-from derived_data_lib.league_awards import adapters, catalog, contracts, compare, weekly_witnesses, partitions, history, scratch, assembly
+from derived_data_lib.league_awards import adapters, catalog, contracts, compare, weekly_witnesses, partitions, history, scratch, assembly, storage
 from derived_data_lib.models import registry
 from derived_data_lib.models.awards import v1 as awards_v1
 from data_roots import DATA_SOURCE_ROOT
@@ -372,6 +372,33 @@ class ScratchPartitionTests(unittest.TestCase):
         self.assertEqual([{"Season": w.scope.season, "Weeks": [1]}], summary["Coverage"]["PlayerAwardWeeks"])
         with self.assertRaises(ValueError):
             history.weekly_history(self.lineage(witnesses("other-league")), {w.scope.season: doc}, w.scope.season)
+
+    def test_scoped_storage_leaves_siblings_and_preflights_every_path(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        lineage = self.lineage(w)
+        current = w.scope.season + 1
+        lineage["Seasons"].append({"Season": current, "CanonicalLeagueSeasonID": f"{w.scope.league}-{current}"})
+        relative = Path("weekly-awards") / w.scope.league
+        selected = relative / f"{w.scope.season}.json"
+        sibling = relative / f"{current}.json"
+        files = assembly.assemble_weekly_family(lineage, current, {w.scope.season: doc}, {})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / sibling).parent.mkdir(parents=True)
+            (root / sibling).write_text("other writer bytes", encoding="utf-8")
+            self.assertEqual(2, storage.write_batch(root, files, allowed=set(files), siblings={sibling})["Written"])
+            self.assertEqual(0, storage.write_batch(root, files, allowed=set(files), siblings={sibling})["Written"])
+            (root / selected).write_text("poison", encoding="utf-8")
+            self.assertEqual(1, storage.write_batch(root, files, allowed=set(files), siblings={sibling})["Written"])
+            self.assertEqual("other writer bytes", (root / sibling).read_text(encoding="utf-8"))
+            with self.assertRaisesRegex(ValueError, "write scope"):
+                storage.write_batch(root, files, allowed={selected}, siblings={sibling})
+            (root / sibling).unlink()
+            (root / sibling).symlink_to(root / "protected")
+            with self.assertRaisesRegex(ValueError, "Symlink"):
+                storage.write_batch(root, files, allowed=set(files), siblings={sibling})
+            self.assertFalse((root / "protected").exists())
 
     def test_scoped_weekly_assembly_only_returns_selected_seasons(self):
         w, recap, rows, twp = self.weekly_fixture()

@@ -44,7 +44,7 @@ def build_season_family(repo_root: Path, league: str, lineage: dict, current: in
     previous = None
     for season in expected:
         doc = standings[season]
-        if doc["Models"]["Awards"] != model_for(metadata, season, "Awards"):
+        if any(doc["Models"][kind] != model_for(metadata, season, kind) for kind in ("Awards", "Standings")):
             raise ValueError("Standings award model differs from metadata")
         witness = _witness(repo_root, league, lineage, season)
         finality = resolve_week_finality(repo_root, league, season)

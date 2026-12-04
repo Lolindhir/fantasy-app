@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
 from typing import Any
 
@@ -17,15 +16,9 @@ from data_roots import data_meta_dir
 from derived_data import build_league_standings
 from league_metadata import list_league_ids, load_league_metadata, validate_against_manifest
 from league_standings_sources import current_season, manifest
-from weekly_recaps_materialize import _atomic_write
 from ..weekly_recaps import resolve_with_skips
-from . import assembly
-
-
-def _league_id(value: str) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", value):
-        raise ValueError(f"Invalid CanonicalLeagueID: {value!r}")
-    return value
+from . import assembly, storage
+from .storage import serialize, league_id as _league_id
 
 
 def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
@@ -55,10 +48,6 @@ def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
     return files, {"Standings": old_standings, "Recaps": old_recaps, "CurrentSeason": current}
 
 
-def serialize(document: dict) -> str:
-    return json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n"
-
-
 def _scratch_root(repo_root: Path, out_root: Path) -> Path:
     if out_root.is_symlink():
         raise ValueError("Scratch root must not be a symlink")
@@ -70,48 +59,8 @@ def _scratch_root(repo_root: Path, out_root: Path) -> Path:
 
 def write_batch(repo_root: Path, out_root: Path, files: dict[Path, dict],
                 *, check_only: bool = False) -> dict:
-    """Preflight/serialize the complete batch before any file replacement.
-
-    Existing output is inspected only for byte comparison. All replacement
-    paths are bounded to the scratch product families; no deletion is allowed.
-    Each file is atomically replaced, not a production publication transaction.
-    """
     root = _scratch_root(repo_root, out_root)
-    encoded = {}
-    for relative, doc in files.items():
-        parts = relative.parts
-        if len(parts) != 3 or relative.is_absolute() or parts[0] not in {"season-awards", "weekly-awards"}:
-            raise ValueError(f"Invalid scratch output path: {relative}")
-        product, league, filename = parts
-        _league_id(league)
-        if filename not in {"catalog.json", "history.json"} and not re.fullmatch(r"[1-9][0-9]*\.json", filename):
-            raise ValueError(f"Invalid scratch partition: {relative}")
-        if (doc["Product"] != product or
-            (filename == "catalog.json" and (product != "season-awards" or doc["Partition"] != "catalog")) or
-            (filename != "catalog.json" and doc.get("CanonicalLeagueID") != league) or
-            (filename == "history.json" and doc["Partition"] != "history") or
-            (filename not in {"catalog.json", "history.json"} and
-             (doc["Partition"] != "season" or str(doc["Season"]) + ".json" != filename))):
-            raise ValueError(f"Scratch document/path mismatch: {relative}")
-        target = root / relative
-        if any(p.is_symlink() for p in (target, target.parent, target.parent.parent)):
-            raise ValueError(f"Symlink in scratch output route: {relative}")
-        if target.exists() and not target.is_file():
-            raise ValueError(f"Scratch target is not a regular file: {relative}")
-        encoded[relative] = serialize(doc)
-    # A full scratch batch must not silently leave orphan partitions behind.
-    for directory in {p.parent for p in encoded}:
-        for existing in (root / directory).rglob("*.json"):
-            if existing.relative_to(root) not in encoded:
-                raise ValueError(f"Unexpected existing scratch partition: {existing.relative_to(root)}")
-    changes = [p for p, text in sorted(encoded.items())
-               if not (root / p).is_file() or (root / p).read_bytes() != text.encode("utf-8")]
-    if not check_only:
-        for path in changes:
-            _atomic_write(root / path, encoded[path])
-    return {"Files": len(encoded), "Bytes": sum(len(t.encode("utf-8")) for t in encoded.values()),
-            "WouldWrite" if check_only else "Written": len(changes),
-            "ChangedPaths": [p.as_posix() for p in changes]}
+    return storage.write_batch(root, files, allowed=set(files), check_only=check_only)
 
 
 def materialize(repo_root: Path, out_root: Path, *, league: str | None = None,
