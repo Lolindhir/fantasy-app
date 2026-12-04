@@ -16,6 +16,12 @@ SUPPRESSION_KIND = "upstream-claim-suppression"
 DOB_KIND = "reviewed-birthdate-correction"
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
 STALE_MAPPING_KIND = "stale-temporal-mapping-retirement"
+# Issue #1779: a reviewed split of one person across a GSIS-bearing record and one provider-only
+# shell may resolve exact two-party conflicts, including on the GSIS anchor itself.
+SPLIT_SCOPE = "exact-two-party-conflicts"
+SPLIT_PROVIDERS = frozenset(
+    {"ESB", "NFL", "OTC", "MFL", "FantasyPros", "Rotowire", "GSIS", "ESPN", "PFF", "PFR"}
+)
 # Decisions that state a fact about an exact upstream row rather than about one season's
 # temporal mapping state; they keep applying in later observation seasons. Every season the
 # state validation re-checks them and fails closed on contradiction.
@@ -634,7 +640,14 @@ def load_current_identity_adjudications(
                         raise ValueError(f"{context}: invalid exact missing ESPN evidence")
                     date.fromisoformat(fallback["BirthDate"])
             elif source == "nflverse.players" and provider == "ESB":
-                if (set(bridge) != fields or len(local_tokens) != 3
+                if bridge.get("SplitScope") is not None:
+                    # Issue #1779 GSIS-split: one provider-only shell record that carries
+                    # the same person's tokens next to the GSIS-bearing record.
+                    if (set(bridge) != fields | {"SplitScope"} or bridge["SplitScope"] != SPLIT_SCOPE
+                            or not {"ESB", "NFL", "OTC"} <= {key for key, _ in local_tokens}
+                            or {key for key, _ in local_tokens} - SPLIT_PROVIDERS):
+                        raise ValueError(f"{context}: invalid provider-only split assignments")
+                elif (set(bridge) != fields or len(local_tokens) != 3
                         or {key for key, _ in local_tokens} != {"ESB", "NFL", "OTC"}):
                     raise ValueError(f"{context}: ESB bridge requires exact ESB/NFL/OTC assignments")
             elif source == "nflverse.ff-player-ids" and provider == "MFL":
@@ -931,17 +944,25 @@ def validate_current_identity_adjudications_against_state(
             anchor = ("GSIS", str(review["GSIS"]))
             if target_ids.get("GSIS") != anchor[1] or token_owners.get(anchor) != {target_id}:
                 raise ValueError(f"{adjudication_id}: reviewed GSIS target changed or has another owner")
-            if anchor in active_conflict_tokens:
+            split = bool(bridge and bridge.get("SplitScope") == SPLIT_SCOPE)
+
+            def conflict_is_resolvable(token):
+                if token not in active_conflict_tokens:
+                    return True
+                # Only an exact two-party conflict between target and the one shell source.
+                return split and active_conflict_members.get(token) == {target_id} | source_ids
+
+            if not conflict_is_resolvable(anchor):
                 raise ValueError(f"{adjudication_id}: reviewed GSIS anchor is conflicted")
             allowed = {target_id} | source_ids
 
             def check_reviewed_token(token, allowed_owners):
-                if token_owners.get(token, set()) - allowed_owners or token in active_conflict_tokens:
+                if token_owners.get(token, set()) - allowed_owners or not conflict_is_resolvable(token):
                     raise ValueError(f"{adjudication_id}: reviewed token has unexpected owner/conflict: {token}")
                 if active_mapping_owners.get(token, set()) - allowed_owners:
                     raise ValueError(f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}")
 
-            check_reviewed_token(anchor, {target_id})
+            check_reviewed_token(anchor, {target_id} | (source_ids if split else set()))
             if adjudication.get("ResolutionKind") == STALE_MAPPING_KIND:
                 statuses.append(
                     {

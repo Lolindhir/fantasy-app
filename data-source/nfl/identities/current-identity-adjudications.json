@@ -5461,6 +5461,200 @@
           "Summary": "nflverse.players row GSIS 00-0029389 (WR, last season 2014) carries PFR BatePh00 as the sole observed claimant; the placeholder (ESB BAT138483, WR, Ohio/Iowa State, born 1989-09-20, 2012-2014) holds the token only through a 2026 temporal mapping. Pro-Football-Reference https://www.pro-football-reference.com/players/B/BatePh00.htm lists Phil Bates, WR, born 1989-09-20, one 2014 game (secondary evidence, not machine-verifiable here because of a Cloudflare challenge)."
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-issue1779-gsis-split-nixon",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-04",
+      "ResolutionKind": "current-provider-reassignment",
+      "ConflictPolicy": "reject-active-conflict",
+      "TargetCanonicalPlayerID": "NFLP-b5ae9689506d83179401",
+      "SourceCanonicalPlayerIDs": [
+        "NFLP-e3481680b3cf659f9794"
+      ],
+      "ProviderAssignments": [
+        {
+          "Provider": "ESB",
+          "ExternalID": "NIX612810"
+        },
+        {
+          "Provider": "NFL",
+          "ExternalID": "63023"
+        },
+        {
+          "Provider": "OTC",
+          "ExternalID": "13706"
+        },
+        {
+          "Provider": "MFL",
+          "ExternalID": "17756"
+        },
+        {
+          "Provider": "FantasyPros",
+          "ExternalID": "28429"
+        },
+        {
+          "Provider": "Rotowire",
+          "ExternalID": "19985"
+        },
+        {
+          "Provider": "GSIS",
+          "ExternalID": "00-0040946"
+        },
+        {
+          "Provider": "ESPN",
+          "ExternalID": "4683165"
+        },
+        {
+          "Provider": "PFF",
+          "ExternalID": "144652"
+        }
+      ],
+      "ReviewedSourceBridge": {
+        "Source": "nflverse.players",
+        "GSIS": "00-0040946",
+        "Provider": "ESB",
+        "ExternalID": "NIX612810",
+        "SplitScope": "exact-two-party-conflicts"
+      },
+      "SubjectLabel": "Jaden Nixon",
+      "Rationale": "Jaden Nixon exists as one GSIS-bearing canonical record and one provider-only shell record without GSIS and without any current upstream source that carry the same person's tokens. Only the tokens the current nflverse.players and nflverse.ff-player-ids rows of GSIS 00-0040946 carry, and whose conflict consists of exactly these two records, move to the GSIS-bearing record for the observation season. No CanonicalPlayerID is created, merged or retired, no GSIS or birth date is changed, no earlier season is touched. NFLCom 63023 is no current upstream claim and stays quarantined. The decision rests solely on the upstream claim that the current nflverse rows of this GSIS carry these tokens; it makes no statement about the identity of the remaining shell data.",
+      "Evidence": [
+        {
+          "Source": "nflverse.players and nflverse.ff-player-ids raw-latest",
+          "Summary": "Current rows of GSIS 00-0040946 carry every assigned token; the shell record has no GSIS, no alias and no current upstream source."
+        },
+        {
+          "Source": "Issue 1779 reviewed evidence",
+          "Summary": "Rotowire lists born 2002-09-18 (the GSIS-bearing record); the shell carries 2002-09-19 (sidelinewire). The birth dates are left untouched."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-issue1779-gsis-split-taylor",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-04",
+      "ResolutionKind": "current-provider-reassignment",
+      "ConflictPolicy": "reject-active-conflict",
+      "TargetCanonicalPlayerID": "NFLP-086689fb7232091d55fd",
+      "SourceCanonicalPlayerIDs": [
+        "NFLP-3c166332017939167e7a"
+      ],
+      "ProviderAssignments": [
+        {
+          "Provider": "ESB",
+          "ExternalID": "TAY648195"
+        },
+        {
+          "Provider": "NFL",
+          "ExternalID": "58977"
+        },
+        {
+          "Provider": "OTC",
+          "ExternalID": "12866"
+        },
+        {
+          "Provider": "GSIS",
+          "ExternalID": "00-0040531"
+        },
+        {
+          "Provider": "ESPN",
+          "ExternalID": "4431597"
+        },
+        {
+          "Provider": "PFF",
+          "ExternalID": "144283"
+        },
+        {
+          "Provider": "PFR",
+          "ExternalID": "TaylRo02"
+        }
+      ],
+      "ReviewedSourceBridge": {
+        "Source": "nflverse.players",
+        "GSIS": "00-0040531",
+        "Provider": "ESB",
+        "ExternalID": "TAY648195",
+        "SplitScope": "exact-two-party-conflicts"
+      },
+      "SubjectLabel": "Roc Taylor",
+      "Rationale": "Roc Taylor exists as one GSIS-bearing canonical record and one provider-only shell record without GSIS and without any current upstream source that carry the same person's tokens. Only the tokens the current nflverse.players and nflverse.ff-player-ids rows of GSIS 00-0040531 carry, and whose conflict consists of exactly these two records, move to the GSIS-bearing record for the observation season. No CanonicalPlayerID is created, merged or retired, no GSIS or birth date is changed, no earlier season is touched. MFL 17085 (third owner NFLP-00663e404b517e85b49d), Tank01 4431597 for 2026 (third owner NFLP-d114c8d6c49fabd6c1b6) and NFLCom 58977 stay quarantined. The decision rests solely on the upstream claim that the current nflverse rows of this GSIS carry these tokens. The shell birth date (2001-09-26) differs from the GSIS-bearing record (2002-08-26); this is deliberately not resolved or corrected here.",
+      "Evidence": [
+        {
+          "Source": "nflverse.players and nflverse.ff-player-ids raw-latest",
+          "Summary": "Current rows of GSIS 00-0040531 carry every assigned token; the shell record has no GSIS, no alias and no current upstream source."
+        },
+        {
+          "Source": "Issue 1779 reviewed evidence",
+          "Summary": "FootballDB lists Roc Taylor born 2002-08-26 (the GSIS-bearing record); the shell carries 2001-09-26. Birth dates are left untouched; the frozen 2025 Combine reference is not affected."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-issue1779-gsis-split-jones",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-04",
+      "ResolutionKind": "current-provider-reassignment",
+      "ConflictPolicy": "reject-active-conflict",
+      "TargetCanonicalPlayerID": "NFLP-cba068350814eee48346",
+      "SourceCanonicalPlayerIDs": [
+        "NFLP-60af69d11def45b210a0"
+      ],
+      "ProviderAssignments": [
+        {
+          "Provider": "ESB",
+          "ExternalID": "JON700194"
+        },
+        {
+          "Provider": "NFL",
+          "ExternalID": "62896"
+        },
+        {
+          "Provider": "OTC",
+          "ExternalID": "13801"
+        },
+        {
+          "Provider": "GSIS",
+          "ExternalID": "00-0041403"
+        },
+        {
+          "Provider": "ESPN",
+          "ExternalID": "5083509"
+        },
+        {
+          "Provider": "PFF",
+          "ExternalID": "159125"
+        },
+        {
+          "Provider": "PFR",
+          "ExternalID": "JoneRo03"
+        }
+      ],
+      "ReviewedSourceBridge": {
+        "Source": "nflverse.players",
+        "GSIS": "00-0041403",
+        "Provider": "ESB",
+        "ExternalID": "JON700194",
+        "SplitScope": "exact-two-party-conflicts"
+      },
+      "SubjectLabel": "Rohan Jones",
+      "Rationale": "Rohan Jones exists as one GSIS-bearing canonical record and one provider-only shell record without GSIS and without any current upstream source that carry the same person's tokens. Only the tokens the current nflverse.players and nflverse.ff-player-ids rows of GSIS 00-0041403 carry, and whose conflict consists of exactly these two records, move to the GSIS-bearing record for the observation season. No CanonicalPlayerID is created, merged or retired, no GSIS or birth date is changed, no earlier season is touched. MFL 17729 (third owner NFLP-ad4ac627f06187a4a10c) and NFLCom 62896 stay quarantined. The decision rests solely on the upstream claim that the current nflverse rows of this GSIS carry these tokens; no independent source for same-person identity is cited. The shell birth date (2001-10-07) differs strongly from the GSIS-bearing record (2005-01-01, possibly a placeholder); this is deliberately not resolved or corrected here.",
+      "Evidence": [
+        {
+          "Source": "nflverse.players and nflverse.ff-player-ids raw-latest",
+          "Summary": "Current rows of GSIS 00-0041403 carry every assigned token; the shell record has no GSIS, no alias and no current upstream source."
+        },
+        {
+          "Source": "Issue 1779 reviewed evidence",
+          "Summary": "The shell birth date 2001-10-07 differs from 2005-01-01 of the GSIS-bearing record; birth dates are left untouched."
+        }
+      ]
     }
   ]
 }
