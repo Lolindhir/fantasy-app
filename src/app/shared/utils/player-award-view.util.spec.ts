@@ -1,3 +1,4 @@
+import { awardIconText, awardPresentation, parseAwardCatalog } from '../../core/models/award-catalog.models';
 import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award-history.models';
 import { buildPlayerAwardHighlights, findPlayerAwards, groupPlayerAwardEntries } from './player-award-view.util';
 
@@ -53,5 +54,50 @@ describe('player award view util', () => {
     const groups = groupPlayerAwardEntries(history.Players[0].Entries);
     expect(groups.map(g => g.season)).toEqual([2025, 2024]);
     expect(groups[0].entries.map(e => e.award)).toEqual(['MVP', 'MatchupHero']);
+  });
+});
+
+describe('code-owned award catalogue presentation', () => {
+  const definition = {
+    DefinitionID: 'new-test-award', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+    Display: { Name: 'New award', Plural: 'New awards', Description: null,
+      Icon: { Kind: 'unicode', CodePoints: ['1F469', '200D', '1F680'] },
+      Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: 5,
+      Variants: { leaderboard: { Name: 'Most new awards' } } },
+    RulePresentations: [{ RuleID: 'rule-v1', Description: 'Old rule', MetricDefinitions: [] },
+      { RuleID: 'rule-v2', Description: 'New rule', MetricDefinitions: [] }]
+  };
+  const document = { SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog',
+    CatalogRevision: 'revision', Definitions: [definition] };
+
+  it('resolves additional definitions, compound icons, variants and exact historical rules generically', () => {
+    const catalog = parseAwardCatalog(document);
+    expect(catalog).not.toBeNull();
+    expect(awardPresentation(catalog, 'new-test-award', 'rule-v1', 'leaderboard')).toEqual({
+      label: 'Most new awards', plural: 'New awards', description: 'Old rule', icon: '👩‍🚀'
+    });
+    expect(awardPresentation(catalog, 'new-test-award', 'unknown').description).toBeNull();
+    expect(awardPresentation(catalog, 'unknown', 'rule-v1')).toEqual({
+      label: 'Award', plural: null, description: null, icon: '•'
+    });
+    expect(awardPresentation(null, 'new-test-award', 'rule-v1').label).toBe('Award');
+  });
+
+  it('rejects incompatible envelopes and ambiguous definitions', () => {
+    expect(parseAwardCatalog({ ...document, SchemaVersion: 2 })).toBeNull();
+    expect(parseAwardCatalog({ ...document, Definitions: [definition, definition] })).toBeNull();
+    expect(parseAwardCatalog({ ...document, Definitions: [{ ...definition, Display: null }] })).toBeNull();
+  });
+
+  it('uses a neutral icon for unsupported descriptors and invalid scalars', () => {
+    for (const icon of [null, { Kind: 'asset', AssetID: 'future' },
+      { Kind: 'unicode', CodePoints: [] }, { Kind: 'unicode', CodePoints: ['D800'] },
+      { Kind: 'unicode', CodePoints: ['110000'] }, { Kind: 'unicode', CodePoints: ['1F525x'] },
+      { Kind: 'unicode', CodePoints: ['0A'] }]) {
+      expect(awardIconText(icon)).toBe('•');
+    }
+    const catalog = parseAwardCatalog({ ...document, Definitions: [{ ...definition,
+      Display: { ...definition.Display, Icon: { Kind: 'asset', AssetID: 'future' } } }] });
+    expect(awardPresentation(catalog, 'new-test-award', 'rule-v2').icon).toBe('•');
   });
 });

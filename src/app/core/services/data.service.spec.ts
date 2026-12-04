@@ -40,7 +40,8 @@ describe('DataService', () => {
       'getFantasyGameContextRaw',
       'getPlayerWeekFantasyRaw',
       'getMatchupProjectionsRaw',
-      'getTeamCapOutlookRaw'
+      'getTeamCapOutlookRaw',
+      'getAwardCatalogRaw'
     ]);
     freeAgentMarketService = jasmine.createSpyObj<FreeAgentMarketService>(
       'FreeAgentMarketService',
@@ -56,6 +57,18 @@ describe('DataService', () => {
     });
 
     service = TestBed.inject(DataService);
+  });
+
+  it('loads the optional award catalogue only on demand and tolerates a failed or incompatible delivery', async () => {
+    expect(dataApiService.getAwardCatalogRaw).not.toHaveBeenCalled();
+    const document = { SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog',
+      CatalogRevision: 'revision', Definitions: [] };
+    dataApiService.getAwardCatalogRaw.and.returnValue(of(document));
+    expect(await firstValueFrom(service.getAwardCatalog())).toEqual(document as any);
+    dataApiService.getAwardCatalogRaw.and.returnValue(of({ ...document, SchemaVersion: 2 }));
+    expect(await firstValueFrom(service.getAwardCatalog())).toBeNull();
+    dataApiService.getAwardCatalogRaw.and.returnValue(throwError(() => new Error('missing')));
+    expect(await firstValueFrom(service.getAwardCatalog())).toBeNull();
   });
 
   it('maps raw move data through the shared league context', async () => {
@@ -803,6 +816,16 @@ describe('DataApiService historical resource paths', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('loads the catalogue from the current data root only when subscribed', async () => {
+    const source = api.getAwardCatalogRaw();
+    http.expectNone('data/AwardCatalog.json');
+    const result = firstValueFrom(source);
+    const document = { SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog',
+      CatalogRevision: 'revision', Definitions: [] };
+    http.expectOne('data/AwardCatalog.json').flush(document);
+    expect(await result).toEqual(document);
+  });
 
   it('loads the canonical archive path and normalizes legacy filesystem paths into the same local resource', async () => {
     const relative = 'data/past_seasons/Matchups/Matchups_2025.json';

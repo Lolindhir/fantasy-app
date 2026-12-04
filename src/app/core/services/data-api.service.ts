@@ -131,6 +131,11 @@ export class DataApiService {
     return this.http.get<WeeklyRecapsReadModel>('data/WeeklyRecaps.json');
   }
 
+  /** Current catalogue; uses the existing JSON cache-busting interceptor. */
+  getAwardCatalogRaw(): Observable<unknown> {
+    return this.http.get<unknown>('data/AwardCatalog.json');
+  }
+
   getPlayerAwardHistoryRaw(): Observable<PlayerAwardHistoryReadModel> {
     return this.http.get<PlayerAwardHistoryReadModel>('data/PlayerAwardHistory.json');
   }
