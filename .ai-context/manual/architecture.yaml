@@ -756,3 +756,16 @@ leagueStandingsSharedDerived:
   rules:
     - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054).
     - public/data keeps its contract (ADR-020, ADR-040); until the cutover (#987 step 4) the PowerShell generators stay productive.
+
+leagueAwardsSharedDerived:
+  contract: .ai-context/manual/league-awards.yaml
+  architectureDecision: ADR-101
+  trackingIssue: 1672
+  logicalLayer: Shared Derived Data
+  phase: C2b shadow publication only
+  rules:
+    - Season and weekly award partitions and league-wide histories are reproducible, consumer-neutral projections of canonical inputs and existing award rules.
+    - Historical attribution uses season-specific canonical identifiers; presentation definitions come from the code-owned catalogue.
+    - Team-week-performance remains the independent official weekly team-award owner; legacy standings, recaps and record owners stay productive until separate cutover approval.
+    - No App read-model feedback; no new model selection or award eligibility rules.
+  publication: Existing scoped rebuild-and-retry writers only; see workflow-publication.yaml.
