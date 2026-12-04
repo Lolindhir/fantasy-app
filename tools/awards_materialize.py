@@ -40,7 +40,12 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
     derived = data_derived_dir(repo_root)
     if product == SEASON and scope == "all":
         standings = {year: _read(derived / "league-standings" / league / f"{year}.json") for year in expected}
-        return assembly.build_season_family(repo_root, league, lineage, current, metadata, standings), set()
+        files = assembly.build_season_family(repo_root, league, lineage, current, metadata, standings)
+        root = Path(SEASON) / league
+        allowed = {root / f"{year}.json" for year in expected} | {root / "history.json", root / "catalog.json"}
+        if set(files) != allowed:
+            raise ValueError("Unexpected season-award write set")
+        return files, set()
     if product != WEEKLY or scope not in {"current", "history", "all"}:
         raise ValueError("Invalid award product/scope")
     witness_current, seasons = seasons_for_scope(repo_root, league, scope)
@@ -71,7 +76,11 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
                 siblings[season] = document
     # In a full restore never consume previously persisted awards. Lifecycle-
     # excluded seasons are gaps; current/history use the other writer's siblings.
-    return assembly.assemble_weekly_family(lineage, current, selected, siblings), sibling_paths
+    files = assembly.assemble_weekly_family(lineage, current, selected, siblings)
+    allowed = {root / f"{season}.json" for season in seasons} | {root / "history.json"}
+    if set(files) != allowed:
+        raise ValueError("Unexpected weekly-award write set")
+    return files, sibling_paths
 
 
 def materialize(repo_root: Path, product: str, scope: str, *, league: str | None = None,

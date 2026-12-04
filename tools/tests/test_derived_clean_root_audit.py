@@ -123,6 +123,17 @@ class CleanRootProbeTests(unittest.TestCase):
         written = emit(target, self.body("matchup-context", root, existing))
         return [{"Season": 2024, "Written": written}]
 
+    def fake_awards(self, root, product, scope, *, league, check_only):
+        self.check_isolation(root)
+        self.assertEqual("all", scope)
+        self.assertFalse(check_only)
+        upstream = "league-standings" if product == "season-awards" else "weekly-recaps"
+        self.assertTrue((root / "data-derived" / upstream / league / "2024.json").is_file())
+        self.calls.append((product, league))
+        target = root / "data-derived" / product / league / "2024.json"
+        existing = target.read_text() if target.is_file() else None
+        return {"Written": emit(target, self.body(product, root, existing))}
+
     def fake_weekly_recaps(self, root, out_root, league, scope, **kwargs):
         self.check_isolation(root)
         self.assertEqual("all", scope)
@@ -184,6 +195,7 @@ class CleanRootProbeTests(unittest.TestCase):
                 ("materialize_league_records", self.fake_league_records),
                 ("materialize_matchup_context", self.fake_matchup_context),
                 ("materialize_weekly_recaps", self.fake_weekly_recaps),
+                ("materialize_awards", self.fake_awards),
                 ("materialize_historical", self.fake_pwf),
                 ("materialize_all_finalized", self.fake_twp),
                 ("materialize_nfl_games", self.fake_nfl_games),
@@ -202,7 +214,7 @@ class CleanRootProbeTests(unittest.TestCase):
         for relative in (
             f"player-valuation/{LEAGUE}/2024/week-00.json", f"league-transactions/{LEAGUE}/2024.json",
             f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"league-teams/{LEAGUE}.json", f"league-records/{LEAGUE}.json", f"matchup-context/{LEAGUE}/2024/matchups.json", f"weekly-recaps/{LEAGUE}/2024.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
-            f"team-week-performance/{LEAGUE}/2024/01.json", "nfl-games/2024.json", "nfl-injuries/2024.json", "nfl-player-availability/2024.json",
+            f"team-week-performance/{LEAGUE}/2024/01.json", f"season-awards/{LEAGUE}/2024.json", f"weekly-awards/{LEAGUE}/2024.json", "nfl-games/2024.json", "nfl-injuries/2024.json", "nfl-player-availability/2024.json",
         ):
             self.publish(relative, "stable")
 
@@ -214,6 +226,8 @@ class CleanRootProbeTests(unittest.TestCase):
         self.assertLess(order.index(probe.PLAYER_WEEK_FANTASY), order.index(probe.SEASON_STATISTICS))
         self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_STANDINGS))
         self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_RECORDS))
+        self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_AWARDS))
+        self.assertLess(order.index(probe.WEEKLY_RECAPS), order.index(probe.WEEKLY_AWARDS))
 
     def test_all_products_ready_and_repository_untouched(self):
         self.publish_all_stable()
@@ -308,7 +322,7 @@ class CleanRootProbeTests(unittest.TestCase):
         self.assertEqual(3, digests.call_count)
         self.assertEqual(3, self.calls.count(("player-week-fantasy", LEAGUE)))
         self.assertIn("Awards & Records", probe.render_summary(result))
-        self.assertFalse((self.root / "data-derived/weekly-awards").exists())
+        self.assertEqual("stable", (self.root / f"data-derived/weekly-awards/{LEAGUE}/2024.json").read_text())
 
     def test_awards_candidate_detects_empty_normal_difference_without_live_gate_change(self):
         self.publish_all_stable()

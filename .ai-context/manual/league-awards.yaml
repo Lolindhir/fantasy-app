@@ -1,0 +1,65 @@
+schemaVersion: 1
+trackingIssue: 1672
+status: shadow-approved
+logicalLayer: Shared Derived Data
+purpose: >
+  Consumer-neutral award partitions and cross-season history. C2b shadow
+  publication uses the existing legacy winners and rules; no consumer
+  cutover, new formula, model selection or retrospective rule correction.
+products:
+  season-awards:
+    paths:
+      - data-derived/season-awards/<CanonicalLeagueID>/<Season>.json
+      - data-derived/season-awards/<CanonicalLeagueID>/history.json
+      - data-derived/season-awards/<CanonicalLeagueID>/catalog.json
+    inputs: [canonical league manifest, season-specific roster and member facts, week finality, league-standings, season-statistics]
+    scope: All manifest seasons through the current season; prior standings provide Most Improved evidence.
+    legacyOwner: league-standings
+    writers: [league-live.yml standings, update-standings.yml update]
+  weekly-awards:
+    paths:
+      - data-derived/weekly-awards/<CanonicalLeagueID>/<Season>.json
+      - data-derived/weekly-awards/<CanonicalLeagueID>/history.json
+    inputs: [canonical league manifest, season-specific roster and member facts, canonical matchup rows, week finality, weekly-recaps, team-week-performance]
+    scope: Current-season live or completed historical seasons; aggregate all expected siblings, explicitly mark missing partitions.
+    legacyOwners: [weekly-recaps, team-week-performance]
+    writers: [league-live.yml league, update-history.yml update]
+identity:
+  - CanonicalLeagueID and CanonicalLeagueSeasonID, season-specific CanonicalLeagueRosterID and CanonicalLeagueMemberID
+  - Provider TeamID and OwnerID are evidence scoped to the season, never joined by display names.
+  - Canonical player and matchup witnesses, explicit ambiguous or unknown attribution; no current-roster substitution.
+  - Stable DefinitionID, RuleID, period and winner order; model IDs are selected only by data-meta.
+contract:
+  schema: 1
+  seasonEnvelope: [SchemaVersion, Product, Partition, CanonicalLeagueID, CanonicalLeagueSeasonID, Season, Models, Rules, Coverage, Inputs]
+  results: Season Results or Weekly Weeks with explicit ResultState, ReasonCode, Winner order and structured metrics.
+  history: Validated sibling season documents only; previous history.json is never an input.
+  catalogue: Code-owned global definitions, labels, descriptions, Unicode icon descriptors, presentation variants and stable definition IDs.
+  gaps: Missing inputs are explicit unavailable/partial/not-applicable states as applicable; no fabricated winners.
+  eligibility: Existing legacy recap inclusion and selected WeeklyRecap model govern player awards; TWP team awards are independent of recap inclusion.
+  compatibility: Existing legacy winner IDs, ties, ordering, values and display are the same-input technical baseline; all previous owners stay active.
+  invalidation: Narrow consumed-field digests; no clock or App output inputs. Only real input/rule changes alter deterministic partitions.
+materializer: tools/awards_materialize.py
+assembly: tools/derived_data_lib/league_awards/assembly.py
+validation:
+  - Explicit write/check and bounded paths, reject symlinks, invalid identities, mixed selected and sibling scope or orphan paths; no automatic deletion.
+  - Build all selected documents and validate before replacing any file. The enclosing existing rebuild-and-retry commit is the publication transaction.
+  - Same-input weekly recap replay verifies persisted legacy model and carries explicit skip evidence absent from its old schema.
+  - Clean-root and productive-like restore after upstream Standings/Recaps, second-pass byte no-op and poisoned-output rebuild; no restore exclusion.
+  - Historical parity, Fast/Deep routing, independent C2b delta review, live readback and runtime/cost evidence before cutover.
+historicalReconciliation:
+  live: Standings refreshes all season awards on its existing bounded league manifest; weekly only current season plus cross-season aggregate.
+  history: Weekly Update History rebuilds completed weekly season partitions; Update Standings rebuilds all season awards.
+  repair: Use accepted current canonical facts and existing upstream historical repair paths; no Source or data-meta writes.
+  missingSibling: Retain explicit coverage gap until its owning writer succeeds; hard contradictions abort publication.
+publication:
+  class: rebuild-and-retry
+  activation: Authorized only in the four existing named jobs after required validation and review. No new scheduler, credentials or permissions.
+  race: Discard stale generated commit and rerun against latest main; sibling history uses the retry's latest valid partitions.
+  rollback: Remove writer calls, path allowances and additive catalogue delivery; retain inert generated files; no destructive deletion.
+appDelivery:
+  path: public/data/AwardCatalog.json
+  publisher: tools/award_catalog_app_publish.py
+  timestampsKey: AwardCatalog
+  source: Same-commit code catalogue, never the persisted catalogue as a computation input.
+  consumerStatus: No Angular read or legacy publisher cutover in C2b.
