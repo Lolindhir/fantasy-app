@@ -97,6 +97,22 @@ class CatalogueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             catalog.legacy_definition_id("season", "Renamed")
 
+    def test_catalogue_legacy_player_alias_bridge_is_code_owned(self):
+        items = catalog.definitions()
+        actual = {row["LegacyPlayerAlias"]: row["DefinitionID"] for row in items
+                  if "LegacyPlayerAlias" in row}
+        self.assertEqual(dict(catalog.PLAYER_ALIASES), actual)
+        renamed = copy.deepcopy(items)
+        row = next(row for row in renamed if row.get("LegacyPlayerAlias") == "MVP")
+        row["Display"]["Name"] = "Renamed"
+        catalog.validate_definitions(renamed)
+        self.assertNotEqual(catalog.semantic_digest(items), catalog.semantic_digest(renamed))
+        for alias in ("MatchupHero", "other-alias", "week-mvp"):
+            bad = copy.deepcopy(items)
+            next(row for row in bad if row.get("LegacyPlayerAlias") == "MVP")["LegacyPlayerAlias"] = alias
+            with self.subTest(alias=alias), self.assertRaises(ValueError):
+                catalog.validate_definitions(bad)
+
     def test_unicode_compound_and_invalid_icons(self):
         self.assertEqual({"Kind": "unicode", "CodePoints": ["1F396", "FE0F"]}, catalog.unicode_icon("🎖️"))
         for bad in ({"Kind": "asset", "AssetID": "x"}, {"Kind": "unicode", "CodePoints": ["D800"]},

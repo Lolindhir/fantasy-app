@@ -91,6 +91,7 @@ appDelivery:
   publisher: tools/award_catalog_app_publish.py
   timestampsKey: AwardCatalog
   source: Same-commit code catalogue, never the persisted catalogue as a computation input.
+  legacyPlayerAlias: Optional per-definition LegacyPlayerAlias is derived only from the existing code-owned PLAYER_ALIASES compatibility mapping. It bridges archived weekly player award keys to stable DefinitionIDs without copying presentation rules into Angular or rewriting result history. Duplicate, conflicting or wrong-kind aliases are invalid; older catalogues without the field remain readable with a neutral fallback for unresolved keys.
   consumerStatus: C3 keeps existing Angular contracts; weekly recap and player history App delivery now use the paired recap projection and neutral history respectively.
 
 weeklyCutoverC3:

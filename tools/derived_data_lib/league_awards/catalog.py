@@ -187,7 +187,10 @@ def definitions() -> list[dict[str, Any]]:
         by_id[key]["RulePresentations"] = [{**_rule("league-legacy-v1"), "Templates": templates}]
     by_id["award-legend"]["RulePresentations"] = [_rule("award-legend-v1")]
     by_id["player-award-history"]["RulePresentations"] = [_rule("player-award-history-v1")]
-    for _, key in PLAYER_ALIASES:
+    for alias, key in PLAYER_ALIASES:
+        # A delivery-only bridge for archived v2 App keys. Selection and
+        # historical result identities continue to use stable definition IDs.
+        by_id[key]["LegacyPlayerAlias"] = alias
         by_id[key]["RulePresentations"].append({
             **_rule("player-award-history-v1"),
             "Templates": {"LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."},
@@ -209,11 +212,18 @@ def semantic_digest(value: Any) -> str:
 
 def validate_definitions(items: list[dict[str, Any]]) -> None:
     seen: set[str] = set()
+    player_aliases: dict[str, str] = {}
     for item in items:
         key = item["DefinitionID"]
         if not isinstance(key, str) or not _ID.fullmatch(key) or key in seen:
             raise ValueError(f"Invalid or duplicate definition ID: {key!r}")
         seen.add(key)
+        if "LegacyPlayerAlias" in item:
+            alias = item["LegacyPlayerAlias"]
+            if (not isinstance(alias, str) or not alias or alias in player_aliases
+                    or (item["Kind"], item["SubjectKind"], item["PeriodKind"]) != ("award", "player", "week")):
+                raise ValueError(f"Invalid or duplicate legacy player alias: {alias!r}")
+            player_aliases[alias] = key
         display = item["Display"]
         if display["Icon"] is not None:
             validate_icon(display["Icon"])
@@ -222,6 +232,8 @@ def validate_definitions(items: list[dict[str, Any]]) -> None:
         rule_ids = [rule["RuleID"] for rule in item["RulePresentations"]]
         if len(set(rule_ids)) != len(rule_ids):
             raise ValueError(f"Duplicate rule presentation: {key}")
+    if player_aliases != dict(PLAYER_ALIASES) or set(player_aliases) & seen:
+        raise ValueError("Catalogue legacy player aliases contradict the compatibility contract")
 
 
 def build_catalog() -> dict[str, Any]:

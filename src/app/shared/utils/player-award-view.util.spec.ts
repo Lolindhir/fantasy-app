@@ -1,4 +1,4 @@
-import { awardIconText, awardPresentation, parseAwardCatalog } from '../../core/models/award-catalog.models';
+import { awardIconText, awardPresentation, parseAwardCatalog, weeklyPlayerAwardPresentations } from '../../core/models/award-catalog.models';
 import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award-history.models';
 import { buildPlayerAwardHighlights, findPlayerAwards, groupPlayerAwardEntries } from './player-award-view.util';
 
@@ -87,6 +87,24 @@ describe('code-owned award catalogue presentation', () => {
     expect(parseAwardCatalog({ ...document, SchemaVersion: 2 })).toBeNull();
     expect(parseAwardCatalog({ ...document, Definitions: [definition, definition] })).toBeNull();
     expect(parseAwardCatalog({ ...document, Definitions: [{ ...definition, Display: null }] })).toBeNull();
+  });
+
+  it('bridges only code-owned aliases and supports additional published keys without a UI table', () => {
+    const first = { ...definition, LegacyPlayerAlias: 'OldToken' };
+    const second = { ...definition, DefinitionID: 'another-award',
+      Display: { ...definition.Display, Name: 'Another award', Order: 1 } };
+    const catalog = parseAwardCatalog({ ...document, Definitions: [first, second] });
+    const keys = ['OldToken', 'missing', 'another-award'];
+    const values = weeklyPlayerAwardPresentations(catalog, keys, 'rule-v1');
+    expect(values.map(value => value.key)).toEqual(['another-award', 'OldToken', 'missing']);
+    expect(values[1].definitionID).toBe('new-test-award');
+    expect(values[1].description).toBe('Old rule');
+    expect(values[2].label).toBe('Award (missing)');
+    expect(values[2].icon).toBe('•');
+    expect(weeklyPlayerAwardPresentations(parseAwardCatalog(document), ['OldToken'], 'rule-v1')[0].definitionID).toBeNull();
+    expect(weeklyPlayerAwardPresentations(null, keys, 'rule-v1').map(value => value.key)).toEqual(keys);
+    expect(parseAwardCatalog({ ...document, Definitions: [first, { ...second, LegacyPlayerAlias: 'OldToken' }] })).toBeNull();
+    expect(parseAwardCatalog({ ...document, Definitions: [first, { ...second, LegacyPlayerAlias: first.DefinitionID }] })).toBeNull();
   });
 
   it('uses a neutral icon for unsupported descriptors and invalid scalars', () => {

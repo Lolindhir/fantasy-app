@@ -8,6 +8,8 @@ export interface AwardRulePresentation {
 
 export interface AwardCatalogDefinition {
   DefinitionID: string;
+  /** Optional bridge for legacy weekly player award delivery. Not a display name. */
+  LegacyPlayerAlias?: string;
   Kind: string;
   SubjectKind: string;
   PeriodKind: string;
@@ -58,6 +60,8 @@ function validRule(value: unknown): value is AwardRulePresentation {
 function validDefinition(value: unknown): value is AwardCatalogDefinition {
   if (!record(value) || !nonempty(value['DefinitionID']) || !nonempty(value['Kind'])
       || !nonempty(value['SubjectKind']) || !nonempty(value['PeriodKind'])) return false;
+  if (value['LegacyPlayerAlias'] !== undefined && (!nonempty(value['LegacyPlayerAlias'])
+      || value['Kind'] !== 'award' || value['SubjectKind'] !== 'player' || value['PeriodKind'] !== 'week')) return false;
   const display = value['Display'];
   const rules = value['RulePresentations'];
   if (!record(display) || !nonempty(display['Name']) || !nullableText(display['Plural'])
@@ -80,6 +84,10 @@ export function parseAwardCatalog(value: unknown): AwardCatalogReadModel | null 
   const definitions = value['Definitions'];
   if (!Array.isArray(definitions) || !definitions.every(validDefinition)
       || !uniqueStrings(definitions.map(definition => definition.DefinitionID))) return null;
+  const aliases = definitions.flatMap(definition => definition.LegacyPlayerAlias === undefined
+    ? [] : [definition.LegacyPlayerAlias]);
+  const ids = new Set(definitions.map(definition => definition.DefinitionID));
+  if (!uniqueStrings(aliases) || aliases.some(alias => ids.has(alias))) return null;
   return value as unknown as AwardCatalogReadModel;
 }
 
@@ -122,4 +130,33 @@ export function awardPresentation(
     description: ruleID === null ? display.Description : (rule?.Description ?? null),
     icon: awardIconText(display.Icon)
   };
+}
+
+export interface WeeklyPlayerAwardPresentation<K extends string = string> extends AwardPresentation {
+  key: K;
+  definitionID: string | null;
+}
+
+/** Presentation order for the actual published keys; never infer awards from catalogue presence. */
+export function weeklyPlayerAwardPresentations<K extends string>(
+  catalog: AwardCatalogReadModel | null | undefined,
+  keys: readonly K[],
+  ruleID: string | null,
+  variant?: string
+): WeeklyPlayerAwardPresentation<K>[] {
+  const definitions = new Map<string, AwardCatalogDefinition>();
+  for (const definition of catalog?.Definitions ?? []) {
+    if (definition.Kind !== 'award' || definition.SubjectKind !== 'player' || definition.PeriodKind !== 'week') continue;
+    definitions.set(definition.DefinitionID, definition);
+    if (definition.LegacyPlayerAlias !== undefined) definitions.set(definition.LegacyPlayerAlias, definition);
+  }
+  return [...new Set(keys)].map((key, index) => {
+    const definition = definitions.get(key);
+    const presentation = awardPresentation(catalog, definition?.DefinitionID ?? '', ruleID, variant);
+    return {
+      index, order: definition?.Display.Order ?? Number.MAX_SAFE_INTEGER,
+      value: { ...presentation, key, definitionID: definition?.DefinitionID ?? null,
+        label: definition ? presentation.label : `Award (${key})` }
+    };
+  }).sort((a, b) => a.order - b.order || a.index - b.index).map(row => row.value);
 }
