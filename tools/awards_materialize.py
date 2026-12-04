@@ -87,7 +87,8 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
                 models = {"WeeklyRecap": model_for(metadata, season, "WeeklyRecap")}
                 bounds = resolve_week_finality(repo_root, league, season)
                 weeks = list(range(bounds["StartWeek"], bounds["LeagueScoredWeek"] + 1))
-                contracts.validate_complete_partition(document, season_scope, selected_models=models)
+                contracts.validate_complete_partition(document, season_scope, selected_models=models,
+                                                      playoff_week=bounds["PlayoffStartWeek"])
                 recorded = document["Coverage"]["ExpectedWeeks"]
                 # Validate canonical bounds/finality receipts, not only the
                 # self-declared week inventory. A genuine current-prefix lag

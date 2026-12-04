@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import math
 from typing import Any, Mapping
 
+from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT
 from .catalog import build_catalog, semantic_digest
 from ..models import registry
 
@@ -306,7 +307,8 @@ def validate_season_partition(document: Mapping[str, Any], scope: Scope) -> None
 
 def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                                 selected_models: Mapping[str, str] | None = None,
-                                expected_weeks: list[int] | None = None) -> None:
+                                expected_weeks: list[int] | None = None,
+                                playoff_week: int | None = None) -> None:
     """Materialized product boundary; generic C1 occurrence fixtures remain reusable."""
     from .catalog import PLAYER_ALIASES, SEASON_ALIASES
 
@@ -327,21 +329,37 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
     _require(len(gaps) == len(set(gaps)), "Duplicate coverage gap")
     receipts = document["Inputs"]
     roles = [r["Role"] for r in receipts]
-    for role in ("scored-week-bounds", "nfl-finality", "same-season-roster-identity",
-                 "weekly-recaps" if weekly else "league-standings"):
+    source_base = f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}"
+    product = "weekly-recaps" if weekly else "league-standings"
+    required = {
+        "scored-week-bounds": (f"{source_base}/league.json", "scored-week-bounds-v1"),
+        "nfl-finality": (f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json", "league-scored-finality-v1"),
+        "same-season-roster-identity": (f"{source_base}/rosters.json", "season-team-identity-v1"),
+        product: (f"{DATA_DERIVED_ROOT}/{product}/{scope.league}/{scope.season}.json", "awards-consumed-v1"),
+    }
+    for role, (path, projection) in required.items():
         matches = [r for r in receipts if r["Role"] == role]
-        _require(len(matches) == 1 and matches[0]["State"] == "present", "Missing required award receipt: " + role)
+        _require(len(matches) == 1 and matches[0]["State"] == "present"
+                 and matches[0]["Path"] == path and matches[0]["ProjectionID"] == projection,
+                 "Missing or mis-scoped required award receipt: " + role)
     if weekly:
         players = {key for _, key in PLAYER_ALIASES}
         teams = {"best-manager", "best-coach"}
         _require(roles.count("team-week-performance") == len(expected)
                  and roles.count("matchup-award-witnesses") == len(expected), "Incomplete weekly input receipts")
-        for role, suffix in (("team-week-performance", lambda w: f"/{scope.season}/{w:02d}.json"),
-                             ("matchup-award-witnesses", lambda w: f"/{scope.season}/matchups/week-{w}.json")):
-            _require(all(sum(r["Role"] == role and r["Path"].endswith(suffix(w)) for r in receipts) == 1
+        for role, path_for, projection in (
+            ("team-week-performance", lambda w: f"{DATA_DERIVED_ROOT}/team-week-performance/{scope.league}/{scope.season}/{w:02d}.json", "awards-consumed-v1"),
+            ("matchup-award-witnesses", lambda w: f"{source_base}/matchups/week-{w}.json", "award-identity-projection-v1"),
+        ):
+            _require(all(sum(r["Role"] == role and r["Path"] == path_for(w)
+                             and r["ProjectionID"] == projection for r in receipts) == 1
                          for w in expected), "Wrong weekly receipt scope")
         actual_evaluated, actual_gaps = [], []
         for week in document["Weeks"]:
+            _require(week["Phase"] in {"regular-season", "playoffs"} and
+                     (playoff_week is None or week["Phase"] ==
+                      ("regular-season" if week["Week"] < playoff_week else "playoffs")),
+                     "Wrong weekly phase")
             results = {r["DefinitionID"]: r for r in week["Results"]}
             _require(set(results) == players | teams, "Incomplete weekly award definitions")
             _require(all(results[key]["RuleID"] == models["WeeklyRecap"] for key in players)

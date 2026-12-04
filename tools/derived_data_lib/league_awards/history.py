@@ -121,7 +121,8 @@ def weekly_history(manifest: dict, documents: dict[int, dict], current: int, *,
                 for result in results:
                     for winner in result["Winners"]:
                         by_player[winner["Subject"]["PlayerID"]].append(_occurrence(result, winner))
-            consumed.append({"Week": week["Week"], "PlayerAwards": raw,
+            consumed.append({"Week": week["Week"],
+                             "PlayerAwardsState": None if raw is None else raw["State"],
                              "Occurrences": [_occurrence(r, w) for r in results for w in r["Winners"]]})
         models[season] = model
         root["Inputs"].append(_sibling_receipt("weekly-awards", league, season,

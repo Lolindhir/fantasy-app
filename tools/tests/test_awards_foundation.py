@@ -441,6 +441,9 @@ class ScratchPartitionTests(unittest.TestCase):
         cosmetic = copy.deepcopy(doc)
         cosmetic["Weeks"][0]["Results"][0]["StatDisplay"] = "cosmetic only"
         self.assertEqual(baseline, reduce(cosmetic))
+        unused_metric = copy.deepcopy(doc)
+        unused_metric["Weeks"][0]["Results"][2]["Winners"][0]["Metrics"][0]["Value"] += 1
+        self.assertEqual(baseline, reduce(unused_metric))
         changed = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp, {2})
         self.assertNotEqual(baseline["Inputs"][0]["Digest"], reduce(changed)["Inputs"][0]["Digest"])
         empty_recap = {"SchemaVersion": 1, "Season": str(w.scope.season), "Weeks": []}
@@ -476,11 +479,12 @@ class ScratchPartitionTests(unittest.TestCase):
                 "weekly-recap-v1", {}, {})
         docs = {year: empty_doc(year) for year in years}
         eligible = set(years)
+        scored = {year: 0 for year in years}
         def scope_plan(root, league_id, scope):
             return current, [year for year in years if year in eligible and
                              (scope == "all" or (year == current) == (scope == "current"))]
         def finality(root, league_id, year):
-            return {**self.finality(witnesses(league_id, year)), "LeagueScoredWeek": 0}
+            return {**self.finality(witnesses(league_id, year)), "LeagueScoredWeek": scored[year]}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             derived = root / "data-derived"
@@ -493,6 +497,20 @@ class ScratchPartitionTests(unittest.TestCase):
                 for scope in ("current", "history"):
                     batch, siblings = award_materializer.plan_league(root, league, "weekly-awards", scope)
                     storage.write_batch(derived, batch, allowed=set(batch), siblings=siblings)
+                # The history writer may see a valid current partition from
+                # before the latest scored-week tick; it must not count it as current.
+                scored[current] = 1
+                batch, siblings = award_materializer.plan_league(root, league, "weekly-awards", "history")
+                history_path = Path("weekly-awards") / league / "history.json"
+                self.assertEqual([{"Season": current, "ReasonCode": "current-sibling-scored-week-lag"}],
+                                 batch[history_path]["Coverage"]["MissingSeasonReasons"])
+                self.assertNotIn(Path("weekly-awards") / league / f"{current}.json", batch)
+                scored[current] = 0
+                # A completed historical sibling with the wrong bounds is a contradiction.
+                scored[2025] = 1
+                with self.assertRaisesRegex(ValueError, "canonical bounds"):
+                    award_materializer.plan_league(root, league, "weekly-awards", "current")
+                scored[2025] = 0
                 before = {p: p.read_bytes() for p in derived.rglob("*.json")}
                 eligible.remove(2024)
                 for scope in ("current", "history", "all"):
