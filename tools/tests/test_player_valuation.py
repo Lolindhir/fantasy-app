@@ -371,12 +371,14 @@ class SourceAdapterTests(unittest.TestCase):
 
 class RegistryAlignmentTests(unittest.TestCase):
     def test_league_metadata_model_catalogue_matches_the_registry(self) -> None:
-        by_kind = {name: {mid for mid in registry.model_ids() if get_model(mid).KIND == kind}
+        by_kind = {name: {mid for mid in registry.model_ids(selection=registry.SELECTABLE) if get_model(mid).KIND == kind}
                    for name, kind in pv.MODEL_KINDS.items()}
-        by_kind.update({name: {mid for mid in registry.model_ids() if get_model(mid).KIND == kind}
+        by_kind.update({name: {mid for mid in registry.model_ids(selection=registry.SELECTABLE) if get_model(mid).KIND == kind}
                         for name, kind in (("Standings", "standings"), ("Awards", "awards"), ("Lifecycle", "lifecycle"), ("Repairability", "repairability"), ("TeamRange", "team-range"), ("WinProb", "win-prob"), ("RosterCap", "roster-cap"), ("AutoCut", "auto-cut"), ("SeasonStats", "season-stats"), ("Rivalry", "rivalry"), ("WeeklyRecap", "weekly-recap"), ("ScheduleOutlook", "schedule-outlook"), ("PlayoffOdds", "playoff-odds"), ("InjuryImpact", "injury-impact"))})
         known = {name: set(ids) for name, ids in league_metadata.KNOWN_MODEL_IDS.items()}
         self.assertEqual(by_kind, known)
+        self.assertTrue(set(registry.model_ids(selection=registry.FIXED)).isdisjoint(
+            {model_id for ids in known.values() for model_id in ids}))
 
 
 class MaterializerIntegrationTests(unittest.TestCase):

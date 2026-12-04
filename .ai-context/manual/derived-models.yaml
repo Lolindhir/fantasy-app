@@ -152,6 +152,9 @@ registry:
     - Resolving an unknown ID raises an error; there is no default model and no fallback.
     - Resolving an ID for the wrong kind raises an error (a grading ID cannot be used as salary model).
     - Listing models is deterministic (sorted by ID).
+    - 'Issue #1672 C1: registry distinguishes SELECTABLE models from FIXED rules. model_ids(selection=SELECTABLE) is the metadata catalogue; FIXED IDs are not valid season metadata. Existing Python and PowerShell selectable lists remain unchanged and are checked for exact alignment.'
+    - 'Fixed rule IDs are pinned to explicit implementations and PARAMS, not selected implicitly by data-meta. Pure TWP/placement projections reference the upstream contract/model instead of inventing a rule ID.'
+    - 'Awards C1 adds league-legacy-v1, award-legend-v1, player-award-history-v1 and weekly-underdog-summary-v1 as inactive compatibility comparison kernels under models/fixed_awards, and registers the existing league-records-v1 reducer without replacing it. No productive owner, model choice, schema, writer or generated output changes in C1.'
     - The registry exposes PARAMS and the module docstring so a snapshot can record which models produced it.
   leagueSelection:
     owner: data-meta/<CanonicalLeagueID>/metadata.json (#986)
