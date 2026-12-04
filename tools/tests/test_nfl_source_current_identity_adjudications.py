@@ -816,6 +816,28 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             validate_current_identity_adjudications_against_state(
                 [load_one(plain)], [target, shell], two_party, 2026)
 
+    def test_provider_only_split_state_rejects_third_party_on_any_token_and_gsis_source(self) -> None:
+        target = {"CanonicalPlayerID": "NFLP-target", "IDs": {"GSIS": "00-0000001"}, "IDAliases": {}}
+        shell = {"CanonicalPlayerID": "NFLP-provisional",
+                 "IDs": {"ESB": "ESB1", "NFL": "N1", "OTC": "O1"}, "IDAliases": {}}
+        decision = load_one(self._split())
+        pair = ["NFLP-target", "NFLP-provisional"]
+
+        def conflict(token, members):
+            return {"Provider": token[0], "ExternalID": token[1], "CanonicalPlayerIDs": members,
+                    "FirstObservedSeason": 2026, "LastObservedSeason": 2026, "Status": "ambiguous"}
+
+        # A third owner on a non-anchor assigned token is rejected.
+        third_on_nfl = [conflict(("NFL", "N1"), pair + ["NFLP-third"])]
+        with self.assertRaisesRegex(ValueError, "unexpected owner/conflict"):
+            validate_current_identity_adjudications_against_state(
+                [decision], [target, shell], third_on_nfl, 2026)
+        # A shell that gained a GSIS is no provider-only source any more.
+        gained = {**shell, "IDs": {**shell["IDs"], "GSIS": "00-0000009"}}
+        with self.assertRaises(ValueError):
+            validate_current_identity_adjudications_against_state(
+                [decision], [target, gained], [], 2026)
+
     def test_gsis_split_tokens_are_resolved_in_persisted_state(self) -> None:
         mappings = json.loads(
             (ROOT / "data-source/nfl/identities/provider-mappings.json").read_text(encoding="utf-8-sig")
@@ -835,6 +857,18 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             self.assertFalse([
                 c for c in mappings["Conflicts"] if (c["Provider"], c["ExternalID"]) == token
             ])
+        decisions = json.loads(
+            (ROOT / "data-source/nfl/identities/current-identity-adjudications.json").read_text(encoding="utf-8")
+        )["Adjudications"]
+        for decision in (d for d in decisions if "SplitScope" in d.get("ReviewedSourceBridge", {})):
+            target = decision["TargetCanonicalPlayerID"]
+            for a in decision["ProviderAssignments"]:
+                owners = {
+                    m["CanonicalPlayerID"] for m in mappings["Mappings"]
+                    if (m["Provider"], m["ExternalID"]) == (a["Provider"], a["ExternalID"])
+                    and m["FirstObservedSeason"] <= 2026 <= m["LastObservedSeason"]
+                }
+                self.assertEqual({target}, owners, a)
 
     def test_phil_bates_pfr_token_is_mapping_only_and_conflict_free(self) -> None:
         mappings = json.loads(
