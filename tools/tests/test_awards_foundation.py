@@ -488,6 +488,40 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             history.weekly_history(self.lineage(witnesses("other-league")), {w.scope.season: doc}, w.scope.season)
 
+    def test_history_occurrence_refs_resolve_exact_legacy_entries(self):
+        """C3 control: history owns counts/order; season results own detail metrics."""
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        summary = history.weekly_history(self.lineage(w), {w.scope.season: doc}, w.scope.season)
+        baseline = weekly_recaps.player_award_history({w.scope.season: recap}, lambda pid, season: {})
+        aliases = {definition: alias for alias, definition in catalog.PLAYER_ALIASES}
+        overall = next(a for a in summary["Aggregations"] if
+                       a["DefinitionID"] == "player-award-history" and a["Period"]["Kind"] == "all-time")
+        by_week = {week["Week"]: week for week in doc["Weeks"]}
+        self.assertEqual([p["PlayerID"] for p in baseline["Players"]],
+                         [r["SubjectKey"]["ID"] for r in overall["Rows"]])
+        for expected, row in zip(baseline["Players"], overall["Rows"]):
+            self.assertEqual(expected["Total"], row["Count"])
+            self.assertEqual(expected["Counts"], {aliases[k]: v for k, v in row["Counts"].items()})
+            entries = []
+            for ref in row["OccurrenceRefs"]:
+                self.assertEqual(w.scope.season, ref["Season"])
+                self.assertEqual(expected["PlayerID"], ref["Subject"]["PlayerID"])
+                week = by_week[ref["Week"]]
+                result = next(r for r in week["Results"] if r["DefinitionID"] == ref["DefinitionID"])
+                self.assertEqual(result["RuleID"], ref["RuleID"])
+                winner = next(item for item in result["Winners"] if item["Order"] == ref["WinnerOrder"])
+                self.assertEqual(winner["Subject"], ref["Subject"])
+                self.assertEqual(winner["MatchupRef"], ref["MatchupRef"])
+                raw = adapters.legacy_player_week_results(
+                    [r for r in week["Results"] if r["DefinitionID"] in aliases])
+                alias = aliases[ref["DefinitionID"]]
+                entry = raw[alias][ref["WinnerOrder"]]
+                entries.append({"Season": ref["Season"], "Week": ref["Week"], "Award": alias,
+                                **{k: v for k, v in entry.items() if k not in
+                                   ("PlayerID", "CanonicalPlayerID", "Position")}})
+            self.assertEqual(expected["Entries"], entries)
+
     def test_history_receipts_include_models_coverage_not_cosmetics(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
