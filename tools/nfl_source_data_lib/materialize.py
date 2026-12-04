@@ -8,6 +8,7 @@ from .combine import build_combine_files
 from .common import CANONICAL_SCHEMA_VERSION, Dataset, current_source_season, load_json, write_json_if_changed
 from .current_identity_adjudications import load_current_identity_adjudications
 from .draft import build_draft_files
+from provider_mapping_store import write_provider_mappings
 from .identity import build_identities, current_identity_adjudication_state
 from .lifecycle import effective_partition_payload
 from .mapping_history import build_historical_app_mapping_claims, extend_provider_mapping_payload
@@ -159,6 +160,7 @@ def _materialize(
         provider_claims,
         mapping_conflicts,
         observation_season,
+        live_identities=canonical,
     )
     # Reuse the confirmed source decisions for recorded transfers, including
     # after their current-season authorization expires. Only historical lookup
@@ -282,9 +284,7 @@ def _materialize(
     identity_changed = write_json_if_changed(
         repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", identity_payload
     )
-    provider_mappings_changed = write_json_if_changed(
-        repo_root / DATA_SOURCE_ROOT / "nfl/identities/provider-mappings.json", provider_mapping_payload
-    )
+    provider_mappings_changed = write_provider_mappings(repo_root, provider_mapping_payload)
     draft_changed = 0
     for season, payload in draft_payloads.items():
         if write_json_if_changed(repo_root / DATA_SOURCE_ROOT / "nfl/draft" / f"{season}.json", payload):

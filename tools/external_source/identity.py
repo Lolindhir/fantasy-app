@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from data_roots import data_source_dir
+from provider_mapping_store import load_provider_mappings
 from nfl_season_context import resolve_season_for_date
 
 from .registry import dataset_dir
@@ -20,6 +21,9 @@ from .snapshot_discovery import discover_snapshots
 
 IDENTITY_FILE_NAME = "identity.json"
 SCHEMA_VERSION = 1
+# Logical name of the canonical provider mappings. Stable on purpose: market-observations
+# products record it as a dependency string. The bytes are stored sharded per provider
+# (provider_mapping_store); the name is not a file path that has to exist.
 PROVIDER_MAPPINGS_RELATIVE = Path("nfl") / "identities" / "provider-mappings.json"
 SNAPSHOTS_DIR = "snapshots"
 RANKING_FILE = "ranking.csv"
@@ -37,8 +41,10 @@ class MappingIndex:
 
     @classmethod
     def load(cls, repo_root: Path) -> "MappingIndex":
-        path = data_source_dir(repo_root) / PROVIDER_MAPPINGS_RELATIVE
-        return cls(json.loads(path.read_text(encoding="utf-8"))["Mappings"])
+        payload = load_provider_mappings(repo_root)
+        if payload is None:
+            raise FileNotFoundError("Canonical provider mappings are missing")
+        return cls(payload["Mappings"])
 
     def candidates(self, provider_key: str, external_id: str, season: int) -> list[str]:
         found = {

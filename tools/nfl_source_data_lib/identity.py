@@ -42,6 +42,7 @@ from .identity_sources import (
     sleeper_player_candidates,
 )
 from data_roots import DATA_SOURCE_ROOT
+from provider_mapping_store import load_provider_mappings
 
 
 _CANONICAL_BIRTHDATE_RECONCILIATION_MIN_SHARED_ANCHORS = 3
@@ -732,7 +733,7 @@ def current_identity_adjudication_state(
     decisions = load_current_identity_adjudications(repo_root, known_ids, observation_season)
     if not decisions:
         return [], []
-    mappings = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/provider-mappings.json", {}) or {}
+    mappings = load_provider_mappings(repo_root, {}) or {}
     statuses = validate_current_identity_adjudications_against_state(
         decisions,
         players,

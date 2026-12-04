@@ -707,11 +707,20 @@
     {
       "id": "population-resolver-mappings",
       "root": "source",
-      "pattern": "nfl/identities/provider-mappings.json",
-      "reader": "tools/historical_fantasy_scoring.py:read_json",
-      "caller": "tools/players_league_scoring.py:from_repo",
+      "pattern": "nfl/identities/provider-mappings/*.json",
+      "reader": "tools/provider_mapping_store.py:_read",
+      "caller": "tools/provider_mapping_store.py:load_provider_mappings",
       "role": "input",
       "note": "Reviewed existing production read boundary; runtime coverage pending."
+    },
+    {
+      "id": "population-resolver-mappings-legacy",
+      "root": "source",
+      "pattern": "nfl/identities/provider-mappings.json",
+      "reader": "tools/provider_mapping_store.py:_read",
+      "caller": "tools/provider_mapping_store.py:load_provider_mappings",
+      "role": "input",
+      "note": "Legacy single-file layout, read only until the first sharded canonical publication."
     },
     {
       "id": "population-resolver-players",

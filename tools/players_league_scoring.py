@@ -36,6 +36,7 @@ from historical_fantasy_scoring import number, read_json, score_record  # noqa: 
 from player_week_fantasy import build_scoring_profile_identity  # noqa: E402
 from players_game_history import GAME_HISTORY_SEASON_TYPES, build_game_histories  # noqa: E402
 from data_roots import DATA_SOURCE_ROOT
+from provider_mapping_store import load_provider_mappings  # noqa: E402
 from league_metadata import LeagueMetadataError, data_meta_root, default_league_id  # noqa: E402
 from derived_data_lib.week_finality import games_final_weeks, resolve_week_finality, stats_complete_weeks  # noqa: E402
 from derived_data_lib.fantasy_participation import is_fantasy_game  # noqa: E402
@@ -135,7 +136,7 @@ class SleeperIdentityResolver:
     @classmethod
     def from_repo(cls, repo_root: Path) -> "SleeperIdentityResolver":
         return cls(
-            read_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/provider-mappings.json"),
+            load_provider_mappings(repo_root),
             read_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json"),
         )
 
