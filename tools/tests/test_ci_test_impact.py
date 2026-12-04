@@ -175,6 +175,7 @@ class RoutingTests(unittest.TestCase):
 
     def test_awards_foundation_selects_existing_derived_families(self):
         for path in ("tools/awards_materialize.py",
+                      "tools/award_catalog_app_publish.py",
                       "tools/derived_data_lib/league_awards/assembly.py",
                       "tools/derived_data_lib/league_awards/storage.py",
                       "tools/derived_data_lib/league_awards/catalog.py",

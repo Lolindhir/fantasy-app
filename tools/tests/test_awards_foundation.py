@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+import json
+from datetime import datetime, timezone
 import tempfile
 import re
 import sys
@@ -20,6 +22,8 @@ from derived_data_lib import league_records, weekly_recaps
 from derived_data_lib.matchup_context import fantasy_matchup_id
 from league_standings_app_publish import render_legacy_highlights, render_award_legend
 from league_metadata import KNOWN_MODEL_IDS
+from app_delivery import Writer
+from award_catalog_app_publish import publish as publish_catalog
 
 
 def witnesses(league="test-league", season=2024):
@@ -57,6 +61,20 @@ def player_fixture():
 
 
 class CatalogueTests(unittest.TestCase):
+    def test_catalogue_app_delivery_is_code_owned_and_noop(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+            writer = Writer(root, now)
+            publish_catalog(writer)
+            self.assertEqual(["public/data/AwardCatalog.json", "public/data/Timestamps.json"], writer.finish())
+            self.assertEqual(catalog.build_catalog(), json.loads((root / "public/data/AwardCatalog.json").read_text()))
+            stamp = (root / "public/data/Timestamps.json").read_bytes()
+            later = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
+            publish_catalog(later)
+            self.assertEqual([], later.finish())
+            self.assertEqual(stamp, (root / "public/data/Timestamps.json").read_bytes())
+
     def test_global_catalogue_fresh_deterministic_and_registered(self):
         a, b = catalog.build_catalog(), catalog.build_catalog()
         self.assertEqual(a, b)
