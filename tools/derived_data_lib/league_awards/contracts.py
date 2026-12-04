@@ -365,6 +365,26 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                  {(s["Product"], s["Week"]) for s in sources} ==
                  {(product, w) for product in ("team-week-performance", "weekly-recaps") for w in expected}
                  and all(s["Season"] == scope.season for s in sources), "Incomplete weekly source coverage")
+        source_by_week = {(s["Product"], s["Week"]): s for s in sources}
+        for week in document["Weeks"]:
+            w = week["Week"]
+            team = [r for r in week["Results"] if r["DefinitionID"] in teams]
+            twp_state = source_by_week[("team-week-performance", w)]["State"]
+            receipt = next(r for r in receipts if r["Role"] == "team-week-performance"
+                           and r["Path"].endswith(f"/{scope.season}/{w:02d}.json"))
+            if twp_state == "missing":
+                _require(receipt["State"] == "missing" and
+                         all(r["ResultState"] == "unavailable" and r["SourceRef"].get("State") == "missing"
+                             for r in team), "Contradictory missing TWP coverage")
+            else:
+                _require(twp_state in {"observable-facts-match", "official-facts-stale",
+                                       "lineup-witness-unavailable", "not-independently-verified"}
+                         and receipt["State"] == "present", "Invalid TWP freshness coverage")
+                _require(all(r["SourceRef"].get("Freshness", {}).get("State") == twp_state
+                             and r["SourceRef"]["Freshness"].get("CompleteFreshnessVerified") is False
+                             and r["Finality"] == ("final" if twp_state == "observable-facts-match" else "unknown")
+                             and r["ResultState"] in {"awarded", "no-winner"} for r in team),
+                         "Contradictory TWP freshness witness")
     else:
         awards = {key for _, key in SEASON_ALIASES}
         placements = {"champion", "runner-up", "third-place", "regular-season-winner"}

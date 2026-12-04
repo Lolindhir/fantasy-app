@@ -8,6 +8,7 @@ import tempfile
 import re
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -24,6 +25,7 @@ from league_standings_app_publish import render_legacy_highlights, render_award_
 from league_metadata import KNOWN_MODEL_IDS
 from app_delivery import Writer
 from award_catalog_app_publish import publish as publish_catalog
+import awards_materialize as award_materializer
 
 
 def witnesses(league="test-league", season=2024):
@@ -461,6 +463,53 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contradicts"):
             history.weekly_history(lineage, {w.scope.season: doc}, current,
                                    missing={w.scope.season: "lifecycle-excluded"})
+
+    def test_lifecycle_reopened_partition_fails_closed_in_all_writer_scopes(self):
+        league, current = "test-league", 2026
+        years = [2024, 2025, current]
+        lineage = {"CanonicalLeagueID": league, "Seasons": [
+            {"Season": year, "CanonicalLeagueSeasonID": f"{league}-{year}"} for year in years]}
+        def empty_doc(year):
+            w = witnesses(league, year)
+            return partitions.build_weekly(w, {**self.finality(w), "LeagueScoredWeek": 0},
+                {"SchemaVersion": 1, "Season": str(year), "Weeks": []},
+                "weekly-recap-v1", {}, {})
+        docs = {year: empty_doc(year) for year in years}
+        eligible = set(years)
+        def scope_plan(root, league_id, scope):
+            return current, [year for year in years if year in eligible and
+                             (scope == "all" or (year == current) == (scope == "current"))]
+        def finality(root, league_id, year):
+            return {**self.finality(witnesses(league_id, year)), "LeagueScoredWeek": 0}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            derived = root / "data-derived"
+            with patch.multiple(award_materializer, manifest=lambda *_: lineage,
+                                current_season=lambda *_: current, load_league_metadata=lambda *_: {},
+                                validate_against_manifest=lambda *_: None, model_for=lambda *_: "weekly-recap-v1",
+                                seasons_for_scope=scope_plan, resolve_week_finality=finality,
+                                resolve_with_skips=lambda *_: ({}, []), read_model=lambda *_: {}), \
+                 patch.object(assembly, "build_weekly_partition", side_effect=lambda r, l, ln, y, *args: docs[y]):
+                for scope in ("current", "history"):
+                    batch, siblings = award_materializer.plan_league(root, league, "weekly-awards", scope)
+                    storage.write_batch(derived, batch, allowed=set(batch), siblings=siblings)
+                before = {p: p.read_bytes() for p in derived.rglob("*.json")}
+                eligible.remove(2024)
+                for scope in ("current", "history", "all"):
+                    with self.subTest(scope=scope), self.assertRaisesRegex(ValueError, "lifecycle-excluded"):
+                        award_materializer.plan_league(root, league, "weekly-awards", scope)
+                self.assertEqual(before, {p: p.read_bytes() for p in derived.rglob("*.json")})
+                # A source-only root makes the excluded season explicit.
+                clean = root / "clean"
+                for scope in ("history", "current"):
+                    batch, siblings = award_materializer.plan_league(clean, league, "weekly-awards", scope)
+                    storage.write_batch(clean / "data-derived", batch, allowed=set(batch), siblings=siblings)
+                all_batch, siblings = award_materializer.plan_league(clean, league, "weekly-awards", "all")
+                self.assertEqual(0, storage.write_batch(clean / "data-derived", all_batch,
+                    allowed=set(all_batch), siblings=siblings, check_only=True)["WouldWrite"])
+                summary = all_batch[Path("weekly-awards") / league / "history.json"]
+                self.assertEqual([{"Season": 2024, "ReasonCode": "lifecycle-excluded"}],
+                                 summary["Coverage"]["MissingSeasonReasons"])
 
     def test_scoped_storage_leaves_siblings_and_preflights_every_path(self):
         w, recap, rows, twp = self.weekly_fixture()

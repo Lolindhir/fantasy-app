@@ -18,7 +18,7 @@ from league_standings_sources import current_season, manifest
 from weekly_recaps_materialize import read_model, seasons_for_scope
 from derived_data_lib.weekly_recaps import resolve_with_skips
 from derived_data_lib.week_finality import resolve_week_finality
-from derived_data_lib.league_awards import assembly, contracts, storage
+from derived_data_lib.league_awards import assembly, contracts, partitions, storage
 
 SEASON = "season-awards"
 WEEKLY = "weekly-awards"
@@ -89,6 +89,15 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
                 weeks = list(range(bounds["StartWeek"], bounds["LeagueScoredWeek"] + 1))
                 contracts.validate_complete_partition(document, season_scope, selected_models=models)
                 recorded = document["Coverage"]["ExpectedWeeks"]
+                # Validate canonical bounds/finality receipts, not only the
+                # self-declared week inventory. A genuine current-prefix lag
+                # still requires its recorded prefix to match canonical facts.
+                expected_receipts = partitions._finality_receipts(
+                    season_scope, bounds, recorded, bounds["PlayoffStartWeek"])
+                by_role = {r["Role"]: r for r in document["Inputs"]
+                           if r["Role"] in {"scored-week-bounds", "nfl-finality"}}
+                if any(by_role[r["Role"]] != r for r in expected_receipts):
+                    raise ValueError(f"{league}/{season}: award sibling finality receipt mismatch")
                 if season == current and len(recorded) < len(weeks) and recorded == weeks[:len(recorded)]:
                     # History may run between source finality and the current
                     # writer. Do not count the old prefix as a complete season.

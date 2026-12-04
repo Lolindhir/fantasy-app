@@ -15,6 +15,7 @@ physicalOwner:
     calculation: tools/team_week_performance.py::build_team_week_performance
     persistence: tools/team_week_performance.py::save_team_week_performance
     explicitMaterializer: tools/team_week_performance_materialize.py
+    readOnlySnapshotAudit: tools/team_week_performance.py::audit_snapshot_provenance
     optimizer: tools/weekly_lineup_optimizer.py::maximize_lineup
     canonicalInputAdapter: tools/team_week_performance_sources.py::load_verified_week_inputs
     lineupEligibilityRules: tools/derived_data_lib/decision_windows.py::slot_definitions/slot_eligible
@@ -33,6 +34,11 @@ physicalOwner:
     weekly all-finalized recalculation (not a direct source-revision watcher);
     the following League Live App publication reprojects WeeklyRecaps.
     The strictly accepted 2025/W06 scoring divergence remains governed by #698.
+    Awards shadow reads owner-side scoring/slot identities and observable official
+    point comparisons without rerunning the optimizer. v1 has no complete input
+    fingerprint; matching observed facts does not prove complete freshness.
+    Official corrections can lag until the existing TWP recovery; the shadow
+    retains legacy results with explicit stale/unverified provenance.
 
 identity:
   root:

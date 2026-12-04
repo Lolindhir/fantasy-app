@@ -20,7 +20,7 @@ products:
     paths:
       - data-derived/weekly-awards/<CanonicalLeagueID>/<Season>.json
       - data-derived/weekly-awards/<CanonicalLeagueID>/history.json
-    inputs: [canonical league manifest, season-specific roster and member facts, canonical matchup rows, week finality, weekly-recaps, team-week-performance]
+    inputs: [canonical league manifest, season-specific roster and member facts, canonical matchup rows, season scoring settings and lineup slots, historical NFL positions, week finality, weekly-recaps, team-week-performance]
     scope: Current-season live or completed historical seasons; aggregate all expected siblings, explicitly mark missing partitions.
     legacyOwners: [weekly-recaps, team-week-performance]
     writers: [league-live.yml league, update-history.yml update]
@@ -33,12 +33,24 @@ contract:
   schema: 1
   seasonEnvelope: [SchemaVersion, Product, Partition, CanonicalLeagueID, CanonicalLeagueSeasonID, Season, Models, Rules, Coverage, Inputs]
   results: Season Results or Weekly Weeks with explicit ResultState, ReasonCode, Winner order and structured metrics.
-  history: Validated sibling season documents only; previous history.json is never an input.
+  history: Validated lifecycle-eligible sibling season documents only; previous history.json is never an input.
   catalogue: Code-owned global definitions, labels, descriptions, Unicode icon descriptors, presentation variants and stable definition IDs.
   gaps: Missing inputs are explicit unavailable/partial/not-applicable states as applicable; no fabricated winners.
   eligibility: Existing legacy recap inclusion and selected WeeklyRecap model govern player awards; TWP team awards are independent of recap inclusion.
   compatibility: Existing legacy winner IDs, ties, ordering, values and display are the same-input technical baseline; all previous owners stay active.
   invalidation: Narrow consumed-field digests; no clock or App output inputs. Only real input/rule changes alter deterministic partitions.
+  siblingReceipts: award-history-occurrences-coverage-v2 includes selected Models, relevant source and week coverage, result state/reason/finality and consumed occurrence order; not display text or entire sibling bytes.
+  siblingValidation: Exact product model kind, target-season metadata, full definition inventory, rule IDs, canonical scored bounds/finality receipts, coherent coverage and required input receipts. Historical model or bounds contradictions abort; no sibling recalculation by the other writer.
+  twpFreshness: >
+    Reuse the TWP owner scoring and slot identities and observable official
+    starter, matchup and persisted optimal-lineup point witnesses without
+    running the optimizer or consulting PWF. v1 lacks a complete candidate
+    input digest, so CompleteFreshnessVerified is always false. A mismatched
+    configuration identity aborts; observed score lag or unavailable historical
+    slot evidence retains legacy winners with unknown freshness/finality.
+    Observable-facts-match is not proof of full freshness. The existing TWP
+    refresh and subsequent Awards writer reconcile legitimate source corrections.
+    EvaluationState describes legacy result availability, not freshness.
 materializer: tools/awards_materialize.py
 assembly: tools/derived_data_lib/league_awards/assembly.py
 validation:
@@ -51,7 +63,17 @@ historicalReconciliation:
   live: Standings refreshes all season awards on its existing bounded league manifest; weekly only current season plus cross-season aggregate.
   history: Weekly Update History rebuilds completed weekly season partitions; Update Standings rebuilds all season awards.
   repair: Use accepted current canonical facts and existing upstream historical repair paths; no Source or data-meta writes.
-  missingSibling: Retain explicit coverage gap until its owning writer succeeds; hard contradictions abort publication.
+  missingSibling: >
+    A single current-plus-completed lifecycle inventory governs current,
+    history and all scopes. Unpublished excluded seasons have lifecycle-excluded
+    coverage; missing eligible siblings are sibling-not-published. A valid
+    current sibling with a canonical scored-week prefix lag is excluded from
+    the aggregate until its own writer catches up, with an explicit reason.
+    A previously persisted partition now outside lifecycle eligibility aborts
+    all writer scopes and productive-like restore; retain the file untouched,
+    investigate the lifecycle correction and use an explicitly authorized
+    owner-side recovery before publication. Never silently count or delete it.
+    No extra writer prefix or automatic recovery workflow.
 publication:
   class: rebuild-and-retry
   activation: Authorized only in the four existing named jobs after required validation and review. No new scheduler, credentials or permissions.

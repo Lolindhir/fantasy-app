@@ -16,6 +16,7 @@ from data_roots import data_meta_dir
 from derived_data import build_league_standings
 from league_metadata import list_league_ids, load_league_metadata, validate_against_manifest
 from league_standings_sources import current_season, manifest
+from weekly_recaps_materialize import seasons_for_scope
 from ..weekly_recaps import resolve_with_skips
 from . import assembly, storage
 from .storage import serialize, league_id as _league_id
@@ -39,12 +40,16 @@ def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
     old_standings = {s: old_standings[s] for s in expected}
     files = assembly.build_season_family(repo_root, league, lineage, current, metadata, old_standings)
     old_recaps, weekly_docs = {}, {}
-    for year in expected:
+    lifecycle_current, eligible = seasons_for_scope(repo_root, league, "all")
+    if lifecycle_current != current or not set(eligible) <= set(expected):
+        raise ValueError("Invalid scratch weekly lifecycle inventory")
+    for year in eligible:
         recap, skips = resolve_with_skips(repo_root, league, year)
         old_recaps[year] = recap
         weekly_docs[year] = assembly.build_weekly_partition(
             repo_root, league, lineage, year, metadata, recap, {w for w, _ in skips})
-    files.update(assembly.assemble_weekly_family(lineage, current, weekly_docs, {}))
+    files.update(assembly.assemble_weekly_family(lineage, current, weekly_docs, {},
+        missing={year: "lifecycle-excluded" for year in expected if year not in eligible}))
     return files, {"Standings": old_standings, "Recaps": old_recaps, "CurrentSeason": current}
 
 
