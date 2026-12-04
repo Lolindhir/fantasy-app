@@ -17,6 +17,7 @@ from nfl_source_data_lib.identity_adjudications import (  # noqa: E402
     load_identity_adjudication_claims,
 )
 from nfl_source_data_lib.provider_mappings import build_provider_mapping_payload  # noqa: E402
+from provider_mapping_store import load_provider_mappings  # noqa: E402
 
 
 class HistoricalIdentityAdjudicationTests(unittest.TestCase):
@@ -260,8 +261,7 @@ class HistoricalIdentityAdjudicationTests(unittest.TestCase):
             )
 
     def test_repository_adjudications_resolve_bates_and_conklin_in_2024(self) -> None:
-        mapping_path = ROOT / "data-source/nfl/identities/provider-mappings.json"
-        payload = json.loads(mapping_path.read_text(encoding="utf-8-sig"))
+        payload = load_provider_mappings(ROOT)
         known_canonical_ids = {
             str(item.get("CanonicalPlayerID") or "")
             for item in payload.get("Mappings", [])

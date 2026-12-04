@@ -10,6 +10,7 @@ sys.path.insert(0, str(TOOLS))
 
 from nfl_source_data_lib import common as common_mod
 from nfl_source_data_lib.materialize import materialize
+from provider_mapping_store import load_provider_mappings
 
 def _write_league_manifest(root: Path, season: int) -> None:
     """Canonical League fact that owns the current season of the NFL source layer."""
@@ -335,11 +336,7 @@ class NflSourceIdentityReplayCorrectionTests(unittest.TestCase):
                 result["audit"]["identityInvariantViolations"]["duplicateLinkProviderIDCount"],
             )
 
-            mapping_payload = json.loads(
-                (root / "data-source/nfl/identities/provider-mappings.json").read_text(
-                    encoding="utf-8"
-                )
-            )
+            mapping_payload = load_provider_mappings(root)
             pfr = {
                 (item["ExternalID"], item["CanonicalPlayerID"])
                 for item in mapping_payload["Mappings"]

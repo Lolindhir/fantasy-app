@@ -16,6 +16,7 @@ from .identity_model import (
     ids_from_players,
 )
 from data_roots import DATA_SOURCE_ROOT
+from provider_mapping_store import load_provider_mappings
 
 
 _VALID_GSIS_PLAYER_ID = re.compile(r"^00-\d{7}$")
@@ -276,9 +277,7 @@ def historical_weekly_roster_identity_candidates(
     # An ESB may have a retired/season-scoped owner that is absent from active
     # canonical IDs. Never bridge a real roster GSIS across a conflicting
     # historical provider-ownership interval.
-    prior_provider_mappings = load_json(
-        repo_root / DATA_SOURCE_ROOT / "nfl/identities/provider-mappings.json", {}
-    ) or {}
+    prior_provider_mappings = load_provider_mappings(repo_root, {}) or {}
     historical_esb: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
     for mapping in prior_provider_mappings.get("Mappings", []) or []:
         if mapping.get("Provider") != "ESB":

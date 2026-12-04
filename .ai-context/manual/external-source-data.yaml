@@ -214,7 +214,7 @@ identity:
   producer: tools/external_source/identity.py (tools/external_source_data.py identity)
   key: (Season, ProviderPlayerID, AssetType); Season is the NFL season of the snapshot date.
   resolution: >
-    Through data-source/nfl/identities/provider-mappings.json with FirstObservedSeason and
+    Through the canonical provider mappings (sharded store data-source/nfl/identities/provider-mappings/, read via tools/provider_mapping_store.py) with FirstObservedSeason and
     LastObservedSeason. Exactly one valid mapping gives resolved with the CanonicalPlayerID; several
     give ambiguous without an ID; none gives unresolved. Assets that are not players (for example
     FantasyCalc draft picks, column asset_type) are not-a-player. A dataset without a provider key

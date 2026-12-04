@@ -316,6 +316,13 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(set(ci.GROUPS), set(self.choose(
             "data-source/nfl/identities/provider-mappings.json")["selected"]))
 
+    def test_sharded_identity_mappings_and_store_select_full_closure(self):
+        for path in ("data-source/nfl/identities/provider-mappings/GSIS.json",
+                     "data-source/nfl/identities/provider-mappings/_index.json",
+                     "tools/provider_mapping_store.py"):
+            with self.subTest(path=path):
+                self.assertEqual(set(ci.GROUPS), set(self.choose(path)["selected"]))
+
     def test_canonical_combine_pilot_keeps_all_fast_lanes(self):
         for status in ("added", "modified", "renamed", "removed"):
             with self.subTest(status=status):

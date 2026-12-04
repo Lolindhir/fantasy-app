@@ -31,7 +31,7 @@ REQUIRED_INPUTS = (
     "data-source/leagues",
     "data-source/providers/sleeper",
     "data-source/nfl/schedules",
-    "data-source/nfl/identities/provider-mappings.json",
+    "data-source/nfl/identities",
 )
 
 
@@ -251,7 +251,7 @@ class SourceValidationSparseCheckoutContracts(unittest.TestCase):
             "data-meta/nfl-reise/metadata.json",
             "data-source/leagues/nfl-reise/manifest.json",
             "data-source/nfl/schedules/2026.json",
-            "data-source/nfl/identities/provider-mappings.json",
+            "data-source/nfl/identities/players.json",
             "data-source/providers/sleeper",
         ):
             self.assertIn(f'"{path}"', guard_lines[0], path)

@@ -10,6 +10,7 @@ from .core import canonical_league_season_id, normalize_sleeper_player_id, write
 from .registry import LeagueDataset
 from .week_structure import derive_season_week_structures, resolve_nfl_regular_season_week_ceiling
 from data_roots import DATA_SOURCE_ROOT
+from provider_mapping_store import load_provider_mappings
 
 SCHEMA_VERSION = 1
 REQUIRED_DATASET_IDS = {
@@ -95,10 +96,11 @@ class PlayerMappingResolver:
 
     @classmethod
     def load(cls, repo_root: Path) -> "PlayerMappingResolver":
-        path = repo_root / DATA_SOURCE_ROOT / "nfl/identities/provider-mappings.json"
-        raw = _read_json(path)
+        raw = load_provider_mappings(repo_root)
+        if raw is None:
+            raise FileNotFoundError("Required canonical player provider mappings are missing")
         if not isinstance(raw, dict):
-            raise ValueError(f"Player provider mappings must be an object: {path}")
+            raise ValueError("Player provider mappings must be an object")
         mappings: dict[tuple[str, str], list[dict[str, Any]]] = {}
         for item in raw.get("Mappings", []):
             if not isinstance(item, dict):
