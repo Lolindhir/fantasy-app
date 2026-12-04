@@ -386,6 +386,18 @@ class G5PublicationReceiptTests(unittest.TestCase):
                      "recoveryClean", "safeToSkip", "enforced"):
             self.assertIs(result[name], False, name)
 
+    def test_award_publication_prefixes_are_stage_specific(self):
+        for scope, allowed, forbidden in (("league", "weekly-awards", "season-awards"),
+                                          ("standings", "season-awards", "weekly-awards")):
+            run, jobs, ref, _, job, log, commit, receipt_cmp = self.evidence()
+            job = dict(job, name=scope)
+            commit["commit"]["message"] = f"data({scope}): Award shadow"
+            observed = audit.parse_publication_push(log, "Lolindhir/fantasy-app")
+            for product, rejected in ((allowed, False), (forbidden, True)):
+                commit["files"] = [{"filename": f"data-derived/{product}/nfl-reise/2026.json"}]
+                result = audit.verify_publication_commit(run, job, observed, commit, receipt_cmp, ref["object"]["sha"], scope=scope)
+                self.assertEqual(rejected, "commit-files-outside-writer-scope" in result["reasonCodes"])
+
     def test_noop_is_not_a_publication_receipt(self):
         result, fetched = self.evaluate(log=(
             "2026-11-01T04:15:58Z Generator produced no repository changes. Nothing to publish.\n"
