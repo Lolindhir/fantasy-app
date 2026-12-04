@@ -86,7 +86,8 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             self.assertEqual("confirmed-unowned-provider-token", result[0]["ResolutionKind"])
             self.assertEqual([], result[0]["SourceCanonicalPlayerIDs"])
             self.assertEqual(2, len(result[0]["IndependentAnchors"]))
-            self.assertEqual([], load_current_identity_adjudications(root, {"NFLP-target"}, 2027))
+            self.assertEqual(1, len(load_current_identity_adjudications(root, {"NFLP-target"}, 2027)))
+            self.assertEqual([], load_current_identity_adjudications(root, {"NFLP-target"}, 2025))
             for mutation, message in [
                 ({"SourceCanonicalPlayerIDs": ["NFLP-provisional"]}, "must be"),
                 ({"IndependentAnchors": entry["IndependentAnchors"][:1]}, "two strong"),
@@ -783,6 +784,19 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             {row["Status"] for row in statuses} <= {"active", "superseded-by-upstream"},
             statuses,
         )
+
+    def test_carried_decisions_of_different_seasons_must_agree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = self._unowned()
+            second = dict(self._unowned(), AdjudicationID="2027-pfr-unowned", Season=2027,
+                          TargetCanonicalPlayerID="NFLP-other")
+            self._write_source(root, [first, second])
+            with self.assertRaisesRegex(ValueError, "different players across seasons"):
+                load_current_identity_adjudications(root, {"NFLP-target", "NFLP-other"}, 2027)
+
+    def test_stale_mapping_kind_is_not_carried_forward(self) -> None:
+        self.assertNotIn("stale-temporal-mapping-retirement", CARRY_FORWARD_KINDS)
 
 
 if __name__ == "__main__":
