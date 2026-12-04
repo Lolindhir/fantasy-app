@@ -387,21 +387,68 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
         for week in document["Weeks"]:
             w = week["Week"]
             team = [r for r in week["Results"] if r["DefinitionID"] in teams]
+            player = [r for r in week["Results"] if r["DefinitionID"] in players]
+            recap_state = source_by_week[("weekly-recaps", w)]["State"]
+            skip_states = {"legacy-recap-starter-evidence-gap", "legacy-recap-week-excluded"}
+            _require(recap_state in skip_states | {"evaluated"}, "Invalid recap source state")
+            if models["WeeklyRecap"] == "weekly-recap-v1":
+                _require(all(r["ResultState"] == "not-applicable" and
+                             r["Finality"] == "unknown" and r["ReasonCode"] == "model-disabled"
+                             for r in player), "Contradictory disabled player evidence")
+            elif recap_state in skip_states:
+                _require(all(r["ResultState"] == "unavailable" and
+                             r["Finality"] == "unknown" and r["ReasonCode"] == recap_state
+                             for r in player), "Contradictory excluded recap evidence")
+            elif all(r["ResultState"] == "unavailable" for r in player):
+                _require(all(r["Finality"] == "unknown" and
+                             r["ReasonCode"] == "legacy-player-award-evidence-gap" for r in player),
+                         "Contradictory evaluated recap evidence gap")
+            else:
+                _require(all(r["ResultState"] in {"awarded", "no-winner"} and
+                             r["Finality"] == "final" and r["ReasonCode"] is None for r in player),
+                         "Contradictory evaluated recap results")
+            witness_receipt = next(r for r in receipts if r["Role"] == "matchup-award-witnesses"
+                                   and r["Path"] == f"{source_base}/matchups/week-{w}.json")
             twp_state = source_by_week[("team-week-performance", w)]["State"]
+            _require(witness_receipt["State"] == "present" or
+                     (twp_state == "missing" and not any(r["ResultState"] == "awarded" for r in player)),
+                     "Award results require matchup witnesses")
+            _require(team[0]["SourceRef"] == team[1]["SourceRef"], "Contradictory common TWP provenance")
+            ref = team[0]["SourceRef"]
             receipt = next(r for r in receipts if r["Role"] == "team-week-performance"
                            and r["Path"].endswith(f"/{scope.season}/{w:02d}.json"))
             if twp_state == "missing":
                 _require(receipt["State"] == "missing" and
-                         all(r["ResultState"] == "unavailable" and r["SourceRef"].get("State") == "missing"
-                             for r in team), "Contradictory missing TWP coverage")
+                         ref.get("State") == "missing" and ref.get("ContractVersion") is None
+                         and "Freshness" not in ref and
+                         all(r["ResultState"] == "unavailable" and r["Finality"] == "unknown"
+                             and r["ReasonCode"] == "twp-partition-missing" for r in team),
+                         "Contradictory missing TWP coverage")
             else:
                 _require(twp_state in {"observable-facts-match", "official-facts-stale",
                                        "lineup-witness-unavailable", "not-independently-verified"}
-                         and receipt["State"] == "present", "Invalid TWP freshness coverage")
-                _require(all(r["SourceRef"].get("Freshness", {}).get("State") == twp_state
-                             and r["SourceRef"]["Freshness"].get("CompleteFreshnessVerified") is False
-                             and r["Finality"] == ("final" if twp_state == "observable-facts-match" else "unknown")
-                             and r["ResultState"] in {"awarded", "no-winner"} for r in team),
+                         and receipt["State"] == "present"
+                         and type(ref.get("ContractVersion")) is int and ref["ContractVersion"] == 1
+                         and "State" not in ref, "Invalid TWP freshness coverage")
+                freshness = ref.get("Freshness", {})
+                _require(isinstance(freshness, dict) and freshness.get("State") == twp_state
+                         and freshness.get("CompleteFreshnessVerified") is False
+                         and freshness.get("ObservationScope") == "partition-build-snapshot"
+                         and _id(freshness.get("SettingsHash"))
+                         and _id(freshness.get("SnapshotLineupDefinitionHash"))
+                         and freshness.get("LineupDefinitionHash") in
+                         (None, freshness["SnapshotLineupDefinitionHash"]),
+                         "Contradictory TWP configuration witness")
+                if twp_state == "observable-facts-match":
+                    _require(freshness.get("LineupDefinitionHash") == freshness["SnapshotLineupDefinitionHash"]
+                             and freshness.get("Mismatches") == [], "Unverified observable TWP claim")
+                if twp_state == "lineup-witness-unavailable":
+                    _require(freshness.get("LineupDefinitionHash") is None, "Contradictory missing lineup witness")
+                if twp_state == "official-facts-stale":
+                    _require(bool(freshness.get("Mismatches")), "Missing observed TWP discrepancy")
+                _require(all(r["Finality"] == ("final" if twp_state == "observable-facts-match" else "unknown")
+                             and r["ResultState"] in {"awarded", "no-winner"}
+                             and r["ReasonCode"] is None for r in team),
                          "Contradictory TWP freshness witness")
     else:
         awards = {key for _, key in SEASON_ALIASES}

@@ -138,9 +138,16 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
         raw = recap_weeks.get(week)
         rows, twp = rows_by_week[week], twp_by_week[week]
         team = _twp_results(scope, witness, week, rows, twp)
-        provenance = twp_provenance.get(week, {"State": "not-independently-verified",
-                                              "CompleteFreshnessVerified": False})
+        provenance = dict(twp_provenance.get(week, {"State": "not-independently-verified",
+                                                    "CompleteFreshnessVerified": False}))
         if twp is not None:
+            settings_hash = twp["ScoringProfile"]["SettingsHash"]
+            slot_hash = twp["LineupDefinitionHash"]
+            _require(provenance.get("SettingsHash", settings_hash) == settings_hash
+                     and provenance.get("LineupDefinitionHash") in (None, slot_hash),
+                     "TWP snapshot/configuration contradiction")
+            provenance.update(SettingsHash=settings_hash, SnapshotLineupDefinitionHash=slot_hash,
+                              ObservationScope="partition-build-snapshot")
             for result in team:
                 result["SourceRef"]["Freshness"] = provenance
                 if provenance["State"] != "observable-facts-match":

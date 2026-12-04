@@ -16,6 +16,7 @@ from data_roots import data_derived_dir, data_meta_dir
 from league_metadata import list_league_ids, load_league_metadata, model_for, validate_against_manifest
 from league_standings_sources import current_season, manifest
 from weekly_recaps_materialize import read_model, seasons_for_scope
+from player_week_fantasy import load_scoring_profile_identity
 from derived_data_lib.weekly_recaps import resolve_with_skips
 from derived_data_lib.week_finality import resolve_week_finality
 from derived_data_lib.league_awards import assembly, contracts, partitions, storage
@@ -89,6 +90,15 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
                 weeks = list(range(bounds["StartWeek"], bounds["LeagueScoredWeek"] + 1))
                 contracts.validate_complete_partition(document, season_scope, selected_models=models,
                                                       playoff_week=bounds["PlayoffStartWeek"])
+                # Cheap owner-side configuration check on the persisted snapshot.
+                # Historical lineup/official facts are not replayed by this writer.
+                snapshots = [r["SourceRef"]["Freshness"] for week in document["Weeks"]
+                             for r in week["Results"] if r["DefinitionID"] == "best-manager"
+                             and r["SourceRef"].get("State") != "missing"]
+                if snapshots:
+                    settings_hash = load_scoring_profile_identity(repo_root, league, season)["SettingsHash"]
+                    if any(snapshot["SettingsHash"] != settings_hash for snapshot in snapshots):
+                        raise ValueError(f"{league}/{season}: award sibling scoring configuration mismatch")
                 recorded = document["Coverage"]["ExpectedWeeks"]
                 # Validate canonical bounds/finality receipts, not only the
                 # self-declared week inventory. A genuine current-prefix lag

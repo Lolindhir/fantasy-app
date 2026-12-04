@@ -39,15 +39,22 @@ contract:
   eligibility: Existing legacy recap inclusion and selected WeeklyRecap model govern player awards; TWP team awards are independent of recap inclusion.
   compatibility: Existing legacy winner IDs, ties, ordering, values and display are the same-input technical baseline; all previous owners stay active.
   invalidation: Narrow consumed-field digests; no clock or App output inputs. Only real input/rule changes alter deterministic partitions.
-  siblingReceipts: award-history-occurrences-coverage-v2 includes selected Models, relevant source and week coverage, result state/reason/finality and consumed occurrence order; not display text or entire sibling bytes.
-  siblingValidation: Exact product model kind, target-season metadata, full definition inventory, rule IDs, canonical scored bounds/finality receipts, coherent coverage and required input receipts. Historical model or bounds contradictions abort; no sibling recalculation by the other writer.
+  siblingReceipts: Season award-history-occurrences-coverage-v2 and weekly award-history-occurrences-coverage-v3 include selected Models, relevant source and week coverage, result state/reason/finality and consumed occurrence order; weekly also labels TWP snapshot observations and hashes. No display text or entire sibling bytes.
+  siblingValidation: Exact product model kind, target-season metadata, full definition inventory, rule IDs, canonical scored bounds/finality receipts, coherent recap and TWP source/result states, shared TWP provenance and required matchup witnesses. Historical model, bounds or scoring configuration contradictions abort; no sibling recalculation by the other writer.
   twpFreshness: >
     Reuse the TWP owner scoring and slot identities and observable official
     starter, matchup and persisted optimal-lineup point witnesses without
     running the optimizer or consulting PWF. v1 lacks a complete candidate
-    input digest, so CompleteFreshnessVerified is always false. A mismatched
-    configuration identity aborts; observed score lag or unavailable historical
-    slot evidence retains legacy winners with unknown freshness/finality.
+    input digest, so CompleteFreshnessVerified is always false. Freshly
+    built partitions reject mismatched scoring or resolvable lineup identity;
+    observed score lag or unavailable historical slot evidence retains legacy
+    winners with unknown freshness/finality. Present TWP projections share the
+    same settings and lineup snapshot hashes and freshness witness. A reused
+    sibling is checked against the current canonical season scoring identity
+    using the existing owner helper; a mismatch aborts. The other writer does
+    not replay historical positions, slots or official facts; history labels
+    those observations partition-build-snapshot, not latest-source verification.
+    Missing TWP is explicit and has no configuration witness.
     Observable-facts-match is not proof of full freshness. The existing TWP
     refresh and subsequent Awards writer reconcile legitimate source corrections.
     EvaluationState describes legacy result availability, not freshness.

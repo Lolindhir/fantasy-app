@@ -73,6 +73,17 @@ def _coverage_projection(doc: dict) -> dict:
         return [{k: r[k] for k in ("DefinitionID", "RuleID", "ResultState", "Finality", "ReasonCode")}
                 for r in results]
     if doc["Product"] == "weekly-awards":
+        # These are observations from the season snapshot, not a fresh
+        # historical lineup/official-points audit by the history reducer.
+        team_refs = {week["Week"]: next(r["SourceRef"] for r in week["Results"]
+                                     if r["DefinitionID"] == "best-manager")
+                     for week in doc["Weeks"]}
+        for source in result["Sources"]:
+            if source["Product"] == "team-week-performance":
+                source["ObservationScope"] = "partition-build-snapshot"
+                snapshot = team_refs[source["Week"]].get("Freshness")
+                source["SnapshotSettingsHash"] = None if snapshot is None else snapshot["SettingsHash"]
+                source["SnapshotLineupDefinitionHash"] = None if snapshot is None else snapshot["SnapshotLineupDefinitionHash"]
         result["Weeks"] = [{"Week": week["Week"], "Phase": week["Phase"],
                             "EvaluationState": week["EvaluationState"], "ReasonCode": week["ReasonCode"],
                             "ResultStates": states(week["Results"])} for week in doc["Weeks"]]
@@ -83,7 +94,8 @@ def _coverage_projection(doc: dict) -> dict:
 
 def _sibling_receipt(product: str, league: str, season: int, value: Any, present: bool) -> dict:
     return contracts.input_receipt("sibling-season", f"{DATA_DERIVED_ROOT}/{product}/{league}/{season}.json",
-                                   "award-history-occurrences-coverage-v2", value, present=present)
+                                   "award-history-occurrences-coverage-v3" if product == "weekly-awards"
+                                   else "award-history-occurrences-coverage-v2", value, present=present)
 
 
 def _player_subject(refs: list[dict]) -> dict:

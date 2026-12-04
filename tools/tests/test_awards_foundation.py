@@ -26,6 +26,7 @@ from league_metadata import KNOWN_MODEL_IDS
 from app_delivery import Writer
 from award_catalog_app_publish import publish as publish_catalog
 import awards_materialize as award_materializer
+from player_week_fantasy import build_scoring_profile_identity
 
 
 def witnesses(league="test-league", season=2024):
@@ -382,12 +383,16 @@ class ScratchPartitionTests(unittest.TestCase):
 
     def test_twp_stale_evidence_preserves_legacy_winners_without_freshness_claim(self):
         w, recap, rows, twp = self.weekly_fixture()
-        observed = {"State": "official-facts-stale", "CompleteFreshnessVerified": False}
+        observed = {"State": "official-facts-stale", "CompleteFreshnessVerified": False,
+                    "SettingsHash": "scoring", "LineupDefinitionHash": "slots",
+                    "Mismatches": [{"RosterID": w.team(1)["CanonicalLeagueRosterID"], "Field": "ActualStarterPoints"}]}
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp,
                                       twp_provenance={1: observed})
         team = doc["Weeks"][0]["Results"][:2]
         self.assertEqual(recap["Weeks"][0]["TeamAwards"], adapters.legacy_team_week_results(team))
-        self.assertTrue(all(r["Finality"] == "unknown" and r["SourceRef"]["Freshness"] == observed for r in team))
+        expected = {**observed, "SnapshotLineupDefinitionHash": "slots",
+                    "ObservationScope": "partition-build-snapshot"}
+        self.assertTrue(all(r["Finality"] == "unknown" and r["SourceRef"]["Freshness"] == expected for r in team))
         self.assertEqual("official-facts-stale", doc["Coverage"]["Sources"][0]["State"])
 
     def test_complete_partition_rejects_malformed_sibling(self):
@@ -418,6 +423,57 @@ class ScratchPartitionTests(unittest.TestCase):
             "weekly-recap-v1", {}, {})
         contracts.validate_complete_partition(empty, w.scope,
             selected_models={"WeeklyRecap": "weekly-recap-v1"}, expected_weeks=[])
+
+    def test_source_coverage_and_provenance_contradictions_fail_closed(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        def build(recap=recap, twp=twp, model="weekly-recap-v2", skips=None):
+            return partitions.build_weekly(w, self.finality(w), recap, model, rows, twp, skips)
+        doc = build()
+        def validate(candidate):
+            contracts.validate_complete_partition(candidate, w.scope, expected_weeks=[1, 2], playoff_week=3)
+        def player_source(candidate):
+            return next(s for s in candidate["Coverage"]["Sources"]
+                        if s["Product"] == "weekly-recaps" and s["Week"] == 1)
+        def matchup_receipt(candidate):
+            return next(r for r in candidate["Inputs"] if r["Role"] == "matchup-award-witnesses")
+        for label, corrupt in (
+            ("excluded recap with winners", lambda d: player_source(d).update(State="legacy-recap-week-excluded")),
+            ("unknown recap", lambda d: player_source(d).update(State="invented")),
+            ("missing matchup receipt", lambda d: matchup_receipt(d).update(State="missing", Digest=None)),
+            ("wrong path", lambda d: matchup_receipt(d).update(Path="wrong.json")),
+            ("wrong projection", lambda d: matchup_receipt(d).update(ProjectionID="wrong")),
+            ("wrong phase", lambda d: d["Weeks"][0].update(Phase="playoffs")),
+            ("mismatched team config", lambda d: d["Weeks"][0]["Results"][1]["SourceRef"]["Freshness"].update(SettingsHash="other")),
+            ("mismatched observation scope", lambda d: d["Weeks"][0]["Results"][0]["SourceRef"]["Freshness"].update(ObservationScope="latest-source")),
+        ):
+            with self.subTest(label=label):
+                broken = copy.deepcopy(doc)
+                # Independent copies model actual persisted JSON, not shared Python references.
+                broken = json.loads(json.dumps(broken))
+                corrupt(broken)
+                with self.assertRaises(ValueError):
+                    validate(broken)
+        missing = build(twp={1: twp[1], 2: None})
+        for update in ({"Finality": "final"}, {"ReasonCode": "invented"}):
+            broken = copy.deepcopy(missing)
+            broken["Weeks"][1]["Results"][0].update(update)
+            with self.assertRaises(ValueError):
+                validate(broken)
+        broken = copy.deepcopy(missing)
+        for result in broken["Weeks"][1]["Results"][:2]:
+            result["SourceRef"]["ContractVersion"] = 1
+        with self.assertRaisesRegex(ValueError, "missing TWP"):
+            validate(broken)
+        # Exact producer states: disabled v1, evaluated zero winners, evaluated
+        # evidence gap and skipped starter evidence all remain legitimate.
+        disabled = copy.deepcopy(recap)
+        disabled["Weeks"][0].pop("PlayerAwards")
+        validate(build(recap=disabled, model="weekly-recap-v1", skips={2}))
+        for state in ("available", "unavailable"):
+            empty = copy.deepcopy(recap)
+            empty["Weeks"][0]["PlayerAwards"] = {"State": state,
+                **{alias: [] for alias, _ in catalog.PLAYER_ALIASES}}
+            validate(build(recap=empty, skips={2}))
 
     def test_weekly_history_preserves_legacy_counts_and_shared_ties(self):
         w, recap, rows, twp = self.weekly_fixture()
@@ -528,6 +584,66 @@ class ScratchPartitionTests(unittest.TestCase):
                 summary = all_batch[Path("weekly-awards") / league / "history.json"]
                 self.assertEqual([{"Season": 2024, "ReasonCode": "lifecycle-excluded"}],
                                  summary["Coverage"]["MissingSeasonReasons"])
+
+    def test_scoped_sibling_checks_current_settings_and_finality_digest_without_replay(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        league, historical = w.scope.league, w.scope.season
+        current = historical + 1
+        current_witness = witnesses(league, current)
+        lineage = self.lineage(w)
+        lineage["Seasons"].append({"Season": current, "CanonicalLeagueSeasonID": current_witness.scope.season_id})
+        settings = {"rec": 1}
+        for data in twp.values():
+            data["ScoringProfile"] = build_scoring_profile_identity(league, historical, settings)
+        observed = {week: {"State": "observable-facts-match", "CompleteFreshnessVerified": False,
+                           "SettingsHash": data["ScoringProfile"]["SettingsHash"],
+                           "LineupDefinitionHash": data["LineupDefinitionHash"], "Mismatches": []}
+                    for week, data in twp.items()}
+        historical_doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp,
+                                                 twp_provenance=observed)
+        current_bounds = {**self.finality(current_witness), "LeagueScoredWeek": 0}
+        current_doc = partitions.build_weekly(current_witness, current_bounds,
+            {"SchemaVersion": 1, "Season": str(current), "Weeks": []}, "weekly-recap-v2", {}, {})
+        def scope_plan(root, league_id, scope):
+            return current, {"current": [current], "history": [historical], "all": [historical, current]}[scope]
+        def finality(root, league_id, year):
+            return self.finality(w) if year == historical else current_bounds
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "data-derived" / "weekly-awards" / league / f"{historical}.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(storage.serialize(historical_doc), encoding="utf-8")
+            source = root / DATA_SOURCE_ROOT / "leagues" / league / "seasons" / str(historical) / "league.json"
+            source.parent.mkdir(parents=True)
+            def write_settings(value):
+                source.write_text(json.dumps({"CanonicalLeagueID": league, "Season": historical,
+                                              "ScoringSettings": value}), encoding="utf-8")
+            write_settings(settings)
+            with patch.multiple(award_materializer, manifest=lambda *_: lineage,
+                                current_season=lambda *_: current, load_league_metadata=lambda *_: {},
+                                validate_against_manifest=lambda *_: None, model_for=lambda *_: "weekly-recap-v2",
+                                seasons_for_scope=scope_plan, resolve_week_finality=finality,
+                                resolve_with_skips=lambda *_: ({}, []), read_model=lambda *_: {}), \
+                 patch.object(assembly, "build_weekly_partition", return_value=current_doc) as build:
+                batch, siblings = award_materializer.plan_league(root, league, "weekly-awards", "current")
+                build.assert_called_once()
+                self.assertEqual(current, build.call_args.args[3])
+                summary = batch[Path("weekly-awards") / league / "history.json"]
+                coverage = next(s for s in summary["Coverage"]["SeasonCoverage"] if s["Season"] == historical)
+                snapshot = next(s for s in coverage["Sources"] if s["Product"] == "team-week-performance")
+                self.assertEqual("observable-facts-match", snapshot["State"])
+                self.assertEqual("partition-build-snapshot", snapshot["ObservationScope"])
+                self.assertEqual(observed[1]["SettingsHash"], snapshot["SnapshotSettingsHash"])
+                write_settings({"rec": 0.5})
+                with self.assertRaisesRegex(ValueError, "scoring configuration mismatch"):
+                    award_materializer.plan_league(root, league, "weekly-awards", "current")
+                self.assertEqual(storage.serialize(historical_doc), path.read_text(encoding="utf-8"))
+                write_settings(settings)
+                broken = copy.deepcopy(historical_doc)
+                next(r for r in broken["Inputs"] if r["Role"] == "nfl-finality")["Digest"] = "sha256:" + "0" * 64
+                path.write_text(storage.serialize(broken), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "finality receipt mismatch"):
+                    award_materializer.plan_league(root, league, "weekly-awards", "current")
 
     def test_scoped_storage_leaves_siblings_and_preflights_every_path(self):
         w, recap, rows, twp = self.weekly_fixture()
