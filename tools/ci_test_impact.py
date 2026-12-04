@@ -265,6 +265,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Playoff-odds-derivation"
     if path.startswith((f"{DATA_META_ROOT}/", "tools/data_roots.py", "tools/derived_data_lib/")):
         return ALL.copy(), "shared-state-or-model"
+    if path == "tools/nfl_identity_preflight.py":
+        return {"nfl-identity-replay"}, "read-only-identity-preflight"
     if path == "tools/provider_mapping_store.py":
         return ALL.copy(), "cross-provider-identity-store"
     if path.startswith((f"{DATA_SOURCE_ROOT}/nfl/identities/", f"{DATA_SOURCE_ROOT}/nfl/providers/",

@@ -663,7 +663,8 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         )
         from nfl_source_data_lib.provisional_reconciliation import reconcile_provisional_app_mappings
 
-        previous = load_json(root / "data-source/nfl/identities/provider-mappings.json")
+        from provider_mapping_store import load_provider_mappings
+        previous = load_provider_mappings(root)
 
         def intervals(payload):
             result = defaultdict(list)
