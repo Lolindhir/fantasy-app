@@ -50,6 +50,16 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(pf.normalize_name("Dont'e Thornton Jr."), pf.normalize_name("Dont e Thornton"))
 
 
+class LivenessTests(unittest.TestCase):
+    def test_conflict_needs_two_live_holders_to_be_a_live_ambiguity(self):
+        a = rec("A", "X", "1990-01-01", "WR", ESPN="1")
+        b = rec("B", "X", "1990-01-01", "WR", ESPN="2")
+        b["IDAliases"] = {"ESPN": ["1"]}
+        self.assertEqual(2, pf.live_holders([a, b], "ESPN", "1"))
+        self.assertEqual(1, pf.live_holders([a, b], "ESPN", "2"))
+        self.assertEqual(0, pf.live_holders([a, b], "ESPN", "3"))
+
+
 class ReportTests(unittest.TestCase):
     def test_report_is_read_only_and_leaves_files_untouched(self):
         import json
