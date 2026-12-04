@@ -176,6 +176,9 @@ class RoutingTests(unittest.TestCase):
     def test_awards_foundation_selects_existing_derived_families(self):
         for path in ("tools/derived_data_lib/league_awards/catalog.py",
                      "tools/derived_data_lib/league_awards/adapters.py",
+                     "tools/derived_data_lib/league_awards/partitions.py",
+                     "tools/derived_data_lib/league_awards/history.py",
+                     "tools/derived_data_lib/league_awards/scratch.py",
                      "tools/derived_data_lib/models/fixed_awards/records_v1.py"):
             with self.subTest(path=path):
                 result = self.choose(path)

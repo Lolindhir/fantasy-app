@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import tempfile
 import re
 import sys
 import unittest
@@ -10,8 +11,10 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
-from derived_data_lib.league_awards import adapters, catalog, contracts, compare, weekly_witnesses
+from derived_data_lib.league_awards import adapters, catalog, contracts, compare, weekly_witnesses, partitions, history, scratch
 from derived_data_lib.models import registry
+from derived_data_lib.models.awards import v1 as awards_v1
+from data_roots import DATA_SOURCE_ROOT
 from derived_data_lib.models.fixed_awards import legacy_v1, legend_v1, player_history_v1, records_v1, underdog_v1
 from derived_data_lib import league_records, weekly_recaps
 from derived_data_lib.matchup_context import fantasy_matchup_id
@@ -296,6 +299,127 @@ class WeeklyWitnessTests(unittest.TestCase):
         awards["MVP"][0]["CanonicalPlayerID"] = "wrong"
         with self.assertRaisesRegex(ValueError, "Contradictory canonical player mapping"):
             weekly_witnesses.project_player_awards(awards, w, 1, "weekly-recap-v2", rows)
+
+
+class ScratchPartitionTests(unittest.TestCase):
+    def finality(self, w):
+        return {"CanonicalLeagueID": w.scope.league, "Season": w.scope.season,
+                "StartWeek": 1, "LeagueScoredWeek": 2, "PlayoffStartWeek": 3, "LastLeagueWeek": 4}
+
+    def lineage(self, w):
+        return {"CanonicalLeagueID": w.scope.league, "Seasons": [
+            {"Season": w.scope.season, "CanonicalLeagueSeasonID": w.scope.season_id}]}
+
+    def weekly_fixture(self):
+        w, awards, rows = WeeklyWitnessTests().fixture()
+        roster = w.team(1)["CanonicalLeagueRosterID"]
+        twp = {"ContractVersion": 1, "CanonicalLeagueID": w.scope.league, "Season": w.scope.season,
+               "Week": 1, "FinalityEvidence": f"{DATA_SOURCE_ROOT}/nfl/game-finality/{w.scope.season}.json:REG-W1;league:scored-week-confirmed",
+               "LineupDefinitionHash": "slots", "ScoringProfile": {"SettingsHash": "scoring"},
+               "Awards": {"BestManagerRosterIDs": [roster], "BestCoachRosterIDs": [roster]},
+               "Teams": [{"CanonicalLeagueRosterID": w.team(n)["CanonicalLeagueRosterID"],
+                          "PotentialPoints": 100, "ActualStarterPoints": 90, "EfficiencyPercent": 90,
+                          "MissedPoints": 10, "Unrelated": 42} for n in (1, 2)]}
+        recap = {"SchemaVersion": 1, "Season": str(w.scope.season), "Weeks": [
+            {"Week": 1, "PlayerAwards": awards,
+             "TeamAwards": adapters.legacy_team_week_results(adapters.team_week_awards(twp, w)),
+             "Unrelated": 123}]}
+        rows2 = [{**row, "Week": 2} for row in rows]
+        twp2 = {**copy.deepcopy(twp), "Week": 2,
+                "FinalityEvidence": f"{DATA_SOURCE_ROOT}/nfl/game-finality/{w.scope.season}.json:REG-W2;league:scored-week-confirmed"}
+        return w, recap, {1: rows, 2: rows2}, {1: twp, 2: twp2}
+
+    def test_weekly_coverage_and_team_awards_independent_of_recap(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        self.assertEqual([1, 2], doc["Coverage"]["ExpectedWeeks"])
+        self.assertEqual([1], doc["Coverage"]["EvaluatedWeeks"])
+        self.assertEqual("partial", doc["Weeks"][1]["EvaluationState"])
+        results = doc["Weeks"][1]["Results"]
+        self.assertEqual(["awarded", "awarded"] + ["unavailable"] * 4, [r["ResultState"] for r in results])
+        self.assertTrue(all(r["ReasonCode"] == "legacy-recap-week-excluded" for r in results[2:]))
+        self.assertEqual("legacy-recap-starter-evidence-gap", partitions.build_weekly(
+            w, self.finality(w), recap, "weekly-recap-v2", rows, twp, {2})["Weeks"][1]["Results"][2]["ReasonCode"])
+        twp[2] = None
+        absent = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        self.assertEqual("unavailable", absent["Weeks"][1]["EvaluationState"])
+        self.assertIsNone(absent["Weeks"][1]["Results"][0]["SourceRef"]["ContractVersion"])
+
+    def test_weekly_receipts_ignore_unconsumed_fields_and_reject_bad_evidence(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        def build():
+            return partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        original = build()
+        rows[1][0]["Points"] = 123
+        recap["Weeks"][0]["Unrelated"] = 777
+        twp[1]["Teams"][0]["Unrelated"] = 0
+        self.assertEqual(original, build())
+        twp[2]["ScoringProfile"]["SettingsHash"] = "different"
+        self.assertNotEqual(original, build())
+        twp[2]["FinalityEvidence"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "finality"):
+            build()
+
+    def test_weekly_history_preserves_legacy_counts_and_shared_ties(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        summary = history.weekly_history(self.lineage(w), {w.scope.season: doc}, w.scope.season)
+        overall = summary["Aggregations"][0]
+        self.assertEqual(["200", "100"], [r["SubjectKey"]["ID"] for r in overall["Rows"]])
+        self.assertEqual([3, 1], [r["Count"] for r in overall["Rows"]])
+        mvp = next(a for a in summary["Aggregations"] if a["DefinitionID"] == "week-mvp")
+        self.assertEqual(["200", "100"], [r["ID"] for r in mvp["Leaders"]])
+        self.assertEqual([{"Season": w.scope.season, "Weeks": [1]}], summary["Coverage"]["PlayerAwardWeeks"])
+        with self.assertRaises(ValueError):
+            history.weekly_history(self.lineage(witnesses("other-league")), {w.scope.season: doc}, w.scope.season)
+
+    def test_season_replay_and_history_preserve_legacy_winners(self):
+        w = witnesses()
+        standings, _ = season_fixture(w)
+        standings.update(SchemaVersion=1, IsCompleted=False, Models={"Awards": "awards-v1", "Standings": "standings-v1"},
+                         AsOf={"LeagueScoredWeek": 2, "CompletedWeeks": 2}, Weeks=[{"Week": 1}, {"Week": 2}])
+        standings["RegularSeason"] = [
+            {"TeamID": n, "Place": n, "PlaceOrdinal": str(n), "Wins": 2 if n == 1 else 0,
+             "Losses": 0 if n == 1 else 2, "Ties": 0, "Record": "WW" if n == 1 else "LL",
+             "Points": 100 - n, "PointsPerGame": 50 - n, "WinStreakScore": 3 - n,
+             "LongestWinStreak": 2 if n == 1 else 0, "EfficiencyScore": 3 - n,
+             "IronWillScore": n, "PointDifference": 1, "PointsAgainstPerGame": 50,
+             "PointsAgainstPerGameDiffLeagueAvg": 1, "WinPercentage": 1 if n == 1 else 0,
+             "Owner": "Same Name", "TeamName": "Same Team"} for n in (1, 2)]
+        standings["Awards"], _ = awards_v1.compute(standings["RegularSeason"], [], None)
+        doc = partitions.build_season(w, self.finality(w), standings, None, has_previous=False)
+        self.assertEqual(10, len(doc["Results"]))
+        self.assertEqual("not-applicable", doc["Results"][5]["ResultState"])
+        summary = history.season_history(self.lineage(w), {w.scope.season: doc}, w.scope.season)
+        collector = next(a for a in summary["Aggregations"] if a["DefinitionID"] == "league-legacy-award-collector")
+        self.assertEqual("1", collector["Rows"][0]["SubjectKey"]["ID"])
+        self.assertEqual(3, collector["Rows"][0]["Count"])
+        legend = next(a for a in summary["Aggregations"] if a["DefinitionID"] == "award-legend")
+        self.assertEqual(4, legend["Rows"][0]["Count"])
+
+    def test_scratch_noop_poison_and_outside_repository_guard(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            repo, out = base / "repo", base / "out"
+            repo.mkdir()
+            path = Path("season-awards/test-league/catalog.json")
+            files = {path: catalog.build_catalog()}
+            self.assertEqual(1, scratch.write_batch(repo, out, files, check_only=True)["WouldWrite"])
+            self.assertFalse(out.exists())
+            self.assertEqual(1, scratch.write_batch(repo, out, files)["Written"])
+            self.assertEqual(0, scratch.write_batch(repo, out, files)["Written"])
+            (out / path).write_text("poison", encoding="utf-8")
+            self.assertEqual(1, scratch.write_batch(repo, out, files)["Written"])
+            self.assertEqual(scratch.serialize(files[path]), (out / path).read_text(encoding="utf-8"))
+            with self.assertRaises(ValueError):
+                scratch.write_batch(repo, repo / "out", files)
+            with self.assertRaises(ValueError):
+                scratch.write_batch(repo, out, {Path("season-awards/../catalog.json"): files[path]})
+            (out / path).unlink()
+            (out / path).symlink_to(repo / "protected")
+            with self.assertRaises(ValueError):
+                scratch.write_batch(repo, out, files)
+            self.assertFalse((repo / "protected").exists())
 
 class LegacyReducerTests(unittest.TestCase):
     def test_fixed_reducers_compare_to_existing_owners(self):
