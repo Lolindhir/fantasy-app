@@ -26,7 +26,7 @@
 .mps-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .mps-team {
@@ -34,7 +34,7 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  padding: 10px;
+  padding: 7px;
   border: 1px solid #e6e2ee;
   border-radius: 14px;
   background: #fff;
@@ -68,8 +68,9 @@ button.mps-team-identity {
   border-radius: 7px;
 
   img {
-    width: 24px;
-    height: 24px;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
     object-fit: cover;
   }
@@ -77,7 +78,7 @@ button.mps-team-identity {
   strong {
     overflow: hidden;
     color: #1e293b;
-    font-size: 0.78rem;
+    font-size: 0.65rem;
     font-weight: 900;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -138,7 +139,7 @@ button.mps-team-identity:hover {
 
   strong {
     color: #263247;
-    font-size: 0.74rem;
+    font-size: 0.65rem;
     font-weight: 850;
     overflow-wrap: anywhere;
   }
@@ -166,7 +167,7 @@ button.mps-team-identity:hover {
 
 button.mps-problem {
   grid-template-columns: 28px minmax(0, 1fr);
-  padding: 6px;
+  padding: 3px;
   border: 1px solid transparent;
   border-radius: 10px;
 }
@@ -194,7 +195,8 @@ button.mps-problem {
 }
 
 @media (max-width: 520px) {
-  .mps-columns { grid-template-columns: minmax(0, 1fr); }
+  .mps-team { padding: 5px; }
+  button.mps-problem { gap: 5px; }
 }
 
 .mps-none {
