@@ -10,10 +10,11 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
-from derived_data_lib.league_awards import adapters, catalog, contracts, compare
+from derived_data_lib.league_awards import adapters, catalog, contracts, compare, weekly_witnesses
 from derived_data_lib.models import registry
 from derived_data_lib.models.fixed_awards import legacy_v1, legend_v1, player_history_v1, records_v1, underdog_v1
 from derived_data_lib import league_records, weekly_recaps
+from derived_data_lib.matchup_context import fantasy_matchup_id
 from league_standings_app_publish import render_legacy_highlights, render_award_legend
 from league_metadata import KNOWN_MODEL_IDS
 
@@ -236,6 +237,65 @@ class ContractAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             contracts.metric("bad", float("nan"), "points")
 
+
+
+class WeeklyWitnessTests(unittest.TestCase):
+    def fixture(self):
+        w = witnesses()
+        mid = fantasy_matchup_id(str(w.scope.season), 1, [1, 2])
+        awards = player_fixture()
+        for alias, _ in catalog.PLAYER_ALIASES:
+            for entry in awards[alias]:
+                entry["FantasyMatchupID"] = mid
+        rows = []
+        for n, pid in ((1, "100"), (2, "200")):
+            player = {"CanonicalPlayerID": f"nflp-{n}",
+                      "ProviderMappings": [{"Provider": "Sleeper", "ProviderPlayerID": pid}]}
+            rows.append({"Week": 1, "CanonicalLeagueMatchupID": "canonical-matchup",
+                         "CanonicalLeagueRosterID": w.team(n)["CanonicalLeagueRosterID"],
+                         "ProviderMappings": [{"Provider": "Sleeper", "ProviderRosterID": str(n),
+                                               "ProviderMatchupID": 1}],
+                         "Points": 50, "Players": [player], "Starters": [copy.deepcopy(player)]})
+        return w, awards, rows
+
+    def test_exact_canonical_pair_and_direct_player_witness(self):
+        w, awards, rows = self.fixture()
+        result = weekly_witnesses.project_player_awards(awards, w, 1, "weekly-recap-v2", rows)
+        self.assertEqual(awards, adapters.legacy_player_week_results(result))
+        self.assertEqual("canonical-matchup", result[0]["Winners"][0]["MatchupRef"]["CanonicalLeagueMatchupID"])
+        first = weekly_witnesses.build_witnesses(awards, w, 1, rows)
+        rows[0]["Points"] = 999
+        rows[0]["Unrelated"] = "changed"
+        self.assertEqual(first, weekly_witnesses.build_witnesses(awards, w, 1, rows))
+        self.assertEqual({"100": "nflp-1", "200": "nflp-2"}, first["PlayerIDs"])
+
+    def test_missing_recap_does_not_create_new_winners(self):
+        w, _, rows = self.fixture()
+        result = weekly_witnesses.project_player_awards(None, w, 1, "weekly-recap-v2", rows)
+        self.assertTrue(all(r["ResultState"] == "unavailable" and not r["Winners"] for r in result))
+
+    def test_wrong_roster_matchup_week_and_player_claim_fail_closed(self):
+        for kind in ("roster", "matchup", "week", "player", "absent-player"):
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                w, awards, rows = self.fixture()
+                if kind == "roster":
+                    rows[0]["CanonicalLeagueRosterID"] = rows[1]["CanonicalLeagueRosterID"]
+                elif kind == "matchup":
+                    rows[1]["CanonicalLeagueMatchupID"] = "other-matchup"
+                elif kind == "week":
+                    rows[1]["Week"] = 2
+                elif kind == "player":
+                    rows[0]["Starters"][0]["CanonicalPlayerID"] = "different-player"
+                elif kind == "absent-player":
+                    rows[0]["Players"] = []
+                    rows[0]["Starters"] = []
+                weekly_witnesses.project_player_awards(awards, w, 1, "weekly-recap-v2", rows)
+
+    def test_recap_source_identity_disagreement_is_not_overwritten(self):
+        w, awards, rows = self.fixture()
+        awards["MVP"][0]["CanonicalPlayerID"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "Contradictory canonical player mapping"):
+            weekly_witnesses.project_player_awards(awards, w, 1, "weekly-recap-v2", rows)
 
 class LegacyReducerTests(unittest.TestCase):
     def test_fixed_reducers_compare_to_existing_owners(self):

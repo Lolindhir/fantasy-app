@@ -16,14 +16,14 @@ TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
-from data_roots import data_derived_dir, data_meta_dir
+from data_roots import data_derived_dir, data_meta_dir, data_source_dir
 from league_metadata import list_league_ids, load_league_metadata, model_for
 from league_standings_sources import manifest, manifest_seasons, current_season
 from league_standings_app_publish import render_legacy_highlights, render_award_legend
 from weekly_recaps_app_publish import product_models
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver
 from derived_data_lib.weekly_recaps import player_award_history
-from derived_data_lib.league_awards import adapters, catalog, compare, contracts
+from derived_data_lib.league_awards import adapters, catalog, compare, contracts, weekly_witnesses
 from derived_data_lib.models.fixed_awards import legacy_v1, legend_v1, player_history_v1
 from team_week_performance_materialize import discover_finalized_weeks, _checked_week
 from team_week_performance import output_path, save_team_week_performance
@@ -79,6 +79,37 @@ class HistoricalBaselineTests(unittest.TestCase):
                 # from the same source/Derived inputs. Never an upstream input.
                 published = read(ROOT / "public/data/PlayerAwardHistory.json")
                 self.assertEqual(published, player_award_history(models, get_ref))
+
+    def test_weekly_awards_canonical_matchup_witnesses(self):
+        derived = data_derived_dir(ROOT)
+        checked = 0
+        for league in list_league_ids(data_meta_dir(ROOT)):
+            lineage = manifest(ROOT, league)
+            metadata = load_league_metadata(league, data_meta_dir(ROOT))
+            teams = read(derived / "league-teams" / f"{league}.json")
+            for season in manifest_seasons(lineage):
+                if season > current_season(lineage):
+                    continue
+                path = derived / "weekly-recaps" / league / f"{season}.json"
+                if not path.is_file():
+                    continue
+                witness = contracts.TeamWitnesses(contracts.Scope.from_manifest(lineage, season), teams)
+                model = model_for(metadata, season, "WeeklyRecap")
+                for week in read(path)["Weeks"]:
+                    raw = week.get("PlayerAwards")
+                    if raw is None or raw.get("State") != "available":
+                        continue
+                    number = week["Week"]
+                    source = (data_source_dir(ROOT) / "leagues" / league / "seasons" / str(season)
+                              / "matchups" / f"week-{number}.json")
+                    with self.subTest(league=league, season=season, week=number):
+                        result = weekly_witnesses.project_player_awards(raw, witness, number, model, read(source))
+                        self.assertEqual(raw, adapters.legacy_player_week_results(result))
+                        for award in result:
+                            for winner in award["Winners"]:
+                                self.assertTrue(winner["MatchupRef"]["CanonicalLeagueMatchupID"])
+                                checked += 1
+        self.assertGreater(checked, 0)
 
     def test_twp_original_generator_byte_parity_in_scratch(self):
         targets = discover_finalized_weeks(ROOT)
