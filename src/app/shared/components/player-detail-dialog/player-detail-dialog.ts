@@ -22,7 +22,21 @@ import { PlayerProjectionComponent } from '../projection-range/player-projection
 import type { PlayerAwardHistoryPlayer } from '../../../core/models/player-award-history.models';
 import { findPlayerAwards, groupPlayerAwardEntries, PLAYER_AWARD_DISPLAY, type PlayerAwardSeasonGroup } from '../../utils/player-award-view.util';
 import { buildInjuryHistoryView, findPlayerInjuryHistory, type InjuryHistorySeasonView } from '../../utils/player-injury-history-view.util';
+import { TeamIdentityComponent } from '../team-identity/team-identity';
+import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
+import { TeamSeasonService, canOpenTeamForSeason, teamsWithSeasonIdentity, type TeamSeasonLookup } from '../../services/team-season.service';
+import type { FantasyTeam } from '../../../core/models/league.models';
 import { SalaryHistoryChartComponent } from '../salary-history-chart/salary-history-chart';
+
+/** Dialog data for a player outside Players.json: header plus Moves, Weekly Awards and Injury only (#593). */
+export interface ReducedPlayerDetailData {
+  reduced: true;
+  identity: { ID: string; Name: string; Position?: string | null; Picture?: string | null };
+}
+
+function isReduced(data: Player | ReducedPlayerDetailData): data is ReducedPlayerDetailData {
+  return (data as ReducedPlayerDetailData).reduced === true;
+}
 
 // Registrierung
 Chart.register(LineController, Filler, LineElement, PointElement, LinearScale, CategoryScale, BarController, BarElement, Title, Tooltip, Legend);
@@ -42,7 +56,8 @@ Chart.register(LineController, Filler, LineElement, PointElement, LinearScale, C
     PositionStylePipe,
     PlayerProjectionComponent,
     RouterLink,
-    SalaryHistoryChartComponent
+    SalaryHistoryChartComponent,
+    TeamIdentityComponent
   ],
   templateUrl: './player-detail-dialog.html',
   styleUrls: ['./player-detail-dialog.scss']
@@ -64,6 +79,11 @@ export class PlayerDetailDialogComponent implements OnInit {
   };
 
   private readonly dataService = inject(DataService);
+  private readonly teamDetailDialog = inject(TeamDetailDialogService);
+  private readonly teamSeasons = inject(TeamSeasonService);
+  /** Season identities (name, logo, manager per season); null until loaded or when unavailable. */
+  private seasonLookup: TeamSeasonLookup | null = null;
+  private readonly seasonTeams = new Map<string, FantasyTeam>();
   private readonly destroyRef = inject(DestroyRef);
 
   /** Published projection of the current App week; null while loading or when the player has no record. */
@@ -88,13 +108,23 @@ export class PlayerDetailDialogComponent implements OnInit {
   journey: PlayerJourney | null = null;
   journeyState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
+  readonly reduced: boolean;
+  player: Player;
+
   constructor(
-    @Inject(MAT_DIALOG_DATA) public player: Player,
+    @Inject(MAT_DIALOG_DATA) data: Player | ReducedPlayerDetailData,
     private dialogRef: MatDialogRef<PlayerDetailDialogComponent>
-  ) {}
+  ) {
+    this.reduced = isReduced(data);
+    // The reduced view only reads ID, Name, Position and Picture; every other field stays absent instead of being invented.
+    this.player = isReduced(data)
+      ? ({ ID: data.identity.ID, Name: data.identity.Name, Position: data.identity.Position ?? '', Picture: data.identity.Picture ?? '' } as unknown as Player)
+      : data;
+  }
 
   ngOnInit(): void {
     this.prepareChart();
+    if (this.reduced) this.loadJourney();
     this.dataService.getPlayerAwardHistory().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(history => {
       this.weeklyAwards = findPlayerAwards(history, this.player.ID);
       this.weeklyAwardGroups = this.weeklyAwards ? groupPlayerAwardEntries(this.weeklyAwards.Entries) : [];
@@ -142,6 +172,10 @@ export class PlayerDetailDialogComponent implements OnInit {
     this.journeyState = 'loading';
     this.dataService.getPlayerJourneySources().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ transactions, drafts, teams }) => {
+        this.teamSeasons.getLookup().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: lookup => { this.seasonLookup = lookup; this.seasonTeams.clear(); },
+          error: () => { this.seasonLookup = null; }
+        });
         this.journey = buildPlayerJourney(this.player.ID, transactions, drafts, teams);
         this.journeyState = 'ready';
       },
@@ -149,6 +183,26 @@ export class PlayerDetailDialogComponent implements OnInit {
         this.journeyState = 'error';
       }
     });
+  }
+
+  /** Same rule as app-team-identity (#593, #777): current season always, earlier seasons only for the verified same manager. */
+  isTeamLinkable(season: string | number | null | undefined, team: FantasyTeam): boolean {
+    return canOpenTeamForSeason(this.seasonLookup, season, team.TeamID);
+  }
+
+  /** The team as it was named in that season (name, abbreviation, logo); stable reference so change detection stays quiet. */
+  seasonTeam(team: FantasyTeam, season: string | number | null | undefined): FantasyTeam {
+    const key = `${season}:${team.TeamID}`;
+    let resolved = this.seasonTeams.get(key);
+    if (!resolved) {
+      resolved = teamsWithSeasonIdentity([team], this.seasonLookup, season)[0];
+      if (this.seasonLookup) this.seasonTeams.set(key, resolved);
+    }
+    return resolved;
+  }
+
+  openTeam(team: FantasyTeam): void {
+    this.teamDetailDialog.open(team.TeamID);
   }
 
   journeyIcon(event: PlayerJourneyEvent): string {

@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "report_id": "fantasy-operations-data-quality",
-  "generated_at": "2026-11-30T04:47:07.194741Z",
-  "input_fingerprint": "f24fe21fe8d2db71e6c9093ac80e0fde74b34a53b356568ec0cfdf26dc9079ba",
+  "generated_at": "2026-12-04T04:46:45.520597Z",
+  "input_fingerprint": "1888ab13f33484214fb07366fb9c4b8d2f6bae1acf8b65b58c5c5e3e2ef882e9",
   "status": "warning",
   "coverage": {
     "managed_roster_ids": 37,
     "resolved_players": 37,
-    "players_with_current_injury_signal": 10,
+    "players_with_current_injury_signal": 15,
     "primary_adp_applicable": 4,
     "primary_adp_listed": 3,
     "sources": {
@@ -49,32 +49,40 @@
     },
     "external_signals": {
       "sleeper-trending": {
-        "row_count": 149,
-        "materialized_entity_count": 141,
-        "resolved_players": 141,
+        "row_count": 163,
+        "materialized_entity_count": 146,
+        "resolved_players": 146,
         "unresolved_players": 0,
         "excluded_non_player_entities": {
-          "count": 10,
+          "count": 18,
           "by_type": {
-            "team_defense": 10
+            "team_defense": 18
           },
           "entity_ids": [
+            "ARI",
+            "BAL",
+            "BUF",
             "CLE",
             "DET",
+            "GB",
             "HOU",
+            "IND",
             "JAX",
+            "LV",
             "NE",
             "NYG",
+            "NYJ",
             "PIT",
+            "SEA",
             "SF",
             "TB",
             "WAS"
           ]
         },
         "ownership": {
-          "fantasy_free_agent": 65,
-          "mighty_giants": 13,
-          "opponent_rostered": 63
+          "fantasy_free_agent": 70,
+          "mighty_giants": 11,
+          "opponent_rostered": 65
         },
         "baseline": false,
         "material_event_eligible": true
@@ -119,7 +127,7 @@
     },
     {
       "id": "player_valuation",
-      "path": "data-derived/player-valuation/nfl-reise/2026/week-11.json",
+      "path": "data-derived/player-valuation/nfl-reise/2026/week-12.json",
       "source_timestamp": null
     },
     {
@@ -193,6 +201,11 @@
       "source_timestamp": null
     },
     {
+      "id": "canonical_nfl_weekly_rosters_13",
+      "path": "data-source/nfl/weekly-rosters/2026/13.json",
+      "source_timestamp": null
+    },
+    {
       "id": "canonical_nfl_draft",
       "path": "data-source/nfl/draft/2026.json",
       "source_timestamp": null
@@ -225,22 +238,22 @@
     {
       "id": "fantasypros-dynasty-superflex-ppr_pointer",
       "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/latest.json",
-      "source_timestamp": "2026-11-30T04:47:03.993712Z"
+      "source_timestamp": "2026-12-04T04:46:45.520597Z"
     },
     {
       "id": "fantasypros-dynasty-superflex-ppr_ranking",
-      "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-11-30/ranking.csv",
-      "source_timestamp": "2026-11-30T04:47:03.993712Z"
+      "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-12-04/ranking.csv",
+      "source_timestamp": "2026-12-04T04:46:45.520597Z"
     },
     {
       "id": "fantasycalc-dynasty-superflex-ppr-8-team_pointer",
       "path": "data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/latest.json",
-      "source_timestamp": "2026-11-30T04:47:07.194741Z"
+      "source_timestamp": "2026-12-04T04:46:44.650853Z"
     },
     {
       "id": "fantasycalc-dynasty-superflex-ppr-8-team_ranking",
-      "path": "data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/snapshots/2026-11-30/ranking.csv",
-      "source_timestamp": "2026-11-30T04:47:07.194741Z"
+      "path": "data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/snapshots/2026-12-04/ranking.csv",
+      "source_timestamp": "2026-12-04T04:46:44.650853Z"
     },
     {
       "id": "ffc-redraft-2qb-10-team_pointer",
@@ -275,7 +288,7 @@
     {
       "id": "external_signal_sleeper-trending",
       "path": "data-source/market/roster-activity/sleeper/latest.json",
-      "source_timestamp": "2026-11-30T04:47:01.116186Z"
+      "source_timestamp": "2026-12-04T04:46:39.724710Z"
     }
   ],
   "interpretation_limits": [

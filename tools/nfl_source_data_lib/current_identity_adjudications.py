@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,22 @@ _SCHEMA_VERSION = 1
 _REASSIGNMENT_KIND = "current-provider-reassignment"
 _OVERRIDE_KIND = "upstream-claim-override"
 _UNOWNED_KIND = "confirmed-unowned-provider-token"
+SUPPRESSION_KIND = "upstream-claim-suppression"
+DOB_KIND = "reviewed-birthdate-correction"
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
+STALE_MAPPING_KIND = "stale-temporal-mapping-retirement"
+# Issue #1779: a reviewed split of one person across a GSIS-bearing record and one provider-only
+# shell may resolve exact two-party conflicts, including on the GSIS anchor itself.
+SPLIT_SCOPE = "exact-two-party-conflicts"
+SPLIT_PROVIDERS = frozenset(
+    {"ESB", "NFL", "OTC", "MFL", "FantasyPros", "Rotowire", "GSIS", "ESPN", "PFF", "PFR"}
+)
+# Decisions that state a fact about an exact upstream row rather than about one season's
+# temporal mapping state; they keep applying in later observation seasons. Every season the
+# state validation re-checks them and fails closed on contradiction.
+CARRY_FORWARD_KINDS = frozenset(
+    {SUPPRESSION_KIND, MERGE_KIND, DOB_KIND, _REASSIGNMENT_KIND, _OVERRIDE_KIND, _UNOWNED_KIND}
+)
 _MERGE_ANCHOR_CROSS = "cross-provider-id-equality"
 _MERGE_ANCHOR_ATTRIBUTES = "attribute-agreement"
 _MERGE_ANCHOR_SHARED = "shared-provider-token"
@@ -21,7 +37,10 @@ _CONFLICT_POLICY_BY_KIND = {
     _REASSIGNMENT_KIND: "reject-active-conflict",
     _OVERRIDE_KIND: "override-named-upstream-claim",
     _UNOWNED_KIND: "reject-any-conflict",
+    SUPPRESSION_KIND: "suppress-exact-upstream-claim",
+    DOB_KIND: "correct-exact-reviewed-birthdate",
     MERGE_KIND: "reject-conflict-outside-declared-pair",
+    STALE_MAPPING_KIND: "retire-exact-stale-temporal-mapping",
 }
 _STRONG_ANCHOR_PROVIDERS = frozenset({"GSIS", "ESPN", "PFR", "PFF"})
 
@@ -457,6 +476,7 @@ def load_current_identity_adjudications(
     adjudication_ids: set[str] = set()
     token_seasons: dict[tuple[str, str, int], str] = {}
     overridden_claims: dict[tuple[str, str, int], str] = {}
+    dob_anchors: set[tuple[int, str, str]] = set()
 
     for index, item in enumerate(entries):
         context = f"Adjudications[{index}]"
@@ -500,7 +520,7 @@ def load_current_identity_adjudications(
                 f"player: {target_id}"
             )
 
-        if resolution_kind == _UNOWNED_KIND:
+        if resolution_kind in {_UNOWNED_KIND, DOB_KIND}:
             source_ids = item.get("SourceCanonicalPlayerIDs")
             if source_ids != []:
                 raise ValueError(
@@ -539,6 +559,9 @@ def load_current_identity_adjudications(
                     f"'{MERGE_KIND}' (a merge moves every token of the duplicate)"
                 )
             assignments = []
+        elif resolution_kind in {SUPPRESSION_KIND, DOB_KIND}:
+            if assignments != []:
+                raise ValueError(f"{context}.ProviderAssignments must be [] for suppression")
         elif not isinstance(assignments, list) or not assignments:
             raise ValueError(f"{context}.ProviderAssignments must be a non-empty array")
 
@@ -590,6 +613,110 @@ def load_current_identity_adjudications(
                 item, context=context, target_id=target_id, source_ids=list(source_ids)
             )
 
+        # Issue #1756: optional exact-source bridge for reviewed reassignments,
+        # and a separate suppression-only decision with no invented replacement.
+        bridge = item.get("ReviewedSourceBridge")
+        stale = item.get("StaleTargetESPN")
+        suppressed = item.get("SuppressedUpstreamClaim")
+        if bridge is not None:
+            if (resolution_kind not in {_REASSIGNMENT_KIND, STALE_MAPPING_KIND}
+                    or len(source_ids) != 1 or not isinstance(bridge, dict)):
+                raise ValueError(f"{context}: reviewed bridge requires one reassignment source")
+            fields = {"Source", "GSIS", "Provider", "ExternalID"}
+            source = bridge.get("Source")
+            provider = bridge.get("Provider")
+            if source == "nflverse.players" and provider in {"ESPN", "PFR"}:
+                fallback = bridge.get("MissingESPNEvidence")
+                if fallback is None:
+                    if set(bridge) != fields:
+                        raise ValueError(f"{context}: invalid reviewed bridge fields")
+                else:
+                    fallback_fields = {"Name", "BirthDate", "Position", "ESB", "PFF", "MFL"}
+                    if (provider != "ESPN" or stale is not None
+                            or set(bridge) != fields | {"MissingESPNEvidence"}
+                            or not isinstance(fallback, dict) or set(fallback) != fallback_fields
+                            or any(not isinstance(v, str) or not v.strip() for v in fallback.values())
+                            or ("MFL", fallback["MFL"]) not in local_tokens):
+                        raise ValueError(f"{context}: invalid exact missing ESPN evidence")
+                    date.fromisoformat(fallback["BirthDate"])
+            elif source == "nflverse.players" and provider == "ESB":
+                if bridge.get("SplitScope") is not None:
+                    # Issue #1779 GSIS-split: one provider-only shell record that carries
+                    # the same person's tokens next to the GSIS-bearing record.
+                    if (set(bridge) != fields | {"SplitScope"} or bridge["SplitScope"] != SPLIT_SCOPE
+                            or not {"ESB", "NFL", "OTC"} <= {key for key, _ in local_tokens}
+                            or {key for key, _ in local_tokens} - SPLIT_PROVIDERS):
+                        raise ValueError(f"{context}: invalid provider-only split assignments")
+                elif (set(bridge) != fields or len(local_tokens) != 3
+                        or {key for key, _ in local_tokens} != {"ESB", "NFL", "OTC"}):
+                    raise ValueError(f"{context}: ESB bridge requires exact ESB/NFL/OTC assignments")
+            elif source == "nflverse.ff-player-ids" and provider == "MFL":
+                if set(bridge) != fields | {"ESPN"} or local_tokens != {("MFL", bridge.get("ExternalID"))}:
+                    raise ValueError(f"{context}: FF bridge requires exact single MFL assignment and ESPN")
+                _required_text(bridge, "ESPN", context=context)
+            else:
+                raise ValueError(f"{context}: invalid reviewed bridge source/provider")
+            gsis = _required_text(bridge, "GSIS", context=context)
+            external = _required_text(bridge, "ExternalID", context=context)
+            if (bridge["Provider"], external) not in local_tokens:
+                raise ValueError(f"{context}: reviewed bridge must be an assigned token")
+            override_fields["ReviewedSourceBridge"] = dict(bridge)
+            if stale is not None:
+                if bridge["Provider"] != "ESPN" or not isinstance(stale, str) or not stale.strip() or stale == external:
+                    raise ValueError(f"{context}: invalid stale target ESPN correction")
+                override_fields["StaleTargetESPN"] = stale
+        elif stale is not None:
+            raise ValueError(f"{context}: stale target ESPN requires a reviewed source bridge")
+        if resolution_kind == STALE_MAPPING_KIND:
+            # Mapping-only correction: the token already sits solely on the target;
+            # only the exact stale temporal owner of this single season is retired.
+            if (bridge is None or len(source_ids) != 1 or len(normalized_assignments) != 1
+                    or bridge.get("Source") != "nflverse.players"
+                    or bridge.get("Provider") not in {"ESPN", "PFR"}
+                    or "MissingESPNEvidence" in bridge or stale is not None
+                    or item.get("ReviewedBirthDateCorrection") is not None):
+                raise ValueError(
+                    f"{context}: '{STALE_MAPPING_KIND}' requires exactly one stale owner, one "
+                    "ESPN/PFR assignment and an exact nflverse.players bridge without extras"
+                )
+        if resolution_kind == SUPPRESSION_KIND:
+            if len(source_ids) != 1 or not isinstance(suppressed, dict):
+                raise ValueError(f"{context}: suppression requires one actual owner and exact claim")
+            if set(suppressed) != {"Source", "GSIS", "Provider", "ExternalID"}:
+                raise ValueError(f"{context}: invalid suppression fields")
+            if suppressed["Source"] != "nflverse.players" or suppressed["Provider"] != "PFR":
+                raise ValueError(f"{context}: suppression is limited to exact nflverse.players PFR claims")
+            _required_text(suppressed, "GSIS", context=context)
+            external = _required_text(suppressed, "ExternalID", context=context)
+            key = ("PFR", external, season)
+            if key in overridden_claims:
+                raise ValueError(f"{context}: conflicting suppression/override of {key}")
+            overridden_claims[key] = adjudication_id
+            override_fields["SuppressedUpstreamClaim"] = dict(suppressed)
+        elif suppressed is not None:
+            raise ValueError(f"{context}: suppression field requires suppression resolution kind")
+
+        dob = item.get("ReviewedBirthDateCorrection")
+        if resolution_kind == DOB_KIND or dob is not None:
+            if resolution_kind not in {DOB_KIND, _REASSIGNMENT_KIND} or not isinstance(dob, dict):
+                raise ValueError(f"{context}: invalid reviewed birthdate decision")
+            fields = {"Source", "GSIS", "ESPN", "MFL", "Name", "Position", "OldBirthDate", "CorrectedBirthDate"}
+            if set(dob) != fields or any(not isinstance(dob[k], str) or not dob[k].strip() for k in fields):
+                raise ValueError(f"{context}: invalid reviewed birthdate fields")
+            if dob["Source"] not in {"nflverse.players", "nflverse.ff-player-ids"}:
+                raise ValueError(f"{context}: invalid reviewed birthdate source")
+            if date.fromisoformat(dob["OldBirthDate"]) == date.fromisoformat(dob["CorrectedBirthDate"]):
+                raise ValueError(f"{context}: reviewed birthdates must differ")
+            if resolution_kind == _REASSIGNMENT_KIND:
+                if not bridge or bridge["GSIS"] != dob["GSIS"] or bridge["Provider"] != "ESPN" or bridge["ExternalID"] != dob["ESPN"] or ("MFL", dob["MFL"]) not in local_tokens:
+                    raise ValueError(f"{context}: reviewed birthdate must match exact reassignment bridge")
+            for provider in ("GSIS", "ESPN", "MFL"):
+                key = (season, provider, dob[provider])
+                if key in dob_anchors:
+                    raise ValueError(f"{context}: duplicate reviewed birthdate anchor: {key}")
+                dob_anchors.add(key)
+            override_fields["ReviewedBirthDateCorrection"] = dict(dob)
+
         evidence = item.get("Evidence")
         if not isinstance(evidence, list) or not evidence:
             raise ValueError(f"{context}.Evidence must be a non-empty array")
@@ -600,7 +727,9 @@ def load_current_identity_adjudications(
             _required_text(evidence_item, "Source", context=evidence_context)
             _required_text(evidence_item, "Summary", context=evidence_context)
 
-        if season != observation_season:
+        if season > observation_season or (
+            season != observation_season and resolution_kind not in CARRY_FORWARD_KINDS
+        ):
             continue
 
         decisions.append(
@@ -623,8 +752,28 @@ def load_current_identity_adjudications(
         )
 
     _validate_merge_topology(entries)
+    _validate_carry_forward_topology(entries)
     decisions.sort(key=lambda item: item["AdjudicationID"])
     return decisions
+
+
+def _validate_carry_forward_topology(entries: list[dict[str, Any]]) -> None:
+    """Carried decisions of different seasons apply together later, so they must agree."""
+    carried = [item for item in entries if item["ResolutionKind"] in CARRY_FORWARD_KINDS]
+    token_targets: dict[tuple[str, str], tuple[str, str]] = {}
+    for item in carried:
+        for assignment in item.get("ProviderAssignments") or []:
+            token = (str(assignment["Provider"]), str(assignment["ExternalID"]))
+            target = str(item["TargetCanonicalPlayerID"])
+            previous = token_targets.setdefault(token, (target, item["AdjudicationID"]))
+            if previous[0] != target:
+                raise ValueError(
+                    "Carried identity adjudications assign one provider token to different "
+                    f"players across seasons: {token[0]}/{token[1]} "
+                    f"({previous[1]}, {item['AdjudicationID']})"
+                )
+    # Merge chains and double merges are checked over all seasons at once.
+    _validate_merge_topology([{**item, "Season": 0} for item in carried])
 
 
 def _validate_merge_topology(entries: list[dict[str, Any]]) -> None:
@@ -734,6 +883,16 @@ def validate_current_identity_adjudications_against_state(
                 str(adjudication["TargetCanonicalPlayerID"]), set()
             ).update(str(value) for value in adjudication["DuplicateCanonicalPlayerIDs"])
 
+    # Index once; a reviewed batch may contain hundreds of provider tokens.
+    active_mapping_owners: dict[tuple[str, str], set[str]] = {}
+    if any(d.get("ReviewedSourceBridge") or d.get("SuppressedUpstreamClaim") or d.get("ReviewedBirthDateCorrection") for d in adjudications):
+        for claim in mapping_claims or []:
+            first = int(claim.get("FirstObservedSeason") or observation_season)
+            last = int(claim.get("LastObservedSeason") or first)
+            if first <= observation_season <= last:
+                token = (str(claim.get("Provider")), str(claim.get("ExternalID")))
+                active_mapping_owners.setdefault(token, set()).add(str(claim.get("CanonicalPlayerID")))
+
     statuses: list[dict[str, str]] = []
     for adjudication in adjudications:
         adjudication_id = str(adjudication["AdjudicationID"])
@@ -756,6 +915,96 @@ def validate_current_identity_adjudications_against_state(
             str(provider): {str(value) for value in values or [] if str(value or "").strip()}
             for provider, values in (target.get("IDAliases") or {}).items()
         }
+
+        dob = adjudication.get("ReviewedBirthDateCorrection")
+        if dob:
+            if (target.get("BirthDate") not in {dob["OldBirthDate"], dob["CorrectedBirthDate"]}
+                    or normalize_person_name(target.get("Name")) != normalize_person_name(dob["Name"])
+                    or target.get("Position") != dob["Position"]):
+                raise ValueError(f"{adjudication_id}: reviewed persisted birthdate/person changed")
+            for provider in ("GSIS", "ESPN", "MFL"):
+                token = (provider, dob[provider])
+                allowed = {target_id} if provider == "GSIS" else {target_id} | source_ids
+                owners = token_owners.get(token, set())
+                if (not owners or owners - allowed or token in active_conflict_tokens
+                        or active_mapping_owners.get(token, set()) - allowed):
+                    raise ValueError(f"{adjudication_id}: reviewed DOB anchor owner/conflict changed: {token}")
+                if provider == "GSIS" and target_ids.get(provider) != dob[provider]:
+                    raise ValueError(f"{adjudication_id}: reviewed DOB GSIS target changed")
+                if target_aliases.get(provider) or (target_ids.get(provider) and target_ids[provider] != dob[provider]):
+                    raise ValueError(f"{adjudication_id}: reviewed DOB target anchor differs: {provider}")
+            if adjudication.get("ResolutionKind") == DOB_KIND:
+                statuses.append({"AdjudicationID": adjudication_id, "Status": "active"})
+                continue
+
+        bridge = adjudication.get("ReviewedSourceBridge")
+        suppression = adjudication.get("SuppressedUpstreamClaim")
+        if bridge or suppression:
+            review = bridge or suppression
+            anchor = ("GSIS", str(review["GSIS"]))
+            if target_ids.get("GSIS") != anchor[1] or token_owners.get(anchor) != {target_id}:
+                raise ValueError(f"{adjudication_id}: reviewed GSIS target changed or has another owner")
+            split = bool(bridge and bridge.get("SplitScope") == SPLIT_SCOPE)
+
+            def conflict_is_resolvable(token):
+                if token not in active_conflict_tokens:
+                    return True
+                # Only an exact two-party conflict between target and the one shell source.
+                return split and active_conflict_members.get(token) == {target_id} | source_ids
+
+            if not conflict_is_resolvable(anchor):
+                raise ValueError(f"{adjudication_id}: reviewed GSIS anchor is conflicted")
+            allowed = {target_id} | source_ids
+
+            def check_reviewed_token(token, allowed_owners):
+                if token_owners.get(token, set()) - allowed_owners or not conflict_is_resolvable(token):
+                    raise ValueError(f"{adjudication_id}: reviewed token has unexpected owner/conflict: {token}")
+                if active_mapping_owners.get(token, set()) - allowed_owners:
+                    raise ValueError(f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}")
+
+            check_reviewed_token(anchor, {target_id} | (source_ids if split else set()))
+            if adjudication.get("ResolutionKind") == STALE_MAPPING_KIND:
+                statuses.append(
+                    {
+                        "AdjudicationID": adjudication_id,
+                        "Status": _validate_stale_mapping_against_state(
+                            adjudication,
+                            by_id=by_id,
+                            target_ids=target_ids,
+                            target_aliases=target_aliases,
+                            token_owners=token_owners,
+                            mapping_conflicts=mapping_conflicts,
+                            mapping_claims=mapping_claims or [],
+                            observation_season=observation_season,
+                        ),
+                    }
+                )
+                continue
+            if bridge and bridge["Provider"] in {"ESB", "MFL"}:
+                # These are reviewed provider-only split records, not a way
+                # to merge or transfer the GSIS of a second NFL identity.
+                source_record = by_id[next(iter(source_ids))]
+                if (source_record.get("IDs") or {}).get("GSIS") or (source_record.get("IDAliases") or {}).get("GSIS"):
+                    raise ValueError(f"{adjudication_id}: reviewed provider-only source gained GSIS")
+            if suppression:
+                token = ("PFR", str(suppression["ExternalID"]))
+                if target_ids.get("PFR") or target_aliases.get("PFR") or token_owners.get(token) != source_ids:
+                    raise ValueError(f"{adjudication_id}: suppressed PFR must belong solely to the distinct actual owner")
+                check_reviewed_token(token, source_ids)
+                statuses.append({"AdjudicationID": adjudication_id, "Status": "active"})
+                continue
+            for assignment in adjudication["ProviderAssignments"]:
+                check_reviewed_token((assignment["Provider"], assignment["ExternalID"]), allowed)
+            stale = adjudication.get("StaleTargetESPN")
+            if stale:
+                new = bridge["ExternalID"]
+                if target_ids.get("ESPN") not in {stale, new} or target_aliases.get("ESPN"):
+                    raise ValueError(f"{adjudication_id}: target ESPN is neither reviewed old nor new value")
+                check_reviewed_token(("ESPN", stale), {target_id})
+                # Only the exact stale target value is exempt from the general
+                # incompatible-target check below. All other providers stay strict.
+                if target_ids["ESPN"] == stale:
+                    target_ids.pop("ESPN")
 
         if adjudication.get("ResolutionKind") == MERGE_KIND:
             statuses.append(
@@ -863,6 +1112,84 @@ def validate_current_identity_adjudications_against_state(
                 )
 
     return statuses
+
+
+def _validate_stale_mapping_against_state(
+    adjudication: dict[str, Any],
+    *,
+    by_id: dict[str, dict[str, Any]],
+    target_ids: dict[str, str],
+    target_aliases: dict[str, set[str]],
+    token_owners: dict[tuple[str, str], set[str]],
+    mapping_conflicts: list[dict[str, Any]],
+    mapping_claims: list[dict[str, Any]],
+    observation_season: int,
+) -> str:
+    """Prove a mapping-only correction of one stale single-season temporal owner.
+
+    The persisted canonical graph already gives the token solely to the target. The
+    only inconsistency is a stale temporal mapping of a different person for exactly
+    the observation season plus the two-party ambiguity it caused. Everything else
+    (a third owner, an alias, an earlier or later interval, another conflict party, a
+    shared GSIS) fails closed. Returns ``active`` while the stale state exists and
+    ``superseded-by-upstream`` once a previous run already retired it.
+    """
+
+    adjudication_id = str(adjudication["AdjudicationID"])
+    target_id = str(adjudication["TargetCanonicalPlayerID"])
+    (source_id,) = (str(value) for value in adjudication["SourceCanonicalPlayerIDs"])
+    (assignment,) = adjudication["ProviderAssignments"]
+    provider = str(assignment["Provider"])
+    external = str(assignment["ExternalID"])
+    token = (provider, external)
+    season = observation_season
+
+    source = by_id.get(source_id)
+    if source is None:
+        raise ValueError(f"{adjudication_id}: stale temporal owner is missing: {source_id}")
+    if target_ids.get(provider) != external or target_aliases.get(provider):
+        raise ValueError(f"{adjudication_id}: target must carry exactly the reviewed {provider} token")
+    if token_owners.get(token) != {target_id}:
+        raise ValueError(f"{adjudication_id}: token must be owned solely by the target: {token}")
+    source_gsis = str((source.get("IDs") or {}).get("GSIS") or "").strip()
+    if not source_gsis or source_gsis == target_ids.get("GSIS") or (source.get("IDAliases") or {}).get("GSIS"):
+        raise ValueError(f"{adjudication_id}: stale owner must be a different GSIS person")
+
+    def exact_season(item: dict[str, Any]) -> bool:
+        return (int(item.get("FirstObservedSeason") or 0) == season
+                and int(item.get("LastObservedSeason") or 0) == season)
+
+    conflicts = [
+        item for item in mapping_conflicts
+        if (str(item.get("Provider")), str(item.get("ExternalID"))) == token
+    ]
+    mappings = [
+        item for item in mapping_claims
+        if (str(item.get("Provider")), str(item.get("ExternalID"))) == token
+    ]
+    if any(str(item.get("CanonicalPlayerID")) not in {source_id, target_id} for item in mappings):
+        raise ValueError(f"{adjudication_id}: third mapping owner for {token}")
+    for item in conflicts:
+        members = {str(v) for v in item.get("CanonicalPlayerIDs") or []}
+        if members != {target_id, source_id} or item.get("Status") != "ambiguous" or not exact_season(item):
+            raise ValueError(f"{adjudication_id}: conflict for {token} is not the exact stale pair")
+    stale_mappings = [item for item in mappings if str(item.get("CanonicalPlayerID")) == source_id]
+    if any(not exact_season(item) for item in stale_mappings):
+        raise ValueError(f"{adjudication_id}: stale owner mapping for {token} is not limited to {season}")
+    if len(conflicts) > 1 or len(stale_mappings) > 1:
+        raise ValueError(f"{adjudication_id}: ambiguous stale state for {token}")
+    if conflicts and not stale_mappings or stale_mappings and not conflicts:
+        raise ValueError(f"{adjudication_id}: stale mapping and conflict must occur together for {token}")
+    if not conflicts:
+        covered = any(
+            str(item.get("CanonicalPlayerID")) == target_id
+            and int(item.get("FirstObservedSeason") or 0) <= season <= int(item.get("LastObservedSeason") or 0)
+            for item in mappings
+        )
+        if not covered:
+            raise ValueError(f"{adjudication_id}: retired state lacks the target mapping for {token}")
+        return "superseded-by-upstream"
+    return "active"
 
 
 def _validate_merge_against_state(

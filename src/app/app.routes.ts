@@ -1,15 +1,13 @@
 import { Routes } from '@angular/router';
 import { OverviewComponent } from './features/overview/overview';
 import { TeamListComponent } from './features/teams/team-list/team-list';
-import { WeeksPageComponent } from './features/weeks/weeks-page';
 import { DraftsPageComponent } from './features/drafts/drafts-page';
 import { LeagueActivityComponent } from './features/league-activity/league-activity';
 import { TradeSimulatorComponent } from './features/trade/trade-simulator/trade-simulator';
-import { AboutComponent } from './features/handbook/about';
 
 export const routes: Routes = [
   { path: '', component: OverviewComponent },
-  { path: 'schedule', component: WeeksPageComponent },
+  { path: 'schedule', loadComponent: () => import('./features/weeks/weeks-page').then(m => m.WeeksPageComponent) },
   { path: 'weeks', redirectTo: 'schedule', pathMatch: 'full' },
   { path: 'teams', loadComponent: () => import('./features/teams/teams-page/teams-page').then(m => m.TeamsPageComponent) },
   { path: 'teams/legacy', component: TeamListComponent },
@@ -21,6 +19,6 @@ export const routes: Routes = [
   { path: 'moves', component: LeagueActivityComponent },
   { path: 'league-activity', redirectTo: 'moves', pathMatch: 'full' },
   { path: 'trade', component: TradeSimulatorComponent },
-  { path: 'handbook', component: AboutComponent },
+  { path: 'handbook', loadComponent: () => import('./features/handbook/about').then(m => m.AboutComponent) },
   { path: '**', redirectTo: '' }
 ];

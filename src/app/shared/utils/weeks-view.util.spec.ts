@@ -90,6 +90,11 @@ describe('weeks view util', () => {
       expect(options[2].recapsPath).toBe('data/r24.json');
     });
 
+    it('does not choose between duplicate archive season entries', () => {
+      const duplicate = { ...index, Seasons: [...index.Seasons, index.Seasons[0]] };
+      expect(buildWeeksSeasonOptions(duplicate, '2026').map(option => option.season)).toEqual(['2026', '2025']);
+    });
+
     it('still offers the current season without a past seasons index', () => {
       expect(buildWeeksSeasonOptions(null, '2026').map(option => option.season)).toEqual(['2026']);
     });

@@ -24,6 +24,8 @@ export interface WeeksSeasonOption {
   recapsPath: string | null;
   /** Historical FantasyGameContext used to open a matchup's detail; null when the season has none. */
   contextPath?: string | null;
+  /** NFL schedule archive of the season (Issue #1760); null for the current season (NflSchedule.json) or when absent. */
+  nflSchedulePath?: string | null;
 }
 
 export interface WeekTab {
@@ -98,8 +100,9 @@ export function buildWeeksSeasonOptions(
   currentSeason: string
 ): WeeksSeasonOption[] {
   const past = (index?.Seasons ?? [])
-    .filter(entry =>
-      entry.Resources?.Matchups?.Exists === true
+    .filter((entry, _, entries) =>
+      entries.filter(candidate => candidate.Season === entry.Season).length === 1
+      && entry.Resources?.Matchups?.Exists === true
       && !!entry.Resources.Matchups.Path
       && Number(entry.Season) < Number(currentSeason))
     .sort((left, right) => Number(right.Season) - Number(left.Season))
@@ -112,6 +115,9 @@ export function buildWeeksSeasonOptions(
         : null,
       contextPath: entry.Resources.FantasyGameContext?.Exists === true
         ? entry.Resources.FantasyGameContext.Path || null
+        : null,
+      nflSchedulePath: entry.Resources.NflSchedule?.Exists === true
+        ? entry.Resources.NflSchedule.Path || null
         : null
     }));
 

@@ -5,7 +5,8 @@ from typing import Any, Mapping, TYPE_CHECKING
 
 from .audit import build_audit
 from .combine import build_combine_files
-from .common import CANONICAL_SCHEMA_VERSION, Dataset, current_source_season, write_json_if_changed
+from .common import CANONICAL_SCHEMA_VERSION, Dataset, current_source_season, load_json, write_json_if_changed
+from .current_identity_adjudications import load_current_identity_adjudications
 from .draft import build_draft_files
 from .identity import build_identities, current_identity_adjudication_state
 from .lifecycle import effective_partition_payload
@@ -159,8 +160,27 @@ def _materialize(
         mapping_conflicts,
         observation_season,
     )
+    # Reuse the confirmed source decisions for recorded transfers, including
+    # after their current-season authorization expires. Only historical lookup
+    # evidence is reused; no prior decision is applied to the current graph.
+    decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
+    reviewed_history_decisions = list(decisions)
+    recorded_seasons = {
+        int(row["ObservedSeason"])
+        for row in provider_mapping_payload.get("HistoricalMappingReconciliations", [])
+        if row.get("Reason") == "current_identity_adjudication_transfers_current_claim"
+        and int(row["ObservedSeason"]) < observation_season
+    }
+    if recorded_seasons:
+        persisted = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {}
+        known_ids = {row["CanonicalPlayerID"] for row in persisted.get("Players", [])}
+        for year in sorted(recorded_seasons):
+            reviewed_history_decisions.extend(load_current_identity_adjudications(repo_root, known_ids, year))
     historical_claims, historical_resolution_conflicts, historical_mapping_stats = (
-        build_historical_app_mapping_claims(repo_root, canonical)
+        build_historical_app_mapping_claims(
+            repo_root, canonical, reviewed_mapping_payload=provider_mapping_payload,
+            reviewed_decisions=reviewed_history_decisions,
+        )
     )
     provider_mapping_payload = extend_provider_mapping_payload(
         provider_mapping_payload,
@@ -171,9 +191,8 @@ def _materialize(
         provider_mapping_payload,
         historical_claims,
     )
-    merge_decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
     provider_mapping_payload = retire_merged_duplicate_mappings(
-        provider_mapping_payload, merge_decisions
+        provider_mapping_payload, decisions
     )
 
     combine_payloads: dict[int, dict[str, Any]] = {}
@@ -209,7 +228,6 @@ def _materialize(
         )
 
     # Only reviewed active unowned-PFR adjudications can repair frozen snap IDs.
-    decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
     approved_snap_pfr_bindings = frozenset(
         (assignment["ExternalID"], decision["TargetCanonicalPlayerID"])
         for decision in decisions

@@ -2671,6 +2671,9 @@ decisions:
       writer, write prefix or permission. The PowerShell modules are removed once their test cases exist as Python Fast tests;
       ConvertTo-FgcCanonicalMatchupFacts, Get-MatchupParticipantOrderMap and their helpers stay until section 4 (Weekly Recaps)
       because WeeklyRecapUtils.psm1 uses them. Contract: .ai-context/manual/matchup-context.yaml.
+      Issue #1717 CP10b: the active FantasyGameContext producer carries additive CanonicalLeagueID and ProviderLeagueID from
+      the same canonical season and Decision Windows evidence. Existing PWF and MatchupProjections canonical IDs suffice for
+      their joins; no projection model values or archive shape change. Producer publication precedes frontend cutover.
     rationale: >
       One central implementation lets App and Python consumers share the same facts, restores the layering (product before
       consumer), keeps the clock explicit, aligns the week-final rule with ADR-071 and puts the projection method under the model
@@ -2812,6 +2815,8 @@ decisions:
       Only explicitly hypothetical Trade Simulator rosters and manual legacy
       Exclude scenarios may calculate top-N salary locally, subject to pinned
       parity tests. No independently scheduled writer or backend RPC is added.
+      Issue #1717 CP10b: TeamCapOutlook is not a projection-identity owner. Its temporary Angular identity-witness read is
+      retired only after the active FantasyGameContext identity header is productively delivered (ADR-075 addendum).
     rationale: >
       A static app needs instant exploratory what-if interactions, while real
       salary rules must have a single canonical owner. Explicit freshness

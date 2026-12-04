@@ -187,6 +187,8 @@
             </div>
 
             <ng-container *ngIf="fantasyContextState$ | async as chanceState">
+              <p *ngIf="interactiveWeekReady && matchup.completionState !== 'final' && !matchupProjection(matchup, chanceState.context)"
+                 data-projection-unavailable>Projection unavailable</p>
               <app-win-chance-bar
                 *ngIf="winChance(matchup, chanceState.context) as chance"
                 class="matchup-win-chance"
@@ -378,6 +380,7 @@
             <div class="matchups-eyebrow">NFL Fantasy Pulse</div>
             <h2>Must Watch · Week {{ fantasyContext.Week }}</h2>
           </div>
+          <a class="weekly-recap-all-weeks" routerLink="/schedule" [queryParams]="{ tab: 'nfl', week: fantasyContext.Week }" aria-label="All NFL games of week {{ fantasyContext.Week }}">All games ›</a>
         </div>
 
         <div class="fantasy-pulse-grid">

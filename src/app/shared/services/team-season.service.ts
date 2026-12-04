@@ -54,6 +54,19 @@ export class TeamSeasonLookup {
 }
 
 /**
+ * Whether a season-bound team reference may open today's Team Detail (#593, #777): always for the current season, otherwise only when the
+ * same manager held that roster in that season and now. A season roster ID alone is not a franchise ID.
+ */
+export function canOpenTeamForSeason(lookup: TeamSeasonLookup | null, season: string | number | null | undefined, teamId: string | number): boolean {
+  if (season === null || season === undefined) return true;
+  if (!lookup) return false;
+  if (String(season) === lookup.currentSeason) return true;
+  const then = lookup.roster(season, teamId)?.OwnerID;
+  const now = lookup.roster(lookup.currentSeason, teamId)?.OwnerID;
+  return !!then && then === now;
+}
+
+/**
  * Season-bound views show the identity of that season (Issue #774): returns the teams with name, abbreviation, logo and manager of the
  * requested season. The current season and teams unknown to the lookup keep their current identity. Rosters and standings stay untouched.
  */

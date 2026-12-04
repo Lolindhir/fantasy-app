@@ -184,7 +184,11 @@ export interface FantasyGameContextProjectionDisplay {
 
 export interface FantasyGameContextReadModel {
   SchemaVersion: number;
+  /** Legacy provider ID for active context; canonical ID for historical context. */
   LeagueID: string | number;
+  /** Required for active projection joins; absent in historical archives. */
+  CanonicalLeagueID?: string;
+  ProviderLeagueID?: string;
   Season: string;
   Week: number;
   ScoringState: FantasyGameContextScoringState;

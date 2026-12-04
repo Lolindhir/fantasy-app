@@ -70,7 +70,10 @@ export class PlayerAwardsTabComponent {
     this.playerOpenError.set(false);
     try {
       const opened = await this.playerDetail.open(row.playerId, () => !this.destroyRef.destroyed);
-      if (!opened && !this.destroyRef.destroyed) this.playerOpenError.set(true);
+      if (!opened && !this.destroyRef.destroyed) {
+        // Not in Players.json (anymore): reduced detail from the published history reference instead of a dead end.
+        await this.playerDetail.openIdentity({ ID: row.playerId, Name: row.name, Position: row.position, Picture: row.picture });
+      }
     } catch {
       if (!this.destroyRef.destroyed) this.playerOpenError.set(true);
     } finally {

@@ -9,6 +9,7 @@
           [season]="bannerSeason"
           achievementLabel="Runner Up"
           accent="silver"
+          [appTeamLink]="runnerUp.teamId" [teamLinkSeason]="bannerSeason" [teamLinkLabel]="runnerUp.teamName || runnerUp.team.Owner"
           [subjectName]="runnerUp.teamName || runnerUp.team.Owner"
           [subjectAvatar]="runnerUp.teamAvatar"
           [secondaryAvatar]="runnerUp.ownerAvatar"
@@ -21,6 +22,7 @@
           [season]="bannerSeason"
           achievementLabel="Champion"
           accent="gold"
+          [appTeamLink]="champion.teamId" [teamLinkSeason]="bannerSeason" [teamLinkLabel]="champion.teamName || champion.team.Owner"
           [subjectName]="champion.teamName || champion.team.Owner"
           [subjectAvatar]="champion.teamAvatar"
           [secondaryAvatar]="champion.ownerAvatar"
@@ -33,6 +35,7 @@
           [season]="bannerSeason"
           achievementLabel="3rd Place"
           accent="bronze"
+          [appTeamLink]="thirdPlace.teamId" [teamLinkSeason]="bannerSeason" [teamLinkLabel]="thirdPlace.teamName || thirdPlace.team.Owner"
           [subjectName]="thirdPlace.teamName || thirdPlace.team.Owner"
           [subjectAvatar]="thirdPlace.teamAvatar"
           [secondaryAvatar]="thirdPlace.ownerAvatar"
@@ -46,7 +49,7 @@
       <div *ngFor="let result of resultsVm.remainingTeams" class="team-row">
         <div class="place"><app-standing-rank-badge [rank]="result.place" /></div>
 
-        <div class="team-row__identity">
+        <div class="team-row__identity" [appTeamLink]="result.teamId" [teamLinkSeason]="bannerSeason" [teamLinkLabel]="result.teamName || result.team.Owner">
           <span class="team-row__avatar-stack">
             <span class="team-row__primary-avatar">
               <img
@@ -84,6 +87,7 @@
       *ngIf="resultsVm.regularSeasonChampion as winner"
       class="regular-season-achievement"
       [season]="bannerSeason ?? ''"
+      [appTeamLink]="winner.teamId" [teamLinkSeason]="bannerSeason" [teamLinkLabel]="winner.teamName || winner.owner"
       [subjectName]="winner.teamName || winner.owner"
       [subjectAvatar]="winner.teamAvatar"
       [secondaryAvatar]="winner.ownerAvatar"

@@ -1,0 +1,19 @@
+schemaVersion: 1
+artifact: public/data/NflSchedule.json (and public/data/past_seasons/NflSchedule/NflSchedule_<season>.json)
+role: >
+  Every NFL game of the league season per NFL week for the Schedule NFL tab (Issue #1760): a pure reshaping of the Shared Derived
+  product nfl-games (data-derived/nfl-games/<season>.json) plus the App key of each game, the bye teams and the fantasy-week flags.
+generator: tools/nfl_schedule_app_publish.py
+contract: .ai-context/manual/nfl-games.yaml
+shape:
+  SchemaVersion: 1
+  Product: nfl-games
+  CanonicalLeagueID, Season: identity of the file
+  FirstFantasyWeek, LastFantasyWeek, FantasyPlayoffStartWeek: league week structure of the season (canonical league.json WeekStructure); the playoff start is null when unknown
+  Weeks: '[{Week, IsFantasyWeek, IsFantasyPlayoffWeek, ByeTeams[], Games[]}] every NFL week of the product, including week 18 and the NFL postseason once the product has them'
+  Games: '[{GameID (canonical), AppGameID (FantasyGameContext format), GameType, GameDay, KickoffUtc, AwayTeam, HomeTeam, Final, Status (Final|Scheduled), AwayScore, HomeScore, ImpliedAwayPoints, ImpliedHomePoints}] sorted by kickoff'
+rules:
+  - Scores exist only for final games; no live score is known in any source, so Live is a presentation of a started, not yet final game.
+  - ByeTeams are teams that play in a regular-season week of the season but not in that week; postseason weeks list none.
+  - AppGameID is the join key to FantasyGameContext (FantasyGameContext.json, FantasyGameContextHistory.json, past_seasons FantasyGameContext); whether a context exists is decided by that file, never by the frontend guessing from team names.
+  - Seasons come from the league manifest; nothing is hard-coded. Written only on a semantic difference; Timestamps.json key NflSchedule (current file only).

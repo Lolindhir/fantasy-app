@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { Component, Input } from '@angular/core';
 
 import { DEFAULT_TEAM_AVATAR_SRC } from '../../utils/championship.util';
@@ -7,7 +8,7 @@ import type { AllTimeStandingRow } from '../../utils/league-standings-view.util'
 @Component({
   selector: 'app-all-time-standings',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TeamIdentityComponent],
   templateUrl: './all-time-standings.html',
   styleUrl: './all-time-standings.scss'
 })

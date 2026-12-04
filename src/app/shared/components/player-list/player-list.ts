@@ -1,9 +1,11 @@
+import { formatSalaryDollars } from '../../utils/salary-format.util';
 import { ChangeDetectionStrategy, Component, Input, ViewEncapsulation } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 
 import type { FantasyTeam, Player } from '../../../core/models/fantasy.models';
 import { SharedMaterialImports } from '../../shared-material-imports';
+import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import { formatPlayerFantasyPointsPerGame, getPlayerDepthChartLabel } from '../../utils/player-sort.util';
 import { formatCompactRosterSalary, mobileRosterColumnTrackWidth, mobileRosterFlexibleMetricCount, mobileRosterMinimumTableWidth } from '../../utils/roster-columns.util';
@@ -41,7 +43,8 @@ export type PlayerListTeamColumnDisplay = 'logo' | 'abbr';
   imports: [
     CommonModule,
     SharedMaterialImports,
-    PositionStylePipe
+    PositionStylePipe,
+    TeamIdentityComponent
   ],
   templateUrl: './player-list.html',
   styleUrls: ['./player-list.scss'],
@@ -234,13 +237,7 @@ export class PlayerListComponent {
     return formatCompactRosterSalary(amount, withPositiveSign);
   }
 
-  formatSalaryDollars(amount: number, plus: boolean, afterPoint: number): string {
-    if (amount >= 0) {
-      return (plus ? '+ ' : '') + '$' + (amount / 1_000_000).toFixed(afterPoint) + ' Mio.';
-    }
-
-    return '- $' + (-amount / 1_000_000).toFixed(afterPoint) + ' Mio.';
-  }
+  readonly formatSalaryDollars = formatSalaryDollars;
 
   getDynamicColumnValue(player: Player): string {
     if (!this.dynamicColumnValueFn) {

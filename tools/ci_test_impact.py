@@ -123,6 +123,7 @@ def baseline_coverage(root: Path, paths: set[str], inventory: dict | None = None
         "./deploy_action.ps1",
         "./public/requests/ProviderJoinInvariantRegressionTest.ps1",
         "python -m unittest tools.tests.test_ci_test_impact",
+        "python tools/tests/app_consumer_contract_check.py",
     ) + tuple(f"ci_suite_runner.py {lane} {group}"
               for lane in ("fast", "deep") for group in GROUPS)
     if not all(command in workflow for command in commands):
@@ -145,6 +146,8 @@ def baseline_coverage(root: Path, paths: set[str], inventory: dict | None = None
         elif path.startswith("src/") and path.endswith(".spec.ts"):
             coverage[path] = "build"
         elif path.endswith(".test.cjs") and path.startswith("tools/tests/run-workflow-scheduler"):
+            coverage[path] = "build"
+        elif path == "tools/tests/app-consumer-contract.test.cjs" and "python tools/tests/app_consumer_contract_check.py" in workflow:
             coverage[path] = "build"
         elif path == "tools/tests/test_ci_test_impact.py":
             coverage[path] = "shadow"  # direct mandatory Core harness; historical class retained
@@ -236,6 +239,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return set(entry["deepGroups"]) | set(entry["fastGroups"]), "registered-test:" + entry["tier"]
     if is_test(path):
         return ALL.copy(), "unclassified-test:fail-closed"
+    if path == "tools/tests/app_consumer_contract_check.py":
+        return set(), "App-consumer-contract-harness"
     if path.startswith(SCHEDULER_PATHS[:3]) and path != ".github/workflow-schedules.json":
         return set(), "Scheduler-implementation"
     if path.startswith((".github/workflows/", ".github/ci-test-", "tools/ci_",
@@ -248,6 +253,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return ALL.copy(), "forecast-dependency-audit"
     if path == "tools/derived_data_lib/league_schedule_outlook.py":
         return {"league-pwf-twp", "consumer-restore"}, "Schedule-outlook-document"
+    if path.startswith(("tools/derived_data_lib/league_awards/", "tools/derived_data_lib/models/fixed_awards/")):
+        return {"league-pwf-twp", "consumer-restore"}, "Awards-records-foundation"
     if path == "tools/derived_data_lib/league_records.py" or path.startswith("tools/league_records"):
         return {"league-pwf-twp", "consumer-restore"}, "League-records-product"
     if path == "tools/derived_data_lib/league_teams.py":
@@ -293,7 +300,7 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Derived-consumer-implementation"
     if path.startswith(("tools/nfl_games", "tools/nfl_game_details", "tools/nfl_game_detail_preview", "tools/derived_data", "tools/derived_clean_root_audit", "tools/player_valuation",
                         "tools/decision_windows", "tools/matchup_context", "tools/league_history", "tools/league_lifecycle", "tools/league_standings", "tools/league_live_derived", "tools/league_live_shadow_gate", "tools/league_live_output_revision_audit", "tools/league_live_run_receipt_audit",
-                        "tools/app_delivery", "tools/schedule_archive", "tools/nfl_schedule_parity", "tools/espn_schedule_snapshot", "tools/weekly_recaps", "tools/season_statistics", "tools/league_schedule_outlook", "tools/rivalry", "tools/players_read_model", "tools/players_app_publish", "tools/team_cap_outlook_app_publish", "tools/team_injury_impact", "tools/team_seasons_app_publish", "tools/league_teams", "tools/injury_impact_app_publish", "tools/nfl_player_availability", "tools/player_injury_history")):
+                        "tools/app_delivery", "tools/schedule_archive", "tools/nfl_schedule_app_publish", "tools/nfl_schedule_parity", "tools/espn_schedule_snapshot", "tools/weekly_recaps", "tools/season_statistics", "tools/league_schedule_outlook", "tools/rivalry", "tools/players_read_model", "tools/players_app_publish", "tools/team_cap_outlook_app_publish", "tools/team_injury_impact", "tools/team_seasons_app_publish", "tools/league_teams", "tools/injury_impact_app_publish", "tools/nfl_player_availability", "tools/player_injury_history")):
         return {"league-pwf-twp", "consumer-restore"}, "Derived-consumer-implementation"
     if path.startswith("public/requests/") and path.endswith((".ps1", ".psm1")):
         return ALL.copy(), "PowerShell-generator-shared"
@@ -326,7 +333,7 @@ def blocks_for(path: str, groups: set[str], rule: str) -> set[str]:
     path families select fewer. Core always runs and is not a block.
     """
     if rule.startswith("registered-test"):
-        if path.startswith("src/"):
+        if path.startswith("src/") or path == "tools/tests/app-consumer-contract.test.cjs":
             return {"angular"}
         if path.startswith("tools/tests/run-workflow-scheduler"):
             return {"scheduler"}
@@ -341,8 +348,17 @@ def blocks_for(path: str, groups: set[str], rule: str) -> set[str]:
         return set(BLOCKS)
     if path.startswith(SCHEDULER_PATHS):
         return {"scheduler"}
-    if path.startswith(ANGULAR_PATHS):
+    if path.startswith(ANGULAR_PATHS) or path == "tools/tests/app_consumer_contract_check.py":
         return {"angular"}
+    # Upstream producers and their shared models can change an App contract
+    # before either the persisted product or public/data is refreshed. Keep
+    # existing family selection; add the existing Angular contract-check lane.
+    # Shared Derived modules/materializers are deliberately conservative because
+    # their dependencies can feed more than one App-delivered product.
+    if (path.startswith("tools/derived_data_lib/")
+            or (path.startswith("tools/") and path.endswith(("_app_publish.py", "_materialize.py")))
+            or path == "tools/app_delivery.py"):
+        return {"angular", "powershell"}
     if path.startswith("public/data/"):
         return {"angular", "powershell"}
     if path.startswith(("public/requests/", f"{DATA_META_ROOT}/")) or groups:

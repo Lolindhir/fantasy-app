@@ -1,0 +1,201 @@
+"""Inactive history reducers over validated sibling award season partitions.
+
+Legacy grouping/selection uses the pinned fixed kernels. The neutral result
+retains scoped historical occurrence identities; it never resolves a person
+by name or reads an earlier history.json. Catalogue delivery is not an input.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from copy import deepcopy
+from typing import Any
+
+from data_roots import DATA_DERIVED_ROOT
+from ..models.fixed_awards import legacy_v1, legend_v1, player_history_v1
+from . import adapters, catalog, contracts
+
+
+def _occurrence(result: dict, winner: dict) -> dict:
+    return {"DefinitionID": result["DefinitionID"], "RuleID": result["RuleID"],
+            "Season": result["Period"]["Season"], **({"Week": result["Period"]["Week"]}
+                                                    if "Week" in result["Period"] else {}),
+            "Subject": deepcopy(winner["Subject"]), "MatchupRef": deepcopy(winner["MatchupRef"]),
+            "WinnerOrder": winner["Order"]}
+
+
+def _key(kind: str, identifier: Any, league: str) -> dict:
+    return {"Kind": kind, "ID": str(identifier), "CanonicalLeagueID": league}
+
+
+def _aggregation(definition: str, rule: str, period: dict, grouping: str, coverage: dict,
+                 rows: list[dict], leaders: list[dict]) -> dict:
+    return {"DefinitionID": definition, "RuleID": rule, "Period": period,
+            "GroupingRuleID": grouping, "Coverage": coverage, "Rows": rows, "Leaders": leaders}
+
+
+def _prepare(product: str, manifest: dict, documents: dict[int, dict], current: int) -> tuple[dict, list[int]]:
+    league = manifest["CanonicalLeagueID"]
+    expected = sorted(row["Season"] for row in manifest["Seasons"] if row["Season"] <= current)
+    if current not in expected or not set(documents) <= set(expected):
+        raise ValueError("Unexpected history scope")
+    for season, doc in documents.items():
+        contracts.validate_season_partition(doc, contracts.Scope.from_manifest(manifest, season))
+        if doc["Product"] != product:
+            raise ValueError("Wrong sibling product")
+    coverage = {"ExpectedSeasons": expected, "PresentSeasons": sorted(documents),
+                "MissingSeasons": [s for s in expected if s not in documents]}
+    root = {"SchemaVersion": 1, "Product": product, "Partition": "history", "CanonicalLeagueID": league,
+            "CurrentSeason": current, "ExpectedSeasons": expected,
+            "Models": {str(s): documents[s]["Models"] for s in sorted(documents)},
+            "Rules": [], "Coverage": coverage, "Inputs": [], "Aggregations": []}
+    return root, expected
+
+
+def _sibling_receipt(product: str, league: str, season: int, value: Any, present: bool) -> dict:
+    return contracts.input_receipt("sibling-season", f"{DATA_DERIVED_ROOT}/{product}/{league}/{season}.json",
+                                   "award-history-occurrences-v1", value, present=present)
+
+
+def _player_subject(refs: list[dict]) -> dict:
+    subject = deepcopy(refs[-1]["Subject"])
+    claims = {r["Subject"]["CanonicalPlayerID"] for r in refs if r["Subject"]["CanonicalPlayerID"]}
+    if len(claims) > 1:
+        subject["CanonicalPlayerID"] = None
+        subject["IdentityState"] = "ambiguous"
+    return subject
+
+
+def weekly_history(manifest: dict, documents: dict[int, dict], current: int) -> dict:
+    root, expected = _prepare("weekly-awards", manifest, documents, current)
+    league = root["CanonicalLeagueID"]
+    root["Rules"] = [player_history_v1.MODEL_ID]
+    by_player: dict[str, list[dict]] = defaultdict(list)
+    models = {}
+    aliases = dict(catalog.PLAYER_ALIASES)
+    player_ids = set(aliases.values())
+    for season in expected:
+        doc = documents.get(season)
+        if doc is None:
+            root["Inputs"].append(_sibling_receipt("weekly-awards", league, season, None, False))
+            continue
+        model = {"Weeks": []}
+        consumed = []
+        for week in doc["Weeks"]:
+            results = [r for r in week["Results"] if r["DefinitionID"] in player_ids]
+            if {r["DefinitionID"] for r in results} != player_ids:
+                raise ValueError("Incomplete player definitions in sibling season")
+            raw = adapters.legacy_player_week_results(results)
+            model["Weeks"].append({"Week": week["Week"], "PlayerAwards": raw})
+            for result in results:
+                for winner in result["Winners"]:
+                    by_player[winner["Subject"]["PlayerID"]].append(_occurrence(result, winner))
+            consumed.append({"Week": week["Week"], "PlayerAwards": raw,
+                             "Occurrences": [_occurrence(r, w) for r in results for w in r["Winners"]]})
+        models[season] = model
+        root["Inputs"].append(_sibling_receipt("weekly-awards", league, season, consumed, True))
+    # No display reference lookup here. The fixed reducer is used only for
+    # grouping/count/order/ties; historical identities are the occurrences.
+    legacy = player_history_v1.compute(models, lambda pid, season: {})
+    root["Coverage"]["PlayerAwardWeeks"] = [
+        {"Season": season, "Weeks": next((row["Weeks"] for row in legacy["Seasons"]
+                                         if row["Season"] == season), [])} for season in expected]
+    period = {"Kind": "all-time", "ThroughSeason": current, "Scope": "all-league-weeks"}
+    grouping = "legacy-provider-player-id"
+
+    def row_for(pid: str, counts: dict, refs: list[dict]) -> dict:
+        return {"SubjectKey": _key(grouping, pid, league), "Subject": _player_subject(refs),
+                "Count": sum(counts.values()), "Counts": {aliases[k]: v for k, v in counts.items()},
+                "OccurrenceRefs": refs, "Metrics": []}
+
+    rows = [row_for(p["PlayerID"], p["Counts"], by_player[p["PlayerID"]]) for p in legacy["Players"]]
+    root["Aggregations"].append(_aggregation("player-award-history", player_history_v1.MODEL_ID,
+                                            period, grouping, root["Coverage"], rows, []))
+    for season in legacy["Seasons"]:
+        year = season["Season"]
+        scoped = [row_for(p["PlayerID"], p["Counts"], [r for r in by_player[p["PlayerID"]] if r["Season"] == year])
+                  for p in season["Players"]]
+        root["Aggregations"].append(_aggregation("player-award-history", player_history_v1.MODEL_ID,
+                                                {"Kind": "season", "Season": year, "Scope": "all-league-weeks"},
+                                                grouping, {"Season": year, "EvaluatedWeeks": season["Weeks"]}, scoped, []))
+    for alias, definition in catalog.PLAYER_ALIASES:
+        candidates = []
+        for row in rows:
+            count = row["Counts"][definition]
+            if not count:
+                continue
+            refs = [r for r in row["OccurrenceRefs"] if r["DefinitionID"] == definition]
+            candidates.append({"SubjectKey": row["SubjectKey"], "Subject": _player_subject(refs),
+                               "Count": count, "OccurrenceRefs": refs, "Metrics": []})
+        # Exact fixed reducer leader ordering (overall count order, lexical ID).
+        leaders = [_key(grouping, item["PlayerID"], league) for item in legacy["Leaders"][alias]]
+        root["Aggregations"].append(_aggregation(definition, player_history_v1.MODEL_ID, period,
+                                                grouping, root["Coverage"], candidates, leaders))
+    contracts.validate_history_envelope(root, league, expected)
+    return root
+
+
+def season_history(manifest: dict, documents: dict[int, dict], current: int) -> dict:
+    root, expected = _prepare("season-awards", manifest, documents, current)
+    league = root["CanonicalLeagueID"]
+    root["Rules"] = [legacy_v1.MODEL_ID, legend_v1.MODEL_ID]
+    period = {"Kind": "all-time", "ThroughSeason": current, "Scope": "all-league-seasons"}
+    group = "legacy-provider-team-id"
+    aliases = {key: name for name, key in catalog.SEASON_ALIASES}
+    occurrences: dict[int, list[dict]] = defaultdict(list)
+    old_docs = {}
+    for season in expected:
+        doc = documents.get(season)
+        if doc is None:
+            root["Inputs"].append(_sibling_receipt("season-awards", league, season, None, False))
+            continue
+        basis = doc["HistoryBasis"]
+        scope = contracts.Scope.from_manifest(manifest, season)
+        for subject in basis["Teams"]:
+            contracts.validate_subject(subject, scope)
+        awards = []
+        refs = []
+        for result in doc["Results"]:
+            key = result["DefinitionID"]
+            if key not in aliases or result["ResultState"] != "awarded":
+                continue
+            if len(result["Winners"]) != 1:
+                raise ValueError("Legacy season model expected one winner")
+            winner = result["Winners"][0]
+            ref = _occurrence(result, winner)
+            refs.append(ref)
+            team_id = winner["Subject"]["TeamID"]
+            occurrences[team_id].append(ref)
+            category, icon = adapters._SEASON_META[key]
+            # The fixed kernel consumes the legacy category witness. Neither
+            # icon nor label is persisted in the neutral aggregation.
+            awards.append({"Name": aliases[key], "TeamID": team_id,
+                           "Type": {"Name": category, "Order": 1 if category == "Special" else 2,
+                                    "DisplayText": "Special" if category == "Special" else "Regular Season"},
+                           "IconUnicode": icon})
+        old_docs[season] = {"Teams": basis["Teams"], "AllTime": basis["AllTime"], "Awards": awards}
+        root["Inputs"].append(_sibling_receipt("season-awards", league, season,
+                                             {"HistoryBasis": basis, "Occurrences": refs}, True))
+    # A missing sibling is never silently treated as a complete all-time history.
+    if len(old_docs) == len(expected):
+        teams = {row["TeamID"]: row for row in documents[current]["HistoryBasis"]["Teams"]}
+        for item in legacy_v1.compute(old_docs, current):
+            definition = catalog.legacy_definition_id("legacy", item["Key"])
+            pid = item["TeamID"]
+            refs = occurrences.get(pid, []) if item["Key"] == "AwardCollector" else []
+            subject = refs[-1]["Subject"] if refs else teams.get(pid)
+            if subject is None:
+                raise ValueError("Legacy winner lacks a scoped identity witness")
+            key = _key(group, pid, league)
+            row = {"SubjectKey": key, "Subject": deepcopy(subject), "Metrics": [],
+                   "OccurrenceRefs": refs, **({"Count": item["Count"]} if "Count" in item else {})}
+            root["Aggregations"].append(_aggregation(definition, legacy_v1.MODEL_ID, period,
+                                                    group, root["Coverage"], [row], [key]))
+    legend_rows = []
+    for item in legend_v1.compute(old_docs):
+        legend_rows.append({"SubjectKey": _key("legacy-award-category", item["Key"], league),
+                            "Subject": {"Kind": "league", "CanonicalLeagueID": league},
+                            "Count": item["Occurrences"], "Metrics": []})
+    root["Aggregations"].append(_aggregation("award-legend", legend_v1.MODEL_ID, period,
+                                            "legacy-award-category", root["Coverage"], legend_rows, []))
+    contracts.validate_history_envelope(root, league, expected)
+    return root

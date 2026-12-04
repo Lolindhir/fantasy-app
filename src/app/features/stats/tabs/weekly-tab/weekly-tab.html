@@ -23,9 +23,9 @@
               <tr>
                 <th class="season-grid-week-col" scope="col">Week</th>
                 <th *ngFor="let row of grid.rows" scope="col" class="season-grid-team-head">
-                  <ng-container *ngIf="row.team; else headFallback">
-                    <app-team-identity class="season-grid-head-full" [team]="row.team!" [elements]="compactIdentityElements" size="small"></app-team-identity>
-                    <app-team-identity class="season-grid-head-logo" [team]="row.team!" [elements]="logoOnlyElements" size="small"></app-team-identity>
+                  <ng-container *ngIf="teamIdentities().get(row.teamID) as identity; else headFallback">
+                    <app-team-identity class="season-grid-head-full" [team]="identity" [elements]="compactIdentityElements" [interactive]="canOpenTeam(row.teamID)" size="small"></app-team-identity>
+                    <app-team-identity class="season-grid-head-logo" [team]="identity" [elements]="logoOnlyElements" [interactive]="canOpenTeam(row.teamID)" size="small"></app-team-identity>
                   </ng-container>
                   <ng-template #headFallback><span>{{ teamLabel(row.teamID) }}</span></ng-template>
                 </th>

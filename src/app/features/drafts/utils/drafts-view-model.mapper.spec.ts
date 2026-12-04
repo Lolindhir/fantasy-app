@@ -1,4 +1,4 @@
-import { DraftPickPlayerCardComponent } from '../../../shared/components/draft-pick-player-card/draft-pick-player-card';
+import { PlayerIdentityComponent } from '../../../shared/components/player-identity/player-identity';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
@@ -166,7 +166,7 @@ describe('historical draft identity in the routed Drafts page', () => {
   });
 
 
-  describe('shared draft list card detail boundary', () => {
+  describe('shared player identity detail boundary', () => {
     function createCard() {
       const data = jasmine.createSpyObj<DataService>('DataService', ['getLeagueWithPlayers']);
       const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
@@ -174,35 +174,43 @@ describe('historical draft identity in the routed Drafts page', () => {
         { provide: DataService, useValue: data },
         { provide: MatDialog, useValue: dialog }
       ] });
-      const card = TestBed.runInInjectionContext(() => new DraftPickPlayerCardComponent());
+      const card = TestBed.runInInjectionContext(() => new PlayerIdentityComponent());
       const identity = { ID: reusedIdPlayer.ID, Name: reusedIdPlayer.Name, Position: reusedIdPlayer.Position,
         Picture: reusedIdPlayer.Picture, TeamNFL: reusedIdPlayer.TeamNFL };
       return { data, dialog, card, identity };
     }
 
-    it('opens existing full players directly without loading a second context', () => {
+    it('opens existing full players directly without loading a second context', async () => {
       const { data, dialog, card } = createCard();
       card.player = reusedIdPlayer;
-      card.openPlayerDetail();
+      await card.open();
       expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
       expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
     });
 
-    it('loads the full player only on a lean-card click and rejects ambiguous identity', () => {
+    it('resolves a lean identity only on click; an ambiguous identity opens the reduced detail, a unique one the full detail', async () => {
       const { data, dialog, card, identity } = createCard();
-      card.playerIdentity = identity;
-      expect(card.displayPlayer).toBe(identity);
+      card.identity = identity;
+      expect(card.display).toBe(identity);
       expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
       data.getLeagueWithPlayers.and.returnValues(
         of({ players: [reusedIdPlayer, reusedIdPlayer] } as unknown as LeagueWithPlayers),
         of({ players: [reusedIdPlayer] } as unknown as LeagueWithPlayers)
       );
-      card.openPlayerDetail();
-      expect(card.playerError).toBeTrue();
-      expect(dialog.open).not.toHaveBeenCalled();
-      card.openPlayerDetail();
-      expect(card.playerError).toBeFalse();
+      await card.open();
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: { reduced: true, identity } }));
+      dialog.open.calls.reset();
+      await card.open();
       expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
+    });
+
+    it('opens the reduced detail for an identity without a current player', async () => {
+      const { data, dialog, card } = createCard();
+      const ref = { ID: 'gone', Name: 'Former Player', Position: 'RB', Picture: null };
+      card.identity = ref;
+      await card.open();
+      expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: { reduced: true, identity: ref } }));
     });
   });
 });

@@ -74,7 +74,7 @@ describe('hall of fame view util', () => {
     expect(award.players?.map(player => player.name)).toEqual(['First', 'Second', 'Third']);
     expect(award.players?.map(player => player.picture)).toEqual(['current.png', 'historic.png', null]);
     expect(award.players?.[0].teamLogo).toBe('nfl.png');
-    expect(award.players?.map(player => player.interactive)).toEqual([true, false, false]);
+    expect(award.players?.map(player => player.interactive)).toEqual([true, true, false]); // current player, history reference (reduced detail), unknown
   });
 
   it('uses the historical identity for a historical upset, not a current team logo', () => {

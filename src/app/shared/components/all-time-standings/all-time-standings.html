@@ -5,8 +5,7 @@
     <div class="all-time-place">{{ row.place }}</div>
 
     <div class="all-time-team-identity" *ngIf="teamIdentity; else ownerIdentity">
-      <img class="all-time-team-logo" [src]="row.team.Avatar || defaultTeamAvatar" alt="" />
-      <span class="all-time-team-name">{{ row.team.Team || ('Team ' + row.team.TeamID) }}</span>
+      <app-team-identity [team]="row.team" [elements]="['logo', 'name']" size="small"></app-team-identity>
     </div>
 
     <ng-template #ownerIdentity>

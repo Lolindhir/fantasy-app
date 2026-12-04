@@ -56,6 +56,162 @@
           "Summary": "Human-review reference confirms PFR ConkTy00 is Tyler Conklin."
         }
       ]
+    },
+    {
+      "AdjudicationID": "2025-espn-3884368-james-williams-rb",
+      "Season": 2025,
+      "Provider": "ESPN",
+      "ExternalID": "3884368",
+      "CanonicalPlayerID": "NFLP-78a49b5e49a0177af864",
+      "SubjectLabel": "James Williams (RB, Washington State)",
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-03",
+      "Rationale": "Issue #1779 CP7: the persisted mapping of ESPN 3884368 for 2025 points to the unrelated OT of the same name because the dynastyprocess crosswalk acquired a foreign GSIS in its 2025 closing snapshot. Independent evidence shows the token belongs to the RB. This season-local decision retires only the stale OT interval for this token and season and confirms the RB; it changes neither canonical identity, no GSIS, no birth date and no raw snapshot, and the historical resolution diagnostics stay as provenance.",
+      "Evidence": [
+        {
+          "Source": "data-source/providers/dynastyprocess/ff-player-ids-history/2024/closing.csv + 2025/opening.csv + 2025/closing.csv + 2026/opening.csv + 2026/closing.csv",
+          "Summary": "All five crosswalk rows carry ESPN 3884368, Sleeper 6169, MFL 14192, Sportradar 495651ef-1a14-42be-9f6a-40385a428dd8, DOB 1996-05-17, Washington State and rookie year 2019 for one RB. The foreign GSIS 00-0027452 (Harvard OT, DOB 1988-07-03, rookie 2010) first appears in the 2025 closing row; the 2024 closing and 2025 opening rows carry no GSIS."
+        },
+        {
+          "Source": "data-source/providers/nflverse/players/raw-latest.csv",
+          "Summary": "nflverse separately lists GSIS 00-0035165 as Washington State RB (rookie 2019, ESPN 3884368) and GSIS 00-0027452 as the Harvard OT (DOB 1988-07-03, no ESPN)."
+        },
+        {
+          "Source": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3884368",
+          "Summary": "Independent ESPN athlete profile for 3884368: James Williams, RB, born 1996-05-17, debut 2019, which matches the RB and not the OT."
+        }
+      ],
+      "RetiresStaleOwner": {
+        "CanonicalPlayerID": "NFLP-45147056558027246304",
+        "Anchors": [
+          {
+            "Provider": "GSIS",
+            "ExternalID": "00-0035165"
+          },
+          {
+            "Provider": "NFL",
+            "ExternalID": "48267"
+          }
+        ]
+      }
+    },
+    {
+      "AdjudicationID": "2026-espn-3884368-james-williams-rb",
+      "Season": 2026,
+      "Provider": "ESPN",
+      "ExternalID": "3884368",
+      "CanonicalPlayerID": "NFLP-78a49b5e49a0177af864",
+      "SubjectLabel": "James Williams (RB, Washington State)",
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-03",
+      "Rationale": "Issue #1779 CP7: the persisted mapping of ESPN 3884368 for 2026 points to the unrelated OT of the same name because the dynastyprocess crosswalk acquired a foreign GSIS in its 2025 closing snapshot. Independent evidence shows the token belongs to the RB. This season-local decision retires only the stale OT interval for this token and season and confirms the RB; it changes neither canonical identity, no GSIS, no birth date and no raw snapshot, and the historical resolution diagnostics stay as provenance.",
+      "Evidence": [
+        {
+          "Source": "data-source/providers/dynastyprocess/ff-player-ids-history/2024/closing.csv + 2025/opening.csv + 2025/closing.csv + 2026/opening.csv + 2026/closing.csv",
+          "Summary": "All five crosswalk rows carry ESPN 3884368, Sleeper 6169, MFL 14192, Sportradar 495651ef-1a14-42be-9f6a-40385a428dd8, DOB 1996-05-17, Washington State and rookie year 2019 for one RB. The foreign GSIS 00-0027452 (Harvard OT, DOB 1988-07-03, rookie 2010) first appears in the 2025 closing row; the 2024 closing and 2025 opening rows carry no GSIS."
+        },
+        {
+          "Source": "data-source/providers/nflverse/players/raw-latest.csv",
+          "Summary": "nflverse separately lists GSIS 00-0035165 as Washington State RB (rookie 2019, ESPN 3884368) and GSIS 00-0027452 as the Harvard OT (DOB 1988-07-03, no ESPN)."
+        },
+        {
+          "Source": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3884368",
+          "Summary": "Independent ESPN athlete profile for 3884368: James Williams, RB, born 1996-05-17, debut 2019, which matches the RB and not the OT."
+        }
+      ],
+      "RetiresStaleOwner": {
+        "CanonicalPlayerID": "NFLP-45147056558027246304",
+        "Anchors": [
+          {
+            "Provider": "GSIS",
+            "ExternalID": "00-0035165"
+          },
+          {
+            "Provider": "NFL",
+            "ExternalID": "48267"
+          }
+        ]
+      }
+    },
+    {
+      "AdjudicationID": "2025-sleeper-6169-james-williams-rb",
+      "Season": 2025,
+      "Provider": "Sleeper",
+      "ExternalID": "6169",
+      "CanonicalPlayerID": "NFLP-78a49b5e49a0177af864",
+      "SubjectLabel": "James Williams (RB, Washington State)",
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-03",
+      "Rationale": "Issue #1779 CP7: the persisted mapping of Sleeper 6169 for 2025 points to the unrelated OT of the same name because the dynastyprocess crosswalk acquired a foreign GSIS in its 2025 closing snapshot. Independent evidence shows the token belongs to the RB. This season-local decision retires only the stale OT interval for this token and season and confirms the RB; it changes neither canonical identity, no GSIS, no birth date and no raw snapshot, and the historical resolution diagnostics stay as provenance.",
+      "Evidence": [
+        {
+          "Source": "data-source/providers/dynastyprocess/ff-player-ids-history/2024/closing.csv + 2025/opening.csv + 2025/closing.csv + 2026/opening.csv + 2026/closing.csv",
+          "Summary": "All five crosswalk rows carry ESPN 3884368, Sleeper 6169, MFL 14192, Sportradar 495651ef-1a14-42be-9f6a-40385a428dd8, DOB 1996-05-17, Washington State and rookie year 2019 for one RB. The foreign GSIS 00-0027452 (Harvard OT, DOB 1988-07-03, rookie 2010) first appears in the 2025 closing row; the 2024 closing and 2025 opening rows carry no GSIS."
+        },
+        {
+          "Source": "data-source/providers/nflverse/players/raw-latest.csv",
+          "Summary": "nflverse separately lists GSIS 00-0035165 as Washington State RB (rookie 2019, ESPN 3884368) and GSIS 00-0027452 as the Harvard OT (DOB 1988-07-03, no ESPN)."
+        },
+        {
+          "Source": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3884368",
+          "Summary": "Independent ESPN athlete profile for 3884368: James Williams, RB, born 1996-05-17, debut 2019, which matches the RB and not the OT."
+        }
+      ],
+      "RetiresStaleOwner": {
+        "CanonicalPlayerID": "NFLP-45147056558027246304",
+        "Anchors": [
+          {
+            "Provider": "GSIS",
+            "ExternalID": "00-0035165"
+          },
+          {
+            "Provider": "ESPN",
+            "ExternalID": "3884368"
+          }
+        ]
+      }
+    },
+    {
+      "AdjudicationID": "2026-sleeper-6169-james-williams-rb",
+      "Season": 2026,
+      "Provider": "Sleeper",
+      "ExternalID": "6169",
+      "CanonicalPlayerID": "NFLP-78a49b5e49a0177af864",
+      "SubjectLabel": "James Williams (RB, Washington State)",
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-03",
+      "Rationale": "Issue #1779 CP7: the persisted mapping of Sleeper 6169 for 2026 points to the unrelated OT of the same name because the dynastyprocess crosswalk acquired a foreign GSIS in its 2025 closing snapshot. Independent evidence shows the token belongs to the RB. This season-local decision retires only the stale OT interval for this token and season and confirms the RB; it changes neither canonical identity, no GSIS, no birth date and no raw snapshot, and the historical resolution diagnostics stay as provenance.",
+      "Evidence": [
+        {
+          "Source": "data-source/providers/dynastyprocess/ff-player-ids-history/2024/closing.csv + 2025/opening.csv + 2025/closing.csv + 2026/opening.csv + 2026/closing.csv",
+          "Summary": "All five crosswalk rows carry ESPN 3884368, Sleeper 6169, MFL 14192, Sportradar 495651ef-1a14-42be-9f6a-40385a428dd8, DOB 1996-05-17, Washington State and rookie year 2019 for one RB. The foreign GSIS 00-0027452 (Harvard OT, DOB 1988-07-03, rookie 2010) first appears in the 2025 closing row; the 2024 closing and 2025 opening rows carry no GSIS."
+        },
+        {
+          "Source": "data-source/providers/nflverse/players/raw-latest.csv",
+          "Summary": "nflverse separately lists GSIS 00-0035165 as Washington State RB (rookie 2019, ESPN 3884368) and GSIS 00-0027452 as the Harvard OT (DOB 1988-07-03, no ESPN)."
+        },
+        {
+          "Source": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/3884368",
+          "Summary": "Independent ESPN athlete profile for 3884368: James Williams, RB, born 1996-05-17, debut 2019, which matches the RB and not the OT."
+        }
+      ],
+      "RetiresStaleOwner": {
+        "CanonicalPlayerID": "NFLP-45147056558027246304",
+        "Anchors": [
+          {
+            "Provider": "GSIS",
+            "ExternalID": "00-0035165"
+          },
+          {
+            "Provider": "ESPN",
+            "ExternalID": "3884368"
+          }
+        ]
+      }
     }
   ]
 }

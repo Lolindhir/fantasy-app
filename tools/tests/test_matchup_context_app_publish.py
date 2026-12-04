@@ -83,12 +83,20 @@ class CurrentTests(RepoCase):
 
     def test_current_document_is_rendered_into_the_app_files(self):
         self.product(2026, MATCHUPS, {"Season": 2026})
-        self.product(2026, CURRENT, {"FantasyGameContext": {"Week": 8}, "MatchupProjections": {"Week": 8, "P": 1}})
+        context = {"Week": 8, "Season": "2026", "LeagueID": "123",
+                   "CanonicalLeagueID": LEAGUE, "ProviderLeagueID": "123"}
+        projection = {"Week": 8, "Season": 2026, "CanonicalLeagueID": LEAGUE, "P": 1}
+        self.product(2026, CURRENT, {"FantasyGameContext": context, "MatchupProjections": projection})
         writer = Writer(self.root, NOW)
         publish.write_current(self.root, LEAGUE, writer, NOW)
         writer.finish()
-        self.assertEqual({"Week": 8}, json.loads((self.data / "FantasyGameContext.json").read_text(encoding="utf-8")))
-        self.assertEqual({"Week": 8, "P": 1}, json.loads((self.data / "MatchupProjections.json").read_text(encoding="utf-8")))
+        self.assertEqual(context, json.loads((self.data / "FantasyGameContext.json").read_text(encoding="utf-8")))
+        self.assertEqual(projection, json.loads((self.data / "MatchupProjections.json").read_text(encoding="utf-8")))
+        stamps = self.stamps()
+        writer = Writer(self.root, NOW)
+        publish.write_current(self.root, LEAGUE, writer, NOW)
+        self.assertEqual([], writer.finish())
+        self.assertEqual(stamps, self.stamps())
 
     def test_finished_weeks_of_running_season_go_to_a_cache_safe_file(self):
         history = {"Season": "2026", "ScoringState": "partial", "Weeks": [{"Week": 1}]}

@@ -4,8 +4,15 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 
 import { AboutComponent } from './about';
+import { routes } from '../../app.routes';
 
 describe('Handbook navigation', () => {
+  it('resolves the existing Handbook route through its lazy component loader', async () => {
+    const route = routes.find(candidate => candidate.path === 'handbook');
+    expect(route?.component).toBeUndefined();
+    expect(route?.loadComponent).toBeDefined();
+    expect(await route!.loadComponent!()).toBe(AboutComponent);
+  });
   it('keeps one ordered page registry for mobile and desktop', () => {
     TestBed.configureTestingModule({});
     const component = TestBed.runInInjectionContext(() => new AboutComponent(

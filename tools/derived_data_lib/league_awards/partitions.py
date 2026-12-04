@@ -1,0 +1,301 @@
+"""Inactive C2a neutral award partitions, from a single replay of legacy kernels.
+
+Selection remains with the existing models. No filesystem access, clock, App
+input, prior award output or current-roster fallback. The scratch orchestrator
+supplies same-input standings/recaps and the matching source witnesses.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from ..models.awards import v3
+from ..season_statistics import SCHEMA_VERSION as STATISTICS_SCHEMA_VERSION
+from . import adapters, catalog, contracts, weekly_witnesses
+from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_season_partition
+
+TEAM_KEYS = ("best-manager", "best-coach")
+PLAYER_KEYS = tuple(key for _, key in catalog.PLAYER_ALIASES)
+SEASON_KEYS = tuple(key for _, key in catalog.SEASON_ALIASES)
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def _weeks(scope: Scope, finality: dict[str, Any]) -> tuple[list[int], int]:
+    _require((finality["CanonicalLeagueID"], finality["Season"]) == (scope.league, scope.season),
+             "Wrong finality scope")
+    start, scored, playoff = (finality[k] for k in ("StartWeek", "LeagueScoredWeek", "PlayoffStartWeek"))
+    _require(type(start) is int and start > 0 and type(scored) is int and scored >= 0
+             and type(playoff) is int and playoff > start, "Invalid finality bounds")
+    return list(range(start, scored + 1)), playoff
+
+
+def _envelope(product: str, scope: Scope, models: dict, expected: list[int], evaluated: list[int],
+              gaps: list[dict], sources: list[dict], inputs: list[dict]) -> dict:
+    return {"SchemaVersion": 1, "Product": product, "Partition": "season",
+            "CanonicalLeagueID": scope.league, "CanonicalLeagueSeasonID": scope.season_id,
+            "Season": scope.season, "Models": models, "Rules": [],
+            "Coverage": {"ExpectedWeeks": expected, "EvaluatedWeeks": evaluated, "Gaps": gaps, "Sources": sources},
+            "Inputs": inputs}
+
+
+def _receipt(product: str, scope: Scope, value: Any, *, role: str | None = None,
+             week: int | None = None, present: bool = True) -> dict:
+    leaf = f"{scope.season}.json" if week is None else f"{scope.season}/{week:02d}.json"
+    return input_receipt(role or product, f"{DATA_DERIVED_ROOT}/{product}/{scope.league}/{leaf}",
+                         "awards-consumed-v1", value, present=present)
+
+
+def _finality_receipts(scope: Scope, finality: dict, weeks: list[int], playoff: int) -> list[dict]:
+    return [
+        input_receipt("scored-week-bounds",
+                      f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/league.json",
+                      "scored-week-bounds-v1", {"StartWeek": finality["StartWeek"], "Weeks": weeks,
+                                                "PlayoffStartWeek": playoff, "LastLeagueWeek": finality["LastLeagueWeek"]}),
+        input_receipt("nfl-finality", f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json",
+                      "league-scored-finality-v1",
+                      [{k: row[k] for k in ("Week", "NflGamesFinal", "LeagueScored")}
+                       for row in finality.get("Weeks", []) if row["Week"] in weeks]),
+    ]
+
+
+def _identity_receipt(witness: TeamWitnesses) -> dict:
+    scope = witness.scope
+    return input_receipt("same-season-roster-identity",
+                         f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/rosters.json",
+                         "season-team-identity-v1",
+                         [witness.team(team) for team in sorted(witness.by_team)])
+
+
+def _projection(rows: list[dict], keys: tuple[str, ...]) -> list[dict]:
+    return [{k: row[k] for k in keys if k in row} for row in rows]
+
+
+def _statistics_projection(statistics: dict | None, model: str) -> dict | None:
+    if statistics is None:
+        return None
+    if statistics["SchemaVersion"] != STATISTICS_SCHEMA_VERSION or statistics["Models"]["SeasonStats"] != "season-stats-v1":
+        raise ValueError("Unsupported season-statistics contract for legacy award replay")
+    rows = _projection(statistics["Teams"], ("TeamID", "ProjectionDelta", "ProjectionGames",
+                                             "AboveAverageOpponentWins", "AboveAverageOpponents"))
+    if model == "awards-v3":
+        for row, team in zip(rows, statistics["Teams"]):
+            row["GameLog"] = _projection(team.get("GameLog") or [], ("ProjectionDelta", "OpponentTiming", "Result"))
+    return {"Models": statistics["Models"], "AsOf": statistics["AsOf"], "Teams": rows}
+
+
+def _twp_results(scope: Scope, witness: TeamWitnesses, week: int,
+                 rows: list[dict], twp: dict | None) -> list[dict]:
+    if twp is None:
+        source = {"Product": "team-week-performance", "ContractVersion": None,
+                  "State": "missing", "CanonicalLeagueID": scope.league, "Season": scope.season, "Week": week}
+        return [contracts.make_result(scope, key, None, scope.period(week, scope="all-league-weeks"),
+                                      "unavailable", "unknown", [], reason="twp-partition-missing",
+                                      source_ref=dict(source)) for key in TEAM_KEYS]
+    _require(type(twp["ContractVersion"]) is int and twp["ContractVersion"] == 1
+             and twp["Week"] == week, "Wrong TWP version or week")
+    _require(twp.get("FinalityEvidence") ==
+             f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json:REG-W{week};league:scored-week-confirmed"
+             and bool(twp.get("LineupDefinitionHash")) and bool(twp.get("ScoringProfile", {}).get("SettingsHash")),
+             "Missing TWP finality/scoring provenance")
+    source_ids = []
+    for row in rows:
+        mappings = [m for m in row["ProviderMappings"] if m["Provider"] == "Sleeper"]
+        _require(row["Week"] == week and len(mappings) == 1, "Invalid historical matchup witness")
+        roster = row["CanonicalLeagueRosterID"]
+        subject = witness.team(int(mappings[0]["ProviderRosterID"]), roster)
+        _require(subject["IdentityState"] == "verified", "TWP roster has no same-season witness")
+        source_ids.append(roster)
+    twp_ids = [r["CanonicalLeagueRosterID"] for r in twp["Teams"]]
+    _require(bool(source_ids) and len(source_ids) == len(set(source_ids))
+             and len(twp_ids) == len(set(twp_ids)) and set(source_ids) == set(twp_ids),
+             "TWP population differs from canonical matchup rows")
+    return adapters.team_week_awards(twp, witness)
+
+
+def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str,
+                 rows_by_week: dict[int, list[dict]], twp_by_week: dict[int, dict | None],
+                 evidence_skips: set[int] | None = None) -> dict:
+    scope = witness.scope
+    expected, playoff = _weeks(scope, finality)
+    _require(recap["SchemaVersion"] == 1 and str(recap["Season"]) == str(scope.season), "Wrong recap identity")
+    recap_weeks = {row["Week"]: row for row in recap["Weeks"]}
+    _require(len(recap_weeks) == len(recap["Weeks"]) and set(recap_weeks) <= set(expected),
+             "Duplicate or out-of-scope recap week")
+    evidence_skips = evidence_skips or set()
+    _require(evidence_skips <= set(expected) - set(recap_weeks), "Contradictory recap skip evidence")
+    _require(set(rows_by_week) == set(expected) and set(twp_by_week) == set(expected), "Incomplete input inventory")
+    weeks, gaps, evaluated, sources = [], [], [], []
+    inputs = _finality_receipts(scope, finality, expected, playoff) + [_identity_receipt(witness)]
+    for week in expected:
+        raw = recap_weeks.get(week)
+        rows, twp = rows_by_week[week], twp_by_week[week]
+        team = _twp_results(scope, witness, week, rows, twp)
+        player_raw = raw.get("PlayerAwards") if raw else None
+        if model == "weekly-recap-v2" and raw is not None:
+            _require(player_raw is not None, "Selected recap v2 missing player-award evidence")
+        reason = ("legacy-recap-starter-evidence-gap" if week in evidence_skips else
+                  "legacy-recap-week-excluded" if raw is None else "legacy-player-award-evidence-gap")
+        identities = weekly_witnesses.build_witnesses(player_raw, witness, week, rows)
+        player = adapters.player_week_awards(
+            player_raw, witness, week, model, matchup_ids=identities["MatchupIDs"],
+            player_ids=identities["PlayerIDs"], unavailable_reason=reason)
+        if raw is not None:
+            if twp is not None:
+                _require(adapters.legacy_team_week_results(team) == raw["TeamAwards"],
+                         "TWP winner/metric parity failure")
+            else:
+                _require(raw["TeamAwards"]["State"] == "unavailable", "Recap has awards without TWP")
+            _require(adapters.legacy_player_week_results(player) == player_raw,
+                     "Player award replay parity failure")
+        results = team + player
+        unavailable = [r for r in results if r["ResultState"] == "unavailable"]
+        state = "evaluated" if not unavailable else "unavailable" if len(unavailable) == len(results) else "partial"
+        if state == "evaluated":
+            evaluated.append(week)
+        for why in sorted({r["ReasonCode"] for r in unavailable}):
+            gaps.append({"Week": week, "ReasonCode": why})
+        weeks.append({"Week": week, "Phase": "regular-season" if week < playoff else "playoffs",
+                      "EvaluationState": state, "ReasonCode": None if not unavailable else "award-coverage-gap",
+                      "Results": results})
+        inputs.append(_receipt("team-week-performance", scope,
+                               {"Results": team, "Provenance": {key: twp[key] for key in
+                                ("ContractVersion", "FinalityEvidence", "LineupDefinitionHash", "ScoringProfile")}}
+                               if twp is not None else None, week=week, present=twp is not None))
+        inputs.append(input_receipt("matchup-award-witnesses",
+                                    f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/matchups/week-{week}.json",
+                                    "award-identity-projection-v1", {"Identities": identities,
+                                      "RosterPopulation": _projection(rows, ("CanonicalLeagueRosterID", "Week", "ProviderMappings"))},
+                                    present=bool(rows)))
+        sources.extend([{"Product": "team-week-performance", "Season": scope.season, "Week": week,
+                         "State": "present" if twp is not None else "missing"},
+                        {"Product": "weekly-recaps", "Season": scope.season, "Week": week,
+                         "State": "evaluated" if raw is not None else reason}])
+    inputs.append(_receipt("weekly-recaps", scope, [{"Week": w["Week"], "PlayerAwards": w.get("PlayerAwards"),
+                                                     "TeamAwards": w["TeamAwards"]} for w in recap["Weeks"]]))
+    doc = _envelope("weekly-awards", scope, {"WeeklyRecap": model}, expected, evaluated, gaps, sources, inputs)
+    doc["Weeks"] = weeks
+    validate_season_partition(doc, scope)
+    return doc
+
+
+def _stats_metrics(results: list[dict], statistics: dict | None) -> None:
+    """Expose the exact v3 input-derived evidence, never parse its display text.
+
+    Use the immutable kernel's league mean and game population. The surplus is
+    the sum of the same selected winner's positive opponent timing on wins.
+    No alternative selection or ranking is performed.
+    """
+    if statistics is None:
+        return
+    teams = {row["TeamID"]: row for row in statistics["Teams"]}
+    for result in results:
+        if result["RuleID"] != "awards-v3" or not result["Winners"]:
+            continue
+        entry = result["Winners"][0]
+        if result["DefinitionID"] not in {"overperformer", "brick-wall"}:
+            continue
+        team = teams[entry["Subject"]["TeamID"]]
+        for m in entry["Metrics"]:
+            if m["ID"] == "league-adjusted-projection-delta":
+                mean = v3._league_mean_delta(list(teams.values()))
+                _require(mean is not None, "Selected Overperformer lacks projection population")
+                m["Value"] = team["ProjectionDelta"] - mean
+            if m["ID"] == "opponent-surplus-withstood":
+                m["Value"] = sum(g["OpponentTiming"] for g in team.get("GameLog") or []
+                                 if g.get("Result") == "W" and g.get("OpponentTiming") is not None
+                                 and g["OpponentTiming"] > 0)
+
+
+def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statistics: dict | None,
+                 *, has_previous: bool, previous: dict | None = None) -> dict:
+    scope = witness.scope
+    expected, playoff = _weeks(scope, finality)
+    _require(standings["SchemaVersion"] == 1 and standings["AsOf"]["LeagueScoredWeek"] ==
+             finality["LeagueScoredWeek"], "Standings replay/finality cutoff mismatch")
+    _require(has_previous == (previous is not None), "Previous standings witness mismatch")
+    stats_projection = _statistics_projection(statistics, standings["Models"]["Awards"])
+    if statistics is not None:
+        _require((statistics["CanonicalLeagueID"], statistics["Season"]) == (scope.league, scope.season),
+                 "Wrong season-statistics scope")
+    present = {catalog.legacy_definition_id("season", row["Name"]) for row in standings["Awards"]}
+    played = any(row["Wins"] + row["Losses"] + row["Ties"] > 0 for row in standings["RegularSeason"])
+    absent = {}
+    for key in SEASON_KEYS:
+        if key in present:
+            continue
+        if key == "most-improved" and not has_previous:
+            state = ("not-applicable", "first-manifest-season")
+        elif key == "clutch-peaker" and not standings["Playoffs"]:
+            state = ("not-applicable", "no-playoff-placements")
+        elif not played:
+            state = ("not-applicable", "no-scored-regular-game")
+        elif key in {"overperformer", "brick-wall"} and standings["Models"]["Awards"] != "awards-v1":
+            if statistics is None:
+                state = ("unavailable", "season-statistics-missing")
+            elif key == "overperformer":
+                state = ("unavailable", "projection-evidence-missing")
+            elif statistics["AsOf"]["CompletedWeeks"] < standings["AsOf"]["CompletedWeeks"]:
+                state = ("unavailable", "statistics-cutoff-behind")
+            else:
+                state = ("no-winner", "no-eligible-statistics-team")
+        else:
+            raise ValueError(f"Unexpected missing award from replay: {key}")
+        absent[key] = state
+    results = adapters.season_awards(standings, witness, absent=absent, statistics=statistics)
+    _stats_metrics(results, statistics)
+    _require(adapters.legacy_season_results(results, witness) == standings["Awards"], "Season award replay parity failure")
+    results.extend(adapters.placement_achievements(
+        standings, witness, regular_final=finality["LeagueScoredWeek"] >= playoff - 1,
+        playoffs_final=standings["IsCompleted"] and finality["LeagueScoredWeek"] >= finality["LastLeagueWeek"]))
+    # The fixed legacy reducer needs these ranked facts across seasons. Keep
+    # only fields it consumes, not the table, names, icons or current owner.
+    basis = {"Teams": [witness.team(row["TeamID"], row["CanonicalLeagueRosterID"]) for row in standings["Teams"]],
+             "AllTime": {"Playoffs": [{k: row[k] for k in ("TeamID", "Place", "Championships", "RunnerUps", "Thirds")}
+                                    for row in standings["AllTime"]["Playoffs"]],
+                         "RegularSeason": [{k: row[k] for k in ("TeamID", "Place")}
+                                           for row in standings["AllTime"]["RegularSeason"]]}}
+    regular = [w for w in expected if w < playoff]
+    evaluated = [row["Week"] for row in standings["Weeks"]]
+    _require(set(evaluated) <= set(regular), "Unexpected standings regular week")
+    gaps = [{"Week": w, "ReasonCode": "standings-week-unavailable"} for w in regular if w not in evaluated]
+    # Hash the actual narrow selection evidence, including non-winners.
+    # An irrelevant display change does not alter this receipt.
+    standing_fields = ("TeamID", "Place", "PlaceOrdinal", "Wins", "Losses", "Ties", "Points",
+                       "PointsPerGame", "Record", "LongestWinStreak", "WinStreakScore",
+                       "WinPercentage", "ClutchPeakerScore", "ImprovementScore")
+    if standings["Models"]["Awards"] == "awards-v1":
+        standing_fields += ("EfficiencyScore", "PointDifference", "IronWillScore",
+                            "PointsAgainstPerGame", "PointsAgainstPerGameDiffLeagueAvg")
+    inputs = _finality_receipts(scope, finality, expected, playoff) + [
+        _identity_receipt(witness),
+        _receipt("league-standings", scope, {"Models": standings["Models"],
+                 "RegularSeason": _projection(standings["RegularSeason"], standing_fields),
+                 "Playoffs": _projection(standings["Playoffs"], ("TeamID", "Place", "PlaceOrdinal")),
+                 "Results": results, "HistoryBasis": basis, "EvaluatedWeeks": evaluated,
+                 "Completed": standings["IsCompleted"]})]
+    if previous is not None:
+        _require(previous["CanonicalLeagueID"] == scope.league and previous["Season"] < scope.season,
+                 "Wrong preceding standings scope")
+        inputs.append(input_receipt("preceding-standings",
+                     f"{DATA_DERIVED_ROOT}/league-standings/{scope.league}/{previous['Season']}.json",
+                     "most-improved-input-v1", _projection(previous["RegularSeason"],
+                       ("TeamID", "WinPercentage", "PointsPerGame", "Wins", "Points"))))
+    sources = [{"Product": "league-standings", "Season": scope.season, "State": "replayed",
+                "LeagueScoredWeek": standings["AsOf"]["LeagueScoredWeek"],
+                "CompletedWeeks": standings["AsOf"]["CompletedWeeks"], "ModelIDs": standings["Models"]}]
+    if standings["Models"]["Awards"] != "awards-v1":
+        inputs.append(_receipt("season-statistics", scope, stats_projection, present=statistics is not None))
+        sources.append({"Product": "season-statistics", "Season": scope.season,
+                        "State": "present" if statistics is not None else "missing",
+                        **({"LeagueScoredWeek": statistics["AsOf"]["LeagueScoredWeek"],
+                            "CompletedWeeks": statistics["AsOf"]["CompletedWeeks"],
+                            "ModelIDs": statistics["Models"]} if statistics is not None else {})})
+    doc = _envelope("season-awards", scope, standings["Models"], regular, evaluated, gaps, sources, inputs)
+    doc["Results"] = results
+    doc["HistoryBasis"] = basis
+    validate_season_partition(doc, scope)
+    return doc

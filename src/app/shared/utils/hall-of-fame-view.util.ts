@@ -124,7 +124,7 @@ export function buildHallOfFameSections(
         const player = currentById.get(id) ?? null;
         const history = historyById.get(id);
         return { id, name: leader.Name, picture: player?.Picture || history?.Picture || null,
-          teamLogo: player?.TeamNFL?.Logo || null, teamAbbr: player?.TeamNFL?.Abv || null, interactive: !!player };
+          teamLogo: player?.TeamNFL?.Logo || null, teamAbbr: player?.TeamNFL?.Abv || null, interactive: !!player || !!history };
       })
     };
   });
