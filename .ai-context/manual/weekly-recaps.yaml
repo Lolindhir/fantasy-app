@@ -183,3 +183,8 @@ architectureReview:
   temporal: Only weeks up to LeagueScoredWeek exist; no future or partial week can leak in.
   unknown: A missing TeamAwards partition is unavailable; every other missing evidence fails closed.
   compatibility: Contract unchanged; the PowerShell generator stays productive until the cutover and is held equal by the shadow.
+
+awardShadowC2b:
+  contract: .ai-context/manual/league-awards.yaml
+  note: >-
+    C2b weekly-awards is a separate shadow product after recap materialization. It independently retains TWP winners even for weeks without recap coverage; the existing App recap/history publisher remains productive.

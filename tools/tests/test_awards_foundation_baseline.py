@@ -17,10 +17,13 @@ ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
 from data_roots import data_derived_dir, data_meta_dir, data_source_dir
+from derived_data import materialize_league_standings
 from league_metadata import list_league_ids, load_league_metadata, model_for
 from league_standings_sources import manifest, manifest_seasons, current_season
 from league_standings_app_publish import render_legacy_highlights, render_award_legend
 from weekly_recaps_app_publish import product_models
+from weekly_recaps_materialize import materialize as materialize_recaps
+from awards_materialize import materialize as materialize_awards
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver
 from derived_data_lib.weekly_recaps import player_award_history
 from derived_data_lib.league_awards import adapters, catalog, compare, contracts, weekly_witnesses, scratch
@@ -161,6 +164,59 @@ class HistoricalBaselineTests(unittest.TestCase):
                       "weeks=", sum(len(doc["Weeks"]) for doc in files.values()
                                     if doc["Product"] == "weekly-awards" and doc["Partition"] == "season"),
                       "player occurrences=", sum(row["Count"] for row in overall["Rows"]))
+
+    def test_c2b_scoped_publication_order_and_clean_restore_bytes(self):
+        """Actual writer calls on isolated roots, in either schedule order."""
+        import shutil
+
+        for league in list_league_ids(data_meta_dir(ROOT)):
+            with self.subTest(league=league), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                for source in (data_source_dir(ROOT), data_meta_dir(ROOT)):
+                    (root / source.name).symlink_to(source, target_is_directory=True)
+                derived = data_derived_dir(root)
+                derived.mkdir()
+                for source in data_derived_dir(ROOT).iterdir():
+                    if source.name not in {"season-awards", "weekly-awards", "weekly-recaps", "league-standings"}:
+                        (derived / source.name).symlink_to(source, target_is_directory=source.is_dir())
+                # Rebuild both legacy upstreams against the identical snapshot
+                # the shadows will see. A live one-tick statistics/standings lag
+                # is not a same-input parity failure. Never write linked inputs.
+                materialize_league_standings(root, derived, league, None, False)
+                materialize_recaps(root, derived, league, "all", fail_on_error=True)
+                current = current_season(manifest(root, league))
+                family = derived / "weekly-awards" / league
+
+                def snapshot():
+                    return {p.name: p.read_bytes() for p in family.glob("*.json")}
+
+                materialize_awards(root, "season-awards", "all", league=league, check_only=False)
+                self.assertEqual(0, materialize_awards(root, "season-awards", "all", league=league)["WouldWrite"])
+                season_family = derived / "season-awards" / league
+                from derived_data_lib.league_awards import storage
+                self.assertEqual(storage.serialize(catalog.build_catalog()).encode(),
+                                 (season_family / "catalog.json").read_bytes())
+
+                materialize_awards(root, "weekly-awards", "current", league=league, check_only=False)
+                first = snapshot()
+                self.assertEqual({f"{current}.json", "history.json"}, set(first))
+                materialize_awards(root, "weekly-awards", "history", league=league, check_only=False)
+                both = snapshot()
+                self.assertEqual(first[f"{current}.json"], both[f"{current}.json"])
+                self.assertEqual(0, materialize_awards(root, "weekly-awards", "all", league=league)["WouldWrite"])
+                # Poison only generated outputs in this isolated directory.
+                (family / "history.json").write_text("poison", encoding="utf-8")
+                (family / f"{current}.json").write_text("poison", encoding="utf-8")
+                materialize_awards(root, "weekly-awards", "current", league=league, check_only=False)
+                self.assertEqual(both, snapshot())
+                shutil.rmtree(family)
+                materialize_awards(root, "weekly-awards", "history", league=league, check_only=False)
+                self.assertNotIn(f"{current}.json", snapshot())
+                materialize_awards(root, "weekly-awards", "current", league=league, check_only=False)
+                self.assertEqual(both, snapshot())
+                self.assertEqual(0, materialize_awards(root, "weekly-awards", "all", league=league)["WouldWrite"])
+                print("C2b scoped publication receipt:", league, len(both),
+                      sum(len(value) for value in both.values()), "bytes")
 
     def test_twp_original_generator_byte_parity_in_scratch(self):
         targets = discover_finalized_weeks(ROOT)

@@ -3487,3 +3487,21 @@ decisions:
       negative:
         - Additional small derived document and two existing writer steps.
         - Incomplete chance coverage remains visible; no claim of all-game coverage.
+
+  - id: ADR-101
+    title: Separate versioned award shadows and code-owned presentation catalogue
+    status: accepted
+    context: >-
+      Issue #1672 C1 and C2a establish fixed compatibility kernels and prove historical scratch parity without changing productive owners.
+    decision: >-
+      Robert approved C2b on 2026-12-04, including only the scoped existing writer additions in workflow-publication.yaml.
+      Separate season and weekly partitions and league histories use season-specific identities and explicit coverage.
+      Season shadow follows materialized standings; weekly shadow follows recap materialization and retains independent TWP winners even without recap coverage.
+      Catalogue delivery is code-owned and additive. No new rule/model selection, consumer cutover or new workflow is authorized.
+      Production activation requires the full validation and independent delta-review gates in Issue #1672; rollback removes calls and new write prefixes without deleting generated evidence.
+    consequences:
+      positive:
+        - Reproducible shared award results with explicit historical identity and coverage.
+        - Existing App behavior remains the comparison baseline until a separately approved consumer migration.
+      negative:
+        - Additional materialization work and temporary parallel persistence require measured live cost and parity checks.

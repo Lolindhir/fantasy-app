@@ -106,7 +106,8 @@ jobs:
       # Timestamps.json, data-derived/league-standings). A forced regeneration in a sparse clone is
       # byte-identical to the complete tree (player-stats only feeds NflStatsComplete, not LeagueScoredWeek).
       # rebuild_and_publish.py fetches and resets the branch tip itself, which honors the sparse profile;
-      # the generated-commit script lives in .github/scripts. Output paths are unchanged.
+      # the generated-commit script lives in .github/scripts. C2b adds only the approved
+      # season-awards shadow and AwardCatalog delivery; new outputs may be absent on first fill.
       - name: Checkout repository (sparse, blobless)
         uses: actions/checkout@v4
         with:
@@ -127,13 +128,15 @@ jobs:
             /public/data/Standings.json
             /public/data/Timestamps.json
             /data-derived/league-standings/
+            /data-derived/season-awards/
+            /public/data/AwardCatalog.json
             /data-derived/season-statistics/
 
       - name: Verify Standings sparse inputs
         shell: bash
         run: |
           set -euo pipefail
-          for path in tools/league_standings_app_publish.py tools/rebuild_and_publish.py .github/scripts/Invoke-GeneratedDataCommit.ps1 data-meta data-source/leagues data-source/nfl/schedules data-source/nfl/game-finality public/data/League.json public/data/Standings.json public/data/Timestamps.json data-derived/league-standings data-derived/season-statistics; do
+          for path in tools/league_standings_app_publish.py tools/awards_materialize.py tools/award_catalog_app_publish.py tools/rebuild_and_publish.py .github/scripts/Invoke-GeneratedDataCommit.ps1 data-meta data-source/leagues data-source/nfl/schedules data-source/nfl/game-finality public/data/League.json public/data/Standings.json public/data/Timestamps.json data-derived/league-standings data-derived/season-statistics; do
             [[ -e "$path" ]] || { echo "Missing Standings sparse input: $path" >&2; exit 1; }
           done
           echo "- Standings checkout: sparse/blobless profile verified" >> "$GITHUB_STEP_SUMMARY"
@@ -161,10 +164,13 @@ jobs:
           --scope standings
           --path public/data
           --path data-derived/league-standings
+          --path data-derived/season-awards
           --
           bash -euo pipefail -c
           'python3 tools/derived_data.py materialize --product league-standings > /dev/null &&
-          python3 tools/league_standings_app_publish.py write'
+          python3 tools/awards_materialize.py --product season-awards --scope all --write &&
+          python3 tools/league_standings_app_publish.py write &&
+          python3 tools/award_catalog_app_publish.py write'
 
   league:
     needs: [source, standings]
@@ -228,6 +234,7 @@ jobs:
           --path data-derived/league-schedule-outlook
           --path data-derived/matchup-context
           --path data-derived/weekly-recaps
+          --path data-derived/weekly-awards
           --path data-derived/team-cap-outlook
           --path data-derived/team-injury-impact
           --
@@ -238,6 +245,7 @@ jobs:
           python3 tools/matchup_context_app_publish.py write --fail-on-error &&
           python3 tools/league_history_app_publish.py write --fail-on-error &&
           python3 tools/weekly_recaps_materialize.py --scope current --fail-on-error &&
+          python3 tools/awards_materialize.py --product weekly-awards --scope current --write &&
           python3 tools/weekly_recaps_app_publish.py write --fail-on-error &&
           { if python3 tools/derived_data.py materialize --product season-statistics --scope current > /dev/null; then
               if python3 tools/league_records_materialize.py --write; then

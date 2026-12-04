@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import math
 from typing import Any, Mapping
 
+from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT
 from .catalog import build_catalog, semantic_digest
 from ..models import registry
 
@@ -301,6 +302,165 @@ def validate_season_partition(document: Mapping[str, Any], scope: Scope) -> None
             _require(key not in seen and result["Period"].get("Week") == week,
                      "Duplicate definition or wrong occurrence week")
             seen.add(key)
+
+
+
+def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
+                                selected_models: Mapping[str, str] | None = None,
+                                expected_weeks: list[int] | None = None,
+                                playoff_week: int | None = None) -> None:
+    """Materialized product boundary; generic C1 occurrence fixtures remain reusable."""
+    from .catalog import PLAYER_ALIASES, SEASON_ALIASES
+
+    validate_season_partition(document, scope)
+    weekly = document["Product"] == "weekly-awards"
+    kinds = {"WeeklyRecap": "weekly-recap"} if weekly else {"Awards": "awards", "Standings": "standings"}
+    models = document["Models"]
+    _require(set(models) == set(kinds), "Wrong award model keys")
+    for key, kind in kinds.items():
+        registry.get_model(models[key], kind, selection=registry.SELECTABLE)
+    if selected_models is not None:
+        _require(models == selected_models, "Award partition model differs from target-season metadata")
+    coverage = document["Coverage"]
+    expected, evaluated = coverage["ExpectedWeeks"], coverage["EvaluatedWeeks"]
+    if expected_weeks is not None:
+        _require(expected == expected_weeks, "Award scored-week coverage differs from canonical bounds")
+    gaps = [(g["Week"], g["ReasonCode"]) for g in coverage["Gaps"]]
+    _require(len(gaps) == len(set(gaps)), "Duplicate coverage gap")
+    receipts = document["Inputs"]
+    roles = [r["Role"] for r in receipts]
+    source_base = f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}"
+    product = "weekly-recaps" if weekly else "league-standings"
+    required = {
+        "scored-week-bounds": (f"{source_base}/league.json", "scored-week-bounds-v1"),
+        "nfl-finality": (f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json", "league-scored-finality-v1"),
+        "same-season-roster-identity": (f"{source_base}/rosters.json", "season-team-identity-v1"),
+        product: (f"{DATA_DERIVED_ROOT}/{product}/{scope.league}/{scope.season}.json", "awards-consumed-v1"),
+    }
+    for role, (path, projection) in required.items():
+        matches = [r for r in receipts if r["Role"] == role]
+        _require(len(matches) == 1 and matches[0]["State"] == "present"
+                 and matches[0]["Path"] == path and matches[0]["ProjectionID"] == projection,
+                 "Missing or mis-scoped required award receipt: " + role)
+    if weekly:
+        players = {key for _, key in PLAYER_ALIASES}
+        teams = {"best-manager", "best-coach"}
+        _require(roles.count("team-week-performance") == len(expected)
+                 and roles.count("matchup-award-witnesses") == len(expected), "Incomplete weekly input receipts")
+        for role, path_for, projection in (
+            ("team-week-performance", lambda w: f"{DATA_DERIVED_ROOT}/team-week-performance/{scope.league}/{scope.season}/{w:02d}.json", "awards-consumed-v1"),
+            ("matchup-award-witnesses", lambda w: f"{source_base}/matchups/week-{w}.json", "award-identity-projection-v1"),
+        ):
+            _require(all(sum(r["Role"] == role and r["Path"] == path_for(w)
+                             and r["ProjectionID"] == projection for r in receipts) == 1
+                         for w in expected), "Wrong weekly receipt scope")
+        actual_evaluated, actual_gaps = [], []
+        for week in document["Weeks"]:
+            _require(week["Phase"] in {"regular-season", "playoffs"} and
+                     (playoff_week is None or week["Phase"] ==
+                      ("regular-season" if week["Week"] < playoff_week else "playoffs")),
+                     "Wrong weekly phase")
+            results = {r["DefinitionID"]: r for r in week["Results"]}
+            _require(set(results) == players | teams, "Incomplete weekly award definitions")
+            _require(all(results[key]["RuleID"] == models["WeeklyRecap"] for key in players)
+                     and all(results[key]["RuleID"] is None for key in teams), "Weekly result/model mismatch")
+            player_states = {results[key]["ResultState"] for key in players}
+            _require(player_states <= {"awarded", "no-winner"} or player_states in
+                     ({"unavailable"}, {"not-applicable"}), "Contradictory player award evaluation")
+            _require((player_states == {"not-applicable"}) == (models["WeeklyRecap"] == "weekly-recap-v1"),
+                     "Player award eligibility/model mismatch")
+            unavailable = [r for r in results.values() if r["ResultState"] == "unavailable"]
+            state = "evaluated" if not unavailable else "unavailable" if len(unavailable) == len(results) else "partial"
+            _require(week["EvaluationState"] == state and week["ReasonCode"] ==
+                     (None if not unavailable else "award-coverage-gap"), "Contradictory weekly coverage state")
+            if state == "evaluated":
+                actual_evaluated.append(week["Week"])
+            actual_gaps.extend((week["Week"], reason) for reason in sorted({r["ReasonCode"] for r in unavailable}))
+        _require(evaluated == actual_evaluated and sorted(gaps) == sorted(actual_gaps),
+                 "Contradictory weekly coverage summary")
+        sources = coverage["Sources"]
+        _require(len(sources) == 2 * len(expected) and
+                 {(s["Product"], s["Week"]) for s in sources} ==
+                 {(product, w) for product in ("team-week-performance", "weekly-recaps") for w in expected}
+                 and all(s["Season"] == scope.season for s in sources), "Incomplete weekly source coverage")
+        source_by_week = {(s["Product"], s["Week"]): s for s in sources}
+        for week in document["Weeks"]:
+            w = week["Week"]
+            team = [r for r in week["Results"] if r["DefinitionID"] in teams]
+            player = [r for r in week["Results"] if r["DefinitionID"] in players]
+            recap_state = source_by_week[("weekly-recaps", w)]["State"]
+            skip_states = {"legacy-recap-starter-evidence-gap", "legacy-recap-week-excluded"}
+            _require(recap_state in skip_states | {"evaluated"}, "Invalid recap source state")
+            if models["WeeklyRecap"] == "weekly-recap-v1":
+                _require(all(r["ResultState"] == "not-applicable" and
+                             r["Finality"] == "unknown" and r["ReasonCode"] == "model-disabled"
+                             for r in player), "Contradictory disabled player evidence")
+            elif recap_state in skip_states:
+                _require(all(r["ResultState"] == "unavailable" and
+                             r["Finality"] == "unknown" and r["ReasonCode"] == recap_state
+                             for r in player), "Contradictory excluded recap evidence")
+            elif all(r["ResultState"] == "unavailable" for r in player):
+                _require(all(r["Finality"] == "unknown" and
+                             r["ReasonCode"] == "legacy-player-award-evidence-gap" for r in player),
+                         "Contradictory evaluated recap evidence gap")
+            else:
+                _require(all(r["ResultState"] in {"awarded", "no-winner"} and
+                             r["Finality"] == "final" and r["ReasonCode"] is None for r in player),
+                         "Contradictory evaluated recap results")
+            witness_receipt = next(r for r in receipts if r["Role"] == "matchup-award-witnesses"
+                                   and r["Path"] == f"{source_base}/matchups/week-{w}.json")
+            twp_state = source_by_week[("team-week-performance", w)]["State"]
+            _require(witness_receipt["State"] == "present" or
+                     (twp_state == "missing" and not any(r["ResultState"] == "awarded" for r in player)),
+                     "Award results require matchup witnesses")
+            _require(team[0]["SourceRef"] == team[1]["SourceRef"], "Contradictory common TWP provenance")
+            ref = team[0]["SourceRef"]
+            receipt = next(r for r in receipts if r["Role"] == "team-week-performance"
+                           and r["Path"].endswith(f"/{scope.season}/{w:02d}.json"))
+            if twp_state == "missing":
+                _require(receipt["State"] == "missing" and
+                         ref.get("State") == "missing" and ref.get("ContractVersion") is None
+                         and "Freshness" not in ref and
+                         all(r["ResultState"] == "unavailable" and r["Finality"] == "unknown"
+                             and r["ReasonCode"] == "twp-partition-missing" for r in team),
+                         "Contradictory missing TWP coverage")
+            else:
+                _require(twp_state in {"observable-facts-match", "official-facts-stale",
+                                       "lineup-witness-unavailable", "not-independently-verified"}
+                         and receipt["State"] == "present"
+                         and type(ref.get("ContractVersion")) is int and ref["ContractVersion"] == 1
+                         and "State" not in ref, "Invalid TWP freshness coverage")
+                freshness = ref.get("Freshness", {})
+                _require(isinstance(freshness, dict) and freshness.get("State") == twp_state
+                         and freshness.get("CompleteFreshnessVerified") is False
+                         and freshness.get("ObservationScope") == "partition-build-snapshot"
+                         and _id(freshness.get("SettingsHash"))
+                         and _id(freshness.get("SnapshotLineupDefinitionHash"))
+                         and freshness.get("LineupDefinitionHash") in
+                         (None, freshness["SnapshotLineupDefinitionHash"]),
+                         "Contradictory TWP configuration witness")
+                if twp_state == "observable-facts-match":
+                    _require(freshness.get("LineupDefinitionHash") == freshness["SnapshotLineupDefinitionHash"]
+                             and freshness.get("Mismatches") == [], "Unverified observable TWP claim")
+                if twp_state == "lineup-witness-unavailable":
+                    _require(freshness.get("LineupDefinitionHash") is None, "Contradictory missing lineup witness")
+                if twp_state == "official-facts-stale":
+                    _require(bool(freshness.get("Mismatches")), "Missing observed TWP discrepancy")
+                _require(all(r["Finality"] == ("final" if twp_state == "observable-facts-match" else "unknown")
+                             and r["ResultState"] in {"awarded", "no-winner"}
+                             and r["ReasonCode"] is None for r in team),
+                         "Contradictory TWP freshness witness")
+    else:
+        awards = {key for _, key in SEASON_ALIASES}
+        placements = {"champion", "runner-up", "third-place", "regular-season-winner"}
+        results = {r["DefinitionID"]: r for r in document["Results"]}
+        _require(set(results) == awards | placements, "Incomplete season award definitions")
+        _require(all(results[key]["RuleID"] == models["Awards"] for key in awards)
+                 and all(results[key]["RuleID"] == models["Standings"] for key in placements),
+                 "Season result/model mismatch")
+        _require({w for w, _ in gaps} == set(expected) - set(evaluated), "Contradictory season coverage summary")
+        if models["Awards"] != "awards-v1":
+            _require(roles.count("season-statistics") == 1, "Missing season-statistics receipt")
 
 
 def validate_history_envelope(document: Mapping[str, Any], league: str,

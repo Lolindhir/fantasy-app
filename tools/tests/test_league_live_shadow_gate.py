@@ -122,6 +122,14 @@ class ShadowDecisionTests(unittest.TestCase):
             self.assertEqual([], current["missingOutputs"])
             self.assertEqual("would-run", shadow.decide(current, None)["decision"])
 
+    def test_award_shadow_surfaces_are_stage_specific(self):
+        for stage, required in (("standings", {"public/data/AwardCatalog.json", "data-derived/season-awards"}),
+                                ("league", {"data-derived/weekly-awards"})):
+            self.assertTrue(required <= set(shadow.STAGE_OUTPUTS[stage]))
+            self.assertTrue(required <= set(shadow.OFFLINE_REQUIRED_SURFACES[stage]))
+        self.assertNotIn("data-derived/weekly-awards", shadow.STAGE_OUTPUTS["standings"])
+        self.assertNotIn("data-derived/season-awards", shadow.STAGE_OUTPUTS["league"])
+
     def test_decision_logs_annotate_no_enforcement(self):
         current, prior = self.evidence()
         result = {**shadow.decide(current, prior), "inputFingerprint": shadow.fingerprint(current["inputTrees"])}

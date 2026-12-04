@@ -9,33 +9,17 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
 from typing import Any
 
-from data_roots import data_derived_dir, data_meta_dir, data_source_dir
-from derived_data import build_league_standings, read_season_statistics
-from league_metadata import list_league_ids, load_league_metadata, model_for, validate_against_manifest
-from league_standings_sources import current_season, manifest, manifest_seasons
-from weekly_recaps_materialize import _atomic_write
-from ..league_teams import season_teams_for
-from ..week_finality import resolve_week_finality
+from data_roots import data_meta_dir
+from derived_data import build_league_standings
+from league_metadata import list_league_ids, load_league_metadata, validate_against_manifest
+from league_standings_sources import current_season, manifest
+from weekly_recaps_materialize import seasons_for_scope
 from ..weekly_recaps import resolve_with_skips
-from . import catalog, contracts, history, partitions
-
-
-def _read(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _optional(path: Path) -> Any:
-    return _read(path) if path.is_file() else None
-
-
-def _league_id(value: str) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", value):
-        raise ValueError(f"Invalid CanonicalLeagueID: {value!r}")
-    return value
+from . import assembly, storage
+from .storage import serialize, league_id as _league_id
 
 
 def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
@@ -51,51 +35,22 @@ def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
     current = current_season(lineage)
     metadata = load_league_metadata(league, data_meta_dir(repo_root))
     validate_against_manifest(metadata, lineage)
-    expected = [s for s in manifest_seasons(lineage) if s <= current]
-    if not expected or current not in expected:
-        raise ValueError("Missing current league season")
+    expected = assembly.expected_seasons(lineage, current)
     old_standings = build_league_standings(repo_root, league)
     old_standings = {s: old_standings[s] for s in expected}
-    old_recaps = {}
-    derived = data_derived_dir(repo_root)
-    source = data_source_dir(repo_root) / "leagues" / league / "seasons"
-    season_docs, weekly_docs = {}, {}
-    previous = None
-    for year in expected:
-        scope = contracts.Scope.from_manifest(lineage, year)
-        witness = contracts.TeamWitnesses(scope, {"Product": "league-teams", "CanonicalLeagueID": league,
-            "Seasons": [{"Season": year, "Teams": season_teams_for(repo_root, league, year)}]})
-        finality = resolve_week_finality(repo_root, league, year)
-        statistics = read_season_statistics(derived, league, year) if (
-            model_for(metadata, year, "Awards") != "awards-v1") else None
-        season_docs[year] = partitions.build_season(
-            witness, finality, old_standings[year], statistics, has_previous=previous is not None, previous=previous)
-        previous = old_standings[year]
+    files = assembly.build_season_family(repo_root, league, lineage, current, metadata, old_standings)
+    old_recaps, weekly_docs = {}, {}
+    lifecycle_current, eligible = seasons_for_scope(repo_root, league, "all")
+    if lifecycle_current != current or not set(eligible) <= set(expected):
+        raise ValueError("Invalid scratch weekly lifecycle inventory")
+    for year in eligible:
         recap, skips = resolve_with_skips(repo_root, league, year)
         old_recaps[year] = recap
-        weeks = range(finality["StartWeek"], finality["LeagueScoredWeek"] + 1)
-        matchups, twp = {}, {}
-        for week in weeks:
-            path = source / str(year) / "matchups" / f"week-{week}.json"
-            rows = _optional(path)
-            matchups[week] = [] if rows is None else rows if isinstance(rows, list) else [rows]
-            twp[week] = _optional(derived / "team-week-performance" / league / str(year) / f"{week:02d}.json")
-        weekly_docs[year] = partitions.build_weekly(
-            witness, finality, recap, model_for(metadata, year, "WeeklyRecap"), matchups, twp,
-            evidence_skips={w for w, _ in skips})
-    files = {}
-    for product, docs, reducer in (("season-awards", season_docs, history.season_history),
-                                   ("weekly-awards", weekly_docs, history.weekly_history)):
-        root = Path(product) / league
-        for year in expected:
-            files[root / f"{year}.json"] = docs[year]
-        files[root / "history.json"] = reducer(lineage, docs, current)
-    files[Path("season-awards") / league / "catalog.json"] = catalog.build_catalog()
+        weekly_docs[year] = assembly.build_weekly_partition(
+            repo_root, league, lineage, year, metadata, recap, {w for w, _ in skips})
+    files.update(assembly.assemble_weekly_family(lineage, current, weekly_docs, {},
+        missing={year: "lifecycle-excluded" for year in expected if year not in eligible}))
     return files, {"Standings": old_standings, "Recaps": old_recaps, "CurrentSeason": current}
-
-
-def serialize(document: dict) -> str:
-    return json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n"
 
 
 def _scratch_root(repo_root: Path, out_root: Path) -> Path:
@@ -109,48 +64,8 @@ def _scratch_root(repo_root: Path, out_root: Path) -> Path:
 
 def write_batch(repo_root: Path, out_root: Path, files: dict[Path, dict],
                 *, check_only: bool = False) -> dict:
-    """Preflight/serialize the complete batch before any file replacement.
-
-    Existing output is inspected only for byte comparison. All replacement
-    paths are bounded to the scratch product families; no deletion is allowed.
-    Each file is atomically replaced, not a production publication transaction.
-    """
     root = _scratch_root(repo_root, out_root)
-    encoded = {}
-    for relative, doc in files.items():
-        parts = relative.parts
-        if len(parts) != 3 or relative.is_absolute() or parts[0] not in {"season-awards", "weekly-awards"}:
-            raise ValueError(f"Invalid scratch output path: {relative}")
-        product, league, filename = parts
-        _league_id(league)
-        if filename not in {"catalog.json", "history.json"} and not re.fullmatch(r"[1-9][0-9]*\.json", filename):
-            raise ValueError(f"Invalid scratch partition: {relative}")
-        if (doc["Product"] != product or
-            (filename == "catalog.json" and (product != "season-awards" or doc["Partition"] != "catalog")) or
-            (filename != "catalog.json" and doc.get("CanonicalLeagueID") != league) or
-            (filename == "history.json" and doc["Partition"] != "history") or
-            (filename not in {"catalog.json", "history.json"} and
-             (doc["Partition"] != "season" or str(doc["Season"]) + ".json" != filename))):
-            raise ValueError(f"Scratch document/path mismatch: {relative}")
-        target = root / relative
-        if any(p.is_symlink() for p in (target, target.parent, target.parent.parent)):
-            raise ValueError(f"Symlink in scratch output route: {relative}")
-        if target.exists() and not target.is_file():
-            raise ValueError(f"Scratch target is not a regular file: {relative}")
-        encoded[relative] = serialize(doc)
-    # A full scratch batch must not silently leave orphan partitions behind.
-    for directory in {p.parent for p in encoded}:
-        for existing in (root / directory).rglob("*.json"):
-            if existing.relative_to(root) not in encoded:
-                raise ValueError(f"Unexpected existing scratch partition: {existing.relative_to(root)}")
-    changes = [p for p, text in sorted(encoded.items())
-               if not (root / p).is_file() or (root / p).read_bytes() != text.encode("utf-8")]
-    if not check_only:
-        for path in changes:
-            _atomic_write(root / path, encoded[path])
-    return {"Files": len(encoded), "Bytes": sum(len(t.encode("utf-8")) for t in encoded.values()),
-            "WouldWrite" if check_only else "Written": len(changes),
-            "ChangedPaths": [p.as_posix() for p in changes]}
+    return storage.write_batch(root, files, allowed=set(files), check_only=check_only)
 
 
 def materialize(repo_root: Path, out_root: Path, *, league: str | None = None,

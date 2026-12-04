@@ -58,6 +58,9 @@ function Get-GeneratedDataLabel {
         "^data-derived/nfl-player-availability/" { return "NFL Player Availability derived" }
         "/PlayerInjuryHistory\.json$" { return "Player injury history" }
         "^data-derived/league-standings/" { return "Standings derived" }
+        "^data-derived/season-awards/" { return "SeasonAwards derived" }
+        "^data-derived/weekly-awards/" { return "WeeklyAwards derived" }
+        "/AwardCatalog\.json$" { return "AwardCatalog" }
         "/PlayerWeekFantasy\.json$" { return "PlayerWeekFantasy" }
         "/MatchupProjections\.json$" { return "MatchupProjections" }
         "/PastSeasonsIndex\.json$" { return "Past seasons index" }

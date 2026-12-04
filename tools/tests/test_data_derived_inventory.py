@@ -15,6 +15,9 @@ README = DERIVED / "README.md"
 WORKFLOWS = ROOT / ".github" / "workflows"
 # Own materializer with consistency guard and its own tests; not part of the restore probe (Issue #1519; team-cap-outlook is a
 # current-season snapshot of the live rosters, Issue #1571; team-injury-impact depends on the current PlayerWeekFantasy partition, Issue #1584).
+# #1672 C2b first-fill only: no placeholder generated files. Remove after both real publications.
+PENDING_FIRST_PUBLICATION = frozenset({"season-awards", "weekly-awards"})
+
 OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact"})
 
 
@@ -35,7 +38,9 @@ class DataDerivedInventoryTests(unittest.TestCase):
         dirs = {p.name for p in DERIVED.iterdir() if p.is_dir()}
         rows = set(_readme_rows())
         self.assertFalse(dirs - rows)
-        self.assertFalse(rows - dirs)
+        self.assertFalse((rows - dirs) - PENDING_FIRST_PUBLICATION)
+        self.assertTrue(PENDING_FIRST_PUBLICATION <= rows)
+        self.assertFalse(PENDING_FIRST_PUBLICATION <= dirs, "Remove completed #1672 first-fill exception")
 
     def test_contract_materializer_and_writer_workflows_exist(self):
         for product, (contract, materializer, writers) in _readme_rows().items():

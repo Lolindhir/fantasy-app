@@ -12,7 +12,7 @@ from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from ..models.awards import v3
 from ..season_statistics import SCHEMA_VERSION as STATISTICS_SCHEMA_VERSION
 from . import adapters, catalog, contracts, weekly_witnesses
-from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_season_partition
+from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_complete_partition
 
 TEAM_KEYS = ("best-manager", "best-coach")
 PLAYER_KEYS = tuple(key for _, key in catalog.PLAYER_ALIASES)
@@ -118,7 +118,8 @@ def _twp_results(scope: Scope, witness: TeamWitnesses, week: int,
 
 def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str,
                  rows_by_week: dict[int, list[dict]], twp_by_week: dict[int, dict | None],
-                 evidence_skips: set[int] | None = None) -> dict:
+                 evidence_skips: set[int] | None = None, *,
+                 twp_provenance: dict[int, dict] | None = None) -> dict:
     scope = witness.scope
     expected, playoff = _weeks(scope, finality)
     _require(recap["SchemaVersion"] == 1 and str(recap["Season"]) == str(scope.season), "Wrong recap identity")
@@ -128,12 +129,29 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
     evidence_skips = evidence_skips or set()
     _require(evidence_skips <= set(expected) - set(recap_weeks), "Contradictory recap skip evidence")
     _require(set(rows_by_week) == set(expected) and set(twp_by_week) == set(expected), "Incomplete input inventory")
+    twp_provenance = twp_provenance or {}
+    _require(set(twp_provenance) <= {w for w in expected if twp_by_week[w] is not None},
+             "Unexpected TWP provenance scope")
     weeks, gaps, evaluated, sources = [], [], [], []
     inputs = _finality_receipts(scope, finality, expected, playoff) + [_identity_receipt(witness)]
     for week in expected:
         raw = recap_weeks.get(week)
         rows, twp = rows_by_week[week], twp_by_week[week]
         team = _twp_results(scope, witness, week, rows, twp)
+        provenance = dict(twp_provenance.get(week, {"State": "not-independently-verified",
+                                                    "CompleteFreshnessVerified": False}))
+        if twp is not None:
+            settings_hash = twp["ScoringProfile"]["SettingsHash"]
+            slot_hash = twp["LineupDefinitionHash"]
+            _require(provenance.get("SettingsHash", settings_hash) == settings_hash
+                     and provenance.get("LineupDefinitionHash") in (None, slot_hash),
+                     "TWP snapshot/configuration contradiction")
+            provenance.update(SettingsHash=settings_hash, SnapshotLineupDefinitionHash=slot_hash,
+                              ObservationScope="partition-build-snapshot")
+            for result in team:
+                result["SourceRef"]["Freshness"] = provenance
+                if provenance["State"] != "observable-facts-match":
+                    result["Finality"] = "unknown"
         player_raw = raw.get("PlayerAwards") if raw else None
         if model == "weekly-recap-v2" and raw is not None:
             _require(player_raw is not None, "Selected recap v2 missing player-award evidence")
@@ -163,7 +181,8 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
                       "Results": results})
         inputs.append(_receipt("team-week-performance", scope,
                                {"Results": team, "Provenance": {key: twp[key] for key in
-                                ("ContractVersion", "FinalityEvidence", "LineupDefinitionHash", "ScoringProfile")}}
+                                ("ContractVersion", "FinalityEvidence", "LineupDefinitionHash", "ScoringProfile")},
+                                "Freshness": provenance}
                                if twp is not None else None, week=week, present=twp is not None))
         inputs.append(input_receipt("matchup-award-witnesses",
                                     f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/matchups/week-{week}.json",
@@ -171,14 +190,14 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
                                       "RosterPopulation": _projection(rows, ("CanonicalLeagueRosterID", "Week", "ProviderMappings"))},
                                     present=bool(rows)))
         sources.extend([{"Product": "team-week-performance", "Season": scope.season, "Week": week,
-                         "State": "present" if twp is not None else "missing"},
+                         "State": provenance["State"] if twp is not None else "missing"},
                         {"Product": "weekly-recaps", "Season": scope.season, "Week": week,
                          "State": "evaluated" if raw is not None else reason}])
     inputs.append(_receipt("weekly-recaps", scope, [{"Week": w["Week"], "PlayerAwards": w.get("PlayerAwards"),
                                                      "TeamAwards": w["TeamAwards"]} for w in recap["Weeks"]]))
     doc = _envelope("weekly-awards", scope, {"WeeklyRecap": model}, expected, evaluated, gaps, sources, inputs)
     doc["Weeks"] = weeks
-    validate_season_partition(doc, scope)
+    validate_complete_partition(doc, scope)
     return doc
 
 
@@ -297,5 +316,5 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     doc = _envelope("season-awards", scope, standings["Models"], regular, evaluated, gaps, sources, inputs)
     doc["Results"] = results
     doc["HistoryBasis"] = basis
-    validate_season_partition(doc, scope)
+    validate_complete_partition(doc, scope)
     return doc
