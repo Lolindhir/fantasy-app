@@ -38,9 +38,9 @@ from .matchup_context import (
 )
 from .week_finality import WeekFinalityError, resolve_week_finality
 from .models.registry import get_model
+from .league_awards.weekly_selection import DEFENSE_ID, PlayerAwardInputs, player_awards_for_week
 
 TeamKey = Callable[[Any], "str | None"]
-DEFENSE_ID = re.compile(r"^[A-Z]{2,3}$")
 KEY_PLAYER_COUNT = 3
 KEY_GAME_COUNT = 2
 
@@ -471,53 +471,7 @@ def pregame_win_probabilities(
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Weekly player awards (Issue #499, weekly-recap-v2)
-
-
-def player_awards_for_week(
-    repo_root: Path,
-    season: int,
-    week: int,
-    rows: list[Any],
-    facts: list[dict[str, Any]],
-    team_values: dict[str, Any],
-    identity_map: dict[str, dict[str, dict[str, str]]],
-    roster_positions: list[Any],
-    recap_model: Any,
-) -> dict[str, Any]:
-    """The four player awards of one week from the paired matchup facts; incomplete evidence gives an unavailable week, never a guess."""
-    from team_week_performance_sources import WeekSourceNotReady, resolve_slots_from_league, resolve_week_positions
-
-    try:
-        positions = resolve_week_positions(repo_root, season, week, rows)
-        slots = resolve_slots_from_league(roster_positions, positions)
-    except (WeekSourceNotReady, ValueError):
-        return recap_model.unavailable()
-    matchups: list[dict[str, Any]] = []
-    for matchup in facts:
-        teams = []
-        for team in matchup["Teams"]:
-            players = []
-            for player in team["Players"]:
-                player_id = _text(player["PlayerID"])
-                known = identity_map["ByPlayer"].get(player_id, {})
-                canonical_id = _text(player.get("CanonicalPlayerID")) or _text(known.get("CanonicalPlayerID"))
-                position = positions.get(canonical_id) or _text(known.get("Position")) or ("DEF" if DEFENSE_ID.fullmatch(player_id.upper()) else "")
-                players.append(
-                    {
-                        "PlayerID": player_id,
-                        "CanonicalPlayerID": canonical_id or None,
-                        "Position": position,
-                        "Points": player["Points"] if player["HasPoints"] else None,
-                        "IsStarter": bool(player["IsStarter"]),
-                    }
-                )
-            teams.append({"FantasyTeamID": team_values[_text(team["FantasyTeamID"])], "Score": team["FinalScore"], "Players": players})
-        matchups.append({"FantasyMatchupID": matchup["FantasyMatchupID"], "Teams": teams})
-    try:
-        return recap_model.player_awards(matchups, slots)
-    except ValueError:
-        return recap_model.unavailable()
+# Weekly player award history (Issue #499, weekly-recap-v2)
 
 
 PLAYER_AWARD_KEYS = ("MVP", "MatchupHero", "Heartbreaker", "UnsungHero")
@@ -621,7 +575,25 @@ def resolve_weekly_recaps(repo_root: Path, league_id: str, season: int) -> dict[
 
 
 def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[dict[str, Any], list[tuple[int, str]]]:
-    """The season model plus the weeks left out because their starter or game evidence is incomplete (week and reason).
+    """Compatibility resolver: join player awards into the original recap shape."""
+    model, skipped, award_inputs = resolve_core_with_skips(repo_root, league_id, season)
+    for week in model["Weeks"]:
+        evidence = award_inputs.get(week["Week"])
+        if evidence is not None:
+            week["PlayerAwards"] = evidence.select(repo_root, season, week["Week"])
+    return model, skipped
+
+
+def resolve_core_with_skips(
+    repo_root: Path, league_id: str, season: int,
+) -> tuple[dict[str, Any], list[tuple[int, str]], dict[int, PlayerAwardInputs]]:
+    """Recap core and eligible player-award inputs, without player award selection.
+
+    TeamAwards remains a compatibility projection for this extraction step;
+    TeamPerformance, KeyPlayers, KeyGames and pregame probabilities retain
+    their existing owners and values.
+
+    The season model plus the weeks left out because their starter or game evidence is incomplete (week and reason).
 
     The PowerShell generator only recapped weeks whose Matchups completion was final, which needs exactly that evidence, so a week
     without it is absent (not an error); evidence that contradicts itself (TeamAwards, matchup facts) still fails the season.
@@ -638,7 +610,7 @@ def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[di
     empty = {"SchemaVersion": 1, "Season": str(season), "Weeks": [], "SeasonEfficiency": [], "UpsetCounts": []}
     scored = int(finality["LeagueScoredWeek"])
     if scored <= 0:
-        return empty, []
+        return empty, [], {}
     try:
         order = participant_order_from_standings(standings_product(repo_root, league_id, season))
     except MatchupContextError as exc:
@@ -658,7 +630,7 @@ def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[di
             continue
         pending.append((week, rows, pairings))
     if not pending:
-        return empty, []
+        return empty, [], {}
 
     try:
         schedule = build_schedule(repo_root, season)
@@ -675,6 +647,7 @@ def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[di
 
     weeks: list[dict[str, Any]] = []
     skipped: list[tuple[int, str]] = []
+    award_inputs: dict[int, PlayerAwardInputs] = {}
     for week, rows, pairings in pending:
         team_values = {str(p["TeamID"]): p["TeamID"] for pairing in pairings for p in pairing["Participants"]}
         matchup_ids = {pairing["FantasyMatchupID"] for pairing in pairings}
@@ -705,8 +678,8 @@ def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[di
             facts, team_values, identity_map, _pwf_projections(repo_root, league_id, season, week), team_range_model, win_prob_model
         )
         if recap_model.PLAYER_AWARDS:
-            recap["PlayerAwards"] = player_awards_for_week(
-                repo_root, season, week, rows, facts, team_values, identity_map, roster_positions, recap_model
+            award_inputs[week] = PlayerAwardInputs(
+                rows, facts, team_values, identity_map, roster_positions, recap_model
             )
         weeks.append(recap)
     model = {
@@ -717,4 +690,4 @@ def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[di
         "SeasonEfficiency": season_efficiency(weeks),
         "UpsetCounts": upset_counts(weeks),
     }
-    return model, skipped
+    return model, skipped, award_inputs

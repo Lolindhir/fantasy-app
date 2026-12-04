@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch, Mock
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -143,6 +144,50 @@ class WeekRecapTests(unittest.TestCase):
         with self.assertRaises(wr.WeeklyRecapsError) as caught:
             build(facts)
         self.assertNotIsInstance(caught.exception, wr.EvidenceGap)
+
+
+class PlayerAwardExtractionTests(unittest.TestCase):
+    def test_legacy_resolver_joins_only_eligible_player_award_inputs(self):
+        # The core remains usable without the award kernel. v1/no evidence
+        # deliberately lacks an entry, and the old output key order is retained.
+        core = {"Weeks": [{"Week": 1, "TeamAwards": {}, "TeamPerformance": None,
+                           "WinProbabilities": []},
+                          {"Week": 2, "TeamAwards": {}, "TeamPerformance": None,
+                           "WinProbabilities": []}]}
+        evidence = Mock(spec=wr.PlayerAwardInputs)
+        evidence.select.return_value = {"State": "available", "MVP": []}
+        skipped = [(3, "missing starter evidence")]
+        with patch.object(wr, "resolve_core_with_skips", return_value=(core, skipped, {1: evidence})):
+            result, actual_skips = wr.resolve_with_skips(Path("."), "test-league", 2024)
+        evidence.select.assert_called_once_with(Path("."), 2024, 1)
+        self.assertEqual(skipped, actual_skips)
+        self.assertEqual(evidence.select.return_value, result["Weeks"][0]["PlayerAwards"])
+        self.assertEqual("PlayerAwards", list(result["Weeks"][0])[-1])
+        self.assertNotIn("PlayerAwards", result["Weeks"][1])
+
+    def test_selection_reuses_original_kernel_and_preserves_missing_points(self):
+        _, team_values, facts, _, _, identities, _ = fixture()
+        facts = copy.deepcopy(facts)
+        for matchup in facts:
+            for team in matchup["Teams"]:
+                team["FinalScore"] = 20
+        facts[0]["Teams"][0]["Players"][1]["HasPoints"] = False
+        model = Mock()
+        model.player_awards.return_value = {"State": "available"}
+        model.unavailable.return_value = {"State": "unavailable"}
+        evidence = wr.PlayerAwardInputs([], facts, team_values, identities, ["QB"], model)
+        with patch("team_week_performance_sources.resolve_week_positions", return_value={"c1": "QB"}), \
+                patch("team_week_performance_sources.resolve_slots_from_league", return_value=["slot"]):
+            self.assertEqual({"State": "available"}, evidence.select(Path("."), 2024, 4))
+        matchups, slots = model.player_awards.call_args.args
+        self.assertEqual(["slot"], slots)
+        self.assertIsNone(matchups[0]["Teams"][0]["Players"][1]["Points"])
+        self.assertEqual("WR", matchups[0]["Teams"][0]["Players"][1]["Position"])
+        self.assertEqual(1, matchups[0]["Teams"][0]["FantasyTeamID"])
+        model.player_awards.reset_mock()
+        with patch("team_week_performance_sources.resolve_week_positions", side_effect=ValueError("missing")):
+            self.assertEqual({"State": "unavailable"}, evidence.select(Path("."), 2024, 4))
+        model.player_awards.assert_not_called()
 
 
 class TeamAwardsTests(unittest.TestCase):
