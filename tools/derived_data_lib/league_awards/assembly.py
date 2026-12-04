@@ -82,7 +82,7 @@ def build_weekly_partition(repo_root: Path, league: str, lineage: dict, season: 
 
 
 def assemble_weekly_family(lineage: dict, current: int, selected: dict[int, dict],
-                           siblings: dict[int, dict]) -> dict[Path, dict]:
+                           siblings: dict[int, dict], *, missing: dict[int, str] | None = None) -> dict[Path, dict]:
     """Return only selected season writes plus history over selected and other siblings.
 
     An omitted sibling is explicit missing coverage; overlapping inputs are
@@ -92,7 +92,7 @@ def assemble_weekly_family(lineage: dict, current: int, selected: dict[int, dict
     expected = set(expected_seasons(lineage, current))
     if set(selected) & set(siblings) or not (set(selected) | set(siblings)) <= expected:
         raise ValueError("Invalid weekly award sibling scope")
-    summary = history.weekly_history(lineage, {**siblings, **selected}, current)
+    summary = history.weekly_history(lineage, {**siblings, **selected}, current, missing=missing)
     root = Path("weekly-awards") / lineage["CanonicalLeagueID"]
     files = {root / f"{season}.json": doc for season, doc in sorted(selected.items())}
     files[root / "history.json"] = summary

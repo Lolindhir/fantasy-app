@@ -420,6 +420,38 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             history.weekly_history(self.lineage(witnesses("other-league")), {w.scope.season: doc}, w.scope.season)
 
+    def test_history_receipts_include_models_coverage_not_cosmetics(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        def reduce(candidate):
+            return history.weekly_history(self.lineage(w), {w.scope.season: candidate}, w.scope.season)
+        baseline = reduce(doc)
+        cosmetic = copy.deepcopy(doc)
+        cosmetic["Weeks"][0]["Results"][0]["StatDisplay"] = "cosmetic only"
+        self.assertEqual(baseline, reduce(cosmetic))
+        changed = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp, {2})
+        self.assertNotEqual(baseline["Inputs"][0]["Digest"], reduce(changed)["Inputs"][0]["Digest"])
+        empty_recap = {"SchemaVersion": 1, "Season": str(w.scope.season), "Weeks": []}
+        finality = {**self.finality(w), "LeagueScoredWeek": 0}
+        one = partitions.build_weekly(w, finality, empty_recap, "weekly-recap-v1", {}, {})
+        two = partitions.build_weekly(w, finality, empty_recap, "weekly-recap-v2", {}, {})
+        self.assertNotEqual(reduce(one)["Inputs"][0]["Digest"], reduce(two)["Inputs"][0]["Digest"])
+
+    def test_missing_sibling_reason_is_explicit(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        lineage = self.lineage(w)
+        current = w.scope.season + 1
+        lineage["Seasons"].append({"Season": current, "CanonicalLeagueSeasonID": f"{w.scope.league}-{current}"})
+        summary = history.weekly_history(lineage, {w.scope.season: doc}, current,
+                                         missing={current: "current-sibling-scored-week-lag"})
+        self.assertEqual([{"Season": current, "ReasonCode": "current-sibling-scored-week-lag"}],
+                         summary["Coverage"]["MissingSeasonReasons"])
+        self.assertEqual([current], summary["Coverage"]["MissingSeasons"])
+        with self.assertRaisesRegex(ValueError, "contradicts"):
+            history.weekly_history(lineage, {w.scope.season: doc}, current,
+                                   missing={w.scope.season: "lifecycle-excluded"})
+
     def test_scoped_storage_leaves_siblings_and_preflights_every_path(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)

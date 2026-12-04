@@ -52,7 +52,10 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
     witness_current, seasons = seasons_for_scope(repo_root, league, scope)
     if witness_current != current or not set(seasons) <= set(expected):
         raise ValueError("Weekly award lifecycle scope mismatch")
-    selected, siblings = {}, {}
+    lifecycle_current, eligible = seasons_for_scope(repo_root, league, "all")
+    if lifecycle_current != current or not set(seasons) <= set(eligible) <= set(expected):
+        raise ValueError("Invalid weekly award lifecycle inventory")
+    selected, siblings, missing = {}, {}, {}
     root = Path(WEEKLY) / league
     sibling_paths = set()
     for season in expected:
@@ -69,6 +72,13 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
             relative = root / f"{season}.json"
             sibling_paths.add(relative)
             path = storage.safe_path(derived, relative)
+            if season not in eligible:
+                # The same rule applies to current, history and full restore.
+                # Never consume or delete a previously published excluded file.
+                if path.exists():
+                    raise ValueError(f"{league}/{season}: lifecycle-excluded award partition requires recovery; retain file untouched")
+                missing[season] = "lifecycle-excluded"
+                continue
             if scope != "all" and path.is_file():
                 document = _read(path)
                 if document["Product"] != WEEKLY:
@@ -77,12 +87,20 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
                 models = {"WeeklyRecap": model_for(metadata, season, "WeeklyRecap")}
                 bounds = resolve_week_finality(repo_root, league, season)
                 weeks = list(range(bounds["StartWeek"], bounds["LeagueScoredWeek"] + 1))
-                contracts.validate_complete_partition(document, season_scope, selected_models=models,
-                                                      expected_weeks=weeks)
+                contracts.validate_complete_partition(document, season_scope, selected_models=models)
+                recorded = document["Coverage"]["ExpectedWeeks"]
+                if season == current and len(recorded) < len(weeks) and recorded == weeks[:len(recorded)]:
+                    # History may run between source finality and the current
+                    # writer. Do not count the old prefix as a complete season.
+                    missing[season] = "current-sibling-scored-week-lag"
+                    continue
+                contracts.validate_complete_partition(document, season_scope, expected_weeks=weeks)
                 siblings[season] = document
+            elif season in eligible:
+                missing[season] = "sibling-not-published"
     # In a full restore never consume previously persisted awards. Lifecycle-
     # excluded seasons are gaps; current/history use the other writer's siblings.
-    files = assembly.assemble_weekly_family(lineage, current, selected, siblings)
+    files = assembly.assemble_weekly_family(lineage, current, selected, siblings, missing=missing)
     allowed = {root / f"{season}.json" for season in seasons} | {root / "history.json"}
     if set(files) != allowed:
         raise ValueError("Unexpected weekly-award write set")
