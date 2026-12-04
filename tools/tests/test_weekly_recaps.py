@@ -200,6 +200,51 @@ class PlayerAwardExtractionTests(unittest.TestCase):
         model.player_awards.assert_not_called()
 
 
+    def test_selection_evidence_digest_tracks_consumed_facts_not_winner_output(self):
+        from derived_data_lib.league_awards.contracts import semantic_digest
+        from weekly_lineup_optimizer import StartingSlot
+
+        _, team_values, facts, _, _, identities, _ = fixture()
+        for matchup in facts:
+            for team in matchup["Teams"]:
+                team["FinalScore"] = 20
+        model = Mock(MODEL_ID="weekly-recap-v2")
+        # A constant selection outcome isolates invalidation from winner changes.
+        model.player_awards.return_value = {"State": "available"}
+        model.unavailable.return_value = {"State": "unavailable"}
+        slot = StartingSlot("slot", frozenset({"QB", "WR"}))
+
+        def select(*, positions=None, slots=None):
+            inputs = wr.PlayerAwardInputs([], facts, team_values, identities, ["QB"], model)
+            with patch("team_week_performance_sources.resolve_week_positions",
+                       return_value={"c1": "QB"} if positions is None else positions), \
+                    patch("team_week_performance_sources.resolve_slots_from_league",
+                          return_value=[slot] if slots is None else slots):
+                result, evidence = inputs.select_with_evidence(Path("."), 2024, 4)
+            self.assertEqual({"State": "available"}, result)
+            return semantic_digest(evidence)
+
+        baseline = select()
+        self.assertEqual(baseline, select())
+        bench = facts[0]["Teams"][0]["Players"][1]
+        bench["UnconsumedDisplayName"] = "Changed display"
+        self.assertEqual(baseline, select())
+        bench["Points"] += 1
+        self.assertNotEqual(baseline, select())
+        bench["Points"] -= 1
+        self.assertEqual(baseline, select())
+        bench["HasPoints"] = False
+        missing_points = select()
+        self.assertNotEqual(baseline, missing_points)
+        bench["Points"] += 100
+        self.assertEqual(missing_points, select(), "an unavailable point value is not consumed")
+        bench["Points"] -= 100
+        bench["HasPoints"] = True
+        self.assertNotEqual(baseline, select(positions={"c1": "WR"}))
+        self.assertNotEqual(baseline, select(slots=[StartingSlot("slot", frozenset({"QB"}))]))
+        self.assertEqual(baseline, select())
+
+
 class TeamAwardsTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
