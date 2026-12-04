@@ -526,6 +526,25 @@ metadataSeparation:
       different time. Runtime timestamps must therefore not participate in the
       semantic payload comparison of those datasets.
 
+
+conflictPreflight:
+  issue: 1768
+  status: read-only-checkpoint-1
+  tool: tools/nfl_identity_preflight.py
+  rule: >
+    A deterministic, network-free, read-only report classifies the whole persisted
+    provider conflict population in one run (different-person-dob,
+    token-reuse-candidate, same-person-split-proposal, shell-involved,
+    insufficient-evidence). It only proposes. Names are never join evidence; a
+    proposal requires equal birth date, equal normalized name, compatible
+    position and no clashing provider IDs. Applying any proposal (owner change,
+    retirement, DOB correction) stays with the adjudication contract and its human
+    review. The preflight mutates nothing and does not replace the fail-closed
+    publication guards.
+  notYetApproved:
+    - automatic application of proposals
+    - quarantine of single conflicts instead of a global stop (elevated; needs architecture review and Robert's targeted approval)
+
 boundaries:
   - data-source/nfl owns provider-independent NFL-domain identities and historical provider mappings; the path name does not imply NFL-issued identifiers.
   - public/data remains generated app output and is not the source of truth for cross-provider identity history.

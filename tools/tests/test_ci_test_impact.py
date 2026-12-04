@@ -316,6 +316,9 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(set(ci.GROUPS), set(self.choose(
             "data-source/nfl/identities/provider-mappings.json")["selected"]))
 
+    def test_identity_preflight_selects_identity_group_only(self):
+        self.assertEqual({"nfl-identity-replay"}, set(self.choose("tools/nfl_identity_preflight.py")["selected"]))
+
     def test_sharded_identity_mappings_and_store_select_full_closure(self):
         for path in ("data-source/nfl/identities/provider-mappings/GSIS.json",
                      "data-source/nfl/identities/provider-mappings/_index.json",
