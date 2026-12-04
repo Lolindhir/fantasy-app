@@ -23,9 +23,9 @@ import sys
 from urllib.request import Request, urlopen
 
 if __package__:
-    from .data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT
+    from .data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_CANONICAL_ROOT
 else:
-    from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT
+    from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_CANONICAL_ROOT
 
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = ROOT / ".github/ci-test-inventory.json"
@@ -268,6 +268,12 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
     if path.startswith((f"{DATA_SOURCE_ROOT}/nfl/identities/", f"{DATA_SOURCE_ROOT}/nfl/providers/",
                         f"{DATA_SOURCE_ROOT}/providers/")):
         return ALL.copy(), "cross-provider-identity"
+    # #1618 H4: explicit pilot route, intentionally no narrowing until the
+    # cutover/consumer DAG has been independently validated.
+    if path == f"{DATA_CANONICAL_ROOT}/nfl/combine/2024.json":
+        return ALL.copy(), "Canonical-Combine-pilot:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/"):
+        return ALL.copy(), "Canonical-unknown-partition:fail-closed"
     if path.startswith(f"{DATA_SOURCE_ROOT}/nfl/"):
         return {"nfl-identity-replay", "league-pwf-twp", "consumer-restore"}, "NFL-canonical-source"
     if path.startswith(f"{DATA_SOURCE_ROOT}/leagues/"):
