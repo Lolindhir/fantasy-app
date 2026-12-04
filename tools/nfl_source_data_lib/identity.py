@@ -1054,6 +1054,7 @@ def build_identities(
     repo_root: Path,
     datasets: dict[str, Dataset],
     observation_season: int | None = None,
+    _held_sleeper_ids: frozenset[str] = frozenset(),
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, str]],
@@ -1105,7 +1106,7 @@ def build_identities(
         value
         for candidate in existing_candidates
         if (value := candidate.ids.get("Sleeper"))
-    }
+    } | set(_held_sleeper_ids)
     other_sleeper_ids = {
         value
         for candidate in [*raw_candidates, *(item for item in ff_candidates if item is not None)]
@@ -1357,6 +1358,21 @@ def build_identities(
         resolved_ff_rows.append(resolved)
 
     identity_lookup(canonical)
+    # Convergence: a Sleeper ID held by this run's result counts as persisted for the
+    # team-less Sleeper population gate. Without this the first materialization
+    # would differ from the second (the ID only becomes persisted after the first
+    # write) and the strict semantic no-op would fail. One bounded re-resolution
+    # reproduces exactly what the second pass would compute.
+    held_sleeper_ids = frozenset(
+        value for item in canonical if (value := (item.get("IDs") or {}).get("Sleeper"))
+    )
+    if held_sleeper_ids - persisted_sleeper_ids:
+        return build_identities(
+            repo_root,
+            datasets,
+            observation_season,
+            _held_sleeper_ids=held_sleeper_ids,
+        )
     return canonical, resolved_ff_rows, source_conflicts, provider_claims, mapping_conflicts
 
 
