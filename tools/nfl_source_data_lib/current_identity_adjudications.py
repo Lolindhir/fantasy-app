@@ -16,6 +16,10 @@ SUPPRESSION_KIND = "upstream-claim-suppression"
 DOB_KIND = "reviewed-birthdate-correction"
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
 STALE_MAPPING_KIND = "stale-temporal-mapping-retirement"
+# Decisions that state a fact about an exact upstream row rather than about one season's
+# temporal mapping state; they keep applying in later observation seasons. Every season the
+# state validation re-checks them and fails closed on contradiction.
+CARRY_FORWARD_KINDS = frozenset({SUPPRESSION_KIND, MERGE_KIND, DOB_KIND, _REASSIGNMENT_KIND, _OVERRIDE_KIND})
 _MERGE_ANCHOR_CROSS = "cross-provider-id-equality"
 _MERGE_ANCHOR_ATTRIBUTES = "attribute-agreement"
 _MERGE_ANCHOR_SHARED = "shared-provider-token"
@@ -708,7 +712,9 @@ def load_current_identity_adjudications(
             _required_text(evidence_item, "Source", context=evidence_context)
             _required_text(evidence_item, "Summary", context=evidence_context)
 
-        if season != observation_season:
+        if season > observation_season or (
+            season != observation_season and resolution_kind not in CARRY_FORWARD_KINDS
+        ):
             continue
 
         decisions.append(

@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 
-from nfl_source_data_lib.current_identity_adjudications import (  # noqa: E402
+from nfl_source_data_lib.current_identity_adjudications import (
+    CARRY_FORWARD_KINDS,  # noqa: E402
     load_current_identity_adjudications,
     validate_current_identity_adjudications_against_state,
 )
@@ -148,7 +149,9 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             )
 
             self.assertEqual(1, len(current))
-            self.assertEqual([], expired)
+            # Reassignments are person-level decisions and carry into later seasons.
+            self.assertEqual(current, expired)
+            self.assertEqual([], load_current_identity_adjudications(root, {"NFLP-target", "NFLP-provisional"}, 2025))
             self.assertEqual("NFLP-target", current[0]["TargetCanonicalPlayerID"])
             self.assertEqual(
                 "manual.current-identity-adjudication:2026-sleeper-14071-grant-finley",
@@ -762,7 +765,12 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
 
         decisions = load_current_identity_adjudications(ROOT, known_ids, 2026)
         self.assertEqual(len(payload["Adjudications"]), len(decisions))
-        self.assertEqual([], load_current_identity_adjudications(ROOT, known_ids, 2027))
+        later = load_current_identity_adjudications(ROOT, known_ids, 2027)
+        self.assertEqual(
+            sorted(d["AdjudicationID"] for d in decisions if d["ResolutionKind"] in CARRY_FORWARD_KINDS),
+            sorted(d["AdjudicationID"] for d in later),
+        )
+        self.assertEqual([], load_current_identity_adjudications(ROOT, known_ids, 2025))
 
         statuses = validate_current_identity_adjudications_against_state(
             decisions, players, conflicts, 2026, mapping_claims=mappings.get("Mappings", [])
