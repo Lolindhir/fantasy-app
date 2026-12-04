@@ -35,7 +35,6 @@ class ShadowHelperTests(unittest.TestCase):
     def test_missing_inputs_are_empty_not_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(set(), shadow._adjudication_tokens(Path(tmp)))
-            self.assertEqual(set(), shadow._players_json_tokens(Path(tmp)))
 
 
 if __name__ == "__main__":

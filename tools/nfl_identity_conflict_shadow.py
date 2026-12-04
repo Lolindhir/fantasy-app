@@ -59,15 +59,6 @@ def _adjudication_tokens(root: Path) -> set[tuple[str, str]]:
     return tokens
 
 
-def _players_json_tokens(root: Path) -> set[str]:
-    path = root / "public/data/Players.json"
-    if not path.exists():
-        return set()
-    data = json.loads(path.read_text(encoding="utf-8-sig"))
-    rows = data.get("Players", data) if isinstance(data, dict) else data
-    return {str(r.get("ID")) for r in rows if isinstance(r, dict) and r.get("ID")}
-
-
 def build_shadow(repo_root: Path) -> dict[str, Any]:
     from nfl_source_data_lib import identity
     from nfl_source_data_lib.common import load_registry
@@ -109,7 +100,6 @@ def build_shadow(repo_root: Path) -> dict[str, Any]:
         merged["FirstObservedSeason"] = min(merged.get("FirstObservedSeason") or 9999, conflict.get("FirstObservedSeason") or 9999)
     roster_tokens = _league_roster_tokens(root)
     adjudicated = _adjudication_tokens(root)
-    players_tokens = _players_json_tokens(root)
 
     def annotate(item: dict[str, Any], category: str, source: dict[str, Any] | None) -> dict[str, Any]:
         provider, external = _token(item)
@@ -122,7 +112,6 @@ def build_shadow(repo_root: Path) -> dict[str, Any]:
             "DerivedCanonicalPlayerIDs": list((source or {}).get("CanonicalPlayerIDs") or []),
             "Seasons": [item.get("FirstObservedSeason"), item.get("LastObservedSeason")],
             "LiveHolders": holders,
-            "InPlayersJson": provider == "Sleeper" and external in players_tokens,
             "OnLeagueRoster": provider == "Sleeper" and external in roster_tokens,
             "InAdjudication": (provider, external) in adjudicated,
         }
@@ -156,7 +145,6 @@ def build_shadow(repo_root: Path) -> dict[str, Any]:
         "DerivedTotal": len(derived),
         "ByCategory": dict(by_category),
         "DisappearingByLiveHolders": dict(Counter(i["LiveHolders"] for i in disappearing)),
-        "DisappearingTouchingPlayersJson": sum(1 for i in disappearing if i["InPlayersJson"]),
         "DisappearingOnLeagueRoster": sum(1 for i in disappearing if i["OnLeagueRoster"]),
         "DisappearingInAdjudication": sum(1 for i in disappearing if i["InAdjudication"]),
         "DisappearingByProvider": dict(Counter(i["Provider"] for i in disappearing)),
