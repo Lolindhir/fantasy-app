@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "player-signals",
   "generated_at": "2026-12-04T04:46:45.520597Z",
-  "input_fingerprint": "1901347a1ca4321973df872874d00aea3cf3e886192405af5799bbcdf95839dd",
+  "input_fingerprint": "7f98e4887efa49077c90dc502119ffc940d4afae7e3a85a2a75eb17407b658f5",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants"
@@ -48,7 +48,7 @@
     {
       "id": "canonical_league",
       "path": "data-source/leagues/nfl-reise/seasons/2026/league.json",
-      "content_sha256": "7d422b0ccd6c5d9c3d3e39a6c051fffbe63084b4af59e65c16f5eb9e8b1f75dd",
+      "content_sha256": "5fa748d85f8274f7090f1963492ed0dcfaed9e3ba427160ee185accdfb62bb59",
       "source_timestamp": null
     },
     {
@@ -78,7 +78,7 @@
     {
       "id": "canonical_nfl_rosters",
       "path": "data-source/nfl/rosters/2026.json",
-      "content_sha256": "95a8729ea9b840d5b7f36edc5f81eb74b2f4ac5b00fc9a159d13b1621c8aa6e2",
+      "content_sha256": "2b4610de892c0f6697c85931f57b96c748266b66fded0215d524e1f4a92f3f8d",
       "source_timestamp": null
     },
     {
@@ -156,7 +156,7 @@
     {
       "id": "canonical_nfl_weekly_rosters_13",
       "path": "data-source/nfl/weekly-rosters/2026/13.json",
-      "content_sha256": "8958ee7ffa1af004b334bafe7c79f38a67cba54fbda0434e489a0e74c6e84a6c",
+      "content_sha256": "468de6713d498ba67b63446b9e596f5d70cc2a04e2d7b887b7f247097cd2ab47",
       "source_timestamp": null
     },
     {
@@ -174,7 +174,7 @@
     {
       "id": "canonical_sleeper_players",
       "path": "data-source/nfl/platform/sleeper/players.json",
-      "content_sha256": "e374e0bfb4dfce824de708d8b875e63f06f00c5489a04f9ed0c2bcf9a6f19ad0",
+      "content_sha256": "879d88761ec4cea8059dedb48fa85b5e6a913454b68ec8ccce33b64f1ea6c4b8",
       "source_timestamp": null
     },
     {
@@ -186,7 +186,7 @@
     {
       "id": "external_signal_relevance",
       "path": "fantasy-management/generated/operations/external-signal-relevance.json",
-      "content_sha256": "dfb7733b817c4cd2e060270a7a915d64c294111d575dfc17896b8ee043123d47",
+      "content_sha256": "8b426cceb102b31816b6adac2493b48fd1fdbb278ec65e2299d461b8d9b00c09",
       "source_timestamp": "2026-12-04T04:46:39.724710Z"
     },
     {
@@ -360,7 +360,7 @@
     {
       "id": "canonical_nfl_season_roster",
       "path": "data-source/nfl/rosters/2026.json",
-      "content_sha256": "95a8729ea9b840d5b7f36edc5f81eb74b2f4ac5b00fc9a159d13b1621c8aa6e2",
+      "content_sha256": "2b4610de892c0f6697c85931f57b96c748266b66fded0215d524e1f4a92f3f8d",
       "source_timestamp": null
     },
     {
@@ -438,7 +438,7 @@
     {
       "id": "canonical_nfl_weekly_roster_13",
       "path": "data-source/nfl/weekly-rosters/2026/13.json",
-      "content_sha256": "8958ee7ffa1af004b334bafe7c79f38a67cba54fbda0434e489a0e74c6e84a6c",
+      "content_sha256": "468de6713d498ba67b63446b9e596f5d70cc2a04e2d7b887b7f247097cd2ab47",
       "source_timestamp": null
     },
     {
@@ -110097,13 +110097,13 @@
         "espn_id": "12483"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Shoulder",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
