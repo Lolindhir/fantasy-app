@@ -192,7 +192,8 @@ def legacy_team_week_results(results: list[dict[str, Any]]) -> dict[str, Any]:
             subject, metrics = entry["Subject"], _metrics_map(entry)
             projected[legacy].append({"CanonicalLeagueRosterID": subject["CanonicalLeagueRosterID"],
                                       "FantasyTeamID": subject["TeamID"],
-                                      **{source: metrics[target] for source, target, _ in fields}})
+                                      **{source: (int(value) if isinstance(value, float) and value.is_integer() else value)
+                                         for source, target, _ in fields for value in (metrics[target],)}})
     return projected
 
 
@@ -255,7 +256,9 @@ def legacy_player_week_results(results: list[dict[str, Any]]) -> dict[str, Any] 
             subject, metrics = entry["Subject"], _metrics_map(entry)
             row = {"PlayerID": subject["PlayerID"], "CanonicalPlayerID": subject["CanonicalPlayerID"],
                    "FantasyTeamID": subject["TeamID"], "FantasyMatchupID": entry["MatchupRef"]["FantasyMatchupID"],
-                   **{source: metrics[target] for source, target, _ in _PLAYER_METRICS if target in metrics}}
+                   **{source: metrics[target] for source, target in (
+                       ("Position", "position"), ("Points", "points"), ("Swing", "swing"),
+                       ("Gain", "gain"), ("Margin", "margin")) if target in metrics}}
             for participant in result["Participants"]:
                 if participant["Role"] == "replaced-player" and participant["WinnerOrder"] == entry["Order"]:
                     replaced = participant["Subject"]
@@ -263,6 +266,51 @@ def legacy_player_week_results(results: list[dict[str, Any]]) -> dict[str, Any] 
             entries.append(row)
         projected[alias] = entries
     return projected
+
+
+
+def render_weekly_recaps(core: dict, partition: dict, scope: Scope) -> dict:
+    """Compatibility recap: neutral result projections joined to eligible core weeks.
+
+    The C3 comparison still checks the old team projection where present.
+    It does not select winners or insert recap weeks outside core eligibility.
+    """
+    from .contracts import validate_complete_partition
+
+    validate_complete_partition(partition, scope)
+    if (partition["Product"] != "weekly-awards" or core["SchemaVersion"] != 1
+            or str(core["Season"]) != str(scope.season)):
+        raise ValueError("Wrong weekly recap projection scope")
+    eligible = {source["Week"] for source in partition["Coverage"]["Sources"]
+                if source["Product"] == "weekly-recaps" and source["State"] == "evaluated"}
+    rows = {row["Week"]: row for row in core["Weeks"]}
+    if len(rows) != len(core["Weeks"]) or set(rows) != eligible:
+        raise ValueError("Core/award eligibility contradiction")
+    by_week = {week["Week"]: week for week in partition["Weeks"]}
+    team_ids = {key for _, key, _ in _TEAM_AWARDS}
+    player_ids = {key for _, key in PLAYER_ALIASES}
+    rendered = []
+    for row in core["Weeks"]:
+        if "PlayerAwards" in row:
+            raise ValueError("Recap core must not contain player award results")
+        results = by_week[row["Week"]]["Results"]
+        team = legacy_team_week_results([r for r in results if r["DefinitionID"] in team_ids])
+        if "TeamAwards" in row and row["TeamAwards"] != team:
+            raise ValueError("Core/award team projection contradiction")
+        player = legacy_player_week_results([r for r in results if r["DefinitionID"] in player_ids])
+        # Preserve the old delivery field order, including for a future
+        # editorial core that no longer contains the team compatibility field.
+        item = {}
+        for key, value in row.items():
+            if key == "TeamPerformance" and "TeamAwards" not in item:
+                item["TeamAwards"] = team
+            item[key] = team if key == "TeamAwards" else value
+        if "TeamAwards" not in item:
+            item["TeamAwards"] = team
+        if player is not None:
+            item["PlayerAwards"] = player
+        rendered.append(item)
+    return {**core, "Weeks": rendered}
 
 
 def placement_achievements(document: Mapping[str, Any], witnesses: TeamWitnesses, *,

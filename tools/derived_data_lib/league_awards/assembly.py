@@ -95,6 +95,39 @@ def build_weekly_partition(repo_root: Path, league: str, lineage: dict, season: 
         evidence_skips=evidence_skips, twp_provenance=provenance)
 
 
+
+def build_weekly_from_core(repo_root: Path, league: str, lineage: dict, season: int,
+                           metadata: dict) -> tuple[dict, dict]:
+    """C3 candidate: one editorial pass, one player selection, neutral results first.
+
+    This inactive comparison path retains the C2b receipt shape and team
+    projection as the parity control. It never reads a persisted recap.
+    The active dependency/receipt migration follows separately.
+    """
+    from ..weekly_recaps import resolve_core_with_skips
+    from .adapters import render_weekly_recaps
+
+    core, skips, award_inputs = resolve_core_with_skips(repo_root, league, season)
+    model = model_for(metadata, season, "WeeklyRecap")
+    expected = {row["Week"] for row in core["Weeks"]} if model == "weekly-recap-v2" else set()
+    if set(award_inputs) != expected or any(
+            evidence.model.MODEL_ID != model for evidence in award_inputs.values()):
+        raise ValueError("Selected player award evidence differs from recap eligibility/model")
+    # Keep the immutable model's output as the explicit input to the neutral
+    # adapter, not as a second independently persisted legacy recap.
+    projection = {**core, "Weeks": []}
+    for row in core["Weeks"]:
+        item = {"Week": row["Week"], "TeamAwards": row["TeamAwards"]}
+        evidence = award_inputs.get(row["Week"])
+        if evidence is not None:
+            item["PlayerAwards"] = evidence.select(repo_root, season, row["Week"])
+        projection["Weeks"].append(item)
+    partition = build_weekly_partition(repo_root, league, lineage, season, metadata,
+                                       projection, {week for week, _ in skips})
+    recap = render_weekly_recaps(core, partition, contracts.Scope.from_manifest(lineage, season))
+    return partition, recap
+
+
 def assemble_weekly_family(lineage: dict, current: int, selected: dict[int, dict],
                            siblings: dict[int, dict], *, missing: dict[int, str] | None = None) -> dict[Path, dict]:
     """Return only selected season writes plus history over selected and other siblings.

@@ -165,6 +165,28 @@ class HistoricalBaselineTests(unittest.TestCase):
                                     if doc["Product"] == "weekly-awards" and doc["Partition"] == "season"),
                       "player occurrences=", sum(row["Count"] for row in overall["Rows"]))
 
+    def test_c3_core_candidate_and_history_exact_real_input_parity(self):
+        """One neutral selection pass and exact legacy delivery on the same inputs."""
+        from derived_data_lib.league_awards import assembly, history
+        resolver = LeaguePlayerReferenceResolver.from_repo(ROOT)
+        for league in list_league_ids(data_meta_dir(ROOT)):
+            lineage = manifest(ROOT, league)
+            metadata = load_league_metadata(league, data_meta_dir(ROOT))
+            files, old = scratch.build_league(ROOT, league)
+            current = old["CurrentSeason"]
+            documents = {}
+            for year, legacy in old["Recaps"].items():
+                with self.subTest(league=league, season=year):
+                    partition, recap = assembly.build_weekly_from_core(ROOT, league, lineage, year, metadata)
+                    self.assertEqual(files[Path("weekly-awards") / league / f"{year}.json"], partition)
+                    self.assertEqual(legacy, recap)
+                    self.assertEqual(json.dumps(legacy, ensure_ascii=False), json.dumps(recap, ensure_ascii=False))
+                    documents[year] = partition
+            summary = files[Path("weekly-awards") / league / "history.json"]
+            get_ref = lambda pid, year: resolver.resolve(pid, year)
+            self.assertEqual(player_award_history(old["Recaps"], get_ref),
+                             history.render_player_history(lineage, summary, documents, get_ref))
+
     def test_c2b_scoped_publication_order_and_clean_restore_bytes(self):
         """Actual writer calls on isolated roots, in either schedule order."""
         import shutil

@@ -391,6 +391,27 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contains winners"):
             adapters.legacy_team_week_results(bad)
 
+    def test_render_weekly_recaps_joins_only_core_eligible_weeks(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        core = copy.deepcopy(recap)
+        del core["Weeks"][0]["PlayerAwards"]
+        self.assertEqual(recap, adapters.render_weekly_recaps(core, doc, w.scope))
+        without_team = copy.deepcopy(core)
+        del without_team["Weeks"][0]["TeamAwards"]
+        self.assertEqual(recap, adapters.render_weekly_recaps(without_team, doc, w.scope))
+        extra = copy.deepcopy(core)
+        extra["Weeks"].append({"Week": 2})
+        with self.assertRaisesRegex(ValueError, "eligibility"):
+            adapters.render_weekly_recaps(extra, doc, w.scope)
+        with self.assertRaisesRegex(ValueError, "must not contain"):
+            adapters.render_weekly_recaps(recap, doc, w.scope)
+        missing = copy.deepcopy(core)
+        missing["Weeks"].clear()
+        with self.assertRaisesRegex(ValueError, "eligibility"):
+            adapters.render_weekly_recaps(missing, doc, w.scope)
+        self.assertNotIn("PlayerAwards", core["Weeks"][0])
+
     def test_weekly_receipts_ignore_unconsumed_fields_and_reject_bad_evidence(self):
         w, recap, rows, twp = self.weekly_fixture()
         def build():
