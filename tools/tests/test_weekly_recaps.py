@@ -172,21 +172,31 @@ class PlayerAwardExtractionTests(unittest.TestCase):
             for team in matchup["Teams"]:
                 team["FinalScore"] = 20
         facts[0]["Teams"][0]["Players"][1]["HasPoints"] = False
-        model = Mock()
+        from weekly_lineup_optimizer import StartingSlot
+        model = Mock(MODEL_ID="weekly-recap-v2")
         model.player_awards.return_value = {"State": "available"}
         model.unavailable.return_value = {"State": "unavailable"}
         evidence = wr.PlayerAwardInputs([], facts, team_values, identities, ["QB"], model)
+        slot = StartingSlot("slot", frozenset({"WR", "QB"}))
         with patch("team_week_performance_sources.resolve_week_positions", return_value={"c1": "QB"}), \
-                patch("team_week_performance_sources.resolve_slots_from_league", return_value=["slot"]):
-            self.assertEqual({"State": "available"}, evidence.select(Path("."), 2024, 4))
+                patch("team_week_performance_sources.resolve_slots_from_league", return_value=[slot]):
+            result, consumed = evidence.select_with_evidence(Path("."), 2024, 4)
+        self.assertEqual({"State": "available"}, result)
+        model.player_awards.assert_called_once()
         matchups, slots = model.player_awards.call_args.args
-        self.assertEqual(["slot"], slots)
+        self.assertEqual([slot], slots)
+        self.assertEqual({"Model": "weekly-recap-v2", "Season": 2024, "Week": 4,
+                          "State": "resolved", "Matchups": matchups,
+                          "Slots": [{"SlotID": "slot", "EligiblePositions": ["QB", "WR"]}]}, consumed)
         self.assertIsNone(matchups[0]["Teams"][0]["Players"][1]["Points"])
         self.assertEqual("WR", matchups[0]["Teams"][0]["Players"][1]["Position"])
         self.assertEqual(1, matchups[0]["Teams"][0]["FantasyTeamID"])
         model.player_awards.reset_mock()
         with patch("team_week_performance_sources.resolve_week_positions", side_effect=ValueError("missing")):
-            self.assertEqual({"State": "unavailable"}, evidence.select(Path("."), 2024, 4))
+            result, missing = evidence.select_with_evidence(Path("."), 2024, 4)
+        self.assertEqual({"State": "unavailable"}, result)
+        self.assertEqual({"Model": "weekly-recap-v2", "Season": 2024, "Week": 4,
+                          "State": "position-or-slot-evidence-unavailable"}, missing)
         model.player_awards.assert_not_called()
 
 
