@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 
+from provider_mapping_store import load_provider_mappings  # noqa: E402
 from nfl_source_data_lib.current_identity_adjudications import (
     CARRY_FORWARD_KINDS,  # noqa: E402
     load_current_identity_adjudications,
@@ -839,9 +840,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
                 [decision], [target, gained], [], 2026)
 
     def test_gsis_split_tokens_are_resolved_in_persisted_state(self) -> None:
-        mappings = json.loads(
-            (ROOT / "data-source/nfl/identities/provider-mappings.json").read_text(encoding="utf-8-sig")
-        )
+        mappings = load_provider_mappings(ROOT)
         cases = {
             "NFLP-b5ae9689506d83179401": ("GSIS", "00-0040946"),
             "NFLP-086689fb7232091d55fd": ("GSIS", "00-0040531"),
@@ -871,9 +870,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
                 self.assertEqual({target}, owners, a)
 
     def test_phil_bates_pfr_token_is_mapping_only_and_conflict_free(self) -> None:
-        mappings = json.loads(
-            (ROOT / "data-source/nfl/identities/provider-mappings.json").read_text(encoding="utf-8-sig")
-        )
+        mappings = load_provider_mappings(ROOT)
         owners = {
             (m["CanonicalPlayerID"], m["FirstObservedSeason"], m["LastObservedSeason"])
             for m in mappings["Mappings"]
@@ -895,11 +892,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         players = json.loads(
             (ROOT / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
         ).get("Players", [])
-        mappings = json.loads(
-            (ROOT / "data-source/nfl/identities/provider-mappings.json").read_text(
-                encoding="utf-8-sig"
-            )
-        )
+        mappings = load_provider_mappings(ROOT)
         conflicts = mappings.get("Conflicts", [])
         known_ids = {
             str(item.get("CanonicalPlayerID") or "")

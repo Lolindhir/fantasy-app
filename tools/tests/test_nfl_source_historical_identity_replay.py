@@ -14,6 +14,7 @@ sys.path.insert(0, str(TOOLS))
 from ci_tier import deep_only  # noqa: E402
 from nfl_source_data_lib.common import load_registry  # noqa: E402
 from nfl_source_data_lib.materialize import materialize  # noqa: E402
+from provider_mapping_store import load_provider_mappings  # noqa: E402
 from nfl_source_data_lib.phase1 import _ODDS_FIELD_NAMES  # noqa: E402
 from nfl_source_data_lib.player_profiles import _PROFILE_FIELDS  # noqa: E402
 from nfl_source_data_lib.common import CANONICAL_SCHEMA_VERSION  # noqa: E402
@@ -547,9 +548,8 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
         return index
 
     old_tokens = provider_index(previous)
-    relative_mapping = "data-source/nfl/identities/provider-mappings.json"
-    oldmap = json.loads((source / relative_mapping).read_text(encoding="utf-8"))
-    newmap = json.loads((root / relative_mapping).read_text(encoding="utf-8"))
+    oldmap = load_provider_mappings(source)
+    newmap = load_provider_mappings(root)
 
     def claim_intervals(rows):
         claims = defaultdict(list)
@@ -1058,7 +1058,8 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 "data-source/nfl/identities/provider-mappings.json",
                 "data-source/audits/nfl-source-data-audit.json",
             }
-            prefixes = ("data-source/nfl/weekly-rosters/", "data-source/nfl/player-stats/")
+            prefixes = ("data-source/nfl/weekly-rosters/", "data-source/nfl/player-stats/",
+                        "data-source/nfl/identities/provider-mappings/")
             # Current-season roster facts are mutable between provider raw
             # fetch and canonical publication. Preserve the strict identity-only
             # check when facts are equal; otherwise require unchanged ownership
@@ -1175,8 +1176,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             from nfl_source_data_lib.combine import _draft_index
             new_identity = json.loads((root / "data-source/nfl/identities/players.json").read_text(
                 encoding="utf-8"))["Players"]
-            new_mapping = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text(
-                encoding="utf-8"))
+            new_mapping = load_provider_mappings(root)
             current_lookup = identity_lookup(new_identity)
             temporal_owner = indexed_temporal_owner_lookup(new_mapping)
             snap_raw_facts = current_snap_raw_fact_index(

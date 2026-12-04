@@ -3505,3 +3505,30 @@ decisions:
         - Existing App behavior remains the comparison baseline until a separately approved consumer migration.
       negative:
         - Additional materialization work and temporary parallel persistence require measured live cost and parity checks.
+
+  - id: ADR-102
+    title: Canonical provider mappings are stored sharded per provider behind one loader
+    status: accepted
+    amends: [ADR-025]
+    context: >-
+      data-source/nfl/identities/provider-mappings.json accumulates season-aware mappings and conflicts and reached 98.6 MiB
+      (211,196 mappings, 103 MB with indentation) on main. GitHub rejects files above 100 MiB, so the full NFL Source Sync
+      could materialize but not publish canonical data on 2026-12-04 (push rejected, fail-closed, canonical data stale).
+    decision: >-
+      Robert decided on 2026-12-04 (Issue #1618 follow-up, Source Sync repair) to split the file by provider instead of only
+      compacting it. The logical payload is unchanged: tools/provider_mapping_store.py (single owner) loads and writes
+      data-source/nfl/identities/provider-mappings/_index.json (SchemaVersion, TemporalResolution, Providers, Conflicts,
+      HistoricalResolutionConflicts, HistoricalMappingReconciliations) plus one <Provider>.json shard with that provider's
+      Mappings, in the original order. All readers (identity builder, population resolver, League source, scoring, market
+      identity) call the loader; the canonical materializer writes shards, removes stale shards and deletes the legacy single
+      file in the same write. Having both layouts, foreign shards or unsafe provider names fails closed. The legacy file is only
+      read until the first sharded publication. The one-time data migration is performed by the regular Source Sync, never by
+      hand. The market-observations dependency string keeps the logical legacy name so published derived products are not
+      invalidated. No new writer, workflow, permission or write prefix (data-source/** is already the writer scope).
+    consequences:
+      positive:
+        - No single identity file approaches the repository file limit; the largest shard is about 17 MB.
+        - Diffs and reviews of identity changes touch only the affected provider shard.
+      negative:
+        - Raw JSON readers outside the loader (ad-hoc scripts) must use tools/provider_mapping_store.py.
+        - The index still holds all conflicts; a very large conflict list would need its own sharding later (#1768 re-derives conflicts every run).

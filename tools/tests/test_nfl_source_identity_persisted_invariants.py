@@ -10,6 +10,7 @@ without an owner. Nothing here names a player; every check discovers its data.
 from __future__ import annotations
 
 import json
+import sys
 import re
 import unittest
 from collections import defaultdict
@@ -17,6 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 IDENTITIES = ROOT / "data-source/nfl/identities"
+sys.path.insert(0, str(ROOT / "tools"))
+from provider_mapping_store import load_provider_mappings  # noqa: E402
 # Providers whose primary token identifies exactly one person (ADR-025). Other
 # providers (MFL, CBS, ...) are known to be ambiguous and are quarantined as
 # Conflicts in provider-mappings.json instead.
@@ -33,7 +36,7 @@ class PersistedIdentityInvariants(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.players = load(IDENTITIES / "players.json")["Players"]
-        cls.mappings = load(IDENTITIES / "provider-mappings.json")
+        cls.mappings = load_provider_mappings(ROOT)
         cls.ids = {row["CanonicalPlayerID"] for row in cls.players}
 
     def test_canonical_ids_are_unique_and_well_formed(self):

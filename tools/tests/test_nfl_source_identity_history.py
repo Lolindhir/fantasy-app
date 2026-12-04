@@ -10,6 +10,7 @@ sys.path.insert(0, str(TOOLS))
 
 from nfl_source_data_lib import common as common_mod
 from nfl_source_data_lib.materialize import materialize
+from provider_mapping_store import load_provider_mappings
 
 def _write_league_manifest(root: Path, season: int) -> None:
     """Canonical League fact that owns the current season of the NFL source layer."""
@@ -120,7 +121,7 @@ class NflSourceIdentityHistoryTests(unittest.TestCase):
             canonical = json.loads((root / "data-source/nfl/identities/players.json").read_text())
             self.assertEqual(2, len(canonical["Players"]))
             self.assertTrue(all(row.get("IDs", {}).get("Sleeper") != "133" for row in canonical["Players"]))
-            conflicts = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text())["Conflicts"]
+            conflicts = load_provider_mappings(root)["Conflicts"]
             sleeper_conflict = next(item for item in conflicts if item["Provider"] == "Sleeper" and item["ExternalID"] == "133")
             self.assertEqual(2, len(sleeper_conflict["CanonicalPlayerIDs"]))
             self.assertEqual(0, result["audit"]["identityInvariantViolations"]["duplicateLinkProviderIDCount"])
@@ -143,7 +144,7 @@ class NflSourceIdentityHistoryTests(unittest.TestCase):
             write_app(root, [{"ID": "1000", "TankID": "TA", "Name": "Player A", "Position": "WR"}], 2026)
             datasets = {d.id: d for d in common_mod.load_registry(root)}
             materialize(root, datasets)
-            first_payload = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text())
+            first_payload = load_provider_mappings(root)
             first = next(item for item in first_payload["Mappings"] if item["Provider"] == "Sleeper" and item["ExternalID"] == "1000")
             first_internal = first["CanonicalPlayerID"]
             self.assertEqual((2026, 2026), (first["FirstObservedSeason"], first["LastObservedSeason"]))
@@ -161,7 +162,7 @@ class NflSourceIdentityHistoryTests(unittest.TestCase):
             write_draft(root, gsis="00-B", pfr="PlayerB00", name="Player B", season=2035)
             write_app(root, [{"ID": "1000", "TankID": "TB", "Name": "Player B", "Position": "RB"}], 2036)
             second = materialize(root, datasets)
-            second_payload = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text())
+            second_payload = load_provider_mappings(root)
             sleeper_rows = [item for item in second_payload["Mappings"] if item["Provider"] == "Sleeper" and item["ExternalID"] == "1000"]
             self.assertEqual(2, len(sleeper_rows))
             self.assertEqual({2026, 2036}, {item["FirstObservedSeason"] for item in sleeper_rows})
@@ -190,10 +191,11 @@ class NflSourceIdentityHistoryTests(unittest.TestCase):
             first = materialize(root, datasets)
             paths = [
                 root / "data-source/nfl/identities/players.json",
-                root / "data-source/nfl/identities/provider-mappings.json",
+                *sorted((root / "data-source/nfl/identities/provider-mappings").glob("*.json")),
                 root / "data-source/nfl/draft/2025.json",
                 root / "data-source/audits/nfl-source-data-audit.json",
             ]
+            self.assertTrue(any(path.name == "_index.json" for path in paths))
             before = {path: path.read_text(encoding="utf-8") for path in paths}
             second = materialize(root, datasets)
             after = {path: path.read_text(encoding="utf-8") for path in paths}
@@ -205,7 +207,7 @@ class NflSourceIdentityHistoryTests(unittest.TestCase):
             self.assertFalse(second["auditChanged"])
             self.assertEqual(before, after)
             self.assertNotIn("GeneratedAtUtc", after[paths[0]])
-            self.assertNotIn("generatedAtUtc", after[paths[3]])
+            self.assertNotIn("generatedAtUtc", after[paths[-1]])
             self.assertIn("CanonicalPlayerID", after[paths[0]])
             self.assertNotIn('"NFLPlayerID"', after[paths[0]])
 
