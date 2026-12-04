@@ -177,7 +177,14 @@ class HistoricalBaselineTests(unittest.TestCase):
             documents = {}
             for year, legacy in old["Recaps"].items():
                 with self.subTest(league=league, season=year):
-                    partition, recap = assembly.build_weekly_from_core(ROOT, league, lineage, year, metadata)
+                    evidence = {}
+                    partition, recap = assembly.build_weekly_from_core(
+                        ROOT, league, lineage, year, metadata, input_evidence=evidence)
+                    self.assertEqual(set(partition["Coverage"]["ExpectedWeeks"]), set(evidence["Eligibility"]))
+                    eligible = {w for w, row in evidence["Eligibility"].items() if row["State"] == "eligible"}
+                    self.assertEqual({row["Week"] for row in legacy["Weeks"]}, eligible)
+                    self.assertEqual({row["Week"] for row in legacy["Weeks"] if "PlayerAwards" in row},
+                                     set(evidence["PlayerSelection"]))
                     self.assertEqual(files[Path("weekly-awards") / league / f"{year}.json"], partition)
                     self.assertEqual(legacy, recap)
                     self.assertEqual(json.dumps(legacy, ensure_ascii=False), json.dumps(recap, ensure_ascii=False))

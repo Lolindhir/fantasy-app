@@ -143,8 +143,17 @@ def build_week_recap(
     identity_map: dict[str, dict[str, dict[str, str]]],
     team_order: dict[str, int],
     team_key: TeamKey,
+    *,
+    eligibility: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """KeyGames and KeyPlayers of one final week from the paired matchup facts of that week."""
+    """KeyGames and KeyPlayers, optionally witnessing the actual eligibility checks.
+
+    The trace is in-memory only, describes the checks reached (including a
+    failed prefix) and excludes rankings, award output and editorial metrics.
+    It does not evaluate a second eligibility rule or change skip semantics.
+    """
+    if eligibility is not None:
+        eligibility.update(State="starter-evidence-unavailable", Starters=[], Games=[])
     starters: list[dict[str, Any]] = []
     for matchup in facts:
         matchup_id = _text(matchup["FantasyMatchupID"])
@@ -159,10 +168,21 @@ def build_week_recap(
             for player in team["Players"]:
                 if not player["IsStarter"]:
                     continue
+                if eligibility is not None:
+                    observed = {
+                        "FantasyMatchupID": matchup_id, "FantasyTeamID": team_values[key],
+                        "PlayerID": _text(player["PlayerID"]),
+                        "CanonicalPlayerID": _text(player.get("CanonicalPlayerID")) or None,
+                        "HasPoints": bool(player["HasPoints"]),
+                    }
+                    eligibility["Starters"].append(observed)
+                    eligibility["State"] = "starter-points-unavailable"
                 if not player["HasPoints"]:
                     raise EvidenceGap(f"WeeklyRecaps final Week {week} has an actual starter without realized point evidence.")
                 player_id = _text(player["PlayerID"])
                 canonical_id = _text(player.get("CanonicalPlayerID"))
+                if eligibility is not None:
+                    eligibility["State"] = "starter-identity-unavailable"
                 identity = None
                 if canonical_id and canonical_id in identity_map["ByCanonical"]:
                     identity = identity_map["ByCanonical"][canonical_id]
@@ -174,21 +194,35 @@ def build_week_recap(
                     team_abbr, position = player_id.upper(), "DEF"
                 else:
                     raise EvidenceGap(f"WeeklyRecaps cannot resolve week-specific NFL identity for PlayerID '{player_id}' in Week {week}.")
+                if eligibility is not None:
+                    observed.update(TeamAbbr=team_abbr, Position=position)
                 if team_abbr == "" or position == "":
                     raise EvidenceGap(f"WeeklyRecaps incomplete weekly-roster identity for PlayerID '{player_id}' in Week {week}.")
+                if eligibility is not None:
+                    eligibility["State"] = "nfl-team-identity-unavailable"
+                nfl_team_id = _nfl_team_id(team_abbr, schedule, team_key)
+                points = float(player["Points"])
+                if eligibility is not None:
+                    observed["NFLTeamID"] = nfl_team_id
+                    eligibility["State"] = "nfl-week-game-ambiguous"
+                game = _week_game_for_team(team_abbr, week, schedule, team_key)
+                if eligibility is not None:
+                    observed["GameID"] = None if game is None else _text(value_of(game, "gameID", "GameID"))
                 starters.append(
                     {
                         "PlayerID": player_id,
                         "FantasyTeamID": team_values[key],
                         "FantasyTeamKey": key,
                         "FantasyMatchupID": matchup_id,
-                        "NFLTeamID": _nfl_team_id(team_abbr, schedule, team_key),
+                        "NFLTeamID": nfl_team_id,
                         "Position": position,
-                        "Points": float(player["Points"]),
+                        "Points": points,
                         "TeamOrder": team_order[key],
-                        "Game": _week_game_for_team(team_abbr, week, schedule, team_key),
+                        "Game": game,
                     }
                 )
+    if eligibility is not None:
+        eligibility["State"] = "starter-count-insufficient"
     if len(starters) < KEY_PLAYER_COUNT:
         raise EvidenceGap(f"WeeklyRecaps final Week {week} has fewer than three actual starters with complete scoring identity.")
 
@@ -210,6 +244,8 @@ def build_week_recap(
         if game is None:
             continue
         game_id = _text(value_of(game, "gameID", "GameID"))
+        if eligibility is not None:
+            eligibility["State"] = "nfl-game-identity-unavailable"
         if game_id == "":
             raise EvidenceGap(f"WeeklyRecaps encountered a scheduled starter without GameID in Week {week}.")
         group = groups.setdefault(game_id, {"Game": game, "StarterPoints": 0.0, "StarterCount": 0, "TeamValues": {}, "MatchupIDs": set()})
@@ -217,22 +253,36 @@ def build_week_recap(
         group["StarterCount"] += 1
         group["TeamValues"][_text(starter["FantasyTeamID"])] = starter["FantasyTeamID"]
         group["MatchupIDs"].add(starter["FantasyMatchupID"])
+    if eligibility is not None:
+        eligibility["State"] = "nfl-game-count-insufficient"
     if len(groups) < KEY_GAME_COUNT:
         raise EvidenceGap(f"WeeklyRecaps final Week {week} has fewer than two NFL games with actual starter production.")
 
     candidates: list[dict[str, Any]] = []
     for game_id, group in groups.items():
         identity_game = group["Game"]
+        if eligibility is not None:
+            game_observation = {"GameID": game_id}
+            eligibility["Games"].append(game_observation)
+            eligibility["State"] = "canonical-game-unavailable"
         canonical = _canonical_game(identity_game, week, canonical_schedule, team_key)
         away_score, home_score = value_of(canonical, "AwayScore"), value_of(canonical, "HomeScore")
+        if eligibility is not None:
+            game_observation.update(HasAwayScore=away_score is not None, HasHomeScore=home_score is not None)
+            eligibility["State"] = "canonical-score-unavailable"
         if away_score is None or home_score is None:
             raise EvidenceGap(f"WeeklyRecaps final Week {week} game '{game_id}' is missing canonical final score evidence.")
         teams = sorted(group["TeamValues"].values(), key=lambda v: (team_order.get(_text(v), 2**31 - 1), _text(v)))
         matchups = sorted(group["MatchupIDs"])
+        if eligibility is not None:
+            eligibility["State"] = "kickoff-unavailable"
+        kickoff = kickoff_utc(identity_game)
+        if eligibility is not None:
+            game_observation["HasKickoff"] = True
         candidates.append(
             {
                 "GameID": game_id,
-                "KickoffUtc": kickoff_utc(identity_game),
+                "KickoffUtc": kickoff,
                 "AwayNFLTeamID": _text(value_of(identity_game, "teamIDAway", "AwayTeamID")),
                 "HomeNFLTeamID": _text(value_of(identity_game, "teamIDHome", "HomeTeamID")),
                 "AwayScore": _num(away_score),
@@ -247,6 +297,8 @@ def build_week_recap(
         key=lambda c: (-c["StarterPoints"], -len(c["FantasyMatchupIDs"]), -len(c["FantasyTeamIDs"]), -c["StarterCount"], c["KickoffUtc"], c["GameID"])
     )
     key_games = [{**c, "StarterPoints": _num(c["StarterPoints"])} for c in candidates[:KEY_GAME_COUNT]]
+    if eligibility is not None:
+        eligibility["State"] = "eligible"
     return {"Week": week, "KeyGames": key_games, "KeyPlayers": key_players}
 
 
@@ -585,7 +637,8 @@ def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[di
 
 
 def resolve_core_with_skips(
-    repo_root: Path, league_id: str, season: int,
+    repo_root: Path, league_id: str, season: int, *,
+    eligibility_evidence: dict[int, dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], list[tuple[int, str]], dict[int, PlayerAwardInputs]]:
     """Recap core and eligible player-award inputs, without player award selection.
 
@@ -603,6 +656,8 @@ def resolve_core_with_skips(
 
     from .decision_windows import make_team_key
 
+    if eligibility_evidence is not None and eligibility_evidence:
+        raise ValueError("Eligibility evidence destination must be empty")
     try:
         finality = resolve_week_finality(repo_root, league_id, season)
     except WeekFinalityError as exc:
@@ -620,12 +675,23 @@ def resolve_core_with_skips(
     pending: list[tuple[int, list[Any], list[dict[str, Any]]]] = []
     for week in range(int(finality["StartWeek"]), scored + 1):
         rows = _load_matchup_rows(season_dir, week)
+        if eligibility_evidence is not None:
+            eligibility_evidence[week] = {
+                "CanonicalLeagueID": league_id, "Season": season, "Week": week,
+                "State": "matchups-missing" if rows is None else "matchups-empty" if not rows else "pairings-excluded",
+            }
         if not rows:
             continue
         try:
             pairings, malformed = canonical_pairings(season, week, rows, order)
         except MatchupContextError as exc:
             raise WeeklyRecapsError(str(exc)) from exc
+        if eligibility_evidence is not None:
+            eligibility_evidence[week].update(
+                MalformedPairings=malformed,
+                Pairings=[{"FantasyMatchupID": pairing["FantasyMatchupID"],
+                           "TeamIDs": [p["TeamID"] for p in pairing["Participants"]]}
+                          for pairing in pairings])
         if not pairings or malformed:
             continue
         pending.append((week, rows, pairings))
@@ -655,6 +721,9 @@ def resolve_core_with_skips(
             facts = canonical_matchup_facts(str(season), week, rows)
         except MatchupContextError as exc:
             raise WeeklyRecapsError(str(exc)) from exc
+        evidence = None if eligibility_evidence is None else eligibility_evidence[week]
+        if evidence is not None:
+            evidence["State"] = "weekly-roster-unavailable"
         try:
             identity_map = roster_identity_map(_weekly_roster_rows(repo_root, season, week))
             recap = build_week_recap(
@@ -667,6 +736,7 @@ def resolve_core_with_skips(
                 identity_map,
                 order,
                 team_key,
+                eligibility=evidence,
             )
         except EvidenceGap as exc:
             skipped.append((week, str(exc)))

@@ -65,11 +65,12 @@ def fixture():
     return matchup_ids, team_values, facts, schedule, canonical, wr.roster_identity_map(rows), order
 
 
-def build(facts=None, schedule=None, canonical=None):
+def build(facts=None, schedule=None, canonical=None, *, eligibility=None):
     matchup_ids, team_values, base_facts, base_schedule, base_canonical, identity, order = fixture()
     return wr.build_week_recap(
         4, matchup_ids, team_values, base_facts if facts is None else facts, base_schedule if schedule is None else schedule,
         base_canonical if canonical is None else canonical, identity, order, team_key,
+        eligibility=eligibility,
     )
 
 
@@ -137,6 +138,54 @@ class WeekRecapTests(unittest.TestCase):
         facts = fixture()[2][:1]
         with self.assertRaises(wr.WeeklyRecapsError):
             build(facts)
+
+    def test_eligibility_trace_preserves_recap_and_records_actual_checks(self):
+        evidence = {}
+        self.assertEqual(build(), build(eligibility=evidence))
+        self.assertEqual("eligible", evidence["State"])
+        self.assertEqual(7, len(evidence["Starters"]))
+        self.assertEqual(3, len(evidence["Games"]))
+        self.assertNotIn("bench", [row["PlayerID"] for row in evidence["Starters"]])
+        self.assertTrue(all(g["HasAwayScore"] and g["HasHomeScore"] and g["HasKickoff"]
+                            for g in evidence["Games"]))
+        facts = fixture()[2]
+        facts[0]["Teams"][0]["Players"][1]["Points"] = 123
+        unchanged = {}
+        build(facts, eligibility=unchanged)
+        self.assertEqual(evidence, unchanged, "eligibility does not consume bench points")
+
+        facts[0]["Teams"][0]["Players"][0]["HasPoints"] = False
+        missing = {}
+        with self.assertRaises(wr.EvidenceGap):
+            build(facts, eligibility=missing)
+        self.assertEqual("starter-points-unavailable", missing["State"])
+        self.assertFalse(missing["Starters"][-1]["HasPoints"])
+        canonical = fixture()[4]
+        canonical[0]["AwayScore"] = None
+        missing_game = {}
+        with self.assertRaises(wr.EvidenceGap):
+            build(canonical=canonical, eligibility=missing_game)
+        self.assertEqual("canonical-score-unavailable", missing_game["State"])
+        self.assertFalse(missing_game["Games"][-1]["HasAwayScore"])
+
+    def test_eligibility_trace_covers_missing_and_malformed_pairings(self):
+        evidence = {}
+        with patch.object(wr, "resolve_week_finality", return_value={"StartWeek": 1, "LeagueScoredWeek": 3}), \
+                patch.object(wr, "standings_product", return_value={}), \
+                patch.object(wr, "participant_order_from_standings", return_value={}), \
+                patch.object(wr, "_load_matchup_rows", side_effect=[None, [], [{}]]), \
+                patch.object(wr, "canonical_pairings", return_value=([], True)):
+            core, skipped, inputs = wr.resolve_core_with_skips(
+                Path("."), "test-league", 2024, eligibility_evidence=evidence)
+        self.assertEqual([], core["Weeks"])
+        self.assertEqual([], skipped)
+        self.assertEqual({}, inputs)
+        self.assertEqual(["matchups-missing", "matchups-empty", "pairings-excluded"],
+                         [evidence[w]["State"] for w in (1, 2, 3)])
+        self.assertTrue(evidence[3]["MalformedPairings"])
+        self.assertEqual([], evidence[3]["Pairings"])
+        self.assertTrue(all(row["CanonicalLeagueID"] == "test-league" and row["Season"] == 2024
+                            for row in evidence.values()))
 
     def test_contradicting_matchup_is_not_an_evidence_gap(self):
         facts = fixture()[2]
