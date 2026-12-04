@@ -160,6 +160,7 @@ def _materialize(
         provider_claims,
         mapping_conflicts,
         observation_season,
+        live_identities=canonical,
     )
     # Reuse the confirmed source decisions for recorded transfers, including
     # after their current-season authorization expires. Only historical lookup

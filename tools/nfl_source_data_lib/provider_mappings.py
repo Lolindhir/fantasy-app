@@ -108,8 +108,14 @@ def build_provider_mapping_payload(
     provider_claims: list[dict[str, Any]],
     mapping_conflicts: list[dict[str, Any]],
     observation_season: int,
+    live_identities: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build season-aware provider mappings without quadratic list scans.
+
+    With ``live_identities`` the current-season conflicts are re-derived each run (Issue #1768):
+    a persisted current-season conflict that today's claims no longer reproduce is dropped
+    only when fewer than two of its competing identities still hold the token (ID or alias);
+    otherwise it stays quarantined. Historical conflicts are never touched.
 
     Current canonical claims represent the active provider bridge for the current
     observation season. Persisted anchor mappings may still represent real older
@@ -262,6 +268,30 @@ def build_provider_mapping_payload(
             str(item.get("ExternalID") or ""),
             tuple(sorted(str(value) for value in item.get("CanonicalPlayerIDs") or [])),
         )
+
+    if live_identities is not None:
+        reproduced = {conflict_key(item) for item in mapping_conflicts}
+        holders: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for identity_record in live_identities:
+            cid = str(identity_record.get("CanonicalPlayerID") or "")
+            held = dict(identity_record.get("IDs") or {})
+            aliases = identity_record.get("IDAliases") or {}
+            for provider_key in set(held) | set(aliases):
+                values = [held.get(provider_key)] + list(aliases.get(provider_key) or [])
+                for value in values:
+                    if value not in (None, ""):
+                        holders[(str(provider_key), str(value))].add(cid)
+
+        def still_live(item: dict[str, Any]) -> bool:
+            if int(item.get("LastObservedSeason") or 0) != observation_season:
+                return True  # historical conflicts are never re-derived here
+            if conflict_key(item) in reproduced:
+                return True
+            held_by = holders.get((str(item.get("Provider")), str(item.get("ExternalID"))), set())
+            competing = {str(v) for v in item.get("CanonicalPlayerIDs") or []}
+            return len(competing & held_by) >= 2
+
+        conflicts = [item for item in conflicts if still_live(item)]
 
     conflict_by_key = {conflict_key(item): item for item in conflicts}
 
