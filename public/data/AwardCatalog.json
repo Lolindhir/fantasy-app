@@ -1,0 +1,1011 @@
+{
+  "SchemaVersion": 1,
+  "Product": "season-awards",
+  "Partition": "catalog",
+  "CatalogRevision": "sha256:714d63af5bff1265e290c32dbb331ad65129aa41ff5f6c7d68ef4b009d292430",
+  "Definitions": [
+    {
+      "DefinitionID": "best-performer",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Best Performer",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F525"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2
+        },
+        "Order": 1
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v1",
+          "Description": "Highest regular-season points.",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "points-per-game"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v2",
+          "Description": "Highest regular-season points.",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "points-per-game"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v3",
+          "Description": "Highest regular-season points.",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "points-per-game"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "streaker",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Streaker",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "26A1"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2
+        },
+        "Order": 2
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v1",
+          "Description": "Highest win streak score.",
+          "MetricDefinitions": [
+            {
+              "ID": "longest-win-streak"
+            },
+            {
+              "ID": "win-streak-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v2",
+          "Description": "Highest win streak score.",
+          "MetricDefinitions": [
+            {
+              "ID": "longest-win-streak"
+            },
+            {
+              "ID": "win-streak-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v3",
+          "Description": "Highest win streak score.",
+          "MetricDefinitions": [
+            {
+              "ID": "longest-win-streak"
+            },
+            {
+              "ID": "win-streak-score"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "overperformer",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Overperformer",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F680"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2
+        },
+        "Order": 3
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v1",
+          "Description": "Highest legacy efficiency score.",
+          "MetricDefinitions": [
+            {
+              "ID": "efficiency-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v2",
+          "Description": "Highest mean points above pregame projection.",
+          "MetricDefinitions": [
+            {
+              "ID": "projection-delta"
+            },
+            {
+              "ID": "projection-games"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v3",
+          "Description": "Highest mean points above pregame projection, adjusted by the league mean.",
+          "MetricDefinitions": [
+            {
+              "ID": "projection-delta"
+            },
+            {
+              "ID": "projection-games"
+            },
+            {
+              "ID": "league-adjusted-projection-delta"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "brick-wall",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Brick Wall",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F9F1"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2
+        },
+        "Order": 4
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v1",
+          "Description": "Highest legacy Iron Will score.",
+          "MetricDefinitions": [
+            {
+              "ID": "iron-will-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v2",
+          "Description": "Most wins against opponents scoring above their own season average.",
+          "MetricDefinitions": [
+            {
+              "ID": "above-average-opponent-wins"
+            },
+            {
+              "ID": "above-average-opponents"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v3",
+          "Description": "Most wins against opponents scoring above their own season average; includes surplus withstood.",
+          "MetricDefinitions": [
+            {
+              "ID": "above-average-opponent-wins"
+            },
+            {
+              "ID": "above-average-opponents"
+            },
+            {
+              "ID": "opponent-surplus-withstood"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "clutch-peaker",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Clutch Peaker",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3AF"
+          ]
+        },
+        "Category": {
+          "ID": "special",
+          "Name": "Special",
+          "Order": 1
+        },
+        "Order": 5
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v1",
+          "Description": "Highest improvement from regular-season to playoff placement, including the playoff-place adjustment.",
+          "MetricDefinitions": [
+            {
+              "ID": "regular-place"
+            },
+            {
+              "ID": "playoff-place"
+            },
+            {
+              "ID": "clutch-peaker-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v2",
+          "Description": "Highest improvement from regular-season to playoff placement, including the playoff-place adjustment.",
+          "MetricDefinitions": [
+            {
+              "ID": "regular-place"
+            },
+            {
+              "ID": "playoff-place"
+            },
+            {
+              "ID": "clutch-peaker-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v3",
+          "Description": "Highest improvement from regular-season to playoff placement, including the playoff-place adjustment.",
+          "MetricDefinitions": [
+            {
+              "ID": "regular-place"
+            },
+            {
+              "ID": "playoff-place"
+            },
+            {
+              "ID": "clutch-peaker-score"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "most-improved",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Most Improved",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F4AA"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2
+        },
+        "Order": 6
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v1",
+          "Description": "Highest improvement score compared with the previous season.",
+          "MetricDefinitions": [
+            {
+              "ID": "improvement-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v2",
+          "Description": "Highest improvement score compared with the previous season.",
+          "MetricDefinitions": [
+            {
+              "ID": "improvement-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v3",
+          "Description": "Highest improvement score compared with the previous season.",
+          "MetricDefinitions": [
+            {
+              "ID": "improvement-score"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "best-manager",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "week",
+      "Display": {
+        "Name": "Best Manager",
+        "Plural": null,
+        "Description": "Highest legal best-ball potential points.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3C5"
+          ]
+        },
+        "Category": {
+          "ID": "weekly-team",
+          "Name": "Team Awards",
+          "Order": 1
+        },
+        "Order": 1
+      },
+      "RulePresentations": []
+    },
+    {
+      "DefinitionID": "best-coach",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "week",
+      "Display": {
+        "Name": "Best Coach",
+        "Plural": null,
+        "Description": "Highest actual lineup efficiency.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3AF"
+          ]
+        },
+        "Category": {
+          "ID": "weekly-team",
+          "Name": "Team Awards",
+          "Order": 1
+        },
+        "Order": 2
+      },
+      "RulePresentations": []
+    },
+    {
+      "DefinitionID": "week-mvp",
+      "Kind": "award",
+      "SubjectKind": "player",
+      "PeriodKind": "week",
+      "Display": {
+        "Name": "Week MVP",
+        "Plural": "Week MVPs",
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3C6"
+          ]
+        },
+        "Category": {
+          "ID": "weekly-player",
+          "Name": "Player Awards",
+          "Order": 2
+        },
+        "Order": 1,
+        "Variants": {
+          "leaderboard": {
+            "Name": "Most Week MVPs"
+          }
+        }
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "weekly-recap-v2",
+          "Description": "Highest-scoring player of the week",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            }
+          ]
+        },
+        {
+          "RuleID": "player-award-history-v1",
+          "Description": null,
+          "MetricDefinitions": [],
+          "Templates": {
+            "LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "matchup-hero",
+      "Kind": "award",
+      "SubjectKind": "player",
+      "PeriodKind": "week",
+      "Display": {
+        "Name": "Matchup Hero",
+        "Plural": "Matchup Heroes",
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "26A1"
+          ]
+        },
+        "Category": {
+          "ID": "weekly-player",
+          "Name": "Player Awards",
+          "Order": 2
+        },
+        "Order": 2,
+        "Variants": {
+          "leaderboard": {
+            "Name": "Most Matchup Heroes"
+          }
+        }
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "weekly-recap-v2",
+          "Description": "Decided a win that would otherwise have been lost",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "swing"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
+          "RuleID": "player-award-history-v1",
+          "Description": null,
+          "MetricDefinitions": [],
+          "Templates": {
+            "LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "heartbreaker",
+      "Kind": "award",
+      "SubjectKind": "player",
+      "PeriodKind": "week",
+      "Display": {
+        "Name": "Heartbreaker",
+        "Plural": "Heartbreakers",
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F494"
+          ]
+        },
+        "Category": {
+          "ID": "weekly-player",
+          "Name": "Player Awards",
+          "Order": 2
+        },
+        "Order": 3,
+        "Variants": {
+          "leaderboard": {
+            "Name": "Most Heartbreakers"
+          }
+        }
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "weekly-recap-v2",
+          "Description": "Big week, but the team still lost",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
+          "RuleID": "player-award-history-v1",
+          "Description": null,
+          "MetricDefinitions": [],
+          "Templates": {
+            "LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "unsung-hero",
+      "Kind": "award",
+      "SubjectKind": "player",
+      "PeriodKind": "week",
+      "Display": {
+        "Name": "Unsung Hero",
+        "Plural": "Unsung Heroes",
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1FA91"
+          ]
+        },
+        "Category": {
+          "ID": "weekly-player",
+          "Name": "Player Awards",
+          "Order": 2
+        },
+        "Order": 4,
+        "Variants": {
+          "leaderboard": {
+            "Name": "Most Unsung Heroes"
+          }
+        }
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "weekly-recap-v2",
+          "Description": "Bench player who would have flipped a lost matchup",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "gain"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
+          "RuleID": "player-award-history-v1",
+          "Description": null,
+          "MetricDefinitions": [],
+          "Templates": {
+            "LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "champion",
+      "Kind": "achievement",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Champion",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3C6"
+          ]
+        },
+        "Category": {
+          "ID": "placement",
+          "Name": "Achievements",
+          "Order": 1
+        },
+        "Order": 1
+      },
+      "RulePresentations": []
+    },
+    {
+      "DefinitionID": "runner-up",
+      "Kind": "achievement",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Runner-up",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F948"
+          ]
+        },
+        "Category": {
+          "ID": "placement",
+          "Name": "Achievements",
+          "Order": 1
+        },
+        "Order": 2
+      },
+      "RulePresentations": []
+    },
+    {
+      "DefinitionID": "third-place",
+      "Kind": "achievement",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Third Place",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F949"
+          ]
+        },
+        "Category": {
+          "ID": "placement",
+          "Name": "Achievements",
+          "Order": 1
+        },
+        "Order": 3
+      },
+      "RulePresentations": []
+    },
+    {
+      "DefinitionID": "regular-season-winner",
+      "Kind": "achievement",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Regular Season Winner",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F451"
+          ]
+        },
+        "Category": {
+          "ID": "placement",
+          "Name": "Achievements",
+          "Order": 1
+        },
+        "Order": 4
+      },
+      "RulePresentations": []
+    },
+    {
+      "DefinitionID": "league-legacy-all-time-leader",
+      "Kind": "leaderboard",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Champ of Champs",
+        "Plural": null,
+        "Description": "Best all-time overall placement",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3C6"
+          ]
+        },
+        "Category": {
+          "ID": "league-legacy",
+          "Name": "League Legacy",
+          "Order": 1
+        },
+        "Order": 1,
+        "Variants": {
+          "leaderboard": {
+            "Name": "All-Time Leader"
+          }
+        }
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-legacy-v1",
+          "Description": null,
+          "MetricDefinitions": [],
+          "Templates": {
+            "Value": "#1 Overall",
+            "LeaderboardValue": "#1 Overall standings"
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "league-legacy-regular-season-king",
+      "Kind": "leaderboard",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Regular Season King",
+        "Plural": null,
+        "Description": "Best all-time regular-season table",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F451"
+          ]
+        },
+        "Category": {
+          "ID": "league-legacy",
+          "Name": "League Legacy",
+          "Order": 1
+        },
+        "Order": 2
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-legacy-v1",
+          "Description": null,
+          "MetricDefinitions": [],
+          "Templates": {
+            "Value": "#1 Regular Season",
+            "LeaderboardValue": "#1 Regular season standings"
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "league-legacy-podium-machine",
+      "Kind": "leaderboard",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Podium Machine",
+        "Plural": null,
+        "Description": "Most top-3 playoff finishes",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F947"
+          ]
+        },
+        "Category": {
+          "ID": "league-legacy",
+          "Name": "League Legacy",
+          "Order": 1
+        },
+        "Order": 3
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-legacy-v1",
+          "Description": null,
+          "MetricDefinitions": [],
+          "Templates": {
+            "ValueSingular": "{Count} Podium",
+            "ValuePlural": "{Count} Podiums",
+            "LeaderboardValueSingular": "{Count} Playoff podium",
+            "LeaderboardValuePlural": "{Count} Playoff podiums"
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "league-legacy-award-collector",
+      "Kind": "leaderboard",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Award Collector",
+        "Plural": null,
+        "Description": "Most historical season awards",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F396",
+            "FE0F"
+          ]
+        },
+        "Category": {
+          "ID": "league-legacy",
+          "Name": "League Legacy",
+          "Order": 1
+        },
+        "Order": 4
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-legacy-v1",
+          "Description": null,
+          "MetricDefinitions": [],
+          "Templates": {
+            "ValueSingular": "{Count} Award",
+            "ValuePlural": "{Count} Awards",
+            "LeaderboardValueSingular": "{Count} Season award",
+            "LeaderboardValuePlural": "{Count} Season awards"
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "award-legend",
+      "Kind": "summary",
+      "SubjectKind": "league",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Award Legend",
+        "Plural": null,
+        "Description": null,
+        "Icon": null,
+        "Category": {
+          "ID": "league-legacy",
+          "Name": "League Legacy",
+          "Order": 1
+        },
+        "Order": 5
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "award-legend-v1",
+          "Description": null,
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "player-award-history",
+      "Kind": "leaderboard",
+      "SubjectKind": "player",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Player Awards",
+        "Plural": null,
+        "Description": null,
+        "Icon": null,
+        "Category": {
+          "ID": "weekly-player",
+          "Name": "Player Awards",
+          "Order": 2
+        },
+        "Order": 5
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "player-award-history-v1",
+          "Description": null,
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "biggest-upset",
+      "Kind": "record",
+      "SubjectKind": "matchup",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Biggest Upset",
+        "Plural": null,
+        "Description": null,
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F4A5"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 1
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v1",
+          "Description": "Lowest recorded pregame win chance of a regular-season upset winner.",
+          "MetricDefinitions": [
+            {
+              "ID": "winner-pregame-win-probability"
+            },
+            {
+              "ID": "winner-points"
+            },
+            {
+              "ID": "loser-points"
+            }
+          ],
+          "Templates": {
+            "Value": "{ChanceWholePercent}% win chance",
+            "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance."
+          }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "biggest-underdog-win",
+      "Kind": "summary",
+      "SubjectKind": "matchup",
+      "PeriodKind": "week",
+      "Display": {
+        "Name": "Biggest Underdog Win",
+        "Plural": null,
+        "Description": null,
+        "Icon": null,
+        "Category": {
+          "ID": "weekly-summary",
+          "Name": "Weekly Summary",
+          "Order": 3
+        },
+        "Order": 1
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "weekly-underdog-summary-v1",
+          "Description": null,
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "all-favorites-won",
+      "Kind": "summary",
+      "SubjectKind": "league",
+      "PeriodKind": "week",
+      "Display": {
+        "Name": "All Favorites Won",
+        "Plural": null,
+        "Description": null,
+        "Icon": null,
+        "Category": {
+          "ID": "weekly-summary",
+          "Name": "Weekly Summary",
+          "Order": 3
+        },
+        "Order": 2
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "weekly-underdog-summary-v1",
+          "Description": null,
+          "MetricDefinitions": []
+        }
+      ]
+    }
+  ]
+}
