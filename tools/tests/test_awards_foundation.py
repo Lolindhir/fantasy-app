@@ -375,7 +375,27 @@ class ScratchPartitionTests(unittest.TestCase):
         self.assertEqual(recap, adapters.render_weekly_recaps(core, doc, w.scope))
         summary = history.weekly_history(self.lineage(w), {season: doc}, season)
         old_summary = history.weekly_history(self.lineage(w), {season: old}, season)
-        self.assertEqual(old_summary["Aggregations"], summary["Aggregations"])
+        # The migration changes source provenance, not results or coverage
+        # states. Normalize only the named source field in season coverage,
+        # including its copies in the all-time aggregation envelopes.
+        expected = copy.deepcopy(old_summary)
+        def migrate_source_label(coverage):
+            for season_coverage in coverage.get("SeasonCoverage", []):
+                for source in season_coverage["Sources"]:
+                    if source["Product"] == "weekly-recaps":
+                        source["Product"] = "weekly-recap-eligibility"
+        migrate_source_label(expected["Coverage"])
+        for aggregation in expected["Aggregations"]:
+            migrate_source_label(aggregation["Coverage"])
+        self.assertEqual(expected["Coverage"], summary["Coverage"])
+        self.assertEqual(expected["Aggregations"], summary["Aggregations"])
+        self.assertNotEqual(old_summary["Inputs"], summary["Inputs"])
+        # Exactly the sibling digest is expected to change; the versioned
+        # receipt envelope and all other history fields stay identical.
+        self.assertEqual(1, len(expected["Inputs"]))
+        self.assertEqual(1, len(summary["Inputs"]))
+        expected["Inputs"][0]["Digest"] = summary["Inputs"][0]["Digest"]
+        self.assertEqual(expected, summary)
         self.assertEqual(weekly_recaps.player_award_history({season: recap}, lambda pid, year: {}),
                          history.render_player_history(self.lineage(w), summary, {season: doc}, lambda pid, year: {}))
 
