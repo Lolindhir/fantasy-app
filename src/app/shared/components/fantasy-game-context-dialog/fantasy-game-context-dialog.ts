@@ -730,7 +730,7 @@ export class FantasyGameContextDialogComponent {
     displayTeamIDs: MatchupDisplayTeamIDs
   ): MatchupPlayerStatusTeamView[] {
     return buildMatchupPlayerStatus(matchup, displayTeamIDs, this.data.context, {
-      teamName: teamID => this.teamName(teamID),
+      teamName: teamID => this.teamShortName(teamID),
       teamAvatar: teamID => this.teamAvatar(teamID),
       player: playerID => ({
         name: this.playerName(playerID),
