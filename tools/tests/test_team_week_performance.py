@@ -11,6 +11,7 @@ if str(TOOLS) not in sys.path:
 
 from team_week_performance import (  # noqa: E402
     build_team_week_performance,
+    audit_snapshot_provenance,
     output_path,
     save_team_week_performance,
 )
@@ -80,6 +81,29 @@ class TeamWeekPerformanceTests(unittest.TestCase):
         different_slots = derive([row], {"p": "WR"}, slots=[slot("FLEX-1", "RB", "WR", "TE")])
         self.assertNotEqual(original["ScoringProfile"]["SettingsHash"], different_settings["ScoringProfile"]["SettingsHash"])
         self.assertNotEqual(original["LineupDefinitionHash"], different_slots["LineupDefinitionHash"])
+
+    def test_award_snapshot_provenance_detects_identity_and_official_corrections(self) -> None:
+        row = team("A", {"p": 5, "q": 10}, ["p"])
+        original = derive([row], {"p": "WR", "q": "WR"})
+        def audit(rows, scoring=None, slots=None):
+            return audit_snapshot_provenance(original,
+                scoring_settings={"rec": 1, "rec_yd": 0.1} if scoring is None else scoring,
+                slots=[slot("WR-1", "WR")] if slots is None else slots,
+                matchup_rows=rows)
+        observed = audit([row])
+        self.assertEqual("observable-facts-match", observed["State"])
+        self.assertFalse(observed["CompleteFreshnessVerified"])
+        with self.assertRaisesRegex(ValueError, "scoring profile"):
+            audit([row], scoring={"rec": 0.5})
+        with self.assertRaisesRegex(ValueError, "lineup definition"):
+            audit([row], slots=[slot("FLEX-1", "RB", "WR", "TE")])
+        corrected = team("A", {"p": 6, "q": 10}, ["p"])
+        self.assertEqual("official-facts-stale", audit([corrected])["State"])
+        self.assertEqual(["ActualStarterPoints", "OfficialMatchupPoints"],
+                         [x["Field"] for x in audit([corrected])["Mismatches"]])
+        self.assertEqual("lineup-witness-unavailable", audit_snapshot_provenance(
+            original, scoring_settings={"rec": 1, "rec_yd": 0.1},
+            slots=None, matchup_rows=[row])["State"])
 
     def test_ties_are_shared_and_reordering_does_not_change_contract(self) -> None:
         rows = [team("Z", {"z": 9}, ["z"]), team("A", {"a": 9}, ["a"])]

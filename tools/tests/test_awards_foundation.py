@@ -378,6 +378,16 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "finality"):
             build()
 
+    def test_twp_stale_evidence_preserves_legacy_winners_without_freshness_claim(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        observed = {"State": "official-facts-stale", "CompleteFreshnessVerified": False}
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp,
+                                      twp_provenance={1: observed})
+        team = doc["Weeks"][0]["Results"][:2]
+        self.assertEqual(recap["Weeks"][0]["TeamAwards"], adapters.legacy_team_week_results(team))
+        self.assertTrue(all(r["Finality"] == "unknown" and r["SourceRef"]["Freshness"] == observed for r in team))
+        self.assertEqual("official-facts-stale", doc["Coverage"]["Sources"][0]["State"])
+
     def test_complete_partition_rejects_malformed_sibling(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)

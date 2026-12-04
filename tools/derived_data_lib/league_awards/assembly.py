@@ -14,6 +14,9 @@ from data_roots import data_derived_dir, data_source_dir
 from derived_data import read_season_statistics
 from league_metadata import model_for
 from league_standings_sources import manifest_seasons
+from team_week_performance import audit_snapshot_provenance
+from team_week_performance_sources import (_league_source, resolve_week_positions,
+                                           resolve_slots_from_league, WeekSourceNotReady)
 from ..league_teams import season_teams_for
 from ..week_finality import resolve_week_finality
 from . import catalog, contracts, history, partitions
@@ -71,14 +74,25 @@ def build_weekly_partition(repo_root: Path, league: str, lineage: dict, season: 
     finality = resolve_week_finality(repo_root, league, season)
     derived = data_derived_dir(repo_root)
     source = data_source_dir(repo_root) / "leagues" / league / "seasons" / str(season)
-    matchups, twp = {}, {}
+    matchups, twp, provenance = {}, {}, {}
+    _, league_source = _league_source(repo_root, league, season)
     for week in range(finality["StartWeek"], finality["LeagueScoredWeek"] + 1):
         rows = _optional(source / "matchups" / f"week-{week}.json")
         matchups[week] = [] if rows is None else rows if isinstance(rows, list) else [rows]
         twp[week] = _optional(derived / "team-week-performance" / league / str(season) / f"{week:02d}.json")
+        if twp[week] is not None:
+            try:
+                positions = resolve_week_positions(repo_root, season, week, matchups[week])
+            except WeekSourceNotReady:
+                slots = None
+            else:
+                slots = resolve_slots_from_league(league_source["RosterPositions"], positions)
+            provenance[week] = audit_snapshot_provenance(
+                twp[week], scoring_settings=league_source["ScoringSettings"],
+                slots=slots, matchup_rows=matchups[week])
     return partitions.build_weekly(
         witness, finality, recap, model_for(metadata, season, "WeeklyRecap"), matchups, twp,
-        evidence_skips=evidence_skips)
+        evidence_skips=evidence_skips, twp_provenance=provenance)
 
 
 def assemble_weekly_family(lineage: dict, current: int, selected: dict[int, dict],
