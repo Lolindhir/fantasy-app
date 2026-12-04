@@ -72,14 +72,15 @@ class WriteTests(PublishCase):
         self.assertEqual(["public/data/past_seasons/WeeklyRecaps/WeeklyRecaps_2025.json"], changed)
         self.assertEqual("old", self.stamps()["WeeklyRecaps"])
 
-    def test_award_history_reads_products_never_the_published_archive(self):
+    def test_missing_award_history_never_falls_back_to_recap_archive(self):
         archive = self.data / "past_seasons" / "WeeklyRecaps" / "WeeklyRecaps_2025.json"
         write_json(archive, {"Season": "2025", "Weeks": [{"Week": 1, "PlayerAwards": {"State": "available"}}]})
         self.product(2025, {"Season": "2025", "Weeks": []})
         with mock.patch.object(publish, "manifest_seasons", return_value=[2025]):
             models = publish.product_models(self.root, LEAGUE)
             writer = Writer(self.root, NOW)
-            publish.write_award_history(self.root, LEAGUE, writer)
+            with self.assertRaises(WeeklyRecapsError):
+                publish.write_award_history(self.root, LEAGUE, writer)
         self.assertEqual({2025: {"Season": "2025", "Weeks": []}}, models)
         self.assertEqual([], writer.finish())
         self.assertFalse((self.data / "PlayerAwardHistory.json").exists())

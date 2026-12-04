@@ -50,7 +50,7 @@ from derived_data_lib.models.registry import get_model
 from league_standings_sources import current_season, manifest
 from matchup_context_materialize import EXPECTED_ERRORS as MATCHUP_CONTEXT_ERRORS, PRODUCT as MATCHUP_CONTEXT, materialize as materialize_matchup_context
 from datetime import datetime, timezone
-from weekly_recaps_materialize import EXPECTED_ERRORS as WEEKLY_RECAPS_ERRORS, PRODUCT as WEEKLY_RECAPS, materialize as materialize_weekly_recaps
+from weekly_recaps_materialize import PRODUCT as WEEKLY_RECAPS
 from nfl_games_materialize import discover_seasons, materialize as materialize_nfl_games
 from nfl_injuries_phase import plan_injury_phase
 from nfl_player_availability_materialize import discover_seasons as discover_availability_seasons, materialize as materialize_nfl_availability
@@ -70,7 +70,7 @@ NFL_PLAYER_AVAILABILITY = "nfl-player-availability"
 PRODUCTS = (
     PLAYER_VALUATION, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS,
     PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY, SEASON_STATISTICS,
-    LEAGUE_RECORDS, LEAGUE_STANDINGS, LEAGUE_RIVALRY, LEAGUE_TEAMS, SEASON_AWARDS, MATCHUP_CONTEXT, WEEKLY_RECAPS, WEEKLY_AWARDS,
+    LEAGUE_RECORDS, LEAGUE_STANDINGS, LEAGUE_RIVALRY, LEAGUE_TEAMS, SEASON_AWARDS, MATCHUP_CONTEXT, WEEKLY_AWARDS, WEEKLY_RECAPS,
 )
 GLOBAL_PRODUCTS = frozenset({NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY})
 
@@ -176,7 +176,7 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
         return _written(materialize_league_history(root, output, league, product, None, False)), 0
     if product == LEAGUE_STANDINGS:
         return _written(materialize_league_standings(root, output, league, None, False)), 0
-    if product in (SEASON_AWARDS, WEEKLY_AWARDS):
+    if product == SEASON_AWARDS:
         return int(materialize_awards(root, product, "all", league=league, check_only=False)["Written"]), 0
     if product == LEAGUE_RIVALRY:
         return _written(materialize_league_rivalry(root, output, league, None, False)), 0
@@ -215,13 +215,6 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
         except MATCHUP_CONTEXT_ERRORS as error:
             raise ValueError(f"{type(error).__name__}: {error}") from error
         return sum(int(x["Written"]) for x in summaries), 0
-    if product == WEEKLY_RECAPS:
-        # Pure function of canonical facts and the products built before it (team-week-performance, league-standings): every season is covered.
-        try:
-            summaries = materialize_weekly_recaps(root, output, league, "all")
-        except WEEKLY_RECAPS_ERRORS as error:
-            raise ValueError(f"{type(error).__name__}: {error}") from error
-        return sum(int(x["Written"]) for x in summaries), 0
     raise ValueError(f"Unknown product: {product}")
 
 
@@ -230,7 +223,33 @@ def _run_variant(
 ) -> dict[Unit, dict[str, Any]]:
     results: dict[Unit, dict[str, Any]] = {}
     for unit in units:
+        if unit in results:
+            continue
         product, league = unit
+        if product == WEEKLY_AWARDS:
+            pair = (unit, (WEEKLY_RECAPS, league))
+            if pair[1] not in units:
+                raise ValueError("Restore requires both weekly products")
+            for member in pair:
+                results[member] = {"error": None, "writes": [], "files": [], "held": 0}
+            try:
+                for _ in range(passes):
+                    report = materialize_awards(shadow, WEEKLY_AWARDS, "all", league=league,
+                                                check_only=False, source_weekly=True)
+                    changed = [Path(p) for p in report["ChangedPaths"]]
+                    if (len(set(changed)) != report["Written"] or len(changed) != report["Written"]
+                            or any(len(p.parts) != 3 or (p.parts[0], p.parts[1]) not in pair
+                                   for p in changed)):
+                        raise ValueError("Unexpected paired weekly restore write set")
+                    for member in pair:
+                        results[member]["writes"].append(sum(p.parts[0] == member[0] for p in changed))
+                        results[member]["files"].append(_files(shadow, member))
+                if any(not results[member]["files"][0] for member in pair):
+                    raise ValueError("Paired materializer produced no product snapshots")
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                for member in pair:
+                    results[member]["error"] = str(exc) or type(exc).__name__
+            continue
         entry: dict[str, Any] = {"error": None, "writes": [], "files": [], "held": 0}
         results[unit] = entry
         try:

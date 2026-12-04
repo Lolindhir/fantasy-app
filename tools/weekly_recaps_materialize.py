@@ -116,18 +116,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    out_root = args.out_root if args.out_root is not None else data_derived_dir(args.repo_root)
-    pending = 0
-    try:
-        for league_id in [args.league] if args.league else list(list_league_ids()):
-            for summary in materialize(args.repo_root, out_root, league_id, args.scope,
-                                       check_only=args.check, fail_on_error=args.fail_on_error):
-                pending += summary.get("WouldWrite", 0)
-                print(json.dumps(summary, sort_keys=True))
-    except EXPECTED_ERRORS as error:
-        print(f"weekly-recaps materialization failed: {error}", file=sys.stderr)
+    # Legacy CLI delegates to the single paired writer.
+    from awards_materialize import WEEKLY, materialize as materialize_awards
+    out_root = data_derived_dir(args.repo_root)
+    if args.out_root is not None and args.out_root.resolve() != out_root.resolve():
+        print("Paired weekly materialization requires the repository data-derived root", file=sys.stderr)
         return 1
-    return 1 if args.check and pending else 0
+    try:
+        report = materialize_awards(args.repo_root, WEEKLY, args.scope, league=args.league,
+                                    check_only=args.check, source_weekly=True)
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
+        print(f"Paired weekly materialization failed: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, sort_keys=True))
+    return int(bool(report.get("WouldWrite")))
 
 
 if __name__ == "__main__":

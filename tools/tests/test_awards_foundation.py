@@ -424,6 +424,42 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "excluded source week"):
             build()
 
+    def test_app_history_reads_neutral_partitions_and_rejects_bad_receipt(self):
+        import weekly_recaps_app_publish as publish
+        w, recap, rows, twp = self.weekly_fixture()
+        season = w.scope.season
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        lineage = self.lineage(w)
+        summary = history.weekly_history(lineage, {season: doc}, season)
+        expected = weekly_recaps.player_award_history({season: recap}, lambda pid, year: {})
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "data-derived" / "weekly-awards" / w.scope.league
+            out.mkdir(parents=True)
+            (out / f"{season}.json").write_text(json.dumps(doc), encoding="utf-8")
+            (out / "history.json").write_text(json.dumps(summary), encoding="utf-8")
+            with patch.object(publish, "manifest", return_value=lineage), patch.object(
+                    publish, "current_season", return_value=season), patch.object(
+                    publish, "manifest_seasons", return_value=[season]), patch.object(
+                    publish, "load_league_metadata", return_value={}), patch.object(
+                    publish, "model_for", return_value="weekly-recap-v2"), patch(
+                    "derived_data_lib.league_player_refs.LeaguePlayerReferenceResolver.from_repo") as resolver:
+                resolver.return_value.resolve.return_value = {}
+                writer = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
+                publish.write_award_history(root, w.scope.league, writer)
+                writer.finish()
+                target = root / "public" / "data" / "PlayerAwardHistory.json"
+                self.assertEqual(expected, json.loads(target.read_text()))
+                before = target.read_bytes()
+                writer = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
+                publish.write_award_history(root, w.scope.league, writer)
+                self.assertEqual([], writer.finish())
+                summary["Inputs"][0]["Digest"] = "0" * 64
+                (out / "history.json").write_text(json.dumps(summary), encoding="utf-8")
+                with self.assertRaises(weekly_recaps.WeeklyRecapsError):
+                    publish.write_award_history(root, w.scope.league, writer)
+                self.assertEqual(before, target.read_bytes())
+
     def test_weekly_coverage_and_team_awards_independent_of_recap(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)

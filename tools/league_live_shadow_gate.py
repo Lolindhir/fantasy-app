@@ -40,13 +40,14 @@ STAGE_OUTPUTS = {
     "league": ("public/data/League.json", "public/data/DecisionWindows.json",
                "public/data/Matchups.json", "public/data/FantasyGameContext.json",
                "public/data/PlayerWeekFantasy.json", "public/data/WeeklyRecaps.json",
+               "public/data/PlayerAwardHistory.json",
                "public/data/Timestamps.json",
                # Existence is only a weak readiness signal: exact configured
                # future-season partitions and owner parity require separate
                # canonical evidence before any real early exit.
                "public/data/Drafts.json", "public/data/Transactions.json",
                f"{DATA_DERIVED_ROOT}/league-drafts", f"{DATA_DERIVED_ROOT}/league-transactions",
-               f"{DATA_DERIVED_ROOT}/weekly-awards"),
+               f"{DATA_DERIVED_ROOT}/weekly-awards", f"{DATA_DERIVED_ROOT}/weekly-recaps"),
 }
 
 

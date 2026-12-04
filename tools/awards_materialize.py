@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C2b shadow materializer for the existing standings and recap writer scopes.
+"""Award materializer for existing standings and paired weekly writer scopes.
 
 Read-only --check or explicit --write. No App delivery, model selection
 changes or consumer cutover. The same candidate materializer is used by
@@ -170,7 +170,8 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     try:
-        report = materialize(args.repo_root, args.product, args.scope, league=args.league, check_only=args.check)
+        report = materialize(args.repo_root, args.product, args.scope, league=args.league, check_only=args.check,
+                             source_weekly=args.product == WEEKLY)
     except (ValueError, KeyError, TypeError, OSError, RuntimeError) as error:
         print(f"awards shadow materialization: {error}", file=sys.stderr)
         return 1

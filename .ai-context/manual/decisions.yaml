@@ -3505,3 +3505,13 @@ decisions:
         - Existing App behavior remains the comparison baseline until a separately approved consumer migration.
       negative:
         - Additional materialization work and temporary parallel persistence require measured live cost and parity checks.
+
+    amendmentC3: >-
+      Issue #1672 C3 moves weekly award selection and cross-season aggregation to weekly-awards;
+      the shared recap core supplies canonical eligibility and selection evidence, then renders the
+      unchanged weekly-recaps compatibility projection from the neutral results. TeamWeekPerformance
+      remains the sole official team-winner owner. Both existing weekly writer scopes and clean-root
+      restore use one prevalidated paired batch. The App history publisher validates central history
+      and occurrence receipts and does not aggregate recaps. No new rule, model, UI schema, scheduler,
+      permission or write prefix. Season awards and records are unchanged. Revert the writer and
+      reader together to roll back; merge requires independent review and full CI/restore evidence.

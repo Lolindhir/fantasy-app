@@ -646,7 +646,7 @@ dataSources:
     category: generated-output
     role: Weekly player award counts and week lists per player across all seasons
     description: >
-      Rendered from the season recap models (Issue #499, ADR-086): Players[] with Counts, Total and Entries per award, Seasons[] with the weeks that have awards. Name, Position and
+      Rendered from neutral weekly-awards history and its validated season partitions (C3, ADR-101): Players[] with Counts, Total and Entries per award, Seasons[] with the weeks that have awards. Name, Position and
       Picture come from the league-history PlayerRefs resolver. Timestamps.json key PlayerAwardHistory; written only on a semantic difference.
 
   nflSchedule:
@@ -910,6 +910,6 @@ leagueAwardsShadow:
   contract: .ai-context/manual/league-awards.yaml
   products: [data-derived/season-awards, data-derived/weekly-awards]
   materializer: tools/awards_materialize.py
-  inputs: Canonical league and season identity, selected legacy models, persisted standings and weekly recap parity, independent team-week-performance, season-statistics as required by the existing model.
+  inputs: Canonical league and season identity, selected legacy models, persisted standings and shared recap eligibility/player selection inputs, independent team-week-performance, season-statistics as required by the existing model.
   delivery: public/data/AwardCatalog.json via tools/award_catalog_app_publish.py (code-owned definitions, no result ownership).
-  ownership: C2b shadows only; current productive readers remain unchanged. No consumer file is an input.
+  ownership: C3 weekly awards and history are the shared owner; recaps are paired compatibility projections. Season awards remain C2b shadows. No consumer file is an input.

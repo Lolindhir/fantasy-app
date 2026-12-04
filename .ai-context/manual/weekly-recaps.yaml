@@ -36,7 +36,7 @@ architecture:
   logicalLayer: Shared Derived Data (editorial product semantics, computed)
   persistence: >-
     ADR-089 (Issue #1571): data-derived/weekly-recaps/<CanonicalLeagueID>/<Season>.json holds the season model (incl. PlayerAwards), written by
-    tools/weekly_recaps_materialize.py only on a byte difference (no clock inside). Identity: CanonicalLeagueID + Season + the selected weekly-recap model
+    tools/awards_materialize.py in the paired weekly batch only on a byte difference (no clock inside). Identity: CanonicalLeagueID + Season + the selected weekly-recap model
     (data-meta). Invalidation: canonical league matchups and weekly rosters, the products league-standings, team-week-performance and player-week-fantasy,
     nfl-games, model versions. Every season is a pure function of those inputs and covered by the restore probe. Writers: league-live.yml (current) and
     update-history.yml (all completed seasons). The App files WeeklyRecaps.json, past_seasons archives and PlayerAwardHistory.json are rendered from the
@@ -54,7 +54,7 @@ architecture:
     - The WeeklyRecaps.json contract (SchemaVersion 1) is unchanged.
 
 decisions:
-  R1: Computed function plus persisted product (amended by ADR-089). resolve(CanonicalLeagueID, Season) returns the season model; tools/weekly_recaps_materialize.py persists it, tools/weekly_recaps_app_publish.py renders the App files from it only on a semantic difference.
+  R1: Computed function plus persisted product (amended by ADR-089). resolve(CanonicalLeagueID, Season) returns the season model; tools/awards_materialize.py persists the compatibility projection, tools/weekly_recaps_app_publish.py renders the App files from it only on a semantic difference.
   R2: >-
     The week basis is LeagueScoredWeek (ADR-071) instead of Matchups CompletionState = final, so the recap and its TeamAwards (which follow the
     team-week-performance partition and thus LeagueScoredWeek) cover the same week. Shadow finding (step 2): the current season is identical, but in completed
@@ -155,7 +155,7 @@ playerAwards:
       The frontend only displays counts and lists; Name, Position and Picture come from the league-history PlayerRefs resolver (LeaguePlayerReferenceResolver, season-aware, never
       guessed in the frontend) and are the fallback for players that Players.json no longer lists.
     freshness: >-
-      Since ADR-089 the file is rendered from the persisted weekly-recaps product of every season (no published archive is an input); League Live materializes only the
+      Since C3 (ADR-101) the file is rendered from neutral weekly-awards history and validated referenced season partitions (no recap or archive is an input); League Live materializes only the
       current season, the weekly history scope all completed seasons. The file is written only on a semantic difference and updates Timestamps.json PlayerAwardHistory.
   history: >-
     Seasons 2024, 2025 and the current season are produced by the existing writers: the weekly update-history run (completed seasons) and League Live (current season).
@@ -188,3 +188,10 @@ awardShadowC2b:
   contract: .ai-context/manual/league-awards.yaml
   note: >-
     C2b weekly-awards is a separate shadow product after recap materialization. It independently retains TWP winners even for weeks without recap coverage; the existing App recap/history publisher remains productive.
+
+weeklyAwardCutoverC3:
+  contract: .ai-context/manual/league-awards.yaml
+  precedence: Supersedes C2b shadow order and earlier recap-owned award/history generation descriptions.
+  ownership: Shared recap core owns editorial facts and eligibility; weekly-awards owns player selection and history; team-week-performance owns official team winners.
+  persistence: tools/awards_materialize.py writes weekly-awards and weekly-recaps together; the standalone legacy recap replay remains a parity control, not a workflow writer.
+  compatibility: Same recap and PlayerAwardHistory App schemas, selected models and award rules. The App publisher validates and renders central history without recalculating it.

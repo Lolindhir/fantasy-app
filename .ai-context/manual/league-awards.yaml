@@ -1,11 +1,11 @@
 schemaVersion: 1
 trackingIssue: 1672
-status: shadow-approved
+status: weekly-cutover-season-shadow
 logicalLayer: Shared Derived Data
 purpose: >
   Consumer-neutral award partitions and cross-season history. C2b shadow
-  publication uses the existing legacy winners and rules; no consumer
-  cutover, new formula, model selection or retrospective rule correction.
+  publication uses the existing legacy winners and rules. C3 transfers weekly
+  award selection and history delivery without changing any rule, model or historical winner.
 products:
   season-awards:
     paths:
@@ -20,9 +20,9 @@ products:
     paths:
       - data-derived/weekly-awards/<CanonicalLeagueID>/<Season>.json
       - data-derived/weekly-awards/<CanonicalLeagueID>/history.json
-    inputs: [canonical league manifest, season-specific roster and member facts, canonical matchup rows, season scoring settings and lineup slots, historical NFL positions, week finality, weekly-recaps, team-week-performance]
+    inputs: [canonical league manifest, season-specific roster and member facts, canonical matchup rows, season scoring settings and lineup slots, historical NFL positions, week finality, shared recap eligibility and player selection evidence, team-week-performance]
     scope: Current-season live or completed historical seasons; aggregate all expected siblings, explicitly mark missing partitions.
-    legacyOwners: [weekly-recaps, team-week-performance]
+    owner: weekly-awards (player awards and cross-season history); team-week-performance remains the official team winner owner
     writers: [league-live.yml league, update-history.yml update]
 identity:
   - CanonicalLeagueID and CanonicalLeagueSeasonID, season-specific CanonicalLeagueRosterID and CanonicalLeagueMemberID
@@ -37,7 +37,7 @@ contract:
   catalogue: Code-owned global definitions, labels, descriptions, Unicode icon descriptors, presentation variants and stable definition IDs.
   gaps: Missing inputs are explicit unavailable/partial/not-applicable states as applicable; no fabricated winners.
   eligibility: Existing legacy recap inclusion and selected WeeklyRecap model govern player awards; TWP team awards are independent of recap inclusion.
-  compatibility: Existing legacy winner IDs, ties, ordering, values and display are the same-input technical baseline; all previous owners stay active.
+  compatibility: Existing legacy winner IDs, ties, ordering, values and display are the same-input technical baseline; season award and record ownership remains unchanged.
   invalidation: Narrow consumed-field digests; no clock or App output inputs. Only real input/rule changes alter deterministic partitions.
   siblingReceipts: Season award-history-occurrences-coverage-v2 and weekly award-history-occurrences-coverage-v3 include selected Models, relevant source and week coverage, result state/reason/finality and consumed occurrence order; weekly also labels TWP snapshot observations and hashes. No display text or entire sibling bytes.
   siblingValidation: Exact product model kind, target-season metadata, full definition inventory, rule IDs, canonical scored bounds/finality receipts, coherent recap and TWP source/result states, shared TWP provenance and required matchup witnesses. Historical model, bounds or scoring configuration contradictions abort; no sibling recalculation by the other writer.
@@ -63,8 +63,8 @@ assembly: tools/derived_data_lib/league_awards/assembly.py
 validation:
   - Explicit write/check and bounded paths, reject symlinks, invalid identities, mixed selected and sibling scope or orphan paths; no automatic deletion.
   - Build all selected documents and validate before replacing any file. The enclosing existing rebuild-and-retry commit is the publication transaction.
-  - Same-input weekly recap replay verifies persisted legacy model and carries explicit skip evidence absent from its old schema.
-  - Clean-root and productive-like restore after upstream Standings/Recaps, second-pass byte no-op and poisoned-output rebuild; no restore exclusion.
+  - C2b recap replay is a parity control only. The C3 writer selects from the shared core, emits source receipts and projects the unchanged recap schema from the neutral results.
+  - Clean-root and productive-like restore after upstream Standings/TWP; weekly award and recap outputs are rebuilt together, second-pass byte no-op and poisoned-output rebuild; no restore exclusion.
   - Historical parity, Fast/Deep routing, independent C2b delta review, live readback and runtime/cost evidence before cutover.
 historicalReconciliation:
   live: Standings refreshes all season awards on its existing bounded league manifest; weekly only current season plus cross-season aggregate.
@@ -91,4 +91,12 @@ appDelivery:
   publisher: tools/award_catalog_app_publish.py
   timestampsKey: AwardCatalog
   source: Same-commit code catalogue, never the persisted catalogue as a computation input.
-  consumerStatus: No Angular read or legacy publisher cutover in C2b.
+  consumerStatus: C3 keeps existing Angular contracts; weekly recap and player history App delivery now use the paired recap projection and neutral history respectively.
+
+weeklyCutoverC3:
+  materialization: Shared recap core -> neutral weekly award partition and history -> compatibility recap, in one prevalidated scoped batch.
+  receipts: Source-based weekly-recap-eligibility and weekly-player-selection receipts describe consumed canonical facts and model inputs; legacy weekly-recaps receipts remain valid for untouched sibling partitions until their owner refreshes them.
+  delivery: PlayerAwardHistory.json reads the neutral history and exactly its present sibling partitions, validating references and receipts before writing. No recap aggregation fallback.
+  publication: Both existing weekly writers use the same materializer and existing path allowances; no additional workflow, permission or schedule. Contradictions abort publication.
+  restore: One paired rebuild per pass, independent byte digests and write counts for both products; no exemption for either product.
+  rollback: Revert C3 writer and consumer changes and regenerate with the previous C2b owners; retain generated files, no destructive deletion.
