@@ -305,6 +305,32 @@ def validate_season_partition(document: Mapping[str, Any], scope: Scope) -> None
 
 
 
+# C3 receipts are a versioned multi-source projection, not a persisted recap.
+# A season-level marker distinguishes the empty-season case as well.
+WEEKLY_ELIGIBILITY_ROLE = "weekly-eligibility"
+WEEKLY_SELECTION_ROLE = "weekly-player-selection"
+WEEKLY_ELIGIBILITY_SOURCE = "weekly-recap-eligibility"
+WEEKLY_ELIGIBILITY_PROJECTION = "weekly-eligibility-v1"
+WEEKLY_SELECTION_PROJECTION = "weekly-player-selection-v1"
+WEEKLY_EXCLUDED_STATES = frozenset({"matchups-missing", "matchups-empty", "pairings-excluded"})
+WEEKLY_GAP_STATES = frozenset({
+    "weekly-roster-unavailable", "starter-evidence-unavailable", "starter-points-unavailable",
+    "starter-identity-unavailable", "nfl-team-identity-unavailable", "nfl-week-game-ambiguous",
+    "starter-count-insufficient", "nfl-game-identity-unavailable", "nfl-game-count-insufficient",
+    "canonical-game-unavailable", "canonical-score-unavailable", "kickoff-unavailable",
+})
+
+
+def weekly_eligibility_source(document: Mapping[str, Any]) -> str:
+    """Identify one receipt family per partition, including empty seasons."""
+    roles = [r["Role"] for r in document["Inputs"]]
+    legacy = roles.count("weekly-recaps")
+    source = roles.count(WEEKLY_ELIGIBILITY_ROLE)
+    _require((legacy, source) in {(1, 0), (0, 1)}, "Mixed or missing weekly eligibility receipt family")
+    _require(not legacy or WEEKLY_SELECTION_ROLE not in roles, "Mixed weekly selection receipt family")
+    return "weekly-recaps" if legacy else WEEKLY_ELIGIBILITY_SOURCE
+
+
 def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                                 selected_models: Mapping[str, str] | None = None,
                                 expected_weeks: list[int] | None = None,
@@ -330,6 +356,8 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
     receipts = document["Inputs"]
     roles = [r["Role"] for r in receipts]
     source_base = f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}"
+    eligibility_source = weekly_eligibility_source(document) if weekly else None
+    source_based = eligibility_source == WEEKLY_ELIGIBILITY_SOURCE
     product = "weekly-recaps" if weekly else "league-standings"
     required = {
         "scored-week-bounds": (f"{source_base}/league.json", "scored-week-bounds-v1"),
@@ -337,6 +365,9 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
         "same-season-roster-identity": (f"{source_base}/rosters.json", "season-team-identity-v1"),
         product: (f"{DATA_DERIVED_ROOT}/{product}/{scope.league}/{scope.season}.json", "awards-consumed-v1"),
     }
+    if source_based:
+        del required["weekly-recaps"]
+        required[WEEKLY_ELIGIBILITY_ROLE] = (source_base, WEEKLY_ELIGIBILITY_PROJECTION)
     for role, (path, projection) in required.items():
         matches = [r for r in receipts if r["Role"] == role]
         _require(len(matches) == 1 and matches[0]["State"] == "present"
@@ -381,14 +412,25 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
         sources = coverage["Sources"]
         _require(len(sources) == 2 * len(expected) and
                  {(s["Product"], s["Week"]) for s in sources} ==
-                 {(product, w) for product in ("team-week-performance", "weekly-recaps") for w in expected}
+                 {(product, w) for product in ("team-week-performance", eligibility_source) for w in expected}
                  and all(s["Season"] == scope.season for s in sources), "Incomplete weekly source coverage")
         source_by_week = {(s["Product"], s["Week"]): s for s in sources}
+        if source_based:
+            selected = [w for w in expected if models["WeeklyRecap"] == "weekly-recap-v2"
+                        and source_by_week[(eligibility_source, w)]["State"] == "evaluated"]
+            actual = [r for r in receipts if r["Role"] == WEEKLY_SELECTION_ROLE]
+            _require(len(actual) == len(selected) and all(
+                sum(r["Path"] == f"{source_base}/matchups/week-{w}.json"
+                    and r["ProjectionID"] == WEEKLY_SELECTION_PROJECTION and r["State"] == "present"
+                    for r in actual) == 1 for w in selected), "Wrong source player selection receipt inventory")
+            _require(set(roles) <= set(required) | {
+                "team-week-performance", "matchup-award-witnesses", WEEKLY_SELECTION_ROLE},
+                "Unexpected source weekly receipt role")
         for week in document["Weeks"]:
             w = week["Week"]
             team = [r for r in week["Results"] if r["DefinitionID"] in teams]
             player = [r for r in week["Results"] if r["DefinitionID"] in players]
-            recap_state = source_by_week[("weekly-recaps", w)]["State"]
+            recap_state = source_by_week[(eligibility_source, w)]["State"]
             skip_states = {"legacy-recap-starter-evidence-gap", "legacy-recap-week-excluded"}
             _require(recap_state in skip_states | {"evaluated"}, "Invalid recap source state")
             if models["WeeklyRecap"] == "weekly-recap-v1":

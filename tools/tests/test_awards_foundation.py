@@ -350,6 +350,60 @@ class ScratchPartitionTests(unittest.TestCase):
                 "FinalityEvidence": f"{DATA_SOURCE_ROOT}/nfl/game-finality/{w.scope.season}.json:REG-W2;league:scored-week-confirmed"}
         return w, recap, {1: rows, 2: rows2}, {1: twp, 2: twp2}
 
+    def test_source_receipts_replace_recap_dependency_without_changing_results(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        season = w.scope.season
+        evidence = {
+            "Eligibility": {week: {"CanonicalLeagueID": w.scope.league, "Season": season, "Week": week,
+                                   "State": "eligible" if week == 1 else "pairings-excluded"}
+                            for week in (1, 2)},
+            "PlayerSelection": {1: {"Model": "weekly-recap-v2", "Season": season, "Week": 1,
+                                    "State": "resolved", "Matchups": [{"Score": 20}], "Slots": []}},
+        }
+        def build():
+            return partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp,
+                                           source_evidence=evidence)
+        old = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        doc = build()
+        self.assertEqual(doc, build())
+        self.assertEqual(old["Weeks"], doc["Weeks"])
+        self.assertEqual(old["Coverage"]["Gaps"], doc["Coverage"]["Gaps"])
+        self.assertEqual("weekly-recap-eligibility", contracts.weekly_eligibility_source(doc))
+        self.assertNotIn("weekly-recaps", [r["Role"] for r in doc["Inputs"]])
+        core = copy.deepcopy(recap)
+        del core["Weeks"][0]["PlayerAwards"]
+        self.assertEqual(recap, adapters.render_weekly_recaps(core, doc, w.scope))
+        summary = history.weekly_history(self.lineage(w), {season: doc}, season)
+        old_summary = history.weekly_history(self.lineage(w), {season: old}, season)
+        self.assertEqual(old_summary["Aggregations"], summary["Aggregations"])
+        self.assertEqual(weekly_recaps.player_award_history({season: recap}, lambda pid, year: {}),
+                         history.render_player_history(self.lineage(w), summary, {season: doc}, lambda pid, year: {}))
+
+        evidence["PlayerSelection"][1]["Matchups"][0]["Score"] = 21
+        corrected = build()
+        self.assertEqual(doc["Weeks"], corrected["Weeks"])
+        self.assertNotEqual(doc["Inputs"], corrected["Inputs"])
+        # A non-winner correction must not invalidate the aggregation of
+        # unchanged occurrences/coverage.
+        self.assertEqual(summary, history.weekly_history(self.lineage(w), {season: corrected}, season))
+
+        for mutation in ("mixed", "missing", "wrong-path", "wrong-projection"):
+            bad = copy.deepcopy(doc)
+            entry = next(r for r in bad["Inputs"] if r["Role"] == "weekly-player-selection")
+            if mutation == "mixed":
+                bad["Inputs"].extend(r for r in old["Inputs"] if r["Role"] == "weekly-recaps")
+            elif mutation == "missing":
+                bad["Inputs"].remove(entry)
+            elif mutation == "wrong-path":
+                entry["Path"] += ".wrong"
+            else:
+                entry["ProjectionID"] = "awards-consumed-v1"
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                contracts.validate_complete_partition(bad, w.scope)
+        evidence["Eligibility"][2]["State"] = "eligible"
+        with self.assertRaisesRegex(ValueError, "excluded source week"):
+            build()
+
     def test_weekly_coverage_and_team_awards_independent_of_recap(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)

@@ -275,14 +275,15 @@ def render_weekly_recaps(core: dict, partition: dict, scope: Scope) -> dict:
     The C3 comparison still checks the old team projection where present.
     It does not select winners or insert recap weeks outside core eligibility.
     """
-    from .contracts import validate_complete_partition
+    from .contracts import validate_complete_partition, weekly_eligibility_source
 
     validate_complete_partition(partition, scope)
     if (partition["Product"] != "weekly-awards" or core["SchemaVersion"] != 1
             or str(core["Season"]) != str(scope.season)):
         raise ValueError("Wrong weekly recap projection scope")
+    eligibility_source = weekly_eligibility_source(partition)
     eligible = {source["Week"] for source in partition["Coverage"]["Sources"]
-                if source["Product"] == "weekly-recaps" and source["State"] == "evaluated"}
+                if source["Product"] == eligibility_source and source["State"] == "evaluated"}
     rows = {row["Week"]: row for row in core["Weeks"]}
     if len(rows) != len(core["Weeks"]) or set(rows) != eligible:
         raise ValueError("Core/award eligibility contradiction")

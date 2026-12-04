@@ -188,8 +188,16 @@ class HistoricalBaselineTests(unittest.TestCase):
                     self.assertEqual(files[Path("weekly-awards") / league / f"{year}.json"], partition)
                     self.assertEqual(legacy, recap)
                     self.assertEqual(json.dumps(legacy, ensure_ascii=False), json.dumps(recap, ensure_ascii=False))
-                    documents[year] = partition
-            summary = files[Path("weekly-awards") / league / "history.json"]
+                    source_partition, source_recap = assembly.build_weekly_from_core(
+                        ROOT, league, lineage, year, metadata, source_receipts=True)
+                    self.assertEqual(partition["Weeks"], source_partition["Weeks"])
+                    self.assertEqual(partition["Coverage"]["Gaps"], source_partition["Coverage"]["Gaps"])
+                    self.assertEqual(json.dumps(legacy, ensure_ascii=False), json.dumps(source_recap, ensure_ascii=False))
+                    # Mix old historical siblings with the new current-season
+                    # receipt family during the two-writer migration.
+                    documents[year] = source_partition if year == current else partition
+            from derived_data_lib.league_awards import history as award_history
+            summary = award_history.weekly_history(lineage, documents, current)
             get_ref = lambda pid, year: resolver.resolve(pid, year)
             self.assertEqual(player_award_history(old["Recaps"], get_ref),
                              history.render_player_history(lineage, summary, documents, get_ref))
