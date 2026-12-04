@@ -554,7 +554,10 @@ conflictPreflight:
       longer reproduce is dropped only when fewer than two of its competing identities in the
       persisted identity set of the same run still hold the token (ID or alias); otherwise it
       stays quarantined. Historical conflicts (LastObservedSeason before the observation season)
-      are never changed by this step. Deleting historical conflicts and merging duplicate identities
+      are never changed by this step; a conflict spanning earlier seasons keeps those seasons and
+      only loses the current one, and only status ambiguous is re-derived. From the next season
+      on, conflicts not cleaned up before the rollover become historical and are no longer
+      re-derived. Deleting historical conflicts and merging duplicate identities
       are separate, separately approved steps.
   notYetApproved:
     - automatic application of proposals

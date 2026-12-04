@@ -282,16 +282,26 @@ def build_provider_mapping_payload(
                     if value not in (None, ""):
                         holders[(str(provider_key), str(value))].add(cid)
 
-        def still_live(item: dict[str, Any]) -> bool:
-            if int(item.get("LastObservedSeason") or 0) != observation_season:
-                return True  # historical conflicts are never re-derived here
-            if conflict_key(item) in reproduced:
-                return True
+        def rederive(item: dict[str, Any]) -> dict[str, Any] | None:
+            """Return the conflict to keep (possibly with its current season cut off) or None."""
+
+            if (
+                int(item.get("LastObservedSeason") or 0) != observation_season
+                or str(item.get("Status") or "ambiguous") != "ambiguous"
+                or conflict_key(item) in reproduced
+            ):
+                return item  # historical, other status or reproduced by today's claims
             held_by = holders.get((str(item.get("Provider")), str(item.get("ExternalID"))), set())
             competing = {str(v) for v in item.get("CanonicalPlayerIDs") or []}
-            return len(competing & held_by) >= 2
+            if len(competing & held_by) >= 2:
+                return item  # still two live holders: stays quarantined
+            first = int(item.get("FirstObservedSeason") or observation_season)
+            if first < observation_season:
+                # Earlier seasons are history and stay; only the current season is withdrawn.
+                return dict(item, LastObservedSeason=observation_season - 1)
+            return None
 
-        conflicts = [item for item in conflicts if still_live(item)]
+        conflicts = [kept for kept in (rederive(item) for item in conflicts) if kept is not None]
 
     conflict_by_key = {conflict_key(item): item for item in conflicts}
 
