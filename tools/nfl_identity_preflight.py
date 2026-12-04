@@ -57,6 +57,20 @@ def _ids(record: dict[str, Any]) -> dict[str, set[str]]:
     return result
 
 
+def live_holders(records: list[dict[str, Any]], provider: str, external_id: str) -> int:
+    """Number of competing identities that currently hold the token (ID or alias).
+
+    A persisted conflict with fewer than two live holders is no live ambiguity any
+    more; it is a candidate for re-derivation, never an automatic deletion.
+    """
+
+    count = 0
+    for record in records:
+        if str(external_id) in _ids(record).get(provider, set()):
+            count += 1
+    return count
+
+
 def classify(records: list[dict[str, Any]], conflict_provider: str) -> tuple[str, list[str]]:
     """Return (class, reasons) for the identity records competing for one token."""
 
@@ -108,8 +122,10 @@ def build_report(repo_root: Path) -> dict[str, Any]:
             cls, reasons = "insufficient-evidence", ["fewer than two resolvable identity records"]
         else:
             cls, reasons = classify(records, str(conflict.get("Provider")))
+        live = live_holders(records, str(conflict.get("Provider")), str(conflict.get("ExternalID")))
         items.append(
             {
+                "LiveHolders": live,
                 "Provider": conflict.get("Provider"),
                 "ExternalID": conflict.get("ExternalID"),
                 "CanonicalPlayerIDs": cids,
@@ -119,6 +135,7 @@ def build_report(repo_root: Path) -> dict[str, Any]:
             }
         )
     classes = Counter(i["Class"] for i in items)
+    liveness = Counter("live-ambiguity" if i["LiveHolders"] >= 2 else "rederive-candidate" for i in items)
     by_provider = Counter((str(i["Provider"]), i["Class"]) for i in items)
     total = len(items)
     return {
@@ -126,6 +143,7 @@ def build_report(repo_root: Path) -> dict[str, Any]:
         "ReadOnly": True,
         "Total": total,
         "ByClass": dict(classes),
+        "ByLiveness": dict(liveness),
         "ByProviderAndClass": {f"{p}|{c}": n for (p, c), n in sorted(by_provider.items())},
         "ProposalShare": round(classes.get("same-person-split-proposal", 0) / total, 4) if total else 0.0,
         "Note": "Proposals are never applied automatically; applying needs the adjudication review.",
@@ -142,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if args.output:
         Path(args.output).write_text(text, encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("Total", "ByClass", "ProposalShare")}, ensure_ascii=False))
+    print(json.dumps({k: report[k] for k in ("Total", "ByClass", "ByLiveness", "ProposalShare")}, ensure_ascii=False))
     return 0
 
 
