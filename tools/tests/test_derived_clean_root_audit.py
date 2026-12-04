@@ -293,6 +293,34 @@ class CleanRootProbeTests(unittest.TestCase):
         self.assertIn("missing Week 6", candidate["Reason"])
         self.assertFalse(candidate["ReadyForPublication"])
 
+    def test_awards_candidate_reuses_existing_restore_roots_and_is_advisory(self):
+        self.publish_all_stable()
+        witness = {"RepositoryCommit": "a" * 40, "SourceTree": "b" * 40, "MetadataTree": "c" * 40}
+        with patch.object(probe, "_schedule_outlook_source_witness", return_value=witness), \
+             patch.object(probe, "_awards_candidate_digests",
+                          return_value={"weekly-awards/league/2024.json": "digest"}) as digests:
+            result = self.run_audit(include_awards_candidate=True)
+        candidate = result["AdvisoryAwardsCandidate"][LEAGUE]
+        self.assertTrue(result["ReadyForFullRestore"])
+        self.assertTrue(candidate["VerifiedCandidatePass"])
+        self.assertTrue(candidate["SecondPassByteIdentical"])
+        self.assertFalse(candidate["ReadyForPublication"])
+        self.assertEqual(3, digests.call_count)
+        self.assertEqual(3, self.calls.count(("player-week-fantasy", LEAGUE)))
+        self.assertIn("Awards & Records", probe.render_summary(result))
+        self.assertFalse((self.root / "data-derived/weekly-awards").exists())
+
+    def test_awards_candidate_detects_empty_normal_difference_without_live_gate_change(self):
+        self.publish_all_stable()
+        with patch.object(probe, "_schedule_outlook_source_witness", return_value={"RepositoryCommit": "a" * 40}), \
+             patch.object(probe, "_awards_candidate_digests",
+                          side_effect=[{"x": "fresh"}, {"x": "fresh"}, {"x": "poison"}]):
+            result = self.run_audit(include_awards_candidate=True)
+        self.assertTrue(result["ReadyForFullRestore"])
+        candidate = result["AdvisoryAwardsCandidate"][LEAGUE]
+        self.assertEqual("restore-defect", candidate["Status"])
+        self.assertFalse(candidate["VerifiedCandidatePass"])
+
     def test_published_behind_is_a_hint_not_a_failure(self):
         self.publish_all_stable()
         self.publish(f"player-valuation/{LEAGUE}/2024/week-00.json", "old")

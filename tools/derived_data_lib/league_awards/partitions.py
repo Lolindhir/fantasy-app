@@ -10,6 +10,7 @@ from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from ..models.awards import v3
+from ..season_statistics import SCHEMA_VERSION as STATISTICS_SCHEMA_VERSION
 from . import adapters, catalog, contracts, weekly_witnesses
 from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_season_partition
 
@@ -76,7 +77,7 @@ def _projection(rows: list[dict], keys: tuple[str, ...]) -> list[dict]:
 def _statistics_projection(statistics: dict | None, model: str) -> dict | None:
     if statistics is None:
         return None
-    if statistics["SchemaVersion"] != 1 or statistics["Models"]["SeasonStats"] != "season-stats-v1":
+    if statistics["SchemaVersion"] != STATISTICS_SCHEMA_VERSION or statistics["Models"]["SeasonStats"] != "season-stats-v1":
         raise ValueError("Unsupported season-statistics contract for legacy award replay")
     rows = _projection(statistics["Teams"], ("TeamID", "ProjectionDelta", "ProjectionGames",
                                              "AboveAverageOpponentWins", "AboveAverageOpponents"))

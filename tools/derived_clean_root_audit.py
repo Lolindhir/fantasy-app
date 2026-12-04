@@ -329,6 +329,7 @@ def _prepare(shadow: Path, source: Path, *, published: bool) -> None:
 
 def audit(
     repo_root: Path, *, leagues: list[str] | None = None, candidate_model_id: str | None = None,
+    include_awards_candidate: bool = False,
 ) -> dict[str, Any]:
     """Rebuild every product with and without existing Derived/App files and compare with the published ones.
 
@@ -343,7 +344,8 @@ def audit(
         raise ValueError("No league found in data-meta")
     if candidate_model_id is not None:
         get_model(candidate_model_id, kind="schedule-outlook")
-    source_before = _schedule_outlook_source_witness(source) if candidate_model_id is not None else None
+    source_before = _schedule_outlook_source_witness(source) if candidate_model_id is not None or include_awards_candidate else None
+    awards_advisory: dict[str, dict[str, Any]] = {}
     advisory: dict[str, dict[str, Any]] = {}
     units: list[Unit] = [
         (product, None if product in GLOBAL_PRODUCTS else league)
@@ -404,6 +406,46 @@ def audit(
                 if candidate["CandidatePass"]:
                     candidate["Status"] = ("verified-candidate" if source_verified
                                            else "unverified-candidate")
+        if include_awards_candidate:
+            # Reuse the already restored upstream roots; never run another full
+            # PWF/TWP reconstruction or add a new product to the live inventory.
+            for league_id in league_ids:
+                try:
+                    upstream = [(product, league_id) for product in (
+                        PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, SEASON_STATISTICS,
+                        LEAGUE_STANDINGS, LEAGUE_TEAMS, WEEKLY_RECAPS)] + [(NFL_GAMES, None)]
+                    for unit in upstream:
+                        first, other = empty[unit], normal[unit]
+                        if first["error"] or other["error"]:
+                            raise ValueError(f"Upstream {unit_key(unit)} blocked: {first['error'] or other['error']}")
+                        if (len(first["files"]) != 2 or first["writes"][1] != 0
+                                or first["files"][0] != first["files"][1]):
+                            raise ValueError(f"Upstream {unit_key(unit)} second-pass no-op failed")
+                    first_digests = _awards_candidate_digests(empty_root, league_id)
+                    second_digests = _awards_candidate_digests(empty_root, league_id)
+                    normal_digests = _awards_candidate_digests(normal_root, league_id)
+                    stable = first_digests == second_digests
+                    equal = first_digests == normal_digests
+                    awards_advisory[league_id] = {
+                        "Status": "candidate-pass" if stable and equal else "restore-defect",
+                        "CandidatePass": stable and equal, "SecondPassByteIdentical": stable,
+                        "EmptyAndNormalIdentical": equal, "PartitionCount": len(first_digests),
+                        "DigestDifferences": _diff(first_digests, normal_digests) if not equal else {},
+                        "ProviderFreshnessVerified": False, "ReadyForPublication": False,
+                    }
+                except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                    awards_advisory[league_id] = {
+                        "Status": "blocked-candidate", "CandidatePass": False,
+                        "VerifiedCandidatePass": False, "Reason": str(exc),
+                        "ProviderFreshnessVerified": False, "ReadyForPublication": False,
+                    }
+            source_verified = source_before is not None and source_before == _schedule_outlook_source_witness(source)
+            for candidate in awards_advisory.values():
+                candidate["SourceRevisionVerified"] = source_verified
+                candidate["SourceRevisionWitness"] = source_before if source_verified else None
+                candidate["VerifiedCandidatePass"] = bool(candidate["CandidatePass"] and source_verified)
+                if candidate["CandidatePass"]:
+                    candidate["Status"] = "verified-candidate" if source_verified else "unverified-candidate"
     results: dict[str, dict[str, Any]] = {}
     for unit in units:
         product, league = unit
@@ -426,7 +468,19 @@ def audit(
     if candidate_model_id is not None:
         report["AdvisoryScheduleOutlookCandidate"] = advisory
         report["CandidateModelID"] = candidate_model_id
+    if include_awards_candidate:
+        report["AdvisoryAwardsCandidate"] = awards_advisory
     return report
+
+
+def _awards_candidate_digests(root: Path, league_id: str) -> dict[str, str]:
+    """Read-only C2a replay over the restored upstream products."""
+    from derived_data_lib.league_awards import scratch
+    files, _ = scratch.build_league(root, league_id)
+    if not files:
+        raise ValueError("Awards candidate produced no partitions")
+    return {path.as_posix(): hashlib.sha256(scratch.serialize(doc).encode("utf-8")).hexdigest()
+            for path, doc in files.items()}
 
 
 def _schedule_outlook_source_witness(root: Path) -> dict[str, str] | None:
@@ -599,6 +653,16 @@ def render_summary(result: dict[str, Any]) -> str:
                          f"{candidate.get('SnapshotCount', 0)} | {reason} |")
         lines += ["", "Candidate findings do not alter the existing product restore gate. "
                   "No Outlook snapshot has been published."]
+    if "AdvisoryAwardsCandidate" in result:
+        lines += ["", "### Awards & Records (C2a read-only candidate; advisory)",
+                  "", "| League | Candidate status | Partitions | Evidence |", "|---|---|---:|---|"]
+        for league, candidate in sorted(result["AdvisoryAwardsCandidate"].items()):
+            reason = str(candidate.get("Reason") or
+                         ("clean committed Source roots" if candidate.get("SourceRevisionVerified")
+                          else "source revision not verified")).replace("|", "/").replace("\n", " ")
+            lines.append(f"| {league} | {candidate['Status']} | "
+                         f"{candidate.get('PartitionCount', 0)} | {reason} |")
+        lines += ["", "No Awards candidate output was published; the productive restore gate is unchanged."]
     return "\n".join(lines) + "\n"
 
 
@@ -612,13 +676,15 @@ def main() -> int:
                         help="opt-in source-only, in-memory Schedule Outlook restore/replay (not a publisher)")
     parser.add_argument("--include-schedule-outlook-candidate", action="store_true",
                         help="advisory Outlook replay inside the existing full restore, reusing built shadows")
+    parser.add_argument("--include-awards-candidate", action="store_true",
+                        help="advisory isolated Awards replay reusing the existing full restore roots")
     parser.add_argument("--season", action="append", type=int,
                         help="candidate-only season selection; default all configured seasons")
     parser.add_argument("--model-id",
                         help="candidate-only explicit schedule-outlook model ID (no metadata default)")
     args = parser.parse_args()
     if args.schedule_outlook_candidate:
-        if args.include_schedule_outlook_candidate:
+        if args.include_schedule_outlook_candidate or args.include_awards_candidate:
             parser.exit(2, "Choose standalone or integrated candidate mode, not both\n")
         if not args.league or len(args.league) != 1 or not args.model_id:
             parser.exit(2, "Candidate replay requires exactly one --league and explicit --model-id\n")
@@ -640,6 +706,7 @@ def main() -> int:
         result = audit(
             args.repo_root, leagues=args.league,
             candidate_model_id=args.model_id if args.include_schedule_outlook_candidate else None,
+            include_awards_candidate=args.include_awards_candidate,
         )
     except (OSError, ValueError) as exc:
         parser.exit(2, f"Clean-root probe could not start: {exc}\n")
