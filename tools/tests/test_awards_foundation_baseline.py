@@ -16,14 +16,14 @@ TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
-from data_roots import data_derived_dir, data_meta_dir
+from data_roots import data_derived_dir, data_meta_dir, data_source_dir
 from league_metadata import list_league_ids, load_league_metadata, model_for
 from league_standings_sources import manifest, manifest_seasons, current_season
 from league_standings_app_publish import render_legacy_highlights, render_award_legend
 from weekly_recaps_app_publish import product_models
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver
 from derived_data_lib.weekly_recaps import player_award_history
-from derived_data_lib.league_awards import adapters, catalog, compare, contracts
+from derived_data_lib.league_awards import adapters, catalog, compare, contracts, weekly_witnesses, scratch
 from derived_data_lib.models.fixed_awards import legacy_v1, legend_v1, player_history_v1
 from team_week_performance_materialize import discover_finalized_weeks, _checked_week
 from team_week_performance import output_path, save_team_week_performance
@@ -79,6 +79,88 @@ class HistoricalBaselineTests(unittest.TestCase):
                 # from the same source/Derived inputs. Never an upstream input.
                 published = read(ROOT / "public/data/PlayerAwardHistory.json")
                 self.assertEqual(published, player_award_history(models, get_ref))
+
+    def test_weekly_awards_canonical_matchup_witnesses(self):
+        derived = data_derived_dir(ROOT)
+        checked = 0
+        for league in list_league_ids(data_meta_dir(ROOT)):
+            lineage = manifest(ROOT, league)
+            metadata = load_league_metadata(league, data_meta_dir(ROOT))
+            teams = read(derived / "league-teams" / f"{league}.json")
+            for season in manifest_seasons(lineage):
+                if season > current_season(lineage):
+                    continue
+                path = derived / "weekly-recaps" / league / f"{season}.json"
+                if not path.is_file():
+                    continue
+                witness = contracts.TeamWitnesses(contracts.Scope.from_manifest(lineage, season), teams)
+                model = model_for(metadata, season, "WeeklyRecap")
+                for week in read(path)["Weeks"]:
+                    raw = week.get("PlayerAwards")
+                    if raw is None or raw.get("State") != "available":
+                        continue
+                    number = week["Week"]
+                    source = (data_source_dir(ROOT) / "leagues" / league / "seasons" / str(season)
+                              / "matchups" / f"week-{number}.json")
+                    with self.subTest(league=league, season=season, week=number):
+                        result = weekly_witnesses.project_player_awards(raw, witness, number, model, read(source))
+                        self.assertEqual(raw, adapters.legacy_player_week_results(result))
+                        for award in result:
+                            for winner in award["Winners"]:
+                                self.assertTrue(winner["MatchupRef"]["CanonicalLeagueMatchupID"])
+                                checked += 1
+        self.assertGreater(checked, 0)
+
+    def test_awards_scratch_full_history_parity_and_poison_rebuild(self):
+        for league in list_league_ids(data_meta_dir(ROOT)):
+            with self.subTest(league=league), tempfile.TemporaryDirectory() as directory:
+                target = Path(directory)
+                files, old = scratch.build_league(ROOT, league)
+                current = old["CurrentSeason"]
+                weekly = files[Path("weekly-awards") / league / "history.json"]
+                seasonal = files[Path("season-awards") / league / "history.json"]
+                aliases = dict(catalog.PLAYER_ALIASES)
+                oracle = player_award_history(old["Recaps"], lambda pid, season: {})
+                overall = next(a for a in weekly["Aggregations"] if a["DefinitionID"] == "player-award-history"
+                               and a["Period"]["Kind"] == "all-time")
+                self.assertEqual([(p["PlayerID"], p["Total"], {aliases[k]: v for k, v in p["Counts"].items()})
+                                  for p in oracle["Players"]],
+                                 [(r["SubjectKey"]["ID"], r["Count"], r["Counts"]) for r in overall["Rows"]])
+                for s in oracle["Seasons"]:
+                    result = next(a for a in weekly["Aggregations"] if a["DefinitionID"] == "player-award-history"
+                                  and a["Period"].get("Season") == s["Season"])
+                    self.assertEqual(s["Weeks"], result["Coverage"]["EvaluatedWeeks"])
+                    self.assertEqual([(p["PlayerID"], p["Total"]) for p in s["Players"]],
+                                     [(r["SubjectKey"]["ID"], r["Count"]) for r in result["Rows"]])
+                for alias, definition in catalog.PLAYER_ALIASES:
+                    result = next(a for a in weekly["Aggregations"] if a["DefinitionID"] == definition)
+                    self.assertEqual([p["PlayerID"] for p in oracle["Leaders"][alias]], [k["ID"] for k in result["Leaders"]])
+                highlights = render_legacy_highlights(old["Standings"], current)
+                for item in highlights:
+                    definition = catalog.legacy_definition_id("legacy", item["Key"])
+                    row = next(a for a in seasonal["Aggregations"] if a["DefinitionID"] == definition)["Rows"][0]
+                    self.assertEqual(str(item["TeamID"]), row["SubjectKey"]["ID"])
+                    self.assertEqual(item.get("Count"), row.get("Count"))
+                legend = next(a for a in seasonal["Aggregations"] if a["DefinitionID"] == "award-legend")
+                self.assertEqual([(r["Key"], r["Occurrences"]) for r in render_award_legend(old["Standings"])],
+                                 [(r["SubjectKey"]["ID"], r["Count"]) for r in legend["Rows"]])
+                written = scratch.write_batch(ROOT, target, files)
+                self.assertEqual(len(files), written["Written"])
+                self.assertEqual(0, scratch.write_batch(ROOT, target, files, check_only=True)["WouldWrite"])
+                poison = [Path("weekly-awards") / league / "history.json", Path("season-awards") / league / "catalog.json",
+                          Path("weekly-awards") / league / f"{current}.json"]
+                for path in poison:
+                    (target / path).write_text("poison", encoding="utf-8")
+                rebuilt, _ = scratch.build_league(ROOT, league)
+                self.assertEqual(files, rebuilt)
+                self.assertEqual(set(p.as_posix() for p in poison),
+                                 set(scratch.write_batch(ROOT, target, rebuilt, check_only=True)["ChangedPaths"]))
+                self.assertEqual(3, scratch.write_batch(ROOT, target, rebuilt)["Written"])
+                self.assertEqual(0, scratch.write_batch(ROOT, target, rebuilt)["Written"])
+                print("C2a scratch receipt:", league, json.dumps(written, sort_keys=True),
+                      "weeks=", sum(len(doc["Weeks"]) for doc in files.values()
+                                    if doc["Product"] == "weekly-awards" and doc["Partition"] == "season"),
+                      "player occurrences=", sum(row["Count"] for row in overall["Rows"]))
 
     def test_twp_original_generator_byte_parity_in_scratch(self):
         targets = discover_finalized_weeks(ROOT)

@@ -176,7 +176,9 @@ def validate_result(result: Mapping[str, Any], scope: Scope) -> None:
         _require(result["DefinitionID"] in {"best-manager", "best-coach"}, "Missing selection rule")
         ref = result.get("SourceRef")
         _require(isinstance(ref, dict) and ref.get("Product") == "team-week-performance"
-                 and type(ref.get("ContractVersion")) is int and ref["ContractVersion"] > 0,
+                 and ((type(ref.get("ContractVersion")) is int and ref["ContractVersion"] > 0)
+                      or (ref.get("ContractVersion") is None and ref.get("State") == "missing"
+                          and result["ResultState"] == "unavailable")),
                  "Projection requires actual upstream contract provenance")
     else:
         registry.get_model(rule_id)
