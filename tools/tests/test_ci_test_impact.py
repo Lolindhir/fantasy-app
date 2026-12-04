@@ -174,7 +174,10 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
 
     def test_awards_foundation_selects_existing_derived_families(self):
-        for path in ("tools/awards_materialize.py",
+        for path in ("data-derived/season-awards/nfl-reise/2026.json",
+                      "data-derived/weekly-awards/nfl-reise/history.json",
+                      "public/data/AwardCatalog.json",
+                      "tools/awards_materialize.py",
                       "tools/award_catalog_app_publish.py",
                       "tools/derived_data_lib/league_awards/assembly.py",
                       "tools/derived_data_lib/league_awards/storage.py",
