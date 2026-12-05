@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { FantasyTeam, FantasyTeamSummary } from '../../../core/models/league.models';
 import type { NFLTeam, Player, PlayerIdentitySummary } from '../../../core/models/player.models';
+import type { PlayerAwardHistoryPlayer, PlayerAwardHistoryReadModel } from '../../../core/models/player-award-history.models';
 import type {
   WeeklyRecapBestManager,
   WeeklyRecapBestCoach,
@@ -62,7 +63,8 @@ export class WeekRecapContentComponent implements OnChanges {
   @Input() recap: WeekRecapContent | null = null;
   @Input() teams: readonly (FantasyTeamSummary | FantasyTeam)[] = [];
   /** Weeks already owns the season lookup; do not make a second request from recap content. */
-  @Input() historicalAwardScope: { season: string; currentSeason: string; lookup: TeamSeasonLookup | null } | null = null;
+  @Input() historicalAwardScope: { season: string; week: number | null; currentSeason: string; lookup: TeamSeasonLookup | null } | null = null;
+  @Input() historicalAwardHistory: PlayerAwardHistoryReadModel | null = null;
   /** Null = existing full-roster host; an array = explicitly resolved lean roster identities. */
   @Input() playerIdentities: readonly PlayerIdentitySummary[] | null = null;
   @Input() nflTeams: readonly NFLTeam[] = [];
@@ -135,11 +137,39 @@ export class WeekRecapContentComponent implements OnChanges {
     return matches.length === 1 ? matches[0] : null;
   }
 
+  /** Reuse the published, season-aware history reference only when both the
+   * canonical person and exact award occurrence agree. No current-player join,
+   * name-based inference or fallback to another person with the same provider ID.
+   */
+  private historicalAwardReference(entry: WeeklyRecapPlayerAwardEntry): PlayerAwardHistoryPlayer | null {
+    const scope = this.historicalAwardScope;
+    const history = this.historicalAwardHistory;
+    if (!scope || scope.week === null || !entry.PlayerID || !entry.CanonicalPlayerID
+        || !history || !Array.isArray(history.Players)) return null;
+    const matches = history.Players.filter(row => row.PlayerID === entry.PlayerID);
+    if (matches.length !== 1) return null;
+    const player = matches[0];
+    if (player.CanonicalPlayerID !== entry.CanonicalPlayerID || !player.Name?.trim()
+        || !Array.isArray(player.Entries)) return null;
+    const keys = weeklyRecapPlayerAwardGroups(this.recap?.playerAwards)
+      .filter(group => group.entries.includes(entry)).map(group => group.key);
+    const season = Number(scope.season);
+    const seasons = history.Seasons?.filter(row => row.Season === season) ?? [];
+    if (seasons.length !== 1 || !seasons[0].Weeks.includes(scope.week)) return null;
+    const events = player.Entries.filter(event => event.Season === season && event.Week === scope.week
+      && keys.includes(event.Award) && String(event.FantasyTeamID) === String(entry.FantasyTeamID)
+      && event.FantasyMatchupID === entry.FantasyMatchupID && event.Points === entry.Points);
+    return events.length === 1 ? player : null;
+  }
+
   awardPlayer(entry: WeeklyRecapPlayerAwardEntry): PlayerIdentitySummary | null {
-    return this.displayPlayer(entry.PlayerID);
+    return this.historicalAwardScope ? null : this.displayPlayer(entry.PlayerID);
   }
 
   awardPlayerName(entry: WeeklyRecapPlayerAwardEntry): string {
+    if (this.historicalAwardScope) {
+      return this.historicalAwardReference(entry)?.Name || `Player ${entry.PlayerID ?? ''}`.trim();
+    }
     const resolved = this.awardPlayer(entry);
     return resolved?.NameShort || resolved?.Name || `Player ${entry.PlayerID ?? ''}`.trim();
   }
@@ -150,11 +180,54 @@ export class WeekRecapContentComponent implements OnChanges {
   }
 
   awardPlayerPicture(entry: WeeklyRecapPlayerAwardEntry): string | null {
-    return this.awardPlayer(entry)?.Picture || null;
+    return (this.historicalAwardScope ? this.historicalAwardReference(entry)?.Picture
+      : this.awardPlayer(entry)?.Picture) || null;
   }
 
   openAwardPlayerDetail(entry: WeeklyRecapPlayerAwardEntry): void {
-    if (entry.PlayerID !== null) this.openPlayer(entry.PlayerID);
+    // The current full/reduced detail contract has only provider-ID membership.
+    // Never open it for a historical person without a canonical detail witness.
+    if (!this.historicalAwardScope && entry.PlayerID !== null) this.openPlayer(entry.PlayerID);
+  }
+
+  awardPlayerAriaLabel(entry: WeeklyRecapPlayerAwardEntry): string {
+    const name = this.awardPlayerName(entry);
+    return this.awardPlayer(entry) ? 'Open ' + name + ' player details' : name;
+  }
+
+  private historicalAwardTeam(teamID: string | number) {
+    const scope = this.historicalAwardScope;
+    const lookup = scope?.lookup;
+    if (!scope || !lookup || lookup.currentSeason !== scope.currentSeason) return null;
+    return lookup.roster(scope.season, teamID);
+  }
+
+  awardTeamLabel(teamID: string | number): string {
+    return this.historicalAwardScope
+      ? this.historicalAwardTeam(teamID)?.TeamName?.trim() || `Team ${teamID}`
+      : this.teamLabel(teamID);
+  }
+
+  awardTeamAbbr(teamID: string | number): string {
+    const historical = this.historicalAwardTeam(teamID);
+    return this.historicalAwardScope
+      ? historical?.TeamAbbr?.trim() || historical?.TeamName?.trim() || `T${teamID}`
+      : this.teamAbbr(teamID);
+  }
+
+  awardTeamLogo(teamID: string | number): string | null {
+    return this.historicalAwardScope ? this.historicalAwardTeam(teamID)?.TeamAvatar?.trim() || null
+      : this.teamLogo(teamID);
+  }
+
+  /** A key-player row carrying an award must not present today's person
+   * alongside a historical award badge. Use the same verified occurrence.
+   */
+  private historicalKeyAward(player: WeeklyRecapKeyPlayer): WeeklyRecapPlayerAwardEntry | null {
+    if (!this.historicalAwardScope) return null;
+    return weeklyRecapPlayerAwardGroups(this.recap?.playerAwards).flatMap(group => group.entries)
+      .find(entry => entry.PlayerID === player.PlayerID
+        && String(entry.FantasyTeamID) === String(player.FantasyTeamID) && entry.Points === player.Points) ?? null;
   }
 
   /** Badge marks only a published MVP winner, never the first key player by inference. */
@@ -165,7 +238,8 @@ export class WeekRecapContentComponent implements OnChanges {
 
   recapPlayerAriaLabel(player: WeeklyRecapKeyPlayer): string {
     const badge = this.weekMvpBadge(player);
-    return 'Open ' + this.recapPlayerName(player) + ' player details' + (badge ? ' · ' + badge.label : '');
+    const name = this.recapPlayerName(player);
+    return (this.recapPlayerDetailAvailable(player) ? 'Open ' + name + ' player details' : name) + (badge ? ' · ' + badge.label : '');
   }
 
   nflLogo(teamID: string | number): string | null {
@@ -268,16 +342,19 @@ export class WeekRecapContentComponent implements OnChanges {
   }
 
   recapPlayer(player: WeeklyRecapKeyPlayer): PlayerIdentitySummary | null {
-    return this.displayPlayer(player.PlayerID);
+    return this.historicalKeyAward(player) ? null : this.displayPlayer(player.PlayerID);
   }
 
   recapPlayerName(player: WeeklyRecapKeyPlayer): string {
+    const award = this.historicalKeyAward(player);
+    if (award) return this.awardPlayerName(award);
     const resolved = this.recapPlayer(player);
     return resolved?.NameShort || resolved?.Name || `Player ${player.PlayerID}`;
   }
 
   recapPlayerPicture(player: WeeklyRecapKeyPlayer): string | null {
-    return this.recapPlayer(player)?.Picture || null;
+    const award = this.historicalKeyAward(player);
+    return award ? this.awardPlayerPicture(award) : this.recapPlayer(player)?.Picture || null;
   }
 
   recapPlayerDetailAvailable(player: WeeklyRecapKeyPlayer): boolean {
@@ -285,7 +362,7 @@ export class WeekRecapContentComponent implements OnChanges {
   }
 
   openRecapPlayerDetail(player: WeeklyRecapKeyPlayer): void {
-    this.openPlayer(player.PlayerID);
+    if (this.recapPlayerDetailAvailable(player)) this.openPlayer(player.PlayerID);
   }
 
   private openPlayer(playerID: string): void {

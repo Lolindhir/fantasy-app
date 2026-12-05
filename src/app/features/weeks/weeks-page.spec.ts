@@ -115,6 +115,7 @@ describe('WeeksPageComponent', () => {
       'getMatchups',
       'getWeeklyRecaps',
       'getAwardCatalog',
+      'getPlayerAwardHistory',
       'getPastMatchupsRaw',
       'getPastWeeklyRecapsRaw',
       'getFantasyGameContext',
@@ -148,6 +149,7 @@ describe('WeeksPageComponent', () => {
     ])));
     dataService.getWeeklyRecaps.and.returnValue(of(recaps('2026', [1, 2])));
     dataService.getAwardCatalog.and.returnValue(of(null));
+    dataService.getPlayerAwardHistory.and.returnValue(of(null));
     dataService.getPastMatchupsRaw.and.returnValue(of(matchups('2025', [
       { week: 1, stage: 'regular-season', state: 'final' },
       { week: 2, stage: 'playoffs', state: 'final' }
@@ -494,6 +496,67 @@ describe('WeeksPageComponent', () => {
       child.openTeamAwardWinner(winner);
       if (mode === 'same-owner') expect(dialog.open).toHaveBeenCalledOnceWith(1);
       else expect(dialog.open).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const mode of ['verified', 'missing', 'conflicting', 'wrong-event', 'duplicate', 'missing-team'] as const) {
+    it('uses the existing canonical history witness for historical award display (' + mode + ')', async () => {
+      const current = { ...team(1), Team: 'Current Team', TeamAbbr: 'NOW', Avatar: '/current-team.png' };
+      dataService.getLeagueRosterSummary.and.returnValue(of({
+        league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past',
+          Teams: [current, team(2)] } as unknown as LeagueSummary,
+        // The historical winner is not required to be on today's roster.
+        rosterPlayerIds: mode === 'conflicting' ? ['missing-player'] : []
+      }));
+      const model = recaps('2025', [1]);
+      const entry = { PlayerID: 'missing-player', CanonicalPlayerID: 'historical-person', FantasyTeamID: 1,
+        FantasyMatchupID: '2025-1', Position: 'QB', Points: 30.5 };
+      model.Weeks[0].PlayerAwards = { State: 'available', MVP: [entry], MatchupHero: [], Heartbreaker: [], UnsungHero: [] };
+      dataService.getPastWeeklyRecapsRaw.and.returnValue(of(model));
+      const reference = { PlayerID: 'missing-player',
+        CanonicalPlayerID: mode === 'conflicting' ? 'different-person' : 'historical-person',
+        Name: 'Former Player', Position: 'QB', Picture: '/former.png', Counts: { MVP: 1 }, Total: 1,
+        Entries: [{ Season: 2025, Week: mode === 'wrong-event' ? 2 : 1, Award: 'MVP',
+          FantasyTeamID: 1, FantasyMatchupID: '2025-1', Points: 30.5 }] };
+      dataService.getPlayerAwardHistory.and.returnValue(of(mode === 'missing' ? null : {
+        SchemaVersion: 1, Awards: ['MVP'], Seasons: [{ Season: 2025, Weeks: [1] }],
+        Players: mode === 'duplicate' ? [reference, reference] : [reference]
+      }));
+      dataService.getPlayerIdentitySummaries.and.returnValue(of([{ ID: 'missing-player', Name: 'Current Player',
+        Position: 'QB', Picture: '/current.png', TeamNFL: { ID: 'KC', Name: 'Chiefs', Abv: 'KC', Logo: '/kc.png' } }]));
+      if (mode !== 'missing-team') {
+        dataService.getTeamSeasons.and.returnValue(of({
+          SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026',
+          Seasons: [{ Season: '2025', Teams: [{ TeamID: 1, CanonicalLeagueRosterID: 'old-roster',
+            CanonicalLeagueMemberID: 'old-member', OwnerID: 'old-owner', Owner: 'Old Owner',
+            OwnerAvatar: null, TeamName: 'Historical Team', TeamNameSource: 'provider', TeamAbbr: 'OLD',
+            TeamAvatar: '/historical-team.png' }] }]
+        }));
+      }
+      const host = await create({ season: '2025', week: '1' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+      expect(dataService.getPlayerAwardHistory).toHaveBeenCalledTimes(1);
+      const award = host.querySelector<HTMLButtonElement>('.weekly-recap-player-award-winner')!;
+      const known = mode === 'verified' || mode === 'missing-team';
+      expect(award.querySelector('.weekly-recap-player-copy strong')?.textContent?.trim())
+        .toBe(known ? 'Former Player' : 'Player missing-player');
+      expect(award.querySelector('.weekly-recap-player-portrait')?.getAttribute('src') ?? null)
+        .toBe(known ? '/former.png' : null);
+      expect(award.querySelector('.weekly-recap-player-nfl')).toBeNull();
+      expect(award.querySelector('.weekly-recap-player-owner')?.textContent?.trim())
+        .toBe(mode === 'missing-team' ? 'T1' : 'OLD');
+      expect(award.querySelector('.weekly-recap-player-owner-logo')?.getAttribute('src') ?? null)
+        .toBe(mode === 'missing-team' ? null : '/historical-team.png');
+      expect(award.textContent).toContain('30.5');
+      expect(award.disabled).toBeTrue();
+      const child = fixture.debugElement.query(By.directive(WeekRecapContentComponent)).componentInstance as WeekRecapContentComponent;
+      const open = spyOn(fixture.debugElement.injector.get(MatDialog), 'open').and.stub();
+      child.openAwardPlayerDetail(entry);
+      child.openRecapPlayerDetail(child.recap!.players[0]);
+      expect(open).not.toHaveBeenCalled();
+      expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
     });
   }
 

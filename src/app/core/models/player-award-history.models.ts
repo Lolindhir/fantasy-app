@@ -7,11 +7,15 @@ export interface PlayerAwardHistoryEntry {
   Week: number;
   Award: PlayerAwardKey;
   FantasyTeamID?: number | null;
+  /** Existing legacy delivery witness; absent in older documents. */
+  FantasyMatchupID?: string | null;
   Points?: number | null;
 }
 
 export interface PlayerAwardHistoryPlayer {
   PlayerID: string;
+  /** Existing season-aware reference of this history row, not a current Players.json identity. */
+  CanonicalPlayerID?: string | null;
   Name: string;
   Position: string | null;
   Picture?: string | null;
