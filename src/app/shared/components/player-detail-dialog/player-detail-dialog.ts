@@ -19,8 +19,8 @@ import { formatPlayerPositionDepth } from '../../utils/player-sort.util';
 import { buildPlayerJourney, type PlayerJourney, type PlayerJourneyEvent } from '../../utils/player-journey.util';
 import { matchupPointsForPlayer, resolveWeekResult, type PlayerWeekProjectionView, type PlayerWeekResultView } from '../../utils/player-week-projection.util';
 import { PlayerProjectionComponent } from '../projection-range/player-projection';
-import type { PlayerAwardHistoryPlayer } from '../../../core/models/player-award-history.models';
-import type { WeeklyPlayerAwardPresentation } from '../../../core/models/award-catalog.models';
+import type { PlayerAwardHistoryEntry, PlayerAwardHistoryPlayer } from '../../../core/models/player-award-history.models';
+import type { AwardCatalogReadModel, WeeklyPlayerAwardPresentation } from '../../../core/models/award-catalog.models';
 import { findPlayerAwards, groupPlayerAwardEntries, playerAwardHistoryPresentations, type PlayerAwardSeasonGroup } from '../../utils/player-award-view.util';
 import { buildInjuryHistoryView, findPlayerInjuryHistory, type InjuryHistorySeasonView } from '../../utils/player-injury-history-view.util';
 import { TeamIdentityComponent } from '../team-identity/team-identity';
@@ -33,6 +33,12 @@ import { SalaryHistoryChartComponent } from '../salary-history-chart/salary-hist
 export interface ReducedPlayerDetailData {
   reduced: true;
   identity: { ID: string; Name: string; Position?: string | null; Picture?: string | null };
+  /** A verified single historical occurrence, not permission to load provider-ID-only history. */
+  historicalAward?: {
+    canonicalPlayerID: string;
+    event: PlayerAwardHistoryEntry;
+    catalog: AwardCatalogReadModel | null;
+  };
 }
 
 function isReduced(data: Player | ReducedPlayerDetailData): data is ReducedPlayerDetailData {
@@ -110,6 +116,7 @@ export class PlayerDetailDialogComponent implements OnInit {
   journeyState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
   readonly reduced: boolean;
+  readonly historicalAward: ReducedPlayerDetailData['historicalAward'] | null;
   player: Player;
 
   constructor(
@@ -117,6 +124,7 @@ export class PlayerDetailDialogComponent implements OnInit {
     private dialogRef: MatDialogRef<PlayerDetailDialogComponent>
   ) {
     this.reduced = isReduced(data);
+    this.historicalAward = isReduced(data) ? data.historicalAward ?? null : null;
     // The reduced view only reads ID, Name, Position and Picture; every other field stays absent instead of being invented.
     this.player = isReduced(data)
       ? ({ ID: data.identity.ID, Name: data.identity.Name, Position: data.identity.Position ?? '', Picture: data.identity.Picture ?? '' } as unknown as Player)
@@ -124,6 +132,13 @@ export class PlayerDetailDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.historicalAward) {
+      // The caller has witnessed this exact occurrence and canonical person.
+      // Other historical entries, Moves, Injury and current projections use
+      // provider IDs and cannot be attributed to this person safely.
+      this.weeklyAwardGroups = groupPlayerAwardEntries([this.historicalAward.event], this.historicalAward.catalog);
+      return;
+    }
     this.prepareChart();
     if (this.reduced) this.loadJourney();
     this.dataService.getPlayerAwardHistory().pipe(
@@ -165,6 +180,7 @@ export class PlayerDetailDialogComponent implements OnInit {
   }
 
   onTabChange(event: MatTabChangeEvent): void {
+    if (this.historicalAward) return;
     if (event.tab.textLabel === 'Moves') this.loadJourney();
     if (event.tab.textLabel === 'Injury') this.loadInjuryHistory();
   }

@@ -45,9 +45,9 @@
               <span *ngIf="!nflLogo(player.NFLTeamID)" class="weekly-recap-player-fteam">{{ nflAbbr(player.NFLTeamID) }}</span>
             </span>
             <strong class="weekly-recap-player-points">{{ formatFantasyPoints(player.Points) }}</strong>
-            <span class="weekly-recap-player-owner" [attr.title]="teamLabel(player.FantasyTeamID)">
-              <img *ngIf="teamLogo(player.FantasyTeamID) as ownerLogo" class="weekly-recap-player-owner-logo" [src]="ownerLogo" alt="" loading="lazy" decoding="async" />
-              <span>{{ teamAbbr(player.FantasyTeamID) }}</span>
+            <span class="weekly-recap-player-owner" [attr.title]="awardTeamLabel(player.FantasyTeamID)">
+              <img *ngIf="awardTeamLogo(player.FantasyTeamID) as ownerLogo" class="weekly-recap-player-owner-logo" [src]="ownerLogo" alt="" loading="lazy" decoding="async" />
+              <span>{{ awardTeamAbbr(player.FantasyTeamID) }}</span>
             </span>
           </span>
         </button>
@@ -60,7 +60,7 @@
         <article *ngFor="let chip of playerAwardChips()" class="weekly-recap-player-award" [attr.aria-label]="chip.label + ' award'" [attr.title]="chip.description || chip.label">
           <h4 class="weekly-recap-award-title"><span class="weekly-recap-award-glyph" aria-hidden="true">{{ chip.icon }}</span>{{ chip.label }}</h4>
           <button *ngFor="let entry of chip.entries" type="button" class="weekly-recap-player-award-winner"
-            [disabled]="awardPlayer(entry) === null || openingPlayer()"
+            [disabled]="!awardPlayerDetailAvailable(entry) || openingPlayer()"
             [attr.aria-label]="awardPlayerAriaLabel(entry)"
             (click)="openAwardPlayerDetail(entry)">
             <span class="weekly-recap-player-picture">

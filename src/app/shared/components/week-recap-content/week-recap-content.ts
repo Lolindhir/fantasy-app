@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { FantasyTeam, FantasyTeamSummary } from '../../../core/models/league.models';
 import type { NFLTeam, Player, PlayerIdentitySummary } from '../../../core/models/player.models';
-import type { PlayerAwardHistoryPlayer, PlayerAwardHistoryReadModel } from '../../../core/models/player-award-history.models';
+import type { PlayerAwardHistoryEntry, PlayerAwardHistoryPlayer, PlayerAwardHistoryReadModel } from '../../../core/models/player-award-history.models';
 import type {
   WeeklyRecapBestManager,
   WeeklyRecapBestCoach,
@@ -25,7 +25,7 @@ import { PlayerDetailDialogService } from '../../services/player-detail-dialog.s
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import { canOpenTeamForSeason, type TeamSeasonLookup } from '../../services/team-season.service';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
-import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
+import { PlayerDetailDialogComponent, type ReducedPlayerDetailData } from '../player-detail-dialog/player-detail-dialog';
 
 /** The recap content of one week: games, players and awards (the data of OverviewRecapSelection). */
 export interface WeekRecapContent {
@@ -141,7 +141,9 @@ export class WeekRecapContentComponent implements OnChanges {
    * canonical person and exact award occurrence agree. No current-player join,
    * name-based inference or fallback to another person with the same provider ID.
    */
-  private historicalAwardReference(entry: WeeklyRecapPlayerAwardEntry): PlayerAwardHistoryPlayer | null {
+  private historicalAwardReference(entry: WeeklyRecapPlayerAwardEntry): {
+    player: PlayerAwardHistoryPlayer; event: PlayerAwardHistoryEntry; canonicalPlayerID: string
+  } | null {
     const scope = this.historicalAwardScope;
     const history = this.historicalAwardHistory;
     if (!scope || scope.week === null || !entry.PlayerID || !entry.CanonicalPlayerID
@@ -159,7 +161,7 @@ export class WeekRecapContentComponent implements OnChanges {
     const events = player.Entries.filter(event => event.Season === season && event.Week === scope.week
       && keys.includes(event.Award) && String(event.FantasyTeamID) === String(entry.FantasyTeamID)
       && event.FantasyMatchupID === entry.FantasyMatchupID && event.Points === entry.Points);
-    return events.length === 1 ? player : null;
+    return events.length === 1 ? { player, event: events[0], canonicalPlayerID: entry.CanonicalPlayerID } : null;
   }
 
   awardPlayer(entry: WeeklyRecapPlayerAwardEntry): PlayerIdentitySummary | null {
@@ -168,7 +170,7 @@ export class WeekRecapContentComponent implements OnChanges {
 
   awardPlayerName(entry: WeeklyRecapPlayerAwardEntry): string {
     if (this.historicalAwardScope) {
-      return this.historicalAwardReference(entry)?.Name || `Player ${entry.PlayerID ?? ''}`.trim();
+      return this.historicalAwardReference(entry)?.player.Name || `Player ${entry.PlayerID ?? ''}`.trim();
     }
     const resolved = this.awardPlayer(entry);
     return resolved?.NameShort || resolved?.Name || `Player ${entry.PlayerID ?? ''}`.trim();
@@ -180,19 +182,36 @@ export class WeekRecapContentComponent implements OnChanges {
   }
 
   awardPlayerPicture(entry: WeeklyRecapPlayerAwardEntry): string | null {
-    return (this.historicalAwardScope ? this.historicalAwardReference(entry)?.Picture
+    return (this.historicalAwardScope ? this.historicalAwardReference(entry)?.player.Picture
       : this.awardPlayer(entry)?.Picture) || null;
   }
 
+  awardPlayerDetailAvailable(entry: WeeklyRecapPlayerAwardEntry): boolean {
+    return this.historicalAwardScope ? this.historicalAwardReference(entry) !== null : this.awardPlayer(entry) !== null;
+  }
+
   openAwardPlayerDetail(entry: WeeklyRecapPlayerAwardEntry): void {
-    // The current full/reduced detail contract has only provider-ID membership.
-    // Never open it for a historical person without a canonical detail witness.
-    if (!this.historicalAwardScope && entry.PlayerID !== null) this.openPlayer(entry.PlayerID);
+    if (this.openingPlayer()) return;
+    if (this.historicalAwardScope) {
+      const witness = this.historicalAwardReference(entry);
+      if (!witness) return;
+      this.playerOpenError.set(false);
+      // Reuse the standard reduced dialog without claiming all entries under
+      // this provider ID are the same person. No current-player read or join.
+      const data: ReducedPlayerDetailData = {
+        reduced: true,
+        identity: { ID: witness.player.PlayerID, Name: witness.player.Name,
+          Position: entry.Position, Picture: witness.player.Picture },
+        historicalAward: { canonicalPlayerID: witness.canonicalPlayerID,
+          event: { ...witness.event }, catalog: this.catalog() }
+      };
+      this.showPlayer(data);
+    } else if (entry.PlayerID !== null) this.openPlayer(entry.PlayerID);
   }
 
   awardPlayerAriaLabel(entry: WeeklyRecapPlayerAwardEntry): string {
     const name = this.awardPlayerName(entry);
-    return this.awardPlayer(entry) ? 'Open ' + name + ' player details' : name;
+    return this.awardPlayerDetailAvailable(entry) ? 'Open ' + name + ' player details' : name;
   }
 
   private historicalAwardTeam(teamID: string | number) {
@@ -225,15 +244,20 @@ export class WeekRecapContentComponent implements OnChanges {
    */
   private historicalKeyAward(player: WeeklyRecapKeyPlayer): WeeklyRecapPlayerAwardEntry | null {
     if (!this.historicalAwardScope) return null;
-    return weeklyRecapPlayerAwardGroups(this.recap?.playerAwards).flatMap(group => group.entries)
-      .find(entry => entry.PlayerID === player.PlayerID
-        && String(entry.FantasyTeamID) === String(player.FantasyTeamID) && entry.Points === player.Points) ?? null;
+    const entries = weeklyRecapPlayerAwardGroups(this.recap?.playerAwards).flatMap(group => group.entries)
+      .filter(entry => entry.PlayerID === player.PlayerID
+        && String(entry.FantasyTeamID) === String(player.FantasyTeamID) && entry.Points === player.Points);
+    const canonical = new Set(entries.map(entry => entry.CanonicalPlayerID));
+    if (canonical.size !== 1 || canonical.has(null)) return null;
+    return entries.find(entry => this.historicalAwardReference(entry) !== null) ?? null;
   }
 
   /** Badge marks only a published MVP winner, never the first key player by inference. */
   weekMvpBadge(player: WeeklyRecapKeyPlayer): WeeklyPlayerAwardPresentation | null {
     return this.playerAwardChips().find(chip => (chip.definitionID === 'week-mvp' || chip.key === 'MVP' || chip.key === 'week-mvp')
-      && chip.entries.some(entry => entry.PlayerID !== null && String(entry.PlayerID) === String(player.PlayerID))) ?? null;
+      && chip.entries.some(entry => entry.PlayerID !== null && String(entry.PlayerID) === String(player.PlayerID)
+        && (!this.historicalAwardScope || (String(entry.FantasyTeamID) === String(player.FantasyTeamID)
+          && entry.Points === player.Points)))) ?? null;
   }
 
   recapPlayerAriaLabel(player: WeeklyRecapKeyPlayer): string {
@@ -342,7 +366,9 @@ export class WeekRecapContentComponent implements OnChanges {
   }
 
   recapPlayer(player: WeeklyRecapKeyPlayer): PlayerIdentitySummary | null {
-    return this.historicalKeyAward(player) ? null : this.displayPlayer(player.PlayerID);
+    const historicalAwardID = this.historicalAwardScope
+      && weeklyRecapPlayerAwardGroups(this.recap?.playerAwards).some(group => group.entries.some(entry => entry.PlayerID === player.PlayerID));
+    return historicalAwardID ? null : this.displayPlayer(player.PlayerID);
   }
 
   recapPlayerName(player: WeeklyRecapKeyPlayer): string {
@@ -358,11 +384,13 @@ export class WeekRecapContentComponent implements OnChanges {
   }
 
   recapPlayerDetailAvailable(player: WeeklyRecapKeyPlayer): boolean {
-    return this.recapPlayer(player) !== null;
+    return this.historicalKeyAward(player) !== null || this.recapPlayer(player) !== null;
   }
 
   openRecapPlayerDetail(player: WeeklyRecapKeyPlayer): void {
-    if (this.recapPlayerDetailAvailable(player)) this.openPlayer(player.PlayerID);
+    const award = this.historicalKeyAward(player);
+    if (award) this.openAwardPlayerDetail(award);
+    else if (this.recapPlayerDetailAvailable(player)) this.openPlayer(player.PlayerID);
   }
 
   private openPlayer(playerID: string): void {
@@ -390,7 +418,7 @@ export class WeekRecapContentComponent implements OnChanges {
       });
   }
 
-  private showPlayer(player: Player): void {
+  private showPlayer(player: Player | ReducedPlayerDetailData): void {
     this.dialog.open(PlayerDetailDialogComponent, {
       data: player, width: '800px', maxHeight: '90vh', panelClass: 'player-dialog'
     });

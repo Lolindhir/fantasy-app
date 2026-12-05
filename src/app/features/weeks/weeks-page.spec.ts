@@ -550,12 +550,26 @@ describe('WeeksPageComponent', () => {
       expect(award.querySelector('.weekly-recap-player-owner-logo')?.getAttribute('src') ?? null)
         .toBe(mode === 'missing-team' ? null : '/historical-team.png');
       expect(award.textContent).toContain('30.5');
-      expect(award.disabled).toBeTrue();
+      expect(award.disabled).toBe(!known);
       const child = fixture.debugElement.query(By.directive(WeekRecapContentComponent)).componentInstance as WeekRecapContentComponent;
       const open = spyOn(fixture.debugElement.injector.get(MatDialog), 'open').and.stub();
       child.openAwardPlayerDetail(entry);
       child.openRecapPlayerDetail(child.recap!.players[0]);
-      expect(open).not.toHaveBeenCalled();
+      if (known) {
+        expect(open).toHaveBeenCalledTimes(2);
+        for (const [, config] of open.calls.allArgs()) {
+          expect(config?.data).toEqual(jasmine.objectContaining({
+            reduced: true,
+            identity: { ID: 'missing-player', Name: 'Former Player', Position: 'QB', Picture: '/former.png' },
+            historicalAward: jasmine.objectContaining({
+              canonicalPlayerID: 'historical-person',
+              event: jasmine.objectContaining({ Season: 2025, Week: 1, Award: 'MVP', Points: 30.5 })
+            })
+          }));
+        }
+      } else {
+        expect(open).not.toHaveBeenCalled();
+      }
       expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
     });
   }

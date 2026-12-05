@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import type { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
+import type { MatTabChangeEvent } from '@angular/material/tabs';
 import { of, Subject, throwError } from 'rxjs';
 
 import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-game-context.models';
@@ -10,7 +13,7 @@ import { DataService, type LeagueWithPlayers, type PlayerJourneySources } from '
 import type { PlayerWeekProjectionView } from '../../utils/player-week-projection.util';
 import { NEVER } from 'rxjs';
 import { TeamSeasonService } from '../../services/team-season.service';
-import { PlayerDetailDialogComponent } from './player-detail-dialog';
+import { PlayerDetailDialogComponent, type ReducedPlayerDetailData } from './player-detail-dialog';
 
 describe('PlayerDetailDialogComponent projection fallback', () => {
   const projection: PlayerWeekProjectionView = {
@@ -151,6 +154,55 @@ describe('PlayerDetailDialogComponent reduced detail', () => {
     expect(component.weeklyAwards?.Total).toBe(1);
     expect(component.awardDisplay[0].label).toBe('Award (unknown-award)');
     expect(component.weeklyAwardGroups[0].entries[0].points).toBe(12);
+  });
+});
+
+describe('PlayerDetailDialogComponent scoped historical award', () => {
+  it('renders only the witnessed award, never provider-ID-only history or current detail', async () => {
+    const data = jasmine.createSpyObj<DataService>('DataService', [
+      'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase',
+      'getPlayerJourneySources', 'getLeagueWithPlayers', 'getPlayerInjuryHistory'
+    ]);
+    const reference: ReducedPlayerDetailData = {
+      reduced: true, identity: { ID: 'reused', Name: 'Historical Person', Position: 'QB', Picture: '/former.png' },
+      historicalAward: { canonicalPlayerID: 'person-then', catalog: null,
+        event: { Season: 2024, Week: 6, Award: 'MVP', Points: 23.5 } }
+    };
+    await TestBed.configureTestingModule({
+      imports: [PlayerDetailDialogComponent],
+      providers: [
+        provideRouter([]), provideNoopAnimations(),
+        { provide: MAT_DIALOG_DATA, useValue: reference },
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        { provide: DataService, useValue: data },
+        { provide: TeamSeasonService, useValue: { getLookup: () => NEVER } }
+      ]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(PlayerDetailDialogComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    expect(component.reduced).toBeTrue();
+    expect(component.weeklyAwards).toBeNull();
+    expect(component.weeklyAwardGroups[0].entries[0].points).toBe(23.5);
+    expect(host.querySelector('.dialog-player-name')?.textContent?.trim()).toBe('Historical Person');
+    expect(host.querySelector('.weekly-awards__counts')).toBeNull();
+    expect(host.querySelector('.weekly-awards')?.textContent).toContain('Week 6');
+    expect(host.querySelector('.weekly-awards')?.textContent).toContain('23.5');
+    expect(host.querySelector('.weekly-awards')?.textContent).toContain('only the verified award');
+    expect(Array.from(host.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim())).toEqual(['Weekly Awards']);
+    for (const textLabel of ['Moves', 'Injury']) {
+      component.onTabChange({ tab: { textLabel } } as MatTabChangeEvent);
+    }
+    expect(data.getPlayerAwardHistory).not.toHaveBeenCalled();
+    expect(data.getAwardCatalog).not.toHaveBeenCalled();
+    expect(data.getPlayerWeekProjections).not.toHaveBeenCalled();
+    expect(data.getFantasyGameContextBase).not.toHaveBeenCalled();
+    expect(data.getPlayerJourneySources).not.toHaveBeenCalled();
+    expect(data.getLeagueWithPlayers).not.toHaveBeenCalled();
+    expect(data.getPlayerInjuryHistory).not.toHaveBeenCalled();
   });
 });
 

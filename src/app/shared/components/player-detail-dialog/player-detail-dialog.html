@@ -299,9 +299,12 @@
         </span>
       }
     </ng-template>
-    <mat-tab label="Weekly Awards" *ngIf="weeklyAwards">
+    <mat-tab label="Weekly Awards" *ngIf="weeklyAwards || historicalAward">
       <div class="weekly-awards">
-        <div class="weekly-awards__counts">
+        <p *ngIf="historicalAward" class="journey-state">
+          Historical award reference: only the verified award is shown. Other player history and current data are not linked to this reference.
+        </p>
+        <div class="weekly-awards__counts" *ngIf="weeklyAwards">
           @for (def of awardDisplay; track def.key) {
             <div class="weekly-awards__count" [class.weekly-awards__count--zero]="!weeklyAwards.Counts[def.key]" [attr.title]="def.description || def.label">
               <span class="weekly-awards__icon" aria-hidden="true">{{ def.icon }}</span>
@@ -327,7 +330,7 @@
       </div>
     </mat-tab>
 
-    <mat-tab label="Moves">
+    <mat-tab label="Moves" *ngIf="!historicalAward">
       <div class="journey">
         @switch (journeyState) {
           @case ('error') {
@@ -374,7 +377,7 @@
     </mat-tab>
 
     <!-- 🩹 Injury Tab -->
-    <mat-tab label="Injury">
+    <mat-tab label="Injury" *ngIf="!historicalAward">
       <div class="dialog-injury">
         <h4 class="injury-heading">Current</h4>
         @if (player.Injured && player.InjuryDetails) {
