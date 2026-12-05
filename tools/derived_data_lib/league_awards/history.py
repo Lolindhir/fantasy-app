@@ -502,8 +502,22 @@ def validate_season_delivery_inputs(manifest: dict, current: int, facts: dict[in
                 or aggregation["GroupingRuleID"] != ("legacy-award-category" if legend else "legacy-provider-team-id")):
             raise ValueError("Season award history aggregation contradiction")
         seen.add(key)
-    if "award-legend" not in seen:
-        raise ValueError("Missing season award legend")
+    # Validate presence and order, not the selection of a winner. In particular
+    # a missing collector cannot masquerade as an intentionally empty result.
+    basis = documents[current]["HistoryBasis"]
+    teams = {row["TeamID"] for row in basis["Teams"]}
+    overall = any(row["TeamID"] in teams and row["Place"] < 999 for row in basis["AllTime"]["Playoffs"])
+    regular = any(row["TeamID"] in teams and row["Place"] < 999 for row in basis["AllTime"]["RegularSeason"])
+    dynamic = set(dict(catalog.SEASON_ALIASES).values())
+    awarded = any(result["DefinitionID"] in dynamic and result["ResultState"] == "awarded"
+                  for document in documents.values() for result in document["Results"])
+    aliases = dict(catalog.LEGACY_ALIASES)
+    inventory = ([aliases["ChampOfChamps"]] if overall else []) + (
+        [aliases["RegularSeasonKing"]] if regular else []) + (
+        [aliases["PodiumMachine"]] if overall else []) + (
+        [aliases["AwardCollector"]] if awarded else []) + ["award-legend"]
+    if [a["DefinitionID"] for a in summary["Aggregations"]] != inventory:
+        raise ValueError("Season award history aggregation inventory contradiction")
 
 
 def render_season_history_app(summary: dict, documents: dict[int, dict]) -> dict[str, list[dict]]:

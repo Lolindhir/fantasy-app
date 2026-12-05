@@ -1360,6 +1360,13 @@ class ScratchPartitionTests(unittest.TestCase):
                             with self.assertRaisesRegex(ValueError, "legend occurrence"):
                                 render_standings_from_awards(lineage, w.scope.season, tables, family,
                                                              poisoned_count, models)
+                            missing_collector = copy.deepcopy(summary)
+                            missing_collector["Aggregations"] = [a for a in missing_collector["Aggregations"]
+                                if a["DefinitionID"] != "league-legacy-award-collector"]
+                            with self.assertRaisesRegex(ValueError, "aggregation inventory"):
+                                render_standings_from_awards(lineage, w.scope.season, tables, family,
+                                                             missing_collector, models)
+                            self._check_c4_persisted_delivery(w, lineage, facts, candidate, summary, rendered)
                             poisoned = copy.deepcopy(summary)
                             poisoned["Inputs"][0]["Digest"] = "sha256:" + "0" * 64
                             with self.assertRaisesRegex(ValueError, "history/season receipt"):
@@ -1388,6 +1395,48 @@ class ScratchPartitionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "facts-only standings schema"):
             partitions.build_season(w, self.finality(w), standings, None, has_previous=False,
                                     award_model_id="awards-v1")
+
+    def _check_c4_persisted_delivery(self, w, lineage, facts, candidate, summary, rendered):
+        import league_standings_app_publish as app
+        lineage = {**lineage, "CurrentCanonicalLeagueSeasonID": w.scope.season_id,
+                   "CurrentProviderLeagueID": "123"}
+        metadata = {"CanonicalLeagueID": w.scope.league, "CurrentProviderLeagueID": "123",
+                    "Seasons": {str(w.scope.season): {"Models": candidate["Models"],
+                                "CapDeadline": "2024-06-30T23:59:59Z", "CapDeadlineBufferDays": 2}}}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def put(path, document):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(document), encoding="utf-8")
+            from data_roots import DATA_DERIVED_ROOT
+            derived = root / DATA_DERIVED_ROOT
+            table_path = derived / "league-standings" / w.scope.league / f"{w.scope.season}.json"
+            season_path = derived / "season-awards" / w.scope.league / f"{w.scope.season}.json"
+            history_path = season_path.with_name("history.json")
+            put(table_path, facts)
+            put(season_path, candidate)
+            put(history_path, summary)
+            output = root / "public" / "data"
+            output.mkdir(parents=True)
+            with (patch.object(app.standings_sources, "manifest", return_value=lineage),
+                  patch.object(app, "load_league_metadata", return_value=metadata),
+                  patch.object(legacy_v1, "compute", side_effect=AssertionError("reader selects")),
+                  patch.object(legend_v1, "compute", side_effect=AssertionError("reader counts"))):
+                self.assertEqual(rendered, app.render_from_product(root, w.scope.league, facts_only=True))
+                self.assertEqual(["public/data/Standings.json", "public/data/Timestamps.json"],
+                                 app.write_standings(root, w.scope.league, facts_only=True))
+                before = {p.name: p.read_bytes() for p in output.iterdir()}
+                self.assertEqual([], app.write_standings(root, w.scope.league, facts_only=True))
+                self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+                poisoned = copy.deepcopy(summary)
+                poisoned["Inputs"][0]["Digest"] = "sha256:" + "0" * 64
+                put(history_path, poisoned)
+                with self.assertRaisesRegex(ValueError, "history/season receipt"):
+                    app.write_standings(root, w.scope.league, facts_only=True)
+                history_path.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    app.write_standings(root, w.scope.league, facts_only=True)
+                self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
 
     def test_scratch_noop_poison_and_outside_repository_guard(self):
         with tempfile.TemporaryDirectory() as d:
