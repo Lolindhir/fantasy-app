@@ -477,6 +477,25 @@ class MaterializerTests(unittest.TestCase):
             self.assertIn("Most Improved", [a["Name"] for a in document["Awards"]])
             self.assertFalse((out / "league-standings" / LEAGUE / "2030.json").exists())
 
+    def test_c4_draft_placement_reader_needs_no_award_model_or_statistics(self):
+        from league_history_sources import make_standings_loader
+        from derived_data_lib.league_standings import draft_order_placements
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_repo(root)
+            with finality({2030: 17, 2031: 2}):
+                expected = draft_order_placements(derived_data.build_league_standings(root, LEAGUE))
+                real_get = derived_data.get_model
+
+                def standings_only(model_id, kind=None):
+                    self.assertEqual("standings", kind)
+                    return real_get(model_id, kind)
+
+                with mock.patch.object(derived_data, "get_model", standings_only):
+                    actual = make_standings_loader(root, LEAGUE, 2031)()
+                self.assertEqual(expected, actual)
+
     def test_unknown_seasons_and_models_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as out_tmp:
             root, out = Path(tmp), Path(out_tmp)
