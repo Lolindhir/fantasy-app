@@ -1278,6 +1278,59 @@ class ScratchPartitionTests(unittest.TestCase):
         self.assertEqual(3, collector["Rows"][0]["Count"])
         legend = next(a for a in summary["Aggregations"] if a["DefinitionID"] == "award-legend")
         self.assertEqual(4, legend["Rows"][0]["Count"])
+        facts = copy.deepcopy(standings)
+        facts["SchemaVersion"] = 2
+        del facts["Awards"]
+        del facts["Models"]["Awards"]
+        statistics = {"Product": "season-statistics", "SchemaVersion": partitions.STATISTICS_SCHEMA_VERSION,
+                      "CanonicalLeagueID": w.scope.league, "Season": w.scope.season,
+                      "Models": {"SeasonStats": "season-stats-v1"},
+                      "AsOf": {"LeagueScoredWeek": 2, "CompletedWeeks": 2},
+                      "Teams": [{"TeamID": n, "ProjectionDelta": float(n - 1), "ProjectionGames": 2,
+                                 "AboveAverageOpponentWins": n - 1, "AboveAverageOpponents": 2,
+                                 "GameLog": [{"ProjectionDelta": float(n - 1), "Result": "W", "OpponentTiming": float(n)}]}
+                                for n in (1, 2)]}
+        predecessor = copy.deepcopy(facts)
+        predecessor["Season"] -= 1
+        for model_id in ("awards-v1", "awards-v2", "awards-v3"):
+            model = registry.get_model(model_id, "awards")
+            for stats in ((None,) if model_id == "awards-v1" else (None, statistics)):
+                for previous in (None, predecessor):
+                    with self.subTest(model=model_id, stats=stats is not None, predecessor=previous is not None):
+                        legacy = copy.deepcopy(facts)
+                        legacy["SchemaVersion"] = 1
+                        legacy["Models"]["Awards"] = model_id
+                        args = (legacy["RegularSeason"], legacy["Playoffs"], previous)
+                        awards, annotations = model.compute(*args, stats) if getattr(model, "NEEDS_SEASON_STATISTICS", False) else model.compute(*args)
+                        legacy["Awards"] = awards
+                        for row in legacy["RegularSeason"]:
+                            row.update(annotations.get(row["TeamID"], {}))
+                        expected = partitions.build_season(w, self.finality(w), legacy, stats,
+                                                           has_previous=previous is not None, previous=previous)
+                        before = copy.deepcopy((facts, previous, stats))
+                        with patch.object(model, "compute", wraps=model.compute) as select:
+                            candidate = partitions.build_season(w, self.finality(w), facts, stats,
+                                      has_previous=previous is not None, previous=previous, award_model_id=model_id)
+                        select.assert_called_once()
+                        self.assertEqual(before, (facts, previous, stats))
+                        self.assertEqual(expected["Results"], candidate["Results"])
+                        self.assertEqual(expected["HistoryBasis"], candidate["HistoryBasis"])
+                        self.assertEqual(expected["Models"], candidate["Models"])
+                        receipt = partitions.season_facts_receipt(w.scope, facts, model_id)
+                        self.assertEqual([receipt], [r for r in candidate["Inputs"] if r["Role"] == "league-standings"])
+                        cosmetic = copy.deepcopy(facts)
+                        cosmetic["RegularSeason"][0]["UnrelatedDisplay"] = "new"
+                        self.assertEqual(receipt, partitions.season_facts_receipt(w.scope, cosmetic, model_id))
+                        changed = copy.deepcopy(facts)
+                        changed["RegularSeason"][1]["Points"] += 1
+                        self.assertNotEqual(receipt, partitions.season_facts_receipt(w.scope, changed, model_id))
+                        bad = copy.deepcopy(candidate)
+                        bad["Coverage"]["Sources"][0]["SchemaVersion"] = 1
+                        with self.assertRaisesRegex(ValueError, "standings facts source"):
+                            contracts.validate_complete_partition(bad, w.scope)
+        with self.assertRaisesRegex(ValueError, "facts-only standings schema"):
+            partitions.build_season(w, self.finality(w), standings, None, has_previous=False,
+                                    award_model_id="awards-v1")
 
     def test_scratch_noop_poison_and_outside_repository_guard(self):
         with tempfile.TemporaryDirectory() as d:

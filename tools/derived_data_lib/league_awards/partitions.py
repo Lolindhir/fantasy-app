@@ -9,8 +9,10 @@ from __future__ import annotations
 from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from ..models import registry
 from ..models.awards import v3
 from ..season_statistics import SCHEMA_VERSION as STATISTICS_SCHEMA_VERSION
+from ..league_standings import FACTS_SCHEMA_VERSION
 from . import adapters, catalog, contracts, weekly_witnesses
 from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_complete_partition
 
@@ -274,13 +276,72 @@ def _stats_metrics(results: list[dict], statistics: dict | None) -> None:
                                  and g["OpponentTiming"] > 0)
 
 
+def _validate_season_facts(scope: Scope, facts: dict) -> None:
+    _require(facts.get("SchemaVersion") == FACTS_SCHEMA_VERSION and
+             set(facts["Models"]) == {"Standings"} and "Awards" not in facts and
+             all("ClutchPeakerScore" not in row and "ImprovementScore" not in row
+                 for row in facts["RegularSeason"]), "Expected facts-only standings schema")
+    _require((facts["CanonicalLeagueID"], facts["Season"]) == (scope.league, scope.season),
+             "Wrong standings facts scope")
+    registry.get_model(facts["Models"]["Standings"], "standings", selection=registry.SELECTABLE)
+
+
+def season_facts_receipt(scope: Scope, facts: dict, award_model_id: str) -> dict:
+    """Bind the result to consumed facts, not to legacy award outputs."""
+    _validate_season_facts(scope, facts)
+    registry.get_model(award_model_id, "awards", selection=registry.SELECTABLE)
+    fields = ("TeamID", "Place", "PlaceOrdinal", "Wins", "Losses", "Ties", "Points",
+              "PointsPerGame", "Record", "LongestWinStreak", "WinStreakScore", "WinPercentage")
+    if award_model_id == "awards-v1":
+        fields += ("EfficiencyScore", "PointDifference", "IronWillScore",
+                   "PointsAgainstPerGame", "PointsAgainstPerGameDiffLeagueAvg")
+    return input_receipt("league-standings",
+                         f"{DATA_DERIVED_ROOT}/league-standings/{scope.league}/{scope.season}.json",
+                         contracts.SEASON_FACTS_PROJECTION, {
+        "SchemaVersion": facts["SchemaVersion"], "Models": facts["Models"],
+        "AsOf": facts["AsOf"], "Completed": facts["IsCompleted"],
+        "RegularSeason": _projection(facts["RegularSeason"], fields),
+        "Playoffs": _projection(facts["Playoffs"], ("TeamID", "Place", "PlaceOrdinal")),
+        "Teams": _projection(facts["Teams"], ("TeamID", "CanonicalLeagueRosterID")),
+        "AllTime": {"Playoffs": _projection(facts["AllTime"]["Playoffs"],
+                    ("TeamID", "Place", "Championships", "RunnerUps", "Thirds")),
+                    "RegularSeason": _projection(facts["AllTime"]["RegularSeason"], ("TeamID", "Place"))},
+        "EvaluatedWeeks": [row["Week"] for row in facts["Weeks"]]})
+
+
 def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statistics: dict | None,
-                 *, has_previous: bool, previous: dict | None = None) -> dict:
+                 *, has_previous: bool, previous: dict | None = None,
+                 award_model_id: str | None = None) -> dict:
     scope = witness.scope
     expected, playoff = _weeks(scope, finality)
-    _require(standings["SchemaVersion"] == 1 and standings["AsOf"]["LeagueScoredWeek"] ==
+    source_facts = None
+    if award_model_id is None:
+        _require(standings["SchemaVersion"] == 1, "Expected legacy standings schema")
+    else:
+        _validate_season_facts(scope, standings)
+        if previous is not None:
+            _require(previous["CanonicalLeagueID"] == scope.league and previous["Season"] < scope.season,
+                     "Wrong preceding standings scope")
+            _require(previous["SchemaVersion"] == FACTS_SCHEMA_VERSION and "Awards" not in previous,
+                     "Expected preceding standings facts schema")
+        source_facts = standings
+    _require(standings["AsOf"]["LeagueScoredWeek"] ==
              finality["LeagueScoredWeek"], "Standings replay/finality cutoff mismatch")
     _require(has_previous == (previous is not None), "Previous standings witness mismatch")
+    if source_facts is not None:
+        model = registry.get_model(award_model_id, "awards", selection=registry.SELECTABLE)
+        if statistics is not None:
+            _require((statistics["CanonicalLeagueID"], statistics["Season"]) == (scope.league, scope.season),
+                     "Wrong season-statistics scope")
+        if getattr(model, "NEEDS_SEASON_STATISTICS", False):
+            awards, annotations = model.compute(standings["RegularSeason"], standings["Playoffs"], previous, statistics)
+        else:
+            awards, annotations = model.compute(standings["RegularSeason"], standings["Playoffs"], previous)
+        # Transient evidence view for the existing lossless result adapter;
+        # never persisted as standings and never consumed by another product.
+        standings = {**standings, "Models": {**standings["Models"], "Awards": model.MODEL_ID},
+                     "Awards": awards, "RegularSeason": [
+                         {**row, **annotations.get(row["TeamID"], {})} for row in standings["RegularSeason"]]}
     stats_projection = _statistics_projection(statistics, standings["Models"]["Awards"])
     if statistics is not None:
         _require((statistics["CanonicalLeagueID"], statistics["Season"]) == (scope.league, scope.season),
@@ -341,6 +402,8 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
                  "Playoffs": _projection(standings["Playoffs"], ("TeamID", "Place", "PlaceOrdinal")),
                  "Results": results, "HistoryBasis": basis, "EvaluatedWeeks": evaluated,
                  "Completed": standings["IsCompleted"]})]
+    if source_facts is not None:
+        inputs[-1] = season_facts_receipt(scope, source_facts, award_model_id)
     if previous is not None:
         _require(previous["CanonicalLeagueID"] == scope.league and previous["Season"] < scope.season,
                  "Wrong preceding standings scope")
@@ -351,6 +414,8 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     sources = [{"Product": "league-standings", "Season": scope.season, "State": "replayed",
                 "LeagueScoredWeek": standings["AsOf"]["LeagueScoredWeek"],
                 "CompletedWeeks": standings["AsOf"]["CompletedWeeks"], "ModelIDs": standings["Models"]}]
+    if source_facts is not None:
+        sources[0].update(State="facts-v2", SchemaVersion=FACTS_SCHEMA_VERSION, ModelIDs=source_facts["Models"])
     if standings["Models"]["Awards"] != "awards-v1":
         inputs.append(_receipt("season-statistics", scope, stats_projection, present=statistics is not None))
         sources.append({"Product": "season-statistics", "Season": scope.season,
