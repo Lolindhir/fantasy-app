@@ -1259,7 +1259,13 @@ class ScratchPartitionTests(unittest.TestCase):
         w = witnesses()
         standings, _ = season_fixture(w)
         standings.update(SchemaVersion=1, IsCompleted=False, Models={"Awards": "awards-v1", "Standings": "standings-v1"},
-                         AsOf={"LeagueScoredWeek": 2, "CompletedWeeks": 2}, Weeks=[{"Week": 1}, {"Week": 2}])
+                         AsOf={"LeagueScoredWeek": 2, "CompletedWeeks": 2},
+                         Weeks=[{"Week": week, "Teams": [
+                             {"TeamID": n, "Place": n, "Wins": week if n == 1 else 0,
+                              "Losses": 0 if n == 1 else week, "Ties": 0,
+                              "Points": week * (50 - n), "PointsAgainst": week * (49 if n == 2 else 48),
+                              "Streak": f"{week}{'W' if n == 1 else 'L'}"} for n in (1, 2)]}
+                             for week in (1, 2)])
         standings["RegularSeason"] = [
             {"TeamID": n, "Place": n, "PlaceOrdinal": str(n), "Wins": 2 if n == 1 else 0,
              "Losses": 0 if n == 1 else 2, "Ties": 0, "Record": "WW" if n == 1 else "LL",
@@ -1329,6 +1335,7 @@ class ScratchPartitionTests(unittest.TestCase):
                                 from league_standings_app_publish import render_standings_from_awards
                                 rendered = render_standings_from_awards(lineage, w.scope.season, tables,
                                                                         family, summary, models)
+                            self.assertEqual(facts["Weeks"], rendered[1]["Weeks"])
                             occurrences = rendered[1]["Awards"]
                             self.assertEqual([(r["DefinitionID"], entry["Subject"], entry["StatDisplay"])
                                               for r in candidate["Results"]
