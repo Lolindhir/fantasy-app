@@ -506,6 +506,83 @@ def validate_season_delivery_inputs(manifest: dict, current: int, facts: dict[in
         raise ValueError("Missing season award legend")
 
 
+def render_season_history_app(summary: dict, documents: dict[int, dict]) -> dict[str, list[dict]]:
+    """Project validated aggregate rows, not a second selection/reduction.
+
+    Counts and winner order are the published facts. Occurrence counts below
+    are consistency checks only; a contradiction aborts the delivery.
+    """
+    league, current = summary["CanonicalLeagueID"], summary["CurrentSeason"]
+    aliases = dict(catalog.LEGACY_ALIASES)
+    definitions = {item["DefinitionID"]: item for item in catalog.definitions()}
+    dynamic = set(dict(catalog.SEASON_ALIASES).values())
+    occurrences = defaultdict(list)
+    categories = defaultdict(int)
+    for season in sorted(documents):
+        for result in documents[season]["Results"]:
+            if result["DefinitionID"] not in dynamic or result["ResultState"] != "awarded":
+                continue
+            for winner in result["Winners"]:
+                occurrences[winner["Subject"]["TeamID"]].append(_occurrence(result, winner))
+                categories[adapters._SEASON_META[result["DefinitionID"]][0]] += 1
+    current_teams = {row["TeamID"]: row for row in documents[current]["HistoryBasis"]["Teams"]}
+    result: dict[str, list[dict]] = {"LegacyHighlights": [], "AwardLegend": []}
+    for aggregation in summary["Aggregations"]:
+        key, rule = aggregation["DefinitionID"], aggregation["RuleID"]
+        if key == "award-legend":
+            seen = set()
+            for row in aggregation["Rows"]:
+                category = row["SubjectKey"]["ID"]
+                if (category in seen or category not in categories
+                        or row["SubjectKey"] != _key("legacy-award-category", category, league)
+                        or row["Subject"] != {"Kind": "league", "CanonicalLeagueID": league}
+                        or row["Metrics"] or type(row["Count"]) is not int
+                        or row["Count"] != categories[category]):
+                    raise ValueError("Season award legend occurrence contradiction")
+                seen.add(category)
+                # The fixed grouping is the legacy category key. Stable
+                # catalogue category IDs carry presentation independently.
+                category_id = {"Special": "special", "RegularSeason": "regular-season"}[category]
+                result["AwardLegend"].append({"DefinitionID": key, "RuleID": rule,
+                                             "CategoryID": category_id, "Occurrences": row["Count"]})
+            if seen != set(categories) or aggregation["Leaders"]:
+                raise ValueError("Season award legend inventory contradiction")
+            continue
+        if key not in aliases.values() or len(aggregation["Rows"]) != 1:
+            raise ValueError("Invalid league legacy result")
+        row = aggregation["Rows"][0]
+        subject, count = row["Subject"], row.get("Count")
+        team_id = subject["TeamID"]
+        if (row["SubjectKey"] != _key("legacy-provider-team-id", team_id, league)
+                or aggregation["Leaders"] != [row["SubjectKey"]] or row["Metrics"]):
+            raise ValueError("League legacy leader reference contradiction")
+        if key == aliases["AwardCollector"]:
+            refs = occurrences.get(team_id, [])
+            if (not refs or row["OccurrenceRefs"] != refs or subject != refs[-1]["Subject"]
+                    or type(count) is not int or count != len(refs)):
+                raise ValueError("League legacy collector occurrence contradiction")
+        elif row["OccurrenceRefs"] or subject != current_teams.get(team_id):
+            raise ValueError("League legacy ranked subject contradiction")
+        if key == aliases["PodiumMachine"]:
+            podium = next((r for r in documents[current]["HistoryBasis"]["AllTime"]["Playoffs"]
+                           if r["TeamID"] == team_id), None)
+            if (podium is None or type(count) is not int
+                    or count != sum(podium[field] for field in ("Championships", "RunnerUps", "Thirds"))):
+                raise ValueError("League legacy podium count contradiction")
+        elif key != aliases["AwardCollector"] and count is not None:
+            raise ValueError("Unexpected league legacy count")
+        template = next(r["Templates"] for r in definitions[key]["RulePresentations"] if r["RuleID"] == rule)
+        suffix = "" if "Value" in template else "Singular" if count == 1 else "Plural"
+        values = {} if count is None else {"Count": count}
+        projected = {"DefinitionID": key, "RuleID": rule, "Subject": deepcopy(subject),
+                     "Presentation": {name: catalog.render_text(key, rule, name + suffix, values)
+                                      for name in ("Value", "LeaderboardValue")}}
+        if count is not None:
+            projected["Count"] = count
+        result["LegacyHighlights"].append(projected)
+    return result
+
+
 def season_history(manifest: dict, documents: dict[int, dict], current: int) -> dict:
     root, expected = _prepare("season-awards", manifest, documents, current)
     league = root["CanonicalLeagueID"]

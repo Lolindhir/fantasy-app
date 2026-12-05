@@ -1326,6 +1326,33 @@ class ScratchPartitionTests(unittest.TestCase):
                                   patch.object(legend_v1, "compute", side_effect=AssertionError("reader counts"))):
                                 history.validate_season_delivery_inputs(lineage, w.scope.season, tables,
                                                                         family, summary, models)
+                                from league_standings_app_publish import render_standings_from_awards
+                                rendered = render_standings_from_awards(lineage, w.scope.season, tables,
+                                                                        family, summary, models)
+                            occurrences = rendered[1]["Awards"]
+                            self.assertEqual([(r["DefinitionID"], entry["Subject"], entry["StatDisplay"])
+                                              for r in candidate["Results"]
+                                              if r["DefinitionID"] in dict(catalog.SEASON_ALIASES).values()
+                                              and r["ResultState"] == "awarded" for entry in r["Winners"]],
+                                             [(r["DefinitionID"], r["Subject"], r["StatDisplay"]) for r in occurrences])
+                            self.assertTrue(all(not {"Name", "Type", "IconUnicode"} & set(row)
+                                                for row in occurrences))
+                            self.assertEqual([(r["Subject"]["TeamID"], r.get("Count"))
+                                              for r in rendered[0]["LegacyHighlights"]],
+                                             [(row["TeamID"], row.get("Count"))
+                                              for row in render_legacy_highlights({w.scope.season: legacy}, w.scope.season)])
+                            self.assertEqual([r["Occurrences"] for r in rendered[0]["AwardLegend"]],
+                                             [r["Occurrences"] for r in render_award_legend({w.scope.season: legacy})])
+                            collector = next(r for r in rendered[0]["LegacyHighlights"]
+                                             if r["DefinitionID"] == "league-legacy-award-collector")
+                            self.assertEqual(f'{collector["Count"]} Season awards',
+                                             collector["Presentation"]["LeaderboardValue"])
+                            poisoned_count = copy.deepcopy(summary)
+                            next(r for r in poisoned_count["Aggregations"] if r["DefinitionID"] ==
+                                 "award-legend")["Rows"][0]["Count"] += 1
+                            with self.assertRaisesRegex(ValueError, "legend occurrence"):
+                                render_standings_from_awards(lineage, w.scope.season, tables, family,
+                                                             poisoned_count, models)
                             poisoned = copy.deepcopy(summary)
                             poisoned["Inputs"][0]["Digest"] = "sha256:" + "0" * 64
                             with self.assertRaisesRegex(ValueError, "history/season receipt"):

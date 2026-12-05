@@ -125,6 +125,25 @@ def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
     return [found[key] for _, key in SEASON_ALIASES]
 
 
+def render_season_awards_app(document: Mapping[str, Any]) -> dict[str, list[dict]]:
+    """Project awarded occurrences only; the validated partition owns selection.
+
+    General labels, categories and icons are intentionally absent. The
+    catalogue resolves those by DefinitionID and RuleID at display time.
+    """
+    dynamic = set(dict(SEASON_ALIASES).values())
+    output: dict[str, list[dict]] = {"Awards": [], "Achievements": []}
+    for result in document["Results"]:
+        if result["ResultState"] != "awarded":
+            continue
+        target = output["Awards" if result["DefinitionID"] in dynamic else "Achievements"]
+        for entry in result["Winners"]:
+            target.append({"DefinitionID": result["DefinitionID"], "RuleID": result["RuleID"],
+                           "Finality": result["Finality"], "Period": deepcopy(result["Period"]),
+                           **{key: deepcopy(entry[key]) for key in ("Subject", "Metrics", "StatDisplay", "Order")}})
+    return output
+
+
 def legacy_season_results(results: list[dict[str, Any]], witnesses: TeamWitnesses) -> list[dict[str, Any]]:
     """Compatibility oracle only: historical identity text is resolved by ID."""
     names = {key: name for name, key in SEASON_ALIASES}

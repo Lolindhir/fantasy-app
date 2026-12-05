@@ -190,6 +190,35 @@ def render_standings(documents: dict[int, dict[str, Any]], league_year: int) -> 
     }] + seasons
 
 
+def render_standings_from_awards(manifest: dict, league_year: int, documents: dict[int, dict],
+                                 award_documents: dict[int, dict], award_history: dict,
+                                 selected_models: dict[int, dict]) -> list[dict]:
+    """Inactive C4 delivery candidate; no selection or App input.
+
+    Keep table/placement output unchanged except the explicitly removed
+    annotations, and expose neutral award occurrences instead of labels.
+    """
+    from derived_data_lib.league_awards import adapters, history
+
+    history.validate_season_delivery_inputs(manifest, league_year, documents, award_documents,
+                                            award_history, selected_models)
+    seasons = []
+    for season in sorted(documents, reverse=True):
+        document = documents[season]
+        published = {"Season": str(season),
+                     "Playoffs": [_playoff_row(row) for row in document["Playoffs"]],
+                     "RegularSeason": [_regular_row(row, season == league_year) for row in document["RegularSeason"]],
+                     **adapters.render_season_awards_app(award_documents[season])}
+        if season == league_year:
+            published["Weeks"] = [{"Week": table["Week"], "Teams": [dict(row) for row in table["Teams"]]}
+                                  for table in document["Weeks"]]
+        seasons.append(published)
+    all_time = documents[max(documents)]["AllTime"]
+    return [{"Season": "AllTime", "Playoffs": [_playoff_row(r) for r in all_time["Playoffs"]],
+             "RegularSeason": [_all_time_regular_row(r) for r in all_time["RegularSeason"]],
+             **history.render_season_history_app(award_history, award_documents)}] + seasons
+
+
 def render_placements(standings: list[dict[str, Any]], team_ids: list[int], league_year: int) -> dict[int, dict[str, dict[str, Any]]]:
     """Per team the Current, Previous and AllTime placements as RequestLeague.ps1 enriches them."""
     keys = {"AllTime": "AllTime", str(league_year): "Current", str(league_year - 1): "Previous"}
