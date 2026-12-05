@@ -310,6 +310,15 @@ def season_facts_receipt(scope: Scope, facts: dict, award_model_id: str) -> dict
         "EvaluatedWeeks": [row["Week"] for row in facts["Weeks"]]})
 
 
+def preceding_standings_receipt(scope: Scope, previous: dict) -> dict:
+    _require(previous["CanonicalLeagueID"] == scope.league and previous["Season"] < scope.season,
+             "Wrong preceding standings scope")
+    return input_receipt("preceding-standings",
+                         f"{DATA_DERIVED_ROOT}/league-standings/{scope.league}/{previous['Season']}.json",
+                         "most-improved-input-v1", _projection(previous["RegularSeason"],
+                           ("TeamID", "WinPercentage", "PointsPerGame", "Wins", "Points")))
+
+
 def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statistics: dict | None,
                  *, has_previous: bool, previous: dict | None = None,
                  award_model_id: str | None = None) -> dict:
@@ -408,12 +417,7 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
                  "Results": results, "HistoryBasis": basis, "EvaluatedWeeks": evaluated,
                  "Completed": standings["IsCompleted"]}))
     if previous is not None:
-        _require(previous["CanonicalLeagueID"] == scope.league and previous["Season"] < scope.season,
-                 "Wrong preceding standings scope")
-        inputs.append(input_receipt("preceding-standings",
-                     f"{DATA_DERIVED_ROOT}/league-standings/{scope.league}/{previous['Season']}.json",
-                     "most-improved-input-v1", _projection(previous["RegularSeason"],
-                       ("TeamID", "WinPercentage", "PointsPerGame", "Wins", "Points"))))
+        inputs.append(preceding_standings_receipt(scope, previous))
     sources = [{"Product": "league-standings", "Season": scope.season, "State": "replayed",
                 "LeagueScoredWeek": standings["AsOf"]["LeagueScoredWeek"],
                 "CompletedWeeks": standings["AsOf"]["CompletedWeeks"], "ModelIDs": standings["Models"]}]

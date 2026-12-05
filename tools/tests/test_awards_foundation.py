@@ -1316,6 +1316,29 @@ class ScratchPartitionTests(unittest.TestCase):
                         self.assertEqual(expected["Results"], candidate["Results"])
                         self.assertEqual(expected["HistoryBasis"], candidate["HistoryBasis"])
                         self.assertEqual(expected["Models"], candidate["Models"])
+                        if previous is None:
+                            lineage = self.lineage(w)
+                            family = {w.scope.season: candidate}
+                            tables = {w.scope.season: facts}
+                            models = {w.scope.season: candidate["Models"]}
+                            summary = history.season_history(lineage, family, w.scope.season)
+                            with (patch.object(legacy_v1, "compute", side_effect=AssertionError("reader selects")),
+                                  patch.object(legend_v1, "compute", side_effect=AssertionError("reader counts"))):
+                                history.validate_season_delivery_inputs(lineage, w.scope.season, tables,
+                                                                        family, summary, models)
+                            poisoned = copy.deepcopy(summary)
+                            poisoned["Inputs"][0]["Digest"] = "sha256:" + "0" * 64
+                            with self.assertRaisesRegex(ValueError, "history/season receipt"):
+                                history.validate_season_delivery_inputs(lineage, w.scope.season, tables,
+                                                                        family, poisoned, models)
+                            with self.assertRaisesRegex(ValueError, "Incomplete season-award delivery"):
+                                history.validate_season_delivery_inputs(lineage, w.scope.season, tables,
+                                                                        {}, summary, models)
+                            changed = copy.deepcopy(tables)
+                            changed[w.scope.season]["RegularSeason"][1]["Points"] += 1
+                            with self.assertRaisesRegex(ValueError, "standings receipt"):
+                                history.validate_season_delivery_inputs(lineage, w.scope.season, changed,
+                                                                        family, summary, models)
                         receipt = partitions.season_facts_receipt(w.scope, facts, model_id)
                         self.assertEqual([receipt], [r for r in candidate["Inputs"] if r["Role"] == "league-standings"])
                         cosmetic = copy.deepcopy(facts)
