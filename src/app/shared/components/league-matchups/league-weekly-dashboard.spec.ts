@@ -9,6 +9,7 @@ import type { League } from '../../../core/models/league.models';
 import type { MatchupsReadModel } from '../../../core/models/matchup.models';
 import type { NFLTeam, Player } from '../../../core/models/player.models';
 import type { WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
+import { parseAwardCatalog } from '../../../core/models/award-catalog.models';
 import { DataService } from '../../../core/services/data.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
@@ -279,6 +280,7 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
       'getMatchups',
       'getNflTeams',
       'getWeeklyRecaps',
+      'getAwardCatalog',
       'getRivalry'
     ]);
     dataService.getFantasyGameContext.and.returnValue(of(makeFantasyGameContext()));
@@ -288,6 +290,19 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     dataService.getRivalry.and.returnValue(of({ SchemaVersion: 1, Product: 'league-rivalry', CanonicalLeagueID: 'test', Seasons: [], Records: [] }));
     dataService.getNflTeams.and.returnValue(of(makeNflTeams()));
     dataService.getWeeklyRecaps.and.returnValue(of(recap));
+    dataService.getAwardCatalog.and.returnValue(of(parseAwardCatalog({
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+      Definitions: [
+        { DefinitionID: 'best-coach', Kind: 'award', SubjectKind: 'team', PeriodKind: 'week',
+          Display: { Name: 'Best Coach', Plural: null, Description: 'Highest actual lineup efficiency.',
+            Icon: { Kind: 'unicode', CodePoints: ['1F3AF'] }, Category: { ID: 'weekly-team', Name: 'Team Awards', Order: 1 }, Order: 2 },
+          RulePresentations: [] },
+        { DefinitionID: 'best-manager', Kind: 'award', SubjectKind: 'team', PeriodKind: 'week',
+          Display: { Name: 'Best Manager', Plural: null, Description: 'Highest legal best-ball potential points.',
+            Icon: { Kind: 'unicode', CodePoints: ['1F3C5'] }, Category: { ID: 'weekly-team', Name: 'Team Awards', Order: 1 }, Order: 1 },
+          RulePresentations: [] }
+      ]
+    })));
 
     await TestBed.configureTestingModule({
       imports: [LeagueMatchupsComponent],
@@ -451,6 +466,8 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     expect(awards.length).toBe(2);
     expect(awards[0].textContent).toContain('Best Coach');
     expect(awards[0].textContent).toContain('Long Fantasy Team 2');
+    expect(awards[0].querySelector('.weekly-recap-award-glyph')?.textContent).toBe('🎯');
+    expect(awards[1].querySelector('.weekly-recap-award-glyph')?.textContent).toBe('🏅');
     expect(awards[0].textContent).toContain('179 / 200.02 possible pts');
     expect(awards[1].textContent).toContain('Best Manager');
     expect(awards[1].textContent).toContain('Long Fantasy Team 1');
@@ -478,6 +495,18 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     ownerButton.click();
     const dialog = TestBed.inject(TeamDetailDialogService) as jasmine.SpyObj<TeamDetailDialogService>;
     expect(dialog.open).toHaveBeenCalledWith(1);
+  });
+
+  it('retains TWP winner facts with neutral presentation when the catalogue is unavailable', () => {
+    dataService.getAwardCatalog.and.returnValue(of(null));
+    fixture.destroy();
+    fixture = TestBed.createComponent(LeagueMatchupsComponent);
+    fixture.componentInstance.league = makeLeague();
+    fixture.detectChanges();
+    const cards = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.weekly-recap-award'));
+    expect(cards[0].getAttribute('aria-label')).toBe('Award (best-coach) award');
+    expect(cards[0].textContent).toContain('89.5%');
+    expect(cards[1].textContent).toContain('229.16');
   });
 
   it('does not show award cards when weekly recap awards are unavailable', () => {

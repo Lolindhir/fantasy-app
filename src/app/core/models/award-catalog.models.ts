@@ -160,3 +160,19 @@ export function weeklyPlayerAwardPresentations<K extends string>(
     };
   }).sort((a, b) => a.order - b.order || a.index - b.index).map(row => row.value);
 }
+
+/** Both legacy recap and history deliveries use the same v2 alias witness.
+ * Additional stable IDs do not identify their exact rule in these legacy contracts.
+ */
+export function legacyWeeklyPlayerAwardPresentations(
+  catalog: AwardCatalogReadModel | null | undefined,
+  keys: readonly string[],
+  variant?: string
+): WeeklyPlayerAwardPresentation[] {
+  return weeklyPlayerAwardPresentations(catalog, keys, null, variant).map(presentation => {
+    const definition = catalog?.Definitions.find(item => item.DefinitionID === presentation.definitionID);
+    return definition?.LegacyPlayerAlias === presentation.key
+      ? { ...presentation, description: awardPresentation(catalog, definition.DefinitionID, 'weekly-recap-v2').description }
+      : presentation;
+  });
+}

@@ -20,6 +20,7 @@ import { TeamIdentityComponent, type TeamIdentityElement } from '../../shared/co
 import { SeasonScheduleDataService } from '../../shared/services/season-schedule-data.service';
 import { TeamSeasonService, teamsWithSeasonIdentity } from '../../shared/services/team-season.service';
 import { WeekRecapContentComponent } from '../../shared/components/week-recap-content/week-recap-content';
+import { weeklyRecapPlayerAwardGroups } from '../../core/models/weekly-recap.models';
 import {
   buildPlayoffDisplayLabels,
   buildScheduleOverview,
@@ -146,9 +147,8 @@ export class WeeksPageComponent {
     const content = this.activeTab() === 'week' ? this.recap().content : null;
     if (!base || !content) return null;
     const roster = new Set(base.leagueData.rosterPlayerIds);
-    const awards = content.playerAwards;
-    const awardIDs = awards ? [...awards.MVP, ...awards.MatchupHero, ...awards.Heartbreaker, ...awards.UnsungHero]
-      .map(entry => entry.PlayerID) : [];
+    const awardIDs = weeklyRecapPlayerAwardGroups(content.playerAwards)
+      .flatMap(group => group.entries.map(entry => entry.PlayerID));
     const ids = [...new Set([...content.players.map(player => player.PlayerID), ...awardIDs]
       .filter((id): id is string => id !== null && roster.has(id)))];
     return { content, ids };

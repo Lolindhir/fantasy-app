@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, Injector, Input, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injector, Input, OnChanges, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -7,15 +7,17 @@ import type { FantasyTeam, FantasyTeamSummary } from '../../../core/models/leagu
 import type { NFLTeam, Player, PlayerIdentitySummary } from '../../../core/models/player.models';
 import type {
   WeeklyRecapKeyGame,
-  WeeklyPlayerAwardKey,
   WeeklyRecapKeyPlayer,
   WeeklyRecapPlayerAwardEntry,
   WeeklyRecapPlayerAwards,
   WeeklyRecapTeamAwards
 } from '../../../core/models/weekly-recap.models';
+import { weeklyRecapPlayerAwardGroups } from '../../../core/models/weekly-recap.models';
+import { awardPresentation, legacyWeeklyPlayerAwardPresentations, type AwardCatalogReadModel, type AwardPresentation, type WeeklyPlayerAwardPresentation } from '../../../core/models/award-catalog.models';
+import { DataService } from '../../../core/services/data.service';
 import { findNflTeam } from '../../utils/nfl-team-key.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { take } from 'rxjs';
+import { catchError, defer, of, take } from 'rxjs';
 import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
@@ -53,7 +55,7 @@ export interface WeekRecapUpset {
   imports: [CommonModule, MatIconModule, PositionStylePipe],
   templateUrl: './week-recap-content.html'
 })
-export class WeekRecapContentComponent {
+export class WeekRecapContentComponent implements OnChanges {
   @Input() recap: WeekRecapContent | null = null;
   @Input() teams: readonly (FantasyTeamSummary | FantasyTeam)[] = [];
   /** Null = existing full-roster host; an array = explicitly resolved lean roster identities. */
@@ -81,20 +83,35 @@ export class WeekRecapContentComponent {
     maximumFractionDigits: 0
   });
 
-  readonly playerAwardDefs: ReadonlyArray<{ key: WeeklyPlayerAwardKey; label: string; icon: string; hint: string }> = [
-    { key: 'MVP', label: 'Week MVP', icon: 'emoji_events', hint: 'Highest-scoring player of the week' },
-    { key: 'MatchupHero', label: 'Matchup Hero', icon: 'bolt', hint: 'Decided a win that would otherwise have been lost' },
-    { key: 'Heartbreaker', label: 'Heartbreaker', icon: 'heart_broken', hint: 'Big week, but the team still lost' },
-    { key: 'UnsungHero', label: 'Unsung Hero', icon: 'chair', hint: 'Bench player who would have flipped a lost matchup' }
-  ];
+  private readonly catalog = signal<AwardCatalogReadModel | null>(null);
+  private catalogRequested = false;
 
-  /** Award chips with at least one winner, in fixed award order; awards without a winner are not shown. */
-  playerAwardChips(): Array<{ key: WeeklyPlayerAwardKey; label: string; icon: string; hint: string; entries: readonly WeeklyRecapPlayerAwardEntry[] }> {
-    const awards = this.recap?.playerAwards;
-    if (!awards) return [];
-    return this.playerAwardDefs
-      .map(def => ({ ...def, entries: awards[def.key] ?? [] }))
+  /** Only a visible recap with available award data needs the optional catalogue. */
+  ngOnChanges(): void {
+    if (this.catalogRequested || (this.recap?.awards?.State !== 'available'
+        && this.recap?.playerAwards?.State !== 'available')) return;
+    this.catalogRequested = true;
+    defer(() => this.injector.get(DataService).getAwardCatalog()).pipe(
+      catchError(() => of(null)), take(1), takeUntilDestroyed(this.destroyRef)
+    ).subscribe(catalog => this.catalog.set(catalog));
+  }
+
+  /** Show published winners, including unknown keys, in catalogue order. */
+  playerAwardChips(): Array<WeeklyPlayerAwardPresentation & { entries: readonly WeeklyRecapPlayerAwardEntry[] }> {
+    const groups = weeklyRecapPlayerAwardGroups(this.recap?.playerAwards);
+    const entries = new Map(groups.map(group => [group.key, group.entries]));
+    return legacyWeeklyPlayerAwardPresentations(this.catalog(), groups.map(group => group.key), 'recap')
+      .map(def => ({ ...def, entries: entries.get(def.key) ?? [] }))
       .filter(chip => chip.entries.length > 0);
+  }
+
+  /** The team award fields are the existing typed TWP projection, not a second selection owner. */
+  teamAwardPresentation(definitionID: 'best-coach' | 'best-manager'): AwardPresentation {
+    const catalog = this.catalog();
+    const definition = catalog?.Definitions.find(item => item.DefinitionID === definitionID
+      && item.Kind === 'award' && item.SubjectKind === 'team' && item.PeriodKind === 'week');
+    return definition ? awardPresentation(catalog, definitionID, null, 'recap')
+      : { label: `Award (${definitionID})`, plural: null, description: null, icon: '•' };
   }
 
   private fullRosterPlayer(playerID: string): Player | null {
@@ -135,9 +152,15 @@ export class WeekRecapContentComponent {
     if (entry.PlayerID !== null) this.openPlayer(entry.PlayerID);
   }
 
-  /** The Week MVP is also the number one of the key players; the badge only marks that player. */
-  isWeekMvp(player: WeeklyRecapKeyPlayer): boolean {
-    return (this.recap?.playerAwards?.MVP ?? []).some(entry => entry.PlayerID !== null && String(entry.PlayerID) === String(player.PlayerID));
+  /** Badge marks only a published MVP winner, never the first key player by inference. */
+  weekMvpBadge(player: WeeklyRecapKeyPlayer): WeeklyPlayerAwardPresentation | null {
+    return this.playerAwardChips().find(chip => (chip.definitionID === 'week-mvp' || chip.key === 'MVP' || chip.key === 'week-mvp')
+      && chip.entries.some(entry => entry.PlayerID !== null && String(entry.PlayerID) === String(player.PlayerID))) ?? null;
+  }
+
+  recapPlayerAriaLabel(player: WeeklyRecapKeyPlayer): string {
+    const badge = this.weekMvpBadge(player);
+    return 'Open ' + this.recapPlayerName(player) + ' player details' + (badge ? ' · ' + badge.label : '');
   }
 
   nflLogo(teamID: string | number): string | null {

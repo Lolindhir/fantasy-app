@@ -9,6 +9,7 @@ import type { Player, PlayerIdentitySummary } from '../../core/models/player.mod
 import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../../core/models/fantasy-game-context.models';
 import type { MatchupsReadModel } from '../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
+import { parseAwardCatalog } from '../../core/models/award-catalog.models';
 import { DataService, type LeagueWithPlayers } from '../../core/services/data.service';
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
 import { TeamDetailDialogService } from '../../shared/services/team-detail-dialog.service';
@@ -113,6 +114,7 @@ describe('WeeksPageComponent', () => {
       'getNflTeams',
       'getMatchups',
       'getWeeklyRecaps',
+      'getAwardCatalog',
       'getPastMatchupsRaw',
       'getPastWeeklyRecapsRaw',
       'getFantasyGameContext',
@@ -145,6 +147,7 @@ describe('WeeksPageComponent', () => {
       { week: 3, stage: 'regular-season', state: 'open' }
     ])));
     dataService.getWeeklyRecaps.and.returnValue(of(recaps('2026', [1, 2])));
+    dataService.getAwardCatalog.and.returnValue(of(null));
     dataService.getPastMatchupsRaw.and.returnValue(of(matchups('2025', [
       { week: 1, stage: 'regular-season', state: 'final' },
       { week: 2, stage: 'playoffs', state: 'final' }
@@ -623,10 +626,50 @@ describe('WeeksPageComponent', () => {
     expect(open.calls.mostRecent()?.args[1]?.data).toBe(full);
   });
 
+  it('renders actual published additional awards and the MVP badge using catalogue presentation', async () => {
+    const model = recaps('2026', [1, 2]);
+    const entry = { PlayerID: 'missing-player', CanonicalPlayerID: 'canonical-player', FantasyTeamID: 1,
+      FantasyMatchupID: '2026-2', Position: 'QB', Points: 30.5 };
+    model.Weeks[1].PlayerAwards = { State: 'available', MVP: [entry], MatchupHero: [], Heartbreaker: [], UnsungHero: [],
+      'extra-award': [entry] };
+    dataService.getWeeklyRecaps.and.returnValue(of(model));
+    const definition = (id: string, name: string, order: number) => ({
+      DefinitionID: id, Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+      Display: { Name: name, Plural: null, Description: null, Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] },
+        Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: order },
+      RulePresentations: []
+    });
+    dataService.getAwardCatalog.and.returnValue(of(parseAwardCatalog({
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+      Definitions: [{ ...definition('week-mvp', 'Renamed MVP', 2), LegacyPlayerAlias: 'MVP' },
+        definition('extra-award', 'Additional Award', 1)]
+    })));
+    const host = await create();
+    const chips = Array.from(host.querySelectorAll('.weekly-recap-player-award'));
+    expect(chips.map(chip => chip.getAttribute('aria-label'))).toEqual(['Additional Award award', 'Renamed MVP award']);
+    expect(host.querySelector('.weekly-recap-mvp-badge')?.textContent).toBe('🏆');
+    expect(host.querySelector('.weekly-recap-player')?.getAttribute('aria-label')).toContain('Renamed MVP');
+    expect(dataService.getAwardCatalog).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps published recap winners when catalogue loading fails', async () => {
+    const model = recaps('2026', [1, 2]);
+    const entry = { PlayerID: 'missing-player', CanonicalPlayerID: null, FantasyTeamID: 1,
+      FantasyMatchupID: '2026-2', Position: 'QB', Points: 30.5 };
+    model.Weeks[1].PlayerAwards = { State: 'available', MVP: [entry], MatchupHero: [], Heartbreaker: [], UnsungHero: [] };
+    dataService.getWeeklyRecaps.and.returnValue(of(model));
+    dataService.getAwardCatalog.and.returnValue(throwError(() => new Error('unavailable')));
+    const host = await create();
+    expect(host.querySelector('.weekly-recap-player-award')?.getAttribute('aria-label')).toBe('Award (MVP) award');
+    expect(host.querySelector('.weekly-recap-mvp-badge')?.textContent).toBe('•');
+    expect(host.querySelector('.weekly-recap-player-award')?.textContent).toContain('30.5');
+  });
+
   it('shows a visible fallback instead of a name when a recap player no longer resolves', async () => {
     const host = await create();
 
     expect(host.querySelector('.weekly-recap-player-copy strong')?.textContent).toContain('Player missing-player');
+    expect(dataService.getAwardCatalog).not.toHaveBeenCalled();
     expect((host.querySelector('.weekly-recap-player') as HTMLButtonElement).disabled).toBeTrue();
   });
 

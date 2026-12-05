@@ -28,7 +28,7 @@
           type="button"
           class="weekly-recap-player"
           [disabled]="!recapPlayerDetailAvailable(player) || openingPlayer()"
-          [attr.aria-label]="'Open ' + recapPlayerName(player) + ' player details'"
+          [attr.aria-label]="recapPlayerAriaLabel(player)"
           (click)="openRecapPlayerDetail(player)"
         >
           <span class="weekly-recap-player-picture">
@@ -36,7 +36,7 @@
             <span *ngIf="!recapPlayerPicture(player)">{{ player.Position }}</span>
           </span>
           <span class="weekly-recap-player-copy">
-            <strong>{{ recapPlayerName(player) }}<mat-icon *ngIf="isWeekMvp(player)" class="weekly-recap-mvp-badge" aria-label="Week MVP" title="Week MVP">emoji_events</mat-icon></strong>
+            <strong>{{ recapPlayerName(player) }}<span *ngIf="weekMvpBadge(player) as badge" class="weekly-recap-mvp-badge" [attr.title]="badge.label" aria-hidden="true">{{ badge.icon }}</span></strong>
             <span class="weekly-recap-position-chip" [ngStyle]="player.Position | positionStyle">{{ player.Position }}</span>
           </span>
           <span class="weekly-recap-player-foot">
@@ -57,8 +57,8 @@
     <div *ngIf="playerAwardChips().length > 0" class="weekly-recap-group weekly-recap-group--awards">
       <h3>Weekly Player Awards</h3>
       <div class="weekly-recap-player-awards">
-        <article *ngFor="let chip of playerAwardChips()" class="weekly-recap-player-award" [attr.aria-label]="chip.label + ' award'" [title]="chip.hint">
-          <h4 class="weekly-recap-award-title"><mat-icon aria-hidden="true">{{ chip.icon }}</mat-icon>{{ chip.label }}</h4>
+        <article *ngFor="let chip of playerAwardChips()" class="weekly-recap-player-award" [attr.aria-label]="chip.label + ' award'" [attr.title]="chip.description || chip.label">
+          <h4 class="weekly-recap-award-title"><span class="weekly-recap-award-glyph" aria-hidden="true">{{ chip.icon }}</span>{{ chip.label }}</h4>
           <button *ngFor="let entry of chip.entries" type="button" class="weekly-recap-player-award-winner"
             [disabled]="awardPlayer(entry) === null || openingPlayer()"
             [attr.aria-label]="'Open ' + awardPlayerName(entry) + ' player details'"
@@ -86,11 +86,11 @@
       </div>
     </div>
 
-    <div *ngIf="selection.awards as awards" class="weekly-recap-group weekly-recap-group--awards">
+    <div *ngIf="selection.awards?.State === 'available' && selection.awards as awards" class="weekly-recap-group weekly-recap-group--awards">
       <h3>Weekly Team Awards</h3>
       <div class="weekly-recap-awards">
-        <article class="weekly-recap-award" aria-label="Best Coach award">
-          <h4 class="weekly-recap-award-title"><mat-icon aria-hidden="true">gps_fixed</mat-icon>Best Coach</h4>
+        <article *ngIf="teamAwardPresentation('best-coach') as coach" class="weekly-recap-award" [attr.aria-label]="coach.label + ' award'" [attr.title]="coach.description || coach.label">
+          <h4 class="weekly-recap-award-title"><span class="weekly-recap-award-glyph" aria-hidden="true">{{ coach.icon }}</span>{{ coach.label }}</h4>
           <div *ngFor="let winner of awards.BestCoach" class="weekly-recap-award-winner">
             <button type="button" class="weekly-recap-award-owner"
               [disabled]="!awardTeamExists(winner.FantasyTeamID)"
@@ -111,8 +111,8 @@
           <div *ngIf="awards.BestCoach.length === 0" class="weekly-recap-award-empty">No eligible winner</div>
         </article>
 
-        <article class="weekly-recap-award" aria-label="Best Manager award">
-          <h4 class="weekly-recap-award-title"><mat-icon aria-hidden="true">workspace_premium</mat-icon>Best Manager</h4>
+        <article *ngIf="teamAwardPresentation('best-manager') as manager" class="weekly-recap-award" [attr.aria-label]="manager.label + ' award'" [attr.title]="manager.description || manager.label">
+          <h4 class="weekly-recap-award-title"><span class="weekly-recap-award-glyph" aria-hidden="true">{{ manager.icon }}</span>{{ manager.label }}</h4>
           <div *ngFor="let winner of awards.BestManager" class="weekly-recap-award-winner">
             <button type="button" class="weekly-recap-award-owner"
               [disabled]="!awardTeamExists(winner.FantasyTeamID)"
@@ -128,7 +128,7 @@
               </span>
             </button>
             <strong class="weekly-recap-award-value">{{ formatFantasyPoints(winner.PotentialPoints) }}<span class="weekly-recap-award-unit"> pts</span></strong>
-            <span class="weekly-recap-award-extra">Highest roster potential</span>
+            <span class="weekly-recap-award-extra">{{ manager.description || '' }}</span>
           </div>
           <div *ngIf="awards.BestManager.length === 0" class="weekly-recap-award-empty">No eligible winner</div>
         </article>

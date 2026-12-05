@@ -5,7 +5,7 @@ import type {
   PlayerAwardHistoryReadModel,
   PlayerAwardKey
 } from '../../core/models/player-award-history.models';
-import { awardPresentation, weeklyPlayerAwardPresentations, type AwardCatalogReadModel, type WeeklyPlayerAwardPresentation } from '../../core/models/award-catalog.models';
+import { legacyWeeklyPlayerAwardPresentations, type AwardCatalogReadModel, type WeeklyPlayerAwardPresentation } from '../../core/models/award-catalog.models';
 
 /** Published history inventory, including older or additional keys observed in results. */
 export function playerAwardHistoryKeys(history: PlayerAwardHistoryReadModel | null | undefined): string[] {
@@ -23,12 +23,7 @@ export function playerAwardHistoryPresentations(
   keys: readonly string[],
   variant?: string
 ): WeeklyPlayerAwardPresentation[] {
-  return weeklyPlayerAwardPresentations(catalog, keys, null, variant).map(presentation => {
-    const definition = catalog?.Definitions.find(item => item.DefinitionID === presentation.definitionID);
-    return definition?.LegacyPlayerAlias === presentation.key
-      ? { ...presentation, description: awardPresentation(catalog, definition.DefinitionID, 'weekly-recap-v2').description }
-      : presentation;
-  });
+  return legacyWeeklyPlayerAwardPresentations(catalog, keys, variant);
 }
 
 export interface PlayerAwardHighlight {
