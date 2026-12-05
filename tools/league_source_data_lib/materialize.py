@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -11,6 +11,7 @@ from .registry import LeagueDataset
 from .week_structure import derive_season_week_structures, resolve_nfl_regular_season_week_ceiling
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
+from nfl_source_data_lib.identity_redirect import load_redirect_map
 
 SCHEMA_VERSION = 1
 REQUIRED_DATASET_IDS = {
@@ -93,6 +94,7 @@ class CanonicalOutput:
 class PlayerMappingResolver:
     mappings: dict[tuple[str, str], list[dict[str, Any]]]
     conflicts: dict[tuple[str, str], list[dict[str, Any]]]
+    redirect: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def load(cls, repo_root: Path) -> "PlayerMappingResolver":
@@ -113,7 +115,7 @@ class PlayerMappingResolver:
                 raise ValueError("Player provider conflict entries must be objects")
             key = (str(item.get("Provider") or ""), str(item.get("ExternalID") or ""))
             conflicts.setdefault(key, []).append(item)
-        return cls(mappings, conflicts)
+        return cls(mappings, conflicts, load_redirect_map(repo_root, DATA_SOURCE_ROOT))
 
     @staticmethod
     def _active(item: dict[str, Any], season: int) -> bool:
@@ -135,6 +137,7 @@ class PlayerMappingResolver:
             for item in self.mappings.get(key, [])
             if self._active(item, season) and str(item.get("CanonicalPlayerID") or "")
         }
+        candidates = {self.redirect.get(cid, cid) for cid in candidates}
         if len(candidates) > 1:
             raise ValueError(
                 f"Multiple active player provider mappings for {provider}/{external_id} "

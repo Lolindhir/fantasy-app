@@ -61,3 +61,27 @@ class RedirectTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReaderRedirectTests(unittest.TestCase):
+    def test_league_resolver_applies_redirect(self):
+        from tools.league_source_data_lib.materialize import PlayerMappingResolver
+        row = {"Provider": "Sleeper", "ExternalID": "1", "CanonicalPlayerID": "DUP",
+               "FirstObservedSeason": 2024, "LastObservedSeason": 2026}
+        res = PlayerMappingResolver({("Sleeper", "1"): [row]}, {}, {"DUP": "TGT"})
+        self.assertEqual("TGT", res.resolve("Sleeper", "1", 2025))
+        self.assertEqual("DUP", PlayerMappingResolver({("Sleeper", "1"): [row]}, {}).resolve("Sleeper", "1", 2025))
+
+    def test_scoring_resolver_applies_redirect(self):
+        from tools.players_league_scoring import SleeperIdentityResolver
+        payload = {"Mappings": [{"Provider": "Sleeper", "ExternalID": "1", "CanonicalPlayerID": "DUP",
+                                 "FirstObservedSeason": 2024, "LastObservedSeason": 2026}]}
+        ident = {"Players": [{"CanonicalPlayerID": "DUP", "IDs": {}}, {"CanonicalPlayerID": "TGT", "IDs": {"GSIS": "g"}}]}
+        res = SleeperIdentityResolver(payload, ident, {"DUP": "TGT"})
+        self.assertEqual(("TGT", "resolved"), res.resolve("1", 2025))
+
+    def test_load_redirect_map_repo(self):
+        from pathlib import Path
+        from tools.nfl_source_data_lib.identity_redirect import load_redirect_map
+        m = load_redirect_map(Path(__file__).resolve().parents[2])
+        self.assertIsInstance(m, dict)
