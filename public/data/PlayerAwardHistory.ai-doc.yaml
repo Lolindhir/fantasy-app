@@ -1,9 +1,9 @@
 schemaVersion: 1
 artifact: public/data/PlayerAwardHistory.json
 role: >
-  Weekly player award history (Week MVP, Matchup Hero, Heartbreaker, Unsung Hero) per player across all seasons, rendered from the season models of the weekly recap
-  function (Issue #499, ADR-086). Counts, totals and the week lists are computed by the generator; the frontend only displays them.
-generator: tools/weekly_recaps_app_publish.py (computed function tools/derived_data_lib/weekly_recaps.py, model weekly-recap-v2)
+  Weekly player award history (Week MVP, Matchup Hero, Heartbreaker, Unsung Hero) per player across all seasons, rendered from validated
+  weekly-awards history and referenced season partitions (ADR-101, Issue #1672). Counts, totals and ordered occurrences are owned by the shared product; the App publisher and frontend display them.
+generator: tools/weekly_recaps_app_publish.py (weekly-awards history, unchanged weekly-recap-v2 and player-award-history-v1 rules)
 contract: .ai-context/manual/weekly-recaps.yaml (playerAwards.historyFile)
 shape:
   SchemaVersion: 1
@@ -15,7 +15,7 @@ shape:
     [{PlayerID (Sleeper), CanonicalPlayerID, Name, Position, Picture, Counts{MVP, MatchupHero, Heartbreaker, UnsungHero}, Total,
     Entries[{Season, Week, Award, FantasyTeamID, FantasyMatchupID, Points, Swing, Margin, Gain, ReplacedPlayerID}]}], sorted by Total descending then PlayerID
 rules:
-  - Name, Position and Picture come from the season-aware league-history PlayerRefs resolver; the frontend prefers Players.json for current players and never guesses a name.
+  - Name, Position and Picture come from the season-aware league-history PlayerRefs resolver; current/all-time display may use current decoration, while historical award display requires matching canonical and occurrence evidence and never falls back to current identity.
   - Written only on a semantic difference; Timestamps.json key PlayerAwardHistory.
   - Rendered from central data-derived/weekly-awards history and validated referenced season partitions (C3, ADR-101); no published past_seasons archive is an input.
   - Incomplete eligible-season coverage (missing or lagged sibling) holds the prior coherent App history and its timestamp, or omits first fill; the warning identifies missing seasons and reasons. Lifecycle exclusions are legitimate; disabled/not-yet-scored and unavailable v2 evidence are distinguished in the log. No prior App contents are used as facts. A complete available week with no winners is not treated as missing.

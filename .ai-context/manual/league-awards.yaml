@@ -65,7 +65,7 @@ validation:
   - Build all selected documents and validate before replacing any file. The enclosing existing rebuild-and-retry commit is the publication transaction.
   - C2b recap replay is a parity control only. The C3 writer selects from the shared core, emits source receipts and projects the unchanged recap schema from the neutral results.
   - Clean-root and productive-like restore after upstream Standings/TWP; weekly award and recap outputs are rebuilt together, second-pass byte no-op and poisoned-output rebuild; no restore exclusion.
-  - Historical parity, Fast/Deep routing, independent C2b delta review, live readback and runtime/cost evidence before cutover.
+  - Historical parity and exact permitted C2b-to-C3 receipt delta, Fast/Deep routing, independent C3 delta review and full restore before merge; live readback and runtime/cost evidence after first cutover publication.
 historicalReconciliation:
   live: Standings refreshes all season awards on its existing bounded league manifest; weekly only current season plus cross-season aggregate.
   history: Weekly Update History rebuilds completed weekly season partitions; Update Standings rebuilds all season awards.
@@ -85,7 +85,7 @@ publication:
   class: rebuild-and-retry
   activation: Authorized only in the four existing named jobs after required validation and review. No new scheduler, credentials or permissions.
   race: Discard stale generated commit and rerun against latest main; sibling history uses the retry's latest valid partitions.
-  rollback: Remove writer calls, path allowances and additive catalogue delivery; retain inert generated files; no destructive deletion.
+  rollback: For C3 revert paired weekly writer and App reader together to the previous C2b owners and regenerate through the existing scopes; retain existing C2b paths and season shadow/catalogue delivery. No destructive deletion.
 appDelivery:
   path: public/data/AwardCatalog.json
   publisher: tools/award_catalog_app_publish.py

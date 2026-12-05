@@ -14,6 +14,7 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 import weekly_recaps_app_publish as publish  # noqa: E402
+import weekly_recaps as comparator  # noqa: E402
 from app_delivery import Writer, history_matchup_seasons  # noqa: E402
 from derived_data_lib.weekly_recaps import WeeklyRecapsError  # noqa: E402
 
@@ -115,6 +116,55 @@ class WriteTests(PublishCase):
             changed = adapters.render_weekly_recap_app_display(model)
             self.assertEqual("Changed template", changed["Weeks"][0]["TeamAwards"]["BestCoach"][0]["Presentation"]["Detail"])
         self.assertEqual(original, model)
+
+    def test_comparator_accepts_legacy_and_actual_c3_current_and_archive(self):
+        model = {"SchemaVersion": 1, "Season": "2026", "Weeks": [
+            {"Week": 1, "TeamAwards": {"State": "available",
+                "BestManager": [{"CanonicalLeagueRosterID": "r1", "FantasyTeamID": 1, "PotentialPoints": 220.25}],
+                "BestCoach": [{"CanonicalLeagueRosterID": "r2", "FantasyTeamID": 2, "EfficiencyPercent": 90,
+                               "ActualStarterPoints": 180, "PotentialPoints": 200, "MissedPoints": 20}]}},
+            {"Week": 2, "TeamAwards": {"State": "unavailable", "BestManager": [], "BestCoach": []}},
+            {"Week": 3},
+        ]}
+        paths = {2026: self.data / "WeeklyRecaps.json",
+                 2025: self.data / "past_seasons/WeeklyRecaps/WeeklyRecaps_2025.json"}
+        for season, path in paths.items():
+            raw = {**model, "Season": str(season)}
+            self.product(season, raw)
+            write_json(path, raw)
+        with mock.patch.object(comparator, "published_files", return_value=paths), \
+             mock.patch.object(comparator, "resolve_with_skips",
+                               side_effect=lambda root, league, season: ({**model, "Season": str(season)}, [])):
+            self.assertEqual(0, comparator.run_compare(self.root, LEAGUE))
+            self.assertEqual(1, comparator.run_compare(self.root, LEAGUE, require_presentation=True))
+            writer = Writer(self.root, NOW)
+            publish.write_current(self.root, LEAGUE, writer)
+            with mock.patch.object(publish, "history_matchup_seasons", return_value=[2025]):
+                publish.write_history(self.root, LEAGUE, writer)
+            writer.finish()
+            self.assertEqual(0, comparator.run_compare(self.root, LEAGUE, require_presentation=True))
+            self.assertEqual(0, comparator.run_compare(self.root, LEAGUE))
+            for season, path in paths.items():
+                with self.subTest(season=season):
+                    actual = json.loads(path.read_text())
+                    raw = {**model, "Season": str(season)}
+                    before = json.loads(json.dumps(actual))
+                    self.assertEqual([], comparator.compare_app_models(actual, raw))
+                    self.assertEqual(before, actual)
+                    self.assertTrue(comparator.compare_models(actual, raw))  # strict legacy oracle unchanged
+                    extra = {**raw, "Weeks": [*raw["Weeks"], {"Week": 4}]}
+                    self.assertEqual([], comparator.compare_app_models(actual, extra, require_presentation=True))
+                    winner = actual["Weeks"][0]["TeamAwards"]["BestCoach"][0]
+                    winner["Presentation"]["Detail"] = "wrong"
+                    self.assertTrue(any("Presentation.Detail" in d for d in comparator.compare_app_models(actual, raw)))
+                    winner["Presentation"] = before["Weeks"][0]["TeamAwards"]["BestCoach"][0]["Presentation"]
+                    winner["EfficiencyPercent"] = 91
+                    self.assertTrue(any("EfficiencyPercent" in d for d in comparator.compare_app_models(actual, raw)))
+                    winner["EfficiencyPercent"] = 90
+                    del winner["Presentation"]
+                    self.assertTrue(any("Presentation" in d for d in comparator.compare_app_models(actual, raw)))
+                    actual["Weeks"][2]["Presentation"] = {"Value": "unexpected"}
+                    self.assertTrue(any("Presentation" in d for d in comparator.compare_app_models(actual, raw)))
 
     def test_missing_award_history_never_falls_back_to_recap_archive(self):
         archive = self.data / "past_seasons" / "WeeklyRecaps" / "WeeklyRecaps_2025.json"
