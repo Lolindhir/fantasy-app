@@ -10,13 +10,14 @@ import json
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
-from data_roots import data_derived_dir, data_meta_dir, data_source_dir
+from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, data_derived_dir, data_meta_dir, data_source_dir
 from derived_data import materialize_league_standings
 from league_metadata import list_league_ids, load_league_metadata, model_for
 from league_standings_sources import manifest, manifest_seasons, current_season
@@ -171,6 +172,107 @@ class HistoricalBaselineTests(unittest.TestCase):
                                     if doc["Product"] == "weekly-awards" and doc["Partition"] == "season"),
                       "player occurrences=", sum(row["Count"] for row in overall["Rows"]))
 
+    def assert_exact_document(self, expected, actual, *, context):
+        # Reuse the strict C1 comparer: unlike ordinary Python equality this
+        # checks JSON scalar types, membership and array order, including all
+        # identity witnesses and occurrence annotations.
+        delta = compare.differences(expected, actual)
+        if delta:
+            print("C3 unexpected semantic delta:", json.dumps({
+                "Context": context, "DifferenceCount": len(delta), "Differences": delta[:50]
+            }, sort_keys=True))
+        self.assertFalse(delta, f"{context}: {len(delta)} unexpected differences: {delta[:10]}")
+
+    @staticmethod
+    def migrate_coverage_sources(coverage):
+        """The only allowed coverage change is the exact source Product label."""
+        result = deepcopy(coverage)
+        for source in result["Sources"]:
+            if source["Product"] == "weekly-recaps":
+                source["Product"] = "weekly-recap-eligibility"
+        return result
+
+    def c3_expected_season(self, old, legacy, evidence, *, league, year):
+        """Explicit C2b -> C3 whitelist, not a strip-fields comparator."""
+        base = f"{DATA_SOURCE_ROOT}/leagues/{league}/seasons/{year}"
+        old_receipt = contracts.input_receipt(
+            "weekly-recaps", f"{DATA_DERIVED_ROOT}/weekly-recaps/{league}/{year}.json",
+            "awards-consumed-v1", [{"Week": week["Week"], "PlayerAwards": week.get("PlayerAwards"),
+                                    "TeamAwards": week["TeamAwards"]} for week in legacy["Weeks"]])
+        self.assertEqual([old_receipt], [r for r in old["Inputs"] if r["Role"] == "weekly-recaps"])
+        self.assertEqual(old_receipt, old["Inputs"][-1])
+        new_receipts = [contracts.input_receipt(
+            "weekly-eligibility", base, "weekly-eligibility-v1",
+            [evidence["Eligibility"][week] for week in old["Coverage"]["ExpectedWeeks"]])]
+        for week in sorted(evidence["PlayerSelection"]):
+            new_receipts.append(contracts.input_receipt(
+                "weekly-player-selection", f"{base}/matchups/week-{week}.json",
+                "weekly-player-selection-v1", evidence["PlayerSelection"][week]))
+        expected = deepcopy(old)
+        expected["Inputs"][-1:] = new_receipts
+        expected["Coverage"] = self.migrate_coverage_sources(old["Coverage"])
+        labels = [i for i, source in enumerate(old["Coverage"]["Sources"])
+                  if source["Product"] == "weekly-recaps"]
+        self.assertEqual(len(old["Coverage"]["ExpectedWeeks"]), len(labels))
+        return expected, {
+            "RemovedReceipt": old_receipt, "AddedReceipts": new_receipts,
+            "AllowedPaths": ["$.Inputs[-1:]"] + [f"$.Coverage.Sources[{i}].Product" for i in labels]
+        }
+
+    def c3_expected_history(self, old_history, old_docs, new_docs, *, league):
+        """History facts/ordering must remain exact; recompute only sibling receipts.
+
+        Reuse the canonical coverage and occurrence projection, but derive the
+        migrated projection from the old siblings, not the candidate history.
+        """
+        expected = deepcopy(old_history)
+        paths = []
+        def migrated(coverage, prefix):
+            result = deepcopy(coverage)
+            for i, season in enumerate(coverage["SeasonCoverage"]):
+                result["SeasonCoverage"][i] = self.migrate_coverage_sources(season)
+                paths.extend(f"{prefix}.SeasonCoverage[{i}].Sources[{j}].Product"
+                             for j, source in enumerate(season["Sources"])
+                             if source["Product"] == "weekly-recaps")
+            return result
+        expected["Coverage"] = migrated(old_history["Coverage"], "$.Coverage")
+        for i, aggregation in enumerate(old_history["Aggregations"]):
+            if aggregation["Period"]["Kind"] == "all-time":
+                expected["Aggregations"][i]["Coverage"] = migrated(
+                    aggregation["Coverage"], f"$.Aggregations[{i}].Coverage")
+        player_definitions = set(dict(catalog.PLAYER_ALIASES).values())
+        receipt_changes = []
+        for i, receipt in enumerate(old_history["Inputs"]):
+            year = int(Path(receipt["Path"]).stem)
+            if year not in old_docs:
+                self.assertEqual("missing", receipt["State"])
+                continue
+            doc = old_docs[year]
+            old_coverage = award_history_renderer._coverage_projection(doc)
+            new_coverage = self.migrate_coverage_sources(old_coverage)
+            self.assert_exact_document(new_coverage, award_history_renderer._coverage_projection(new_docs[year]),
+                                       context=f"{league}/{year} history consumed coverage")
+            consumed = []
+            for week in doc["Weeks"]:
+                results = [r for r in week["Results"] if r["DefinitionID"] in player_definitions]
+                raw = adapters.legacy_player_week_results(results)
+                consumed.append({"Week": week["Week"], "PlayerAwardsState": None if raw is None else raw["State"],
+                                 "Occurrences": [award_history_renderer._occurrence(r, w)
+                                                 for r in results for w in r["Winners"]]})
+            path = f"{DATA_DERIVED_ROOT}/weekly-awards/{league}/{year}.json"
+            prior = contracts.input_receipt("sibling-season", path, "award-history-occurrences-coverage-v3",
+                                            {"Coverage": old_coverage, "Occurrences": consumed})
+            after = contracts.input_receipt("sibling-season", path, "award-history-occurrences-coverage-v3",
+                                            {"Coverage": new_coverage, "Occurrences": consumed})
+            self.assert_exact_document(prior, receipt, context=f"{league}/{year} original history receipt")
+            expected["Inputs"][i] = after
+            if prior != after:
+                self.assertEqual({k: v for k, v in prior.items() if k != "Digest"},
+                                 {k: v for k, v in after.items() if k != "Digest"})
+                paths.append(f"$.Inputs[{i}].Digest")
+                receipt_changes.append({"Path": path, "Before": prior["Digest"], "After": after["Digest"]})
+        return expected, {"AllowedPaths": paths, "SiblingDigestChanges": receipt_changes}
+
     def test_c3_core_candidate_and_history_exact_real_input_parity(self):
         """One neutral selection pass and exact legacy delivery on the same inputs."""
         from derived_data_lib.league_awards import assembly, history
@@ -180,7 +282,10 @@ class HistoricalBaselineTests(unittest.TestCase):
             metadata = load_league_metadata(league, data_meta_dir(ROOT))
             files, old = scratch.build_league(ROOT, league)
             current = old["CurrentSeason"]
-            documents = {}
+            documents, old_docs, new_docs, published_docs = {}, {}, {}, {}
+            family = data_derived_dir(ROOT) / "weekly-awards" / league
+            self.assertEqual({f"{year}.json" for year in old["Recaps"]} | {"history.json"},
+                             {path.name for path in family.glob("*.json")})
             for year, legacy in old["Recaps"].items():
                 with self.subTest(league=league, season=year):
                     evidence = {}
@@ -194,8 +299,32 @@ class HistoricalBaselineTests(unittest.TestCase):
                     self.assertEqual(files[Path("weekly-awards") / league / f"{year}.json"], partition)
                     self.assertEqual(legacy, recap)
                     self.assertEqual(json.dumps(legacy, ensure_ascii=False), json.dumps(recap, ensure_ascii=False))
+                    source_evidence = {}
                     source_partition, source_recap = assembly.build_weekly_from_core(
-                        ROOT, league, lineage, year, metadata, source_receipts=True)
+                        ROOT, league, lineage, year, metadata, source_receipts=True,
+                        input_evidence=source_evidence)
+                    self.assert_exact_document(evidence, source_evidence,
+                                               context=f"{league}/{year} same-input evidence")
+                    expected, receipt = self.c3_expected_season(
+                        partition, legacy, source_evidence, league=league, year=year)
+                    self.assert_exact_document(expected, source_partition,
+                                               context=f"{league}/{year} C2b to C3 exact whitelist")
+                    published = read(family / f"{year}.json")
+                    # An already migrated or mixed-scope publication is also
+                    # supported, but every published field must match the
+                    # appropriate freshly rebuilt same-input envelope.
+                    old_receipts = any(r["Role"] == "weekly-recaps" for r in published["Inputs"])
+                    self.assert_exact_document(partition if old_receipts else expected, published,
+                                               context=f"{league}/{year} published versus same-input baseline")
+                    old_docs[year], new_docs[year], published_docs[year] = partition, source_partition, published
+                    print("C3 published migration receipt:", json.dumps({
+                        "League": league, "File": f"{year}.json",
+                        "PublishedMode": "C2b" if old_receipts else "C3",
+                        "PublishedDigest": catalog.semantic_digest(published),
+                        "C2bDigest": catalog.semantic_digest(partition),
+                        "C3Digest": catalog.semantic_digest(source_partition),
+                        "UnexpectedDifferences": 0, **receipt
+                    }, sort_keys=True))
                     self.assertEqual(partition["Weeks"], source_partition["Weeks"])
                     self.assertEqual(partition["Coverage"]["Gaps"], source_partition["Coverage"]["Gaps"])
                     self.assertEqual(json.dumps(legacy, ensure_ascii=False), json.dumps(source_recap, ensure_ascii=False))
@@ -203,10 +332,35 @@ class HistoricalBaselineTests(unittest.TestCase):
                     # receipt family during the two-writer migration.
                     documents[year] = source_partition if year == current else partition
             from derived_data_lib.league_awards import history as award_history
-            summary = award_history.weekly_history(lineage, documents, current)
+            missing = {year: "lifecycle-excluded" for year in assembly.expected_seasons(lineage, current)
+                       if year not in old_docs}
+            summary = award_history.weekly_history(lineage, documents, current, missing=missing)
             get_ref = lambda pid, year: resolver.resolve(pid, year)
-            self.assertEqual(player_award_history(old["Recaps"], get_ref),
-                             history.render_player_history(lineage, summary, documents, get_ref))
+            oracle = player_award_history(old["Recaps"], get_ref)
+            self.assert_exact_document(oracle, history.render_player_history(lineage, summary, documents, get_ref),
+                                       context=f"{league} mixed-sibling App history")
+            original = files[Path("weekly-awards") / league / "history.json"]
+            self.assert_exact_document(original, award_history.weekly_history(lineage, old_docs, current, missing=missing),
+                                       context=f"{league} C2b same-input history")
+            actual = award_history.weekly_history(lineage, new_docs, current, missing=missing)
+            expected, receipt = self.c3_expected_history(original, old_docs, new_docs, league=league)
+            self.assert_exact_document(expected, actual, context=f"{league} complete C3 history whitelist")
+            published_history = read(family / "history.json")
+            # Validate the persisted history against its actual sibling
+            # inventory. This detects a stale/contradictory aggregate even
+            # when all season files separately agree with the controls.
+            published_control = award_history.weekly_history(lineage, published_docs, current, missing=missing)
+            self.assert_exact_document(published_control, published_history,
+                                       context=f"{league} published history and sibling receipts")
+            self.assert_exact_document(oracle, history.render_player_history(lineage, actual, new_docs, get_ref),
+                                       context=f"{league} full C3 App history")
+            print("C3 published migration receipt:", json.dumps({
+                "League": league, "File": "history.json",
+                "PublishedDigest": catalog.semantic_digest(published_history),
+                "C2bDigest": catalog.semantic_digest(original),
+                "C3Digest": catalog.semantic_digest(actual),
+                "UnexpectedDifferences": 0, **receipt
+            }, sort_keys=True))
 
     def test_c2b_scoped_publication_order_and_clean_restore_bytes(self):
         """Actual writer calls on isolated roots, in either schedule order."""
