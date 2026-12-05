@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from typing import Any, Sequence
 
 TOOLS = Path(__file__).resolve().parents[1]
 REPO_ROOT = TOOLS.parent
@@ -20,7 +21,10 @@ if str(TOOLS) not in sys.path:
 
 import derived_data  # noqa: E402
 import league_standings_sources as sources  # noqa: E402
-from derived_data_lib.league_standings import add_validated_weekly_streaks, build_season  # noqa: E402
+from derived_data_lib.league_standings import (  # noqa: E402
+    FACTS_SCHEMA_VERSION, SeasonInputs, add_validated_weekly_streaks, build_season, build_season_facts,
+)
+from derived_data_lib.league_awards.compare import differences  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
 
 LEAGUE = "test-league"
@@ -183,11 +187,131 @@ class SourceTests(unittest.TestCase):
                 sources.load_season_inputs(root, LEAGUE, 1990, current=2030)
 
 
+# Frozen pre-C4 assembly (main 9f26aed6), independent test-only parity oracle.
+def _pre_c4_build_season(
+    inputs: SeasonInputs,
+    standings_model: Any,
+    awards_model: Any,
+    previous: dict[str, Any] | None,
+    completed_before: Sequence[dict[str, Any]],
+    season_statistics: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Product document of one season.
+
+    ``previous``: the document of the previous manifest season (Most Improved) or None. ``completed_before``:
+    the documents of all earlier completed seasons, newest first (all-time chain). ``season_statistics``: the persisted
+    season-statistics document of this season, given only to award models with ``NEEDS_SEASON_STATISTICS`` (awards-v2, awards-v3) or None.
+    """
+    teams = sorted(inputs.teams, key=lambda t: t["TeamID"])
+    completed_weeks = min(inputs.league_scored_week, inputs.regular_season_games)
+    tables = add_validated_weekly_streaks(
+        standings_model.weekly_tables(teams, inputs.weekly_matchups, completed_weeks), teams
+    )
+    team_ids = [t["TeamID"] for t in teams]
+    rows = standings_model.regular_season_rows(
+        teams,
+        inputs.regular_season_games,
+        standings_model.previous_week_places(tables, completed_weeks),
+        standings_model.weekly_movements(tables, team_ids),
+    )
+    playoffs = standings_model.playoff_standings(inputs.winners_bracket, inputs.losers_bracket, teams)
+    if getattr(awards_model, "NEEDS_SEASON_STATISTICS", False):
+        awards, annotations = awards_model.compute(rows, playoffs, previous, season_statistics)
+    else:
+        awards, annotations = awards_model.compute(rows, playoffs, previous)
+    for row in rows:
+        row.update(annotations.get(row["TeamID"], {}))
+
+    document: dict[str, Any] = {
+        "SchemaVersion": 1,
+        "Product": "league-standings",
+        "CanonicalLeagueID": inputs.league_id,
+        "Season": inputs.season,
+        "Models": {"Standings": standings_model.MODEL_ID, "Awards": awards_model.MODEL_ID},
+        "LeagueStatus": inputs.league_status,
+        "IsCompleted": inputs.is_completed,
+        "RegularSeasonGames": inputs.regular_season_games,
+        "AsOf": {"LeagueScoredWeek": inputs.league_scored_week, "CompletedWeeks": completed_weeks},
+        "Teams": [
+            {
+                "TeamID": t["TeamID"], "CanonicalLeagueRosterID": t["CanonicalLeagueRosterID"], "Owner": t["Owner"],
+                "OwnerAvatarID": t["OwnerAvatarID"], "TeamName": t["Team"], "TeamAvatar": t["TeamAvatar"],
+            }
+            for t in teams
+        ],
+        "RegularSeason": rows,
+        "Weeks": tables,
+        "Playoffs": playoffs,
+        "Awards": awards,
+    }
+    chain = list(completed_before)
+    through = chain[0]["Season"] if chain else None
+    if inputs.is_completed:
+        chain = [document] + chain
+        through = inputs.season
+    all_time = standings_model.all_time_standings(chain) if chain else {"Playoffs": [], "RegularSeason": []}
+    document["AllTime"] = {"ThroughSeason": through, "Playoffs": all_time["Playoffs"], "RegularSeason": all_time["RegularSeason"]}
+    return document
+
+
+
 class AssemblyTests(unittest.TestCase):
     def inputs(self, root: Path, season: int, status: str, weeks: int, scored: int, **kwargs):
         season_fixture(root, season, status, weeks, **kwargs)
         with finality(scored):
             return sources.load_season_inputs(root, LEAGUE, season, current=2031)
+
+    def test_c4_facts_only_and_legacy_bytes_match_pre_cutover_for_all_award_models(self):
+        # Frozen pre-C4 assembly is a test-only oracle (main 9f26aed6).
+        # The candidate must not read an award model or prior award annotations.
+        stats = {"Teams": [
+            {"TeamID": n, "ProjectionGames": 2, "ProjectionDelta": float(n - 2),
+             "AboveAverageOpponents": 2, "AboveAverageOpponentWins": n % 2,
+             "GameLog": [{"ProjectionDelta": float(n - 2), "Result": "W", "OpponentTiming": float(n)}]}
+            for n in range(1, 5)
+        ]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inputs = [
+                self.inputs(root, 2030, "complete", 3, 17),
+                self.inputs(root, 2031, "in_season", 2, 2, playoffs=False),
+            ]
+            no_games = self.inputs(root, 2031, "in_season", 0, 0, playoffs=False)
+        for model_id in ("awards-v1", "awards-v2", "awards-v3"):
+            model = registry.get_model(model_id, "awards")
+            for statistics in (None, stats):
+                previous = None
+                completed = []
+                for item in [*inputs, no_games]:
+                    with self.subTest(model=model_id, stats=statistics is not None, season=item.season,
+                                      scored=item.league_scored_week):
+                        # For the zero-game probe, use the completed predecessor,
+                        # not another snapshot of the current season.
+                        predecessor = completed[0] if completed else None
+                        expected = _pre_c4_build_season(
+                            item, STANDINGS, model, predecessor, completed, statistics)
+                        before = copy.deepcopy(completed)
+                        candidate = build_season(item, STANDINGS, model, predecessor, completed, statistics)
+                        self.assertEqual([], differences(expected, candidate))
+                        self.assertEqual(derived_data.serialize(expected), derived_data.serialize(candidate))
+                        facts = build_season_facts(item, STANDINGS, completed)
+                        self.assertEqual(2, FACTS_SCHEMA_VERSION)
+                        self.assertEqual(2, facts["SchemaVersion"])
+                        self.assertEqual({"Standings": "standings-v1"}, facts["Models"])
+                        self.assertNotIn("Awards", facts)
+                        self.assertTrue(all("ClutchPeakerScore" not in row and "ImprovementScore" not in row
+                                            for row in facts["RegularSeason"]))
+                        expected_facts = copy.deepcopy(expected)
+                        expected_facts["SchemaVersion"] = 2
+                        del expected_facts["Models"]["Awards"]
+                        del expected_facts["Awards"]
+                        for row in expected_facts["RegularSeason"]:
+                            row.pop("ClutchPeakerScore", None)
+                            row.pop("ImprovementScore", None)
+                        self.assertEqual([], differences(expected_facts, facts))
+                        self.assertEqual(before, completed)
+                        if item.is_completed:
+                            completed.insert(0, expected)
 
     def test_season_document_for_a_completed_season(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -352,6 +476,25 @@ class MaterializerTests(unittest.TestCase):
             self.assertEqual(2030, document["AllTime"]["ThroughSeason"])  # chained although 2030 was not written
             self.assertIn("Most Improved", [a["Name"] for a in document["Awards"]])
             self.assertFalse((out / "league-standings" / LEAGUE / "2030.json").exists())
+
+    def test_c4_draft_placement_reader_needs_no_award_model_or_statistics(self):
+        from league_history_sources import make_standings_loader
+        from derived_data_lib.league_standings import draft_order_placements
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make_repo(root)
+            with finality({2030: 17, 2031: 2}):
+                expected = draft_order_placements(derived_data.build_league_standings(root, LEAGUE))
+                real_get = derived_data.get_model
+
+                def standings_only(model_id, kind=None):
+                    self.assertEqual("standings", kind)
+                    return real_get(model_id, kind)
+
+                with mock.patch.object(derived_data, "get_model", standings_only):
+                    actual = make_standings_loader(root, LEAGUE, 2031)()
+                self.assertEqual(expected, actual)
 
     def test_unknown_seasons_and_models_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as out_tmp:

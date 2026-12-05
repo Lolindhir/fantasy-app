@@ -1259,7 +1259,13 @@ class ScratchPartitionTests(unittest.TestCase):
         w = witnesses()
         standings, _ = season_fixture(w)
         standings.update(SchemaVersion=1, IsCompleted=False, Models={"Awards": "awards-v1", "Standings": "standings-v1"},
-                         AsOf={"LeagueScoredWeek": 2, "CompletedWeeks": 2}, Weeks=[{"Week": 1}, {"Week": 2}])
+                         AsOf={"LeagueScoredWeek": 2, "CompletedWeeks": 2},
+                         Weeks=[{"Week": week, "Teams": [
+                             {"TeamID": n, "Place": n, "Wins": week if n == 1 else 0,
+                              "Losses": 0 if n == 1 else week, "Ties": 0,
+                              "Points": week * (50 - n), "PointsAgainst": week * (49 if n == 2 else 48),
+                              "Streak": f"{week}{'W' if n == 1 else 'L'}"} for n in (1, 2)]}
+                             for week in (1, 2)])
         standings["RegularSeason"] = [
             {"TeamID": n, "Place": n, "PlaceOrdinal": str(n), "Wins": 2 if n == 1 else 0,
              "Losses": 0 if n == 1 else 2, "Ties": 0, "Record": "WW" if n == 1 else "LL",
@@ -1278,6 +1284,159 @@ class ScratchPartitionTests(unittest.TestCase):
         self.assertEqual(3, collector["Rows"][0]["Count"])
         legend = next(a for a in summary["Aggregations"] if a["DefinitionID"] == "award-legend")
         self.assertEqual(4, legend["Rows"][0]["Count"])
+        facts = copy.deepcopy(standings)
+        facts["SchemaVersion"] = 2
+        del facts["Awards"]
+        del facts["Models"]["Awards"]
+        statistics = {"Product": "season-statistics", "SchemaVersion": partitions.STATISTICS_SCHEMA_VERSION,
+                      "CanonicalLeagueID": w.scope.league, "Season": w.scope.season,
+                      "Models": {"SeasonStats": "season-stats-v1"},
+                      "AsOf": {"LeagueScoredWeek": 2, "CompletedWeeks": 2},
+                      "Teams": [{"TeamID": n, "ProjectionDelta": float(n - 1), "ProjectionGames": 2,
+                                 "AboveAverageOpponentWins": n - 1, "AboveAverageOpponents": 2,
+                                 "GameLog": [{"ProjectionDelta": float(n - 1), "Result": "W", "OpponentTiming": float(n)}]}
+                                for n in (1, 2)]}
+        predecessor = copy.deepcopy(facts)
+        predecessor["Season"] -= 1
+        for model_id in ("awards-v1", "awards-v2", "awards-v3"):
+            model = registry.get_model(model_id, "awards")
+            for stats in ((None,) if model_id == "awards-v1" else (None, statistics)):
+                for previous in (None, predecessor):
+                    with self.subTest(model=model_id, stats=stats is not None, predecessor=previous is not None):
+                        legacy = copy.deepcopy(facts)
+                        legacy["SchemaVersion"] = 1
+                        legacy["Models"]["Awards"] = model_id
+                        args = (legacy["RegularSeason"], legacy["Playoffs"], previous)
+                        awards, annotations = model.compute(*args, stats) if getattr(model, "NEEDS_SEASON_STATISTICS", False) else model.compute(*args)
+                        legacy["Awards"] = awards
+                        for row in legacy["RegularSeason"]:
+                            row.update(annotations.get(row["TeamID"], {}))
+                        expected = partitions.build_season(w, self.finality(w), legacy, stats,
+                                                           has_previous=previous is not None, previous=previous)
+                        before = copy.deepcopy((facts, previous, stats))
+                        with patch.object(model, "compute", wraps=model.compute) as select:
+                            candidate = partitions.build_season(w, self.finality(w), facts, stats,
+                                      has_previous=previous is not None, previous=previous, award_model_id=model_id)
+                        select.assert_called_once()
+                        self.assertEqual(before, (facts, previous, stats))
+                        self.assertEqual(expected["Results"], candidate["Results"])
+                        self.assertEqual(expected["HistoryBasis"], candidate["HistoryBasis"])
+                        self.assertEqual(expected["Models"], candidate["Models"])
+                        if previous is None:
+                            lineage = self.lineage(w)
+                            family = {w.scope.season: candidate}
+                            tables = {w.scope.season: facts}
+                            models = {w.scope.season: candidate["Models"]}
+                            summary = history.season_history(lineage, family, w.scope.season)
+                            with (patch.object(legacy_v1, "compute", side_effect=AssertionError("reader selects")),
+                                  patch.object(legend_v1, "compute", side_effect=AssertionError("reader counts"))):
+                                history.validate_season_delivery_inputs(lineage, w.scope.season, tables,
+                                                                        family, summary, models)
+                                from league_standings_app_publish import render_standings_from_awards
+                                rendered = render_standings_from_awards(lineage, w.scope.season, tables,
+                                                                        family, summary, models)
+                            self.assertEqual(facts["Weeks"], rendered[1]["Weeks"])
+                            occurrences = rendered[1]["Awards"]
+                            self.assertEqual([(r["DefinitionID"], entry["Subject"], entry["StatDisplay"])
+                                              for r in candidate["Results"]
+                                              if r["DefinitionID"] in dict(catalog.SEASON_ALIASES).values()
+                                              and r["ResultState"] == "awarded" for entry in r["Winners"]],
+                                             [(r["DefinitionID"], r["Subject"], r["StatDisplay"]) for r in occurrences])
+                            self.assertTrue(all(not {"Name", "Type", "IconUnicode"} & set(row)
+                                                for row in occurrences))
+                            self.assertEqual([(r["Subject"]["TeamID"], r.get("Count"))
+                                              for r in rendered[0]["LegacyHighlights"]],
+                                             [(row["TeamID"], row.get("Count"))
+                                              for row in render_legacy_highlights({w.scope.season: legacy}, w.scope.season)])
+                            self.assertEqual([r["Occurrences"] for r in rendered[0]["AwardLegend"]],
+                                             [r["Occurrences"] for r in render_award_legend({w.scope.season: legacy})])
+                            collector = next(r for r in rendered[0]["LegacyHighlights"]
+                                             if r["DefinitionID"] == "league-legacy-award-collector")
+                            self.assertEqual(f'{collector["Count"]} Season awards',
+                                             collector["Presentation"]["LeaderboardValue"])
+                            poisoned_count = copy.deepcopy(summary)
+                            next(r for r in poisoned_count["Aggregations"] if r["DefinitionID"] ==
+                                 "award-legend")["Rows"][0]["Count"] += 1
+                            with self.assertRaisesRegex(ValueError, "legend occurrence"):
+                                render_standings_from_awards(lineage, w.scope.season, tables, family,
+                                                             poisoned_count, models)
+                            missing_collector = copy.deepcopy(summary)
+                            missing_collector["Aggregations"] = [a for a in missing_collector["Aggregations"]
+                                if a["DefinitionID"] != "league-legacy-award-collector"]
+                            with self.assertRaisesRegex(ValueError, "aggregation inventory"):
+                                render_standings_from_awards(lineage, w.scope.season, tables, family,
+                                                             missing_collector, models)
+                            self._check_c4_persisted_delivery(w, lineage, facts, candidate, summary, rendered)
+                            poisoned = copy.deepcopy(summary)
+                            poisoned["Inputs"][0]["Digest"] = "sha256:" + "0" * 64
+                            with self.assertRaisesRegex(ValueError, "history/season receipt"):
+                                history.validate_season_delivery_inputs(lineage, w.scope.season, tables,
+                                                                        family, poisoned, models)
+                            with self.assertRaisesRegex(ValueError, "Incomplete season-award delivery"):
+                                history.validate_season_delivery_inputs(lineage, w.scope.season, tables,
+                                                                        {}, summary, models)
+                            changed = copy.deepcopy(tables)
+                            changed[w.scope.season]["RegularSeason"][1]["Points"] += 1
+                            with self.assertRaisesRegex(ValueError, "standings receipt"):
+                                history.validate_season_delivery_inputs(lineage, w.scope.season, changed,
+                                                                        family, summary, models)
+                        receipt = partitions.season_facts_receipt(w.scope, facts, model_id)
+                        self.assertEqual([receipt], [r for r in candidate["Inputs"] if r["Role"] == "league-standings"])
+                        cosmetic = copy.deepcopy(facts)
+                        cosmetic["RegularSeason"][0]["UnrelatedDisplay"] = "new"
+                        self.assertEqual(receipt, partitions.season_facts_receipt(w.scope, cosmetic, model_id))
+                        changed = copy.deepcopy(facts)
+                        changed["RegularSeason"][1]["Points"] += 1
+                        self.assertNotEqual(receipt, partitions.season_facts_receipt(w.scope, changed, model_id))
+                        bad = copy.deepcopy(candidate)
+                        bad["Coverage"]["Sources"][0]["SchemaVersion"] = 1
+                        with self.assertRaisesRegex(ValueError, "standings facts source"):
+                            contracts.validate_complete_partition(bad, w.scope)
+        with self.assertRaisesRegex(ValueError, "facts-only standings schema"):
+            partitions.build_season(w, self.finality(w), standings, None, has_previous=False,
+                                    award_model_id="awards-v1")
+
+    def _check_c4_persisted_delivery(self, w, lineage, facts, candidate, summary, rendered):
+        import league_standings_app_publish as app
+        lineage = {**lineage, "CurrentCanonicalLeagueSeasonID": w.scope.season_id,
+                   "CurrentProviderLeagueID": "123"}
+        metadata = {"CanonicalLeagueID": w.scope.league, "CurrentProviderLeagueID": "123",
+                    "Seasons": {str(w.scope.season): {"Models": candidate["Models"],
+                                "CapDeadline": "2024-06-30T23:59:59Z", "CapDeadlineBufferDays": 2}}}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def put(path, document):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(document), encoding="utf-8")
+            from data_roots import DATA_DERIVED_ROOT
+            derived = root / DATA_DERIVED_ROOT
+            table_path = derived / "league-standings" / w.scope.league / f"{w.scope.season}.json"
+            season_path = derived / "season-awards" / w.scope.league / f"{w.scope.season}.json"
+            history_path = season_path.with_name("history.json")
+            put(table_path, facts)
+            put(season_path, candidate)
+            put(history_path, summary)
+            output = root / "public" / "data"
+            output.mkdir(parents=True)
+            with (patch.object(app.standings_sources, "manifest", return_value=lineage),
+                  patch.object(app, "load_league_metadata", return_value=metadata),
+                  patch.object(legacy_v1, "compute", side_effect=AssertionError("reader selects")),
+                  patch.object(legend_v1, "compute", side_effect=AssertionError("reader counts"))):
+                self.assertEqual(rendered, app.render_from_product(root, w.scope.league, facts_only=True))
+                self.assertEqual(["public/data/Standings.json", "public/data/Timestamps.json"],
+                                 app.write_standings(root, w.scope.league, facts_only=True))
+                before = {p.name: p.read_bytes() for p in output.iterdir()}
+                self.assertEqual([], app.write_standings(root, w.scope.league, facts_only=True))
+                self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+                poisoned = copy.deepcopy(summary)
+                poisoned["Inputs"][0]["Digest"] = "sha256:" + "0" * 64
+                put(history_path, poisoned)
+                with self.assertRaisesRegex(ValueError, "history/season receipt"):
+                    app.write_standings(root, w.scope.league, facts_only=True)
+                history_path.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    app.write_standings(root, w.scope.league, facts_only=True)
+                self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
 
     def test_scratch_noop_poison_and_outside_repository_guard(self):
         with tempfile.TemporaryDirectory() as d:

@@ -418,6 +418,185 @@ def render_player_leader_reasons(document: dict) -> dict[str, str]:
     return reasons
 
 
+def _season_sibling_receipt(league: str, season: int, document: dict) -> dict:
+    definitions = set(dict(catalog.SEASON_ALIASES).values())
+    refs = [_occurrence(result, winner) for result in document["Results"]
+            if result["DefinitionID"] in definitions and result["ResultState"] == "awarded"
+            for winner in result["Winners"]]
+    return _sibling_receipt("season-awards", league, season,
+                            {"Coverage": _coverage_projection(document),
+                             "HistoryBasis": document["HistoryBasis"], "Occurrences": refs}, True)
+
+
+def validate_season_delivery_inputs(manifest: dict, current: int, facts: dict[int, dict],
+                                    documents: dict[int, dict], summary: dict,
+                                    selected_models: dict[int, dict]) -> None:
+    """C4 reader guard: verify a complete, coherent persisted family without selecting awards.
+
+    Facts, selected model IDs and season/history receipts must match. Statistics
+    have their independent recorded cutoff: this guard does not read a newer
+    statistics snapshot, replay a kernel or replace the published aggregate.
+    """
+    from . import partitions
+
+    root, expected = _prepare("season-awards", manifest, documents, current)
+    league = root["CanonicalLeagueID"]
+    if set(expected) != set(facts) or set(expected) != set(documents) or set(expected) != set(selected_models):
+        raise ValueError("Incomplete season-award delivery family")
+    previous = None
+    for season in expected:
+        doc, table = documents[season], facts[season]
+        scope = contracts.Scope.from_manifest(manifest, season)
+        contracts.validate_complete_partition(doc, scope, selected_models=selected_models[season])
+        current_receipt = partitions.season_facts_receipt(scope, table, doc["Models"]["Awards"])
+        if table["Models"]["Standings"] != doc["Models"]["Standings"] or (
+                [r for r in doc["Inputs"] if r["Role"] == "league-standings"] != [current_receipt]):
+            raise ValueError("Season award standings receipt contradiction")
+        predecessor = [] if previous is None else [partitions.preceding_standings_receipt(scope, previous)]
+        if [r for r in doc["Inputs"] if r["Role"] == "preceding-standings"] != predecessor:
+            raise ValueError("Season award predecessor receipt contradiction")
+        sources = [s for s in doc["Coverage"]["Sources"] if s["Product"] == "league-standings"]
+        if len(sources) != 1 or any(sources[0].get(key) != table["AsOf"][key]
+                                    for key in ("LeagueScoredWeek", "CompletedWeeks")):
+            raise ValueError("Season award standings cutoff contradiction")
+        if doc["Coverage"]["EvaluatedWeeks"] != [row["Week"] for row in table["Weeks"]]:
+            raise ValueError("Season award evaluated week contradiction")
+        # A season-scoped roster witness may never be replaced by today's team.
+        roster_ids = {row["TeamID"]: row["CanonicalLeagueRosterID"] for row in table["Teams"]}
+        basis = doc["HistoryBasis"]
+        if len(roster_ids) != len(table["Teams"]) or len(basis["Teams"]) != len(roster_ids):
+            raise ValueError("Season award roster inventory contradiction")
+        for subject in basis["Teams"]:
+            contracts.validate_subject(subject, scope)
+        if {s["TeamID"]: s["CanonicalLeagueRosterID"] for s in basis["Teams"]} != roster_ids:
+            raise ValueError("Season award roster witness contradiction")
+        all_time = {"Playoffs": [{k: row[k] for k in ("TeamID", "Place", "Championships", "RunnerUps", "Thirds")}
+                                 for row in table["AllTime"]["Playoffs"]],
+                    "RegularSeason": [{k: row[k] for k in ("TeamID", "Place")}
+                                      for row in table["AllTime"]["RegularSeason"]]}
+        if basis["AllTime"] != all_time:
+            raise ValueError("Season award history facts contradiction")
+        by_team = {subject["TeamID"]: subject for subject in basis["Teams"]}
+        for result in doc["Results"]:
+            for winner in result["Winners"]:
+                if by_team.get(winner["Subject"]["TeamID"]) != winner["Subject"]:
+                    raise ValueError("Season award winner identity contradiction")
+        previous = table
+
+    contracts.validate_history_envelope(summary, league, expected)
+    if (summary["Product"] != "season-awards" or summary["CurrentSeason"] != current
+            or summary["Rules"] != [legacy_v1.MODEL_ID, legend_v1.MODEL_ID]
+            or summary["Models"] != root["Models"] or summary["Coverage"] != root["Coverage"]
+            or summary["Inputs"] != [_season_sibling_receipt(league, season, documents[season])
+                                     for season in expected]):
+        raise ValueError("Season award history/season receipt contradiction")
+    period = {"Kind": "all-time", "ThroughSeason": current, "Scope": "all-league-seasons"}
+    ids = set(dict(catalog.LEGACY_ALIASES).values()) | {"award-legend"}
+    seen = set()
+    for aggregation in summary["Aggregations"]:
+        key = aggregation["DefinitionID"]
+        legend = key == "award-legend"
+        if (key not in ids or key in seen or aggregation["Period"] != period
+                or aggregation["Coverage"] != root["Coverage"]
+                or aggregation["RuleID"] != (legend_v1.MODEL_ID if legend else legacy_v1.MODEL_ID)
+                or aggregation["GroupingRuleID"] != ("legacy-award-category" if legend else "legacy-provider-team-id")):
+            raise ValueError("Season award history aggregation contradiction")
+        seen.add(key)
+    # Validate presence and order, not the selection of a winner. In particular
+    # a missing collector cannot masquerade as an intentionally empty result.
+    basis = documents[current]["HistoryBasis"]
+    teams = {row["TeamID"] for row in basis["Teams"]}
+    overall = any(row["TeamID"] in teams and row["Place"] < 999 for row in basis["AllTime"]["Playoffs"])
+    regular = any(row["TeamID"] in teams and row["Place"] < 999 for row in basis["AllTime"]["RegularSeason"])
+    dynamic = set(dict(catalog.SEASON_ALIASES).values())
+    awarded = any(result["DefinitionID"] in dynamic and result["ResultState"] == "awarded"
+                  for document in documents.values() for result in document["Results"])
+    aliases = dict(catalog.LEGACY_ALIASES)
+    inventory = ([aliases["ChampOfChamps"]] if overall else []) + (
+        [aliases["RegularSeasonKing"]] if regular else []) + (
+        [aliases["PodiumMachine"]] if overall else []) + (
+        [aliases["AwardCollector"]] if awarded else []) + ["award-legend"]
+    if [a["DefinitionID"] for a in summary["Aggregations"]] != inventory:
+        raise ValueError("Season award history aggregation inventory contradiction")
+
+
+def render_season_history_app(summary: dict, documents: dict[int, dict]) -> dict[str, list[dict]]:
+    """Project validated aggregate rows, not a second selection/reduction.
+
+    Counts and winner order are the published facts. Occurrence counts below
+    are consistency checks only; a contradiction aborts the delivery.
+    """
+    league, current = summary["CanonicalLeagueID"], summary["CurrentSeason"]
+    aliases = dict(catalog.LEGACY_ALIASES)
+    definitions = {item["DefinitionID"]: item for item in catalog.definitions()}
+    dynamic = set(dict(catalog.SEASON_ALIASES).values())
+    occurrences = defaultdict(list)
+    categories = defaultdict(int)
+    for season in sorted(documents):
+        for result in documents[season]["Results"]:
+            if result["DefinitionID"] not in dynamic or result["ResultState"] != "awarded":
+                continue
+            for winner in result["Winners"]:
+                occurrences[winner["Subject"]["TeamID"]].append(_occurrence(result, winner))
+                categories[adapters._SEASON_META[result["DefinitionID"]][0]] += 1
+    current_teams = {row["TeamID"]: row for row in documents[current]["HistoryBasis"]["Teams"]}
+    result: dict[str, list[dict]] = {"LegacyHighlights": [], "AwardLegend": []}
+    for aggregation in summary["Aggregations"]:
+        key, rule = aggregation["DefinitionID"], aggregation["RuleID"]
+        if key == "award-legend":
+            seen = set()
+            for row in aggregation["Rows"]:
+                category = row["SubjectKey"]["ID"]
+                if (category in seen or category not in categories
+                        or row["SubjectKey"] != _key("legacy-award-category", category, league)
+                        or row["Subject"] != {"Kind": "league", "CanonicalLeagueID": league}
+                        or row["Metrics"] or type(row["Count"]) is not int
+                        or row["Count"] != categories[category]):
+                    raise ValueError("Season award legend occurrence contradiction")
+                seen.add(category)
+                # The fixed grouping is the legacy category key. Stable
+                # catalogue category IDs carry presentation independently.
+                category_id = {"Special": "special", "RegularSeason": "regular-season"}[category]
+                result["AwardLegend"].append({"DefinitionID": key, "RuleID": rule,
+                                             "CategoryID": category_id, "Occurrences": row["Count"]})
+            if seen != set(categories) or aggregation["Leaders"]:
+                raise ValueError("Season award legend inventory contradiction")
+            continue
+        if key not in aliases.values() or len(aggregation["Rows"]) != 1:
+            raise ValueError("Invalid league legacy result")
+        row = aggregation["Rows"][0]
+        subject, count = row["Subject"], row.get("Count")
+        team_id = subject["TeamID"]
+        if (row["SubjectKey"] != _key("legacy-provider-team-id", team_id, league)
+                or aggregation["Leaders"] != [row["SubjectKey"]] or row["Metrics"]):
+            raise ValueError("League legacy leader reference contradiction")
+        if key == aliases["AwardCollector"]:
+            refs = occurrences.get(team_id, [])
+            if (not refs or row["OccurrenceRefs"] != refs or subject != refs[-1]["Subject"]
+                    or type(count) is not int or count != len(refs)):
+                raise ValueError("League legacy collector occurrence contradiction")
+        elif row["OccurrenceRefs"] or subject != current_teams.get(team_id):
+            raise ValueError("League legacy ranked subject contradiction")
+        if key == aliases["PodiumMachine"]:
+            podium = next((r for r in documents[current]["HistoryBasis"]["AllTime"]["Playoffs"]
+                           if r["TeamID"] == team_id), None)
+            if (podium is None or type(count) is not int
+                    or count != sum(podium[field] for field in ("Championships", "RunnerUps", "Thirds"))):
+                raise ValueError("League legacy podium count contradiction")
+        elif key != aliases["AwardCollector"] and count is not None:
+            raise ValueError("Unexpected league legacy count")
+        template = next(r["Templates"] for r in definitions[key]["RulePresentations"] if r["RuleID"] == rule)
+        suffix = "" if "Value" in template else "Singular" if count == 1 else "Plural"
+        values = {} if count is None else {"Count": count}
+        projected = {"DefinitionID": key, "RuleID": rule, "Subject": deepcopy(subject),
+                     "Presentation": {name: catalog.render_text(key, rule, name + suffix, values)
+                                      for name in ("Value", "LeaderboardValue")}}
+        if count is not None:
+            projected["Count"] = count
+        result["LegacyHighlights"].append(projected)
+    return result
+
+
 def season_history(manifest: dict, documents: dict[int, dict], current: int) -> dict:
     root, expected = _prepare("season-awards", manifest, documents, current)
     league = root["CanonicalLeagueID"]
@@ -437,7 +616,6 @@ def season_history(manifest: dict, documents: dict[int, dict], current: int) -> 
         for subject in basis["Teams"]:
             contracts.validate_subject(subject, scope)
         awards = []
-        refs = []
         for result in doc["Results"]:
             key = result["DefinitionID"]
             if key not in aliases or result["ResultState"] != "awarded":
@@ -446,7 +624,6 @@ def season_history(manifest: dict, documents: dict[int, dict], current: int) -> 
                 raise ValueError("Legacy season model expected one winner")
             winner = result["Winners"][0]
             ref = _occurrence(result, winner)
-            refs.append(ref)
             team_id = winner["Subject"]["TeamID"]
             occurrences[team_id].append(ref)
             category, icon = adapters._SEASON_META[key]
@@ -457,8 +634,7 @@ def season_history(manifest: dict, documents: dict[int, dict], current: int) -> 
                                     "DisplayText": "Special" if category == "Special" else "Regular Season"},
                            "IconUnicode": icon})
         old_docs[season] = {"Teams": basis["Teams"], "AllTime": basis["AllTime"], "Awards": awards}
-        root["Inputs"].append(_sibling_receipt("season-awards", league, season,
-                                             {"Coverage": _coverage_projection(doc), "HistoryBasis": basis, "Occurrences": refs}, True))
+        root["Inputs"].append(_season_sibling_receipt(league, season, doc))
     # A missing sibling is never silently treated as a complete all-time history.
     if len(old_docs) == len(expected):
         teams = {row["TeamID"]: row for row in documents[current]["HistoryBasis"]["Teams"]}

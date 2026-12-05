@@ -41,7 +41,8 @@ from data_roots import DATA_DERIVED_ROOT  # noqa: E402
 import league_standings_sources as standings_sources  # noqa: E402
 from derived_data_lib.models.standings.v1 import format_win_percentage  # noqa: E402
 from derived_data import LEAGUE_STANDINGS, build_league_standings, league_history_path, materialize_league_standings  # noqa: E402
-from league_metadata import data_meta_root, default_league_id, list_league_ids  # noqa: E402
+from league_metadata import (data_meta_root, default_league_id, list_league_ids,  # noqa: E402
+                             load_league_metadata, model_for, validate_against_manifest)
 
 AVATAR_URL = "https://sleepercdn.com/avatars/{}"
 MOVEMENT_FIELDS = ("PreviousWeekPlace", "PlaceDelta", "WeeklyMovements")
@@ -190,6 +191,49 @@ def render_standings(documents: dict[int, dict[str, Any]], league_year: int) -> 
     }] + seasons
 
 
+def render_standings_from_awards(manifest: dict, league_year: int, documents: dict[int, dict],
+                                 award_documents: dict[int, dict], award_history: dict,
+                                 selected_models: dict[int, dict]) -> list[dict]:
+    """Inactive C4 delivery candidate; no selection or App input.
+
+    Keep table/placement output unchanged except the explicitly removed
+    annotations, and expose neutral award occurrences instead of labels.
+    """
+    from derived_data_lib.league_awards import adapters, contracts, history, partitions
+
+    expected = standings_sources.manifest_seasons(manifest)
+    if (len(set(expected)) != len(expected) or set(expected) != set(documents)
+            or set(expected) != set(selected_models)):
+        raise ValueError("Incomplete standings delivery family")
+    # Future manifest seasons still have tables but never award partitions.
+    for year in expected:
+        scope = contracts.Scope.from_manifest(manifest, year)
+        partitions._validate_season_facts(scope, documents[year])
+        if documents[year]["Models"]["Standings"] != selected_models[year]["Standings"]:
+            raise ValueError("Standings delivery model contradiction")
+    eligible = [year for year in expected if year <= league_year]
+    history.validate_season_delivery_inputs(manifest, league_year,
+                                            {year: documents[year] for year in eligible},
+                                            award_documents, award_history,
+                                            {year: selected_models[year] for year in eligible})
+    seasons = []
+    for season in sorted(documents, reverse=True):
+        document = documents[season]
+        published = {"Season": str(season),
+                     "Playoffs": [_playoff_row(row) for row in document["Playoffs"]],
+                     "RegularSeason": [_regular_row(row, season == league_year) for row in document["RegularSeason"]],
+                     **(adapters.render_season_awards_app(award_documents[season])
+                        if season <= league_year else {"Awards": [], "Achievements": []})}
+        if season == league_year:
+            published["Weeks"] = [{"Week": table["Week"], "Teams": [dict(row) for row in table["Teams"]]}
+                                  for table in document["Weeks"]]
+        seasons.append(published)
+    all_time = documents[max(documents)]["AllTime"]
+    return [{"Season": "AllTime", "Playoffs": [_playoff_row(r) for r in all_time["Playoffs"]],
+             "RegularSeason": [_all_time_regular_row(r) for r in all_time["RegularSeason"]],
+             **history.render_season_history_app(award_history, award_documents)}] + seasons
+
+
 def render_placements(standings: list[dict[str, Any]], team_ids: list[int], league_year: int) -> dict[int, dict[str, dict[str, Any]]]:
     """Per team the Current, Previous and AllTime placements as RequestLeague.ps1 enriches them."""
     keys = {"AllTime": "AllTime", str(league_year): "Current", str(league_year - 1): "Previous"}
@@ -275,18 +319,15 @@ def _dump(payload: Any) -> str:
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
 
 
-def write_standings(repo_root: Path, league_id: str, now: datetime | None = None) -> list[str]:
+def write_standings(repo_root: Path, league_id: str, now: datetime | None = None,
+                    *, facts_only: bool = False) -> list[str]:
     """Render Standings.json from the persisted league-standings product; return the changed repository-relative paths.
 
     The product is materialized beforehand (`derived_data.py materialize --product league-standings`, Issue #1571 L4); a missing
     document fails closed. Standings.json only changes on a semantic difference, in which case
     Timestamps.json[Standings] is stamped (the writer owns its freshness timestamp, never an input).
     """
-    league_year = standings_sources.current_season(standings_sources.manifest(repo_root, league_id))
-    documents = load_product_documents(repo_root, league_id)
-    if league_year not in documents:
-        raise ValueError(f"Current league season {league_year} missing from league-standings documents for {league_id}")
-    rendered = render_standings(documents, league_year)
+    rendered = render_from_product(repo_root, league_id, facts_only=facts_only)
     changed: list[str] = []
     data = repo_root / "public" / "data"
     path = data / "Standings.json"
@@ -314,10 +355,27 @@ def load_product_documents(repo_root: Path, league_id: str) -> dict[int, dict[st
     return documents
 
 
-def render_from_product(repo_root: Path, league_id: str) -> list[dict[str, Any]]:
-    """Standings in the App shape, rendered from the persisted product (consumer read for RequestLeague and recaps)."""
-    league_year = standings_sources.current_season(standings_sources.manifest(repo_root, league_id))
-    return render_standings(load_product_documents(repo_root, league_id), league_year)
+def render_from_product(repo_root: Path, league_id: str, *, facts_only: bool = False) -> list[dict[str, Any]]:
+    """Render the persisted product family; C4 candidate explicitly opts in until cutover.
+
+    No catalogue snapshot or existing App file is used as domain input.
+    All required siblings are read and validated before the writer may touch output.
+    """
+    lineage = standings_sources.manifest(repo_root, league_id)
+    league_year = standings_sources.current_season(lineage)
+    documents = load_product_documents(repo_root, league_id)
+    if league_year not in documents:
+        raise ValueError(f"Current league season {league_year} missing from league-standings documents for {league_id}")
+    if not facts_only:
+        return render_standings(documents, league_year)
+    metadata = load_league_metadata(league_id, data_meta_root(repo_root))
+    validate_against_manifest(metadata, lineage)
+    selected = {year: {kind: model_for(metadata, year, kind) for kind in ("Standings", "Awards")}
+                for year in standings_sources.manifest_seasons(lineage)}
+    family = repo_root / DATA_DERIVED_ROOT / "season-awards" / league_id
+    awards = {year: _load(family / f"{year}.json") for year in selected if year <= league_year}
+    return render_standings_from_awards(lineage, league_year, documents, awards,
+                                        _load(family / "history.json"), selected)
 
 
 def run_render(args: argparse.Namespace) -> int:

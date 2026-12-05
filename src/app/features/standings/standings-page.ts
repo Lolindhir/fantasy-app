@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { isSeasonAwardOccurrence } from '../../core/models/league.models';
+import { TeamSeasonService } from '../../shared/services/team-season.service';
 import { forkJoin, of } from 'rxjs';
 
 import { currentStatisticsByTeam } from '../../shared/utils/season-statistics-view.util';
@@ -30,9 +32,22 @@ import {
 })
 export class StandingsPageComponent {
   private dataService = inject(DataService);
+  private readonly teamSeasons = inject(TeamSeasonService);
 
   vm$ = forkJoin({ league: this.dataService.getLeagueSummary(), outlook: this.dataService.getScheduleOutlook().pipe(catchError(() => of(null))), stats: this.dataService.getSeasonStatistics().pipe(catchError(() => of(null))), injury: this.dataService.getInjuryImpact() }).pipe(
-    map(({ league, outlook, stats, injury }) => {
+    switchMap(context => {
+      const hasArchiveAwards = context.league.Standings.some(standing =>
+        /^\d{4}$/.test(standing.Season) && standing.Season !== context.league.Season
+        && standing.Playoffs?.some(row => row.Place === 1) && standing.Awards?.some(isSeasonAwardOccurrence));
+      const presentation = hasArchiveAwards
+        ? forkJoin({
+            catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null))),
+            lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
+          })
+        : of({ catalog: null, lookup: null });
+      return presentation.pipe(map(awardContext => ({ ...context, awardContext })));
+    }),
+    map(({ league, outlook, stats, injury, awardContext }) => {
       const teams = league.Teams;
       const configuredPlayoffTeams = league.Settings?.['playoff_teams'];
       const playoffTeams = typeof configuredPlayoffTeams === 'number'
@@ -50,7 +65,7 @@ export class StandingsPageComponent {
         currentStandings: buildCurrentStandings(league, teams),
         playoffTeams,
         playoffOdds: resolvePlayoffOdds(outlook, league.Season),
-        seasonHistory: filterArchivedSeasons(buildSeasonHistory(league), String(league.Season))
+        seasonHistory: filterArchivedSeasons(buildSeasonHistory(league, awardContext), String(league.Season))
       };
     })
   );
