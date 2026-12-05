@@ -14,11 +14,18 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
-FAMILY = re.compile(r"weekly-rosters|player-stats|nfl/draft|nfl/combine|nfl/rosters|\"rosters\"")
+# Every player-keyed NFL partition family. injuries and participation join GSIS-only evidence
+# (duplicates never carry a GSIS ID), so they are structurally excluded from redirects, but a
+# new reader of them must still be listed here deliberately.
+FAMILY = re.compile(
+    r"weekly-rosters|player-stats|nfl/draft|nfl/combine|nfl/rosters|\"rosters\""
+    r"|snap-counts|qbr-week|player-game-long-gains|special-teams-fumble-events"
+    r"|player-profiles|nfl/injuries|nfl/participation|player-availability"
+)
 RAW_READ = re.compile(r"json\.loads?\(|read_json\(")
 RESOLVED = re.compile(
     r"resolve_loaded|from historical_fantasy_scoring import[^)]*\bread_json\b"
-    r"|historical_fantasy_scoring\.read_json|import read_json"
+    r"|historical_fantasy_scoring\.read_json"
 )
 
 # Modules without resolution need, with the reason.
@@ -30,12 +37,18 @@ EXEMPT = {
     "historical_derived_orchestrate.py": "reads context documents, no player rows",
     "nfl_pbp_team_metric_reconcile.py": "team-level metrics",
     "player_week_fantasy_refresh.py": "reads derived/App context objects, not NFL partitions",
+    "derived_data_lib/team_injury_impact.py": "reads derived availability/PWF products built from resolved partitions",
+    "espn_player_availability.py": "ESPN player IDs only, no CanonicalPlayerID",
+    "nfl_injuries_history_reconcile.py": "injuries are GSIS-joined; duplicates never carry GSIS (structural exclusion)",
+    "nfl_injuries_materialize.py": "injuries are GSIS-joined; duplicates never carry GSIS (structural exclusion)",
+    "nfl_injuries_phase.py": "injuries are GSIS-joined; duplicates never carry GSIS (structural exclusion)",
+    "nfl_injuries_preview.py": "injuries are GSIS-joined; duplicates never carry GSIS (structural exclusion)",
+    "nfl_injuries_refresh.py": "injuries are GSIS-joined; duplicates never carry GSIS (structural exclusion)",
+    "nfl_pbp_2025_quality_report.py": "team/play level report",
+    "nfl_pbp_metric_field_audit.py": "team/play level audit",
+    "player_injury_history_app_publish.py": "renders the derived availability product",
     "ci_test_impact.py": "path literals only",
     "canonical_routing.py": "path literals only",
-    "players_league_scoring_shadow.py": "uses historical_fantasy_scoring.read_json via import list",
-    "historical_fantasy_scoring_parity.py": "uses historical_fantasy_scoring.read_json via import list",
-    "historical_projection_backtest.py": "uses historical_fantasy_scoring.read_json via import list",
-    "player_week_fantasy_materialize.py": "uses historical_fantasy_scoring.read_json via import list",
 }
 
 

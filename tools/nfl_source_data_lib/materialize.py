@@ -17,7 +17,7 @@ from .identity_redirect import (
     load_ledger,
     validate_redirect_map,
 )
-from .identity import build_identities, current_identity_adjudication_state
+from .identity import build_identities, current_identity_adjudication_state, load_pair_vetoes, normalize_person_name
 from .lifecycle import effective_partition_payload
 from .mapping_history import build_historical_app_mapping_claims, extend_provider_mapping_payload
 from .phase1 import build_phase1_outputs
@@ -153,7 +153,18 @@ def _materialize(
         build_identities(repo_root, datasets, observation_season, auto_merges=auto_merges)
     )
     live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
-    redirect_ledger, unrecognized = carry_forward_ledger(load_ledger(repo_root), auto_merges)
+    previous_ledger = load_ledger(repo_root)
+    canonical_by_id = {str(item["CanonicalPlayerID"]): item for item in canonical}
+    vetoes = load_pair_vetoes(repo_root)
+    released = sorted(
+        duplicate for duplicate in previous_ledger
+        if duplicate in canonical_by_id
+        and (normalize_person_name(canonical_by_id[duplicate].get("Name")),
+             str(canonical_by_id[duplicate].get("BirthDate") or "")) in vetoes
+    )
+    if released:
+        print(f"redirect ledger: {len(released)} entries released by a hand veto: " + ", ".join(released[:50]))
+    redirect_ledger, unrecognized = carry_forward_ledger(previous_ledger, auto_merges, released)
     validate_redirect_map(
         redirect_ledger, {str(item["CanonicalPlayerID"]): item for item in canonical}
     )

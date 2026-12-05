@@ -105,5 +105,24 @@ class PartitionCollisionScan(unittest.TestCase):
             self.assertEqual([], scan_partition_collisions(Path(tmp), {dup: tgt}))
 
 
+class LedgerReleaseAndUnresolvableIds(unittest.TestCase):
+    def test_veto_release_is_the_only_shortening(self):
+        previous = {"NFLP-" + "a" * 20: "NFLP-" + "b" * 20, "NFLP-" + "c" * 20: "NFLP-" + "d" * 20}
+        ledger, _ = ir.carry_forward_ledger(previous, [], released=["NFLP-" + "a" * 20])
+        self.assertEqual({"NFLP-" + "c" * 20: "NFLP-" + "d" * 20}, ledger)
+        kept, _ = ir.carry_forward_ledger(previous, [])
+        self.assertEqual(previous, kept)
+
+    def test_scan_flags_retired_id_outside_canonical_player_id_field(self):
+        dup, tgt = "NFLP-" + "a" * 20, "NFLP-" + "b" * 20
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / DATA_SOURCE_ROOT / "nfl" / "participation"
+            folder.mkdir(parents=True)
+            (folder / "2020.json").write_text(json.dumps({"Games": [{"Players": {dup: 3}}]}))
+            findings = ir.scan_partition_collisions(Path(tmp), {dup: tgt})
+            self.assertEqual(1, len(findings))
+            self.assertIn("outside a CanonicalPlayerID field", findings[0])
+
+
 if __name__ == "__main__":
     unittest.main()

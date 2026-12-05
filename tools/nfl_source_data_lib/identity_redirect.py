@@ -128,13 +128,17 @@ def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> di
 
 
 def carry_forward_ledger(
-    previous: Mapping[str, str], applied: Iterable[Mapping[str, str]]
+    previous: Mapping[str, str],
+    applied: Iterable[Mapping[str, str]],
+    released: Iterable[str] = (),
 ) -> tuple[dict[str, str], list[str]]:
     """Previous entries stay forever; new merges are added. Returns (ledger, not-recognized-now).
 
     A duplicate that now points to another target fails closed (no silent re-pointing).
+    ``released`` are duplicates a hand veto takes back: this is the only permitted shortening
+    (the caller reports it); the duplicate is then a live identity again.
     """
-    ledger = dict(previous)
+    ledger = {d: t for d, t in previous.items() if d not in set(released)}
     seen: set[str] = set()
     for item in applied:
         duplicate, target = str(item["Duplicate"]), str(item["Target"])
@@ -144,7 +148,7 @@ def carry_forward_ledger(
             )
         ledger[duplicate] = target
         seen.add(duplicate)
-    return ledger, sorted(set(previous) - seen)
+    return ledger, sorted(set(ledger) - seen)
 
 
 def ledger_payload(ledger: Mapping[str, str]) -> dict[str, Any]:
@@ -262,8 +266,16 @@ def scan_partition_collisions(
         if relative.parts[0] in {"identities", "platform"}:
             continue
         text = path.read_text(encoding="utf-8-sig")
-        if not retired.intersection(_ID_PATTERN.findall(text)):
+        hits = [h for h in _ID_PATTERN.findall(text) if h in retired]
+        if not hits:
             continue
+        resolved_hits = sum(1 for _ in re.finditer(r'"CanonicalPlayerID"\s*:\s*"(NFLP-[0-9a-f]{20})"', text)
+                            if _.group(1) in retired)
+        if resolved_hits != len(hits):
+            findings.append(
+                f"{relative.as_posix()} retired ID outside a CanonicalPlayerID field "
+                f"({len(hits) - resolved_hits} occurrences); the resolver cannot translate it"
+            )
         for list_path, rows in _row_lists(json.loads(text)):
             keys = tuple(f for f in _KEY_FIELDS if any(f in row for row in rows))
             for key in partition_collisions(rows, redirect, key_fields=keys):
