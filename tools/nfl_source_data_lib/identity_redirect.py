@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+from data_roots import DATA_SOURCE_ROOT
+
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
 
 
@@ -102,7 +104,7 @@ def partition_collisions(
 _ADJUDICATIONS = "nfl/identities/current-identity-adjudications.json"
 
 
-def load_redirect_map(repo_root: Path, data_source_root: str = "data-source") -> dict[str, str]:
+def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
     """Shared reader entry point: redirect map of every reviewed duplicate merge.
 
     Redirects are permanent (not season-bound), so all merge decisions count. A missing
