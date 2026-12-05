@@ -25,12 +25,33 @@ const history: PlayerAwardHistoryReadModel = {
   ]
 };
 
+const legacyCatalog = parseAwardCatalog({
+  SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+  Definitions: [
+    { DefinitionID: 'week-mvp', LegacyPlayerAlias: 'MVP', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+      Display: { Name: 'Week MVP', Plural: 'Week MVPs', Description: null,
+        Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] },
+        Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: 1,
+        Variants: { leaderboard: { Name: 'Most Week MVPs' } } },
+      RulePresentations: [{ RuleID: 'weekly-recap-v2', Description: 'Historical MVP rule', MetricDefinitions: [] },
+        { RuleID: 'future-rule', Description: 'Future rule', MetricDefinitions: [] }] },
+    { DefinitionID: 'matchup-hero', LegacyPlayerAlias: 'MatchupHero', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+      Display: { Name: 'Matchup Hero', Plural: 'Matchup Heroes', Description: null,
+        Icon: { Kind: 'unicode', CodePoints: ['26A1'] },
+        Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: 2,
+        Variants: { leaderboard: { Name: 'Most Matchup Heroes' } } }, RulePresentations: [] }
+  ]
+});
+
 describe('player award view util', () => {
   it('builds one tile per award with a leader and lists ties together', () => {
-    const tiles = buildPlayerAwardHighlights(history);
+    const tiles = buildPlayerAwardHighlights(history, legacyCatalog);
     expect(tiles.map(t => t.title)).toEqual(['Most Week MVPs', 'Most Matchup Heroes']);
     expect(tiles[0].owner).toBe('A One, B Two');
     expect(tiles[0].valueDisplay).toBe('3×');
+    expect(tiles[0].reason).toContain('Historical MVP rule');
+    expect(tiles[0].reason).not.toContain('Future rule');
+    expect(tiles[0].leaders).toBe(history.Leaders!.MVP!);
   });
 
   it('summarizes large ties and keeps the names in the reason', () => {
@@ -105,6 +126,29 @@ describe('code-owned award catalogue presentation', () => {
     expect(weeklyPlayerAwardPresentations(null, keys, 'rule-v1').map(value => value.key)).toEqual(keys);
     expect(parseAwardCatalog({ ...document, Definitions: [first, { ...second, LegacyPlayerAlias: 'OldToken' }] })).toBeNull();
     expect(parseAwardCatalog({ ...document, Definitions: [first, { ...second, LegacyPlayerAlias: first.DefinitionID }] })).toBeNull();
+  });
+
+  it('renders actual additional leader keys from the catalogue and keeps unknown leaders without a guessed rule', () => {
+    const list = [{ PlayerID: '8', Name: 'Additional Winner', Position: 'WR', Count: 7 }];
+    const extended = { ...history, Leaders: { ...history.Leaders, 'new-test-award': list, unknown: list } };
+    const catalog = parseAwardCatalog({ ...document, Definitions: [
+      ...legacyCatalog!.Definitions, { ...definition, Display: { ...definition.Display, Order: 0 } }
+    ] });
+    const tiles = buildPlayerAwardHighlights(extended, catalog);
+    expect(tiles.map(tile => tile.key)).toEqual([
+      'player-award-new-test-award', 'player-award-MVP', 'player-award-MatchupHero', 'player-award-unknown'
+    ]);
+    expect(tiles[0].title).toBe('Most new awards');
+    expect(tiles[0].icon).toBe('👩‍🚀');
+    expect(tiles[0].reason).not.toContain('Old rule');
+    expect(tiles[0].reason).not.toContain('New rule');
+    expect(tiles[0].leaders).toBe(list);
+    expect(tiles[3].title).toBe('Award (unknown)');
+    expect(tiles[3].icon).toBe('•');
+    expect(tiles[3].valueDisplay).toBe('7×');
+    expect(buildPlayerAwardHighlights(extended, null).map(tile => tile.key)).toEqual([
+      'player-award-MVP', 'player-award-MatchupHero', 'player-award-new-test-award', 'player-award-unknown'
+    ]);
   });
 
   it('uses a neutral icon for unsupported descriptors and invalid scalars', () => {

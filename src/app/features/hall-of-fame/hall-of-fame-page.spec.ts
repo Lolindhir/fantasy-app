@@ -26,6 +26,7 @@ describe('HallOfFamePageComponent', () => {
   let fixture: ComponentFixture<HallOfFamePageComponent>;
   let getLeagueWithPlayers: jasmine.Spy;
   let getPlayerIdentitySummaries: jasmine.Spy;
+  let getAwardCatalog: jasmine.Spy;
   const fullPlayer = { ID: 'a', Name: 'Full Player', Salary: 123 };
 
   beforeEach(async () => {
@@ -33,7 +34,15 @@ describe('HallOfFamePageComponent', () => {
     getPlayerIdentitySummaries = jasmine.createSpy('getPlayerIdentitySummaries').and.returnValue(of([
       { ID: 'a', Picture: 'first.png', TeamNFL: { ID: 'NYG', Name: 'Giants', Abv: 'NYG', Logo: 'nfl.png' } }
     ]));
+    getAwardCatalog = jasmine.createSpy('getAwardCatalog').and.returnValue(of({
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+      Definitions: [{ DefinitionID: 'week-mvp', LegacyPlayerAlias: 'MVP', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+        Display: { Name: 'Renamed MVP', Plural: 'Renamed MVPs', Description: null,
+          Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] }, Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: 1,
+          Variants: { leaderboard: { Name: 'Most renamed MVPs' } } }, RulePresentations: [] }]
+    }));
     const dataService = {
+      getAwardCatalog,
       getLeagueWithPlayers,
       getPlayerIdentitySummaries,
       getLeagueSummary: () => of({ ...league, Teams: [{ TeamID: 1, Owner: 'Ada', OwnerAvatar: 'ada.png', Avatar: 'team.png', Team: 'Renamed Aces', Placements: { AllTime: { Playoffs: { Place: 1, Championships: 1, RunnerUps: 0, Thirds: 0, PlaceAverage: 1 }, Regular: { Place: 1, Wins: 10, Losses: 4, Ties: 0, Points: 1, PointsAgainst: 1, RegularSeasonWins: 1 } } } }] }),
@@ -82,6 +91,22 @@ describe('HallOfFamePageComponent', () => {
     await awards.openPlayer(current);
     expect(getLeagueWithPlayers).toHaveBeenCalledTimes(1);
     expect(open.calls.mostRecent().args[1]?.data).toBe(fullPlayer);
+  });
+
+  it('uses the lazy catalogue for presentation and keeps published leaders when it is unavailable', () => {
+    const cards = () => Array.from((fixture.nativeElement as HTMLElement)
+      .querySelectorAll('app-hall-of-fame[heading="Player Awards"] .hof__card'));
+    expect(getAwardCatalog).toHaveBeenCalledTimes(1);
+    expect(cards()[0].textContent).toContain('Most renamed MVPs');
+    expect(cards()[1].textContent).toContain('Award (MatchupHero)');
+    fixture.destroy();
+    getAwardCatalog.and.returnValue(throwError(() => new Error('unavailable')));
+    fixture = TestBed.createComponent(HallOfFamePageComponent);
+    fixture.detectChanges();
+    expect(cards()[0].textContent).toContain('Award (MVP)');
+    expect(cards()[0].textContent).toContain('4×');
+    expect(cards()[0].querySelectorAll('.hof__portrait').length).toBe(8);
+    expect(cards().length).toBe(3);
   });
 
   it('keeps player detail loading retryable when the full context fails', async () => {
