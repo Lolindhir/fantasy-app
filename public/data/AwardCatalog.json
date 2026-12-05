@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:714d63af5bff1265e290c32dbb331ad65129aa41ff5f6c7d68ef4b009d292430",
+  "CatalogRevision": "sha256:d1fd9ce7319cf88caaa2b051eb04f6c70efa8e25c64a4b7ad199257a2edf2ae2",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -390,7 +390,15 @@
           "Name": "Team Awards",
           "Order": 1
         },
-        "Order": 1
+        "Order": 1,
+        "Variants": {
+          "recap": {
+            "Templates": {
+              "Value": "{PotentialPoints}",
+              "Unit": " pts"
+            }
+          }
+        }
       },
       "RulePresentations": []
     },
@@ -414,7 +422,15 @@
           "Name": "Team Awards",
           "Order": 1
         },
-        "Order": 2
+        "Order": 2,
+        "Variants": {
+          "recap": {
+            "Templates": {
+              "Value": "{EfficiencyPercent}%",
+              "Detail": "{ActualStarterPoints} / {PotentialPoints} possible pts"
+            }
+          }
+        }
       },
       "RulePresentations": []
     },
@@ -463,7 +479,8 @@
             "LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."
           }
         }
-      ]
+      ],
+      "LegacyPlayerAlias": "MVP"
     },
     {
       "DefinitionID": "matchup-hero",
@@ -516,7 +533,8 @@
             "LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."
           }
         }
-      ]
+      ],
+      "LegacyPlayerAlias": "MatchupHero"
     },
     {
       "DefinitionID": "heartbreaker",
@@ -566,7 +584,8 @@
             "LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."
           }
         }
-      ]
+      ],
+      "LegacyPlayerAlias": "Heartbreaker"
     },
     {
       "DefinitionID": "unsung-hero",
@@ -619,7 +638,8 @@
             "LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."
           }
         }
-      ]
+      ],
+      "LegacyPlayerAlias": "UnsungHero"
     },
     {
       "DefinitionID": "champion",
