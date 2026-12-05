@@ -295,7 +295,7 @@
       "root": "meta",
       "pattern": "*/metadata.json",
       "reader": "tools/league_metadata.py:load_league_metadata",
-      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_with_skips",
+      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips",
       "role": "input",
       "note": "Reviewed existing historical materializer input."
     },
@@ -340,7 +340,7 @@
       "root": "source",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
-      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_with_skips",
+      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips",
       "role": "input",
       "note": "Reviewed existing historical materializer input."
     },
@@ -349,7 +349,7 @@
       "root": "source",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
-      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_with_skips",
+      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips",
       "role": "input",
       "note": "Reviewed existing historical materializer input."
     },
@@ -1119,13 +1119,31 @@
       "note": "Reviewed existing App delivery boundary; actual Deep witness pending."
     },
     {
-      "id": "app-recaps-awards",
+      "id": "app-weekly-award-history",
       "root": "derived",
-      "pattern": "weekly-recaps/*/*.json",
-      "reader": "tools/weekly_recaps_materialize.py:read_model",
-      "caller": "tools/weekly_recaps_app_publish.py:product_models",
+      "pattern": "weekly-awards/*/history.json",
+      "reader": "tools/weekly_recaps_app_publish.py:read",
+      "caller": "tools/weekly_recaps_app_publish.py:award_history_document",
       "role": "delivery",
-      "note": "Reviewed existing App delivery boundary; actual Deep witness pending."
+      "note": "C3 validated neutral aggregate; App adaptation only, never a producer input."
+    },
+    {
+      "id": "app-weekly-award-season",
+      "root": "derived",
+      "pattern": "weekly-awards/*/[0-9][0-9][0-9][0-9].json",
+      "reader": "tools/weekly_recaps_app_publish.py:read",
+      "caller": "tools/weekly_recaps_app_publish.py:award_history_document",
+      "role": "delivery",
+      "note": "C3 only referenced season partitions; exact receipt and model validation precedes publication."
+    },
+    {
+      "id": "app-weekly-award-metadata",
+      "root": "meta",
+      "pattern": "*/metadata.json",
+      "reader": "tools/league_metadata.py:load_league_metadata",
+      "caller": "tools/weekly_recaps_app_publish.py:award_history_document",
+      "role": "delivery",
+      "note": "C3 verifies each delivered season's selected WeeklyRecap model against canonical metadata."
     },
     {
       "id": "app-stats",
