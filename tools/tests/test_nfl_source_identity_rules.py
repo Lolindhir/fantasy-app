@@ -619,6 +619,11 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         rebuilt_by_id = {r["CanonicalPlayerID"]: r for r in rebuilt}
         added = set(rebuilt_by_id) - set(prior_by_id)
         lost = set(prior_by_id) - set(rebuilt_by_id)
+        # Reviewed duplicate merges retire the duplicate ID on purpose (redirect resolves it).
+        retired = {dup for d in decisions
+                   if d.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
+                   for dup in d.get("DuplicateCanonicalPlayerIDs", [])}
+        lost -= retired
         current = {(c["Provider"], c["ExternalID"]): c for c in claims}
         dob_decisions = [d for d in reviewed if d.get("ReviewedBirthDateCorrection")]
         for d in reviewed:
