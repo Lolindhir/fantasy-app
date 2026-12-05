@@ -91,6 +91,14 @@ export class WeeksPageComponent {
   readonly activeSeason = computed(() =>
     resolveWeeksSeason(this.seasonOptions(), this.pickedSeason() ?? this.requestedSeason()));
 
+  readonly historicalAwardScope = computed(() => {
+    const base = this.base();
+    const active = this.activeSeason();
+    return base && active && !active.isCurrent ? {
+      season: active.season, currentSeason: String(base.leagueData.league.Season), lookup: base.teamSeasons
+    } : null;
+  });
+
   private readonly seasonData = toSignal(
     toObservable(this.activeSeason).pipe(
       switchMap(option => {

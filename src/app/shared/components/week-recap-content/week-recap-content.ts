@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { FantasyTeam, FantasyTeamSummary } from '../../../core/models/league.models';
 import type { NFLTeam, Player, PlayerIdentitySummary } from '../../../core/models/player.models';
 import type {
+  WeeklyRecapBestManager,
   WeeklyRecapKeyGame,
   WeeklyRecapKeyPlayer,
   WeeklyRecapPlayerAwardEntry,
@@ -20,6 +21,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, defer, of, take } from 'rxjs';
 import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
+import { canOpenTeamForSeason, type TeamSeasonLookup } from '../../services/team-season.service';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
 
@@ -58,6 +60,8 @@ export interface WeekRecapUpset {
 export class WeekRecapContentComponent implements OnChanges {
   @Input() recap: WeekRecapContent | null = null;
   @Input() teams: readonly (FantasyTeamSummary | FantasyTeam)[] = [];
+  /** Weeks already owns the season lookup; do not make a second request from recap content. */
+  @Input() historicalAwardScope: { season: string; currentSeason: string; lookup: TeamSeasonLookup | null } | null = null;
   /** Null = existing full-roster host; an array = explicitly resolved lean roster identities. */
   @Input() playerIdentities: readonly PlayerIdentitySummary[] | null = null;
   @Input() nflTeams: readonly NFLTeam[] = [];
@@ -171,13 +175,35 @@ export class WeekRecapContentComponent implements OnChanges {
     return findNflTeam(this.nflTeams, teamID)?.Abv || String(teamID);
   }
 
-  /** Awards describe the Owner, not the franchise logo or mixed team Avatar. */
-  awardOwnerName(teamID: string | number): string {
-    return this.teamForID(teamID)?.Owner?.trim() || `Team ${teamID}`;
+  /** Historical team award identities must match the published season roster.
+   * Neither the current manager nor the current avatar is a historical fallback.
+   */
+  teamAwardIdentity(winner: WeeklyRecapBestManager): {
+    owner: string; avatar: string | null; teamName: string | null; interactive: boolean
+  } {
+    const current = this.teamForID(winner.FantasyTeamID);
+    const scope = this.historicalAwardScope;
+    const fallback = { owner: `Team ${winner.FantasyTeamID}`, avatar: null, teamName: null, interactive: false };
+    if (!scope) {
+      return current ? { owner: current.Owner?.trim() || fallback.owner,
+        avatar: current.OwnerAvatar?.trim() || null, teamName: current.Team?.trim() || null, interactive: true } : fallback;
+    }
+    const lookup = scope.lookup;
+    if (!lookup || lookup.currentSeason !== scope.currentSeason) return fallback;
+    const roster = lookup.roster(scope.season, winner.FantasyTeamID);
+    if (!roster || !winner.CanonicalLeagueRosterID || roster.CanonicalLeagueRosterID !== winner.CanonicalLeagueRosterID) return fallback;
+    const currentRoster = lookup.roster(scope.currentSeason, winner.FantasyTeamID);
+    return {
+      owner: roster.Owner?.trim() || fallback.owner,
+      avatar: roster.OwnerAvatar?.trim() || null,
+      teamName: roster.TeamName?.trim() || null,
+      interactive: !!current && !!currentRoster?.OwnerID && current.OwnerID === currentRoster.OwnerID
+        && canOpenTeamForSeason(lookup, scope.season, winner.FantasyTeamID)
+    };
   }
 
-  awardOwnerAvatar(teamID: string | number): string | null {
-    return this.teamForID(teamID)?.OwnerAvatar?.trim() || null;
+  openTeamAwardWinner(winner: WeeklyRecapBestManager): void {
+    if (this.teamAwardIdentity(winner).interactive) this.openAwardTeamDetails(winner.FantasyTeamID);
   }
 
   /** Team name (not the manager) for the underdog row. */
@@ -194,10 +220,6 @@ export class WeekRecapContentComponent implements OnChanges {
 
   teamLogo(teamID: string | number): string | null {
     return this.teamForID(teamID)?.Avatar?.trim() || null;
-  }
-
-  awardTeamName(teamID: string | number): string | null {
-    return this.teamForID(teamID)?.Team?.trim() || null;
   }
 
   awardTeamExists(teamID: string | number): boolean {
@@ -217,8 +239,8 @@ export class WeekRecapContentComponent implements OnChanges {
     return `Biggest underdog win${upset.level === 'upset' ? ' (upset)' : ''}: ${winner} beat ${loser}${chance}`;
   }
 
-  formatAwardEfficiency(value: number): string {
-    return Number.isFinite(value) ? this.efficiencyFormatter.format(value) : '–';
+  formatAwardEfficiency(value: number | null | undefined): string {
+    return typeof value === 'number' && Number.isFinite(value) ? this.efficiencyFormatter.format(value) + '%' : '–';
   }
 
   formatFantasyPoints(value: number | null | undefined): string {

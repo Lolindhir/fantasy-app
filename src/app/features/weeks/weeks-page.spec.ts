@@ -453,6 +453,50 @@ describe('WeeksPageComponent', () => {
     expect(host.querySelectorAll('.schedule-played .week-matchup').length).toBe(2);
   });
 
+  for (const mode of ['verified', 'missing', 'contradictory', 'same-owner'] as const) {
+    it('uses only the season roster witness for historical award owners (' + mode + ')', async () => {
+      const current = { ...team(1), OwnerID: 'current-owner', OwnerAvatar: '/current-owner.png' };
+      dataService.getLeagueRosterSummary.and.returnValue(of({
+        league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past',
+          Teams: [current, team(2)] } as unknown as LeagueSummary,
+        rosterPlayerIds: []
+      }));
+      const model = recaps('2025', [1]);
+      const winner = { CanonicalLeagueRosterID: 'r-old', FantasyTeamID: 1, PotentialPoints: 123 };
+      model.Weeks[0].TeamAwards = { State: 'available', BestManager: [winner], BestCoach: [] };
+      dataService.getPastWeeklyRecapsRaw.and.returnValue(of(model));
+      const roster = { TeamID: 1, CanonicalLeagueRosterID: mode === 'contradictory' ? 'wrong-roster' : 'r-old',
+        CanonicalLeagueMemberID: 'm-old', OwnerID: mode === 'same-owner' ? 'current-owner' : 'old-owner',
+        Owner: 'Historical Owner', OwnerAvatar: '/old-owner.png', TeamName: 'Historical Team',
+        TeamNameSource: 'provider' as const, TeamAbbr: 'OLD', TeamAvatar: null };
+      dataService.getTeamSeasons.and.returnValue(mode === 'missing'
+        ? throwError(() => new Error('unavailable'))
+        : of({ SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026',
+          Seasons: [{ Season: '2025', Teams: [roster] }, { Season: '2026', Teams: [{
+            ...roster, CanonicalLeagueRosterID: 'r-current', OwnerID: 'current-owner', Owner: 'Current Owner',
+            OwnerAvatar: '/current-owner.png', TeamName: 'Current Team'
+          }] }]
+        }));
+      const host = await create({ season: '2025', week: '1' });
+      const award = host.querySelector('.weekly-recap-award-winner')!;
+      expect(award.textContent).toContain('123');
+      const button = award.querySelector<HTMLButtonElement>('.weekly-recap-award-owner')!;
+      if (mode === 'verified' || mode === 'same-owner') {
+        expect(button.textContent).toContain('Historical Owner');
+        expect(button.querySelector('img')?.getAttribute('src')).toBe('/old-owner.png');
+      } else {
+        expect(button.textContent).toContain('Team 1');
+        expect(button.querySelector('img')).toBeNull();
+      }
+      expect(button.disabled).toBe(mode !== 'same-owner');
+      const dialog = TestBed.inject(TeamDetailDialogService) as jasmine.SpyObj<TeamDetailDialogService>;
+      const child = fixture.debugElement.query(By.directive(WeekRecapContentComponent)).componentInstance as WeekRecapContentComponent;
+      child.openTeamAwardWinner(winner);
+      if (mode === 'same-owner') expect(dialog.open).toHaveBeenCalledOnceWith(1);
+      else expect(dialog.open).not.toHaveBeenCalled();
+    });
+  }
+
   it('shows all known archived weeks without hiding playoffs or inventing unavailable results', async () => {
     const host = await create({ season: '2025' }, 'overview');
     expect(host.querySelector('.schedule-upcoming')).toBeNull();
