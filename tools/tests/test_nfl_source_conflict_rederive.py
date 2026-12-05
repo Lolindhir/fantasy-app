@@ -53,9 +53,16 @@ class ConflictRederiveTests(unittest.TestCase):
         result = self._build([_conflict(["B", "A"])], [_identity("A", ESPN="X1"), alias])
         self.assertEqual(1, len(result))
 
-    def test_historical_conflict_is_never_dropped(self):
-        result = self._build([_conflict(["A", "B"], season=2025, first=2024)], [_identity("A"), _identity("B")])
+    def test_historical_conflict_between_two_live_parties_is_kept(self):
+        result = self._build([_conflict(["A", "B"], season=2025, first=2024)],
+                             [_identity("A", ESPN="X1"), _identity("B", ESPN="X2")])
         self.assertEqual(1, len(result))
+
+    def test_historical_shell_conflict_is_withdrawn_only_if_the_live_party_carries_the_token(self):
+        conflict = _conflict(["A", "B"], season=2025, first=2024)
+        self.assertEqual([], self._build([conflict], [_identity("A", ESPN="X1"), _identity("B")]))
+        # live party does not carry the token: kept as evidence, nothing is reassigned
+        self.assertEqual(1, len(self._build([conflict], [_identity("A", ESPN="X7"), _identity("B")])))
 
     def test_retired_owner_without_identity_drops_pair(self):
         result = self._build([_conflict(["A", "GONE"])], [_identity("A", ESPN="X1")])
@@ -83,7 +90,7 @@ class ConflictRederiveTests(unittest.TestCase):
 
     def test_new_shell_conflict_is_not_persisted_and_historical_shell_stays(self):
         result = self._build([_conflict(["A", "B"], season=2025, first=2024)],
-                             [_identity("A", ESPN="X1"), _identity("B")],
+                             [_identity("A", ESPN="X7"), _identity("B")],
                              mapping_conflicts=[_conflict(["A", "B"], external="X9")])
         self.assertEqual([("X1", 2025)], [(c["ExternalID"], c["LastObservedSeason"]) for c in result])
 

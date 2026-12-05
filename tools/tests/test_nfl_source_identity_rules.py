@@ -688,7 +688,8 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
                     row.get("FirstObservedSeason"), row.get("LastObservedSeason"))
 
         def replay(*, protect_history):
-            payload = build_provider_mapping_payload(root, claims, list(mapping_conflicts), season)
+            payload = build_provider_mapping_payload(
+                root, claims, list(mapping_conflicts), season, live_identities=rebuilt)
             kwargs = ({"reviewed_mapping_payload": payload, "reviewed_decisions": decisions}
                       if protect_history else {})
             historical_claims, historical_conflicts, _ = build_historical_app_mapping_claims(
