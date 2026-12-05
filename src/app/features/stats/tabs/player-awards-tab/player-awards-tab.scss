@@ -53,17 +53,20 @@
 }
 
 .pa-table {
-  --pa-grid: 24px minmax(0, 1fr) repeat(4, 34px) 42px;
+  --pa-rank-width: 24px;
+  --pa-award-width: 34px;
+  --pa-total-width: 42px;
   border: 1px solid rgba(148, 163, 184, 0.32);
   border-radius: 12px;
   background: #fff;
-  overflow: hidden;
+  overflow-x: auto;
   font-variant-numeric: tabular-nums;
 }
 
 .pa-row {
   display: grid;
   grid-template-columns: var(--pa-grid);
+  min-width: calc(120px + var(--pa-award-count, 0) * var(--pa-award-width));
   align-items: center;
   gap: 4px;
   padding: 7px 10px;
@@ -226,7 +229,9 @@
 
 @media (max-width: 640px) {
   .pa-table {
-    --pa-grid: 20px minmax(0, 1fr) repeat(4, 26px) 34px;
+    --pa-rank-width: 20px;
+    --pa-award-width: 26px;
+    --pa-total-width: 34px;
   }
 
   .pa-row {

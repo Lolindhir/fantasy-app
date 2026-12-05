@@ -303,9 +303,9 @@
       <div class="weekly-awards">
         <div class="weekly-awards__counts">
           @for (def of awardDisplay; track def.key) {
-            <div class="weekly-awards__count" [class.weekly-awards__count--zero]="!weeklyAwards.Counts[def.key]" [title]="def.hint">
+            <div class="weekly-awards__count" [class.weekly-awards__count--zero]="!weeklyAwards.Counts[def.key]" [attr.title]="def.description || def.label">
               <span class="weekly-awards__icon" aria-hidden="true">{{ def.icon }}</span>
-              <strong>{{ weeklyAwards.Counts[def.key] }}</strong>
+              <strong>{{ weeklyAwards.Counts[def.key] ?? '–' }}</strong>
               <span class="weekly-awards__label">{{ def.label }}</span>
             </div>
           }

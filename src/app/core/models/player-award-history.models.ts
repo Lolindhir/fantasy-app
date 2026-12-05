@@ -1,5 +1,6 @@
 /** Read model of public/data/PlayerAwardHistory.json (Issue #499). Display only; nothing is counted or selected here. */
-export type PlayerAwardKey = 'MVP' | 'MatchupHero' | 'Heartbreaker' | 'UnsungHero';
+/** Published compatibility aliases or stable definition IDs; not a closed UI inventory. */
+export type PlayerAwardKey = string;
 
 export interface PlayerAwardHistoryEntry {
   Season: number;

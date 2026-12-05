@@ -5,15 +5,31 @@ import type {
   PlayerAwardHistoryReadModel,
   PlayerAwardKey
 } from '../../core/models/player-award-history.models';
-import { awardPresentation, weeklyPlayerAwardPresentations, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import { awardPresentation, weeklyPlayerAwardPresentations, type AwardCatalogReadModel, type WeeklyPlayerAwardPresentation } from '../../core/models/award-catalog.models';
 
-/** Transitional legacy presentation for Stats and Player Detail until their catalogue cutover. */
-export const PLAYER_AWARD_DISPLAY: ReadonlyArray<{ key: PlayerAwardKey; label: string; plural: string; icon: string; hint: string }> = [
-  { key: 'MVP', label: 'Week MVP', plural: 'Week MVPs', icon: '🏆', hint: 'Highest-scoring player of the week' },
-  { key: 'MatchupHero', label: 'Matchup Hero', plural: 'Matchup Heroes', icon: '⚡', hint: 'Decided a win that would otherwise have been lost' },
-  { key: 'Heartbreaker', label: 'Heartbreaker', plural: 'Heartbreakers', icon: '💔', hint: 'Big week, but the team still lost' },
-  { key: 'UnsungHero', label: 'Unsung Hero', plural: 'Unsung Heroes', icon: '🪑', hint: 'Bench player who would have flipped a lost matchup' }
-];
+/** Published history inventory, including older or additional keys observed in results. */
+export function playerAwardHistoryKeys(history: PlayerAwardHistoryReadModel | null | undefined): string[] {
+  return [...new Set([
+    ...(history?.Awards ?? []),
+    ...Object.keys(history?.Leaders ?? {}),
+    ...(history?.Players ?? []).flatMap(player => [...Object.keys(player.Counts), ...player.Entries.map(entry => entry.Award)]),
+    ...(history?.Seasons ?? []).flatMap(season => (season.Players ?? []).flatMap(player => Object.keys(player.Counts)))
+  ])];
+}
+
+/** Legacy alias is the v2 witness; stable IDs in this contract do not identify a rule. */
+export function playerAwardHistoryPresentations(
+  catalog: AwardCatalogReadModel | null | undefined,
+  keys: readonly string[],
+  variant?: string
+): WeeklyPlayerAwardPresentation[] {
+  return weeklyPlayerAwardPresentations(catalog, keys, null, variant).map(presentation => {
+    const definition = catalog?.Definitions.find(item => item.DefinitionID === presentation.definitionID);
+    return definition?.LegacyPlayerAlias === presentation.key
+      ? { ...presentation, description: awardPresentation(catalog, definition.DefinitionID, 'weekly-recap-v2').description }
+      : presentation;
+  });
+}
 
 export interface PlayerAwardHighlight {
   key: string;
@@ -35,16 +51,11 @@ export function buildPlayerAwardHighlights(
   const byKey = new Map<string, PlayerAwardLeader[] | undefined>(Object.entries(leaders));
   const keys = [...new Set<string>([...(history?.Awards ?? []), ...byKey.keys()])];
   const result: PlayerAwardHighlight[] = [];
-  for (const def of weeklyPlayerAwardPresentations(catalog, keys, null, 'leaderboard')) {
+  for (const def of playerAwardHistoryPresentations(catalog, keys, 'leaderboard')) {
     const list = byKey.get(def.key) ?? [];
     if (list.length === 0) continue;
     const count = list[0].Count;
-    const definition = catalog?.Definitions.find(item => item.DefinitionID === def.definitionID);
-    // The legacy aliases witness weekly-recap-v2; an additional stable key
-    // has no rule witness in this legacy history contract.
-    const description = definition?.LegacyPlayerAlias === def.key
-      ? awardPresentation(catalog, definition.DefinitionID, 'weekly-recap-v2').description
-      : def.description;
+    const description = def.description;
     const names = list.map(leader => leader.Name).join(', ');
     const record = `${names} ${list.length > 1 ? 'share' : 'holds'} the record with ${count}.`;
     result.push({
@@ -73,17 +84,21 @@ export function findPlayerAwards(
 }
 
 /** Entries grouped by season (newest first) and week (newest first). */
-export function groupPlayerAwardEntries(entries: readonly PlayerAwardHistoryEntry[]): PlayerAwardSeasonGroup[] {
-  const defs = new Map(PLAYER_AWARD_DISPLAY.map(d => [d.key, d]));
+export function groupPlayerAwardEntries(
+  entries: readonly PlayerAwardHistoryEntry[],
+  catalog: AwardCatalogReadModel | null = null
+): PlayerAwardSeasonGroup[] {
+  const presentations = playerAwardHistoryPresentations(catalog, entries.map(entry => entry.Award), 'history');
+  const defs = new Map(presentations.map(d => [d.key, d]));
+  const orders = new Map(presentations.map((d, index) => [d.key, index]));
   const bySeason = new Map<number, PlayerAwardSeasonGroup>();
   for (const e of entries) {
-    const def = defs.get(e.Award);
-    if (!def) continue;
+    const def = defs.get(e.Award)!;
     const group = bySeason.get(e.Season) ?? { season: e.Season, entries: [] };
     group.entries.push({ week: e.Week, award: e.Award, label: def.label, icon: def.icon, points: e.Points ?? null });
     bySeason.set(e.Season, group);
   }
-  const order = (k: PlayerAwardKey) => PLAYER_AWARD_DISPLAY.findIndex(d => d.key === k);
+  const order = (k: PlayerAwardKey) => orders.get(k) ?? Number.MAX_SAFE_INTEGER;
   return [...bySeason.values()]
     .sort((a, b) => b.season - a.season)
     .map(g => ({ ...g, entries: g.entries.sort((a, b) => b.week - a.week || order(a.award) - order(b.award)) }));

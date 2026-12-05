@@ -72,7 +72,7 @@ describe('player award view util', () => {
   });
 
   it('groups entries newest season and week first', () => {
-    const groups = groupPlayerAwardEntries(history.Players[0].Entries);
+    const groups = groupPlayerAwardEntries(history.Players[0].Entries, legacyCatalog);
     expect(groups.map(g => g.season)).toEqual([2025, 2024]);
     expect(groups[0].entries.map(e => e.award)).toEqual(['MVP', 'MatchupHero']);
   });
@@ -149,6 +149,15 @@ describe('code-owned award catalogue presentation', () => {
     expect(buildPlayerAwardHighlights(extended, null).map(tile => tile.key)).toEqual([
       'player-award-MVP', 'player-award-MatchupHero', 'player-award-new-test-award', 'player-award-unknown'
     ]);
+  });
+
+  it('preserves unknown history entries and exact historical points without a catalogue', () => {
+    const entries = [{ Season: 2026, Week: 2, Award: 'unknown-extra', Points: 0 },
+      { Season: 2026, Week: 2, Award: 'MVP', Points: 20 }];
+    const [group] = groupPlayerAwardEntries(entries, legacyCatalog);
+    expect(group.entries.map(entry => [entry.award, entry.points])).toEqual([['MVP', 20], ['unknown-extra', 0]]);
+    expect(group.entries[1].label).toBe('Award (unknown-extra)');
+    expect(groupPlayerAwardEntries(entries, null)[0].entries.map(entry => entry.award)).toEqual(['unknown-extra', 'MVP']);
   });
 
   it('uses a neutral icon for unsupported descriptors and invalid scalars', () => {
