@@ -119,7 +119,8 @@ def _twp_results(scope: Scope, witness: TeamWitnesses, week: int,
 def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str,
                  rows_by_week: dict[int, list[dict]], twp_by_week: dict[int, dict | None],
                  evidence_skips: set[int] | None = None, *,
-                 twp_provenance: dict[int, dict] | None = None) -> dict:
+                 twp_provenance: dict[int, dict] | None = None,
+                 source_evidence: dict | None = None) -> dict:
     scope = witness.scope
     expected, playoff = _weeks(scope, finality)
     _require(recap["SchemaVersion"] == 1 and str(recap["Season"]) == str(scope.season), "Wrong recap identity")
@@ -134,6 +135,36 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
              "Unexpected TWP provenance scope")
     weeks, gaps, evaluated, sources = [], [], [], []
     inputs = _finality_receipts(scope, finality, expected, playoff) + [_identity_receipt(witness)]
+    if source_evidence is not None:
+        _require(set(source_evidence) == {"Eligibility", "PlayerSelection"}, "Wrong source evidence inventory")
+        eligibility = source_evidence["Eligibility"]
+        selections = source_evidence["PlayerSelection"]
+        _require(set(eligibility) == set(expected), "Incomplete source eligibility evidence")
+        _require(set(selections) == (set(recap_weeks) if model == "weekly-recap-v2" else set()),
+                 "Incomplete source selection evidence")
+        for week in expected:
+            item = eligibility[week]
+            _require((item.get("CanonicalLeagueID"), item.get("Season"), item.get("Week"))
+                     == (scope.league, scope.season, week), "Wrong source eligibility identity")
+            state = item.get("State")
+            if week in recap_weeks:
+                _require(state == "eligible", "Contradictory eligible source week")
+            elif week in evidence_skips:
+                _require(state in contracts.WEEKLY_GAP_STATES, "Contradictory source evidence gap")
+            else:
+                _require(state in contracts.WEEKLY_EXCLUDED_STATES, "Contradictory excluded source week")
+        for week, item in selections.items():
+            _require((item.get("Season"), item.get("Week"), item.get("Model")) ==
+                     (scope.season, week, model), "Wrong source selection identity")
+            state = item.get("State")
+            _require((state == "resolved" and set(item) == {"Season", "Week", "Model", "State", "Matchups", "Slots"}
+                      and isinstance(item["Matchups"], list) and isinstance(item["Slots"], list))
+                     or (state == "position-or-slot-evidence-unavailable" and
+                         set(item) == {"Season", "Week", "Model", "State"}),
+                     "Invalid source selection witness")
+            if state != "resolved":
+                _require(recap_weeks[week]["PlayerAwards"]["State"] == "unavailable",
+                         "Selection result contradicts unavailable source evidence")
     for week in expected:
         raw = recap_weeks.get(week)
         rows, twp = rows_by_week[week], twp_by_week[week]
@@ -162,11 +193,12 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
             player_raw, witness, week, model, matchup_ids=identities["MatchupIDs"],
             player_ids=identities["PlayerIDs"], unavailable_reason=reason)
         if raw is not None:
-            if twp is not None:
-                _require(adapters.legacy_team_week_results(team) == raw["TeamAwards"],
-                         "TWP winner/metric parity failure")
-            else:
-                _require(raw["TeamAwards"]["State"] == "unavailable", "Recap has awards without TWP")
+            if source_evidence is None or "TeamAwards" in raw:
+                if twp is not None:
+                    _require(adapters.legacy_team_week_results(team) == raw["TeamAwards"],
+                             "TWP winner/metric parity failure")
+                else:
+                    _require(raw["TeamAwards"]["State"] == "unavailable", "Recap has awards without TWP")
             _require(adapters.legacy_player_week_results(player) == player_raw,
                      "Player award replay parity failure")
         results = team + player
@@ -191,10 +223,23 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
                                     present=bool(rows)))
         sources.extend([{"Product": "team-week-performance", "Season": scope.season, "Week": week,
                          "State": provenance["State"] if twp is not None else "missing"},
-                        {"Product": "weekly-recaps", "Season": scope.season, "Week": week,
-                         "State": "evaluated" if raw is not None else reason}])
-    inputs.append(_receipt("weekly-recaps", scope, [{"Week": w["Week"], "PlayerAwards": w.get("PlayerAwards"),
-                                                     "TeamAwards": w["TeamAwards"]} for w in recap["Weeks"]]))
+                        {"Product": "weekly-recaps" if source_evidence is None else contracts.WEEKLY_ELIGIBILITY_SOURCE,
+                         "Season": scope.season, "Week": week, "State": "evaluated" if raw is not None else reason}])
+    if source_evidence is None:
+        inputs.append(_receipt("weekly-recaps", scope, [{"Week": w["Week"], "PlayerAwards": w.get("PlayerAwards"),
+                                                         "TeamAwards": w["TeamAwards"]} for w in recap["Weeks"]]))
+    else:
+        # The paths anchor composite projections in the canonical season and
+        # matchup scope; the digests describe the joined source checks, not
+        # the file bytes. Never use a persisted recap or award result here.
+        source_base = f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}"
+        inputs.append(input_receipt(contracts.WEEKLY_ELIGIBILITY_ROLE, source_base,
+                                    contracts.WEEKLY_ELIGIBILITY_PROJECTION,
+                                    [eligibility[w] for w in expected]))
+        for week in sorted(selections):
+            inputs.append(input_receipt(contracts.WEEKLY_SELECTION_ROLE,
+                                        f"{source_base}/matchups/week-{week}.json",
+                                        contracts.WEEKLY_SELECTION_PROJECTION, selections[week]))
     doc = _envelope("weekly-awards", scope, {"WeeklyRecap": model}, expected, evaluated, gaps, sources, inputs)
     doc["Weeks"] = weeks
     validate_complete_partition(doc, scope)

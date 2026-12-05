@@ -8,8 +8,10 @@ productive owner.
 from __future__ import annotations
 
 from typing import Any, Mapping
+from decimal import Decimal, ROUND_HALF_UP, localcontext
+from copy import deepcopy
 
-from .catalog import SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id
+from .catalog import SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, render_variant_text
 from .contracts import Scope, TeamWitnesses, make_result, metric, winner
 
 _SEASON_META = {
@@ -173,16 +175,75 @@ def team_week_awards(document: Mapping[str, Any], witnesses: TeamWitnesses) -> l
 
 
 def legacy_team_week_results(results: list[dict[str, Any]]) -> dict[str, Any]:
-    projected: dict[str, Any] = {"State": "available"}
     by_id = {row["DefinitionID"]: row for row in results}
+    if len(by_id) != len(results) or set(by_id) != {key for _, key, _ in _TEAM_AWARDS}:
+        raise ValueError("Invalid team award definition inventory")
+    states = {row["ResultState"] for row in results}
+    if states == {"unavailable"}:
+        if any(row["Winners"] for row in results):
+            raise ValueError("Unavailable team award contains winners")
+        return {"State": "unavailable", **{legacy: [] for legacy, _, _ in _TEAM_AWARDS}}
+    if not states <= {"awarded", "no-winner"}:
+        raise ValueError("Contradictory team award availability")
+    if any((row["ResultState"] == "awarded") != bool(row["Winners"]) for row in results):
+        raise ValueError("Contradictory team award winners")
+    projected: dict[str, Any] = {"State": "available"}
     for legacy, key, fields in _TEAM_AWARDS:
         projected[legacy] = []
         for entry in by_id[key]["Winners"]:
             subject, metrics = entry["Subject"], _metrics_map(entry)
             projected[legacy].append({"CanonicalLeagueRosterID": subject["CanonicalLeagueRosterID"],
                                       "FantasyTeamID": subject["TeamID"],
-                                      **{source: metrics[target] for source, target, _ in fields}})
+                                      **{source: (int(value) if isinstance(value, float) and value.is_integer() else value)
+                                         for source, target, _ in fields for value in (metrics[target],)}})
     return projected
+
+
+def _display_number(value: Any, decimals: int, *, fixed: bool = False) -> str | None:
+    """Match the legacy en-US display precision, not the selection precision."""
+    if type(value) not in (int, float):
+        return None
+    number = Decimal(str(value))
+    if not number.is_finite():
+        return None
+    with localcontext() as ctx:
+        ctx.prec = max(28, number.adjusted() + decimals + 3)
+        rounded = number.quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
+    text = format(rounded, f",.{decimals}f")
+    return text if fixed or "." not in text else text.rstrip("0").rstrip(".")
+
+
+def render_weekly_recap_app_display(model: dict) -> dict:
+    """Add result-only presentation to the compatibility App delivery.
+
+    The stored weekly-recaps and neutral awards products are untouched.
+    Iterate the existing TWP bridge; never select, count, sort or derive metrics.
+    Numeric precision affects text only. Old App files without it remain readable.
+    """
+    delivered = deepcopy(model)
+    for week in delivered["Weeks"]:
+        awards = week.get("TeamAwards")
+        if not awards or awards.get("State") != "available":
+            continue
+        for legacy, definition_id, fields in _TEAM_AWARDS:
+            for winner in awards[legacy]:
+                values = {}
+                for source, _, unit in fields:
+                    value = _display_number(winner.get(source), 1 if unit == "percent" else 2,
+                                            fixed=unit == "percent")
+                    if value is not None:
+                        values[source] = value
+                if legacy == "BestCoach":
+                    value = render_variant_text(definition_id, "recap", "Value", values) if "EfficiencyPercent" in values else None
+                    detail = (render_variant_text(definition_id, "recap", "Detail", values)
+                              if {"ActualStarterPoints", "PotentialPoints"} <= values.keys() else None)
+                    unit = None
+                else:
+                    value = render_variant_text(definition_id, "recap", "Value", values) if "PotentialPoints" in values else None
+                    detail = None
+                    unit = render_variant_text(definition_id, "recap", "Unit", values) if value is not None else None
+                winner["Presentation"] = {"Value": value, "Unit": unit, "Detail": detail}
+    return delivered
 
 
 def player_week_awards(awards: Mapping[str, Any] | None, witnesses: TeamWitnesses, week: int,
@@ -244,7 +305,9 @@ def legacy_player_week_results(results: list[dict[str, Any]]) -> dict[str, Any] 
             subject, metrics = entry["Subject"], _metrics_map(entry)
             row = {"PlayerID": subject["PlayerID"], "CanonicalPlayerID": subject["CanonicalPlayerID"],
                    "FantasyTeamID": subject["TeamID"], "FantasyMatchupID": entry["MatchupRef"]["FantasyMatchupID"],
-                   **{source: metrics[target] for source, target, _ in _PLAYER_METRICS if target in metrics}}
+                   **{source: metrics[target] for source, target in (
+                       ("Position", "position"), ("Points", "points"), ("Swing", "swing"),
+                       ("Gain", "gain"), ("Margin", "margin")) if target in metrics}}
             for participant in result["Participants"]:
                 if participant["Role"] == "replaced-player" and participant["WinnerOrder"] == entry["Order"]:
                     replaced = participant["Subject"]
@@ -252,6 +315,52 @@ def legacy_player_week_results(results: list[dict[str, Any]]) -> dict[str, Any] 
             entries.append(row)
         projected[alias] = entries
     return projected
+
+
+
+def render_weekly_recaps(core: dict, partition: dict, scope: Scope) -> dict:
+    """Compatibility recap: neutral result projections joined to eligible core weeks.
+
+    The C3 comparison still checks the old team projection where present.
+    It does not select winners or insert recap weeks outside core eligibility.
+    """
+    from .contracts import validate_complete_partition, weekly_eligibility_source
+
+    validate_complete_partition(partition, scope)
+    if (partition["Product"] != "weekly-awards" or core["SchemaVersion"] != 1
+            or str(core["Season"]) != str(scope.season)):
+        raise ValueError("Wrong weekly recap projection scope")
+    eligibility_source = weekly_eligibility_source(partition)
+    eligible = {source["Week"] for source in partition["Coverage"]["Sources"]
+                if source["Product"] == eligibility_source and source["State"] == "evaluated"}
+    rows = {row["Week"]: row for row in core["Weeks"]}
+    if len(rows) != len(core["Weeks"]) or set(rows) != eligible:
+        raise ValueError("Core/award eligibility contradiction")
+    by_week = {week["Week"]: week for week in partition["Weeks"]}
+    team_ids = {key for _, key, _ in _TEAM_AWARDS}
+    player_ids = {key for _, key in PLAYER_ALIASES}
+    rendered = []
+    for row in core["Weeks"]:
+        if "PlayerAwards" in row:
+            raise ValueError("Recap core must not contain player award results")
+        results = by_week[row["Week"]]["Results"]
+        team = legacy_team_week_results([r for r in results if r["DefinitionID"] in team_ids])
+        if "TeamAwards" in row and row["TeamAwards"] != team:
+            raise ValueError("Core/award team projection contradiction")
+        player = legacy_player_week_results([r for r in results if r["DefinitionID"] in player_ids])
+        # Preserve the old delivery field order, including for a future
+        # editorial core that no longer contains the team compatibility field.
+        item = {}
+        for key, value in row.items():
+            if key == "TeamPerformance" and "TeamAwards" not in item:
+                item["TeamAwards"] = team
+            item[key] = team if key == "TeamAwards" else value
+        if "TeamAwards" not in item:
+            item["TeamAwards"] = team
+        if player is not None:
+            item["PlayerAwards"] = player
+        rendered.append(item)
+    return {**core, "Weeks": rendered}
 
 
 def placement_achievements(document: Mapping[str, Any], witnesses: TeamWitnesses, *,

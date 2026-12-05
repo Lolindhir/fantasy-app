@@ -15,7 +15,7 @@ purpose: >-
   canonical facts, products and data-meta. It replaces public/requests/RequestWeeklyRecaps.ps1 and
   public/requests/utils/league/WeeklyRecapUtils.psm1, which read the consumer files Matchups.json and Schedule.json. The result is
   computed (pattern of week-finality.yaml, league-lifecycle.yaml, decision-windows.yaml and matchup-context.yaml); since ADR-089 (Issue #1571) additionally persisted as the product data-derived/weekly-recaps.
-  public/data/WeeklyRecaps.json and past_seasons/WeeklyRecaps/WeeklyRecaps_<season>.json stay App deliveries with unchanged contracts.
+  public/data/WeeklyRecaps.json and past_seasons/WeeklyRecaps/WeeklyRecaps_<season>.json stay App deliveries with unchanged legacy fields and optional C3 result presentation.
 
 winProbability:
   issue: 1443
@@ -36,11 +36,12 @@ architecture:
   logicalLayer: Shared Derived Data (editorial product semantics, computed)
   persistence: >-
     ADR-089 (Issue #1571): data-derived/weekly-recaps/<CanonicalLeagueID>/<Season>.json holds the season model (incl. PlayerAwards), written by
-    tools/weekly_recaps_materialize.py only on a byte difference (no clock inside). Identity: CanonicalLeagueID + Season + the selected weekly-recap model
+    tools/awards_materialize.py in the paired weekly batch only on a byte difference (no clock inside). Identity: CanonicalLeagueID + Season + the selected weekly-recap model
     (data-meta). Invalidation: canonical league matchups and weekly rosters, the products league-standings, team-week-performance and player-week-fantasy,
     nfl-games, model versions. Every season is a pure function of those inputs and covered by the restore probe. Writers: league-live.yml (current) and
-    update-history.yml (all completed seasons). The App files WeeklyRecaps.json, past_seasons archives and PlayerAwardHistory.json are rendered from the
-    product by tools/weekly_recaps_app_publish.py; no published archive is an input (L3).
+    update-history.yml (all completed seasons). The App files WeeklyRecaps.json and past_seasons recap archives are rendered from this
+    compatibility projection; PlayerAwardHistory.json is rendered from validated weekly-awards history and its referenced season partitions
+    (C3, ADR-101). No published archive is an input.
   owner:
     function: tools/derived_data_lib/weekly_recaps.py
     cli: tools/weekly_recaps.py
@@ -51,10 +52,10 @@ architecture:
     - The result is a pure function of explicit inputs. There is no clock input, because only final weeks go in.
     - Facts come only from the canonical league matchup rows (pairings through matchup_context.canonical_pairings, starters and points through fantasy_game_context.canonical_matchup_facts), nfl_schedule_games.build_schedule (App game IDs and final scores), the canonical weekly rosters, the league-standings product (neutral team order), the team-week-performance product with the canonical league matchups (TeamAwards), week_finality and data-meta. public/data is never an input.
     - v1 introduces no new selection rule or award. It reproduces the PowerShell behaviour 1:1; the only intended value difference is R2.
-    - The WeeklyRecaps.json contract (SchemaVersion 1) is unchanged.
+    - The WeeklyRecaps.json contract (SchemaVersion 1) retains all legacy fields; optional App-only team winner Presentation is additive.
 
 decisions:
-  R1: Computed function plus persisted product (amended by ADR-089). resolve(CanonicalLeagueID, Season) returns the season model; tools/weekly_recaps_materialize.py persists it, tools/weekly_recaps_app_publish.py renders the App files from it only on a semantic difference.
+  R1: Computed function plus persisted product (amended by ADR-089). resolve(CanonicalLeagueID, Season) returns the season model; tools/awards_materialize.py persists the compatibility projection, tools/weekly_recaps_app_publish.py renders the App files from it only on a semantic difference.
   R2: >-
     The week basis is LeagueScoredWeek (ADR-071) instead of Matchups CompletionState = final, so the recap and its TeamAwards (which follow the
     team-week-performance partition and thus LeagueScoredWeek) cover the same week. Shadow finding (step 2): the current season is identical, but in completed
@@ -91,6 +92,7 @@ selectionRules:
   keyGames: >-
     The top 2 NFL games by the sum of starter points; tiebreaks fantasy matchup count, fantasy team count, starter count (all descending),
     then kickoff (ascending), then GameID. Fewer than 2 games with starter production fails closed. Final scores come from the canonical schedule; a missing score fails closed.
+  teamAwardPresentation: Optional App-only winner Presentation (Value, Unit, Detail, nullable strings) is rendered from validated numeric fields by the code catalogue display variant; the Shared Derived recap stays byte-compatible. No calculation or invented RuleID.
   teamAwards: >-
     Best Manager and Best Coach are projected from data-derived/team-week-performance per ADR-063. A missing partition gives State unavailable
     with empty winner lists, never zero. An incompatible or contradictory partition fails closed. Roster IDs map to FantasyTeamID only through the
@@ -122,11 +124,12 @@ playerAwards:
   issue: 499
   model: weekly-recap-v2
   summary: >-
-    Four fixed league-context player awards per league-scored week (Robert, 2026-11-14): Week MVP, Matchup Hero, Heartbreaker and Unsung Hero. They are computed inside
-    resolve_weekly_recaps by the model weekly-recap-v2 (tools/derived_data_lib/models/weekly_recap/v2.py, pure function player_awards(matchups, slots)), chosen per season
-    in data-meta (Models.WeeklyRecap, all seasons v2). No new product, writer, write prefix or permission. Carry Job and every negative award were dropped.
+    Four fixed league-context player awards per league-scored week (Robert, 2026-11-14): Week MVP, Matchup Hero, Heartbreaker and Unsung Hero. C3 weekly-awards
+    owns their selection through the unchanged weekly-recap-v2 model (tools/derived_data_lib/models/weekly_recap/v2.py, pure function player_awards(matchups, slots)),
+    chosen per season in data-meta (Models.WeeklyRecap, all seasons v2). The shared recap core provides eligibility and selection inputs; the recap projects the results.
+    Existing C2b product paths and writer permissions stay unchanged. Carry Job and every negative award were dropped.
   formulas:
-    MVP: the starter(s) with the most points of the week, league-wide, raw points. The frontend marks KeyPlayers entry 1 with the MVP badge; no second block.
+    MVP: the starter(s) with the most points of the week, league-wide, raw points. The frontend marks actual published MVP winners in matching KeyPlayers rows and displays published winner lists in Weekly Player Awards, using catalogue presentation.
     MatchupHero: >-
       For each starter of a winning team swing = his points minus the points of the best bench player of the same position (0 without one). A starter is decisive when
       swing is larger than the matchup margin. The Hero is the decisive starter(s) with the largest swing; no decisive starter means no Hero.
@@ -154,16 +157,18 @@ playerAwards:
       MatchupHero, Heartbreaker, UnsungHero}, Total, Entries[{Season, Week, Award, FantasyTeamID, FantasyMatchupID, Points, figures}]}] sorted by Total descending, then PlayerID.
       The frontend only displays counts and lists; Name, Position and Picture come from the league-history PlayerRefs resolver (LeaguePlayerReferenceResolver, season-aware, never
       guessed in the frontend) and are the fallback for players that Players.json no longer lists.
+    leaderReasons: Optional App-only LeaderReasons map by award key, rendered from validated published leaders and the code-owned exact-rule catalogue template; older files remain readable. The frontend displays it, not another award-specific text template.
     freshness: >-
-      Since ADR-089 the file is rendered from the persisted weekly-recaps product of every season (no published archive is an input); League Live materializes only the
-      current season, the weekly history scope all completed seasons. The file is written only on a semantic difference and updates Timestamps.json PlayerAwardHistory.
+      Since C3 (ADR-101) the file is rendered from neutral weekly-awards history and validated referenced season partitions (no recap or archive is an input); League Live materializes only the
+      current season, the weekly history scope all completed seasons. Missing or lagged eligible siblings hold the last coherent App history and its timestamp (or omit first fill);
+      lifecycle exclusions are legitimate. The file is written only on a semantic difference and updates Timestamps.json PlayerAwardHistory.
   history: >-
     Seasons 2024, 2025 and the current season are produced by the existing writers: the weekly update-history run (completed seasons) and League Live (current season).
     A week without complete evidence gets no awards. Part B (NFL-wide honors of pre-league seasons) is Issue #1484 and not part of this contract.
 
 nonGoals:
   - New selection rules beyond the four player awards of Issue #499.
-  - Changes to the WeeklyRecaps.json contract other than R2 at the edge, the additive lineupEfficiency fields (Issue #1408) and the additive PlayerAwards field (Issue #499).
+  - Changes to the WeeklyRecaps.json contract other than R2 at the edge, the additive lineupEfficiency fields (Issue #1408) and the additive PlayerAwards field (Issue #499), except the approved C3 optional App-only result presentation.
   - Frontend counting or selection of awards (the frontend only displays).
 
 migration:
@@ -176,15 +181,22 @@ migration:
     6: 'Delete WeeklyRecapMatchupFacts.psm1 once no caller remains (may coincide with step 5).'
 
 architectureReview:
-  existingFirst: Reuses matchup_context.resolve, nfl_schedule_games.build_schedule, the league-standings and team-week-performance products and week_finality; no new product, writer or workflow.
+  existingFirst: Reuses matchup_context.resolve, nfl_schedule_games.build_schedule, the league-standings and team-week-performance products, week_finality and the existing weekly-awards product; no new writer or workflow.
   configuration: The selection rules are fixed editorial semantics; the league and season are inputs. A new rule needs a code change plus a model ID (weekly-recap-v2).
   identity: CanonicalLeagueID + Season; weeks by number; games by the App GameID; teams by FantasyTeamID; players by the Sleeper player ID (App contract).
   invalidation: Recomputed on every call from final facts; the consumer generator writes only on a semantic difference.
   temporal: Only weeks up to LeagueScoredWeek exist; no future or partial week can leak in.
   unknown: A missing TeamAwards partition is unavailable; every other missing evidence fails closed.
-  compatibility: Contract unchanged; the PowerShell generator stays productive until the cutover and is held equal by the shadow.
+  compatibility: Legacy fields and rules unchanged; the retired PowerShell path is historical provenance. The legacy Python replay remains a parity control. The read-only compare CLI verifies legacy facts and, for C3 files, exact App-only Presentation with the same renderer; --require-app-presentation requires the complete additive field set after cutover.
 
 awardShadowC2b:
   contract: .ai-context/manual/league-awards.yaml
   note: >-
-    C2b weekly-awards is a separate shadow product after recap materialization. It independently retains TWP winners even for weeks without recap coverage; the existing App recap/history publisher remains productive.
+    Historical C2b phase (superseded for weekly ownership by C3): weekly-awards was a separate shadow product after recap materialization. It independently retained TWP winners even for weeks without recap coverage.
+
+weeklyAwardCutoverC3:
+  contract: .ai-context/manual/league-awards.yaml
+  precedence: Supersedes C2b shadow order and earlier recap-owned award/history generation descriptions.
+  ownership: Shared recap core owns editorial facts and eligibility; weekly-awards owns player selection and history; team-week-performance owns official team winners.
+  persistence: tools/awards_materialize.py writes weekly-awards and weekly-recaps together; the standalone legacy recap replay remains a parity control, not a workflow writer.
+  compatibility: Same recap and PlayerAwardHistory App schemas, selected models and award rules. The App publisher validates and renders central history without recalculating it.

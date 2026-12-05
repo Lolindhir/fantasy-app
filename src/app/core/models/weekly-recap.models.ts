@@ -19,10 +19,18 @@ export interface WeeklyRecapKeyPlayer {
   Points: number;
 }
 
+/** App-only rendered result text, not an input to any award calculation. */
+export interface WeeklyRecapAwardResultPresentation {
+  Value: string | null;
+  Unit: string | null;
+  Detail: string | null;
+}
+
 export interface WeeklyRecapBestManager {
   CanonicalLeagueRosterID: string;
   FantasyTeamID: string | number;
   PotentialPoints: number;
+  Presentation?: WeeklyRecapAwardResultPresentation;
 }
 
 export interface WeeklyRecapBestCoach extends WeeklyRecapBestManager {
@@ -103,15 +111,24 @@ export interface WeeklyRecapPlayerAwardEntry {
   ReplacedPlayerID?: string | null;
 }
 
-export type WeeklyPlayerAwardKey = 'MVP' | 'MatchupHero' | 'Heartbreaker' | 'UnsungHero';
+export type WeeklyPlayerAwardKey = string;
 
 /** Weekly player awards of weekly-recap-v2; an award without a winner is an empty list. */
 export interface WeeklyRecapPlayerAwards {
+  [key: string]: WeeklyRecapPlayerAwardEntry[] | 'available' | 'unavailable' | undefined;
   State: 'available' | 'unavailable';
   MVP: WeeklyRecapPlayerAwardEntry[];
   MatchupHero: WeeklyRecapPlayerAwardEntry[];
   Heartbreaker: WeeklyRecapPlayerAwardEntry[];
   UnsungHero: WeeklyRecapPlayerAwardEntry[];
+}
+
+/** Actual published award lists, including additional keys; unavailable is not an empty winning result. */
+export function weeklyRecapPlayerAwardGroups(awards: WeeklyRecapPlayerAwards | null | undefined):
+    Array<{ key: string; entries: WeeklyRecapPlayerAwardEntry[] }> {
+  if (awards?.State !== 'available') return [];
+  return Object.entries(awards).flatMap(([key, entries]) => key !== 'State' && Array.isArray(entries)
+    ? [{ key, entries }] : []);
 }
 
 export interface WeeklyRecapWeek {

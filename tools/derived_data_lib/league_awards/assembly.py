@@ -68,7 +68,8 @@ def _optional(path: Path) -> Any:
 
 
 def build_weekly_partition(repo_root: Path, league: str, lineage: dict, season: int,
-                           metadata: dict, recap: dict, evidence_skips: set[int]) -> dict:
+                           metadata: dict, recap: dict, evidence_skips: set[int], *,
+                           source_evidence: dict | None = None) -> dict:
     """One season only; the upstream recap owner supplies its exact evidence."""
     witness = _witness(repo_root, league, lineage, season)
     finality = resolve_week_finality(repo_root, league, season)
@@ -92,7 +93,58 @@ def build_weekly_partition(repo_root: Path, league: str, lineage: dict, season: 
                 slots=slots, matchup_rows=matchups[week])
     return partitions.build_weekly(
         witness, finality, recap, model_for(metadata, season, "WeeklyRecap"), matchups, twp,
-        evidence_skips=evidence_skips, twp_provenance=provenance)
+        evidence_skips=evidence_skips, twp_provenance=provenance, source_evidence=source_evidence)
+
+
+
+def build_weekly_from_core(repo_root: Path, league: str, lineage: dict, season: int,
+                           metadata: dict, *, input_evidence: dict | None = None,
+                           source_receipts: bool = False) -> tuple[dict, dict]:
+    """C3 candidate: one editorial pass, one player selection, neutral results first.
+
+    Default C2b receipts remain the exact old-rule parity control.
+    The inactive source_receipts candidate records source-side checks and
+    normalized selection inputs instead. Neither reads a persisted recap.
+    """
+    from ..weekly_recaps import resolve_core_with_skips
+    from .adapters import render_weekly_recaps
+
+    if input_evidence is not None and input_evidence:
+        raise ValueError("Award input evidence destination must be empty")
+    eligibility = {} if input_evidence is not None or source_receipts else None
+    selections = {}
+    core, skips, award_inputs = resolve_core_with_skips(
+        repo_root, league, season, eligibility_evidence=eligibility,
+        include_team_awards=not source_receipts)
+    model = model_for(metadata, season, "WeeklyRecap")
+    expected = {row["Week"] for row in core["Weeks"]} if model == "weekly-recap-v2" else set()
+    if set(award_inputs) != expected or any(
+            evidence.model.MODEL_ID != model for evidence in award_inputs.values()):
+        raise ValueError("Selected player award evidence differs from recap eligibility/model")
+    # Keep the immutable model's output as the explicit input to the neutral
+    # adapter, not as a second independently persisted legacy recap.
+    projection = {**core, "Weeks": []}
+    for row in core["Weeks"]:
+        item = {"Week": row["Week"]}
+        if not source_receipts:
+            item["TeamAwards"] = row["TeamAwards"]
+        evidence = award_inputs.get(row["Week"])
+        if evidence is not None:
+            item["PlayerAwards"], selection = evidence.select_with_evidence(repo_root, season, row["Week"])
+            if eligibility is not None:
+                selections[row["Week"]] = selection
+        projection["Weeks"].append(item)
+    source_evidence = {"Eligibility": eligibility, "PlayerSelection": selections} if source_receipts else None
+    partition = build_weekly_partition(repo_root, league, lineage, season, metadata,
+                                       projection, {week for week, _ in skips}, source_evidence=source_evidence)
+    recap = render_weekly_recaps(core, partition, contracts.Scope.from_manifest(lineage, season))
+    if input_evidence is not None:
+        if (set(eligibility) != set(partition["Coverage"]["ExpectedWeeks"])
+                or {w for w, row in eligibility.items() if row["State"] == "eligible"}
+                != {row["Week"] for row in core["Weeks"]}):
+            raise ValueError("Eligibility evidence does not cover the same scored weeks")
+        input_evidence.update(Eligibility=eligibility, PlayerSelection=selections)
+    return partition, recap
 
 
 def assemble_weekly_family(lineage: dict, current: int, selected: dict[int, dict],

@@ -41,18 +41,18 @@ export class HallOfFamePageComponent {
       catchError(() => of(null)),
       switchMap(awards => {
         const ids = Object.values(awards?.Leaders ?? {}).flatMap(leaders => (leaders ?? []).map(leader => leader.PlayerID));
-        return this.dataService.getPlayerIdentitySummaries(ids).pipe(
+        return forkJoin({
           // Award facts and historical portraits remain available without current identity enrichment.
-          catchError(() => of([])),
-          map(players => ({ awards, players }))
-        );
+          players: this.dataService.getPlayerIdentitySummaries(ids).pipe(catchError(() => of([]))),
+          catalog: ids.length > 0 ? this.dataService.getAwardCatalog().pipe(catchError(() => of(null))) : of(null)
+        }).pipe(map(({ players, catalog }) => ({ awards, players, catalog })));
       })
     ),
     lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
   }).pipe(
-    map(({ league, records, playerAwards: { awards, players }, lookup }) => ({
+    map(({ league, records, playerAwards: { awards, players, catalog }, lookup }) => ({
       champions: buildHallOfFameChampions(league, lookup),
-      sections: buildHallOfFameSections(league, league.Teams, records, awards, players, lookup),
+      sections: buildHallOfFameSections(league, league.Teams, records, awards, players, lookup, catalog),
       allTime: buildLeagueLegacy(league, league.Teams)
     }))
   );

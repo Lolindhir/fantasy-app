@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C2b shadow materializer for the existing standings and recap writer scopes.
+"""Award materializer for existing standings and paired weekly writer scopes.
 
 Read-only --check or explicit --write. No App delivery, model selection
 changes or consumer cutover. The same candidate materializer is used by
@@ -29,8 +29,11 @@ def _read(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple[dict[Path, dict], set[Path]]:
+def plan_league(repo_root: Path, league: str, product: str, scope: str, *,
+                source_weekly: bool = False) -> tuple[dict[Path, dict], set[Path]]:
     """Plan a complete league batch. Only unselected weekly siblings may be read."""
+    if source_weekly and product != WEEKLY:
+        raise ValueError("Source weekly batch requires weekly-awards")
     league = storage.league_id(league)
     lineage = manifest(repo_root, league)
     if lineage["CanonicalLeagueID"] != league:
@@ -56,28 +59,39 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
     lifecycle_current, eligible = seasons_for_scope(repo_root, league, "all")
     if lifecycle_current != current or not set(seasons) <= set(eligible) <= set(expected):
         raise ValueError("Invalid weekly award lifecycle inventory")
-    selected, siblings, missing = {}, {}, {}
+    selected, siblings, missing, recaps = {}, {}, {}, {}
     root = Path(WEEKLY) / league
+    recap_root = Path("weekly-recaps") / league
     sibling_paths = set()
     for season in expected:
         if season in seasons:
-            recap, skips = resolve_with_skips(repo_root, league, season)
-            persisted = read_model(derived, league, season)
-            # The replay retains the explicit skip witnesses not stored in the
-            # old recap schema. Never publish against a different legacy snapshot.
-            if persisted != recap:
-                raise ValueError(f"{league}/{season}: weekly recap shadow parity mismatch")
-            selected[season] = assembly.build_weekly_partition(
-                repo_root, league, lineage, season, metadata, recap, {week for week, _ in skips})
+            if source_weekly:
+                partition, recap = assembly.build_weekly_from_core(
+                    repo_root, league, lineage, season, metadata, source_receipts=True)
+                if contracts.weekly_eligibility_source(partition) != contracts.WEEKLY_ELIGIBILITY_SOURCE:
+                    raise ValueError("Source weekly batch requires source receipt family")
+                selected[season] = partition
+                recaps[recap_root / f"{season}.json"] = recap
+            else:
+                recap, skips = resolve_with_skips(repo_root, league, season)
+                persisted = read_model(derived, league, season)
+                # Retain exact C2b replay as the old-rule control until cutover.
+                if persisted != recap:
+                    raise ValueError(f"{league}/{season}: weekly recap shadow parity mismatch")
+                selected[season] = assembly.build_weekly_partition(
+                    repo_root, league, lineage, season, metadata, recap, {week for week, _ in skips})
         else:
             relative = root / f"{season}.json"
             sibling_paths.add(relative)
+            if source_weekly:
+                sibling_paths.add(recap_root / f"{season}.json")
             path = storage.safe_path(derived, relative)
             if season not in eligible:
                 # The same rule applies to current, history and full restore.
                 # Never consume or delete a previously published excluded file.
-                if path.exists():
-                    raise ValueError(f"{league}/{season}: lifecycle-excluded award partition requires recovery; retain file untouched")
+                if path.exists() or (source_weekly and storage.safe_path(
+                        derived, recap_root / f"{season}.json", include_recaps=True).exists()):
+                    raise ValueError(f"{league}/{season}: lifecycle-excluded award/recap partition requires recovery; retain file untouched")
                 missing[season] = "lifecycle-excluded"
                 continue
             if scope != "all" and path.is_file():
@@ -122,23 +136,27 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str) -> tuple
     # excluded seasons are gaps; current/history use the other writer's siblings.
     files = assembly.assemble_weekly_family(lineage, current, selected, siblings, missing=missing)
     allowed = {root / f"{season}.json" for season in seasons} | {root / "history.json"}
+    if source_weekly:
+        allowed |= {recap_root / f"{season}.json" for season in seasons}
+        files.update(recaps)
     if set(files) != allowed:
         raise ValueError("Unexpected weekly-award write set")
     return files, sibling_paths
 
 
 def materialize(repo_root: Path, product: str, scope: str, *, league: str | None = None,
-                check_only: bool = True) -> dict:
+                check_only: bool = True, source_weekly: bool = False) -> dict:
     leagues = [league] if league is not None else sorted(list_league_ids(data_meta_dir(repo_root)))
     if not leagues:
         raise ValueError("No configured award leagues")
     files, siblings = {}, set()
     for league_id in leagues:
-        batch, read_only = plan_league(repo_root, league_id, product, scope)
+        batch, read_only = plan_league(repo_root, league_id, product, scope, source_weekly=True) if source_weekly else (
+            plan_league(repo_root, league_id, product, scope))
         files.update(batch)
         siblings.update(read_only)
     return storage.write_batch(data_derived_dir(repo_root), files, allowed=set(files),
-                               siblings=siblings, check_only=check_only)
+                               siblings=siblings, check_only=check_only, include_recaps=source_weekly)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -152,7 +170,8 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     try:
-        report = materialize(args.repo_root, args.product, args.scope, league=args.league, check_only=args.check)
+        report = materialize(args.repo_root, args.product, args.scope, league=args.league, check_only=args.check,
+                             source_weekly=args.product == WEEKLY)
     except (ValueError, KeyError, TypeError, OSError, RuntimeError) as error:
         print(f"awards shadow materialization: {error}", file=sys.stderr)
         return 1

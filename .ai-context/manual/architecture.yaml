@@ -763,10 +763,10 @@ leagueAwardsSharedDerived:
   architectureDecision: ADR-101
   trackingIssue: 1672
   logicalLayer: Shared Derived Data
-  phase: C2b shadow publication only
+  phase: C3 weekly cutover; season awards remain C2b shadows
   rules:
     - Season and weekly award partitions and league-wide histories are reproducible, consumer-neutral projections of canonical inputs and existing award rules.
     - Historical attribution uses season-specific canonical identifiers; presentation definitions come from the code-owned catalogue.
-    - Team-week-performance remains the independent official weekly team-award owner; legacy standings, recaps and record owners stay productive until separate cutover approval.
+    - Team-week-performance remains the independent official weekly team-award owner; weekly awards own player award selection and history, and recaps are their compatibility projection. Standings and record owners remain unchanged.
     - No App read-model feedback; no new model selection or award eligibility rules.
   publication: Existing scoped rebuild-and-retry writers only; see workflow-publication.yaml.

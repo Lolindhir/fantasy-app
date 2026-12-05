@@ -143,6 +143,42 @@ from forecast_dependency_trace import ROOTS
         with self.assertRaisesRegex(TraceError, "Expected one read rule"):
             classify_reads(unknown.events, self.rules)
 
+    def test_population_resolver_reads_only_reviewed_redirect_boundary(self):
+        identities = Path(DATA_SOURCE_ROOT, "nfl", "identities")
+        self.put(identities / "players.json", {"Players": [
+            {"CanonicalPlayerID": "live", "IDs": {"GSIS": "00-test"}}
+        ]})
+        # The mapping store may use the persisted schema's partition layout;
+        # isolate this existing dependency, not the redirect file read.
+        adjudications = identities / "current-identity-adjudications.json"
+        self.put(adjudications, {"Adjudications": [{
+            "ResolutionKind": "confirmed-canonical-duplicate-merge",
+            "TargetCanonicalPlayerID": "live", "DuplicateCanonicalPlayerIDs": ["retired"]
+        }]})
+        result = self.run_code("""
+from pathlib import Path
+from unittest.mock import patch
+from players_league_scoring import SleeperIdentityResolver
+with patch('players_league_scoring.load_provider_mappings', return_value={'Mappings': [
+    {'Provider': 'Sleeper', 'ExternalID': 'p', 'FirstObservedSeason': 2024,
+     'LastObservedSeason': 2025, 'CanonicalPlayerID': 'retired'}
+]}):
+    assert SleeperIdentityResolver.from_repo(Path.cwd()).resolve('p', 2025) == ('live', 'resolved')
+""")
+        rows = classify_reads(result.events, self.rules, own_product="matchup-context")
+        self.assertEqual({"population-resolver-players", "population-resolver-reviewed-redirects"},
+                         {row["rule"] for row in rows})
+        self.assertTrue(all(row["role"] == "input" for row in rows))
+        self.assertFalse(any(event.get("write") for event in result.events))
+        # Same file, but not the reviewed resolver call path: still fail closed.
+        unknown = self.run_code("""
+from pathlib import Path
+from nfl_source_data_lib.identity_redirect import load_redirect_map
+assert load_redirect_map(Path.cwd()) == {'retired': 'live'}
+""")
+        with self.assertRaisesRegex(TraceError, "Expected one read rule"):
+            classify_reads(unknown.events, self.rules, own_product="matchup-context")
+
     def test_missing_roster_is_an_attempt_not_a_success(self):
         result = self.run_code("""
 from pathlib import Path
@@ -787,6 +823,16 @@ print('AC6A_WRITES=' + json.dumps([r['ChangedCount'] for r in reports]))
                     upstream = checkout / ROOTS["derived"] / product
                     self.assertTrue(upstream.is_dir(), product)
                     (out / product).symlink_to(upstream, target_is_directory=True)
+                # C3 history delivery consumes the accepted neutral aggregate and
+                # its exact sibling partitions, not the legacy recap archive.
+                # Award storage rejects symlink routes even for a read: copy
+                # the bounded league directory rather than weakening that guard.
+                award_source = checkout / ROOTS["derived"] / "weekly-awards" / league
+                award_target = out / "weekly-awards" / league
+                self.assertTrue((award_source / "history.json").is_file())
+                shutil.copytree(award_source, award_target)
+                award_inputs = {p.name: p.read_bytes() for p in award_target.glob("*.json")}
+                self.assertTrue(award_inputs)
                 # Select an explicit accepted PWF partition for delivery; no
                 # prediction of a different target from this file inventory.
                 pf = out / "player-week-fantasy" / league / str(current)
@@ -848,6 +894,13 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
                     self.assertFalse(uncovered, repr(uncovered))
                     rows = classify_reads(result.events, self.rules)
                     self.assertTrue(any(row["role"] == "delivery" for row in rows))
+                    self.assertTrue({"app-weekly-award-history", "app-weekly-award-season",
+                                     "app-weekly-award-metadata"} <= {row["rule"] for row in rows})
+                    self.assertTrue(all(row["role"] == "delivery"
+                                        for row in rows if row["root"] == "derived"
+                                        and row["path"].startswith("weekly-awards/")))
+                    self.assertEqual(award_inputs, {p.name: p.read_bytes()
+                                                   for p in award_target.glob("*.json")})
                     self.assertTrue(all(row["role"] == "comparison"
                                         for row in rows if row["root"] == "app"))
                     writes = [event for event in result.events if event.get("write")]
@@ -866,7 +919,7 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
                 self.assertGreater(writes, 0)
                 expected = snapshot()
                 for name in ("Matchups", "FantasyGameContext", "MatchupProjections",
-                             "WeeklyRecaps", "SeasonStatistics", "ScheduleOutlook",
+                             "WeeklyRecaps", "PlayerAwardHistory", "SeasonStatistics", "ScheduleOutlook",
                              "InjuryImpact", "PlayerWeekFantasy", "Players"):
                     self.assertIn(name + ".json", expected)
                 player_rows = json.loads(expected["Players.json"])
@@ -879,7 +932,8 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
                 self.assertEqual(expected, snapshot())
                 # Candidate model values must not be derived from stale App
                 # delivery values. Keep timestamp bookkeeping unchanged.
-                for name in ("MatchupProjections.json", "SeasonStatistics.json", "PlayerWeekFantasy.json"):
+                for name in ("MatchupProjections.json", "SeasonStatistics.json", "PlayerWeekFantasy.json",
+                             "PlayerAwardHistory.json"):
                     (app / name).write_text('{"poison": true}', encoding="utf-8")
                 (app / "Players.json").write_text("[]", encoding="utf-8")
                 repaired, writes, reads = run_delivery()

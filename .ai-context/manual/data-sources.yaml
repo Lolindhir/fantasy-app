@@ -618,14 +618,14 @@ dataSources:
 
   weeklyRecaps:
     path: public/data/WeeklyRecaps.json and public/data/past_seasons/WeeklyRecaps/WeeklyRecaps_<season>.json
-    generator: tools/weekly_recaps_app_publish.py (computed function tools/derived_data_lib/weekly_recaps.py, ADR-063)
+    generator: tools/weekly_recaps_app_publish.py (paired weekly-recaps compatibility projection, ADR-089/101)
     localDocumentation: public/data/WeeklyRecaps.ai-doc.yaml
     contract: .ai-context/manual/weekly-recaps.yaml
     category: generated-output
     role: Weekly recap read model (KeyPlayers, KeyGames, TeamAwards, lineup efficiency, win probability marks and, with weekly-recap-v2, PlayerAwards)
     description: >
-      Consumer delivery of the computed recap function; additive PlayerAwards per recap week since Issue #499 (ADR-086). Written only on a semantic difference by League Live (current
-      season) and the weekly update-history run (completed seasons).
+      Consumer delivery of the persisted paired weekly-recaps projection; unchanged PlayerAwards per recap week since Issue #499 (ADR-086), optional C3 team winner Presentation.
+      Written only on a semantic difference by League Live (current season) and the weekly update-history run (completed seasons).
 
   leagueRecords:
     path: public/data/LeagueRecords.json
@@ -646,8 +646,8 @@ dataSources:
     category: generated-output
     role: Weekly player award counts and week lists per player across all seasons
     description: >
-      Rendered from the season recap models (Issue #499, ADR-086): Players[] with Counts, Total and Entries per award, Seasons[] with the weeks that have awards. Name, Position and
-      Picture come from the league-history PlayerRefs resolver. Timestamps.json key PlayerAwardHistory; written only on a semantic difference.
+      Rendered from neutral weekly-awards history and its validated season partitions (C3, ADR-101): Players[] with Counts, Total and Entries per award, Seasons[] with the weeks that have awards. Name, Position and
+      Picture come from the league-history PlayerRefs resolver. Timestamps.json key PlayerAwardHistory; written only on a semantic difference; missing or lagged eligible siblings hold the coherent history and timestamp.
 
   nflSchedule:
     path: public/data/NflSchedule.json and public/data/past_seasons/NflSchedule/NflSchedule_<season>.json
@@ -910,6 +910,6 @@ leagueAwardsShadow:
   contract: .ai-context/manual/league-awards.yaml
   products: [data-derived/season-awards, data-derived/weekly-awards]
   materializer: tools/awards_materialize.py
-  inputs: Canonical league and season identity, selected legacy models, persisted standings and weekly recap parity, independent team-week-performance, season-statistics as required by the existing model.
+  inputs: Canonical league and season identity, selected legacy models, persisted standings and shared recap eligibility/player selection inputs, independent team-week-performance, season-statistics as required by the existing model.
   delivery: public/data/AwardCatalog.json via tools/award_catalog_app_publish.py (code-owned definitions, no result ownership).
-  ownership: C2b shadows only; current productive readers remain unchanged. No consumer file is an input.
+  ownership: C3 weekly awards and history are the shared owner; recaps are paired compatibility projections. Season awards remain C2b shadows. No consumer file is an input.

@@ -19,8 +19,9 @@ import { formatPlayerPositionDepth } from '../../utils/player-sort.util';
 import { buildPlayerJourney, type PlayerJourney, type PlayerJourneyEvent } from '../../utils/player-journey.util';
 import { matchupPointsForPlayer, resolveWeekResult, type PlayerWeekProjectionView, type PlayerWeekResultView } from '../../utils/player-week-projection.util';
 import { PlayerProjectionComponent } from '../projection-range/player-projection';
-import type { PlayerAwardHistoryPlayer } from '../../../core/models/player-award-history.models';
-import { findPlayerAwards, groupPlayerAwardEntries, PLAYER_AWARD_DISPLAY, type PlayerAwardSeasonGroup } from '../../utils/player-award-view.util';
+import type { PlayerAwardHistoryEntry, PlayerAwardHistoryPlayer } from '../../../core/models/player-award-history.models';
+import type { AwardCatalogReadModel, WeeklyPlayerAwardPresentation } from '../../../core/models/award-catalog.models';
+import { findPlayerAwards, groupPlayerAwardEntries, playerAwardHistoryPresentations, type PlayerAwardSeasonGroup } from '../../utils/player-award-view.util';
 import { buildInjuryHistoryView, findPlayerInjuryHistory, type InjuryHistorySeasonView } from '../../utils/player-injury-history-view.util';
 import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
@@ -32,6 +33,12 @@ import { SalaryHistoryChartComponent } from '../salary-history-chart/salary-hist
 export interface ReducedPlayerDetailData {
   reduced: true;
   identity: { ID: string; Name: string; Position?: string | null; Picture?: string | null };
+  /** A verified single historical occurrence, not permission to load provider-ID-only history. */
+  historicalAward?: {
+    canonicalPlayerID: string;
+    event: PlayerAwardHistoryEntry;
+    catalog: AwardCatalogReadModel | null;
+  };
 }
 
 function isReduced(data: Player | ReducedPlayerDetailData): data is ReducedPlayerDetailData {
@@ -93,7 +100,7 @@ export class PlayerDetailDialogComponent implements OnInit {
   /** Weekly award record of this player; null when the history is unavailable or the player never won one. */
   weeklyAwards: PlayerAwardHistoryPlayer | null = null;
   weeklyAwardGroups: PlayerAwardSeasonGroup[] = [];
-  readonly awardDisplay = PLAYER_AWARD_DISPLAY;
+  awardDisplay: WeeklyPlayerAwardPresentation[] = [];
   injuryHistory: InjuryHistorySeasonView[] = [];
   injuryCurrentSeason: number | null = null;
 
@@ -109,6 +116,7 @@ export class PlayerDetailDialogComponent implements OnInit {
   journeyState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
   readonly reduced: boolean;
+  readonly historicalAward: ReducedPlayerDetailData['historicalAward'] | null;
   player: Player;
 
   constructor(
@@ -116,6 +124,7 @@ export class PlayerDetailDialogComponent implements OnInit {
     private dialogRef: MatDialogRef<PlayerDetailDialogComponent>
   ) {
     this.reduced = isReduced(data);
+    this.historicalAward = isReduced(data) ? data.historicalAward ?? null : null;
     // The reduced view only reads ID, Name, Position and Picture; every other field stays absent instead of being invented.
     this.player = isReduced(data)
       ? ({ ID: data.identity.ID, Name: data.identity.Name, Position: data.identity.Position ?? '', Picture: data.identity.Picture ?? '' } as unknown as Player)
@@ -123,11 +132,29 @@ export class PlayerDetailDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.historicalAward) {
+      // The caller has witnessed this exact occurrence and canonical person.
+      // Other historical entries, Moves, Injury and current projections use
+      // provider IDs and cannot be attributed to this person safely.
+      this.weeklyAwardGroups = groupPlayerAwardEntries([this.historicalAward.event], this.historicalAward.catalog);
+      return;
+    }
     this.prepareChart();
     if (this.reduced) this.loadJourney();
-    this.dataService.getPlayerAwardHistory().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(history => {
-      this.weeklyAwards = findPlayerAwards(history, this.player.ID);
-      this.weeklyAwardGroups = this.weeklyAwards ? groupPlayerAwardEntries(this.weeklyAwards.Entries) : [];
+    this.dataService.getPlayerAwardHistory().pipe(
+      catchError(() => of(null)),
+      switchMap(history => {
+        const awards = findPlayerAwards(history, this.player.ID);
+        const keys = [...new Set([...(history?.Awards ?? []), ...Object.keys(awards?.Counts ?? {}),
+          ...(awards?.Entries ?? []).map(entry => entry.Award)])];
+        return (awards ? this.dataService.getAwardCatalog().pipe(catchError(() => of(null))) : of(null))
+          .pipe(map(catalog => ({ awards, keys, catalog })));
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(({ awards, keys, catalog }) => {
+      this.weeklyAwards = awards;
+      this.awardDisplay = awards ? playerAwardHistoryPresentations(catalog, keys) : [];
+      this.weeklyAwardGroups = awards ? groupPlayerAwardEntries(awards.Entries, catalog) : [];
     });
     this.dataService.getPlayerWeekProjections().pipe(
       switchMap(projections => {
@@ -153,6 +180,7 @@ export class PlayerDetailDialogComponent implements OnInit {
   }
 
   onTabChange(event: MatTabChangeEvent): void {
+    if (this.historicalAward) return;
     if (event.tab.textLabel === 'Moves') this.loadJourney();
     if (event.tab.textLabel === 'Injury') this.loadInjuryHistory();
   }

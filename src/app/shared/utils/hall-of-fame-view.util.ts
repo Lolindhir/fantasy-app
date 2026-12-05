@@ -2,11 +2,12 @@ import type { PlayerIdentitySummary } from '../../core/models/player.models';
 import type { TeamIdentitySubject } from '../components/team-identity/team-identity';
 import type { FantasyTeamSummary, LeagueSummary } from '../../core/models/league.models';
 import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award-history.models';
+import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { LeagueRecordsReadModel } from '../../core/models/league-records.models';
 import type { TeamSeasonLookup } from '../services/team-season.service';
 import { DEFAULT_TEAM_AVATAR_SRC, getSeasonRingSrc } from './championship.util';
 import { buildLeagueLegacy, buildSeasonHistory, type LeagueLegacyHighlight } from './league-standings-view.util';
-import { buildPlayerAwardHighlights, PLAYER_AWARD_DISPLAY } from './player-award-view.util';
+import { buildPlayerAwardHighlights } from './player-award-view.util';
 import { formatDecimal } from './season-statistics-view.util';
 
 /** Display identities only: published award IDs and order remain authoritative. */
@@ -56,7 +57,8 @@ export function buildHallOfFameSections(
   records: LeagueRecordsReadModel | null,
   awards: PlayerAwardHistoryReadModel | null,
   players: readonly PlayerIdentitySummary[] = [],
-  lookup: TeamSeasonLookup | null = null
+  lookup: TeamSeasonLookup | null = null,
+  catalog: AwardCatalogReadModel | null = null
 ): HallOfFameSections {
   const teamById = new Map(teams.map(team => [String(team.TeamID), team]));
   const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.LegacyHighlights ?? [];
@@ -114,9 +116,7 @@ export function buildHallOfFameSections(
 
   const currentById = new Map(players.map(player => [String(player.ID), player]));
   const historyById = new Map((awards?.Players ?? []).map(player => [String(player.PlayerID), player]));
-  const playerLegends = buildPlayerAwardHighlights(awards).map(item => {
-    const def = PLAYER_AWARD_DISPLAY.find(candidate => item.key === `player-award-${candidate.key}`);
-    const leaders = def ? awards?.Leaders?.[def.key] ?? [] : [];
+  const playerLegends = buildPlayerAwardHighlights(awards, catalog).map(({ leaders, ...item }) => {
     return {
       ...item,
       players: leaders.map(leader => {

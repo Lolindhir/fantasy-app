@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Materializer of the weekly-recaps Shared Derived product (ADR-089, amends ADR-063 and ADR-086; Issue #1571).
 
-The pure function tools/derived_data_lib/weekly_recaps.py (KeyPlayers, KeyGames, TeamAwards, lineup efficiency, win probability marks and
-PlayerAwards) stays the single implementation. This module persists its season model per league; the App files WeeklyRecaps.json, the
-historical App archives and PlayerAwardHistory.json are rendered from the persisted documents by tools/weekly_recaps_app_publish.py with an
-unchanged App contract, so no App generator reads its own archive as input (Issue #1571 L3).
+C3 (ADR-101, Issue #1672) delegates the production CLI to tools/awards_materialize.py: shared recap core, source-based weekly-awards
+selection and history, then the compatible weekly-recaps projection in one validated batch. WeeklyRecaps.json and historical archives
+are rendered from that projection, PlayerAwardHistory.json from validated neutral history and its sibling partitions.
+The standalone Python callables below are retained as C2b parity/restore controls only, not additional workflow writers.
+No App generator reads its own archive as input.
 
 Layout (CanonicalLeagueID and Season are part of the path; the model carries no clock, so unchanged inputs write nothing):
   <out-root>/weekly-recaps/<CanonicalLeagueID>/<Season>.json
@@ -68,7 +69,7 @@ def _atomic_write(path: Path, text: str) -> None:
 
 
 def materialize_season(repo_root: Path, out_root: Path, league_id: str, season: int, *, check_only: bool = False) -> dict[str, Any]:
-    """Build and write one season model on a byte difference."""
+    """Legacy parity control: build one recap-only season on a byte difference."""
     text = serialize(resolve_weekly_recaps(repo_root, league_id, season))
     path = product_path(out_root, league_id, season)
     changed = not (path.is_file() and path.read_text(encoding="utf-8") == text)
@@ -91,6 +92,7 @@ def seasons_for_scope(repo_root: Path, league_id: str, scope: str) -> tuple[int,
 def materialize(
     repo_root: Path, out_root: Path, league_id: str, scope: str, *, check_only: bool = False, fail_on_error: bool = False,
 ) -> list[dict[str, Any]]:
+    """Legacy recap-only parity/trace control; production uses the paired CLI."""
     current, seasons = seasons_for_scope(repo_root, league_id, scope)
     summaries: list[dict[str, Any]] = []
     for season in seasons:
@@ -116,18 +118,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    out_root = args.out_root if args.out_root is not None else data_derived_dir(args.repo_root)
-    pending = 0
-    try:
-        for league_id in [args.league] if args.league else list(list_league_ids()):
-            for summary in materialize(args.repo_root, out_root, league_id, args.scope,
-                                       check_only=args.check, fail_on_error=args.fail_on_error):
-                pending += summary.get("WouldWrite", 0)
-                print(json.dumps(summary, sort_keys=True))
-    except EXPECTED_ERRORS as error:
-        print(f"weekly-recaps materialization failed: {error}", file=sys.stderr)
+    # Legacy CLI delegates to the single paired writer.
+    from awards_materialize import WEEKLY, materialize as materialize_awards
+    out_root = data_derived_dir(args.repo_root)
+    if args.out_root is not None and args.out_root.resolve() != out_root.resolve():
+        print("Paired weekly materialization requires the repository data-derived root", file=sys.stderr)
         return 1
-    return 1 if args.check and pending else 0
+    try:
+        report = materialize_awards(args.repo_root, WEEKLY, args.scope, league=args.league,
+                                    check_only=args.check, source_weekly=True)
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
+        print(f"Paired weekly materialization failed: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, sort_keys=True))
+    return int(bool(report.get("WouldWrite")))
 
 
 if __name__ == "__main__":

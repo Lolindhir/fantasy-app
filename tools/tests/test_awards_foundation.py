@@ -97,6 +97,22 @@ class CatalogueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             catalog.legacy_definition_id("season", "Renamed")
 
+    def test_catalogue_legacy_player_alias_bridge_is_code_owned(self):
+        items = catalog.definitions()
+        actual = {row["LegacyPlayerAlias"]: row["DefinitionID"] for row in items
+                  if "LegacyPlayerAlias" in row}
+        self.assertEqual(dict(catalog.PLAYER_ALIASES), actual)
+        renamed = copy.deepcopy(items)
+        row = next(row for row in renamed if row.get("LegacyPlayerAlias") == "MVP")
+        row["Display"]["Name"] = "Renamed"
+        catalog.validate_definitions(renamed)
+        self.assertNotEqual(catalog.semantic_digest(items), catalog.semantic_digest(renamed))
+        for alias in ("MatchupHero", "other-alias", "week-mvp"):
+            bad = copy.deepcopy(items)
+            next(row for row in bad if row.get("LegacyPlayerAlias") == "MVP")["LegacyPlayerAlias"] = alias
+            with self.subTest(alias=alias), self.assertRaises(ValueError):
+                catalog.validate_definitions(bad)
+
     def test_unicode_compound_and_invalid_icons(self):
         self.assertEqual({"Kind": "unicode", "CodePoints": ["1F396", "FE0F"]}, catalog.unicode_icon("🎖️"))
         for bad in ({"Kind": "asset", "AssetID": "x"}, {"Kind": "unicode", "CodePoints": ["D800"]},
@@ -264,8 +280,8 @@ class ContractAdapterTests(unittest.TestCase):
 
 
 class WeeklyWitnessTests(unittest.TestCase):
-    def fixture(self):
-        w = witnesses()
+    def fixture(self, w=None):
+        w = witnesses() if w is None else w
         mid = fantasy_matchup_id(str(w.scope.season), 1, [1, 2])
         awards = player_fixture()
         for alias, _ in catalog.PLAYER_ALIASES:
@@ -331,8 +347,8 @@ class ScratchPartitionTests(unittest.TestCase):
         return {"CanonicalLeagueID": w.scope.league, "Seasons": [
             {"Season": w.scope.season, "CanonicalLeagueSeasonID": w.scope.season_id}]}
 
-    def weekly_fixture(self):
-        w, awards, rows = WeeklyWitnessTests().fixture()
+    def weekly_fixture(self, witness=None):
+        w, awards, rows = WeeklyWitnessTests().fixture(witness)
         roster = w.team(1)["CanonicalLeagueRosterID"]
         twp = {"ContractVersion": 1, "CanonicalLeagueID": w.scope.league, "Season": w.scope.season,
                "Week": 1, "FinalityEvidence": f"{DATA_SOURCE_ROOT}/nfl/game-finality/{w.scope.season}.json:REG-W1;league:scored-week-confirmed",
@@ -350,6 +366,320 @@ class ScratchPartitionTests(unittest.TestCase):
                 "FinalityEvidence": f"{DATA_SOURCE_ROOT}/nfl/game-finality/{w.scope.season}.json:REG-W2;league:scored-week-confirmed"}
         return w, recap, {1: rows, 2: rows2}, {1: twp, 2: twp2}
 
+    def test_source_receipts_replace_recap_dependency_without_changing_results(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        season = w.scope.season
+        evidence = {
+            "Eligibility": {week: {"CanonicalLeagueID": w.scope.league, "Season": season, "Week": week,
+                                   "State": "eligible" if week == 1 else "pairings-excluded"}
+                            for week in (1, 2)},
+            "PlayerSelection": {1: {"Model": "weekly-recap-v2", "Season": season, "Week": 1,
+                                    "State": "resolved", "Matchups": [{"Score": 20}], "Slots": []}},
+        }
+        def build():
+            return partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp,
+                                           source_evidence=evidence)
+        old = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        doc = build()
+        self.assertEqual(doc, build())
+        self.assertEqual(old["Weeks"], doc["Weeks"])
+        self.assertEqual(old["Coverage"]["Gaps"], doc["Coverage"]["Gaps"])
+        self.assertEqual("weekly-recap-eligibility", contracts.weekly_eligibility_source(doc))
+        self.assertNotIn("weekly-recaps", [r["Role"] for r in doc["Inputs"]])
+        core = copy.deepcopy(recap)
+        del core["Weeks"][0]["PlayerAwards"]
+        self.assertEqual(recap, adapters.render_weekly_recaps(core, doc, w.scope))
+        summary = history.weekly_history(self.lineage(w), {season: doc}, season)
+        old_summary = history.weekly_history(self.lineage(w), {season: old}, season)
+        # The migration changes source provenance, not results or coverage
+        # states. Normalize only the named source field in season coverage,
+        # including its copies in the all-time aggregation envelopes.
+        expected = copy.deepcopy(old_summary)
+        def migrate_source_label(coverage):
+            for season_coverage in coverage.get("SeasonCoverage", []):
+                for source in season_coverage["Sources"]:
+                    if source["Product"] == "weekly-recaps":
+                        source["Product"] = "weekly-recap-eligibility"
+        migrate_source_label(expected["Coverage"])
+        for aggregation in expected["Aggregations"]:
+            migrate_source_label(aggregation["Coverage"])
+        self.assertEqual(expected["Coverage"], summary["Coverage"])
+        self.assertEqual(expected["Aggregations"], summary["Aggregations"])
+        self.assertNotEqual(old_summary["Inputs"], summary["Inputs"])
+        # Exactly the sibling digest is expected to change; the versioned
+        # receipt envelope and all other history fields stay identical.
+        self.assertEqual(1, len(expected["Inputs"]))
+        self.assertEqual(1, len(summary["Inputs"]))
+        expected["Inputs"][0]["Digest"] = summary["Inputs"][0]["Digest"]
+        self.assertEqual(expected, summary)
+        self.assertEqual(weekly_recaps.player_award_history({season: recap}, lambda pid, year: {}),
+                         history.render_player_history(self.lineage(w), summary, {season: doc}, lambda pid, year: {}))
+
+        evidence["PlayerSelection"][1]["Matchups"][0]["Score"] = 21
+        corrected = build()
+        self.assertEqual(doc["Weeks"], corrected["Weeks"])
+        self.assertNotEqual(doc["Inputs"], corrected["Inputs"])
+        # A non-winner correction must not invalidate the aggregation of
+        # unchanged occurrences/coverage.
+        self.assertEqual(summary, history.weekly_history(self.lineage(w), {season: corrected}, season))
+
+        for mutation in ("mixed", "missing", "wrong-path", "wrong-projection"):
+            bad = copy.deepcopy(doc)
+            entry = next(r for r in bad["Inputs"] if r["Role"] == "weekly-player-selection")
+            if mutation == "mixed":
+                bad["Inputs"].extend(r for r in old["Inputs"] if r["Role"] == "weekly-recaps")
+            elif mutation == "missing":
+                bad["Inputs"].remove(entry)
+            elif mutation == "wrong-path":
+                entry["Path"] += ".wrong"
+            else:
+                entry["ProjectionID"] = "awards-consumed-v1"
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                contracts.validate_complete_partition(bad, w.scope)
+        evidence["Eligibility"][2]["State"] = "eligible"
+        with self.assertRaisesRegex(ValueError, "excluded source week"):
+            build()
+
+    def test_app_history_reads_neutral_partitions_and_rejects_bad_receipt(self):
+        import weekly_recaps_app_publish as publish
+        w, recap, rows, twp = self.weekly_fixture()
+        season = w.scope.season
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        lineage = self.lineage(w)
+        summary = history.weekly_history(lineage, {season: doc}, season)
+        expected = weekly_recaps.player_award_history({season: recap}, lambda pid, year: {})
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "data-derived" / "weekly-awards" / w.scope.league
+            out.mkdir(parents=True)
+            (out / f"{season}.json").write_text(json.dumps(doc), encoding="utf-8")
+            (out / "history.json").write_text(json.dumps(summary), encoding="utf-8")
+            with patch.object(publish, "manifest", return_value=lineage), patch.object(
+                    publish, "current_season", return_value=season), patch.object(
+                    publish, "manifest_seasons", return_value=[season]), patch.object(
+                    publish, "load_league_metadata", return_value={}), patch.object(
+                    publish, "model_for", return_value="weekly-recap-v2"), patch(
+                    "derived_data_lib.league_player_refs.LeaguePlayerReferenceResolver.from_repo") as resolver:
+                resolver.return_value.resolve.return_value = {}
+                writer = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
+                publish.write_award_history(root, w.scope.league, writer)
+                writer.finish()
+                target = root / "public" / "data" / "PlayerAwardHistory.json"
+                actual = json.loads(target.read_text())
+                self.assertEqual({}, actual.pop("LeaderReasons"))  # no names in this resolver fixture
+                self.assertEqual(expected, actual)
+                before = target.read_bytes()
+                writer = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
+                publish.write_award_history(root, w.scope.league, writer)
+                self.assertEqual([], writer.finish())
+                summary["Inputs"][0]["Digest"] = "0" * 64
+                (out / "history.json").write_text(json.dumps(summary), encoding="utf-8")
+                with self.assertRaises(weekly_recaps.WeeklyRecapsError):
+                    publish.write_award_history(root, w.scope.league, writer)
+                self.assertEqual(before, target.read_bytes())
+
+    def test_app_history_missing_and_lagged_siblings_preserve_delivery_contract(self):
+        import weekly_recaps_app_publish as publish
+        w, recap, rows, twp = self.weekly_fixture()
+        league, season = w.scope.league, w.scope.season
+        current = season + 1
+        cw = witnesses(league, current)
+        lineage = self.lineage(w)
+        lineage["Seasons"].append({"Season": current, "CanonicalLeagueSeasonID": cw.scope.season_id})
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        _, current_recap, current_rows, current_twp = self.weekly_fixture(cw)
+        lagged = partitions.build_weekly(cw, {**self.finality(cw), "LeagueScoredWeek": 1},
+            current_recap, "weekly-recap-v2", {1: current_rows[1]}, {1: current_twp[1]})
+        expected = weekly_recaps.player_award_history({season: recap, current: current_recap}, lambda pid, year: {})
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "data-derived" / "weekly-awards" / league
+            out.mkdir(parents=True)
+            historical_path = out / f"{season}.json"
+            current_path = out / f"{current}.json"
+            summary_path = out / "history.json"
+
+            def put(path, value):
+                path.write_text(json.dumps(value), encoding="utf-8")
+
+            put(historical_path, doc)
+            with patch.object(publish, "manifest", return_value=lineage), patch.object(
+                    publish, "current_season", return_value=current), patch.object(
+                    publish, "manifest_seasons", return_value=[season, current]), patch.object(
+                    publish, "load_league_metadata", return_value={}), patch.object(
+                    publish, "model_for", return_value="weekly-recap-v2"), patch(
+                    "derived_data_lib.league_player_refs.LeaguePlayerReferenceResolver.from_repo") as resolver:
+                resolver.return_value.resolve.return_value = {}
+                # First fill with a nonempty current prefix and historical ties.
+                complete = history.weekly_history(lineage, {season: doc, current: lagged}, current)
+                put(current_path, lagged)
+                put(summary_path, complete)
+                writer = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
+                publish.write_award_history(root, league, writer)
+                writer.finish()
+                target = root / "public" / "data" / "PlayerAwardHistory.json"
+                before = target.read_bytes()
+                stamps = root / "public" / "data" / "Timestamps.json"
+                before_stamps = stamps.read_bytes()
+                actual = json.loads(before)
+                self.assertEqual({}, actual.pop("LeaderReasons"))
+                self.assertEqual(expected, actual)
+                self.assertEqual(2, len(actual["Seasons"]))
+                self.assertGreater(sum(p["Total"] for p in actual["Players"]), 0)
+                for reason in ("sibling-not-published", "current-sibling-scored-week-lag"):
+                    with self.subTest(reason=reason):
+                        if reason == "sibling-not-published":
+                            current_path.unlink(missing_ok=True)
+                        else:
+                            put(current_path, lagged)
+                        summary = history.weekly_history(lineage, {season: doc}, current,
+                                                         missing={current: reason})
+                        put(summary_path, summary)
+                        writer = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
+                        with patch.object(publish, "warn") as warn:
+                            publish.write_award_history(root, league, writer)
+                            warn.assert_called_once()
+                            self.assertIn(reason, warn.call_args.args[1])
+                        self.assertEqual([], writer.finish())
+                        self.assertEqual(before, target.read_bytes())
+                        self.assertEqual(before_stamps, stamps.read_bytes())
+                        # A missing/lagged sibling on a fresh delivery must not
+                        # create a misleading partial all-time file either.
+                        fresh_root = root / "first-fill"
+                        fresh_writer = Writer(fresh_root, datetime(2026, 1, 2, tzinfo=timezone.utc))
+                        publish.write_award_history(root, league, fresh_writer)
+                        self.assertEqual([], fresh_writer.finish())
+                        self.assertFalse((fresh_root / "public/data/PlayerAwardHistory.json").exists())
+
+                # A summary that claims a present sibling must actually resolve it.
+                complete = history.weekly_history(lineage, {season: doc, current: lagged}, current)
+                put(summary_path, complete)
+                current_path.unlink()
+                with self.assertRaises(weekly_recaps.WeeklyRecapsError):
+                    publish.award_history_document(root, league)
+                put(current_path, lagged)
+                # Catch-up can publish the complete aggregate again without
+                # rewriting unchanged App data or freshness.
+                writer = Writer(root, datetime(2026, 1, 3, tzinfo=timezone.utc))
+                publish.write_award_history(root, league, writer)
+                self.assertEqual([], writer.finish())
+                self.assertEqual(before, target.read_bytes())
+                self.assertEqual(before_stamps, stamps.read_bytes())
+                # A structurally valid but differently covered sibling is not
+                # interchangeable with the one bound by the history receipts.
+                changed = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp, {2})
+                put(historical_path, changed)
+                with self.assertRaises(weekly_recaps.WeeklyRecapsError):
+                    publish.award_history_document(root, league)
+                for scope in ("current", "history", "all"):
+                    with self.subTest(scope=scope):
+                        args = publish.parse_args(["--repo-root", str(root), "write", "--league", league,
+                                                   "--scope", scope, "--fail-on-error"])
+                        self.assertEqual(1, publish.run_write(args))
+                        self.assertEqual(before, target.read_bytes())
+                        self.assertEqual(before_stamps, stamps.read_bytes())
+                        self.assertFalse((root / "public" / "data" / "WeeklyRecaps.json").exists())
+                        self.assertFalse((root / "public" / "data" / "past_seasons").exists())
+
+    def test_nonempty_scoped_weekly_history_holds_until_current_catches_up(self):
+        import weekly_recaps_app_publish as publish
+        league, historical, current = "test-league", 2024, 2025
+        years = [historical, current]
+        lineage = {"CanonicalLeagueID": league, "Seasons": [
+            {"Season": year, "CanonicalLeagueSeasonID": f"{league}-{year}"} for year in years]}
+        scored = {historical: 1, current: 1}
+
+        def bounds(year):
+            return {**self.finality(witnesses(league, year)), "LeagueScoredWeek": scored[year]}
+
+        def candidate(year, *, source_receipts):
+            w, recap, rows, twp = self.weekly_fixture(witnesses(league, year))
+            if scored[year] == 2:
+                second = copy.deepcopy(recap["Weeks"][0])
+                second["Week"] = 2
+                mid = fantasy_matchup_id(str(year), 2, [1, 2])
+                for alias, _ in catalog.PLAYER_ALIASES:
+                    for entry in second["PlayerAwards"][alias]:
+                        entry["FantasyMatchupID"] = mid
+                recap["Weeks"].append(second)
+            weeks = range(1, scored[year] + 1)
+            evidence = {"Eligibility": {week: {"CanonicalLeagueID": league, "Season": year,
+                         "Week": week, "State": "eligible"} for week in weeks},
+                        "PlayerSelection": {week: {"Season": year, "Week": week, "Model": "weekly-recap-v2",
+                         "State": "resolved", "Matchups": [{"Score": 20}], "Slots": []} for week in weeks}}
+            doc = partitions.build_weekly(w, bounds(year), recap, "weekly-recap-v2",
+                {week: rows[week] for week in weeks}, {week: twp[week] for week in weeks},
+                source_evidence=evidence if source_receipts else None)
+            return doc, recap
+
+        def scope_plan(root, league_id, scope):
+            return current, {"current": [current], "history": [historical], "all": years}[scope]
+
+        for first in ("history", "current"):
+            with self.subTest(first=first), tempfile.TemporaryDirectory() as directory:
+                scored[current] = 1
+                root = Path(directory)
+                out = root / "data-derived" / "weekly-awards" / league
+                target = root / "public/data/PlayerAwardHistory.json"
+                stamps = root / "public/data/Timestamps.json"
+                with patch.multiple(award_materializer, manifest=lambda *_: lineage,
+                                    current_season=lambda *_: current, load_league_metadata=lambda *_: {},
+                                    validate_against_manifest=lambda *_: None, model_for=lambda *_: "weekly-recap-v2",
+                                    seasons_for_scope=scope_plan, resolve_week_finality=lambda r, l, y: bounds(y),
+                                    load_scoring_profile_identity=lambda *a: {"SettingsHash": "scoring"}), \
+                     patch.object(assembly, "build_weekly_from_core",
+                                  side_effect=lambda r, l, ln, y, md, *, source_receipts: candidate(y, source_receipts=source_receipts)), \
+                     patch.multiple(publish, manifest=lambda *_: lineage, current_season=lambda *_: current,
+                                    manifest_seasons=lambda *_: years, load_league_metadata=lambda *_: {},
+                                    model_for=lambda *_: "weekly-recap-v2"), \
+                     patch("derived_data_lib.league_player_refs.LeaguePlayerReferenceResolver.from_repo") as resolver:
+                    resolver.return_value.resolve.return_value = {}
+
+                    def materialize(scope):
+                        return award_materializer.materialize(root, "weekly-awards", scope, league=league,
+                                                            check_only=False, source_weekly=True)
+
+                    def deliver(day):
+                        writer = Writer(root, datetime(2026, 1, day, tzinfo=timezone.utc))
+                        publish.write_award_history(root, league, writer)
+                        return writer.finish()
+
+                    materialize("all")
+                    deliver(1)
+                    before, before_stamp = target.read_bytes(), stamps.read_bytes()
+                    old_current = (out / f"{current}.json").read_bytes()
+                    initial = json.loads(before)
+                    self.assertEqual(2, len(initial["Seasons"]))
+                    self.assertEqual([1], initial["Seasons"][-1]["Weeks"])
+                    scored[current] = 2
+                    materialize(first)
+                    if first == "history":
+                        summary = json.loads((out / "history.json").read_text())
+                        self.assertEqual([{"Season": current, "ReasonCode": "current-sibling-scored-week-lag"}],
+                                         summary["Coverage"]["MissingSeasonReasons"])
+                        self.assertEqual(old_current, (out / f"{current}.json").read_bytes())
+                        self.assertEqual([], deliver(2))
+                        self.assertEqual(before, target.read_bytes())
+                        self.assertEqual(before_stamp, stamps.read_bytes())
+                    else:
+                        deliver(2)
+                    materialize("current" if first == "history" else "history")
+                    deliver(3)
+                    result = json.loads(target.read_text())
+                    self.assertEqual({}, result.pop("LeaderReasons"))
+                    expected = weekly_recaps.player_award_history(
+                        {year: candidate(year, source_receipts=True)[1] for year in years}, lambda pid, year: {})
+                    self.assertEqual(expected, result)
+                    self.assertEqual([1, 2], result["Seasons"][-1]["Weeks"])
+                    self.assertGreater(sum(row["Total"] for row in result["Players"]),
+                                       sum(row["Total"] for row in initial["Players"]))
+                    self.assertNotEqual(before_stamp, stamps.read_bytes())
+                    after, after_stamp = target.read_bytes(), stamps.read_bytes()
+                    self.assertEqual(0, materialize("all")["Written"])
+                    self.assertEqual([], deliver(4))
+                    self.assertEqual(after, target.read_bytes())
+                    self.assertEqual(after_stamp, stamps.read_bytes())
+
     def test_weekly_coverage_and_team_awards_independent_of_recap(self):
         w, recap, rows, twp = self.weekly_fixture()
         doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
@@ -365,6 +695,52 @@ class ScratchPartitionTests(unittest.TestCase):
         absent = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
         self.assertEqual("unavailable", absent["Weeks"][1]["EvaluationState"])
         self.assertIsNone(absent["Weeks"][1]["Results"][0]["SourceRef"]["ContractVersion"])
+
+    def test_team_compatibility_projection_distinguishes_missing_and_empty(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        twp[2] = None
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        team = doc["Weeks"][1]["Results"][:2]
+        self.assertEqual({"State": "unavailable", "BestManager": [], "BestCoach": []},
+                         adapters.legacy_team_week_results(team))
+        empty = copy.deepcopy(team)
+        for result in empty:
+            result["ResultState"] = "no-winner"
+        self.assertEqual({"State": "available", "BestManager": [], "BestCoach": []},
+                         adapters.legacy_team_week_results(empty))
+        mixed = copy.deepcopy(team)
+        mixed[0]["ResultState"] = "no-winner"
+        with self.assertRaisesRegex(ValueError, "availability"):
+            adapters.legacy_team_week_results(mixed)
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            adapters.legacy_team_week_results(team[:1])
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            adapters.legacy_team_week_results([team[0], team[0]])
+        bad = copy.deepcopy(team)
+        bad[0]["Winners"] = doc["Weeks"][0]["Results"][0]["Winners"]
+        with self.assertRaisesRegex(ValueError, "contains winners"):
+            adapters.legacy_team_week_results(bad)
+
+    def test_render_weekly_recaps_joins_only_core_eligible_weeks(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        core = copy.deepcopy(recap)
+        del core["Weeks"][0]["PlayerAwards"]
+        self.assertEqual(recap, adapters.render_weekly_recaps(core, doc, w.scope))
+        without_team = copy.deepcopy(core)
+        del without_team["Weeks"][0]["TeamAwards"]
+        self.assertEqual(recap, adapters.render_weekly_recaps(without_team, doc, w.scope))
+        extra = copy.deepcopy(core)
+        extra["Weeks"].append({"Week": 2})
+        with self.assertRaisesRegex(ValueError, "eligibility"):
+            adapters.render_weekly_recaps(extra, doc, w.scope)
+        with self.assertRaisesRegex(ValueError, "must not contain"):
+            adapters.render_weekly_recaps(recap, doc, w.scope)
+        missing = copy.deepcopy(core)
+        missing["Weeks"].clear()
+        with self.assertRaisesRegex(ValueError, "eligibility"):
+            adapters.render_weekly_recaps(missing, doc, w.scope)
+        self.assertNotIn("PlayerAwards", core["Weeks"][0])
 
     def test_weekly_receipts_ignore_unconsumed_fields_and_reject_bad_evidence(self):
         w, recap, rows, twp = self.weekly_fixture()
@@ -487,6 +863,125 @@ class ScratchPartitionTests(unittest.TestCase):
         self.assertEqual([{"Season": w.scope.season, "Weeks": [1]}], summary["Coverage"]["PlayerAwardWeeks"])
         with self.assertRaises(ValueError):
             history.weekly_history(self.lineage(witnesses("other-league")), {w.scope.season: doc}, w.scope.season)
+
+    def test_history_occurrence_refs_resolve_exact_legacy_entries(self):
+        """C3 control: history owns counts/order; season results own detail metrics."""
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        summary = history.weekly_history(self.lineage(w), {w.scope.season: doc}, w.scope.season)
+        baseline = weekly_recaps.player_award_history({w.scope.season: recap}, lambda pid, season: {})
+        aliases = {definition: alias for alias, definition in catalog.PLAYER_ALIASES}
+        overall = next(a for a in summary["Aggregations"] if
+                       a["DefinitionID"] == "player-award-history" and a["Period"]["Kind"] == "all-time")
+        by_week = {week["Week"]: week for week in doc["Weeks"]}
+        self.assertEqual([p["PlayerID"] for p in baseline["Players"]],
+                         [r["SubjectKey"]["ID"] for r in overall["Rows"]])
+        for expected, row in zip(baseline["Players"], overall["Rows"]):
+            self.assertEqual(expected["Total"], row["Count"])
+            self.assertEqual(expected["Counts"], {aliases[k]: v for k, v in row["Counts"].items()})
+            entries = []
+            for ref in row["OccurrenceRefs"]:
+                self.assertEqual(w.scope.season, ref["Season"])
+                self.assertEqual(expected["PlayerID"], ref["Subject"]["PlayerID"])
+                week = by_week[ref["Week"]]
+                result = next(r for r in week["Results"] if r["DefinitionID"] == ref["DefinitionID"])
+                self.assertEqual(result["RuleID"], ref["RuleID"])
+                winner = next(item for item in result["Winners"] if item["Order"] == ref["WinnerOrder"])
+                self.assertEqual(winner["Subject"], ref["Subject"])
+                self.assertEqual(winner["MatchupRef"], ref["MatchupRef"])
+                raw = adapters.legacy_player_week_results(
+                    [r for r in week["Results"] if r["DefinitionID"] in aliases])
+                alias = aliases[ref["DefinitionID"]]
+                entry = raw[alias][ref["WinnerOrder"]]
+                entries.append({"Season": ref["Season"], "Week": ref["Week"], "Award": alias,
+                                **{k: v for k, v in entry.items() if k not in
+                                   ("PlayerID", "CanonicalPlayerID", "Position")}})
+            self.assertEqual(expected["Entries"], entries)
+
+    def test_render_player_history_uses_central_aggregates_and_season_details(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        documents = {w.scope.season: doc}
+        lineage = self.lineage(w)
+        summary = history.weekly_history(lineage, documents, w.scope.season)
+        def refs(pid, season):
+            self.assertEqual(w.scope.season, season)
+            return {"Name": "Same Name", "Position": None, "Picture": None, "CanonicalPlayerID": None}
+        baseline = weekly_recaps.player_award_history({w.scope.season: recap}, refs)
+        self.assertEqual(baseline, history.render_player_history(lineage, summary, documents, refs))
+        changed = copy.deepcopy(doc)
+        result = changed["Weeks"][0]["Results"][2]
+        result["Winners"][0]["Metrics"][0]["Value"] += 1
+        self.assertEqual(summary, history.weekly_history(lineage, {w.scope.season: changed}, w.scope.season))
+        rendered = history.render_player_history(lineage, summary, {w.scope.season: changed}, refs)
+        self.assertNotEqual(baseline, rendered)
+        self.assertEqual([p["Counts"] for p in baseline["Players"]], [p["Counts"] for p in rendered["Players"]])
+        broken = copy.deepcopy(summary)
+        broken["Aggregations"][0]["Rows"][0]["OccurrenceRefs"][0]["WinnerOrder"] = 99
+        with self.assertRaisesRegex(ValueError, "occurrence"):
+            history.render_player_history(lineage, broken, documents, refs)
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            history.render_player_history(lineage, summary, {}, refs)
+        broken = copy.deepcopy(summary)
+        broken["Inputs"][0]["Digest"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "receipt"):
+            history.render_player_history(lineage, broken, documents, refs)
+
+    def test_player_leader_reasons_use_catalogue_template_without_changing_leaders(self):
+        document = {"Leaders": {
+            "MVP": [{"Name": "Ada", "Count": 4}, {"Name": "Bea", "Count": 4}],
+            "MatchupHero": [{"Name": "Chris", "Count": 3}],
+            "Heartbreaker": [{"Name": None, "Count": 1}],
+            "UnsungHero": [],
+            "unknown": [{"Name": "Unknown definition", "Count": 1}],
+        }}
+        before = copy.deepcopy(document)
+        self.assertEqual({
+            "MVP": "Highest-scoring player of the week. Ada, Bea share the record with 4.",
+            "MatchupHero": "Decided a win that would otherwise have been lost. Chris holds the record with 3.",
+        }, history.render_player_leader_reasons(document))
+        self.assertEqual(before, document)
+        with patch.object(catalog, "render_text", return_value="Changed template") as render:
+            self.assertEqual({"MVP": "Changed template", "MatchupHero": "Changed template"},
+                             history.render_player_leader_reasons(document))
+            self.assertEqual(2, render.call_count)
+        self.assertEqual(before, document)
+
+    def test_player_history_rejects_contradictory_aggregate_rows_and_leaders(self):
+        w, recap, rows, twp = self.weekly_fixture()
+        season = w.scope.season
+        doc = partitions.build_weekly(w, self.finality(w), recap, "weekly-recap-v2", rows, twp)
+        documents = {season: doc}
+        lineage = self.lineage(w)
+        summary = history.weekly_history(lineage, documents, season)
+        self.assertEqual(weekly_recaps.player_award_history({season: recap}, lambda *_: {}),
+                         history.render_player_history(lineage, summary, documents, lambda *_: {}))
+
+        def change_category(row):
+            old = next(k for k, v in row["Counts"].items() if v)
+            new = next(k for k in row["Counts"] if k != old)
+            row["Counts"][old] -= 1
+            row["Counts"][new] += 1
+
+        for label, corrupt in (
+            ("category count", lambda d: change_category(d["Aggregations"][0]["Rows"][0])),
+            ("all-time rank", lambda d: d["Aggregations"][0]["Rows"].reverse()),
+            ("all-time occurrence order", lambda d: d["Aggregations"][0]["Rows"][0]["OccurrenceRefs"].reverse()),
+            ("season count", lambda d: change_category(d["Aggregations"][1]["Rows"][0])),
+            ("season occurrence", lambda d: d["Aggregations"][1]["Rows"][0]["OccurrenceRefs"].pop()),
+            ("season omitted player", lambda d: d["Aggregations"][1]["Rows"].pop()),
+            ("season rank", lambda d: d["Aggregations"][1]["Rows"].reverse()),
+            ("missing aggregation", lambda d: d["Aggregations"].pop(1)),
+            ("missing tie", lambda d: d["Aggregations"][2]["Leaders"].pop()),
+            ("leader candidate count", lambda d: d["Aggregations"][2]["Rows"][0].update(Count=99)),
+            ("leader candidate omitted", lambda d: d["Aggregations"][2]["Rows"].pop()),
+            ("leader tie order", lambda d: d["Aggregations"][2]["Leaders"].reverse()),
+        ):
+            with self.subTest(label=label):
+                broken = json.loads(json.dumps(summary))
+                corrupt(broken)
+                with self.assertRaises(ValueError):
+                    history.render_player_history(lineage, broken, documents, lambda *_: {})
 
     def test_history_receipts_include_models_coverage_not_cosmetics(self):
         w, recap, rows, twp = self.weekly_fixture()
@@ -644,6 +1139,74 @@ class ScratchPartitionTests(unittest.TestCase):
                 path.write_text(storage.serialize(broken), encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "finality receipt mismatch"):
                     award_materializer.plan_league(root, league, "weekly-awards", "current")
+
+    def test_source_weekly_paired_batch_scope_and_poisoned_outputs(self):
+        league, historical, current = "test-league", 2024, 2025
+        years = [historical, current]
+        lineage = {"CanonicalLeagueID": league, "Seasons": [
+            {"Season": year, "CanonicalLeagueSeasonID": f"{league}-{year}"} for year in years]}
+        def bounds(year):
+            return {**self.finality(witnesses(league, year)), "LeagueScoredWeek": 0}
+        def candidate(year, source=True):
+            recap = {"SchemaVersion": 1, "Season": str(year), "Weeks": [],
+                     "SeasonEfficiency": [], "UpsetCounts": []}
+            doc = partitions.build_weekly(witnesses(league, year), bounds(year), recap,
+                "weekly-recap-v1", {}, {}, source_evidence={"Eligibility": {}, "PlayerSelection": {}} if source else None)
+            return doc, recap
+        def scope_plan(root, league_id, scope):
+            return current, {"current": [current], "history": [historical], "all": years}[scope]
+        def forbid_legacy(*args, **kwargs):
+            raise AssertionError("C3 cannot read or replay a legacy recap")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            derived = root / "data-derived"
+            with patch.multiple(award_materializer, manifest=lambda *_: lineage,
+                                current_season=lambda *_: current, load_league_metadata=lambda *_: {},
+                                validate_against_manifest=lambda *_: None, model_for=lambda *_: "weekly-recap-v1",
+                                seasons_for_scope=scope_plan, resolve_week_finality=lambda r, l, y: bounds(y),
+                                resolve_with_skips=forbid_legacy, read_model=forbid_legacy), \
+                 patch.object(assembly, "build_weekly_from_core",
+                              side_effect=lambda r, l, ln, y, md, *, source_receipts: candidate(y, source_receipts)):
+                def materialize(scope, check=False):
+                    return award_materializer.materialize(root, "weekly-awards", scope, league=league,
+                        check_only=check, source_weekly=True)
+                def snapshot():
+                    return {p.relative_to(derived): p.read_bytes() for p in derived.rglob("*.json")}
+                old, recap = candidate(historical, False)
+                old_path = Path("weekly-awards") / league / f"{historical}.json"
+                recap_path = Path("weekly-recaps") / league / f"{historical}.json"
+                for relative, value in ((old_path, storage.serialize(old)), (recap_path, storage.serialize_recap(recap))):
+                    path = derived / relative
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(value, encoding="utf-8")
+                prior = snapshot()
+                self.assertEqual(3, materialize("current")["Written"])
+                mixed = snapshot()
+                self.assertEqual(prior[old_path], mixed[old_path])
+                self.assertEqual(prior[recap_path], mixed[recap_path])
+                self.assertEqual(0, materialize("current", True)["WouldWrite"])
+                materialize("history")
+                expected = snapshot()
+                self.assertEqual(5, len(expected))
+                self.assertEqual(0, materialize("all", True)["WouldWrite"])
+                current_award = Path("weekly-awards") / league / f"{current}.json"
+                current_recap = Path("weekly-recaps") / league / f"{current}.json"
+                for path in (current_award, current_recap, current_award.with_name("history.json")):
+                    (derived / path).write_text("poison", encoding="utf-8")
+                materialize("current")
+                self.assertEqual(expected, snapshot())
+                files, siblings = award_materializer.plan_league(root, league, "weekly-awards", "current",
+                                                                  source_weekly=True)
+                files[current_recap]["Season"] = str(historical)
+                with self.assertRaisesRegex(ValueError, "Recap document/path/eligibility"):
+                    storage.write_batch(derived, files, allowed=set(files), siblings=siblings, include_recaps=True)
+                self.assertEqual(expected, snapshot())
+                clean = root / "clean"
+                for scope in ("history", "current"):
+                    award_materializer.materialize(clean, "weekly-awards", scope, league=league,
+                                                  check_only=False, source_weekly=True)
+                self.assertEqual(expected, {p.relative_to(clean / "data-derived"): p.read_bytes()
+                                           for p in (clean / "data-derived").rglob("*.json")})
 
     def test_scoped_storage_leaves_siblings_and_preflights_every_path(self):
         w, recap, rows, twp = self.weekly_fixture()

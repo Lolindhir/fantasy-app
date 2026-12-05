@@ -1,16 +1,21 @@
 /** Read model of public/data/PlayerAwardHistory.json (Issue #499). Display only; nothing is counted or selected here. */
-export type PlayerAwardKey = 'MVP' | 'MatchupHero' | 'Heartbreaker' | 'UnsungHero';
+/** Published compatibility aliases or stable definition IDs; not a closed UI inventory. */
+export type PlayerAwardKey = string;
 
 export interface PlayerAwardHistoryEntry {
   Season: number;
   Week: number;
   Award: PlayerAwardKey;
   FantasyTeamID?: number | null;
+  /** Existing legacy delivery witness; absent in older documents. */
+  FantasyMatchupID?: string | null;
   Points?: number | null;
 }
 
 export interface PlayerAwardHistoryPlayer {
   PlayerID: string;
+  /** Existing season-aware reference of this history row, not a current Players.json identity. */
+  CanonicalPlayerID?: string | null;
   Name: string;
   Position: string | null;
   Picture?: string | null;
@@ -40,5 +45,7 @@ export interface PlayerAwardHistoryReadModel {
   Seasons: Array<{ Season: number; Weeks: number[]; Players?: PlayerAwardSeasonRanking[] }>;
   /** Absent in files generated before the Hall of Fame extension. */
   Leaders?: Partial<Record<PlayerAwardKey, PlayerAwardLeader[]>>;
+  /** Optional App-only result text, rendered with the code catalogue by the history publisher. */
+  LeaderReasons?: Partial<Record<PlayerAwardKey, string>>;
   Players: PlayerAwardHistoryPlayer[];
 }

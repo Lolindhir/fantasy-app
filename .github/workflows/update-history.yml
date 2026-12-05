@@ -56,9 +56,8 @@ jobs:
            python3 tools/schedule_archive.py write &&
            python3 tools/matchup_context_materialize.py --scope history &&
            python3 tools/matchup_context_app_publish.py write --scope history &&
-           python3 tools/weekly_recaps_materialize.py --scope history &&
            python3 tools/awards_materialize.py --product weekly-awards --scope history --write &&
-           python3 tools/weekly_recaps_app_publish.py write --scope history &&
+           python3 tools/weekly_recaps_app_publish.py write --scope history --fail-on-error &&
            { python3 tools/team_injury_impact_materialize.py --scope history ||
              echo "::warning title=team-injury-impact not materialized::kept the last product"; } &&
            python3 tools/injury_impact_app_publish.py write &&

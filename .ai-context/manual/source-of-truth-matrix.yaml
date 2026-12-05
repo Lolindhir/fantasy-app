@@ -1141,12 +1141,13 @@ consumerReadClassification:
         legacy:FantasyGameContext: validation-shadow
         legacy:League: validation-shadow
         legacy:Matchups: validation-shadow
+        legacy:PlayerAwardHistory: validation-shadow
         legacy:PlayerWeekFantasy: validation-shadow
         legacy:Standings: validation-shadow
         legacy:Timestamps: validation-shadow
         legacy:Transactions: validation-shadow
         legacy:WeeklyRecaps: validation-shadow
-      note: 'G5 League Live non-blocking shadow observer (#1263): these App output paths are checked for existence only as negative evidence for a hypothetical skip, never parsed for Domain inputs or republished. The added Drafts/Transactions existence checks and Shared Derived directory checks are not per-season freshness/parity attestations. Input revision fingerprints cover repository Source/Derived/code trees. Missing previous/race/recovery/clock proof always yields would-run; no productive job is skipped.'
+      note: 'G5 League Live non-blocking shadow observer (#1263): these App output paths are checked for existence only as negative evidence for a hypothetical skip, never parsed for Domain inputs or republished. The Drafts/Transactions/PlayerAwardHistory existence checks and Shared Derived directory checks are not per-season freshness/parity attestations. Input revision fingerprints cover repository Source/Derived/code trees. Missing previous/race/recovery/clock proof always yields would-run; no productive job is skipped.'
     tools/build_workflow_health_snapshot.py:
       reads:
         network: repository-infrastructure
@@ -1207,7 +1208,7 @@ consumerReadClassification:
         legacy:Timestamps: app-output-owner
         legacy:WeeklyRecaps: app-output-owner
         legacy:PlayerAwardHistory: app-output-owner
-      note: 'Consumer generator of the weekly recaps (ADR-063, Issue #1199 section 4 step 4). Since Issue #499 it also renders PlayerAwardHistory.json; since ADR-089 (L3 of Issue #1571) it renders all of them from the persisted data-derived/weekly-recaps product (materialized by tools/weekly_recaps_materialize.py from the computed recap function) and reads no published past_seasons archive as an input. write renders WeeklyRecaps.json, PlayerAwardHistory.json and the past_seasons WeeklyRecaps files and publishes them only on a semantic difference. It reads the existing App files only to detect that difference and updates the WeeklyRecaps key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+      note: 'Consumer generator of the weekly recaps (ADR-063, Issue #1199 section 4 step 4). Since Issue #499 it also renders PlayerAwardHistory.json; C3 (ADR-101, after ADR-089) renders recaps from the paired weekly-recaps projection and PlayerAwardHistory from the validated weekly-awards history and referenced season partitions (materialized together by tools/awards_materialize.py) and reads no published past_seasons archive as an input. write renders WeeklyRecaps.json, PlayerAwardHistory.json and the past_seasons WeeklyRecaps files and publishes them only on a semantic difference. It reads the existing App files only to detect that difference and updates the respective WeeklyRecaps and PlayerAwardHistory keys of Timestamps.json; incomplete eligible sibling coverage holds the coherent history and its timestamp (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
     tools/team_injury_impact_materialize.py:
       reads:
         legacy:InjuryImpact: app-output-owner
@@ -1258,7 +1259,7 @@ consumerReadClassification:
       reads:
         legacy:past_seasons: validation-shadow
         legacy:WeeklyRecaps: validation-shadow
-      note: 'CLI of the Weekly Recaps (ADR-063, Issue #1199 section 4). resolve reads only canonical data-source, the league-standings and team-week-performance products and data-meta. compare computes the season models and compares every published week exactly with public/data/WeeklyRecaps.json and the past_seasons WeeklyRecaps files (validation-shadow, never an input); weeks only the computed model has are decision R2.'
+      note: 'CLI of the Weekly Recaps (ADR-063, Issue #1199 section 4). resolve reads only canonical data-source, the league-standings and team-week-performance products and data-meta. compare computes the legacy season model and compares every published week with public/data/WeeklyRecaps.json and the past_seasons WeeklyRecaps files (validation-shadow, never an input); verifies exact legacy facts and separately the approved C3 Presentation fields with the same-commit renderer. The post-cutover --require-app-presentation flag requires complete fields; computed-only weeks remain decision R2.'
     tools/league_lifecycle.py:
       reads:
         legacy:League: validation-shadow

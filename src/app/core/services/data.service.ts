@@ -28,6 +28,7 @@ import type { RivalryReadModel } from '../models/rivalry.models';
 import type { TeamSeasonsReadModel } from '../models/team-season.models';
 import type { WeeklyRecapsReadModel } from '../models/weekly-recap.models';
 import type { PlayerAwardHistoryReadModel } from '../models/player-award-history.models';
+import { parseAwardCatalog, type AwardCatalogReadModel } from '../models/award-catalog.models';
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
@@ -318,6 +319,11 @@ export class DataService {
       : of([] as RawTransaction[][]);
 
     return transactionLists$.pipe(map(mergeCompletedRawTransactions));
+  }
+
+  /** Lazy optional presentation data; missing/incompatible catalogue leaves results usable. */
+  getAwardCatalog(): Observable<AwardCatalogReadModel | null> {
+    return this.dataApiService.getAwardCatalogRaw().pipe(map(parseAwardCatalog), catchError(() => of(null)));
   }
 
   /** Weekly player award history; null when the file is unavailable so callers hide the feature. */

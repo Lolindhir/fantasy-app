@@ -20,6 +20,8 @@ import { TeamIdentityComponent, type TeamIdentityElement } from '../../shared/co
 import { SeasonScheduleDataService } from '../../shared/services/season-schedule-data.service';
 import { TeamSeasonService, teamsWithSeasonIdentity } from '../../shared/services/team-season.service';
 import { WeekRecapContentComponent } from '../../shared/components/week-recap-content/week-recap-content';
+import { weeklyRecapPlayerAwardGroups } from '../../core/models/weekly-recap.models';
+import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award-history.models';
 import {
   buildPlayoffDisplayLabels,
   buildScheduleOverview,
@@ -90,6 +92,14 @@ export class WeeksPageComponent {
   readonly activeSeason = computed(() =>
     resolveWeeksSeason(this.seasonOptions(), this.pickedSeason() ?? this.requestedSeason()));
 
+  readonly historicalAwardScope = computed(() => {
+    const base = this.base();
+    const active = this.activeSeason();
+    return base && active && !active.isCurrent ? {
+      season: active.season, week: this.selectedWeek(), currentSeason: String(base.leagueData.league.Season), lookup: base.teamSeasons
+    } : null;
+  });
+
   private readonly seasonData = toSignal(
     toObservable(this.activeSeason).pipe(
       switchMap(option => {
@@ -146,28 +156,36 @@ export class WeeksPageComponent {
     const content = this.activeTab() === 'week' ? this.recap().content : null;
     if (!base || !content) return null;
     const roster = new Set(base.leagueData.rosterPlayerIds);
-    const awards = content.playerAwards;
-    const awardIDs = awards ? [...awards.MVP, ...awards.MatchupHero, ...awards.Heartbreaker, ...awards.UnsungHero]
-      .map(entry => entry.PlayerID) : [];
-    const ids = [...new Set([...content.players.map(player => player.PlayerID), ...awardIDs]
-      .filter((id): id is string => id !== null && roster.has(id)))];
-    return { content, ids };
+    const awardIDs = weeklyRecapPlayerAwardGroups(content.playerAwards)
+      .flatMap(group => group.entries.map(entry => entry.PlayerID));
+    const historical = this.activeSeason()?.isCurrent === false;
+    // Historical award winners are not current roster identities. Exclude
+    // those IDs from the current-identity request, including their key rows.
+    const candidates = historical
+      ? content.players.map(player => player.PlayerID).filter(id => !awardIDs.includes(id))
+      : [...content.players.map(player => player.PlayerID), ...awardIDs];
+    const ids = [...new Set(candidates.filter((id): id is string => id !== null && roster.has(id)))];
+    return { content, ids, historicalAwards: historical && awardIDs.some(id => id !== null) };
   });
 
   private readonly recapContext = toSignal(toObservable(this.recapRequest).pipe(
     switchMap(request => request ? this.dataService.getNflTeams().pipe(
       catchError(() => of([] as NFLTeam[])),
-      switchMap(nflTeams => (request.ids.length
-        ? this.dataService.getPlayerIdentitySummaries(request.ids, nflTeams).pipe(catchError(() => of([] as PlayerIdentitySummary[])))
-        : of([] as PlayerIdentitySummary[])).pipe(
-        map(identities => ({ request, nflTeams, identities: identities.filter(identity =>
-          request.ids.includes(identity.ID) && identities.filter(candidate => candidate.ID === identity.ID).length === 1) }))
-      ))
+      switchMap(nflTeams => combineLatest({
+        identities: request.ids.length
+          ? this.dataService.getPlayerIdentitySummaries(request.ids, nflTeams).pipe(catchError(() => of([] as PlayerIdentitySummary[])))
+          : of([] as PlayerIdentitySummary[]),
+        history: request.historicalAwards
+          ? this.dataService.getPlayerAwardHistory().pipe(catchError(() => of(null)))
+          : of(null as PlayerAwardHistoryReadModel | null)
+      }).pipe(map(({ identities, history }) => ({ request, nflTeams, history, identities: identities.filter(identity =>
+        request.ids.includes(identity.ID) && identities.filter(candidate => candidate.ID === identity.ID).length === 1) }))))
     ) : of(null))
   ), { initialValue: null });
 
   readonly nflTeams = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.nflTeams ?? [] : []);
   readonly recapPlayerIdentities = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.identities ?? [] : []);
+  readonly recapAwardHistory = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.history ?? null : null);
 
   // NFL tab: separate schedule product, independent of the matchup validity logic.
   readonly pickedNflWeek = signal<number | null>(parseWeekParam(this.route.snapshot.queryParamMap.get('week')));

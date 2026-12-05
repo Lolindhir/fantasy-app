@@ -123,25 +123,21 @@ class CleanRootProbeTests(unittest.TestCase):
         written = emit(target, self.body("matchup-context", root, existing))
         return [{"Season": 2024, "Written": written}]
 
-    def fake_awards(self, root, product, scope, *, league, check_only):
+    def fake_awards(self, root, product, scope, *, league, check_only, source_weekly=False):
         self.check_isolation(root)
         self.assertEqual("all", scope)
         self.assertFalse(check_only)
-        upstream = "league-standings" if product == "season-awards" else "weekly-recaps"
-        self.assertTrue((root / "data-derived" / upstream / league / "2024.json").is_file())
-        self.calls.append((product, league))
-        target = root / "data-derived" / product / league / "2024.json"
-        existing = target.read_text() if target.is_file() else None
-        return {"Written": emit(target, self.body(product, root, existing))}
-
-    def fake_weekly_recaps(self, root, out_root, league, scope, **kwargs):
-        self.check_isolation(root)
-        self.assertEqual("all", scope)
-        self.calls.append(("weekly-recaps", league))
-        target = out_root / "weekly-recaps" / league / "2024.json"
-        existing = target.read_text() if target.is_file() else None
-        written = emit(target, self.body("weekly-recaps", root, existing))
-        return [{"Season": 2024, "Written": written}]
+        self.assertEqual(product == "weekly-awards", source_weekly)
+        self.assertTrue((root / "data-derived" / "league-standings" / league / "2024.json").is_file())
+        changed = []
+        for output in (("weekly-awards", "weekly-recaps") if source_weekly else (product,)):
+            self.calls.append((output, league))
+            relative = f"{output}/{league}/2024.json"
+            target = root / "data-derived" / relative
+            existing = target.read_text() if target.is_file() else None
+            if emit(target, self.body(output, root, existing)):
+                changed.append(relative)
+        return {"Written": len(changed), "ChangedPaths": changed}
 
     def fake_pwf(self, root, *, league_id, write):
         self.calls.append(("player-week-fantasy", league_id))
@@ -194,7 +190,6 @@ class CleanRootProbeTests(unittest.TestCase):
                 ("materialize_league_teams", self.fake_league_teams),
                 ("materialize_league_records", self.fake_league_records),
                 ("materialize_matchup_context", self.fake_matchup_context),
-                ("materialize_weekly_recaps", self.fake_weekly_recaps),
                 ("materialize_awards", self.fake_awards),
                 ("materialize_historical", self.fake_pwf),
                 ("materialize_all_finalized", self.fake_twp),
@@ -227,7 +222,7 @@ class CleanRootProbeTests(unittest.TestCase):
         self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_STANDINGS))
         self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_RECORDS))
         self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_AWARDS))
-        self.assertLess(order.index(probe.WEEKLY_RECAPS), order.index(probe.WEEKLY_AWARDS))
+        self.assertLess(order.index(probe.WEEKLY_AWARDS), order.index(probe.WEEKLY_RECAPS))
 
     def test_all_products_ready_and_repository_untouched(self):
         self.publish_all_stable()
