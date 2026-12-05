@@ -1,4 +1,6 @@
-import type { FantasyTeam, League } from '../../core/models/league.models';
+import type { FantasyTeam, League, SeasonAwardOccurrence } from '../../core/models/league.models';
+import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import { TeamSeasonLookup } from '../services/team-season.service';
 import { RegularSeasonStandingsListComponent } from '../components/regular-season-standings-list/regular-season-standings-list';
 import {
   buildCurrentStandings,
@@ -8,7 +10,8 @@ import {
   findBestRecordTeam,
   findCurrentWinningStreakLeader,
   findPublishedPointDifferentialLeader,
-  getCurrentSeasonAwards
+  getCurrentSeasonAwards,
+  seasonAwardLabelsForTeam
 } from './league-standings-view.util';
 
 const award = (name: string, teamId: number) => ({
@@ -157,7 +160,7 @@ describe('Regular Season Champion achievement', () => {
   });
 
   it('filters only the legacy placement award, leaving other special/dynamic awards intact', () => {
-    expect(getCurrentSeasonAwards(league(true)).map(row => row.Name)).toEqual(['Clutch Peaker']);
+    expect(getCurrentSeasonAwards(league(true)).map(row => 'Name' in row ? row.Name : row.DefinitionID)).toEqual(['Clutch Peaker']);
   });
 });
 
@@ -258,5 +261,54 @@ describe('Generator-owned League Legacy projections', () => {
       LegacyHighlights: [{ Key: 'PodiumMachine', TeamID: 2 }]
     });
     expect(buildLeagueLegacy(source, [teamWithAllTime(2, 1)]).highlights).toEqual([]);
+  });
+});
+
+describe('C4 catalogue-driven season occurrences', () => {
+  const occurrence: SeasonAwardOccurrence = {
+    DefinitionID: 'clutch-peaker', RuleID: 'awards-v3', Finality: 'final', Order: 0,
+    Period: { Kind: 'season', Season: 2025, Scope: 'mixed' },
+    Subject: { Kind: 'team', Season: 2025, CanonicalLeagueSeasonID: 'test-2025',
+      CanonicalLeagueRosterID: 'roster-2025-2', TeamID: 2, CanonicalLeagueMemberID: 'member-then',
+      OwnerID: 'then', CanonicalPlayerID: null, PlayerID: null,
+      IdentityState: 'verified', AttributionState: 'season-snapshot-only' },
+    Metrics: [{ ID: 'clutch-peaker-score', Value: 12, Unit: 'score' }], StatDisplay: 'Exact result text'
+  };
+  const catalog: AwardCatalogReadModel = {
+    SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+    Definitions: [{ DefinitionID: 'clutch-peaker', Kind: 'award', SubjectKind: 'team', PeriodKind: 'season',
+      Display: { Name: 'Renamed award', Plural: null, Description: null,
+        Icon: { Kind: 'unicode', CodePoints: ['1F3AF'] },
+        Category: { ID: 'special', Name: 'Special', Order: 1 }, Order: 5 },
+      RulePresentations: [{ RuleID: 'awards-v3', Description: 'Exact historical rule', MetricDefinitions: [] }] }]
+  };
+  const lookup = new TeamSeasonLookup({
+    SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026',
+    Seasons: ['2025', '2026'].map(season => ({ Season: season, Teams: [{
+      TeamID: 2, CanonicalLeagueRosterID: `roster-${season}-2`,
+      CanonicalLeagueMemberID: season === '2025' ? 'member-then' : 'member-now',
+      OwnerID: season === '2025' ? 'then' : 'now', Owner: season === '2025' ? 'Past manager' : 'Current manager',
+      OwnerAvatar: `owner-${season}.png`, TeamName: `Team ${season}`, TeamNameSource: 'provider',
+      TeamAbbr: 'T', TeamAvatar: `logo-${season}.png`
+    }] }))
+  });
+
+  it('uses stable catalogue ID, result text and exact season witness, not today’s roster', () => {
+    const source = league(true);
+    source.Standings[0].Awards = [occurrence];
+    const row = buildSeasonHistory(source, { catalog, lookup }).seasons[0].awards[0];
+    expect([row.name, row.icon, row.owner, row.teamAvatar, row.statDisplay])
+      .toEqual(['Renamed award', '🎯', 'Past manager', 'logo-2025.png', 'Exact result text']);
+    expect(seasonAwardLabelsForTeam(source.Standings[0], 2, catalog)).toEqual(['Special']);
+    expect(seasonAwardLabelsForTeam(source.Standings[0], 4, catalog)).toEqual([]);
+  });
+
+  it('keeps the occurrence and exact text when the catalogue or identity is stale', () => {
+    const source = league(true);
+    source.Standings[0].Awards = [{ ...occurrence, Subject: { ...occurrence.Subject, OwnerID: 'wrong' } }];
+    const row = buildSeasonHistory(source, { catalog: null, lookup }).seasons[0].awards[0];
+    expect([row.name, row.icon, row.owner, row.teamAvatar, row.statDisplay])
+      .toEqual(['Award', '•', 'Team 2', 'assets/default-team-avatar.png', 'Exact result text']);
+    expect(row.ownerAvatar).toBeNull();
   });
 });

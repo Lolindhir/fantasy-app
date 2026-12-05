@@ -1,5 +1,8 @@
 import type { AwardInStanding, FantasyTeam, League } from '../../core/models/fantasy.models';
-import type { FantasyTeamSummary, LegacyHighlightFact } from '../../core/models/league.models';
+import { isSeasonAwardOccurrence, type FantasyTeamSummary, type LegacyHighlightFact, type Standing,
+  type StandingAward, type SeasonAwardSubject } from '../../core/models/league.models';
+import { awardPresentation, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import type { TeamSeasonLookup, TeamSeasonIdentity } from '../services/team-season.service';
 
 export interface CurrentStandingRow<T extends FantasyTeamSummary = FantasyTeamSummary> {
   team: T;
@@ -323,7 +326,22 @@ export function buildLeagueLegacy<T extends FantasyTeamSummary>(league: Pick<Lea
   };
 }
 
-export function buildSeasonHistory(league: Pick<League, 'Standings'>): SeasonHistoryViewModel {
+export interface SeasonAwardPresentationContext {
+  catalog: AwardCatalogReadModel | null;
+  lookup: TeamSeasonLookup | null;
+}
+
+/** Resolve only the exact published roster and manager witness, never current identity by ID. */
+export function resolveSeasonAwardIdentity(subject: SeasonAwardSubject, lookup: TeamSeasonLookup | null | undefined): TeamSeasonIdentity | null {
+  if (!lookup || subject.Kind !== 'team' || subject.IdentityState !== 'verified' || !subject.CanonicalLeagueRosterID) return null;
+  const witness = lookup.roster(subject.Season, subject.TeamID);
+  if (!witness || witness.CanonicalLeagueRosterID !== subject.CanonicalLeagueRosterID
+      || (witness.OwnerID || null) !== subject.OwnerID
+      || (witness.CanonicalLeagueMemberID || null) !== subject.CanonicalLeagueMemberID) return null;
+  return lookup.identity(subject.Season, subject.TeamID);
+}
+
+export function buildSeasonHistory(league: Pick<League, 'Standings'>, context?: SeasonAwardPresentationContext): SeasonHistoryViewModel {
   const seasons = [...(league.Standings ?? [])]
     .map(standing => {
       const playoffSnapshots = new Map(
@@ -362,7 +380,7 @@ export function buildSeasonHistory(league: Pick<League, 'Standings'>): SeasonHis
           };
         });
 
-      const awards = buildSeasonAwardItems(standing.Awards ?? [], standing.Playoffs);
+      const awards = buildSeasonAwardItems(standing.Awards ?? [], standing.Playoffs, standing.Season, context);
 
       return {
         season: standing.Season,
@@ -384,13 +402,40 @@ export function getPreviousChampion(teams: FantasyTeam[]): FantasyTeam | undefin
 
 /** Maps any list of generated awards to uniform, data-driven award cards (no per-award-name logic). */
 export function buildSeasonAwardItems(
-  awards: AwardInStanding[],
-  seasonIdentities: { TeamID: string | number; OwnerAvatar?: string | null; TeamAvatar?: string | null }[] | null | undefined = []
+  awards: StandingAward[],
+  seasonIdentities: { TeamID: string | number; OwnerAvatar?: string | null; TeamAvatar?: string | null }[] | null | undefined = [],
+  season?: string,
+  context?: SeasonAwardPresentationContext
 ): SeasonHistoryAwardItem[] {
-  // Identity snapshot of the same season (via TeamID); never the current team identity.
   const identities = new Map((seasonIdentities ?? []).map(row => [String(row.TeamID), row]));
-  return awards
-    .filter(isDynamicSeasonAward)
+  // The new occurrence contract already separates dynamic awards and placements.
+  // Read old deployed snapshots only through the legacy presentation adapter.
+  if (awards.some(isSeasonAwardOccurrence)) {
+    return awards.filter(isSeasonAwardOccurrence).map((award, index) => {
+      const definition = context?.catalog?.Definitions.find(item => item.DefinitionID === award.DefinitionID);
+      const presentation = awardPresentation(context?.catalog, award.DefinitionID, award.RuleID);
+      const sameSeason = String(award.Subject.Season) === season && award.Period.Season === award.Subject.Season;
+      const identity = sameSeason ? resolveSeasonAwardIdentity(award.Subject, context?.lookup) : null;
+      const owner = identity?.Owner ?? `Team ${award.Subject.TeamID}`;
+      const teamName = identity?.Team ?? null;
+      const statDisplay = award.StatDisplay ?? '';
+      const category = definition?.Display.Category;
+      return {
+        index, categoryOrder: category?.Order ?? Number.MAX_SAFE_INTEGER,
+        displayOrder: definition?.Display.Order ?? Number.MAX_SAFE_INTEGER,
+        value: {
+          key: `${award.DefinitionID}:${award.Subject.Season}:${award.Subject.TeamID}:${award.Order}`,
+          icon: presentation.icon, name: presentation.label, displayText: presentation.label,
+          owner, teamName, teamAvatar: identity?.Avatar ?? 'assets/default-team-avatar.png',
+          ownerAvatar: identity?.OwnerAvatar ?? null, statDisplay,
+          tooltip: [presentation.label, category?.Name, teamName, owner, statDisplay].filter(Boolean).join(' • '),
+          order: category?.Order ?? Number.MAX_SAFE_INTEGER
+        }
+      };
+    }).sort((a, b) => a.categoryOrder - b.categoryOrder || a.displayOrder - b.displayOrder || a.index - b.index)
+      .map(row => row.value);
+  }
+  return awards.filter((award): award is AwardInStanding => !isSeasonAwardOccurrence(award) && isDynamicSeasonAward(award))
     .sort((a, b) =>
       (a.Type?.Order ?? 999) - (b.Type?.Order ?? 999)
       || a.Name.localeCompare(b.Name)
@@ -398,12 +443,25 @@ export function buildSeasonAwardItems(
     .map(award => mapSeasonHistoryAward(award, identities.get(String(award.TeamID))));
 }
 
-export function getCurrentSeasonAwards(league: League): AwardInStanding[] {
-  const currentStanding = league.Standings.find(standing => standing.Season === league.Season);
+export function getCurrentSeasonAwards(league: League): StandingAward[] {
+  const awards = league.Standings.find(standing => standing.Season === league.Season)?.Awards ?? [];
+  if (awards.some(isSeasonAwardOccurrence)) return awards.filter(isSeasonAwardOccurrence);
+  return awards.filter((award): award is AwardInStanding => !isSeasonAwardOccurrence(award) && isDynamicSeasonAward(award))
+    .map(award => ({ ...award }));
+}
 
-  return currentStanding?.Awards
-    ? currentStanding.Awards.filter(isDynamicSeasonAward).map(award => ({ ...award }))
-    : [];
+/** Team Detail retains its legacy provider-team grouping, not a franchise or manager claim. */
+export function seasonAwardLabelsForTeam(standing: Standing, teamId: string | number,
+                                        catalog: AwardCatalogReadModel | null): string[] {
+  const awards = standing.Awards ?? [];
+  if (awards.some(isSeasonAwardOccurrence)) return awards.filter(isSeasonAwardOccurrence)
+    .filter(award => String(award.Subject.Season) === standing.Season && award.Period.Season === award.Subject.Season
+      && String(award.Subject.TeamID) === String(teamId))
+    .map(award => catalog?.Definitions.find(item => item.DefinitionID === award.DefinitionID)?.Display.Category.Name
+      ?? awardPresentation(catalog, award.DefinitionID, award.RuleID).label);
+  return awards.filter((award): award is AwardInStanding => !isSeasonAwardOccurrence(award))
+    .filter(award => String(award.TeamID) === String(teamId))
+    .map(award => award.Type.DisplayText || award.Name);
 }
 
 /** The source publishes winner identity and counts; Angular owns labels and visual styling only. */

@@ -94,6 +94,39 @@ export interface AwardInStanding extends Award {
   TeamName: string | null;
 }
 
+/** C4 neutral result identity; provider TeamID is scoped to the recorded season. */
+export interface SeasonAwardSubject {
+  Kind: 'team';
+  Season: number;
+  CanonicalLeagueSeasonID: string;
+  CanonicalLeagueRosterID: string | null;
+  TeamID: number;
+  CanonicalLeagueMemberID: string | null;
+  OwnerID: string | null;
+  CanonicalPlayerID: null;
+  PlayerID: null;
+  IdentityState: 'verified' | 'unavailable' | 'ambiguous';
+  AttributionState: string;
+}
+
+export interface SeasonAwardOccurrence {
+  DefinitionID: string;
+  RuleID: string | null;
+  SourceRef?: Readonly<Record<string, unknown>>;
+  Finality: 'provisional' | 'final' | 'unknown';
+  Period: { Kind: 'season'; Season: number; Scope: string };
+  Subject: SeasonAwardSubject;
+  Metrics: Array<{ ID: string; Value: string | number | null; Unit: string; Precision?: number }>;
+  StatDisplay: string | null;
+  Order: number;
+}
+
+/** Old deployed snapshots remain readable during the paired product cutover. */
+export type StandingAward = AwardInStanding | SeasonAwardOccurrence;
+export function isSeasonAwardOccurrence(award: StandingAward): award is SeasonAwardOccurrence {
+  return 'DefinitionID' in award;
+}
+
 /** Validated and centrally ranked regular-season standing after one scored week. */
 export interface StandingWeekTeam {
   TeamID: number;
@@ -130,7 +163,8 @@ export interface Standing {
   Season: string;
   Playoffs?: PlayoffTeam[] | null;
   RegularSeason: RegularSeasonTeam[];
-  Awards?: AwardInStanding[];
+  Awards?: StandingAward[];
+  Achievements?: SeasonAwardOccurrence[];
   /** Shared Derived current season only; absent in older App publications. */
   Weeks?: StandingWeek[];
   /** AllTime-only consumer projections; absent in older App publications. */

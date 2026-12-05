@@ -139,6 +139,7 @@ def render_season_awards_app(document: Mapping[str, Any]) -> dict[str, list[dict
         target = output["Awards" if result["DefinitionID"] in dynamic else "Achievements"]
         for entry in result["Winners"]:
             target.append({"DefinitionID": result["DefinitionID"], "RuleID": result["RuleID"],
+                           **({"SourceRef": deepcopy(result["SourceRef"])} if "SourceRef" in result else {}),
                            "Finality": result["Finality"], "Period": deepcopy(result["Period"]),
                            **{key: deepcopy(entry[key]) for key in ("Subject", "Metrics", "StatDisplay", "Order")}})
     return output
