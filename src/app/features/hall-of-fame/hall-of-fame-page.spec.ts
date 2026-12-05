@@ -105,7 +105,12 @@ describe('HallOfFamePageComponent', () => {
     fixture.detectChanges();
     expect(cards()[0].textContent).toContain('Award (MVP)');
     expect(cards()[0].textContent).toContain('4×');
-    expect(cards()[0].querySelectorAll('.hof__portrait').length).toBe(8);
+    const details = cards()[0].querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBeFalse();
+    expect(details.querySelectorAll('summary .hof__portrait').length).toBe(8);
+    details.open = true;
+    fixture.detectChanges();
+    expect(details.querySelectorAll('.hof__extra .hof__identity').length).toBe(8);
     expect(cards().length).toBe(3);
   });
 
