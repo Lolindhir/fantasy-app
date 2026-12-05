@@ -29,7 +29,7 @@ from data_roots import DATA_SOURCE_ROOT  # noqa: E402
 from nfl_identity_preflight import live_holders  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 
-REPORT_VERSION = 1
+REPORT_VERSION = 2
 
 
 def _token(item: dict[str, Any]) -> tuple[str, str]:
@@ -98,12 +98,14 @@ def build_shadow(repo_root: Path) -> dict[str, Any]:
         merged["CanonicalPlayerIDs"] = sorted(set(merged["CanonicalPlayerIDs"]) | set(conflict["CanonicalPlayerIDs"]))
         merged["LastObservedSeason"] = max(merged.get("LastObservedSeason") or 0, conflict.get("LastObservedSeason") or 0)
         merged["FirstObservedSeason"] = min(merged.get("FirstObservedSeason") or 9999, conflict.get("FirstObservedSeason") or 9999)
+    empty_ids = {str(r["CanonicalPlayerID"]) for r in rebuilt if not (r.get("IDs") or {})}
     roster_tokens = _league_roster_tokens(root)
     adjudicated = _adjudication_tokens(root)
 
     def annotate(item: dict[str, Any], category: str, source: dict[str, Any] | None) -> dict[str, Any]:
         provider, external = _token(item)
-        holders = live_holders(rebuilt, provider, external)
+        token_holders = live_holders(rebuilt, provider, external)
+        live_parties = sum(1 for cid in set(item.get("CanonicalPlayerIDs") or []) if cid not in empty_ids)
         return {
             "Category": category,
             "Provider": provider,
@@ -111,7 +113,11 @@ def build_shadow(repo_root: Path) -> dict[str, Any]:
             "CanonicalPlayerIDs": list(item.get("CanonicalPlayerIDs") or []),
             "DerivedCanonicalPlayerIDs": list((source or {}).get("CanonicalPlayerIDs") or []),
             "Seasons": [item.get("FirstObservedSeason"), item.get("LastObservedSeason")],
-            "LiveHolders": holders,
+            # TokenHolder: identities that carry the token in IDs/IDAliases (P1 definition, relevant for H1).
+            "TokenHolders": token_holders,
+            # LiveParty: competing identities that are not empty shells (decides "real conflict yes/no").
+            "LiveParties": live_parties,
+            "ShellOnly": live_parties <= 1 and live_parties < len(set(item.get("CanonicalPlayerIDs") or [])),
             "OnLeagueRoster": provider == "Sleeper" and external in roster_tokens,
             "InAdjudication": (provider, external) in adjudicated,
         }
@@ -144,11 +150,13 @@ def build_shadow(repo_root: Path) -> dict[str, Any]:
         "PersistedTokens": len(persisted_by),
         "DerivedTotal": len(derived),
         "ByCategory": dict(by_category),
-        "DisappearingByLiveHolders": dict(Counter(i["LiveHolders"] for i in disappearing)),
+        "DisappearingByTokenHolders": dict(Counter(i["TokenHolders"] for i in disappearing)),
+        "ByCategoryShellOnly": dict(Counter(i["Category"] for i in items if i["ShellOnly"])),
+        "ByCategoryRealConflict": dict(Counter(i["Category"] for i in items if not i["ShellOnly"])),
         "DisappearingOnLeagueRoster": sum(1 for i in disappearing if i["OnLeagueRoster"]),
         "DisappearingInAdjudication": sum(1 for i in disappearing if i["InAdjudication"]),
         "DisappearingByProvider": dict(Counter(i["Provider"] for i in disappearing)),
-        "ZeroHolderConflicts": [i for i in items if i["LiveHolders"] == 0],
+        "ZeroHolderConflicts": [i for i in items if i["TokenHolders"] == 0],
         "Items": items,
     }
 
