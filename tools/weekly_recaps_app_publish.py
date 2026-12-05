@@ -117,8 +117,33 @@ def award_history_document(repo_root: Path, league_id: str) -> dict | None:
             return resolver.resolve(pid, year)
 
         document = history.render_player_history(lineage, summary, documents, refs)
-        if not has_fields:
+        # A partial neutral aggregate is valid evidence for the other writer,
+        # but the legacy App contract has no way to disclose partial all-time
+        # counts. Validate the entire aggregate first, then hold delivery.
+        # Neither the previous App body nor its timestamp is an input.
+        missing = summary["Coverage"]["MissingSeasonReasons"]
+        allowed_reasons = {"lifecycle-excluded", "sibling-not-published", "current-sibling-scored-week-lag"}
+        if any(row["ReasonCode"] not in allowed_reasons for row in missing):
+            raise ValueError("Unknown missing weekly award sibling reason")
+        incomplete = [row for row in missing if row["ReasonCode"] != "lifecycle-excluded"]
+        if incomplete:
+            warn("PlayerAwardHistory held", "Incomplete season coverage: " + ", ".join(
+                f"{row['Season']} ({row['ReasonCode']})" for row in incomplete))
             return None
+        # Preserve the legacy no-delivery rule before any eligible v2 week.
+        # Distinguish legitimately disabled/not-yet-scored from unavailable
+        # evidence, and never replace a coherent snapshot with unknown zero.
+        v2 = [doc for doc in documents.values() if doc["Models"]["WeeklyRecap"] == "weekly-recap-v2"]
+        if not has_fields:
+            if any(doc["Coverage"]["ExpectedWeeks"] for doc in v2):
+                warn("PlayerAwardHistory held", "No eligible v2 recap weeks; award evidence unavailable")
+            else:
+                print("PlayerAwardHistory unchanged: no scored v2 weeks or v2 model disabled.")
+            return None
+        if not any(row["Weeks"] for row in summary["Coverage"]["PlayerAwardWeeks"]):
+            warn("PlayerAwardHistory held", "Eligible v2 weeks exist but no player awards are available")
+            return None
+        # An available week with no winners is a legitimate empty result.
         # The renderer uses same-commit code, not the persisted catalogue.
         # Keep the legacy winner/count fields intact; text is an App-only addition.
         return {**document, "LeaderReasons": history.render_player_leader_reasons(document)}
