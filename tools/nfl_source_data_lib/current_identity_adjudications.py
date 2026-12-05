@@ -33,6 +33,12 @@ _MERGE_ANCHOR_ATTRIBUTES = "attribute-agreement"
 _MERGE_ANCHOR_SHARED = "shared-provider-token"
 _MERGE_SHARED_PROVIDERS = frozenset({"GSIS", "Sleeper", "ESPN", "PFR", "PFF", "Yahoo"})
 _MERGE_REQUIRED_ATTRIBUTES = frozenset({"BirthDate", "NormalizedName", "Position"})
+# Issue #1768 (owner approved 2026-12-05): a reviewed pair with equal normalized name and equal
+# birth date, no contradicting provider key and the GSIS-bearing record as target may be merged
+# without a shared token or equal position. The duplicate is re-found on every run through its
+# own listed tokens, because the builder re-creates a retired duplicate under a fresh seed ID.
+PAIR_RULE = "name-birthdate-no-contradiction"
+_PAIR_REQUIRED_ATTRIBUTES = frozenset({"BirthDate", "NormalizedName"})
 _CONFLICT_POLICY_BY_KIND = {
     _REASSIGNMENT_KIND: "reject-active-conflict",
     _OVERRIDE_KIND: "override-named-upstream-claim",
@@ -223,6 +229,55 @@ def normalize_person_name(value: Any) -> str:
     return "".join(ch for ch in str(value or "").lower() if ch.isalnum())
 
 
+def _validate_pair_rule_merge(
+    item: dict[str, Any], *, context: str, normalized_duplicates: list[str]
+) -> dict[str, Any]:
+    """Format-validate a merge decided by the reviewed name + birth date pair rule."""
+    if item.get("PairRule") != PAIR_RULE:
+        raise ValueError(f"{context}.PairRule must be '{PAIR_RULE}'")
+    anchors = item.get("IndependentAnchors")
+    if (
+        not isinstance(anchors, list)
+        or len(anchors) != 1
+        or not isinstance(anchors[0], dict)
+        or anchors[0].get("Kind") != _MERGE_ANCHOR_ATTRIBUTES
+        or not _PAIR_REQUIRED_ATTRIBUTES <= {str(v) for v in anchors[0].get("Fields") or []}
+    ):
+        raise ValueError(
+            f"{context}.IndependentAnchors must be exactly one '{_MERGE_ANCHOR_ATTRIBUTES}' "
+            f"anchor with Fields {sorted(_PAIR_REQUIRED_ATTRIBUTES)} for a '{PAIR_RULE}' merge"
+        )
+    _required_text(anchors[0], "Summary", context=f"{context}.IndependentAnchors[0]")
+    tokens = item.get("DuplicateTokens")
+    # An empty list is valid for a token-less shell record that is found by its persisted ID.
+    if not isinstance(tokens, list):
+        raise ValueError(f"{context}.DuplicateTokens must be an array for a '{PAIR_RULE}' merge")
+    normalized: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for index, entry in enumerate(tokens):
+        place = f"{context}.DuplicateTokens[{index}]"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{place} must be an object")
+        token = (_required_text(entry, "Provider", context=place),
+                 _required_text(entry, "ExternalID", context=place))
+        if token in seen:
+            raise ValueError(f"{place} duplicates a listed token")
+        seen.add(token)
+        normalized.append({"Provider": token[0], "ExternalID": token[1]})
+    if item.get("ContaminatedTokens") is not None:
+        raise ValueError(f"{context}.ContaminatedTokens is not allowed for a '{PAIR_RULE}' merge")
+    return {
+        "DuplicateCanonicalPlayerIDs": sorted(normalized_duplicates),
+        "IndependentAnchors": [
+            {"Kind": _MERGE_ANCHOR_ATTRIBUTES, "Fields": sorted(str(v) for v in anchors[0]["Fields"]),
+             "Summary": str(anchors[0]["Summary"])}
+        ],
+        "ContaminatedTokens": [],
+        "PairRule": PAIR_RULE,
+        "DuplicateTokens": sorted(normalized, key=lambda t: (t["Provider"], t["ExternalID"])),
+    }
+
+
 def _validate_duplicate_merge(
     item: dict[str, Any],
     *,
@@ -253,6 +308,12 @@ def _validate_duplicate_merge(
                 f"{duplicate_id}"
             )
         normalized_duplicates.append(duplicate_id)
+
+    pair_rule = item.get("PairRule")
+    if pair_rule is not None:
+        return _validate_pair_rule_merge(
+            item, context=context, normalized_duplicates=normalized_duplicates
+        )
 
     anchors = item.get("IndependentAnchors")
     if not isinstance(anchors, list) or len(anchors) < 2:
@@ -378,7 +439,11 @@ def verify_duplicate_pair(
             f"{adjudication['TargetCanonicalPlayerID']}: {reason}"
         )
 
-    for field, key in (("BirthDate", "BirthDates"), ("Position", "Positions"), ("name", "Names")):
+    pair_rule = adjudication.get("PairRule") == PAIR_RULE
+    checked = (("BirthDate", "BirthDates"), ("name", "Names")) if pair_rule else (
+        ("BirthDate", "BirthDates"), ("Position", "Positions"), ("name", "Names"),
+    )
+    for field, key in checked:
         target_values = {str(v) for v in target_view.get(key) or set() if str(v or "").strip()}
         duplicate_values = {str(v) for v in duplicate_view.get(key) or set() if str(v or "").strip()}
         if len(target_values) != 1 or target_values != duplicate_values:
@@ -397,7 +462,7 @@ def verify_duplicate_pair(
         provider: {v for v in values if (provider, v) not in contaminated}
         for provider, values in (duplicate_view.get("IDs") or {}).items()
     }
-    for anchor in adjudication["IndependentAnchors"]:
+    for anchor in [] if pair_rule else adjudication["IndependentAnchors"]:
         kind = anchor.get("Kind")
         external_id = str(anchor.get("ExternalID") or "")
         if kind == _MERGE_ANCHOR_CROSS:
@@ -412,7 +477,17 @@ def verify_duplicate_pair(
             ):
                 break
     else:
-        reject("no declared cross-provider or shared-token anchor is carried by both records")
+        if not pair_rule:
+            reject("no declared cross-provider or shared-token anchor is carried by both records")
+        # The pair rule also needs a strong target and a duplicate without its own GSIS ID.
+        if not target_ids.get("GSIS"):
+            reject("the target must carry a GSIS ID")
+        if duplicate_ids.get("GSIS"):
+            reject("the duplicate carries a GSIS ID of its own")
+        listed = {(t["Provider"], t["ExternalID"]) for t in adjudication.get("DuplicateTokens") or []}
+        carried = {(p, v) for p, values in duplicate_ids.items() for v in values}
+        if not listed <= carried:
+            reject(f"listed duplicate tokens are not carried by the duplicate: {sorted(listed - carried)}")
     for provider in sorted(set(target_ids) & set(duplicate_ids)):
         if target_ids[provider] and duplicate_ids[provider] and target_ids[provider] != duplicate_ids[provider]:
             reject(
