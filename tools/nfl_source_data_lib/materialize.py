@@ -12,6 +12,7 @@ from provider_mapping_store import write_provider_mappings
 from .identity_redirect import (
     IdentityRedirectError,
     carry_forward_ledger,
+    scan_partition_collisions,
     ledger_payload,
     load_ledger,
     validate_redirect_map,
@@ -158,10 +159,17 @@ def _materialize(
     )
     for duplicate in sorted(set(redirect_ledger) & live_ids):
         raise IdentityRedirectError(f"retired CanonicalPlayerID is live again: {duplicate}")
+    collisions = scan_partition_collisions(repo_root, redirect_ledger)
+    if collisions:
+        raise IdentityRedirectError(
+            "redirect would merge two rows of one partition key: " + "; ".join(collisions[:20])
+        )
     if unrecognized:
         print(
             f"redirect ledger: {len(unrecognized)} entries carried forward, "
-            "their merge has already converged in the persisted identities"
+            "their merge has already converged in the persisted identities: "
+            + ", ".join(sorted(unrecognized)[:50])
+            + (" ..." if len(unrecognized) > 50 else "")
         )
 
     draft_dataset = datasets["nflverse.draft-picks"]

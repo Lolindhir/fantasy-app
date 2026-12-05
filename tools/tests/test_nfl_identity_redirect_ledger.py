@@ -86,5 +86,24 @@ class LedgerTests(unittest.TestCase):
             self.assertEqual(load_pair_vetoes(root), {("ab", "2000-01-01")})
 
 
+
+
+class PartitionCollisionScan(unittest.TestCase):
+    def test_scan_detects_duplicate_and_target_in_one_key(self):
+        import json, tempfile
+        from pathlib import Path
+        from nfl_source_data_lib.identity_redirect import scan_partition_collisions
+        dup, tgt = "NFLP-" + "a" * 20, "NFLP-" + "b" * 20
+        with tempfile.TemporaryDirectory() as tmp:
+            nfl = Path(tmp) / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / "2020"
+            nfl.mkdir(parents=True)
+            rows = [{"CanonicalPlayerID": dup, "Week": 1}, {"CanonicalPlayerID": tgt, "Week": 1}]
+            (nfl / "1.json").write_text(json.dumps({"Players": rows}))
+            self.assertEqual(1, len(scan_partition_collisions(Path(tmp), {dup: tgt})))
+            rows[1]["Week"] = 2
+            (nfl / "1.json").write_text(json.dumps({"Players": rows}))
+            self.assertEqual([], scan_partition_collisions(Path(tmp), {dup: tgt}))
+
+
 if __name__ == "__main__":
     unittest.main()

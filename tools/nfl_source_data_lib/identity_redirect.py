@@ -8,6 +8,7 @@ decisions and never persisted, so adding it changes no stored byte. Pure functio
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -226,3 +227,45 @@ def resolve_loaded(path: Path, payload: Any) -> Any:
     if len(tail) < 2 or tail[0] != "nfl" or tail[1] in {"identities", "platform"}:
         return payload
     return resolve_payload(payload, cached_redirect_map(Path(*parts[:index])))
+
+
+_ID_PATTERN = re.compile(r"NFLP-[0-9a-f]{20}")
+_KEY_FIELDS = ("Season", "Week", "GameID", "Team", "TeamID", "Round", "Pick", "PickNumber", "SeasonType")
+
+
+def _row_lists(node: Any, path: tuple[str, ...] = ()):
+    if isinstance(node, list):
+        if any(isinstance(item, dict) and "CanonicalPlayerID" in item for item in node):
+            yield path, [item for item in node if isinstance(item, dict)]
+        for item in node:
+            yield from _row_lists(item, path + ("[]",))
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield from _row_lists(value, path + (str(key),))
+
+
+def scan_partition_collisions(
+    repo_root: Path, redirect: Mapping[str, str], data_source_root: str = DATA_SOURCE_ROOT
+) -> list[str]:
+    """R2 gate: files under data-source/nfl where resolving would merge two rows of one key.
+
+    Only files that mention a retired ID are parsed. Identity and platform files are skipped.
+    Returns human-readable findings; an empty list means no collision.
+    """
+    base = Path(repo_root) / data_source_root / "nfl"
+    retired = set(redirect)
+    findings: list[str] = []
+    if not retired or not base.is_dir():
+        return findings
+    for path in sorted(base.rglob("*.json")):
+        relative = path.relative_to(base)
+        if relative.parts[0] in {"identities", "platform"}:
+            continue
+        text = path.read_text(encoding="utf-8-sig")
+        if not retired.intersection(_ID_PATTERN.findall(text)):
+            continue
+        for list_path, rows in _row_lists(json.loads(text)):
+            keys = tuple(f for f in _KEY_FIELDS if any(f in row for row in rows))
+            for key in partition_collisions(rows, redirect, key_fields=keys):
+                findings.append(f"{relative.as_posix()} {'.'.join(list_path)} key={key!r}")
+    return findings
