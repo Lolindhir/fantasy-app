@@ -995,6 +995,9 @@ def _apply_duplicate_merges(
             (str(a["Provider"]), str(a["ExternalID"]))
             for a in decision.get("IndependentAnchors") or []
             if a.get("Kind") == "shared-provider-token"
+        } | {
+            (str(t["Provider"]), str(t["ExternalID"]))
+            for t in decision.get("DuplicateTokens") or []
         }
 
         def carries_shared_token(indexes: list[int]) -> bool:

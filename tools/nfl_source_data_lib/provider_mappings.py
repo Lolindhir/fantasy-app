@@ -270,6 +270,19 @@ def build_provider_mapping_payload(
         )
 
     if live_identities is not None:
+        # Empty shells (identity records without any provider ID, left over from consumed
+        # duplicates) are no live party: a conflict needs two live parties (Issue #1768).
+        shell_ids = {
+            str(record.get("CanonicalPlayerID") or "")
+            for record in live_identities
+            if not (record.get("IDs") or {}) and not (record.get("IDAliases") or {})
+        }
+
+        def shell_only(item: dict[str, Any]) -> bool:
+            owners = {str(v) for v in item.get("CanonicalPlayerIDs") or []}
+            return len(owners - shell_ids) < 2
+
+        mapping_conflicts = [item for item in mapping_conflicts if not shell_only(item)]
         reproduced = {conflict_key(item) for item in mapping_conflicts}
         holders: dict[tuple[str, str], set[str]] = defaultdict(set)
         for identity_record in live_identities:
@@ -285,15 +298,22 @@ def build_provider_mapping_payload(
         def rederive(item: dict[str, Any]) -> dict[str, Any] | None:
             """Return the conflict to keep (possibly with its current season cut off) or None."""
 
-            if (
-                int(item.get("LastObservedSeason") or 0) != observation_season
-                or str(item.get("Status") or "ambiguous") != "ambiguous"
-                or conflict_key(item) in reproduced
-            ):
-                return item  # historical, other status or reproduced by today's claims
+            if str(item.get("Status") or "ambiguous") != "ambiguous":
+                return item  # other status
+            if int(item.get("LastObservedSeason") or 0) != observation_season:
+                # Historical: an empty shell is no party. Withdrawn only if the one live party
+                # carries the token today (H1/H2, Issue #1768); otherwise it stays as evidence.
+                if shell_only(item):
+                    live = {str(v) for v in item.get("CanonicalPlayerIDs") or []} - shell_ids
+                    held = holders.get((str(item.get("Provider")), str(item.get("ExternalID"))), set())
+                    if live and live <= held:
+                        return None
+                return item
+            if conflict_key(item) in reproduced:
+                return item  # reproduced by today's claims between two live parties
             held_by = holders.get((str(item.get("Provider")), str(item.get("ExternalID"))), set())
             competing = {str(v) for v in item.get("CanonicalPlayerIDs") or []}
-            if len(competing & held_by) >= 2:
+            if len(competing & held_by) >= 2 and not shell_only(item):
                 return item  # still two live holders: stays quarantined
             first = int(item.get("FirstObservedSeason") or observation_season)
             if first < observation_season:
