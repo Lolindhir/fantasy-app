@@ -6,8 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from .canonical_identity import identity_lookup
+from .pair_recognizer import recognize_pairs
 from .current_identity_adjudications import (
     MERGE_KIND,
+    PAIR_RULE,
     load_current_identity_adjudications,
     normalize_person_name,
     validate_current_identity_adjudications_against_state,
@@ -731,8 +733,9 @@ def current_identity_adjudication_state(
         if clean(row.get(CANONICAL_PLAYER_ID_FIELD))
     }
     decisions = load_current_identity_adjudications(repo_root, known_ids, observation_season)
+    auto_decisions = _auto_pair_decisions(players, decisions)
     if not decisions:
-        return [], []
+        return auto_decisions, []
     mappings = load_provider_mappings(repo_root, {}) or {}
     statuses = validate_current_identity_adjudications_against_state(
         decisions,
@@ -747,7 +750,49 @@ def current_identity_adjudication_state(
         for decision in decisions
         if status_by_id.get(decision["AdjudicationID"]) in _APPLICABLE_ADJUDICATION_STATUSES
     ]
-    return applicable, statuses
+    return applicable + auto_decisions, statuses
+
+
+def _auto_pair_decisions(
+    players: list[dict[str, Any]], explicit: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Duplicate merges recognized by rule from the persisted identities (Issue #1768).
+
+    Same pair rule as the reviewed pair adjudications, no hand-written entry: every duplicate with
+    exactly one fitting GSIS target becomes a synthetic merge decision, which the ordinary merge
+    step verifies again on the real candidate evidence. Duplicates that an explicit decision
+    already covers are left to that decision. Ambiguous pairs are never merged.
+    """
+    # Identities an explicit decision names (target, source or duplicate) are never retired
+    # automatically: the reviewed decision keeps ownership of them and must still find them.
+    covered = {
+        str(value)
+        for decision in explicit
+        for key in ("TargetCanonicalPlayerID", "SourceCanonicalPlayerIDs", "DuplicateCanonicalPlayerIDs")
+        for value in (decision.get(key) if isinstance(decision.get(key), list) else [decision.get(key)])
+        if value
+    }
+    result: list[dict[str, Any]] = []
+    for pair in recognize_pairs(players)["Pairs"]:
+        duplicate_id = pair["DuplicateCanonicalPlayerID"]
+        if duplicate_id in covered or pair["TargetCanonicalPlayerID"] in covered:
+            continue
+        result.append(
+            {
+                "AdjudicationID": f"auto-pair-{duplicate_id}",
+                "ResolutionKind": MERGE_KIND,
+                "TargetCanonicalPlayerID": pair["TargetCanonicalPlayerID"],
+                "DuplicateCanonicalPlayerIDs": [duplicate_id],
+                "SourceCanonicalPlayerIDs": [duplicate_id],
+                "Provenance": "auto-recognized duplicate pair: equal normalized name and birth date, "
+                "no contradicting provider ID (Issue #1768)",
+                "PairRule": PAIR_RULE,
+                "IndependentAnchors": [],
+                "DuplicateTokens": [],
+                "ContaminatedTokens": [],
+            }
+        )
+    return result
 
 
 def _adjudicated_tokens(decision: dict[str, Any]) -> set[tuple[str, str]]:
@@ -959,6 +1004,41 @@ def _view_from_candidates(members: list[IdentityCandidate]) -> dict[str, Any]:
     }
 
 
+def _auto_pair_decisions_from_components(
+    uf: UnionFind,
+    candidates: list[IdentityCandidate],
+    explicit: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Recognize duplicate pairs on the finished candidate graph, every run (Issue #1768).
+
+    The persisted records are not an input: a duplicate that an earlier run retired is re-created
+    from the upstream rows each run, so only the component graph is stable. Components get the
+    same pair rule as the reviewed adjudications; the ordinary merge step verifies each pair again.
+    """
+    records: list[dict[str, Any]] = []
+    for indexes in _component_members(uf, candidates).values():
+        members = [candidates[idx] for idx in indexes]
+        existing = {m.existing_internal_id for m in members if m.existing_internal_id}
+        if len(existing) > 1:
+            continue
+        view = _view_from_candidates(members)
+        names, births = sorted(view["Names"]), sorted(view["BirthDates"])
+        if len(names) != 1 or len(births) != 1:
+            continue
+        ids = {provider: sorted(values) for provider, values in view["IDs"].items()}
+        records.append(
+            {
+                "CanonicalPlayerID": next(iter(existing), None) or stable_internal_id(_seed_for_component(members)),
+                "Name": names[0],
+                "BirthDate": births[0],
+                "Position": next(iter(sorted(view["Positions"])), ""),
+                "IDs": {provider: values[0] for provider, values in ids.items()},
+                "IDAliases": {provider: values[1:] for provider, values in ids.items() if len(values) > 1},
+            }
+        )
+    return _auto_pair_decisions(records, explicit)
+
+
 def _apply_duplicate_merges(
     uf: UnionFind,
     candidates: list[IdentityCandidate],
@@ -1132,6 +1212,11 @@ def build_identities(
     uf = _build_components(candidates)
     upgraded_candidates = _apply_placeholder_gsis_upgrades(uf, candidates)
     adjudicated_transfers.update(_apply_duplicate_merges(uf, candidates, adjudications))
+    adjudicated_transfers.update(
+        _apply_duplicate_merges(
+            uf, candidates, _auto_pair_decisions_from_components(uf, candidates, adjudications)
+        )
+    )
     components = _component_members(uf, candidates)
 
     root_internal: dict[int, str] = {}
