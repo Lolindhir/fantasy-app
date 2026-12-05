@@ -19,10 +19,18 @@ export interface WeeklyRecapKeyPlayer {
   Points: number;
 }
 
+/** App-only rendered result text, not an input to any award calculation. */
+export interface WeeklyRecapAwardResultPresentation {
+  Value: string | null;
+  Unit: string | null;
+  Detail: string | null;
+}
+
 export interface WeeklyRecapBestManager {
   CanonicalLeagueRosterID: string;
   FantasyTeamID: string | number;
   PotentialPoints: number;
+  Presentation?: WeeklyRecapAwardResultPresentation;
 }
 
 export interface WeeklyRecapBestCoach extends WeeklyRecapBestManager {

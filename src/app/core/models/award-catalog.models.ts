@@ -20,7 +20,7 @@ export interface AwardCatalogDefinition {
     Icon: unknown;
     Category: { ID: string; Name: string; Order: number };
     Order: number;
-    Variants?: Record<string, { Name?: string }>;
+    Variants?: Record<string, { Name?: string; Templates?: Record<string, string> }>;
   };
   RulePresentations: AwardRulePresentation[];
 }
@@ -74,7 +74,9 @@ function validDefinition(value: unknown): value is AwardCatalogDefinition {
     && Number.isInteger(category['Order'])
     && (variants === undefined || (record(variants)
       && Object.values(variants).every(variant => record(variant)
-        && (variant['Name'] === undefined || nonempty(variant['Name'])))));
+        && (variant['Name'] === undefined || nonempty(variant['Name']))
+        && (variant['Templates'] === undefined || (record(variant['Templates'])
+          && Object.values(variant['Templates']).every(template => typeof template === 'string'))))));
 }
 
 /** A missing or incompatible catalogue must never invalidate otherwise valid award results. */

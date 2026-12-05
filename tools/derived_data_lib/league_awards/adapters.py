@@ -8,8 +8,10 @@ productive owner.
 from __future__ import annotations
 
 from typing import Any, Mapping
+from decimal import Decimal, ROUND_HALF_UP, localcontext
+from copy import deepcopy
 
-from .catalog import SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id
+from .catalog import SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, render_variant_text
 from .contracts import Scope, TeamWitnesses, make_result, metric, winner
 
 _SEASON_META = {
@@ -195,6 +197,53 @@ def legacy_team_week_results(results: list[dict[str, Any]]) -> dict[str, Any]:
                                       **{source: (int(value) if isinstance(value, float) and value.is_integer() else value)
                                          for source, target, _ in fields for value in (metrics[target],)}})
     return projected
+
+
+def _display_number(value: Any, decimals: int, *, fixed: bool = False) -> str | None:
+    """Match the legacy en-US display precision, not the selection precision."""
+    if type(value) not in (int, float):
+        return None
+    number = Decimal(str(value))
+    if not number.is_finite():
+        return None
+    with localcontext() as ctx:
+        ctx.prec = max(28, number.adjusted() + decimals + 3)
+        rounded = number.quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
+    text = format(rounded, f",.{decimals}f")
+    return text if fixed or "." not in text else text.rstrip("0").rstrip(".")
+
+
+def render_weekly_recap_app_display(model: dict) -> dict:
+    """Add result-only presentation to the compatibility App delivery.
+
+    The stored weekly-recaps and neutral awards products are untouched.
+    Iterate the existing TWP bridge; never select, count, sort or derive metrics.
+    Numeric precision affects text only. Old App files without it remain readable.
+    """
+    delivered = deepcopy(model)
+    for week in delivered["Weeks"]:
+        awards = week.get("TeamAwards")
+        if not awards or awards.get("State") != "available":
+            continue
+        for legacy, definition_id, fields in _TEAM_AWARDS:
+            for winner in awards[legacy]:
+                values = {}
+                for source, _, unit in fields:
+                    value = _display_number(winner.get(source), 1 if unit == "percent" else 2,
+                                            fixed=unit == "percent")
+                    if value is not None:
+                        values[source] = value
+                if legacy == "BestCoach":
+                    value = render_variant_text(definition_id, "recap", "Value", values) if "EfficiencyPercent" in values else None
+                    detail = (render_variant_text(definition_id, "recap", "Detail", values)
+                              if {"ActualStarterPoints", "PotentialPoints"} <= values.keys() else None)
+                    unit = None
+                else:
+                    value = render_variant_text(definition_id, "recap", "Value", values) if "PotentialPoints" in values else None
+                    detail = None
+                    unit = render_variant_text(definition_id, "recap", "Unit", values) if value is not None else None
+                winner["Presentation"] = {"Value": value, "Unit": unit, "Detail": detail}
+    return delivered
 
 
 def player_week_awards(awards: Mapping[str, Any] | None, witnesses: TeamWitnesses, week: int,

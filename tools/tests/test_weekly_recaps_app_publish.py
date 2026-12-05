@@ -72,6 +72,50 @@ class WriteTests(PublishCase):
         self.assertEqual(["public/data/past_seasons/WeeklyRecaps/WeeklyRecaps_2025.json"], changed)
         self.assertEqual("old", self.stamps()["WeeklyRecaps"])
 
+    def test_team_award_app_display_preserves_raw_facts_and_writer_noop(self):
+        from derived_data_lib.league_awards import adapters
+        model = {"Season": "2026", "Weeks": [
+            {"Week": 1, "TeamAwards": {"State": "available",
+                "BestManager": [{"CanonicalLeagueRosterID": "r1", "FantasyTeamID": 1, "PotentialPoints": 229.165}],
+                "BestCoach": [{"CanonicalLeagueRosterID": "r2", "FantasyTeamID": 2, "EfficiencyPercent": 89.4911,
+                               "ActualStarterPoints": 179, "PotentialPoints": 200.02, "MissedPoints": 21.02}]}},
+            {"Week": 2, "TeamAwards": {"State": "unavailable", "BestManager": [], "BestCoach": []}},
+            {"Week": 3},
+            {"Week": 4, "TeamAwards": {"State": "available", "BestManager": [],
+                "BestCoach": [{"CanonicalLeagueRosterID": "r3", "FantasyTeamID": 3, "EfficiencyPercent": None,
+                               "ActualStarterPoints": 0, "PotentialPoints": None}]}},
+        ]}
+        original = json.loads(json.dumps(model))
+        for season in (2025, 2026):
+            self.product(season, {**model, "Season": str(season)})
+        writer = Writer(self.root, NOW)
+        publish.write_current(self.root, LEAGUE, writer)
+        with mock.patch.object(publish, "history_matchup_seasons", return_value=[2025]):
+            publish.write_history(self.root, LEAGUE, writer)
+        writer.finish()
+        for season, path in [(2026, self.data / "WeeklyRecaps.json"),
+                             (2025, self.data / "past_seasons/WeeklyRecaps/WeeklyRecaps_2025.json")]:
+            actual = json.loads(path.read_text())
+            awards = actual["Weeks"][0]["TeamAwards"]
+            self.assertEqual({"Value": "229.17", "Unit": " pts", "Detail": None},
+                             awards["BestManager"][0].pop("Presentation"))
+            self.assertEqual({"Value": "89.5%", "Unit": None, "Detail": "179 / 200.02 possible pts"},
+                             awards["BestCoach"][0].pop("Presentation"))
+            self.assertEqual({"Value": None, "Unit": None, "Detail": None},
+                             actual["Weeks"][3]["TeamAwards"]["BestCoach"][0].pop("Presentation"))
+            self.assertEqual({**original, "Season": str(season)}, actual)
+        self.assertEqual(original, model)
+        self.assertEqual(original, publish._model(self.root, LEAGUE, 2026))
+        writer = Writer(self.root, datetime(2026, 11, 1, tzinfo=timezone.utc))
+        publish.write_current(self.root, LEAGUE, writer)
+        with mock.patch.object(publish, "history_matchup_seasons", return_value=[2025]):
+            publish.write_history(self.root, LEAGUE, writer)
+        self.assertEqual([], writer.finish())
+        with mock.patch.object(adapters, "render_variant_text", return_value="Changed template"):
+            changed = adapters.render_weekly_recap_app_display(model)
+            self.assertEqual("Changed template", changed["Weeks"][0]["TeamAwards"]["BestCoach"][0]["Presentation"]["Detail"])
+        self.assertEqual(original, model)
+
     def test_missing_award_history_never_falls_back_to_recap_archive(self):
         archive = self.data / "past_seasons" / "WeeklyRecaps" / "WeeklyRecaps_2025.json"
         write_json(archive, {"Season": "2025", "Weeks": [{"Week": 1, "PlayerAwards": {"State": "available"}}]})

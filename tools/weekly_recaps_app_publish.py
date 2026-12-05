@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from derived_data_lib.league_lifecycle import LifecycleError  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data_lib.weekly_recaps import WeeklyRecapsError
-from derived_data_lib.league_awards import contracts, history, storage  # noqa: E402
+from derived_data_lib.league_awards import adapters, contracts, history, storage  # noqa: E402
 from league_metadata import list_league_ids, model_for, load_league_metadata
 from data_roots import data_meta_dir  # noqa: E402
 from league_standings_sources import StandingsSourceError, current_season, manifest, manifest_seasons  # noqa: E402
@@ -49,7 +49,7 @@ def _model(repo_root: Path, league_id: str, season: int) -> dict:
 def write_current(repo_root: Path, league_id: str, writer: Writer) -> dict[int, dict]:
     season = current_season(manifest(repo_root, league_id))
     model = _model(repo_root, league_id, season)
-    writer.put("WeeklyRecaps.json", model, "WeeklyRecaps")
+    writer.put("WeeklyRecaps.json", adapters.render_weekly_recap_app_display(model), "WeeklyRecaps")
     return {season: model}
 
 
@@ -62,7 +62,7 @@ def write_history(repo_root: Path, league_id: str, writer: Writer) -> dict[int, 
         except EXPECTED_ERRORS as error:
             warn(f"Historical WeeklyRecaps {season} not published", f"{type(error).__name__}: {error}")
             continue
-        writer.put(f"past_seasons/WeeklyRecaps/WeeklyRecaps_{season}.json", model)
+        writer.put(f"past_seasons/WeeklyRecaps/WeeklyRecaps_{season}.json", adapters.render_weekly_recap_app_display(model))
         models[season] = model
     return models
 

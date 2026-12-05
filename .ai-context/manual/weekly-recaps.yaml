@@ -15,7 +15,7 @@ purpose: >-
   canonical facts, products and data-meta. It replaces public/requests/RequestWeeklyRecaps.ps1 and
   public/requests/utils/league/WeeklyRecapUtils.psm1, which read the consumer files Matchups.json and Schedule.json. The result is
   computed (pattern of week-finality.yaml, league-lifecycle.yaml, decision-windows.yaml and matchup-context.yaml); since ADR-089 (Issue #1571) additionally persisted as the product data-derived/weekly-recaps.
-  public/data/WeeklyRecaps.json and past_seasons/WeeklyRecaps/WeeklyRecaps_<season>.json stay App deliveries with unchanged contracts.
+  public/data/WeeklyRecaps.json and past_seasons/WeeklyRecaps/WeeklyRecaps_<season>.json stay App deliveries with unchanged legacy fields and optional C3 result presentation.
 
 winProbability:
   issue: 1443
@@ -51,7 +51,7 @@ architecture:
     - The result is a pure function of explicit inputs. There is no clock input, because only final weeks go in.
     - Facts come only from the canonical league matchup rows (pairings through matchup_context.canonical_pairings, starters and points through fantasy_game_context.canonical_matchup_facts), nfl_schedule_games.build_schedule (App game IDs and final scores), the canonical weekly rosters, the league-standings product (neutral team order), the team-week-performance product with the canonical league matchups (TeamAwards), week_finality and data-meta. public/data is never an input.
     - v1 introduces no new selection rule or award. It reproduces the PowerShell behaviour 1:1; the only intended value difference is R2.
-    - The WeeklyRecaps.json contract (SchemaVersion 1) is unchanged.
+    - The WeeklyRecaps.json contract (SchemaVersion 1) retains all legacy fields; optional App-only team winner Presentation is additive.
 
 decisions:
   R1: Computed function plus persisted product (amended by ADR-089). resolve(CanonicalLeagueID, Season) returns the season model; tools/awards_materialize.py persists the compatibility projection, tools/weekly_recaps_app_publish.py renders the App files from it only on a semantic difference.
@@ -91,6 +91,7 @@ selectionRules:
   keyGames: >-
     The top 2 NFL games by the sum of starter points; tiebreaks fantasy matchup count, fantasy team count, starter count (all descending),
     then kickoff (ascending), then GameID. Fewer than 2 games with starter production fails closed. Final scores come from the canonical schedule; a missing score fails closed.
+  teamAwardPresentation: Optional App-only winner Presentation (Value, Unit, Detail, nullable strings) is rendered from validated numeric fields by the code catalogue display variant; the Shared Derived recap stays byte-compatible. No calculation or invented RuleID.
   teamAwards: >-
     Best Manager and Best Coach are projected from data-derived/team-week-performance per ADR-063. A missing partition gives State unavailable
     with empty winner lists, never zero. An incompatible or contradictory partition fails closed. Roster IDs map to FantasyTeamID only through the
@@ -164,7 +165,7 @@ playerAwards:
 
 nonGoals:
   - New selection rules beyond the four player awards of Issue #499.
-  - Changes to the WeeklyRecaps.json contract other than R2 at the edge, the additive lineupEfficiency fields (Issue #1408) and the additive PlayerAwards field (Issue #499).
+  - Changes to the WeeklyRecaps.json contract other than R2 at the edge, the additive lineupEfficiency fields (Issue #1408) and the additive PlayerAwards field (Issue #499), except the approved C3 optional App-only result presentation.
   - Frontend counting or selection of awards (the frontend only displays).
 
 migration:

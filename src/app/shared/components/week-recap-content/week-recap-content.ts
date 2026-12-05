@@ -7,6 +7,7 @@ import type { FantasyTeam, FantasyTeamSummary } from '../../../core/models/leagu
 import type { NFLTeam, Player, PlayerIdentitySummary } from '../../../core/models/player.models';
 import type {
   WeeklyRecapBestManager,
+  WeeklyRecapBestCoach,
   WeeklyRecapKeyGame,
   WeeklyRecapKeyPlayer,
   WeeklyRecapPlayerAwardEntry,
@@ -237,6 +238,15 @@ export class WeekRecapContentComponent implements OnChanges {
     const loser = upset.loserTeamID === null ? 'the favorite' : this.teamLabel(upset.loserTeamID);
     const chance = upset.winnerChance === null ? '' : ` with a ${upset.winnerChance} percent pregame chance`;
     return `Biggest underdog win${upset.level === 'upset' ? ' (upset)' : ''}: ${winner} beat ${loser}${chance}`;
+  }
+
+  /** Neutral legacy-file fallbacks; no award-specific sentence reconstruction. */
+  legacyCoachMetricPair(winner: WeeklyRecapBestCoach): string {
+    return [this.formatFantasyPoints(winner.ActualStarterPoints), this.formatFantasyPoints(winner.PotentialPoints)].join(' / ');
+  }
+
+  legacyPointsUnit(value: number | null | undefined): string {
+    return typeof value === 'number' && Number.isFinite(value) ? ' pts' : '';
   }
 
   formatAwardEfficiency(value: number | null | undefined): string {

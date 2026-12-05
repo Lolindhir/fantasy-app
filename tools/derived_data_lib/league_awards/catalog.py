@@ -136,9 +136,12 @@ def definitions() -> list[dict[str, Any]]:
         _definition("most-improved", "Most Improved", "💪", regular, 6,
                     rules=_season_rules("Highest improvement score compared with the previous season.", ("improvement-score",))),
         _definition("best-manager", "Best Manager", "🏅", weekly_team, 1, period="week",
-                    description="Highest legal best-ball potential points."),
+                    description="Highest legal best-ball potential points.",
+                    variants={"recap": {"Templates": {"Value": "{PotentialPoints}", "Unit": " pts"}}}),
         _definition("best-coach", "Best Coach", "🎯", weekly_team, 2, period="week",
-                    description="Highest actual lineup efficiency."),
+                    description="Highest actual lineup efficiency.",
+                    variants={"recap": {"Templates": {"Value": "{EfficiencyPercent}%",
+                                                     "Detail": "{ActualStarterPoints} / {PotentialPoints} possible pts"}}}),
     ]
     for order, (key, label, plural, icon, hint, metrics) in enumerate((
         ("week-mvp", "Week MVP", "Week MVPs", "🏆", "Highest-scoring player of the week", ("points",)),
@@ -252,7 +255,22 @@ def render_text(definition_id: str, rule_id: str, template_id: str, values: dict
     rule = next((rule for rule in item["RulePresentations"] if rule["RuleID"] == rule_id), None)
     if rule is None or template_id not in rule.get("Templates", {}):
         raise ValueError("Unknown rule presentation template")
-    template = rule["Templates"][template_id]
+    return format_text(rule["Templates"][template_id], values)
+
+
+def render_variant_text(definition_id: str, variant: str, template_id: str, values: dict[str, Any]) -> str:
+    """Format presentation-only templates, without inventing a rule for a source projection."""
+    item = next((item for item in definitions() if item["DefinitionID"] == definition_id), None)
+    if item is None:
+        raise ValueError(f"Unknown definition {definition_id!r}")
+    templates = item["Display"].get("Variants", {}).get(variant, {}).get("Templates", {})
+    if template_id not in templates:
+        raise ValueError("Unknown display variant template")
+    return format_text(templates[template_id], values)
+
+
+def format_text(template: str, values: dict[str, Any]) -> str:
+    """Shared safe scalar substitution for both rule and display-variant templates."""
     parts = []
     for literal, field, spec, conversion in Formatter().parse(template):
         parts.append(literal)

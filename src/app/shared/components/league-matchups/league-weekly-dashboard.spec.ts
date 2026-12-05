@@ -254,10 +254,12 @@ const recap: WeeklyRecapsReadModel = {
     TeamAwards: {
       State: 'available',
       BestCoach: [
-        { CanonicalLeagueRosterID: 'coach-2', FantasyTeamID: 2, EfficiencyPercent: 89.4911, ActualStarterPoints: 179, PotentialPoints: 200.02, MissedPoints: 21.02 }
+        { CanonicalLeagueRosterID: 'coach-2', FantasyTeamID: 2, EfficiencyPercent: 89.4911, ActualStarterPoints: 179, PotentialPoints: 200.02, MissedPoints: 21.02,
+          Presentation: { Value: '89.5%', Unit: null, Detail: '179 / 200.02 possible pts' } }
       ],
       BestManager: [
-        { CanonicalLeagueRosterID: 'manager-1', FantasyTeamID: 1, PotentialPoints: 229.16 }
+        { CanonicalLeagueRosterID: 'manager-1', FantasyTeamID: 1, PotentialPoints: 229.16,
+          Presentation: { Value: '229.16', Unit: ' pts', Detail: null } }
       ]
     },
     KeyPlayers: [
@@ -507,6 +509,22 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     expect(cards[0].getAttribute('aria-label')).toBe('Award (best-coach) award');
     expect(cards[0].textContent).toContain('89.5%');
     expect(cards[1].textContent).toContain('229.16');
+  });
+
+  it('uses published metric text and keeps old numeric-only recaps readable', () => {
+    const changed: WeeklyRecapsReadModel = JSON.parse(JSON.stringify(recap));
+    const awards = changed.Weeks[0].TeamAwards!;
+    awards.BestCoach[0].Presentation = { Value: 'Published value', Unit: null, Detail: 'Published detail' };
+    delete awards.BestManager[0].Presentation;
+    dataService.getWeeklyRecaps.and.returnValue(of(changed));
+    fixture.destroy();
+    fixture = TestBed.createComponent(LeagueMatchupsComponent);
+    fixture.componentInstance.league = makeLeague();
+    fixture.detectChanges();
+    const cards = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.weekly-recap-award'));
+    expect(cards[0].querySelector('.weekly-recap-award-value')?.textContent?.trim()).toBe('Published value');
+    expect(cards[0].querySelector('.weekly-recap-award-extra')?.textContent?.trim()).toBe('Published detail');
+    expect(cards[1].querySelector('.weekly-recap-award-value')?.textContent).toContain('229.16');
   });
 
   it('does not show award cards when weekly recap awards are unavailable', () => {
