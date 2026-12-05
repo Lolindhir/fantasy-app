@@ -237,15 +237,15 @@ _ID_PATTERN = re.compile(r"NFLP-[0-9a-f]{20}")
 _KEY_FIELDS = ("Season", "Week", "GameID", "Team", "TeamID", "Round", "Pick", "PickNumber", "SeasonType")
 
 
-def _row_lists(node: Any, path: tuple[str, ...] = ()):
-    if isinstance(node, list):
-        if any(isinstance(item, dict) and "CanonicalPlayerID" in item for item in node):
-            yield path, [item for item in node if isinstance(item, dict)]
-        for item in node:
+def _row_lists(value_: Any, path: tuple[str, ...] = ()):
+    if isinstance(value_, list):
+        if any(isinstance(item, dict) and "CanonicalPlayerID" in item for item in value_):
+            yield path, [item for item in value_ if isinstance(item, dict)]
+        for item in value_:
             yield from _row_lists(item, path + ("[]",))
-    elif isinstance(node, dict):
-        for key, value in node.items():
-            yield from _row_lists(value, path + (str(key),))
+    elif isinstance(value_, dict):
+        for key, child in value_.items():
+            yield from _row_lists(child, path + (str(key),))
 
 
 def scan_partition_collisions(
