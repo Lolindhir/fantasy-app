@@ -7,6 +7,8 @@ decisions and never persisted, so adding it changes no stored byte. Pure functio
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
@@ -95,3 +97,22 @@ def partition_collisions(
         key = tuple(row.get(field) for field in key_fields) + (resolve_canonical_id(redirect, original),)
         seen.setdefault(key, set()).add(original)
     return sorted((key for key, originals in seen.items() if len(originals) > 1), key=repr)
+
+
+_ADJUDICATIONS = "nfl/identities/current-identity-adjudications.json"
+
+
+def load_redirect_map(repo_root: Path, data_source_root: str = "data-source") -> dict[str, str]:
+    """Shared reader entry point: redirect map of every reviewed duplicate merge.
+
+    Redirects are permanent (not season-bound), so all merge decisions count. A missing
+    adjudication file yields an empty map; a malformed one fails closed.
+    """
+    path = Path(repo_root) / data_source_root / _ADJUDICATIONS
+    if not path.is_file():
+        return {}
+    payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    entries = payload.get("Adjudications") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise IdentityRedirectError(f"Adjudications must be an array: {path}")
+    return build_redirect_map(entries)
