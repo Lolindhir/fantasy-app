@@ -5,6 +5,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
+from ci_tier import deep_only  # noqa: E402
 from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
 from nfl_source_data_lib.identity import (
     IdentityCandidate,
@@ -582,6 +583,7 @@ class ReviewedHistoricalTransferLookupTests(unittest.TestCase):
 
 
 class CurrentReviewedRepairGraphGuard(unittest.TestCase):
+    @deep_only("real-source identity rebuild takes about eight minutes; the Deep identity replay runs it")
     def test_reviewed_repair_preserves_existing_gsis_owners(self):
         """Real-source guard: no patched input, no unapproved GSIS move or speculative ID."""
         import json
