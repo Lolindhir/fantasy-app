@@ -4,6 +4,7 @@ import { TeamSeasonLookup } from '../services/team-season.service';
 import { RegularSeasonStandingsListComponent } from '../components/regular-season-standings-list/regular-season-standings-list';
 import {
   buildCurrentStandings,
+  buildAwardLegend,
   buildLeagueLegacy,
   buildSeasonHistory,
   buildSeasonResults,
@@ -310,5 +311,25 @@ describe('C4 catalogue-driven season occurrences', () => {
     expect([row.name, row.icon, row.owner, row.teamAvatar, row.statDisplay])
       .toEqual(['Award', '•', 'Team 2', 'assets/default-team-avatar.png', 'Exact result text']);
     expect(row.ownerAvatar).toBeNull();
+  });
+});
+
+describe('C4 catalogue-owned category legend', () => {
+  it('keeps published count and order with catalogue decoration or neutral fallback', () => {
+    const source = league(true);
+    source.Standings.push({ Season: 'AllTime', RegularSeason: [], AwardLegend: [
+      { DefinitionID: 'award-legend', RuleID: 'award-legend-v1', CategoryID: 'special', Occurrences: 2 },
+      { DefinitionID: 'award-legend', RuleID: 'award-legend-v1', CategoryID: 'regular-season', Occurrences: 14 }
+    ] });
+    const catalog: AwardCatalogReadModel = {
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+      Definitions: [{ DefinitionID: 'clutch-peaker', Kind: 'award', SubjectKind: 'team', PeriodKind: 'season',
+        Display: { Name: 'Name', Plural: null, Description: null, Icon: null, Order: 1,
+          Category: { ID: 'special', Name: 'New category text', Order: 1, Icon: { Kind: 'unicode', CodePoints: ['1F3AF'] } } },
+        RulePresentations: [] }]
+    };
+    expect(buildAwardLegend(source, catalog).map(row => [row.key, row.displayText, row.icon, row.occurrences]))
+      .toEqual([['special', 'New category text', '🎯', 2], ['regular-season', 'Awards', '•', 14]]);
+    expect(buildAwardLegend(source).map(row => row.occurrences)).toEqual([2, 14]);
   });
 });

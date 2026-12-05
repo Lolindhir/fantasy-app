@@ -1,7 +1,7 @@
 import type { AwardInStanding, FantasyTeam, League } from '../../core/models/fantasy.models';
 import { isSeasonAwardOccurrence, type FantasyTeamSummary, type LegacyHighlightFact, type Standing,
-  type StandingAward, type SeasonAwardSubject } from '../../core/models/league.models';
-import { awardPresentation, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+  type StandingAward, type SeasonAwardSubject, type LeagueLegacyOccurrence } from '../../core/models/league.models';
+import { awardCategoryPresentation, awardPresentation, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { TeamSeasonLookup, TeamSeasonIdentity } from '../services/team-season.service';
 
 export interface CurrentStandingRow<T extends FantasyTeamSummary = FantasyTeamSummary> {
@@ -88,6 +88,7 @@ export interface LeagueLegacyHighlight {
   owner: string;
   valueDisplay: string;
   reason: string;
+  subject?: SeasonAwardSubject;
 }
 
 export interface LeagueLegacyViewModel<T extends FantasyTeamSummary = FantasyTeamSummary> {
@@ -297,9 +298,18 @@ export function buildAllTimeRegularSeasonStandings<T extends FantasyTeamSummary>
 }
 
 /** UI-only projection of the generator-owned legend; no aggregation of season awards. */
-export function buildAwardLegend(league: Pick<League, 'Standings'>): AwardLegendItem[] {
+export function buildAwardLegend(league: Pick<League, 'Standings'>, catalog?: AwardCatalogReadModel | null): AwardLegendItem[] {
   const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.AwardLegend ?? [];
-  return facts.map(fact => ({
+  if (facts.some(fact => 'CategoryID' in fact)) {
+    return facts.flatMap(fact => {
+      if (!('CategoryID' in fact)) return [];
+      const presentation = awardCategoryPresentation(catalog, fact.CategoryID);
+      return [{ key: fact.CategoryID, icon: presentation.icon, name: presentation.label,
+        displayText: presentation.label, tooltip: buildAwardTooltip(presentation.label, fact.Occurrences),
+        order: presentation.order, occurrences: fact.Occurrences }];
+    });
+  }
+  return facts.flatMap(fact => 'Key' in fact ? [{
     key: fact.Key,
     icon: unicodeToEmoji(fact.IconUnicode),
     name: fact.DisplayText,
@@ -307,23 +317,38 @@ export function buildAwardLegend(league: Pick<League, 'Standings'>): AwardLegend
     tooltip: buildAwardTooltip(fact.DisplayText, fact.Occurrences),
     order: fact.Order,
     occurrences: fact.Occurrences
-  }));
+  }] : []);
 }
 
-export function buildLeagueLegacy<T extends FantasyTeamSummary>(league: Pick<League, 'Standings'>, teams: T[]): LeagueLegacyViewModel<T> {
+export function buildLeagueLegacy<T extends FantasyTeamSummary>(league: Pick<League, 'Standings'>, teams: T[],
+  context?: SeasonAwardPresentationContext, variant?: 'leaderboard'): LeagueLegacyViewModel<T> {
   const overallStandings = buildAllTimeStandings(teams);
   const regularSeasonStandings = buildAllTimeRegularSeasonStandings(teams);
-  const awardLegend = buildAwardLegend(league);
+  const awardLegend = buildAwardLegend(league, context?.catalog);
   const teamById = new Map(teams.map(team => [String(team.TeamID), team]));
   const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.LegacyHighlights ?? [];
 
   return {
     highlights: facts
-      .map(fact => projectLegacyHighlight(fact, teamById))
+      .map(fact => 'DefinitionID' in fact
+        ? projectNormalizedLegacyHighlight(fact, context, variant)
+        : projectLegacyHighlight(fact, teamById))
       .filter((highlight): highlight is LeagueLegacyHighlight => highlight !== null),
     overallStandings,
     regularSeasonStandings,
     awardLegend
+  };
+}
+
+function projectNormalizedLegacyHighlight(fact: LeagueLegacyOccurrence, context?: SeasonAwardPresentationContext,
+                                          variant?: 'leaderboard'): LeagueLegacyHighlight {
+  const presentation = awardPresentation(context?.catalog, fact.DefinitionID, fact.RuleID, variant);
+  const identity = resolveSeasonAwardIdentity(fact.Subject, context?.lookup);
+  return {
+    key: fact.DefinitionID, icon: presentation.icon, title: presentation.label,
+    owner: identity?.Owner || `Team ${fact.Subject.TeamID}`, subject: fact.Subject,
+    valueDisplay: variant === 'leaderboard' ? fact.Presentation.LeaderboardValue : fact.Presentation.Value,
+    reason: presentation.description ?? ''
   };
 }
 

@@ -70,8 +70,9 @@ def validate_icon(icon: dict[str, Any]) -> None:
             raise ValueError("Invalid Unicode icon scalar")
 
 
-def _category(key: str, label: str, order: int) -> dict[str, Any]:
-    return {"ID": key, "Name": label, "Order": order}
+def _category(key: str, label: str, order: int, icon: str | None = None) -> dict[str, Any]:
+    return {"ID": key, "Name": label, "Order": order,
+            **({"Icon": unicode_icon(icon)} if icon is not None else {})}
 
 
 def _rule(rule_id: str, description: str | None = None,
@@ -104,8 +105,8 @@ def _season_rules(description: str | None = None, metrics: tuple[str, ...] = ())
 
 def definitions() -> list[dict[str, Any]]:
     """Return fresh JSON-ready definitions, in explicit stable catalogue order."""
-    regular = _category("regular-season", "Regular Season", 2)
-    special = _category("special", "Special", 1)
+    regular = _category("regular-season", "Regular Season", 2, "🔥")
+    special = _category("special", "Special", 1, "🎯")
     weekly_team = _category("weekly-team", "Team Awards", 1)
     weekly_player = _category("weekly-player", "Player Awards", 2)
     achievement = _category("placement", "Achievements", 1)
@@ -187,7 +188,8 @@ def definitions() -> list[dict[str, Any]]:
                                           "LeaderboardValueSingular": "{Count} Season award", "LeaderboardValuePlural": "{Count} Season awards"},
     }
     for key, templates in legacy_templates.items():
-        by_id[key]["RulePresentations"] = [{**_rule("league-legacy-v1"), "Templates": templates}]
+        by_id[key]["RulePresentations"] = [{**_rule("league-legacy-v1", by_id[key]["Display"]["Description"]),
+                                            "Templates": templates}]
     by_id["award-legend"]["RulePresentations"] = [_rule("award-legend-v1")]
     by_id["player-award-history"]["RulePresentations"] = [_rule("player-award-history-v1")]
     for alias, key in PLAYER_ALIASES:
@@ -216,6 +218,7 @@ def semantic_digest(value: Any) -> str:
 def validate_definitions(items: list[dict[str, Any]]) -> None:
     seen: set[str] = set()
     player_aliases: dict[str, str] = {}
+    categories: dict[str, dict] = {}
     for item in items:
         key = item["DefinitionID"]
         if not isinstance(key, str) or not _ID.fullmatch(key) or key in seen:
@@ -228,6 +231,11 @@ def validate_definitions(items: list[dict[str, Any]]) -> None:
                 raise ValueError(f"Invalid or duplicate legacy player alias: {alias!r}")
             player_aliases[alias] = key
         display = item["Display"]
+        category = display["Category"]
+        if category.get("Icon") is not None:
+            validate_icon(category["Icon"])
+        if categories.setdefault(category["ID"], category) != category:
+            raise ValueError(f"Contradictory display category: {category['ID']}")
         if display["Icon"] is not None:
             validate_icon(display["Icon"])
         if not isinstance(display["Name"], str) or not display["Name"].strip():

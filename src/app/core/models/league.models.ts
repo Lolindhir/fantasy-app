@@ -151,6 +151,24 @@ export interface LegacyHighlightFact {
   Count?: number;
 }
 
+export interface LeagueLegacyOccurrence {
+  DefinitionID: string;
+  RuleID: string;
+  Subject: SeasonAwardSubject;
+  Count?: number;
+  Presentation: { Value: string; LeaderboardValue: string };
+}
+
+export interface AwardLegendOccurrence {
+  DefinitionID: string;
+  RuleID: string;
+  CategoryID: string;
+  Occurrences: number;
+}
+
+export type StandingLegacyHighlight = LegacyHighlightFact | LeagueLegacyOccurrence;
+export type StandingAwardLegend = AwardLegendFact | AwardLegendOccurrence;
+
 export interface AwardLegendFact {
   Key: string;
   DisplayText: string;
@@ -168,8 +186,8 @@ export interface Standing {
   /** Shared Derived current season only; absent in older App publications. */
   Weeks?: StandingWeek[];
   /** AllTime-only consumer projections; absent in older App publications. */
-  LegacyHighlights?: LegacyHighlightFact[];
-  AwardLegend?: AwardLegendFact[];
+  LegacyHighlights?: StandingLegacyHighlight[];
+  AwardLegend?: StandingAwardLegend[];
 }
 
 export interface RawLeague {
