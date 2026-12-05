@@ -160,6 +160,15 @@ describe('Regular Season Champion achievement', () => {
     expect(outcome.teams.some(row => row.isRegularSeasonChampion)).toBeFalse();
   });
 
+  it('does not infer an achievement when the normalized list is explicitly empty', () => {
+    const source = league(true);
+    source.Standings[0].Achievements = [];
+    const history = buildSeasonHistory(source).seasons[0];
+    expect(history.champion).toBeUndefined();
+    expect(history.regularSeasonWinner).toBeUndefined();
+    expect(buildSeasonResults([team(2, 1), team(4, 4)], source).regularSeasonChampion).toBeUndefined();
+  });
+
   it('filters only the legacy placement award, leaving other special/dynamic awards intact', () => {
     expect(getCurrentSeasonAwards(league(true)).map(row => 'Name' in row ? row.Name : row.DefinitionID)).toEqual(['Clutch Peaker']);
   });

@@ -3,6 +3,7 @@ import { isSeasonAwardOccurrence, type FantasyTeamSummary, type LegacyHighlightF
   type StandingAward, type SeasonAwardSubject, type LeagueLegacyOccurrence } from '../../core/models/league.models';
 import { awardCategoryPresentation, awardPresentation, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { TeamSeasonLookup, TeamSeasonIdentity } from '../services/team-season.service';
+import { placementWinnerTeamIds } from './championship.util';
 
 export interface CurrentStandingRow<T extends FantasyTeamSummary = FantasyTeamSummary> {
   team: T;
@@ -221,9 +222,11 @@ export function findPublishedPointDifferentialLeader(
 export function buildSeasonResults(teams: FantasyTeam[], league?: League): SeasonResultsViewModel {
   const seasonStanding = league?.Standings?.find(standing => standing.Season === league.Season);
   // A completed playoff result is required before a seasonal achievement is awarded.
-  const winner = league?.IsFinished && seasonStanding?.Playoffs?.some(row => row.Place === 1)
-    ? seasonStanding.RegularSeason.find(row => row.Place === 1)
-    : undefined;
+  const regularWinnerId = league?.IsFinished && seasonStanding
+    && placementWinnerTeamIds(seasonStanding, 'champion').length
+    ? placementWinnerTeamIds(seasonStanding, 'regular-season-winner')[0] : undefined;
+  const winner = regularWinnerId === undefined ? undefined
+    : seasonStanding?.RegularSeason.find(row => String(row.TeamID) === regularWinnerId);
   const winningTeam = winner
     ? teams.find(team => String(team.TeamID) === String(winner.TeamID))
     : undefined;
@@ -410,8 +413,8 @@ export function buildSeasonHistory(league: Pick<League, 'Standings'>, context?: 
 
       return {
         season: standing.Season,
-        champion: playoffResults.find(row => row.place === 1),
-        regularSeasonWinner: regularSeasonStandings.find(row => row.place === 1),
+        champion: playoffResults.find(row => String(row.teamId) === placementWinnerTeamIds(standing, 'champion')[0]),
+        regularSeasonWinner: regularSeasonStandings.find(row => String(row.teamId) === placementWinnerTeamIds(standing, 'regular-season-winner')[0]),
         playoffResults,
         regularSeasonStandings,
         awards
