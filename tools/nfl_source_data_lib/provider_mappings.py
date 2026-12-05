@@ -298,11 +298,17 @@ def build_provider_mapping_payload(
         def rederive(item: dict[str, Any]) -> dict[str, Any] | None:
             """Return the conflict to keep (possibly with its current season cut off) or None."""
 
-            if (
-                int(item.get("LastObservedSeason") or 0) != observation_season
-                or str(item.get("Status") or "ambiguous") != "ambiguous"
-            ):
-                return item  # historical or other status
+            if str(item.get("Status") or "ambiguous") != "ambiguous":
+                return item  # other status
+            if int(item.get("LastObservedSeason") or 0) != observation_season:
+                # Historical: an empty shell is no party. Withdrawn only if the one live party
+                # carries the token today (H1/H2, Issue #1768); otherwise it stays as evidence.
+                if shell_only(item):
+                    live = {str(v) for v in item.get("CanonicalPlayerIDs") or []} - shell_ids
+                    held = holders.get((str(item.get("Provider")), str(item.get("ExternalID"))), set())
+                    if live and live <= held:
+                        return None
+                return item
             if conflict_key(item) in reproduced:
                 return item  # reproduced by today's claims between two live parties
             held_by = holders.get((str(item.get("Provider")), str(item.get("ExternalID"))), set())
