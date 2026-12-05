@@ -52,7 +52,7 @@ from league_metadata import (  # noqa: E402
 import player_valuation_sources as sources  # noqa: E402
 from derived_data_lib.league_history import build_history, drafts_document, transactions_document  # noqa: E402
 from league_history_sources import LeagueHistorySourceError, load_inputs  # noqa: E402
-from derived_data_lib.league_standings import build_season  # noqa: E402
+from derived_data_lib.league_standings import build_season, build_season_facts  # noqa: E402
 from derived_data_lib.season_statistics import resolve as resolve_season_statistics  # noqa: E402
 from derived_data_lib.rivalry import resolve as resolve_league_rivalry  # noqa: E402
 from derived_data_lib.league_teams import LeagueTeamsError, resolve as resolve_league_teams  # noqa: E402
@@ -241,7 +241,7 @@ def read_season_statistics(out_root: Path, league_id: str, season: int) -> dict[
     return json.loads(text) if text.strip() else None
 
 
-def build_league_standings(repo_root: Path, league_id: str) -> dict[int, dict[str, Any]]:
+def build_league_standings(repo_root: Path, league_id: str, *, facts_only: bool = False) -> dict[int, dict[str, Any]]:
     """Product documents of every manifest season, built chronologically (Most Improved and all-time chain on earlier seasons)."""
     manifest = standings_sources.manifest(repo_root, league_id)
     metadata = load_league_metadata(league_id, data_meta_root(repo_root))
@@ -253,12 +253,15 @@ def build_league_standings(repo_root: Path, league_id: str) -> dict[int, dict[st
     for season in standings_sources.manifest_seasons(manifest):
         inputs = standings_sources.load_season_inputs(repo_root, league_id, season, current)
         standings_model = get_model(model_for(metadata, season, "Standings"), "standings")
-        awards_model = get_model(model_for(metadata, season, "Awards"), "awards")
-        statistics = (
-            read_season_statistics(data_derived_dir(repo_root), league_id, season)
-            if getattr(awards_model, "NEEDS_SEASON_STATISTICS", False) else None
-        )
-        document = build_season(inputs, standings_model, awards_model, previous, completed_newest_first, statistics)
+        if facts_only:
+            document = build_season_facts(inputs, standings_model, completed_newest_first)
+        else:
+            awards_model = get_model(model_for(metadata, season, "Awards"), "awards")
+            statistics = (
+                read_season_statistics(data_derived_dir(repo_root), league_id, season)
+                if getattr(awards_model, "NEEDS_SEASON_STATISTICS", False) else None
+            )
+            document = build_season(inputs, standings_model, awards_model, previous, completed_newest_first, statistics)
         documents[season] = document
         previous = document
         if document["IsCompleted"]:

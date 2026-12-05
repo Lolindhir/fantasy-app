@@ -90,6 +90,73 @@ class HistoricalBaselineTests(unittest.TestCase):
                                      published.pop("LeaderReasons"))
                 self.assertEqual(published, expected)
 
+    def test_c4_facts_only_season_family_exact_real_input_parity(self):
+        from derived_data import build_league_standings
+        from derived_data_lib.league_awards import assembly, partitions
+        for league in list_league_ids(data_meta_dir(ROOT)):
+            lineage = manifest(ROOT, league)
+            current = current_season(lineage)
+            metadata = load_league_metadata(league, data_meta_dir(ROOT))
+            legacy = build_league_standings(ROOT, league)
+            facts = build_league_standings(ROOT, league, facts_only=True)
+            self.assertEqual(set(legacy), set(facts))
+            for year, old in legacy.items():
+                expected = deepcopy(old)
+                expected["SchemaVersion"] = 2
+                del expected["Awards"]
+                del expected["Models"]["Awards"]
+                for row in expected["RegularSeason"]:
+                    row.pop("ClutchPeakerScore", None)
+                    row.pop("ImprovementScore", None)
+                self.assert_exact_document(expected, facts[year], context=f"{league}/{year} facts")
+            old_family = assembly.build_season_family(ROOT, league, lineage, current, metadata, legacy)
+            candidate = assembly.build_season_family(ROOT, league, lineage, current, metadata, facts, facts_only=True)
+            self.assertEqual(set(old_family), set(candidate))
+            self.assert_exact_document(candidate, assembly.build_season_family(
+                ROOT, league, lineage, current, metadata, facts, facts_only=True), context=f"{league} repeat")
+            with self.assertRaises(ValueError):
+                assembly.build_season_family(ROOT, league, lineage, current, metadata, legacy, facts_only=True)
+            root = Path("season-awards") / league
+            self.assert_exact_document(old_family[root / "catalog.json"], candidate[root / "catalog.json"],
+                                       context=f"{league} catalogue")
+            for year in sorted(facts):
+                path = root / f"{year}.json"
+                expected = deepcopy(old_family[path])
+                receipt = partitions.season_facts_receipt(contracts.Scope.from_manifest(lineage, year),
+                                                         facts[year], model_for(metadata, year, "Awards"))
+                index = next(i for i, r in enumerate(expected["Inputs"]) if r["Role"] == "league-standings")
+                expected["Inputs"][index] = receipt
+                expected["Coverage"]["Sources"][0].update(
+                    State="facts-v2", SchemaVersion=2, ModelIDs=facts[year]["Models"])
+                self.assert_exact_document(expected, candidate[path], context=f"{league}/{year} awards")
+            # Only the source coverage/receipt changes can propagate into history.
+            old_history, new_history = old_family[root / "history.json"], candidate[root / "history.json"]
+            expected = deepcopy(old_history)
+            def migrate(coverage):
+                for season in coverage["SeasonCoverage"]:
+                    for source in season["Sources"]:
+                        if source["Product"] == "league-standings":
+                            source["State"] = "facts-v2"
+                            source["ModelIDs"].pop("Awards")
+            migrate(expected["Coverage"])
+            for aggregation in expected["Aggregations"]:
+                migrate(aggregation["Coverage"])
+            for index, receipt in enumerate(expected["Inputs"]):
+                year = int(Path(receipt["Path"]).stem)
+                old_doc = old_family[root / f"{year}.json"]
+                keys = set(dict(catalog.SEASON_ALIASES).values())
+                refs = [award_history_renderer._occurrence(r, w) for r in old_doc["Results"]
+                        if r["DefinitionID"] in keys and r["ResultState"] == "awarded" for w in r["Winners"]]
+                projection = award_history_renderer._coverage_projection(old_doc)
+                for source in projection["Sources"]:
+                    if source["Product"] == "league-standings":
+                        source["State"] = "facts-v2"
+                        source["ModelIDs"].pop("Awards")
+                expected["Inputs"][index] = contracts.input_receipt(
+                    "sibling-season", receipt["Path"], receipt["ProjectionID"],
+                    {"Coverage": projection, "HistoryBasis": old_doc["HistoryBasis"], "Occurrences": refs})
+            self.assert_exact_document(expected, new_history, context=f"{league} season award history")
+
     def test_weekly_awards_canonical_matchup_witnesses(self):
         derived = data_derived_dir(ROOT)
         checked = 0

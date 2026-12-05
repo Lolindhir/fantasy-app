@@ -277,7 +277,8 @@ def _stats_metrics(results: list[dict], statistics: dict | None) -> None:
 
 
 def _validate_season_facts(scope: Scope, facts: dict) -> None:
-    _require(facts.get("SchemaVersion") == FACTS_SCHEMA_VERSION and
+    _require(facts.get("Product") == "league-standings" and
+             type(facts.get("SchemaVersion")) is int and facts["SchemaVersion"] == FACTS_SCHEMA_VERSION and
              set(facts["Models"]) == {"Standings"} and "Awards" not in facts and
              all("ClutchPeakerScore" not in row and "ImprovementScore" not in row
                  for row in facts["RegularSeason"]), "Expected facts-only standings schema")
@@ -397,13 +398,15 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
                             "PointsAgainstPerGame", "PointsAgainstPerGameDiffLeagueAvg")
     inputs = _finality_receipts(scope, finality, expected, playoff) + [
         _identity_receipt(witness),
-        _receipt("league-standings", scope, {"Models": standings["Models"],
+    ]
+    if source_facts is not None:
+        inputs.append(season_facts_receipt(scope, source_facts, award_model_id))
+    else:
+        inputs.append(_receipt("league-standings", scope, {"Models": standings["Models"],
                  "RegularSeason": _projection(standings["RegularSeason"], standing_fields),
                  "Playoffs": _projection(standings["Playoffs"], ("TeamID", "Place", "PlaceOrdinal")),
                  "Results": results, "HistoryBasis": basis, "EvaluatedWeeks": evaluated,
-                 "Completed": standings["IsCompleted"]})]
-    if source_facts is not None:
-        inputs[-1] = season_facts_receipt(scope, source_facts, award_model_id)
+                 "Completed": standings["IsCompleted"]}))
     if previous is not None:
         _require(previous["CanonicalLeagueID"] == scope.league and previous["Season"] < scope.season,
                  "Wrong preceding standings scope")

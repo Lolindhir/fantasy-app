@@ -18,6 +18,7 @@ from team_week_performance import audit_snapshot_provenance
 from team_week_performance_sources import (_league_source, resolve_week_positions,
                                            resolve_slots_from_league, WeekSourceNotReady)
 from ..league_teams import season_teams_for
+from ..league_standings import FACTS_SCHEMA_VERSION
 from ..week_finality import resolve_week_finality
 from . import catalog, contracts, history, partitions
 
@@ -38,7 +39,7 @@ def _witness(repo_root: Path, league: str, lineage: dict, season: int) -> contra
 
 
 def build_season_family(repo_root: Path, league: str, lineage: dict, current: int,
-                        metadata: dict, standings: dict[int, dict]) -> dict[Path, dict]:
+                        metadata: dict, standings: dict[int, dict], *, facts_only: bool = False) -> dict[Path, dict]:
     """All season-awards partitions, using already computed standings facts."""
     expected = expected_seasons(lineage, current)
     if set(standings) != set(expected):
@@ -47,14 +48,17 @@ def build_season_family(repo_root: Path, league: str, lineage: dict, current: in
     previous = None
     for season in expected:
         doc = standings[season]
-        if any(doc["Models"][kind] != model_for(metadata, season, kind) for kind in ("Awards", "Standings")):
-            raise ValueError("Standings award model differs from metadata")
+        models = {kind: model_for(metadata, season, kind) for kind in ("Awards", "Standings")}
+        expected_models = {"Standings": models["Standings"]} if facts_only else models
+        if doc["SchemaVersion"] != (FACTS_SCHEMA_VERSION if facts_only else 1) or doc["Models"] != expected_models:
+            raise ValueError("Standings schema/model differs from selected season-awards input")
         witness = _witness(repo_root, league, lineage, season)
         finality = resolve_week_finality(repo_root, league, season)
         statistics = read_season_statistics(data_derived_dir(repo_root), league, season) if (
-            doc["Models"]["Awards"] != "awards-v1") else None
+            models["Awards"] != "awards-v1") else None
         docs[season] = partitions.build_season(
-            witness, finality, doc, statistics, has_previous=previous is not None, previous=previous)
+            witness, finality, doc, statistics, has_previous=previous is not None, previous=previous,
+            **({"award_model_id": models["Awards"]} if facts_only else {}))
         previous = doc
     root = Path("season-awards") / league
     files = {root / f"{season}.json": doc for season, doc in docs.items()}
