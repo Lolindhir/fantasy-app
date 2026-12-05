@@ -41,5 +41,7 @@ export interface PlayerAwardHistoryReadModel {
   Seasons: Array<{ Season: number; Weeks: number[]; Players?: PlayerAwardSeasonRanking[] }>;
   /** Absent in files generated before the Hall of Fame extension. */
   Leaders?: Partial<Record<PlayerAwardKey, PlayerAwardLeader[]>>;
+  /** Optional App-only result text, rendered with the code catalogue by the history publisher. */
+  LeaderReasons?: Partial<Record<PlayerAwardKey, string>>;
   Players: PlayerAwardHistoryPlayer[];
 }

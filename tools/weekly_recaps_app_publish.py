@@ -117,7 +117,11 @@ def award_history_document(repo_root: Path, league_id: str) -> dict | None:
             return resolver.resolve(pid, year)
 
         document = history.render_player_history(lineage, summary, documents, refs)
-        return document if has_fields else None
+        if not has_fields:
+            return None
+        # The renderer uses same-commit code, not the persisted catalogue.
+        # Keep the legacy winner/count fields intact; text is an App-only addition.
+        return {**document, "LeaderReasons": history.render_player_leader_reasons(document)}
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
         raise WeeklyRecapsError(f"Weekly award history invalid: {error}") from error
 

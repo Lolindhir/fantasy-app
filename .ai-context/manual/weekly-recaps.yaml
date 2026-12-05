@@ -154,6 +154,7 @@ playerAwards:
       MatchupHero, Heartbreaker, UnsungHero}, Total, Entries[{Season, Week, Award, FantasyTeamID, FantasyMatchupID, Points, figures}]}] sorted by Total descending, then PlayerID.
       The frontend only displays counts and lists; Name, Position and Picture come from the league-history PlayerRefs resolver (LeaguePlayerReferenceResolver, season-aware, never
       guessed in the frontend) and are the fallback for players that Players.json no longer lists.
+    leaderReasons: Optional App-only LeaderReasons map by award key, rendered from validated published leaders and the code-owned exact-rule catalogue template; older files remain readable. The frontend displays it, not another award-specific text template.
     freshness: >-
       Since C3 (ADR-101) the file is rendered from neutral weekly-awards history and validated referenced season partitions (no recap or archive is an input); League Live materializes only the
       current season, the weekly history scope all completed seasons. The file is written only on a semantic difference and updates Timestamps.json PlayerAwardHistory.

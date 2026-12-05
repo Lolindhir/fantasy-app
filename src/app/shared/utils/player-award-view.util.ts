@@ -50,16 +50,19 @@ export function buildPlayerAwardHighlights(
     const list = byKey.get(def.key) ?? [];
     if (list.length === 0) continue;
     const count = list[0].Count;
-    const description = def.description;
     const names = list.map(leader => leader.Name).join(', ');
-    const record = `${names} ${list.length > 1 ? 'share' : 'holds'} the record with ${count}.`;
+    const publishedReason = history?.LeaderReasons?.[def.key];
+    // Older history files still show the same facts, without reconstructing
+    // an award-specific result sentence from a second template.
+    const reason = typeof publishedReason === 'string' && publishedReason.trim()
+      ? publishedReason : [def.description, names, `${count}×`].filter(Boolean).join(' · ');
     result.push({
       key: `player-award-${def.key}`,
       icon: def.icon,
       title: def.label,
       owner: list.length <= 2 ? names : `${list.length} players tied`,
       valueDisplay: `${count}×`,
-      reason: description ? `${description}. ${record}` : record,
+      reason,
       leaders: list
     });
   }

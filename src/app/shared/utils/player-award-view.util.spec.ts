@@ -54,6 +54,13 @@ describe('player award view util', () => {
     expect(tiles[0].leaders).toBe(history.Leaders!['MVP']!);
   });
 
+  it('uses the published result-specific reason without rebuilding it from the current catalogue', () => {
+    const published = { ...history, LeaderReasons: { MVP: 'Published historical reason' } };
+    expect(buildPlayerAwardHighlights(published, legacyCatalog)[0].reason).toBe('Published historical reason');
+    expect(buildPlayerAwardHighlights(published, null)[0].reason).toBe('Published historical reason');
+    expect(buildPlayerAwardHighlights(history, legacyCatalog)[0].reason).toContain('Historical MVP rule');
+  });
+
   it('summarizes large ties and keeps the names in the reason', () => {
     const many = ['A', 'B', 'C'].map((n, i) => ({ PlayerID: String(i), Name: n, Position: 'RB', Count: 2 }));
     const tiles = buildPlayerAwardHighlights({ ...history, Leaders: { MVP: many } });

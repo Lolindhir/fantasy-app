@@ -389,6 +389,35 @@ def render_player_history(manifest: dict, summary: dict, documents: dict[int, di
     return {"SchemaVersion": 1, "Awards": list(aliases), "Seasons": seasons, "Leaders": leaders, "Players": players}
 
 
+def render_player_leader_reasons(document: dict) -> dict[str, str]:
+    """Result-specific App text only; consume the already validated legacy leaders.
+
+    The legacy player aliases identify weekly-recap-v2. The fixed history
+    rule supplies the template; neither this function nor the catalogue
+    selects or counts a leader. Unknown names/rules have no rendered reason.
+    """
+    definitions = {item["DefinitionID"]: item for item in catalog.definitions()}
+    reasons = {}
+    for alias, definition_id in catalog.PLAYER_ALIASES:
+        leaders = document["Leaders"].get(alias, [])
+        if not leaders:
+            continue
+        names = [leader["Name"] for leader in leaders]
+        if any(not isinstance(name, str) or not name.strip() for name in names):
+            continue
+        definition = definitions[definition_id]
+        rule = next((item for item in definition["RulePresentations"]
+                     if item["RuleID"] == "weekly-recap-v2"), None)
+        if rule is None or not rule["Description"]:
+            continue
+        reasons[alias] = catalog.render_text(definition_id, player_history_v1.MODEL_ID, "LeaderReason", {
+            "Description": rule["Description"], "LeaderNames": ", ".join(names),
+            "HoldVerb": "share" if len(leaders) > 1 else "holds",
+            "Count": leaders[0]["Count"],
+        })
+    return reasons
+
+
 def season_history(manifest: dict, documents: dict[int, dict], current: int) -> dict:
     root, expected = _prepare("season-awards", manifest, documents, current)
     league = root["CanonicalLeagueID"]

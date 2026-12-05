@@ -26,7 +26,7 @@ from weekly_recaps_materialize import materialize as materialize_recaps
 from awards_materialize import materialize as materialize_awards
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver
 from derived_data_lib.weekly_recaps import player_award_history
-from derived_data_lib.league_awards import adapters, catalog, compare, contracts, weekly_witnesses, scratch
+from derived_data_lib.league_awards import adapters, catalog, compare, contracts, weekly_witnesses, scratch, history as award_history_renderer
 from derived_data_lib.models.fixed_awards import legacy_v1, legend_v1, player_history_v1
 from team_week_performance_materialize import discover_finalized_weeks, _checked_week
 from team_week_performance import output_path, save_team_week_performance
@@ -81,7 +81,13 @@ class HistoricalBaselineTests(unittest.TestCase):
                 # Existing App output is checked only after independently rendering
                 # from the same source/Derived inputs. Never an upstream input.
                 published = read(ROOT / "public/data/PlayerAwardHistory.json")
-                self.assertEqual(published, player_award_history(models, get_ref))
+                expected = player_award_history(models, get_ref)
+                # Main may still carry the pre-cutover compatibility file. The
+                # only permitted additive field has its own exact assertion.
+                if "LeaderReasons" in published:
+                    self.assertEqual(award_history_renderer.render_player_leader_reasons(expected),
+                                     published.pop("LeaderReasons"))
+                self.assertEqual(published, expected)
 
     def test_weekly_awards_canonical_matchup_witnesses(self):
         derived = data_derived_dir(ROOT)

@@ -465,7 +465,9 @@ class ScratchPartitionTests(unittest.TestCase):
                 publish.write_award_history(root, w.scope.league, writer)
                 writer.finish()
                 target = root / "public" / "data" / "PlayerAwardHistory.json"
-                self.assertEqual(expected, json.loads(target.read_text()))
+                actual = json.loads(target.read_text())
+                self.assertEqual({}, actual.pop("LeaderReasons"))  # no names in this resolver fixture
+                self.assertEqual(expected, actual)
                 before = target.read_bytes()
                 writer = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
                 publish.write_award_history(root, w.scope.league, writer)
@@ -514,7 +516,9 @@ class ScratchPartitionTests(unittest.TestCase):
                         summary = history.weekly_history(lineage, {season: doc}, current,
                                                          missing={current: reason})
                         put(summary_path, summary)
-                        self.assertEqual(expected, publish.award_history_document(root, league))
+                        actual = publish.award_history_document(root, league)
+                        self.assertEqual({}, actual.pop("LeaderReasons"))
+                        self.assertEqual(expected, actual)
                 writer = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
                 publish.write_award_history(root, league, writer)
                 writer.finish()
@@ -792,6 +796,26 @@ class ScratchPartitionTests(unittest.TestCase):
         broken["Inputs"][0]["Digest"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "receipt"):
             history.render_player_history(lineage, broken, documents, refs)
+
+    def test_player_leader_reasons_use_catalogue_template_without_changing_leaders(self):
+        document = {"Leaders": {
+            "MVP": [{"Name": "Ada", "Count": 4}, {"Name": "Bea", "Count": 4}],
+            "MatchupHero": [{"Name": "Chris", "Count": 3}],
+            "Heartbreaker": [{"Name": None, "Count": 1}],
+            "UnsungHero": [],
+            "unknown": [{"Name": "Unknown definition", "Count": 1}],
+        }}
+        before = copy.deepcopy(document)
+        self.assertEqual({
+            "MVP": "Highest-scoring player of the week. Ada, Bea share the record with 4.",
+            "MatchupHero": "Decided a win that would otherwise have been lost. Chris holds the record with 3.",
+        }, history.render_player_leader_reasons(document))
+        self.assertEqual(before, document)
+        with patch.object(catalog, "render_text", return_value="Changed template") as render:
+            self.assertEqual({"MVP": "Changed template", "MatchupHero": "Changed template"},
+                             history.render_player_leader_reasons(document))
+            self.assertEqual(2, render.call_count)
+        self.assertEqual(before, document)
 
     def test_player_history_rejects_contradictory_aggregate_rows_and_leaders(self):
         w, recap, rows, twp = self.weekly_fixture()
