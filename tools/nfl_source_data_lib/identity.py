@@ -764,10 +764,23 @@ def load_pair_vetoes(repo_root: Path) -> set[tuple[str, str]]:
     return result
 
 
+def load_decision_ids_any_season(repo_root: Path) -> set[str]:
+    """Every CanonicalPlayerID a current-identity adjudication names, whatever its season.
+
+    Season-bound decisions are inactive after a season change, but the identities they own must
+    not become automatic merge targets then, or the first build of the new season would differ.
+    """
+    path = Path(repo_root) / DATA_SOURCE_ROOT / "nfl/identities/current-identity-adjudications.json"
+    if not path.is_file():
+        return set()
+    return set(re.findall(r"NFLP-[0-9a-f]{20}", path.read_text(encoding="utf-8-sig")))
+
+
 def _auto_pair_decisions(
     players: list[dict[str, Any]],
     explicit: list[dict[str, Any]],
     vetoes: set[tuple[str, str]] | None = None,
+    covered_extra: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Duplicate merges recognized by rule from the persisted identities (Issue #1768).
 
@@ -784,7 +797,7 @@ def _auto_pair_decisions(
         for key in ("TargetCanonicalPlayerID", "SourceCanonicalPlayerIDs", "DuplicateCanonicalPlayerIDs")
         for value in (decision.get(key) if isinstance(decision.get(key), list) else [decision.get(key)])
         if value
-    }
+    } | set(covered_extra or ())
     result: list[dict[str, Any]] = []
     for pair in recognize_pairs(players)["Pairs"]:
         duplicate_id = pair["DuplicateCanonicalPlayerID"]
@@ -1024,6 +1037,7 @@ def _auto_pair_decisions_from_components(
     candidates: list[IdentityCandidate],
     explicit: list[dict[str, Any]],
     vetoes: set[tuple[str, str]] | None = None,
+    covered_extra: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Recognize duplicate pairs on the finished candidate graph, every run (Issue #1768).
 
@@ -1052,7 +1066,7 @@ def _auto_pair_decisions_from_components(
                 "IDAliases": {provider: values[1:] for provider, values in ids.items() if len(values) > 1},
             }
         )
-    return _auto_pair_decisions(records, explicit, vetoes)
+    return _auto_pair_decisions(records, explicit, vetoes, covered_extra)
 
 
 def _apply_duplicate_merges(
@@ -1237,7 +1251,8 @@ def build_identities(
             uf,
             candidates,
             _auto_pair_decisions_from_components(
-                uf, candidates, adjudications, load_pair_vetoes(repo_root)
+                uf, candidates, adjudications, load_pair_vetoes(repo_root),
+                load_decision_ids_any_season(repo_root),
             ),
             applied=auto_merges,
         )
