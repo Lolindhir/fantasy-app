@@ -732,6 +732,15 @@
       "note": "Reviewed existing production read boundary; runtime coverage pending."
     },
     {
+      "id": "population-resolver-reviewed-redirects",
+      "root": "source",
+      "pattern": "nfl/identities/current-identity-adjudications.json",
+      "reader": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
+      "caller": "tools/players_league_scoring.py:from_repo",
+      "role": "input",
+      "note": "Issue #1768 approved shared read-time redirect boundary: SleeperIdentityResolver uses reviewed duplicate-merge decisions for retired canonical IDs; observed in Full Audit #47560890268 for both matchup-context and App delivery. No broad identity-source permission."
+    },
+    {
       "id": "outlook-league",
       "root": "source",
       "pattern": "leagues/*/seasons/*/league.json",

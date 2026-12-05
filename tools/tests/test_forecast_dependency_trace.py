@@ -143,6 +143,42 @@ from forecast_dependency_trace import ROOTS
         with self.assertRaisesRegex(TraceError, "Expected one read rule"):
             classify_reads(unknown.events, self.rules)
 
+    def test_population_resolver_reads_only_reviewed_redirect_boundary(self):
+        identities = Path(DATA_SOURCE_ROOT, "nfl", "identities")
+        self.put(identities / "players.json", {"Players": [
+            {"CanonicalPlayerID": "live", "IDs": {"GSIS": "00-test"}}
+        ]})
+        # The mapping store may use the persisted schema's partition layout;
+        # isolate this existing dependency, not the redirect file read.
+        adjudications = identities / "current-identity-adjudications.json"
+        self.put(adjudications, {"Adjudications": [{
+            "ResolutionKind": "confirmed-canonical-duplicate-merge",
+            "TargetCanonicalPlayerID": "live", "DuplicateCanonicalPlayerIDs": ["retired"]
+        }]})
+        result = self.run_code("""
+from pathlib import Path
+from unittest.mock import patch
+from players_league_scoring import SleeperIdentityResolver
+with patch('players_league_scoring.load_provider_mappings', return_value={'Mappings': [
+    {'Provider': 'Sleeper', 'ExternalID': 'p', 'FirstObservedSeason': 2024,
+     'LastObservedSeason': 2025, 'CanonicalPlayerID': 'retired'}
+]}):
+    assert SleeperIdentityResolver.from_repo(Path.cwd()).resolve('p', 2025) == ('live', 'resolved')
+""")
+        rows = classify_reads(result.events, self.rules, own_product="matchup-context")
+        self.assertEqual({"population-resolver-players", "population-resolver-reviewed-redirects"},
+                         {row["rule"] for row in rows})
+        self.assertTrue(all(row["role"] == "input" for row in rows))
+        self.assertFalse(any(event.get("write") for event in result.events))
+        # Same file, but not the reviewed resolver call path: still fail closed.
+        unknown = self.run_code("""
+from pathlib import Path
+from nfl_source_data_lib.identity_redirect import load_redirect_map
+assert load_redirect_map(Path.cwd()) == {'retired': 'live'}
+""")
+        with self.assertRaisesRegex(TraceError, "Expected one read rule"):
+            classify_reads(unknown.events, self.rules, own_product="matchup-context")
+
     def test_missing_roster_is_an_attempt_not_a_success(self):
         result = self.run_code("""
 from pathlib import Path
