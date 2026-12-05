@@ -2,16 +2,16 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-events",
   "generated_at": "2026-12-05T04:46:44.736991Z",
-  "input_fingerprint": "19f2274f1219c5f1608b26203aba35471d743c7cf5df4186b2241adcb10c6ded",
+  "input_fingerprint": "ab6d7bfda31ba5fea3d6cd91df812b9841fad656edc3680e69c81f6cb2885dea",
   "source": {
     "movement_signals": {
       "path": "fantasy-management/generated/operations/free-agent-movement-signals.json",
       "dataset_id": "free-agent-movement-signals",
-      "input_fingerprint": "02b5ae755f952dc4b51ddb7e371fb2f8d6119732140dbbd4b581d72a262e2ef8"
+      "input_fingerprint": "dcf193c49c325b75d863bcdce8d1b7c6d422ebad10b861c35ed3e703c5549846"
     },
     "previous_movement_signals": {
       "status": "available",
-      "input_fingerprint": "79c00a629522bc281f33a38a482f313bd8598110c4ca6ce81a8fa5cb55047482"
+      "input_fingerprint": "02b5ae755f952dc4b51ddb7e371fb2f8d6119732140dbbd4b581d72a262e2ef8"
     },
     "comparison_policy": "stable material state ignores window churn; pure materiality-contract migrations with identical evidence are silently rebaselined; contract plus evidence changes fail open"
   },
@@ -24,96 +24,25 @@
       "WR"
     ],
     "current_discovery_count": 254,
-    "previous_discovery_count": 255,
-    "event_count": 2,
-    "event_type_counts": {
-      "changed": 1,
-      "resolved": 1
-    },
-    "event_priority_counts": {
-      "low": 1,
-      "medium": 1
-    },
+    "previous_discovery_count": 254,
+    "event_count": 0,
+    "event_type_counts": {},
+    "event_priority_counts": {},
     "baseline_mode": "comparison"
   },
   "contract_migration": {
     "status": "not_needed",
     "current_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
     "previous_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
-    "current_evidence_fingerprint": "9b190e79f5163cd49fc7d43d23915ca6e91e7b488789fec80e4dbfbd2937fbb4",
+    "current_evidence_fingerprint": "495a54a7d47dc10715e1796b86a377116d7390c763c412c27373def7fe68b9cd",
     "previous_evidence_fingerprint": "9b190e79f5163cd49fc7d43d23915ca6e91e7b488789fec80e4dbfbd2937fbb4",
     "contract_changed": false,
-    "evidence_changed": false,
-    "comparison_event_count_before_suppression": 2,
+    "evidence_changed": true,
+    "comparison_event_count_before_suppression": 0,
     "suppressed_event_count": 0,
     "suppressed_event_type_counts": {}
   },
-  "events": [
-    {
-      "player_id": "1339",
-      "name": "Zach Ertz",
-      "position": "TE",
-      "event_type": "changed",
-      "event_priority": "medium",
-      "current_research_priority": "medium",
-      "previous_research_priority": "high",
-      "current_state_hash": "e63f5db7f8d40c7f96a7d01fdd232c3b0a3f94ba866487ea3a931ff75c5ba462",
-      "previous_state_hash": "63157db126c1f38dbf0d880975cc1edfe878adccf8aa9f6e7d18a17b8d26ceca",
-      "changed_dimensions": [
-        "research_priority"
-      ],
-      "current_material_families": [
-        "dynasty_market"
-      ],
-      "previous_material_families": [
-        "dynasty_market",
-        "role_opportunity"
-      ],
-      "current_replacement_classification": "below_rostered_boundary",
-      "previous_replacement_classification": "below_rostered_boundary",
-      "threshold_summary": [
-        {
-          "family": "dynasty_market",
-          "kind": "overall_rank_movement",
-          "severity": "medium",
-          "direction": "up"
-        },
-        {
-          "family": "dynasty_market",
-          "kind": "tier_change",
-          "severity": "high",
-          "direction": null
-        }
-      ],
-      "cross_signal_summary": [],
-      "structural_changes": [],
-      "final_roster_recommendation": null
-    },
-    {
-      "player_id": "4227",
-      "name": "Harrison Butker",
-      "position": "K",
-      "event_type": "resolved",
-      "event_priority": "low",
-      "current_research_priority": null,
-      "previous_research_priority": "medium",
-      "current_state_hash": null,
-      "previous_state_hash": "3e108c2681e3f6eb8056305bf39fcceae0ee3f0f625294a6f6f58a8f4630e706",
-      "changed_dimensions": [
-        "resolved_discovery"
-      ],
-      "current_material_families": [],
-      "previous_material_families": [
-        "role_opportunity"
-      ],
-      "current_replacement_classification": null,
-      "previous_replacement_classification": "at_or_above_rostered_boundary",
-      "threshold_summary": [],
-      "cross_signal_summary": [],
-      "structural_changes": [],
-      "final_roster_recommendation": null
-    }
-  ],
+  "events": [],
   "quality": {
     "status": "warning",
     "movement_quality_status": "warning",
