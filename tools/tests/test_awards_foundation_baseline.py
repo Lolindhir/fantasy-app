@@ -109,6 +109,8 @@ class HistoricalBaselineTests(unittest.TestCase):
                     row.pop("ClutchPeakerScore", None)
                     row.pop("ImprovementScore", None)
                 self.assert_exact_document(expected, facts[year], context=f"{league}/{year} facts")
+            legacy = {year: doc for year, doc in legacy.items() if year <= current}
+            facts = {year: doc for year, doc in facts.items() if year <= current}
             old_family = assembly.build_season_family(ROOT, league, lineage, current, metadata, legacy)
             candidate = assembly.build_season_family(ROOT, league, lineage, current, metadata, facts, facts_only=True)
             self.assertEqual(set(old_family), set(candidate))
@@ -137,7 +139,7 @@ class HistoricalBaselineTests(unittest.TestCase):
                     for source in season["Sources"]:
                         if source["Product"] == "league-standings":
                             source["State"] = "facts-v2"
-                            source["ModelIDs"].pop("Awards")
+                            source["ModelIDs"].pop("Awards", None)
             migrate(expected["Coverage"])
             for aggregation in expected["Aggregations"]:
                 migrate(aggregation["Coverage"])
