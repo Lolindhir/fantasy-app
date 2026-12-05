@@ -139,7 +139,9 @@ POSITIONAL_KEYS = POSITIONAL_RECEPTION_BONUS_KEYS | POSITIONAL_FIRST_DOWN_BONUS_
 
 
 def read_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
+    from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+    return resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
 
 
 def number(value: Any) -> float:

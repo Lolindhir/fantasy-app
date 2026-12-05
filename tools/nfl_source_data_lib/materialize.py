@@ -9,6 +9,13 @@ from .common import CANONICAL_SCHEMA_VERSION, Dataset, current_source_season, lo
 from .current_identity_adjudications import load_current_identity_adjudications
 from .draft import build_draft_files
 from provider_mapping_store import write_provider_mappings
+from .identity_redirect import (
+    IdentityRedirectError,
+    carry_forward_ledger,
+    ledger_payload,
+    load_ledger,
+    validate_redirect_map,
+)
 from .identity import build_identities, current_identity_adjudication_state
 from .lifecycle import effective_partition_payload
 from .mapping_history import build_historical_app_mapping_claims, extend_provider_mapping_payload
@@ -140,9 +147,22 @@ def _materialize(
             raise FileNotFoundError(f"Cannot materialize without raw dataset: {dataset.raw_path}")
 
     observation_season = _observation_season(repo_root)
+    auto_merges: list[dict[str, str]] = []
     canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = (
-        build_identities(repo_root, datasets, observation_season)
+        build_identities(repo_root, datasets, observation_season, auto_merges=auto_merges)
     )
+    live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
+    redirect_ledger, unrecognized = carry_forward_ledger(load_ledger(repo_root), auto_merges)
+    validate_redirect_map(
+        redirect_ledger, {str(item["CanonicalPlayerID"]): item for item in canonical}
+    )
+    for duplicate in sorted(set(redirect_ledger) & live_ids):
+        raise IdentityRedirectError(f"retired CanonicalPlayerID is live again: {duplicate}")
+    if unrecognized:
+        print(
+            f"redirect ledger: {len(unrecognized)} entries carried forward, "
+            "their merge has already converged in the persisted identities"
+        )
 
     draft_dataset = datasets["nflverse.draft-picks"]
     draft_grouped, _ = build_draft_files(draft_dataset, canonical)
@@ -284,6 +304,9 @@ def _materialize(
     identity_changed = write_json_if_changed(
         repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", identity_payload
     )
+    ledger_changed = write_json_if_changed(
+        repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json", ledger_payload(redirect_ledger)
+    )
     provider_mappings_changed = write_provider_mappings(repo_root, provider_mapping_payload)
     draft_changed = 0
     for season, payload in draft_payloads.items():
@@ -306,6 +329,8 @@ def _materialize(
     return {
         "identityCount": len(canonical),
         "identityChanged": identity_changed,
+        "redirectLedgerChanged": ledger_changed,
+        "redirectLedgerCount": len(redirect_ledger),
         "providerMappingCount": len(provider_mapping_payload.get("Mappings", [])),
         "providerMappingConflictCount": len(provider_mapping_payload.get("Conflicts", [])),
         "historicalMappingObservationCount": len(historical_claims),

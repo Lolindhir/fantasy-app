@@ -1,0 +1,90 @@
+"""Redirect ledger, pair vetoes and partition resolution for automatic duplicate merges (Issue #1768)."""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from nfl_source_data_lib import identity_redirect as ir  # noqa: E402
+from nfl_source_data_lib.identity import load_pair_vetoes  # noqa: E402
+
+
+class LedgerTests(unittest.TestCase):
+    def test_carry_forward_keeps_unrecognized_and_flags_them(self):
+        ledger, missing = ir.carry_forward_ledger({"D1": "T1", "D2": "T2"}, [{"Duplicate": "D1", "Target": "T1"}])
+        self.assertEqual(ledger, {"D1": "T1", "D2": "T2"})
+        self.assertEqual(missing, ["D2"])
+
+    def test_repointing_a_duplicate_fails_closed(self):
+        with self.assertRaises(ir.IdentityRedirectError):
+            ir.carry_forward_ledger({"D1": "T1"}, [{"Duplicate": "D1", "Target": "T9"}])
+
+    def test_payload_is_deterministic_and_has_no_timestamp(self):
+        a = ir.ledger_payload({"B": "T", "A": "T"})
+        self.assertEqual(a, ir.ledger_payload({"A": "T", "B": "T"}))
+        self.assertNotIn("Generated", json.dumps(a))
+
+    def test_chain_is_rejected(self):
+        with self.assertRaises(ir.IdentityRedirectError):
+            ir.validate_redirect_map({"A": "B", "B": "C"})
+
+    def test_resolve_payload_rewrites_only_canonical_player_id(self):
+        payload = {"Records": [{"CanonicalPlayerID": "D1", "Other": "D1"}]}
+        self.assertEqual(
+            ir.resolve_payload(payload, {"D1": "T1"}),
+            {"Records": [{"CanonicalPlayerID": "T1", "Other": "D1"}]},
+        )
+
+    def test_load_redirect_map_merges_ledger_and_decisions_and_rejects_disagreement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+            ident.mkdir(parents=True)
+            (ident / "redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": "T1"})))
+            (ident / "current-identity-adjudications.json").write_text(json.dumps({"Adjudications": [
+                {"ResolutionKind": ir.MERGE_KIND, "TargetCanonicalPlayerID": "T2", "DuplicateCanonicalPlayerIDs": ["D2"]}
+            ]}))
+            self.assertEqual(ir.load_redirect_map(root), {"D1": "T1", "D2": "T2"})
+            (ident / "current-identity-adjudications.json").write_text(json.dumps({"Adjudications": [
+                {"ResolutionKind": ir.MERGE_KIND, "TargetCanonicalPlayerID": "T9", "DuplicateCanonicalPlayerIDs": ["D1"]}
+            ]}))
+            with self.assertRaises(ir.IdentityRedirectError):
+                ir.load_redirect_map(root)
+
+    def test_resolve_loaded_resolves_nfl_partitions_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nfl = root / DATA_SOURCE_ROOT / "nfl"
+            (nfl / "identities").mkdir(parents=True)
+            (nfl / "weekly-rosters/2020").mkdir(parents=True)
+            (nfl / "identities/redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": "T1"})))
+            row = {"Records": [{"CanonicalPlayerID": "D1"}]}
+            ir._REDIRECT_CACHE.clear()
+            self.assertEqual(
+                ir.resolve_loaded(nfl / "weekly-rosters/2020/01.json", row)["Records"][0]["CanonicalPlayerID"], "T1"
+            )
+            self.assertEqual(
+                ir.resolve_loaded(nfl / "identities/players.json", row)["Records"][0]["CanonicalPlayerID"], "D1"
+            )
+
+    def test_veto_file_needs_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+            ident.mkdir(parents=True)
+            (ident / "duplicate-pair-vetoes.json").write_text(json.dumps({"Vetoes": [{"Name": "A B", "BirthDate": "2000-01-01"}]}))
+            with self.assertRaises(ValueError):
+                load_pair_vetoes(root)
+            (ident / "duplicate-pair-vetoes.json").write_text(
+                json.dumps({"Vetoes": [{"Name": "A. B", "BirthDate": "2000-01-01", "Reason": "two people"}]})
+            )
+            self.assertEqual(load_pair_vetoes(root), {("ab", "2000-01-01")})
+
+
+if __name__ == "__main__":
+    unittest.main()

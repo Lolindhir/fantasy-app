@@ -752,8 +752,22 @@ def current_identity_adjudication_state(
     return applicable, statuses
 
 
+def load_pair_vetoes(repo_root: Path) -> set[tuple[str, str]]:
+    """Hand-maintained groups (normalized name, birth date) the automatic pair rule must skip."""
+    payload = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/duplicate-pair-vetoes.json", {}) or {}
+    result: set[tuple[str, str]] = set()
+    for index, item in enumerate(payload.get("Vetoes") or []):
+        name, birth = normalize_person_name(item.get("Name")), str(item.get("BirthDate") or "").strip()
+        if not name or not birth or not str(item.get("Reason") or "").strip():
+            raise ValueError(f"duplicate-pair-vetoes.json Vetoes[{index}] needs Name, BirthDate and Reason")
+        result.add((name, birth))
+    return result
+
+
 def _auto_pair_decisions(
-    players: list[dict[str, Any]], explicit: list[dict[str, Any]]
+    players: list[dict[str, Any]],
+    explicit: list[dict[str, Any]],
+    vetoes: set[tuple[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Duplicate merges recognized by rule from the persisted identities (Issue #1768).
 
@@ -774,6 +788,8 @@ def _auto_pair_decisions(
     result: list[dict[str, Any]] = []
     for pair in recognize_pairs(players)["Pairs"]:
         duplicate_id = pair["DuplicateCanonicalPlayerID"]
+        if (pair["Name"], pair["BirthDate"]) in (vetoes or set()):
+            continue
         if duplicate_id in covered or pair["TargetCanonicalPlayerID"] in covered:
             continue
         result.append(
@@ -1007,6 +1023,7 @@ def _auto_pair_decisions_from_components(
     uf: UnionFind,
     candidates: list[IdentityCandidate],
     explicit: list[dict[str, Any]],
+    vetoes: set[tuple[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Recognize duplicate pairs on the finished candidate graph, every run (Issue #1768).
 
@@ -1035,13 +1052,14 @@ def _auto_pair_decisions_from_components(
                 "IDAliases": {provider: values[1:] for provider, values in ids.items() if len(values) > 1},
             }
         )
-    return _auto_pair_decisions(records, explicit)
+    return _auto_pair_decisions(records, explicit, vetoes)
 
 
 def _apply_duplicate_merges(
     uf: UnionFind,
     candidates: list[IdentityCandidate],
     decisions: list[dict[str, Any]],
+    applied: list[dict[str, str]] | None = None,
 ) -> dict[tuple[str, str], tuple[str, tuple[str, ...], str]]:
     """Merge the components of declared canonical duplicates into their target.
 
@@ -1110,6 +1128,8 @@ def _apply_duplicate_merges(
                 _view_from_candidates(members),
                 duplicate_id=duplicate_id,
             )
+            if applied is not None:
+                applied.append({"Duplicate": duplicate_id, "Target": target_id})
             provenance = str(decision["Provenance"])
             sources = tuple(
                 sorted(duplicate_ids | {str(v) for v in decision["SourceCanonicalPlayerIDs"]})
@@ -1138,6 +1158,7 @@ def build_identities(
     datasets: dict[str, Dataset],
     observation_season: int | None = None,
     _held_sleeper_ids: frozenset[str] = frozenset(),
+    auto_merges: list[dict[str, str]] | None = None,
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, str]],
@@ -1213,7 +1234,12 @@ def build_identities(
     adjudicated_transfers.update(_apply_duplicate_merges(uf, candidates, adjudications))
     adjudicated_transfers.update(
         _apply_duplicate_merges(
-            uf, candidates, _auto_pair_decisions_from_components(uf, candidates, adjudications)
+            uf,
+            candidates,
+            _auto_pair_decisions_from_components(
+                uf, candidates, adjudications, load_pair_vetoes(repo_root)
+            ),
+            applied=auto_merges,
         )
     )
     components = _component_members(uf, candidates)
@@ -1455,11 +1481,14 @@ def build_identities(
         value for item in canonical if (value := (item.get("IDs") or {}).get("Sleeper"))
     )
     if held_sleeper_ids - persisted_sleeper_ids:
+        if auto_merges is not None:
+            auto_merges.clear()
         return build_identities(
             repo_root,
             datasets,
             observation_season,
             _held_sleeper_ids=held_sleeper_ids,
+            auto_merges=auto_merges,
         )
     return canonical, resolved_ff_rows, source_conflicts, provider_claims, mapping_conflicts
 

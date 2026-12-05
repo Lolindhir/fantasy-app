@@ -102,6 +102,57 @@ def partition_collisions(
 
 
 _ADJUDICATIONS = "nfl/identities/current-identity-adjudications.json"
+LEDGER = "nfl/identities/redirects.json"
+LEDGER_SCHEMA_VERSION = 1
+
+
+def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
+    """Redirects of automatically recognized duplicate merges (generated, carried forward)."""
+    path = Path(repo_root) / data_source_root / LEDGER
+    if not path.is_file():
+        return {}
+    payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    entries = payload.get("Redirects") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise IdentityRedirectError(f"Redirects must be an array: {path}")
+    ledger: dict[str, str] = {}
+    for entry in entries:
+        duplicate, target = str(entry.get("Duplicate") or "").strip(), str(entry.get("Target") or "").strip()
+        if not duplicate or not target:
+            raise IdentityRedirectError(f"redirect ledger entry without Duplicate or Target: {entry}")
+        if ledger.get(duplicate, target) != target:
+            raise IdentityRedirectError(f"redirect ledger lists {duplicate} twice with different targets")
+        ledger[duplicate] = target
+    return ledger
+
+
+def carry_forward_ledger(
+    previous: Mapping[str, str], applied: Iterable[Mapping[str, str]]
+) -> tuple[dict[str, str], list[str]]:
+    """Previous entries stay forever; new merges are added. Returns (ledger, not-recognized-now).
+
+    A duplicate that now points to another target fails closed (no silent re-pointing).
+    """
+    ledger = dict(previous)
+    seen: set[str] = set()
+    for item in applied:
+        duplicate, target = str(item["Duplicate"]), str(item["Target"])
+        if ledger.get(duplicate, target) != target:
+            raise IdentityRedirectError(
+                f"duplicate {duplicate} was redirected to {ledger[duplicate]} and is now recognized for {target}"
+            )
+        ledger[duplicate] = target
+        seen.add(duplicate)
+    return ledger, sorted(set(previous) - seen)
+
+
+def ledger_payload(ledger: Mapping[str, str]) -> dict[str, Any]:
+    """Deterministic ledger document (no timestamps, so an unchanged result is a byte no-op)."""
+    return {
+        "SchemaVersion": LEDGER_SCHEMA_VERSION,
+        "Rule": "auto-pair",
+        "Redirects": [{"Duplicate": d, "Target": t} for d, t in sorted(ledger.items())],
+    }
 
 
 def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
@@ -111,10 +162,67 @@ def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT)
     adjudication file yields an empty map; a malformed one fails closed.
     """
     path = Path(repo_root) / data_source_root / _ADJUDICATIONS
-    if not path.is_file():
-        return {}
-    payload = json.loads(path.read_text(encoding="utf-8-sig"))
-    entries = payload.get("Adjudications") if isinstance(payload, dict) else None
-    if not isinstance(entries, list):
-        raise IdentityRedirectError(f"Adjudications must be an array: {path}")
-    return build_redirect_map(entries)
+    entries: list[Any] = []
+    if path.is_file():
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+        entries = payload.get("Adjudications") if isinstance(payload, dict) else None
+        if not isinstance(entries, list):
+            raise IdentityRedirectError(f"Adjudications must be an array: {path}")
+    explicit = build_redirect_map(entries)
+    ledger = load_ledger(repo_root, data_source_root)
+    for duplicate, target in ledger.items():
+        if explicit.get(duplicate, target) != target:
+            raise IdentityRedirectError(f"ledger and reviewed decision disagree for {duplicate}")
+    return {**ledger, **explicit}
+
+
+def resolve_payload(payload: Any, redirect: Mapping[str, str]) -> Any:
+    """Return ``payload`` with every ``CanonicalPlayerID`` value resolved through ``redirect``.
+
+    Frozen partitions keep the retired ID they were written with; readers resolve at load time
+    (Issue #1768, C1). An empty map returns the payload object unchanged (no copy).
+    """
+    if not redirect:
+        return payload
+    if isinstance(payload, dict):
+        return {
+            key: (resolve_canonical_id(redirect, value) if key == "CanonicalPlayerID" and isinstance(value, str)
+                  else resolve_payload(value, redirect))
+            for key, value in payload.items()
+        }
+    if isinstance(payload, list):
+        return [resolve_payload(item, redirect) for item in payload]
+    return payload
+
+
+_REDIRECT_CACHE: dict[str, dict[str, str]] = {}
+
+
+def cached_redirect_map(repo_root: Path) -> dict[str, str]:
+    """Process-wide cached ``load_redirect_map`` (the ledger is read once per repo root)."""
+    key = str(Path(repo_root).resolve())
+    if key not in _REDIRECT_CACHE:
+        _REDIRECT_CACHE[key] = load_redirect_map(Path(repo_root))
+    return _REDIRECT_CACHE[key]
+
+
+def read_json_resolved(path: Path, repo_root: Path) -> Any:
+    """Read a canonical partition and resolve retired CanonicalPlayerIDs through the redirect map."""
+    payload = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    return resolve_payload(payload, cached_redirect_map(repo_root))
+
+
+def resolve_loaded(path: Path, payload: Any) -> Any:
+    """Resolve retired CanonicalPlayerIDs of a payload read from a canonical NFL partition.
+
+    The repository root is derived from the path (the ancestor holding the data-source root);
+    files outside ``<data-source>/nfl`` and the identity files themselves are returned unchanged.
+    """
+    parts = Path(path).resolve().parts
+    if DATA_SOURCE_ROOT not in parts:
+        return payload
+    index = len(parts) - 1 - parts[::-1].index(DATA_SOURCE_ROOT)
+    tail = parts[index + 1 :]
+    if len(tail) < 2 or tail[0] != "nfl" or tail[1] in {"identities", "platform"}:
+        return payload
+    return resolve_payload(payload, cached_redirect_map(Path(*parts[:index])))

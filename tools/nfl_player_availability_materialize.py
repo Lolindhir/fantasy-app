@@ -23,7 +23,9 @@ EXIT_DIFFERENT = 3
 def _load(path: Path) -> dict:
     if not path.is_file():
         raise ValueError(f"Input unavailable: {path}")
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+    payload = resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
     if not isinstance(payload, dict):
         raise ValueError(f"Input not an object: {path}")
     return payload
