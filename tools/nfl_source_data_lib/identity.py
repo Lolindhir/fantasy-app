@@ -733,9 +733,8 @@ def current_identity_adjudication_state(
         if clean(row.get(CANONICAL_PLAYER_ID_FIELD))
     }
     decisions = load_current_identity_adjudications(repo_root, known_ids, observation_season)
-    auto_decisions = _auto_pair_decisions(players, decisions)
     if not decisions:
-        return auto_decisions, []
+        return [], []
     mappings = load_provider_mappings(repo_root, {}) or {}
     statuses = validate_current_identity_adjudications_against_state(
         decisions,
@@ -750,7 +749,7 @@ def current_identity_adjudication_state(
         for decision in decisions
         if status_by_id.get(decision["AdjudicationID"]) in _APPLICABLE_ADJUDICATION_STATUSES
     ]
-    return applicable + auto_decisions, statuses
+    return applicable, statuses
 
 
 def _auto_pair_decisions(
