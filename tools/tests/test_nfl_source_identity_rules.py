@@ -619,6 +619,11 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         rebuilt_by_id = {r["CanonicalPlayerID"]: r for r in rebuilt}
         added = set(rebuilt_by_id) - set(prior_by_id)
         lost = set(prior_by_id) - set(rebuilt_by_id)
+        # Reviewed duplicate merges retire the duplicate ID on purpose (redirect resolves it).
+        retired = {dup for d in decisions
+                   if d.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
+                   for dup in d.get("DuplicateCanonicalPlayerIDs", [])}
+        lost -= retired
         current = {(c["Provider"], c["ExternalID"]): c for c in claims}
         dob_decisions = [d for d in reviewed if d.get("ReviewedBirthDateCorrection")]
         for d in reviewed:
@@ -701,9 +706,13 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         old_conflicts = {signature(c) for c in previous.get("Conflicts", [])}
         actual_conflicts = {signature(c) for c in current.get("Conflicts", [])}
         trial_conflicts = {signature(c) for c in trial.get("Conflicts", [])}
+        retired_duplicates = {dup for d in decisions
+                              if d.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
+                              for dup in d.get("DuplicateCanonicalPlayerIDs", [])}
         lost_history = [(key, sorted(years(spans) - years(trial_intervals.get(key, []))))
                         for key, spans in old_intervals.items()
-                        if any(y < season for y in years(spans) - years(trial_intervals.get(key, [])))]
+                        if key[2] not in retired_duplicates
+                        and any(y < season for y in years(spans) - years(trial_intervals.get(key, [])))]
 
         self.assertFalse(lost_history, "Historical validity lost by reviewed transfer protection")
         self.assertFalse(trial_conflicts - actual_conflicts, "Historical protection introduced a conflict")
