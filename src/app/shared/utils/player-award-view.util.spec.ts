@@ -51,7 +51,7 @@ describe('player award view util', () => {
     expect(tiles[0].valueDisplay).toBe('3×');
     expect(tiles[0].reason).toContain('Historical MVP rule');
     expect(tiles[0].reason).not.toContain('Future rule');
-    expect(tiles[0].leaders).toBe(history.Leaders!.MVP!);
+    expect(tiles[0].leaders).toBe(history.Leaders!['MVP']!);
   });
 
   it('summarizes large ties and keeps the names in the reason', () => {
