@@ -5,6 +5,7 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
+from ci_tier import deep_only  # noqa: E402
 from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
 from nfl_source_data_lib.identity import (
     IdentityCandidate,
@@ -582,6 +583,7 @@ class ReviewedHistoricalTransferLookupTests(unittest.TestCase):
 
 
 class CurrentReviewedRepairGraphGuard(unittest.TestCase):
+    @deep_only("real-source identity rebuild takes about eight minutes; the Deep identity replay runs it")
     def test_reviewed_repair_preserves_existing_gsis_owners(self):
         """Real-source guard: no patched input, no unapproved GSIS move or speculative ID."""
         import json
@@ -600,8 +602,10 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         prior = json.loads((root / "data-source/nfl/identities/players.json").read_text(
             encoding="utf-8-sig"))["Players"]
         datasets = {d.id: d for d in load_registry(root) if d.materialize}
+        auto_merges = []
         rebuilt, _, source_conflicts, claims, mapping_conflicts = identity.build_identities(
-            root, datasets, season)
+            root, datasets, season, auto_merges=auto_merges)
+        redirect = {m["Duplicate"]: m["Target"] for m in auto_merges}
 
         def owners(rows):
             result = defaultdict(set)
@@ -612,7 +616,9 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
                         result[gsis].add(row["CanonicalPlayerID"])
             return result
 
-        before, after = owners(prior), owners(rebuilt)
+        # Automatic duplicate merges retire the duplicate ID; its redirect target owns the GSIS.
+        before = {g: {redirect.get(i, i) for i in ids} for g, ids in owners(prior).items()}
+        after = owners(rebuilt)
         moves = {g: (sorted(ids), sorted(after.get(g, set())))
                  for g, ids in before.items() if ids != after.get(g, set())}
         prior_by_id = {r["CanonicalPlayerID"]: r for r in prior}
@@ -623,7 +629,7 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         retired = {dup for d in decisions
                    if d.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
                    for dup in d.get("DuplicateCanonicalPlayerIDs", [])}
-        lost -= retired
+        lost -= retired | set(redirect)
         current = {(c["Provider"], c["ExternalID"]): c for c in claims}
         dob_decisions = [d for d in reviewed if d.get("ReviewedBirthDateCorrection")]
         for d in reviewed:

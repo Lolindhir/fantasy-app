@@ -82,7 +82,9 @@ def _read(path: Path, what: str) -> Any:
     if not text.strip():
         raise MatchupContextError(f"{what} is empty at {path}.")
     try:
-        return json.loads(text)
+        from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+        return resolve_loaded(path, json.loads(text))
     except json.JSONDecodeError as exc:
         raise MatchupContextError(f"{what} at {path} is not valid JSON: {exc}") from exc
 

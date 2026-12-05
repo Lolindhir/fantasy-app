@@ -15,6 +15,7 @@ from ci_tier import deep_only  # noqa: E402
 from nfl_source_data_lib.common import load_registry  # noqa: E402
 from nfl_source_data_lib.materialize import materialize  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
+from nfl_source_data_lib.identity_redirect import load_redirect_map  # noqa: E402
 from nfl_source_data_lib.phase1 import _ODDS_FIELD_NAMES  # noqa: E402
 from nfl_source_data_lib.player_profiles import _PROFILE_FIELDS  # noqa: E402
 from nfl_source_data_lib.common import CANONICAL_SCHEMA_VERSION  # noqa: E402
@@ -228,7 +229,7 @@ def safe_current_odds_refresh(old: dict, new: dict) -> bool:
     return before == after
 
 
-def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=()) -> bool:
+def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=(), redirect=None) -> bool:
     """Reject ownership changes except exact confirmed season-scoped transfers.
 
     The caller must derive the allowed tuples from applicable adjudications,
@@ -244,11 +245,14 @@ def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=()) ->
     if len(old_by_id) != len(before) or None in old_by_id:
         return False
     allowed = set(reviewed_transfers)
+    redirect = redirect or {}
     changes = {
         (str(player_id), record["CanonicalPlayerID"], new_by_id[player_id].get("CanonicalPlayerID"))
         for player_id, record in old_by_id.items()
         if record.get("CanonicalPlayerID") and player_id in new_by_id
         and record["CanonicalPlayerID"] != new_by_id[player_id].get("CanonicalPlayerID")
+        # An automatic duplicate merge retires the old ID behind a permanent redirect.
+        and redirect.get(record["CanonicalPlayerID"]) != new_by_id[player_id].get("CanonicalPlayerID")
     }
     rejected = changes - allowed
     print("#1756 Sleeper owner changes: " + json.dumps({
@@ -569,6 +573,16 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
         previous, rebuilt, oldmap, newmap, season,
     )
     replacements = {**same_owner_replacements, **reviewed_replacements}
+    # Automatic duplicate merges retire the duplicate ID behind a permanent redirect; the claim lives on
+    # under the redirect target (or stays under the duplicate), both are fine.
+    redirect = load_redirect_map(root)
+    def _redirected(claims):
+        merged = {}
+        for k, v in claims.items():
+            merged.setdefault((k[0], k[1], redirect.get(k[2], k[2])), []).extend(v)
+        return merged
+    if redirect:
+        before, after = _redirected(before), _redirected(after)
     lost_claims, reviewed_losses = _classify_mapping_losses(before, after, replacements, season)
     ordinary_refresh_losses = [row for row in reviewed_losses if row[0] not in reviewed_replacements]
     reviewed_losses = [row for row in reviewed_losses if row[0] in reviewed_replacements]
@@ -1140,7 +1154,8 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 old_sleeper = json.loads((SOURCE / live_sleeper).read_text(encoding="utf-8"))
                 new_sleeper = json.loads((root / live_sleeper).read_text(encoding="utf-8"))
                 self.assertTrue(
-                    safe_current_sleeper_refresh(old_sleeper, new_sleeper, reviewed_sleeper_transfers),
+                    safe_current_sleeper_refresh(old_sleeper, new_sleeper, reviewed_sleeper_transfers,
+                                                 load_redirect_map(root)),
                     "Sleeper raw refresh re-mapped a previously owned provider ID",
                 )
                 fixed.add(live_sleeper)

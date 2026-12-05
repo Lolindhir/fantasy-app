@@ -22,6 +22,7 @@ from derived_data_lib.nfl_game_detail import _season_index
 from derived_data_lib.nfl_game_detail_core import build_nfl_game_detail_v2
 from derived_data_lib.nfl_pbp_accepted_season import AcceptedPBPSeasons, _manifest
 from nfl_source_data_lib.common import current_source_season
+from nfl_source_data_lib.identity_redirect import resolve_loaded
 
 
 EXIT_DIFFERENT = 3
@@ -31,7 +32,7 @@ _VALID_GAME_ID = re.compile(r"^[0-9]{4}_[0-9]{2}_[A-Z0-9]+_[A-Z0-9]+$")
 def _json(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
-    document = json.loads(path.read_text(encoding="utf-8"))
+    document = resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
     if not isinstance(document, dict):
         raise ValueError(f"Canonical partition is not an object: {path}")
     return document
