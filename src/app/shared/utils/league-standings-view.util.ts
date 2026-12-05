@@ -131,6 +131,7 @@ export interface SeasonHistoryAwardItem {
   teamAvatar: string;
   ownerAvatar: string | null;
   statDisplay: string;
+  description?: string | null;
   tooltip: string;
   order: number;
 }
@@ -427,7 +428,7 @@ export function buildSeasonAwardItems(
           key: `${award.DefinitionID}:${award.Subject.Season}:${award.Subject.TeamID}:${award.Order}`,
           icon: presentation.icon, name: presentation.label, displayText: presentation.label,
           owner, teamName, teamAvatar: identity?.Avatar ?? 'assets/default-team-avatar.png',
-          ownerAvatar: identity?.OwnerAvatar ?? null, statDisplay,
+          ownerAvatar: identity?.OwnerAvatar ?? null, statDisplay, description: presentation.description,
           tooltip: [presentation.label, category?.Name, teamName, owner, statDisplay].filter(Boolean).join(' • '),
           order: category?.Order ?? Number.MAX_SAFE_INTEGER
         }

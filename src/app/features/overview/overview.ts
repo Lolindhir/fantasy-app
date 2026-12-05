@@ -5,7 +5,11 @@ import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
-import { map } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { forkJoin, of } from 'rxjs';
+import { DataService } from '../../core/services/data.service';
+import { TeamSeasonService } from '../../shared/services/team-season.service';
+import { isSeasonAwardOccurrence } from '../../core/models/league.models';
 
 import type {
   DraftPick,
@@ -133,6 +137,8 @@ interface SeasonLeaderCard {
 export class OverviewComponent {
 
   private readonly dataScope = inject(OverviewDataScope);
+  private readonly dataService = inject(DataService);
+  private readonly teamSeasons = inject(TeamSeasonService);
   private dialog = inject(MatDialog);
   readonly moveCategory = getMoveCategory;
   expandedTeamId: number | null = null;
@@ -143,7 +149,18 @@ export class OverviewComponent {
   }
 
   vm$ = this.dataScope.context$.pipe(
-    map(({ league, teams, drafts, players, transactions }) => {
+    switchMap(context => {
+      const current = context.league.Standings.find(standing => standing.Season === context.league.Season);
+      // Season Awards are visible on this page only after the season ends.
+      const presentation = context.league.IsFinished && current?.Awards?.some(isSeasonAwardOccurrence)
+        ? forkJoin({
+            catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null))),
+            lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
+          })
+        : of({ catalog: null, lookup: null });
+      return presentation.pipe(map(awardContext => ({ ...context, awardContext })));
+    }),
+    map(({ league, teams, drafts, players, transactions, awardContext }) => {
 
       const offSeason = league.Status === 'Off-Season';
       const draftSeason = league.Status === 'Draft-Season';
@@ -180,7 +197,9 @@ export class OverviewComponent {
       const lastWaiverPickAt = buildLastWaiverPickByTeam(transactions, currentSeason);
       const awards = buildSeasonAwardItems(
         getCurrentSeasonAwards(league),
-        league.Standings.find(standing => standing.Season === league.Season)?.Playoffs
+        league.Standings.find(standing => standing.Season === league.Season)?.Playoffs,
+        league.Season,
+        awardContext
       );
       const deadline = this.parseDeadline(league.CapDeadline);
       const deadlineDisplay = deadline.toLocaleDateString();
