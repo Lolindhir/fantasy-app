@@ -52,6 +52,15 @@ class PairRuleTests(unittest.TestCase):
         cands, uf, _, _ = self.merge(second)
         self.assertEqual(1, len(_component_members(uf, cands)))
 
+    def test_token_less_persisted_shell_is_rediscovered_every_run(self):
+        # A persisted shell (no provider IDs) with DuplicateTokens=[] is found again through
+        # its persisted CanonicalPlayerID in each run, so the merge stays stable (Opus note a).
+        decision = pair_decision(DuplicateCanonicalPlayerIDs=["NFLP-shell"], DuplicateTokens=[])
+        for _ in range(2):
+            shell = candidate({}, source="canonical-existing", existing="NFLP-shell", position="DE")
+            cands, uf, _, _ = self.merge(shell, decision)
+            self.assertEqual(1, len(_component_members(uf, cands)))
+
     def test_rejections(self):
         cases = {
             "birth date differs": dict(birth="2001-03-28"),

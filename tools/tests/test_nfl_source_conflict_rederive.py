@@ -69,11 +69,23 @@ class ConflictRederiveTests(unittest.TestCase):
         again = self._build(result, [_identity("A"), _identity("B")])
         self.assertEqual(result, again)
 
-    def test_reproduced_conflict_stays_even_with_one_holder(self):
+    def test_reproduced_conflict_with_empty_shell_is_dropped(self):
         reproduced = _conflict(["A", "B"])
         result = self._build([_conflict(["A", "B"])], [_identity("A", ESPN="X1"), _identity("B")],
                              mapping_conflicts=[reproduced])
+        self.assertEqual([], result)
+
+    def test_reproduced_conflict_between_two_live_parties_stays(self):
+        reproduced = _conflict(["A", "B"])
+        result = self._build([_conflict(["A", "B"])], [_identity("A", ESPN="X1"), _identity("B", ESPN="X2")],
+                             mapping_conflicts=[reproduced])
         self.assertEqual(1, len(result))
+
+    def test_new_shell_conflict_is_not_persisted_and_historical_shell_stays(self):
+        result = self._build([_conflict(["A", "B"], season=2025, first=2024)],
+                             [_identity("A", ESPN="X1"), _identity("B")],
+                             mapping_conflicts=[_conflict(["A", "B"], external="X9")])
+        self.assertEqual([("X1", 2025)], [(c["ExternalID"], c["LastObservedSeason"]) for c in result])
 
     def test_overlap_conflict_from_this_run_counts_as_reproduced(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -86,7 +98,7 @@ class ConflictRederiveTests(unittest.TestCase):
                 "Conflicts": [_conflict(["A", "B"])]}))
             claims = [{"Provider": "ESPN", "ExternalID": "X1", "CanonicalPlayerID": "A", "Sources": ["s"]}]
             result = build_provider_mapping_payload(
-                root, claims, [], 2026, live_identities=[_identity("A"), _identity("B")])["Conflicts"]
+                root, claims, [], 2026, live_identities=[_identity("A", ESPN="X1"), _identity("B", ESPN="X2")])["Conflicts"]
             self.assertEqual(1, len(result))
 
     def test_non_ambiguous_status_is_left_alone(self):
