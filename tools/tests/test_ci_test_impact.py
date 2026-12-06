@@ -535,6 +535,17 @@ class FastLaneContractTests(unittest.TestCase):
                 self.assertIn(f"tools/ci_suite_runner.py deep {group}", " ".join(
                     str(s.get("run", "")) for s in job["steps"]))
 
+    def test_deep_nfl_shards_partition_the_group_and_the_job_runs_every_shard(self):
+        from tools import ci_suite_runner as runner
+        modules = runner.modules_for_lane(ci.read_inventory(), "deep", "nfl-identity-replay")
+        parts = [runner.apply_shard(modules, shard) for shard in runner.SHARDS]
+        self.assertEqual(sorted(modules), sorted(sum(parts, [])))
+        self.assertTrue(all(parts))
+        job = self.jobs["deep-nfl"]
+        self.assertEqual(list(runner.SHARDS), job["strategy"]["matrix"]["shard"])
+        self.assertFalse(job["strategy"]["fail-fast"])
+        self.assertIn("--shard ${{ matrix.shard }}", " ".join(str(x.get("run", "")) for x in job["steps"]))
+
     def test_dispatch_scope_options_cover_full_and_every_deep_group(self):
         options = self.workflow[True]["workflow_dispatch"]["inputs"]["scope"]["options"]
         self.assertEqual(["full", *ci.GROUPS], options)
