@@ -21,6 +21,31 @@ from tools import ci_test_impact as ci
 
 COVERED = {"build", "build-indirect"}
 LANES = ("core", "fast", "deep")
+# Optional parallel shards of the long Deep NFL identity replay (job timeout).
+# "builders" is the remainder, so a newly registered module always lands in a shard.
+SHARD_MODULES = {
+    "canonical-replay": ("test_nfl_source_canonical_migration_replay.py",),
+    "historical-replay": (
+        "test_nfl_source_historical_identity_replay.py",
+        "test_nfl_source_historical_weekly_roster_identity.py",
+    ),
+}
+SHARDS = (*SHARD_MODULES, "builders")
+
+
+def apply_shard(modules: list[str], shard: str | None) -> list[str]:
+    if shard is None:
+        return modules
+    if shard not in SHARDS:
+        raise ValueError(f"Unknown shard: {shard}")
+    named = {f"tools/tests/{name}" for names in SHARD_MODULES.values() for name in names}
+    if shard == "builders":
+        chosen = [m for m in modules if m not in named]
+    else:
+        chosen = [m for m in modules if m in {f"tools/tests/{n}" for n in SHARD_MODULES[shard]}]
+    if not chosen:
+        raise ValueError(f"Empty shard: {shard}")
+    return chosen
 
 
 def modules_for_lane(inventory: dict, lane: str, group: str | None = None) -> list[str]:
@@ -50,11 +75,12 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("lane", choices=LANES)
     parser.add_argument("group", nargs="?", choices=ci.GROUPS)
+    parser.add_argument("--shard", choices=SHARDS, default=None)
     args = parser.parse_args()
     inventory = ci.read_inventory()
     ci.validate(ci.ROOT, inventory)
-    selected = modules_for_lane(inventory, args.lane, args.group)
-    label = " ".join(x for x in (args.lane, args.group) if x)
+    selected = apply_shard(modules_for_lane(inventory, args.lane, args.group), args.shard)
+    label = " ".join(x for x in (args.lane, args.group, args.shard) if x)
     print(f"{label}: executing {len(selected)} registered test files", flush=True)
     failed = []
     for index, path in enumerate(selected, 1):
