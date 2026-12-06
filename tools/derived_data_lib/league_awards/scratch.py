@@ -36,7 +36,7 @@ def build_league(repo_root: Path, league: str) -> tuple[dict[Path, dict], dict]:
     metadata = load_league_metadata(league, data_meta_dir(repo_root))
     validate_against_manifest(metadata, lineage)
     expected = assembly.expected_seasons(lineage, current)
-    old_standings = build_league_standings(repo_root, league)
+    old_standings = build_league_standings(repo_root, league, facts_only=False)
     old_standings = {s: old_standings[s] for s in expected}
     files = assembly.build_season_family(repo_root, league, lineage, current, metadata, old_standings)
     old_recaps, weekly_docs = {}, {}

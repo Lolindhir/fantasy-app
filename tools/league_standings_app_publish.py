@@ -1,30 +1,18 @@
 #!/usr/bin/env python3
-"""Consumer rendering and shadow comparison of the league-standings product (ADR-072, Issue #987 step 3).
+"""C4 App delivery and comparison of the persisted standings/season-awards family (#1672, ADR-101).
 
-Renders the App delivery of the Shared Derived product ``league-standings`` in the exact shape of the
-published ``public/data/Standings.json`` and of the placements that ``RequestLeague.ps1`` embeds in
-``League.json`` (``Standings`` and ``Teams[].Placements``), and compares both with the files on disk. Until the
-cutover (step 4) the PowerShell generators stay productive; this module only reads and writes nothing.
+The existing writer sequence materializes all standings facts (schema 2), then
+season awards and history, then writes Standings.json and the code catalogue.
+This module validates the complete persisted family before rendering; it never
+selects winners or reads App files as calculation inputs. RequestLeague uses the
+same render command for League.json Standings and placements. The compare
+command reports differences in both App copies, season and team placements.
+Standings timestamps change only on a semantic difference. The explicit V1
+helper mode is retained solely for old-rule parity controls.
 
-Rendering rules (identical to the current contract):
-  * ``Standings.json`` is ``AllTime`` first, then every season newest first; the weekly movement fields
-    (PreviousWeekPlace, PlaceDelta, WeeklyMovements) exist only on the rows of the current season.
-  * Playoff rows carry ``OwnerAvatar`` as CDN URL (the product stores the provider avatar ID).
-  * Placements: ``Current`` (canonical manifest season), ``Previous`` (Season - 1) and ``AllTime`` per team with the
-    Playoffs and Regular row without TeamID/Owner/TeamName. Season awards stay in the Standings sections only;
-    the placements carry no copy (Issue #1195).
-
-Numbers are compared by value (a whole double and an integer are equal); every other type, key set and list
-order must match.
-
-Usage:
-  league_standings_app_publish.py compare [--league nfl-reise] [--repo-root DIR]
-  league_standings_app_publish.py write   [--league nfl-reise] [--repo-root DIR]
-
-``write`` (cutover, Issue #987 step 4) materializes the product under data-derived/league-standings and renders
-public/data/Standings.json from it, only where the content differs semantically, and stamps Timestamps.json
-(key Standings) like Save-JsonFile did. It replaces RequestStandings.ps1; RequestLeague.ps1 keeps
-reading the rendered Standings.json, which the same chain writes first.
+Rendering preserves table/placement values and the current-season movement
+fields. Awards and achievements occur only in season sections. Numbers compare
+by value; other types, keys and array order must match.
 """
 from __future__ import annotations
 
@@ -40,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_roots import DATA_DERIVED_ROOT  # noqa: E402
 import league_standings_sources as standings_sources  # noqa: E402
 from derived_data_lib.models.standings.v1 import format_win_percentage  # noqa: E402
-from derived_data import LEAGUE_STANDINGS, build_league_standings, league_history_path, materialize_league_standings  # noqa: E402
+from derived_data import LEAGUE_STANDINGS, build_league_standings, league_history_path  # noqa: E402
 from league_metadata import (data_meta_root, default_league_id, list_league_ids,  # noqa: E402
                              load_league_metadata, model_for, validate_against_manifest)
 
@@ -194,7 +182,7 @@ def render_standings(documents: dict[int, dict[str, Any]], league_year: int) -> 
 def render_standings_from_awards(manifest: dict, league_year: int, documents: dict[int, dict],
                                  award_documents: dict[int, dict], award_history: dict,
                                  selected_models: dict[int, dict]) -> list[dict]:
-    """Inactive C4 delivery candidate; no selection or App input.
+    """C4 delivery from validated persisted facts and award results; no selection or App input.
 
     Keep table/placement output unchanged except the explicitly removed
     annotations, and expose neutral award occurrences instead of labels.
@@ -282,7 +270,7 @@ def _load(path: Path) -> Any:
 
 
 def shadow_compare(repo_root: Path, league_id: str, documents: dict[int, dict[str, Any]] | None = None,
-                   *, facts_only: bool = False) -> dict[str, list[str]]:
+                   *, facts_only: bool = True) -> dict[str, list[str]]:
     """Compare complete App delivery against the selected contract without mutating files.
 
     C4 compares the validated persisted family, never a new award selection.
@@ -300,7 +288,7 @@ def shadow_compare(repo_root: Path, league_id: str, documents: dict[int, dict[st
     published_year = int(league["Season"])
     if not facts_only:
         league_year = published_year
-        documents = documents if documents is not None else build_league_standings(repo_root, league_id)
+        documents = documents if documents is not None else build_league_standings(repo_root, league_id, facts_only=False)
         rendered = render_standings(documents, league_year)
     results: dict[str, list[str]] = {}
     if facts_only:
@@ -332,7 +320,7 @@ def _dump(payload: Any) -> str:
 
 
 def write_standings(repo_root: Path, league_id: str, now: datetime | None = None,
-                    *, facts_only: bool = False) -> list[str]:
+                    *, facts_only: bool = True) -> list[str]:
     """Render Standings.json from the persisted league-standings product; return the changed repository-relative paths.
 
     The product is materialized beforehand (`derived_data.py materialize --product league-standings`, Issue #1571 L4); a missing
@@ -367,8 +355,8 @@ def load_product_documents(repo_root: Path, league_id: str) -> dict[int, dict[st
     return documents
 
 
-def render_from_product(repo_root: Path, league_id: str, *, facts_only: bool = False) -> list[dict[str, Any]]:
-    """Render the persisted product family; C4 candidate explicitly opts in until cutover.
+def render_from_product(repo_root: Path, league_id: str, *, facts_only: bool = True) -> list[dict[str, Any]]:
+    """Render the persisted V2 product family; explicit V1 mode is a historical parity control.
 
     No catalogue snapshot or existing App file is used as domain input.
     All required siblings are read and validated before the writer may touch output.

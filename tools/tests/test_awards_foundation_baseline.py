@@ -50,17 +50,33 @@ class HistoricalBaselineTests(unittest.TestCase):
             metadata = load_league_metadata(league, data_meta_dir(ROOT))
             docs = {season: read(derived / "league-standings" / league / f"{season}.json")
                     for season in manifest_seasons(lineage) if season <= current}
+            schemas = {doc["SchemaVersion"] for doc in docs.values()}
+            self.assertIn(schemas, ({1}, {2}), "Mixed/unknown persisted standings schema")
+            v2_awards = None
+            if schemas == {2}:
+                family = derived / "season-awards" / league
+                v2_awards = {season: read(family / f"{season}.json") for season in docs}
+                selected = {season: {kind: model_for(metadata, season, kind) for kind in ("Standings", "Awards")}
+                            for season in docs}
+                award_history_renderer.validate_season_delivery_inputs(
+                    lineage, current, docs, v2_awards, read(family / "history.json"), selected)
             models = product_models(ROOT, league)
             for season, doc in docs.items():
                 with self.subTest(league=league, season=season):
                     w = contracts.TeamWitnesses(contracts.Scope.from_manifest(lineage, season), teams)
-                    present = {catalog.legacy_definition_id("season", award["Name"]) for award in doc["Awards"]}
-                    # This is a compatibility oracle, not eligibility inference.
-                    # The exact absence reason is supplied by the future builder.
-                    absent = {key: ("unavailable", "legacy-absence-not-replayed")
-                              for _, key in catalog.SEASON_ALIASES if key not in present}
-                    results = adapters.season_awards(doc, w, absent=absent)
-                    self.assertEqual(doc["Awards"], adapters.legacy_season_results(results, w))
+                    if v2_awards is None:
+                        present = {catalog.legacy_definition_id("season", award["Name"]) for award in doc["Awards"]}
+                        # Pre-first-fill compatibility oracle; not eligibility inference.
+                        absent = {key: ("unavailable", "legacy-absence-not-replayed")
+                                  for _, key in catalog.SEASON_ALIASES if key not in present}
+                        results = adapters.season_awards(doc, w, absent=absent)
+                        self.assertEqual(doc["Awards"], adapters.legacy_season_results(results, w))
+                    else:
+                        # Adapt persisted occurrences only for the historical fixed
+                        # reducer parity control below; never select winners again.
+                        keys = set(dict(catalog.SEASON_ALIASES).values())
+                        results = [r for r in v2_awards[season]["Results"] if r["DefinitionID"] in keys]
+                        docs[season] = {**doc, "Awards": adapters.legacy_season_results(results, w)}
                     for week in models.get(season, {}).get("Weeks", []):
                         selected = model_for(metadata, season, "WeeklyRecap")
                         raw = week.get("PlayerAwards")
@@ -97,7 +113,7 @@ class HistoricalBaselineTests(unittest.TestCase):
             lineage = manifest(ROOT, league)
             current = current_season(lineage)
             metadata = load_league_metadata(league, data_meta_dir(ROOT))
-            legacy = build_league_standings(ROOT, league)
+            legacy = build_league_standings(ROOT, league, facts_only=False)
             facts = build_league_standings(ROOT, league, facts_only=True)
             self.assertEqual(set(legacy), set(facts))
             for year, old in legacy.items():
@@ -183,9 +199,9 @@ class HistoricalBaselineTests(unittest.TestCase):
                     (derived / "season-awards").rglob("*.json")) + list(output.glob("*.json"))
                 return {p.relative_to(root): p.read_bytes() for p in paths}
             def publish():
-                materialize_league_standings(root, derived, league, None, False, facts_only=True)
-                materialize_awards(root, "season-awards", "all", league=league, check_only=False, season_facts_only=True)
-                app.write_standings(root, league, facts_only=True)
+                materialize_league_standings(root, derived, league, None, False)
+                materialize_awards(root, "season-awards", "all", league=league, check_only=False)
+                app.write_standings(root, league)
                 self.assertEqual(0, publish_catalog(["--repo-root", str(root), "write"]))
             publish()
             for year, doc in facts.items():
@@ -202,14 +218,14 @@ class HistoricalBaselineTests(unittest.TestCase):
             # Exercise the League reader's central adapter with persisted files;
             # build the same embedding/placements as RequestLeague, without
             # invoking PowerShell or borrowing any published App input.
-            delivered = app.render_from_product(root, league, facts_only=True)
+            delivered = app.render_from_product(root, league)
             team_ids = [row["TeamID"] for row in facts[current]["Teams"]]
             placements = app.render_placements(delivered, team_ids, current)
             (output / "League.json").write_text(json.dumps({
                 "Season": str(current), "Standings": delivered,
                 "Teams": [{"TeamID": n, "Placements": placements[n]} for n in team_ids],
             }), encoding="utf-8")
-            comparison = app.shadow_compare(root, league, facts_only=True)
+            comparison = app.shadow_compare(root, league)
             self.assertFalse(any(comparison.values()), comparison)
             before = snapshot()
             publish()
@@ -217,7 +233,7 @@ class HistoricalBaselineTests(unittest.TestCase):
             # Missing sibling must not publish partial App data; a full replay repairs it.
             (derived / "season-awards" / league / f"{current}.json").unlink()
             with self.assertRaises(FileNotFoundError):
-                app.write_standings(root, league, facts_only=True)
+                app.write_standings(root, league)
             self.assertEqual({p: value for p, value in before.items() if p.parts[0] == "public"},
                              {p: value for p, value in snapshot().items() if p.parts[0] == "public"})
             publish()
@@ -513,7 +529,7 @@ class HistoricalBaselineTests(unittest.TestCase):
                 # Rebuild both legacy upstreams against the identical snapshot
                 # the shadows will see. A live one-tick statistics/standings lag
                 # is not a same-input parity failure. Never write linked inputs.
-                materialize_league_standings(root, derived, league, None, False)
+                materialize_league_standings(root, derived, league, None, False, facts_only=False)
                 materialize_recaps(root, derived, league, "all", fail_on_error=True)
                 current = current_season(manifest(root, league))
                 family = derived / "weekly-awards" / league
@@ -521,8 +537,8 @@ class HistoricalBaselineTests(unittest.TestCase):
                 def snapshot():
                     return {p.name: p.read_bytes() for p in family.glob("*.json")}
 
-                materialize_awards(root, "season-awards", "all", league=league, check_only=False)
-                self.assertEqual(0, materialize_awards(root, "season-awards", "all", league=league)["WouldWrite"])
+                materialize_awards(root, "season-awards", "all", league=league, check_only=False, season_facts_only=False)
+                self.assertEqual(0, materialize_awards(root, "season-awards", "all", league=league, season_facts_only=False)["WouldWrite"])
                 season_family = derived / "season-awards" / league
                 from derived_data_lib.league_awards import storage
                 self.assertEqual(storage.serialize(catalog.build_catalog()).encode(),

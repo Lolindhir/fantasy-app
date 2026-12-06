@@ -241,8 +241,8 @@ def read_season_statistics(out_root: Path, league_id: str, season: int) -> dict[
     return json.loads(text) if text.strip() else None
 
 
-def build_league_standings(repo_root: Path, league_id: str, *, facts_only: bool = False) -> dict[int, dict[str, Any]]:
-    """Product documents of every manifest season, built chronologically (Most Improved and all-time chain on earlier seasons)."""
+def build_league_standings(repo_root: Path, league_id: str, *, facts_only: bool = True) -> dict[int, dict[str, Any]]:
+    """Standings facts of all manifest seasons; V1 is an explicit historical parity control only."""
     manifest = standings_sources.manifest(repo_root, league_id)
     metadata = load_league_metadata(league_id, data_meta_root(repo_root))
     validate_against_manifest(metadata, manifest)
@@ -271,9 +271,9 @@ def build_league_standings(repo_root: Path, league_id: str, *, facts_only: bool 
 
 def materialize_league_standings(
     repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
-    *, facts_only: bool = False,
+    *, facts_only: bool = True,
 ) -> dict[str, Any]:
-    """Materialize the complete C4 candidate family explicitly; CLI stays on v1 until cutover."""
+    """Materialize all standings facts; explicit legacy mode is reserved for historical parity tests."""
     documents = build_league_standings(repo_root, league_id, facts_only=facts_only)
     unknown = [s for s in (seasons or []) if s not in documents]
     if unknown:
@@ -442,7 +442,9 @@ def main() -> int:
         leagues = [args.league] if args.league else list_league_ids(data_meta_root(args.repo_root))
         if args.scope and args.season:
             raise ValueError("--scope and --season are exclusive")
-        if args.scope and args.product not in (LEAGUE_RIVALRY, LEAGUE_TEAMS):
+        if args.product == LEAGUE_STANDINGS and args.scope in ("current", "history"):
+            raise ValueError("Standings v2 requires all manifest seasons")
+        if args.scope and args.product not in (LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_STANDINGS):
             # per league because the current season differs by league; a scope maps to one season list per league
             per_league = {league: seasons_for_scope(args.repo_root, league, args.scope) for league in leagues}
             leagues = [league for league in leagues if per_league[league]]  # an empty list would mean all seasons

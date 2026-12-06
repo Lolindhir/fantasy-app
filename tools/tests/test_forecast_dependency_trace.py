@@ -489,6 +489,9 @@ print('AC6A_WRITES=' + json.dumps(summaries))
             self.assertTrue(classified, product)
             self.assertTrue(any(row["role"] == "input" for row in classified))
             self.assertFalse(any(row["root"] == "app" for row in classified))
+            if product == "league-standings":
+                self.assertFalse(any(row["root"] == "derived" and row["path"].startswith("season-statistics/")
+                                     for row in classified), "Facts-only standings must not read season statistics")
             writes = [event for event in result.events if event.get("write")]
             self.assertTrue(all(event["root"] == "derived"
                                 and event["path"].split("/")[0] == product

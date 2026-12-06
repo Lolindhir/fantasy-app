@@ -3516,6 +3516,18 @@ decisions:
       permission or write prefix. Season awards and records are unchanged. Revert the writer and
       reader together to roll back; merge requires independent review and full CI/restore evidence.
 
+    amendmentC4: >-
+      Robert authorized the paired season cutover under Issue #1672 D1-D7. League-standings
+      SchemaVersion 2 carries only selected Standings facts, without Awards or the two award-only
+      annotations. Season-awards selects the unchanged configured Awards model once using facts,
+      predecessor and independently cut-off statistics, and owns season results, placement achievements
+      and cross-season history. Standings.json and RequestLeague use the same validated persisted family;
+      reject V1, mixed or missing siblings before App writes. Existing bounded standings writers and
+      clean-root restore run the same chain, without new paths, schedules or permissions. Legacy helpers
+      are explicit parity controls only. Rollback reverts producer and reader together and regenerates
+      through existing writers; no deletion. Independent review, green CI/Full restore and productive
+      readback remain required.
+
   - id: ADR-102
     title: Canonical provider mappings are stored sharded per provider behind one loader
     status: accepted

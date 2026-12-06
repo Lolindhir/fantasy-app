@@ -8,6 +8,7 @@ fails here instead of silently changing the published Standings.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shlex
 import shutil
@@ -146,6 +147,15 @@ class StandingsSparseProfileTest(unittest.TestCase):
             self.assertFalse((sparse / "data-source" / "nfl" / "player-stats").exists())
             self.assertTrue((full / "data-source" / "nfl" / "player-stats").exists())
             self.assertEqual(regenerate(full), regenerate(sparse))
+            for path in (sparse / "data-derived/league-standings").glob("*/*.json"):
+                document = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(2, document["SchemaVersion"])
+                self.assertEqual({"Standings"}, set(document["Models"]))
+                self.assertNotIn("Awards", document)
+            for path in (sparse / "data-derived/season-awards").glob("*/[0-9]*.json"):
+                document = json.loads(path.read_text(encoding="utf-8"))
+                source = next(s for s in document["Coverage"]["Sources"] if s["Product"] == "league-standings")
+                self.assertEqual("facts-v2", source["State"])
             # The second pass must keep the persisted siblings, delivery and freshness stamp byte-identical.
             before = digests(sparse, OUTPUTS_COPIED)
             self.assertIn("public/data/Timestamps.json", before)

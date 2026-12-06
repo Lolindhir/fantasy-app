@@ -1424,28 +1424,28 @@ class ScratchPartitionTests(unittest.TestCase):
                   patch.object(app, "build_league_standings", side_effect=AssertionError("reader rebuilds facts")),
                   patch.object(legacy_v1, "compute", side_effect=AssertionError("reader selects")),
                   patch.object(legend_v1, "compute", side_effect=AssertionError("reader counts"))):
-                self.assertEqual(rendered, app.render_from_product(root, w.scope.league, facts_only=True))
+                self.assertEqual(rendered, app.render_from_product(root, w.scope.league))
                 # Both the pre-first-fill old family and a mixed family must
                 # fail closed before creating any delivery or freshness stamp.
                 put(table_path, legacy)
                 put(season_path, legacy_awards)
                 with self.assertRaisesRegex(ValueError, "facts-only standings schema"):
-                    app.write_standings(root, w.scope.league, facts_only=True)
+                    app.write_standings(root, w.scope.league)
                 self.assertEqual([], list(output.iterdir()))
                 put(table_path, facts)
                 with self.assertRaisesRegex(ValueError, "standings receipt"):
-                    app.write_standings(root, w.scope.league, facts_only=True)
+                    app.write_standings(root, w.scope.league)
                 self.assertEqual([], list(output.iterdir()))
                 put(season_path, candidate)
                 self.assertEqual(["public/data/Standings.json", "public/data/Timestamps.json"],
-                                 app.write_standings(root, w.scope.league, facts_only=True))
+                                 app.write_standings(root, w.scope.league))
                 team_ids = [row["TeamID"] for row in facts["Teams"]]
                 placements = app.render_placements(rendered, team_ids, w.scope.season)
                 league_path = output / "League.json"
                 league = {"Season": str(w.scope.season), "Standings": rendered,
                           "Teams": [{"TeamID": n, "Placements": placements[n]} for n in team_ids]}
                 put(league_path, league)
-                comparison = app.shadow_compare(root, w.scope.league, facts_only=True)
+                comparison = app.shadow_compare(root, w.scope.league)
                 self.assertEqual({"public/data/League.json#Season", "public/data/Standings.json",
                                   "public/data/League.json#Standings", "public/data/League.json#Teams.Placements"},
                                  set(comparison))
@@ -1456,25 +1456,25 @@ class ScratchPartitionTests(unittest.TestCase):
                 first_team = stale["Teams"][0]["Placements"]["Current"]["Regular"]
                 first_team["Points"] += 1
                 put(league_path, stale)
-                comparison = app.shadow_compare(root, w.scope.league, facts_only=True)
+                comparison = app.shadow_compare(root, w.scope.league)
                 self.assertFalse(comparison["public/data/Standings.json"])
                 self.assertTrue(all(comparison[key] for key in comparison if key != "public/data/Standings.json"))
                 put(league_path, league)
                 before = {p.name: p.read_bytes() for p in output.iterdir()}
-                self.assertEqual([], app.write_standings(root, w.scope.league, facts_only=True))
+                self.assertEqual([], app.write_standings(root, w.scope.league))
                 self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
                 poisoned = copy.deepcopy(summary)
                 poisoned["Inputs"][0]["Digest"] = "sha256:" + "0" * 64
                 put(history_path, poisoned)
                 with self.assertRaisesRegex(ValueError, "history/season receipt"):
-                    app.write_standings(root, w.scope.league, facts_only=True)
+                    app.write_standings(root, w.scope.league)
                 with self.assertRaisesRegex(ValueError, "history/season receipt"):
-                    app.shadow_compare(root, w.scope.league, facts_only=True)
+                    app.shadow_compare(root, w.scope.league)
                 history_path.unlink()
                 with self.assertRaises(FileNotFoundError):
-                    app.write_standings(root, w.scope.league, facts_only=True)
+                    app.write_standings(root, w.scope.league)
                 with self.assertRaises(FileNotFoundError):
-                    app.shadow_compare(root, w.scope.league, facts_only=True)
+                    app.shadow_compare(root, w.scope.league)
                 self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
 
     def test_scratch_noop_poison_and_outside_repository_guard(self):

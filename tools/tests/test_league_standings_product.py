@@ -444,7 +444,7 @@ class MaterializerTests(unittest.TestCase):
 
     def run_materializer(self, root: Path, out: Path, seasons=None, check=False):
         with finality({2030: 17, 2031: 2}):
-            return derived_data.materialize_league_standings(root, out, LEAGUE, seasons, check)
+            return derived_data.materialize_league_standings(root, out, LEAGUE, seasons, check, facts_only=False)
 
     def test_writes_one_file_per_season_and_a_second_run_is_a_no_op(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as out_tmp:
@@ -486,7 +486,7 @@ class MaterializerTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "all manifest seasons"):
                     derived_data.materialize_league_standings(root, out, LEAGUE, [2031], False, facts_only=True)
                 self.assertEqual([], list(out.rglob("*.json")))
-                first = derived_data.materialize_league_standings(root, out, LEAGUE, None, False, facts_only=True)
+                first = derived_data.materialize_league_standings(root, out, LEAGUE, None, False)
                 self.assertEqual([1, 1], [s["Written"] for s in first["Seasons"]])
                 for season in first["Seasons"]:
                     self.assertNotIn("Awards", season)
@@ -497,7 +497,7 @@ class MaterializerTests(unittest.TestCase):
                     self.assertNotIn("Awards", doc)
                     for row in doc["RegularSeason"]:
                         self.assertFalse({"ClutchPeakerScore", "ImprovementScore"} & set(row))
-                again = derived_data.materialize_league_standings(root, out, LEAGUE, None, True, facts_only=True)
+                again = derived_data.materialize_league_standings(root, out, LEAGUE, None, True)
                 self.assertEqual([0, 0], [s["WouldWrite"] for s in again["Seasons"]])
 
     def test_c4_draft_placement_reader_needs_no_award_model_or_statistics(self):
@@ -508,7 +508,7 @@ class MaterializerTests(unittest.TestCase):
             root = Path(tmp)
             self.make_repo(root)
             with finality({2030: 17, 2031: 2}):
-                expected = draft_order_placements(derived_data.build_league_standings(root, LEAGUE))
+                expected = draft_order_placements(derived_data.build_league_standings(root, LEAGUE, facts_only=False))
                 real_get = derived_data.get_model
 
                 def standings_only(model_id, kind=None):
@@ -572,7 +572,9 @@ class RepositoryIntegrationTests(unittest.TestCase):
         metadata = json.loads((REPO_ROOT / "data-meta" / self.league / "metadata.json").read_text(encoding="utf-8"))
         for season, document in self.documents.items():
             models = metadata["Seasons"][str(season)]["Models"]
-            self.assertEqual({"Standings": models["Standings"], "Awards": models["Awards"]}, document["Models"])
+            self.assertEqual(2, document["SchemaVersion"])
+            self.assertEqual({"Standings": models["Standings"]}, document["Models"])
+            self.assertNotIn("Awards", document)
 
     def test_tables_are_consistent_within_each_season(self):
         for season, document in self.documents.items():

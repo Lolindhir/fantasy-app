@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Award materializer for existing standings and paired weekly writer scopes.
 
-Read-only --check or explicit --write. No App delivery, model selection
-changes or consumer cutover. The same candidate materializer is used by
-the clean-root restore probe; no prior selected output is an input.
+Read-only --check or explicit --write. Season awards select the configured
+model from standings facts v2; weekly awards retain their C3 ownership.
+The clean-root restore uses the same materializer; no prior selected output is an input.
 """
 from __future__ import annotations
 
@@ -30,10 +30,12 @@ def _read(path: Path) -> dict:
 
 
 def plan_league(repo_root: Path, league: str, product: str, scope: str, *,
-                source_weekly: bool = False, season_facts_only: bool = False) -> tuple[dict[Path, dict], set[Path]]:
+                source_weekly: bool = False, season_facts_only: bool | None = None) -> tuple[dict[Path, dict], set[Path]]:
     """Plan a complete league batch. Only unselected weekly siblings may be read."""
     if source_weekly and product != WEEKLY:
         raise ValueError("Source weekly batch requires weekly-awards")
+    if season_facts_only is None:
+        season_facts_only = product == SEASON
     if season_facts_only and (product != SEASON or scope != "all"):
         raise ValueError("Facts-only season awards require the complete season-awards scope")
     league = storage.league_id(league)
@@ -148,15 +150,15 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str, *,
 
 
 def materialize(repo_root: Path, product: str, scope: str, *, league: str | None = None,
-                check_only: bool = True, source_weekly: bool = False, season_facts_only: bool = False) -> dict:
+                check_only: bool = True, source_weekly: bool = False, season_facts_only: bool | None = None) -> dict:
     leagues = [league] if league is not None else sorted(list_league_ids(data_meta_dir(repo_root)))
     if not leagues:
         raise ValueError("No configured award leagues")
     files, siblings = {}, set()
     for league_id in leagues:
         options = {"source_weekly": True} if source_weekly else {}
-        if season_facts_only:
-            options["season_facts_only"] = True
+        if season_facts_only is not None:
+            options["season_facts_only"] = season_facts_only
         batch, read_only = plan_league(repo_root, league_id, product, scope, **options)
         files.update(batch)
         siblings.update(read_only)
