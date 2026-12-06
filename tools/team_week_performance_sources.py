@@ -24,7 +24,9 @@ def _read_json(path: Path) -> Any:
     if not path.is_file():
         raise WeekSourceNotReady(f"Required canonical source is missing: {path}")
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+        return resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
     except (OSError, json.JSONDecodeError) as exc:
         raise WeekSourceNotReady(f"Invalid canonical source: {path}") from exc
 

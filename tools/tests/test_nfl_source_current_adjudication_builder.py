@@ -265,8 +265,9 @@ class RepositoryAdjudicationBuilderTests(unittest.TestCase):
         cls.decisions, cls.statuses = current_identity_adjudication_state(ROOT, cls.season)
         if not cls.decisions:
             raise unittest.SkipTest(f"no confirmed current adjudication for season {cls.season}")
+        cls.auto_merges = []
         cls.canonical, _, cls.source_conflicts, cls.claims, _ = build_identities(
-            ROOT, datasets, cls.season
+            ROOT, datasets, cls.season, auto_merges=cls.auto_merges
         )
         cls.persisted = json.loads(
             (ROOT / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
@@ -282,6 +283,8 @@ class RepositoryAdjudicationBuilderTests(unittest.TestCase):
         # New players may legitimately add IDs; a decision never removes or merges one.
         before = {row["CanonicalPlayerID"] for row in self.persisted}
         after = {row["CanonicalPlayerID"] for row in self.canonical}
+        # Automatic duplicate merges retire an ID behind a permanent redirect (never silently).
+        after |= {merge["Duplicate"] for merge in self.auto_merges}
         self.assertLessEqual(before, after)
 
     def test_assigned_tokens_belong_to_the_target_and_not_to_the_sources(self):
