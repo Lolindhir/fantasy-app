@@ -2,17 +2,17 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-signals",
   "generated_at": "2026-12-06T04:47:17.528905Z",
-  "input_fingerprint": "8aaa3ad56e7c39ba7de243081d3ee42d2eff33f7990327a407b8fe53cf4b17de",
+  "input_fingerprint": "464d974535d0edd4086b454b72b3f1d487c33124474c0b3dd76e4d663ea8d6ae",
   "source": {
     "free_agent_signals": {
       "path": "fantasy-management/generated/operations/free-agent-signals.json",
       "dataset_id": "free-agent-signals",
-      "input_fingerprint": "9fc15ec221575e04e44cd484ac583a2ed156e9ae6e3d0523208401e66e4bb7eb"
+      "input_fingerprint": "2ddfff702156aa6ae01b768ce5770e05e7e3c081a2d6554fe1c5d771b3f8043f"
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
       "dataset_id": "player-signals",
-      "input_fingerprint": "71c83b87893c750639d2bcd08be12e5638a6c532bbca20f48f6f82393e247a6b"
+      "input_fingerprint": "744f6c6593cdee936f871d7c69e3a8e341183bd2c080a67fbaf6333229d59fdd"
     },
     "canonical_league_scoring": {
       "canonical_league_id": "nfl-reise",
@@ -382,7 +382,7 @@
     "near_distance_percentile_points": 10,
     "boundaries": {
       "K": {
-        "league_owned_player_count": 9,
+        "league_owned_player_count": 10,
         "families": {
           "dynasty_market": {
             "owned_player_count": 0,
@@ -395,9 +395,9 @@
             "owned_floor_percentile": null
           },
           "season_projection": {
-            "owned_player_count": 9,
-            "boundary_percentile": 46.87,
-            "owned_floor_percentile": 35.29
+            "owned_player_count": 10,
+            "boundary_percentile": 33.58,
+            "owned_floor_percentile": 18.18
           }
         }
       },
@@ -485,7 +485,7 @@
     "policy": "family percentiles remain separate; dynasty market, redraft ADP and season projections are not averaged into one player value"
   },
   "population": {
-    "free_agent_count": 682,
+    "free_agent_count": 681,
     "positions": [
       "K",
       "QB",
@@ -493,9 +493,9 @@
       "TE",
       "WR"
     ],
-    "discovery_count": 254,
+    "discovery_count": 255,
     "discovery_position_counts": {
-      "K": 2,
+      "K": 3,
       "QB": 36,
       "RB": 61,
       "TE": 71,
@@ -503,7 +503,7 @@
     },
     "priority_counts": {
       "high": 100,
-      "medium": 154
+      "medium": 155
     },
     "material_family_counts": {
       "dynasty_market": 242,
@@ -45698,6 +45698,221 @@
       }
     },
     {
+      "player_id": "5095",
+      "name": "Daniel Carlson",
+      "position": "K",
+      "nfl_team": "MIA",
+      "nfl_team_source": "canonical_sleeper_team",
+      "ownership": {
+        "status": "fantasy_free_agent",
+        "teams": []
+      },
+      "replacement_relevance": {
+        "classification": "near_rostered_boundary",
+        "family_percentiles": {
+          "dynasty_market": null,
+          "redraft_adp": null,
+          "season_projection": 31.48
+        },
+        "distance_to_owned_boundary": {
+          "dynasty_market": null,
+          "redraft_adp": null,
+          "season_projection": -2.1
+        },
+        "near_families": [
+          "season_projection"
+        ]
+      },
+      "movement": {
+        "redraft_adp": {
+          "status": "not_applicable",
+          "windows": {}
+        },
+        "dynasty_market": {
+          "current_consensus_percentile": null,
+          "providers": {}
+        },
+        "season_projection": {
+          "current_consensus_percentile": 31.48,
+          "current_provider_count": 2,
+          "current_percentile_spread": 14.47,
+          "providers": {
+            "fftoday": {
+              "sources": [
+                {
+                  "source_id": "fftoday-redraft-kicker-preseason",
+                  "provider": "fftoday",
+                  "current_snapshot_date": "2026-09-07",
+                  "current_listed": true,
+                  "current_percentile": 38.71,
+                  "current_core_points": null,
+                  "windows": {
+                    "1": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "3": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "7": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "14": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "30": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    }
+                  }
+                }
+              ]
+            },
+            "cbs_sports": {
+              "sources": [
+                {
+                  "source_id": "cbs-sports-redraft-kicker-preseason",
+                  "provider": "cbs-sports",
+                  "current_snapshot_date": "2026-11-22",
+                  "current_listed": true,
+                  "current_percentile": 24.24,
+                  "current_core_points": null,
+                  "windows": {
+                    "1": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "3": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "7": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "14": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "30": {
+                      "baseline_snapshot_date": "2026-11-06",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "windows": {
+            "1": {
+              "baseline_consensus_percentile": 31.48,
+              "delta_consensus_percentile": 0.0,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 14.47
+            },
+            "3": {
+              "baseline_consensus_percentile": 31.48,
+              "delta_consensus_percentile": 0.0,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 14.47
+            },
+            "7": {
+              "baseline_consensus_percentile": 31.48,
+              "delta_consensus_percentile": 0.0,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 14.47
+            },
+            "14": {
+              "baseline_consensus_percentile": 31.48,
+              "delta_consensus_percentile": 0.0,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 14.47
+            },
+            "30": {
+              "baseline_consensus_percentile": 38.71,
+              "delta_consensus_percentile": -7.23,
+              "baseline_provider_count": 1,
+              "baseline_percentile_spread": null
+            }
+          }
+        },
+        "cross_signal_patterns": [],
+        "structural_day_over_day": {
+          "comparison_status": "compared",
+          "team_comparison_status": "compared",
+          "previous_nfl_team_source": "canonical_sleeper_team",
+          "current_nfl_team_source": "canonical_sleeper_team",
+          "changes": [],
+          "activity_changes": []
+        }
+      },
+      "activity": {
+        "listed": false,
+        "add_rank": null,
+        "add_count": null,
+        "drop_rank": null,
+        "drop_count": null,
+        "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
+      },
+      "materiality": {
+        "research_priority": "medium",
+        "material_families": [],
+        "thresholds_crossed": [],
+        "coverage_changes": [
+          {
+            "family": "season_projection",
+            "kind": "entered_source",
+            "window_days": 30,
+            "source_id": "cbs-sports-redraft-kicker-preseason"
+          },
+          {
+            "family": "season_projection",
+            "kind": "provider_coverage_increase",
+            "window_days": 30,
+            "from": 1,
+            "to": 2
+          }
+        ],
+        "reasons": [
+          "relevant_source_coverage_change"
+        ],
+        "final_roster_recommendation": null
+      }
+    },
+    {
       "player_id": "6528",
       "name": "Joey Slye",
       "position": "K",
@@ -45708,7 +45923,7 @@
         "teams": []
       },
       "replacement_relevance": {
-        "classification": "below_rostered_boundary",
+        "classification": "near_rostered_boundary",
         "family_percentiles": {
           "dynasty_market": null,
           "redraft_adp": null,
@@ -45717,9 +45932,11 @@
         "distance_to_owned_boundary": {
           "dynasty_market": null,
           "redraft_adp": null,
-          "season_projection": -16.37
+          "season_projection": -3.08
         },
-        "near_families": []
+        "near_families": [
+          "season_projection"
+        ]
       },
       "movement": {
         "redraft_adp": {
@@ -45919,7 +46136,7 @@
         "teams": []
       },
       "replacement_relevance": {
-        "classification": "below_rostered_boundary",
+        "classification": "near_rostered_boundary",
         "family_percentiles": {
           "dynasty_market": null,
           "redraft_adp": null,
@@ -45928,9 +46145,11 @@
         "distance_to_owned_boundary": {
           "dynasty_market": null,
           "redraft_adp": null,
-          "season_projection": -16.62
+          "season_projection": -3.33
         },
-        "near_families": []
+        "near_families": [
+          "season_projection"
+        ]
       },
       "movement": {
         "redraft_adp": {
@@ -112488,6 +112707,6 @@
     "fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db"
   },
   "evidence": {
-    "input_fingerprint": "d4cc21aef0b017b147dfc8de804797322a43821b162f03fe0611afd17d62193f"
+    "input_fingerprint": "3188eed3115d53935d9157cf315fe94ef2b7c6d803d1aa56465620beb1e63731"
   }
 }

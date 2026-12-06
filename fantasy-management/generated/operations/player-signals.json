@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "player-signals",
   "generated_at": "2026-12-06T04:47:17.528905Z",
-  "input_fingerprint": "71c83b87893c750639d2bcd08be12e5638a6c532bbca20f48f6f82393e247a6b",
+  "input_fingerprint": "744f6c6593cdee936f871d7c69e3a8e341183bd2c080a67fbaf6333229d59fdd",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants"
@@ -20,7 +20,7 @@
     "reason_counts": {
       "canonical_nfl_membership": 708,
       "canonical_nfl_recent_history": 887,
-      "league_owned": 205,
+      "league_owned": 206,
       "listed_in_external_source": 600,
       "present_in_external_signal": 137
     },
@@ -48,7 +48,7 @@
     {
       "id": "canonical_league",
       "path": "data-source/leagues/nfl-reise/seasons/2026/league.json",
-      "content_sha256": "6c2e4a16eb506dceb710aa12b13be1ec941c1a850a07b35a3712e8dee7ffae34",
+      "content_sha256": "d9588c0d3e9c5cbf8f6d95075efe7493342dee4f4190aa75a8c20f334450f288",
       "source_timestamp": null
     },
     {
@@ -60,7 +60,7 @@
     {
       "id": "canonical_league_rosters",
       "path": "data-source/leagues/nfl-reise/seasons/2026/rosters.json",
-      "content_sha256": "3b67ff5df5cff711c97f570ee8c0c0e64fdc0f23194e194daaf7a96f99a9d296",
+      "content_sha256": "6d8ec1665ce159cfe158019c75fe93b9367964b19d78e1071b2ca15e73d62e7f",
       "source_timestamp": null
     },
     {
@@ -186,7 +186,7 @@
     {
       "id": "external_signal_relevance",
       "path": "fantasy-management/generated/operations/external-signal-relevance.json",
-      "content_sha256": "a184fa010dc5a73662044001b827bc800c028c665e409a17d25a29d2b2c48e06",
+      "content_sha256": "a70f654aee52c3a0dd7dae844c05e8dc1dc6e62f77cbd02237a12d90a1165798",
       "source_timestamp": "2026-12-06T04:47:17.528905Z"
     },
     {
@@ -4321,11 +4321,21 @@
       "population_reasons": [
         "canonical_nfl_membership",
         "canonical_nfl_recent_history",
+        "league_owned",
         "listed_in_external_source"
       ],
       "ownership": {
-        "status": "fantasy_free_agent",
-        "teams": []
+        "status": "opponent_rostered",
+        "teams": [
+          {
+            "team_id": 3,
+            "team_name": "Just Bill",
+            "team_abbreviation": "JuB",
+            "roster_sections": [
+              "roster"
+            ]
+          }
+        ]
       },
       "app_data": {
         "status": "Active",
@@ -728760,9 +728770,9 @@
       }
     },
     "ownership": {
-      "fantasy_free_agent": 682,
+      "fantasy_free_agent": 681,
       "mighty_giants": 37,
-      "opponent_rostered": 168
+      "opponent_rostered": 169
     },
     "positions": {
       "K": 43,
@@ -728774,7 +728784,7 @@
     "population_reasons": {
       "canonical_nfl_membership": 708,
       "canonical_nfl_recent_history": 887,
-      "league_owned": 205,
+      "league_owned": 206,
       "listed_in_external_source": 600,
       "present_in_external_signal": 137
     },

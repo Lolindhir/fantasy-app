@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "fa-board-readmodel",
   "generated_at": "2026-12-06T04:47:17.528905Z",
-  "input_fingerprint": "eb8ecd4d17b47acc99829b6473da8ce2f0c993b1dd689dcc2bb09facfc16588f",
+  "input_fingerprint": "f5a87b76379a237c1a0d4d00c5554b9b541e5e81c383d13dd61583f74ef2f7cd",
   "managed_team": {
     "team_id": "1",
     "name": "Mighty Giants"
@@ -15,7 +15,7 @@
     },
     "canonical_league": {
       "path": "data-source/leagues/nfl-reise/seasons/2026/league.json",
-      "content_sha256": "6c2e4a16eb506dceb710aa12b13be1ec941c1a850a07b35a3712e8dee7ffae34",
+      "content_sha256": "d9588c0d3e9c5cbf8f6d95075efe7493342dee4f4190aa75a8c20f334450f288",
       "source_timestamp": null
     },
     "canonical_league_members": {
@@ -25,7 +25,7 @@
     },
     "canonical_league_rosters": {
       "path": "data-source/leagues/nfl-reise/seasons/2026/rosters.json",
-      "content_sha256": "3b67ff5df5cff711c97f570ee8c0c0e64fdc0f23194e194daaf7a96f99a9d296",
+      "content_sha256": "6d8ec1665ce159cfe158019c75fe93b9367964b19d78e1071b2ca15e73d62e7f",
       "source_timestamp": null,
       "complete_for_negative_ownership": true
     },
@@ -42,9 +42,9 @@
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
-      "content_sha256": "fdc3b9455eac101ec68cd5fc613a3854eb5aa38864fd29c36743fdd93b60bfbf",
+      "content_sha256": "f15d8a9cbc5edfd0eb710eaef1c72059622b15d8ffc697c83fa3c0b80a9c77ce",
       "source_timestamp": "2026-12-06T04:47:17.528905Z",
-      "input_fingerprint": "71c83b87893c750639d2bcd08be12e5638a6c532bbca20f48f6f82393e247a6b"
+      "input_fingerprint": "744f6c6593cdee936f871d7c69e3a8e341183bd2c080a67fbaf6333229d59fdd"
     }
   },
   "current_fa_draft": {
@@ -80,8 +80,8 @@
       "WR": 340
     },
     "availability": {
-      "available": 682,
-      "rostered": 205
+      "available": 681,
+      "rostered": 206
     }
   },
   "players": [
@@ -389,11 +389,20 @@
       "player_name": "Brandon McManus",
       "position": "K",
       "nfl_team": "LAR",
-      "availability_status": "available",
-      "owner_team_id": null,
-      "owner_team_name": null,
-      "roster_bucket": null,
-      "ownership_teams": [],
+      "availability_status": "rostered",
+      "owner_team_id": "3",
+      "owner_team_name": "Just Bill",
+      "roster_bucket": "Roster",
+      "ownership_teams": [
+        {
+          "team_id": "3",
+          "team_name": "Just Bill",
+          "team_abbreviation": "JuB",
+          "roster_sections": [
+            "Roster"
+          ]
+        }
+      ],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -402,8 +411,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": 1,
-      "active_slot_cost_on_materialization": 1,
+      "active_slot_cost_now": "unknown",
+      "active_slot_cost_on_materialization": "unknown",
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
