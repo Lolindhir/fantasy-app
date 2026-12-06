@@ -248,6 +248,21 @@ runEvaluation:
   stalenessRule: Only evaluate staleness when staleAfterMinutes is explicitly configured for the workflow. Measure from the
     newest successful relevant completed run. A successful relevant push run may satisfy freshness for the same workflow because
     it proves the production workflow logic completed successfully.
+  executionPathEvaluation:
+    status: implementation-prepared-not-enabled
+    issue: 1818
+    rule: >-
+      The existing builder supports opt-in executionPaths keyed by workflow and stable path ID, each naming
+      a job, relevantEvents, requiredEvents, optional requiredSuccessSteps and optional staleAfterMinutes.
+      Read per-event run history separately (executionRunsPerEvent, default 20, maximum 100) and completed
+      run jobs with filter=all including partial reruns; incomplete job pagination fails the snapshot.
+      Skipped jobs never prove success; a required job absent or skipped is unknown evidence. Job success
+      requires all configured success steps. Path-scoped incident keys preserve the canonical workflow field
+      and add executionPath. The previous snapshot retains bounded job evidence, preserving latest success
+      and oldest unresolved failure/unknown anchors; counts above the bound are lower bounds. Only matching
+      newer success heals a path. Unattributed parent failures remain event-specific orchestration incidents.
+      Parent summary is diagnostic; scoped workflow status and incident keys aggregate execution paths.
+      No workflow opts in until the FM Daily policy and production fixtures have been reviewed.
   notificationDeduplication:
     sameIncident: suppress
     reNotifyAfterHours: 24

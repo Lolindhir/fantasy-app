@@ -241,6 +241,105 @@ class ExecutionJobEvidenceTests(unittest.TestCase):
         self.assertNotEqual(cbs["incidentKeys"], ffc["incidentKeys"])
 
 
+
+class ExecutionPathIntegrationTests(ExecutionJobEvidenceTests):
+    def test_event_history_and_all_attempt_job_queries(self):
+        stamp = "2026-08-29T23:00:00Z"
+        queries = []
+        def api_get(path):
+            queries.append(path)
+            if "event=push" in path:
+                return {"workflow_runs": [run(2, "success", stamp, event="push")]}
+            if "event=repository_dispatch" in path:
+                return {"workflow_runs": [run(1, "failure", stamp, event="repository_dispatch")]}
+            job_id = 10 if "/runs/1/" in path else 20
+            return {"total_count": 1, "jobs": [self.job(job_id, "materialize", "success", stamp)]}
+        runs, jobs = module.fetch_execution_history(api_get, 10, ["push", "repository_dispatch"], 20, EVALUATION)
+        self.assertEqual({item["id"] for item in runs}, {1, 2})
+        self.assertEqual(set(jobs), {1, 2})
+        self.assertIn("/actions/runs/1/jobs?filter=all&per_page=100&page=1", queries)
+        self.assertIn("/actions/workflows/10/runs?per_page=20&event=repository_dispatch", queries)
+
+    def test_truncated_job_page_fails_closed(self):
+        stamp = "2026-08-29T23:00:00Z"
+        def api_get(path):
+            if "/workflows/" in path:
+                return {"workflow_runs": [run(1, "failure", stamp, event="repository_dispatch")]}
+            return {"total_count": 2, "jobs": [self.job(10, "materialize", "success", stamp)]}
+        with self.assertRaisesRegex(ValueError, "Truncated job history"):
+            module.fetch_execution_history(api_get, 10, ["repository_dispatch"], 20, EVALUATION)
+
+    def test_snapshot_preserves_failure_after_run_window_rolls_over(self):
+        path = self.WORKFLOW
+        entry = {
+            "category": "important", "relevantEvents": ["repository_dispatch", "push"],
+            "executionPaths": {"cbs": {**self.PROVIDER, "requiredEvents": ["repository_dispatch"]},
+                               "materialize": self.MATERIALIZE},
+        }
+        policy = {"workflows": {path: entry}, "categories": {"important": CATEGORY}, "runEvaluation": EVALUATION}
+        first, second, push = "2026-08-29T20:00:00Z", "2026-08-29T21:00:00Z", "2026-08-29T23:00:00Z"
+        runs = [run(1, "failure", first, event="repository_dispatch"),
+                run(2, "failure", second, event="repository_dispatch"),
+                run(3, "success", push, event="push")]
+        jobs = {1: [self.job(11, self.PROVIDER["jobName"], "failure", first)],
+                2: [self.job(21, self.PROVIDER["jobName"], "failure", second)],
+                3: [self.job(31, "materialize", "success", push)]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / path).parent.mkdir(parents=True)
+            (root / path).write_text("name: FM", encoding="utf-8")
+            def api_get(query):
+                if query.startswith("/actions/workflows?"):
+                    return {"workflows": [{"id": 10, "path": path, "state": "active"}]}
+                if "/workflows/" in query:
+                    event = query.split("event=")[1]
+                    return {"workflow_runs": [r for r in runs if r["event"] == event]}
+                run_id = int(query.split("/runs/")[1].split("/")[0])
+                return {"total_count": len(jobs[run_id]), "jobs": jobs[run_id]}
+            initial = module.build_snapshot(policy, "owner/repo", root, api_get, NOW)
+            cbs = initial["workflows"][path]["executionPaths"]["cbs"]
+            self.assertEqual(cbs["failureStreak"], 2)
+            failure = next(i for i in initial["incidents"] if i["executionPath"] == "cbs" and i["type"] == "failure-streak")
+            self.assertEqual(initial["overall"], "incident")
+            runs[:] = [runs[-1]]
+            later = module.build_snapshot(policy, "owner/repo", root, api_get, NOW + timedelta(minutes=30), previous=initial)
+            self.assertEqual(later["workflows"][path]["executionPaths"]["cbs"]["failureStreak"], 2)
+            still_open = next(i for i in later["incidents"] if i["incidentKey"] == failure["incidentKey"])
+            self.assertFalse(still_open["notificationDue"])
+            stamp = "2026-08-30T00:40:00Z"
+            runs.append(run(4, "success", stamp, event="repository_dispatch"))
+            steps = [{"name": "Commit and push updates", "status": "completed", "conclusion": "success"}]
+            jobs[4] = [self.job(41, self.PROVIDER["jobName"], "success", stamp, steps=steps),
+                       self.job(42, "materialize", "success", stamp)]
+            healed = module.build_snapshot(policy, "owner/repo", root, api_get, NOW + timedelta(minutes=45), previous=later)
+            self.assertEqual(healed["workflows"][path]["executionPaths"]["cbs"]["failureStreak"], 0)
+            self.assertEqual(healed["incidents"], [])
+
+    def test_required_skipped_job_in_successful_parent_is_unknown(self):
+        stamp = "2026-08-29T23:00:00Z"
+        entry = {"category": "important", "relevantEvents": ["repository_dispatch"],
+                 "executionPaths": {"cbs": {**self.PROVIDER, "requiredEvents": ["repository_dispatch"]}}}
+        runs = [run(1, "success", stamp, event="repository_dispatch")]
+        result, incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, CATEGORY, API_WORKFLOW, runs,
+            {1: [self.job(11, self.PROVIDER["jobName"], "skipped", stamp)]}, EVALUATION, NOW, None)
+        self.assertIsNone(result["lastSuccess"])
+        self.assertIn("unknown-conclusion", [i["type"] for i in incidents])
+        self.assertEqual(result["status"], "incident")
+
+    def test_unattributed_startup_failure_has_separate_event_scope(self):
+        stamp = "2026-08-29T23:00:00Z"
+        entry = {"category": "important", "relevantEvents": ["repository_dispatch", "push"],
+                 "executionPaths": {"materialize": self.MATERIALIZE}}
+        runs = [run(1, "failure", stamp, event="repository_dispatch"),
+                run(2, "success", stamp, event="push")]
+        result, incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, {**CATEGORY, "consecutiveFailures": 1}, API_WORKFLOW, runs,
+            {1: [], 2: [self.job(21, "materialize", "success", stamp)]}, EVALUATION, NOW, None)
+        self.assertEqual(result["executionPaths"]["orchestration-repository_dispatch"]["failureStreak"], 1)
+        self.assertIn("orchestration-repository_dispatch", [i["executionPath"] for i in incidents])
+
+
 class SnapshotTests(unittest.TestCase):
     def test_canonical_monitoring_policy_parses(self):
         policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")
