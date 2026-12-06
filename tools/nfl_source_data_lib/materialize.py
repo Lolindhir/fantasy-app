@@ -162,8 +162,6 @@ def _materialize(
         and (normalize_person_name(canonical_by_id[duplicate].get("Name")),
              str(canonical_by_id[duplicate].get("BirthDate") or "")) in vetoes
     )
-    if released:
-        print(f"redirect ledger: {len(released)} entries released by a hand veto: " + ", ".join(released[:50]))
     redirect_ledger, unrecognized = carry_forward_ledger(previous_ledger, auto_merges, released)
     validate_redirect_map(
         redirect_ledger, {str(item["CanonicalPlayerID"]): item for item in canonical}
@@ -175,14 +173,6 @@ def _materialize(
         raise IdentityRedirectError(
             "redirect would merge two rows of one partition key: " + "; ".join(collisions[:20])
         )
-    if unrecognized:
-        print(
-            f"redirect ledger: {len(unrecognized)} entries carried forward, "
-            "their merge has already converged in the persisted identities: "
-            + ", ".join(sorted(unrecognized)[:50])
-            + (" ..." if len(unrecognized) > 50 else "")
-        )
-
     draft_dataset = datasets["nflverse.draft-picks"]
     draft_grouped, _ = build_draft_files(draft_dataset, canonical)
     draft_payloads, draft_partitions_preserved = _draft_payloads(
@@ -350,6 +340,10 @@ def _materialize(
         "identityChanged": identity_changed,
         "redirectLedgerChanged": ledger_changed,
         "redirectLedgerCount": len(redirect_ledger),
+        # Entries whose merge already converged in the persisted identities (informational, kept in
+        # the JSON result because the workflow parses the whole log as one JSON document).
+        "redirectLedgerConvergedCount": len(unrecognized),
+        "redirectLedgerReleasedByVeto": sorted(released),
         "providerMappingCount": len(provider_mapping_payload.get("Mappings", [])),
         "providerMappingConflictCount": len(provider_mapping_payload.get("Conflicts", [])),
         "historicalMappingObservationCount": len(historical_claims),
