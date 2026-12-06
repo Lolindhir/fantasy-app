@@ -196,6 +196,28 @@ def _materialize(
     # evidence is reused; no prior decision is applied to the current graph.
     decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
     reviewed_history_decisions = list(decisions)
+
+    def _retire_all(payload: dict[str, Any]) -> dict[str, Any]:
+        # Redirect-ledger duplicates (automatic merges) retire their CanonicalPlayerID just
+        # like an explicit merge decision, so their mappings and conflicts move to the target.
+        explicit_duplicates = {
+            str(dup)
+            for decision in decisions
+            if decision.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
+            for dup in decision["DuplicateCanonicalPlayerIDs"]
+        }
+        ledger_merge_decisions = [
+            {
+                "ResolutionKind": "confirmed-canonical-duplicate-merge",
+                "DuplicateCanonicalPlayerIDs": [duplicate],
+                "TargetCanonicalPlayerID": target,
+                "ContaminatedTokens": [],
+            }
+            for duplicate, target in sorted(redirect_ledger.items())
+            if duplicate not in explicit_duplicates
+        ]
+        return retire_merged_duplicate_mappings(payload, [*decisions, *ledger_merge_decisions])
+
     recorded_seasons = {
         int(row["ObservedSeason"])
         for row in provider_mapping_payload.get("HistoricalMappingReconciliations", [])
@@ -213,36 +235,18 @@ def _materialize(
             reviewed_decisions=reviewed_history_decisions,
         )
     )
+    provider_mapping_payload = _retire_all(provider_mapping_payload)
     provider_mapping_payload = extend_provider_mapping_payload(
         provider_mapping_payload,
         historical_claims,
         historical_resolution_conflicts,
     )
+    provider_mapping_payload = _retire_all(provider_mapping_payload)
     provider_mapping_payload = reconcile_provisional_app_mappings(
         provider_mapping_payload,
         historical_claims,
     )
-    # Redirect-ledger duplicates (automatic merges) retire their CanonicalPlayerID just
-    # like an explicit merge decision, so their mappings and conflicts move to the target.
-    explicit_duplicates = {
-        str(dup)
-        for decision in decisions
-        if decision.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
-        for dup in decision["DuplicateCanonicalPlayerIDs"]
-    }
-    ledger_merge_decisions = [
-        {
-            "ResolutionKind": "confirmed-canonical-duplicate-merge",
-            "DuplicateCanonicalPlayerIDs": [duplicate],
-            "TargetCanonicalPlayerID": target,
-            "ContaminatedTokens": [],
-        }
-        for duplicate, target in sorted(redirect_ledger.items())
-        if duplicate not in explicit_duplicates
-    ]
-    provider_mapping_payload = retire_merged_duplicate_mappings(
-        provider_mapping_payload, [*decisions, *ledger_merge_decisions]
-    )
+    provider_mapping_payload = _retire_all(provider_mapping_payload)
 
     combine_payloads: dict[int, dict[str, Any]] = {}
     combine_conflicts: list[dict[str, Any]] = []
