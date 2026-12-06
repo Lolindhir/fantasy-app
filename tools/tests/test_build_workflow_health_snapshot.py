@@ -139,6 +139,108 @@ class WorkflowEvaluationTests(unittest.TestCase):
         self.assertEqual(incidents, [])
 
 
+
+class ExecutionJobEvidenceTests(unittest.TestCase):
+    WORKFLOW = ".github/workflows/fm-daily.yml"
+    PROVIDER = {
+        "category": "important", "relevantEvents": ["repository_dispatch"],
+        "jobName": "Provider • cbs-sports", "staleAfterMinutes": 1800,
+        "requiredSuccessSteps": ["Commit and push updates"],
+    }
+    MATERIALIZE = {
+        "category": "important", "relevantEvents": ["repository_dispatch", "push"],
+        "jobName": "materialize", "staleAfterMinutes": 1800,
+    }
+
+    def job(self, job_id, name, conclusion, completed_at, *, attempt=1, steps=None):
+        return {
+            "id": job_id, "name": name, "status": "completed",
+            "conclusion": conclusion, "completed_at": completed_at,
+            "run_attempt": attempt, "html_url": f"https://example.test/jobs/{job_id}",
+            "steps": steps or [],
+        }
+
+    def assess(self, path, entry, runs, jobs):
+        return module.evaluate_execution_job(
+            self.WORKFLOW, path, entry, CATEGORY, API_WORKFLOW,
+            runs, jobs, EVALUATION, NOW,
+        )
+
+    def test_materialization_success_does_not_heal_failed_provider(self):
+        older = "2026-08-29T21:00:00Z"
+        newer = "2026-08-29T22:00:00Z"
+        push = "2026-08-29T23:00:00Z"
+        runs = [
+            run(1, "failure", older, event="repository_dispatch"),
+            run(2, "failure", newer, event="repository_dispatch"),
+            run(3, "success", push, event="push"),
+        ]
+        jobs = {
+            1: [self.job(11, "Provider • cbs-sports", "failure", older)],
+            2: [self.job(22, "Provider • cbs-sports", "failure", newer),
+                self.job(23, "materialize", "success", newer)],
+            3: [self.job(31, "Provider • ${{ matrix.id }}", "skipped", push),
+                self.job(32, "materialize", "success", push)],
+        }
+        provider, incidents = self.assess("cbs-sports", self.PROVIDER, runs, jobs)
+        materialize, materialize_incidents = self.assess("materialize", self.MATERIALIZE, runs, jobs)
+        self.assertEqual(provider["failureStreak"], 2)
+        self.assertIsNone(provider["lastSuccess"])
+        self.assertIn("failure-streak", [i["type"] for i in incidents])
+        self.assertTrue(all(i["workflow"] == self.WORKFLOW and i["executionPath"] == "cbs-sports" for i in incidents))
+        self.assertEqual(materialize["lastSuccess"]["jobId"], 32)
+        self.assertEqual(materialize_incidents, [])
+
+    def test_skipped_and_missing_jobs_cannot_supply_positive_evidence(self):
+        first = "2026-08-29T21:00:00Z"
+        second = "2026-08-29T22:00:00Z"
+        third = "2026-08-29T23:00:00Z"
+        runs = [run(1, "failure", first, event="repository_dispatch"),
+                run(2, "success", second, event="repository_dispatch"),
+                run(3, "success", third, event="repository_dispatch")]
+        jobs = {1: [self.job(11, self.PROVIDER["jobName"], "failure", first)],
+                2: [self.job(21, self.PROVIDER["jobName"], "skipped", second)]}
+        provider, _ = self.assess("cbs-sports", self.PROVIDER, runs, jobs)
+        self.assertEqual(provider["failureStreak"], 1)
+        self.assertIsNone(provider["lastSuccess"])
+
+    def test_matching_partial_rerun_is_recovery_even_if_parent_run_failed(self):
+        first = "2026-08-29T21:00:00Z"
+        retry = "2026-08-29T23:00:00Z"
+        runs = [run(1, "failure", first, event="repository_dispatch")]
+        steps = [{"name": "Commit and push updates", "status": "completed", "conclusion": "success"}]
+        jobs = {1: [self.job(11, self.PROVIDER["jobName"], "failure", first),
+                    self.job(12, self.PROVIDER["jobName"], "success", retry, attempt=2, steps=steps)]}
+        result, incidents = self.assess("cbs-sports", self.PROVIDER, runs, jobs)
+        self.assertEqual(result["lastSuccess"]["jobId"], 12)
+        self.assertEqual(result["lastSuccess"]["runAttempt"], 2)
+        self.assertEqual(result["failureStreak"], 0)
+        self.assertEqual(incidents, [])
+
+    def test_success_without_required_publication_step_is_not_recovery(self):
+        first = "2026-08-29T21:00:00Z"
+        second = "2026-08-29T22:00:00Z"
+        runs = [run(1, "failure", first, event="repository_dispatch"),
+                run(2, "success", second, event="repository_dispatch")]
+        jobs = {1: [self.job(11, self.PROVIDER["jobName"], "failure", first)],
+                2: [self.job(21, self.PROVIDER["jobName"], "success", second)]}
+        result, incidents = self.assess("cbs-sports", self.PROVIDER, runs, jobs)
+        self.assertEqual(result["failureStreak"], 1)
+        self.assertIsNone(result["lastSuccess"])
+        self.assertIn("unknown-conclusion", [i["type"] for i in incidents])
+
+    def test_incident_identity_is_independent_for_each_job(self):
+        stamp = "2026-08-29T21:00:00Z"
+        runs = [run(1, "failure", stamp, event="repository_dispatch")]
+        jobs = {1: []}
+        cbs, cbs_incidents = self.assess("cbs-sports", self.PROVIDER, runs, jobs)
+        ffc_entry = {**self.PROVIDER, "jobName": "Provider • ffc-adp"}
+        ffc, ffc_incidents = self.assess("ffc-adp", ffc_entry, runs, jobs)
+        self.assertEqual(cbs["incidentKeys"], [i["incidentKey"] for i in cbs_incidents])
+        self.assertEqual(ffc["incidentKeys"], [i["incidentKey"] for i in ffc_incidents])
+        self.assertNotEqual(cbs["incidentKeys"], ffc["incidentKeys"])
+
+
 class SnapshotTests(unittest.TestCase):
     def test_canonical_monitoring_policy_parses(self):
         policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")

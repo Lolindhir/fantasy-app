@@ -239,6 +239,7 @@ def run_summary(run: JsonDict | None) -> JsonDict | None:
         "createdAt": run.get("created_at"),
         "updatedAt": run.get("updated_at"),
         "url": run.get("html_url"),
+        **({"jobId": run["job_id"], "jobName": run["job_name"], "runAttempt": run.get("run_attempt")} if "job_id" in run else {}),
     }
 
 
@@ -427,6 +428,91 @@ def evaluate_workflow(
 
     if incidents:
         result["status"] = "incident"
+    return result, incidents
+
+
+
+def execution_job_observations(
+    runs: list[JsonDict],
+    jobs_by_run: dict[int, list[JsonDict]],
+    entry: JsonDict,
+    evaluation: JsonDict,
+) -> list[JsonDict]:
+    """Project actual completed job executions into the existing run evaluator.
+
+    The caller supplies all observed attempts, including successful jobs from
+    an earlier attempt of a partial rerun. Missing or intentionally skipped
+    jobs must never become positive evidence via the parent run conclusion.
+    This pure projection does not fetch jobs or decide history completeness.
+    """
+    events = set(entry["relevantEvents"])
+    branch = evaluation.get("defaultBranch", "main")
+    name = entry["jobName"]
+    required_steps = set(entry.get("requiredSuccessSteps") or [])
+    observations: list[JsonDict] = []
+    seen_jobs: set[int] = set()
+    for run in runs:
+        if run.get("event") not in events or run.get("status") != "completed":
+            continue
+        if run.get("head_branch") and run["head_branch"] != branch:
+            continue
+        for job in jobs_by_run.get(run["id"], []):
+            if job.get("name") != name or job.get("status") != "completed":
+                continue
+            job_id = job.get("id")
+            if not isinstance(job_id, int) or job_id in seen_jobs:
+                continue
+            seen_jobs.add(job_id)
+            conclusion = job.get("conclusion")
+            completed_at = job.get("completed_at")
+            if not completed_at:
+                continue
+            if conclusion == "success" and required_steps:
+                successful_steps = {
+                    step.get("name") for step in job.get("steps", [])
+                    if step.get("status") == "completed" and step.get("conclusion") == "success"
+                }
+                if not required_steps <= successful_steps:
+                    # An apparently successful job without the required work
+                    # is unknown evidence, not a successful execution.
+                    conclusion = "missing-required-step-evidence"
+            observations.append({
+                **run,
+                "status": "completed",
+                "conclusion": conclusion,
+                "created_at": completed_at,
+                "updated_at": completed_at,
+                "html_url": job.get("html_url") or run.get("html_url"),
+                "job_id": job_id,
+                "job_name": name,
+                "run_attempt": job.get("run_attempt"),
+            })
+    return observations
+
+
+def evaluate_execution_job(
+    workflow_path: str,
+    execution_path: str,
+    entry: JsonDict,
+    category: JsonDict,
+    api_workflow: JsonDict,
+    runs: list[JsonDict],
+    jobs_by_run: dict[int, list[JsonDict]],
+    evaluation: JsonDict,
+    now: datetime,
+) -> tuple[JsonDict, list[JsonDict]]:
+    """Evaluate one independently executable job using the existing incident rules."""
+    observations = execution_job_observations(runs, jobs_by_run, entry, evaluation)
+    result, incidents = evaluate_workflow(
+        f"{workflow_path}#{execution_path}", entry, category, api_workflow, observations, evaluation, now
+    )
+    result["jobName"] = entry["jobName"]
+    for incident in incidents:
+        # Keep the canonical workflow path for the watcher; use the scoped
+        # path only for the existing incident-key calculation.
+        incident["workflow"] = workflow_path
+        incident["executionPath"] = execution_path
+        incident["jobName"] = entry["jobName"]
     return result, incidents
 
 
