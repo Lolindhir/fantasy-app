@@ -124,5 +124,16 @@ class LedgerReleaseAndUnresolvableIds(unittest.TestCase):
             self.assertIn("outside a CanonicalPlayerID field", findings[0])
 
 
+class MaterializeLogStaysOneJsonDocument(unittest.TestCase):
+    """The Source Sync workflow parses the whole materialize log as ONE JSON document (second pass)."""
+
+    def test_no_redirect_ledger_prose_is_printed(self):
+        source = (Path(__file__).resolve().parents[1] / "nfl_source_data_lib" / "materialize.py").read_text(
+            encoding="utf-8")
+        self.assertNotIn("redirect ledger:", source)
+        self.assertIn("redirectLedgerConvergedCount", source)
+        self.assertIn("redirectLedgerReleasedByVeto", source)
+
+
 if __name__ == "__main__":
     unittest.main()
