@@ -379,9 +379,11 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
         previous = json.loads(
             (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8")
         )["Players"]
+        auto_merges = []
         rebuilt, _, conflicts, provider_claims, mapping_conflicts = build_identities(
-            root, datasets,
+            root, datasets, auto_merges=auto_merges,
         )
+        redirect = {m["Duplicate"]: m["Target"] for m in auto_merges}
 
         def gsis_owners(rows):
             owners = defaultdict(set)
@@ -395,12 +397,15 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
                         owners[value].add(player["CanonicalPlayerID"])
             return owners
 
-        old_owners = gsis_owners(previous)
+        # Automatic duplicate merges retire the duplicate behind a redirect; its GSIS moves to the target.
+        old_owners = {
+            g: {redirect.get(i, i) for i in ids} for g, ids in gsis_owners(previous).items()
+        }
         new_owners = gsis_owners(rebuilt)
         previous_ids = {row["CanonicalPlayerID"] for row in previous}
         rebuilt_ids = {row["CanonicalPlayerID"] for row in rebuilt}
         new_only = rebuilt_ids - previous_ids
-        lost = previous_ids - rebuilt_ids
+        lost = previous_ids - rebuilt_ids - set(redirect)
         reassigned_gsis = {
             token: (sorted(owners), sorted(new_owners.get(token, set())))
             for token, owners in old_owners.items()

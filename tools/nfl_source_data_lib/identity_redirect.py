@@ -8,6 +8,7 @@ decisions and never persisted, so adding it changes no stored byte. Pure functio
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -102,6 +103,61 @@ def partition_collisions(
 
 
 _ADJUDICATIONS = "nfl/identities/current-identity-adjudications.json"
+LEDGER = "nfl/identities/redirects.json"
+LEDGER_SCHEMA_VERSION = 1
+
+
+def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
+    """Redirects of automatically recognized duplicate merges (generated, carried forward)."""
+    path = Path(repo_root) / data_source_root / LEDGER
+    if not path.is_file():
+        return {}
+    payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    entries = payload.get("Redirects") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise IdentityRedirectError(f"Redirects must be an array: {path}")
+    ledger: dict[str, str] = {}
+    for entry in entries:
+        duplicate, target = str(entry.get("Duplicate") or "").strip(), str(entry.get("Target") or "").strip()
+        if not duplicate or not target:
+            raise IdentityRedirectError(f"redirect ledger entry without Duplicate or Target: {entry}")
+        if ledger.get(duplicate, target) != target:
+            raise IdentityRedirectError(f"redirect ledger lists {duplicate} twice with different targets")
+        ledger[duplicate] = target
+    return ledger
+
+
+def carry_forward_ledger(
+    previous: Mapping[str, str],
+    applied: Iterable[Mapping[str, str]],
+    released: Iterable[str] = (),
+) -> tuple[dict[str, str], list[str]]:
+    """Previous entries stay forever; new merges are added. Returns (ledger, not-recognized-now).
+
+    A duplicate that now points to another target fails closed (no silent re-pointing).
+    ``released`` are duplicates a hand veto takes back: this is the only permitted shortening
+    (the caller reports it); the duplicate is then a live identity again.
+    """
+    ledger = {d: t for d, t in previous.items() if d not in set(released)}
+    seen: set[str] = set()
+    for item in applied:
+        duplicate, target = str(item["Duplicate"]), str(item["Target"])
+        if ledger.get(duplicate, target) != target:
+            raise IdentityRedirectError(
+                f"duplicate {duplicate} was redirected to {ledger[duplicate]} and is now recognized for {target}"
+            )
+        ledger[duplicate] = target
+        seen.add(duplicate)
+    return ledger, sorted(set(ledger) - seen)
+
+
+def ledger_payload(ledger: Mapping[str, str]) -> dict[str, Any]:
+    """Deterministic ledger document (no timestamps, so an unchanged result is a byte no-op)."""
+    return {
+        "SchemaVersion": LEDGER_SCHEMA_VERSION,
+        "Rule": "auto-pair",
+        "Redirects": [{"Duplicate": d, "Target": t} for d, t in sorted(ledger.items())],
+    }
 
 
 def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
@@ -111,10 +167,117 @@ def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT)
     adjudication file yields an empty map; a malformed one fails closed.
     """
     path = Path(repo_root) / data_source_root / _ADJUDICATIONS
-    if not path.is_file():
-        return {}
-    payload = json.loads(path.read_text(encoding="utf-8-sig"))
-    entries = payload.get("Adjudications") if isinstance(payload, dict) else None
-    if not isinstance(entries, list):
-        raise IdentityRedirectError(f"Adjudications must be an array: {path}")
-    return build_redirect_map(entries)
+    entries: list[Any] = []
+    if path.is_file():
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+        entries = payload.get("Adjudications") if isinstance(payload, dict) else None
+        if not isinstance(entries, list):
+            raise IdentityRedirectError(f"Adjudications must be an array: {path}")
+    explicit = build_redirect_map(entries)
+    ledger = load_ledger(repo_root, data_source_root)
+    for duplicate, target in ledger.items():
+        if explicit.get(duplicate, target) != target:
+            raise IdentityRedirectError(f"ledger and reviewed decision disagree for {duplicate}")
+    return {**ledger, **explicit}
+
+
+def resolve_payload(payload: Any, redirect: Mapping[str, str]) -> Any:
+    """Return ``payload`` with every ``CanonicalPlayerID`` value resolved through ``redirect``.
+
+    Frozen partitions keep the retired ID they were written with; readers resolve at load time
+    (Issue #1768, C1). An empty map returns the payload object unchanged (no copy).
+    """
+    if not redirect:
+        return payload
+    if isinstance(payload, dict):
+        return {
+            key: (resolve_canonical_id(redirect, value) if key == "CanonicalPlayerID" and isinstance(value, str)
+                  else resolve_payload(value, redirect))
+            for key, value in payload.items()
+        }
+    if isinstance(payload, list):
+        return [resolve_payload(item, redirect) for item in payload]
+    return payload
+
+
+_REDIRECT_CACHE: dict[str, dict[str, str]] = {}
+
+
+def cached_redirect_map(repo_root: Path) -> dict[str, str]:
+    """Process-wide cached ``load_redirect_map`` (the ledger is read once per repo root)."""
+    key = str(Path(repo_root).resolve())
+    if key not in _REDIRECT_CACHE:
+        _REDIRECT_CACHE[key] = load_redirect_map(Path(repo_root))
+    return _REDIRECT_CACHE[key]
+
+
+def read_json_resolved(path: Path, repo_root: Path) -> Any:
+    """Read a canonical partition and resolve retired CanonicalPlayerIDs through the redirect map."""
+    payload = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    return resolve_payload(payload, cached_redirect_map(repo_root))
+
+
+def resolve_loaded(path: Path, payload: Any) -> Any:
+    """Resolve retired CanonicalPlayerIDs of a payload read from a canonical NFL partition.
+
+    The repository root is derived from the path (the ancestor holding the data-source root);
+    files outside ``<data-source>/nfl`` and the identity files themselves are returned unchanged.
+    """
+    parts = Path(path).resolve().parts
+    if DATA_SOURCE_ROOT not in parts:
+        return payload
+    index = len(parts) - 1 - parts[::-1].index(DATA_SOURCE_ROOT)
+    tail = parts[index + 1 :]
+    if len(tail) < 2 or tail[0] != "nfl" or tail[1] in {"identities", "platform"}:
+        return payload
+    return resolve_payload(payload, cached_redirect_map(Path(*parts[:index])))
+
+
+_ID_PATTERN = re.compile(r"NFLP-[0-9a-f]{20}")
+_KEY_FIELDS = ("Season", "Week", "GameID", "Team", "TeamID", "Round", "Pick", "PickNumber", "SeasonType")
+
+
+def _row_lists(value_: Any, path: tuple[str, ...] = ()):
+    if isinstance(value_, list):
+        if any(isinstance(item, dict) and "CanonicalPlayerID" in item for item in value_):
+            yield path, [item for item in value_ if isinstance(item, dict)]
+        for item in value_:
+            yield from _row_lists(item, path + ("[]",))
+    elif isinstance(value_, dict):
+        for key, child in value_.items():
+            yield from _row_lists(child, path + (str(key),))
+
+
+def scan_partition_collisions(
+    repo_root: Path, redirect: Mapping[str, str], data_source_root: str = DATA_SOURCE_ROOT
+) -> list[str]:
+    """R2 gate: files under data-source/nfl where resolving would merge two rows of one key.
+
+    Only files that mention a retired ID are parsed. Identity and platform files are skipped.
+    Returns human-readable findings; an empty list means no collision.
+    """
+    base = Path(repo_root) / data_source_root / "nfl"
+    retired = set(redirect)
+    findings: list[str] = []
+    if not retired or not base.is_dir():
+        return findings
+    for path in sorted(base.rglob("*.json")):
+        relative = path.relative_to(base)
+        if relative.parts[0] in {"identities", "platform"}:
+            continue
+        text = path.read_text(encoding="utf-8-sig")
+        hits = [h for h in _ID_PATTERN.findall(text) if h in retired]
+        if not hits:
+            continue
+        resolved_hits = sum(1 for _ in re.finditer(r'"CanonicalPlayerID"\s*:\s*"(NFLP-[0-9a-f]{20})"', text)
+                            if _.group(1) in retired)
+        if resolved_hits != len(hits):
+            findings.append(
+                f"{relative.as_posix()} retired ID outside a CanonicalPlayerID field "
+                f"({len(hits) - resolved_hits} occurrences); the resolver cannot translate it"
+            )
+        for list_path, rows in _row_lists(json.loads(text)):
+            keys = tuple(f for f in _KEY_FIELDS if any(f in row for row in rows))
+            for key in partition_collisions(rows, redirect, key_fields=keys):
+                findings.append(f"{relative.as_posix()} {'.'.join(list_path)} key={key!r}")
+    return findings

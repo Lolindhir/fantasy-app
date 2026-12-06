@@ -30,7 +30,9 @@ def _text(value: Any) -> str:
 
 def _read(path: Path, what: str) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8-sig"))
+        from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+        return resolve_loaded(path, json.loads(path.read_text(encoding="utf-8-sig")))
     except FileNotFoundError as exc:
         raise WeeklyRecapsError(f"{what} is missing: {path}") from exc
     except json.JSONDecodeError as exc:
