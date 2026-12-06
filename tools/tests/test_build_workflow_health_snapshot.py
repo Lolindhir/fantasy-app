@@ -410,6 +410,115 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
             self.assertTrue(set(configs[key]["requiredSuccessSteps"]) <= actual_steps)
 
 
+
+    def test_recorded_fm_daily_incident_replay(self):
+        # Actual Actions metadata from Issue #1818, normalized to the fields
+        # used by this evaluator. No network or provider data in the test.
+        recorded = [
+            (44984692861, "repository_dispatch", "success", "2026-11-22T04:21:32Z",
+             "2026-11-22T04:24:00Z", 1, "main", "d21397d2339ea1a1901606a31f7755c9a6178192", [
+                (137092583463, "gate", "success", "2026-11-22T04:22:13Z", 1, [("Resolve materialization trigger", "success")]),
+                (137092583641, "Provider • fantasycalc", "success", "2026-11-22T04:22:16Z", 1, [("Update fantasycalc source", "success"), ("Record successful fantasycalc refresh", "success"), ("Commit and push updates", "success")]),
+                (137092583643, "Provider • cbs-sports", "success", "2026-11-22T04:22:50Z", 1, [("Update cbs-sports source", "success"), ("Record successful cbs-sports refresh", "success"), ("Commit and push updates", "success")]),
+                (137092583693, "Provider • fftoday", "success", "2026-11-22T04:22:25Z", 1, [("Update fftoday source", "success"), ("Record successful fftoday refresh", "success"), ("Commit and push updates", "success")]),
+                (137092583715, "Provider • fantasypros", "success", "2026-11-22T04:22:32Z", 1, [("Update fantasypros source", "success"), ("Record successful fantasypros refresh", "success"), ("Commit and push updates", "success")]),
+                (137092583743, "Provider • ffc-adp", "success", "2026-11-22T04:22:45Z", 1, [("Update ffc-adp source", "success"), ("Record successful ffc-adp refresh", "success"), ("Commit and push updates", "success")]),
+                (137092583772, "Provider • sleeper-trending", "success", "2026-11-22T04:22:24Z", 1, [("Update sleeper-trending source", "success"), ("Record successful sleeper-trending refresh", "success"), ("Commit and push updates", "success")]),
+                (137092880677, "materialize", "success", "2026-11-22T04:23:54Z", 1, [("Rebuild and publish Fantasy Operations inputs", "success")]),
+                (137093126810, "report", "success", "2026-11-22T04:23:59Z", 1, [("Summarize provider and materializer results", "success")]),
+            ]),
+            (47607794007, "repository_dispatch", "failure", "2026-12-06T04:21:16Z",
+             "2026-12-06T04:24:16Z", 1, "main", "e09e5047965c4ff2b91ce83df098a66144dd116c", [
+                (145950278773, "gate", "success", "2026-12-06T04:21:56Z", 1, [("Resolve materialization trigger", "success")]),
+                (145950278966, "Provider • sleeper-trending", "success", "2026-12-06T04:22:10Z", 1, [("Update sleeper-trending source", "success"), ("Record successful sleeper-trending refresh", "success"), ("Commit and push updates", "success")]),
+                (145950278996, "Provider • fftoday", "success", "2026-12-06T04:22:20Z", 1, [("Update fftoday source", "success"), ("Record successful fftoday refresh", "success"), ("Commit and push updates", "success")]),
+                (145950278997, "Provider • fantasypros", "success", "2026-12-06T04:22:29Z", 1, [("Update fantasypros source", "success"), ("Record successful fantasypros refresh", "success"), ("Commit and push updates", "success")]),
+                (145950279041, "Provider • cbs-sports", "failure", "2026-12-06T04:22:20Z", 1, [("Update cbs-sports source", "failure"), ("Record successful cbs-sports refresh", "skipped"), ("Commit and push updates", "skipped")]),
+                (145950279058, "Provider • ffc-adp", "failure", "2026-12-06T04:22:09Z", 1, [("Update ffc-adp source", "failure"), ("Record successful ffc-adp refresh", "skipped"), ("Commit and push updates", "skipped")]),
+                (145950279151, "Provider • fantasycalc", "success", "2026-12-06T04:22:25Z", 1, [("Update fantasycalc source", "success"), ("Record successful fantasycalc refresh", "success"), ("Commit and push updates", "success")]),
+                (145950602589, "materialize", "success", "2026-12-06T04:24:09Z", 1, [("Rebuild and publish Fantasy Operations inputs", "success")]),
+                (145951035358, "report", "success", "2026-12-06T04:24:15Z", 1, [("Summarize provider and materializer results", "success")]),
+            ]),
+            (47608620502, "repository_dispatch", "failure", "2026-12-06T04:31:19Z",
+             "2026-12-06T04:33:51Z", 1, "main", "d722a5b93448ecdaa3e41250914dbb497e70e344", [
+                (145952913315, "gate", "success", "2026-12-06T04:32:00Z", 1, [("Resolve materialization trigger", "success")]),
+                (145952913651, "Provider • fftoday", "success", "2026-12-06T04:32:26Z", 1, [("Update fftoday source", "success"), ("Record successful fftoday refresh", "success"), ("Commit and push updates", "success")]),
+                (145952913677, "Provider • ffc-adp", "failure", "2026-12-06T04:32:11Z", 1, [("Update ffc-adp source", "failure"), ("Record successful ffc-adp refresh", "skipped"), ("Commit and push updates", "skipped")]),
+                (145952913681, "Provider • cbs-sports", "failure", "2026-12-06T04:32:22Z", 1, [("Update cbs-sports source", "failure"), ("Record successful cbs-sports refresh", "skipped"), ("Commit and push updates", "skipped")]),
+                (145952913684, "Provider • fantasycalc", "success", "2026-12-06T04:32:30Z", 1, [("Update fantasycalc source", "success"), ("Record successful fantasycalc refresh", "success"), ("Commit and push updates", "success")]),
+                (145952913712, "Provider • fantasypros", "success", "2026-12-06T04:32:22Z", 1, [("Update fantasypros source", "success"), ("Record successful fantasypros refresh", "success"), ("Commit and push updates", "success")]),
+                (145952913754, "Provider • sleeper-trending", "success", "2026-12-06T04:32:14Z", 1, [("Update sleeper-trending source", "success"), ("Record successful sleeper-trending refresh", "success"), ("Commit and push updates", "success")]),
+                (145953222337, "materialize", "success", "2026-12-06T04:33:45Z", 1, [("Rebuild and publish Fantasy Operations inputs", "success")]),
+                (145953538580, "report", "success", "2026-12-06T04:33:50Z", 1, [("Summarize provider and materializer results", "success")]),
+            ]),
+            (47609831636, "repository_dispatch", "failure", "2026-12-06T04:46:23Z",
+             "2026-12-06T04:49:01Z", 1, "main", "e8c810e7a450db2665f672922f368c8ad77e7a5b", [
+                (145956724041, "gate", "success", "2026-12-06T04:47:16Z", 1, [("Resolve materialization trigger", "success")]),
+                (145956724275, "Provider • fantasycalc", "success", "2026-12-06T04:47:27Z", 1, [("Update fantasycalc source", "success"), ("Record successful fantasycalc refresh", "success"), ("Commit and push updates", "success")]),
+                (145956724299, "Provider • ffc-adp", "failure", "2026-12-06T04:47:09Z", 1, [("Update ffc-adp source", "failure"), ("Record successful ffc-adp refresh", "skipped"), ("Commit and push updates", "skipped")]),
+                (145956724301, "Provider • cbs-sports", "failure", "2026-12-06T04:47:20Z", 1, [("Update cbs-sports source", "failure"), ("Record successful cbs-sports refresh", "skipped"), ("Commit and push updates", "skipped")]),
+                (145956724324, "Provider • fantasypros", "success", "2026-12-06T04:47:19Z", 1, [("Update fantasypros source", "success"), ("Record successful fantasypros refresh", "success"), ("Commit and push updates", "success")]),
+                (145956724359, "Provider • fftoday", "success", "2026-12-06T04:47:31Z", 1, [("Update fftoday source", "success"), ("Record successful fftoday refresh", "success"), ("Commit and push updates", "success")]),
+                (145956724366, "Provider • sleeper-trending", "success", "2026-12-06T04:47:33Z", 1, [("Update sleeper-trending source", "success"), ("Record successful sleeper-trending refresh", "success"), ("Commit and push updates", "success")]),
+                (145957017009, "materialize", "success", "2026-12-06T04:48:53Z", 1, [("Rebuild and publish Fantasy Operations inputs", "success")]),
+                (145957352703, "report", "success", "2026-12-06T04:49:00Z", 1, [("Summarize provider and materializer results", "success")]),
+            ]),
+            (47684169368, "push", "success", "2026-12-06T18:15:58Z",
+             "2026-12-06T18:18:37Z", 1, "main", "686fc1e22a4a3152d08ed99b7b97401962cdc3aa", [
+                (146191832552, "gate", "success", "2026-12-06T18:16:49Z", 1, [("Resolve materialization trigger", "success")]),
+                (146191834571, "Provider • ${{ matrix.id }}", "skipped", "2026-12-06T18:15:58Z", 1, []),
+                (146192119720, "materialize", "success", "2026-12-06T18:18:36Z", 1, [("Rebuild and publish Fantasy Operations inputs", "success")]),
+                (146192707274, "report", "skipped", "2026-12-06T18:18:36Z", 1, []),
+            ]),
+        ]
+        runs, jobs = [], {}
+        for run_id, event, conclusion, created, updated, attempt, branch, sha, rows in recorded:
+            runs.append({**run(run_id, conclusion, created, event=event, branch=branch),
+                         "updated_at": updated, "run_attempt": attempt, "head_sha": sha})
+            jobs[run_id] = [
+                self.job(job_id, name, job_conclusion, completed, attempt=job_attempt,
+                         steps=[{"name": step, "status": "completed", "conclusion": outcome}
+                                for step, outcome in steps])
+                for job_id, name, job_conclusion, completed, job_attempt, steps in rows
+            ]
+        policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")
+        entry = policy["workflows"][self.WORKFLOW]
+        category = policy["categories"][entry["category"]]
+        evaluation = policy["runEvaluation"]
+        observed = datetime.fromisoformat("2026-12-06T20:46:30+00:00")
+        result, incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, category, API_WORKFLOW, runs, jobs, evaluation, observed, None)
+        self.assertEqual(result["status"], "incident")
+        self.assertEqual(result["latestRelevantRun"]["id"], 47684169368)
+        self.assertEqual(result["failureStreak"], 3)
+        paths = result["executionPaths"]
+        self.assertEqual(paths["materialize"]["lastSuccess"]["jobId"], 146192119720)
+        self.assertEqual(paths["materialize"]["executionState"], "success")
+        self.assertEqual(paths["materialize"]["freshnessState"], "fresh")
+        for key in ("provider-cbs-sports", "provider-ffc-adp"):
+            self.assertEqual(paths[key]["failureStreak"], 3)
+            self.assertEqual(paths[key]["lastSuccess"]["id"], 44984692861)
+            self.assertEqual(paths[key]["executionState"], "failed")
+            self.assertEqual(paths[key]["freshnessState"], "stale")
+        for key in ("provider-fantasypros", "provider-fantasycalc", "provider-fftoday", "provider-sleeper-trending"):
+            self.assertEqual(paths[key]["lastSuccess"]["id"], 47609831636)
+            self.assertEqual(paths[key]["executionState"], "success")
+            self.assertEqual(paths[key]["freshnessState"], "fresh")
+        self.assertEqual({(item["executionPath"], item["type"]) for item in incidents}, {
+            ("provider-cbs-sports", "failure-streak"), ("provider-cbs-sports", "stale-success"),
+            ("provider-ffc-adp", "failure-streak"), ("provider-ffc-adp", "stale-success"),
+        })
+        module.carry_incident_observation_state(incidents, None, observed, 24)
+        self.assertTrue(all(item["notificationDue"] for item in incidents))
+        previous = {"generatedAt": module.iso_time(observed), "incidents": incidents}
+        repeated, next_incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, category, API_WORKFLOW, runs, jobs, evaluation,
+            observed + timedelta(minutes=30), result)
+        module.carry_incident_observation_state(next_incidents, previous, observed + timedelta(minutes=30), 24)
+        self.assertEqual(repeated["incidentKeys"], result["incidentKeys"])
+        self.assertTrue(all(not item["notificationDue"] for item in next_incidents))
+
+
 class SnapshotTests(unittest.TestCase):
     def test_canonical_monitoring_policy_parses(self):
         policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")
