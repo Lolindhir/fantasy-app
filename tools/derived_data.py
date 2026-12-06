@@ -271,12 +271,16 @@ def build_league_standings(repo_root: Path, league_id: str, *, facts_only: bool 
 
 def materialize_league_standings(
     repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
+    *, facts_only: bool = False,
 ) -> dict[str, Any]:
-    documents = build_league_standings(repo_root, league_id)
+    """Materialize the complete C4 candidate family explicitly; CLI stays on v1 until cutover."""
+    documents = build_league_standings(repo_root, league_id, facts_only=facts_only)
     unknown = [s for s in (seasons or []) if s not in documents]
     if unknown:
         raise standings_sources.StandingsSourceError(f"Seasons not in the league manifest: {unknown}; available: {sorted(documents)}")
     wanted = set(seasons or documents)
+    if facts_only and wanted != set(documents):
+        raise ValueError("Facts-only standings materialization requires all manifest seasons")
 
     summary: dict[str, Any] = {"Product": LEAGUE_STANDINGS, "CanonicalLeagueID": league_id, "Seasons": []}
     for season, document in sorted(documents.items()):
@@ -293,7 +297,7 @@ def materialize_league_standings(
             "Models": document["Models"],
             "CompletedWeeks": document["AsOf"]["CompletedWeeks"],
             "Weeks": len(document["Weeks"]),
-            "Awards": len(document["Awards"]),
+            **({"Awards": len(document["Awards"])} if not facts_only else {}),
             "Bytes": len(text.encode("utf-8")),
             "Unchanged": 1 if unchanged else 0,
             "Written" if not check_only else "WouldWrite": 0 if unchanged else 1,

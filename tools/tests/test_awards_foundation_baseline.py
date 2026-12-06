@@ -110,6 +110,7 @@ class HistoricalBaselineTests(unittest.TestCase):
                     row.pop("ImprovementScore", None)
                 self.assert_exact_document(expected, facts[year], context=f"{league}/{year} facts")
             legacy = {year: doc for year, doc in legacy.items() if year <= current}
+            all_facts = facts
             facts = {year: doc for year, doc in facts.items() if year <= current}
             old_family = assembly.build_season_family(ROOT, league, lineage, current, metadata, legacy)
             candidate = assembly.build_season_family(ROOT, league, lineage, current, metadata, facts, facts_only=True)
@@ -158,6 +159,58 @@ class HistoricalBaselineTests(unittest.TestCase):
                     "sibling-season", receipt["Path"], receipt["ProjectionID"],
                     {"Coverage": projection, "HistoryBasis": old_doc["HistoryBasis"], "Occurrences": refs})
             self.assert_exact_document(expected, new_history, context=f"{league} season award history")
+            self._check_c4_materialized_family(league, lineage, current, metadata, all_facts, candidate)
+
+    def _check_c4_materialized_family(self, league, lineage, current, metadata, facts, candidate):
+        """Exercise the actual candidate writers, not just in-memory builders, on an isolated root."""
+        import league_standings_app_publish as app
+        from award_catalog_app_publish import main as publish_catalog
+        from derived_data_lib.league_awards import storage
+        from derived_data import serialize
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for source in (data_source_dir(ROOT), data_meta_dir(ROOT)):
+                (root / source.name).symlink_to(source, target_is_directory=True)
+            derived = data_derived_dir(root)
+            derived.mkdir()
+            stats = data_derived_dir(ROOT) / "season-statistics"
+            if stats.exists():
+                (derived / stats.name).symlink_to(stats, target_is_directory=True)
+            output = root / "public" / "data"
+            output.mkdir(parents=True)
+            def snapshot():
+                paths = list((derived / "league-standings").rglob("*.json")) + list(
+                    (derived / "season-awards").rglob("*.json")) + list(output.glob("*.json"))
+                return {p.relative_to(root): p.read_bytes() for p in paths}
+            def publish():
+                materialize_league_standings(root, derived, league, None, False, facts_only=True)
+                materialize_awards(root, "season-awards", "all", league=league, check_only=False, season_facts_only=True)
+                app.write_standings(root, league, facts_only=True)
+                self.assertEqual(0, publish_catalog(["--repo-root", str(root), "write"]))
+            publish()
+            for year, doc in facts.items():
+                self.assertEqual(serialize(doc).encode(), (derived / "league-standings" / league / f"{year}.json").read_bytes())
+            for path, doc in candidate.items():
+                self.assertEqual(storage.serialize(doc).encode(), (derived / path).read_bytes())
+            selected = {year: {kind: model_for(metadata, year, kind) for kind in ("Standings", "Awards")}
+                        for year in facts}
+            family = {year: candidate[Path("season-awards") / league / f"{year}.json"] for year in facts if year <= current}
+            expected = app.render_standings_from_awards(lineage, current, facts, family,
+                candidate[Path("season-awards") / league / "history.json"], selected)
+            self.assert_exact_document(expected, read(output / "Standings.json"), context=f"{league} persisted C4 App")
+            self.assert_exact_document(catalog.build_catalog(), read(output / "AwardCatalog.json"), context=f"{league} C4 catalogue")
+            before = snapshot()
+            publish()
+            self.assertEqual(before, snapshot())
+            # Missing sibling must not publish partial App data; a full replay repairs it.
+            (derived / "season-awards" / league / f"{current}.json").unlink()
+            with self.assertRaises(FileNotFoundError):
+                app.write_standings(root, league, facts_only=True)
+            self.assertEqual({p: value for p, value in before.items() if p.parts[0] == "public"},
+                             {p: value for p, value in snapshot().items() if p.parts[0] == "public"})
+            publish()
+            self.assertEqual(before, snapshot())
+            print("C4 paired materialization receipt:", league, len(before), sum(map(len, before.values())), "bytes")
 
     def test_weekly_awards_canonical_matchup_witnesses(self):
         derived = data_derived_dir(ROOT)

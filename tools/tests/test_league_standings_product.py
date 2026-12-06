@@ -477,6 +477,29 @@ class MaterializerTests(unittest.TestCase):
             self.assertIn("Most Improved", [a["Name"] for a in document["Awards"]])
             self.assertFalse((out / "league-standings" / LEAGUE / "2030.json").exists())
 
+    def test_c4_facts_materializer_writes_all_seasons_without_awards_or_statistics(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as out_tmp:
+            root, out = Path(tmp), Path(out_tmp)
+            self.make_repo(root)
+            with finality({2030: 17, 2031: 2}), mock.patch.object(
+                    derived_data, "read_season_statistics", side_effect=AssertionError("facts read statistics")):
+                with self.assertRaisesRegex(ValueError, "all manifest seasons"):
+                    derived_data.materialize_league_standings(root, out, LEAGUE, [2031], False, facts_only=True)
+                self.assertEqual([], list(out.rglob("*.json")))
+                first = derived_data.materialize_league_standings(root, out, LEAGUE, None, False, facts_only=True)
+                self.assertEqual([1, 1], [s["Written"] for s in first["Seasons"]])
+                for season in first["Seasons"]:
+                    self.assertNotIn("Awards", season)
+                    path = out / "league-standings" / LEAGUE / f'{season["Season"]}.json'
+                    doc = json.loads(path.read_text(encoding="utf-8"))
+                    self.assertEqual(2, doc["SchemaVersion"])
+                    self.assertEqual({"Standings": "standings-v1"}, doc["Models"])
+                    self.assertNotIn("Awards", doc)
+                    for row in doc["RegularSeason"]:
+                        self.assertFalse({"ClutchPeakerScore", "ImprovementScore"} & set(row))
+                again = derived_data.materialize_league_standings(root, out, LEAGUE, None, True, facts_only=True)
+                self.assertEqual([0, 0], [s["WouldWrite"] for s in again["Seasons"]])
+
     def test_c4_draft_placement_reader_needs_no_award_model_or_statistics(self):
         from league_history_sources import make_standings_loader
         from derived_data_lib.league_standings import draft_order_placements

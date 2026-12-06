@@ -30,10 +30,12 @@ def _read(path: Path) -> dict:
 
 
 def plan_league(repo_root: Path, league: str, product: str, scope: str, *,
-                source_weekly: bool = False) -> tuple[dict[Path, dict], set[Path]]:
+                source_weekly: bool = False, season_facts_only: bool = False) -> tuple[dict[Path, dict], set[Path]]:
     """Plan a complete league batch. Only unselected weekly siblings may be read."""
     if source_weekly and product != WEEKLY:
         raise ValueError("Source weekly batch requires weekly-awards")
+    if season_facts_only and (product != SEASON or scope != "all"):
+        raise ValueError("Facts-only season awards require the complete season-awards scope")
     league = storage.league_id(league)
     lineage = manifest(repo_root, league)
     if lineage["CanonicalLeagueID"] != league:
@@ -45,7 +47,8 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str, *,
     derived = data_derived_dir(repo_root)
     if product == SEASON and scope == "all":
         standings = {year: _read(derived / "league-standings" / league / f"{year}.json") for year in expected}
-        files = assembly.build_season_family(repo_root, league, lineage, current, metadata, standings)
+        files = assembly.build_season_family(repo_root, league, lineage, current, metadata, standings,
+                                             facts_only=season_facts_only)
         root = Path(SEASON) / league
         allowed = {root / f"{year}.json" for year in expected} | {root / "history.json", root / "catalog.json"}
         if set(files) != allowed:
@@ -145,14 +148,16 @@ def plan_league(repo_root: Path, league: str, product: str, scope: str, *,
 
 
 def materialize(repo_root: Path, product: str, scope: str, *, league: str | None = None,
-                check_only: bool = True, source_weekly: bool = False) -> dict:
+                check_only: bool = True, source_weekly: bool = False, season_facts_only: bool = False) -> dict:
     leagues = [league] if league is not None else sorted(list_league_ids(data_meta_dir(repo_root)))
     if not leagues:
         raise ValueError("No configured award leagues")
     files, siblings = {}, set()
     for league_id in leagues:
-        batch, read_only = plan_league(repo_root, league_id, product, scope, source_weekly=True) if source_weekly else (
-            plan_league(repo_root, league_id, product, scope))
+        options = {"source_weekly": True} if source_weekly else {}
+        if season_facts_only:
+            options["season_facts_only"] = True
+        batch, read_only = plan_league(repo_root, league_id, product, scope, **options)
         files.update(batch)
         siblings.update(read_only)
     return storage.write_batch(data_derived_dir(repo_root), files, allowed=set(files),
