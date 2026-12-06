@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,13 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "league-live.yml"
+WEEKLY_WORKFLOW = ROOT / ".github" / "workflows" / "update-standings.yml"
+PUBLICATION_COMMANDS = (
+    ("derived_data.py", "materialize", "--product", "league-standings"),
+    ("awards_materialize.py", "--product", "season-awards", "--scope", "all", "--write"),
+    ("league_standings_app_publish.py", "write"),
+    ("award_catalog_app_publish.py", "write"),
+)
 OUTPUTS_COPIED = ("public/data/Standings.json", "public/data/Timestamps.json", "data-derived/league-standings",
                   "public/data/AwardCatalog.json", "data-derived/season-awards")
 HASHED = ("public/data/Standings.json", "data-derived/league-standings",
@@ -68,35 +76,33 @@ def build_tree(base: Path, entries: list[str]) -> Path:
     return base
 
 
+def run_publication_chain(tree: Path) -> None:
+    """Use the exact order of both existing writers, including the awards sibling before App rendering."""
+    for command in PUBLICATION_COMMANDS:
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / command[0]), "--repo-root", str(tree), *command[1:]],
+            capture_output=True, text=True, check=False,
+        )
+        if result.returncode != 0:
+            raise AssertionError(f"{command[0]} failed: {result.stderr[-1500:]}")
+
+
+def digests(tree: Path, paths: tuple[str, ...]) -> dict[str, str]:
+    result = {}
+    for rel in paths:
+        path = tree / rel
+        for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
+            if file.is_file():
+                result[str(file.relative_to(tree))] = hashlib.sha256(file.read_bytes()).hexdigest()
+    return result
+
+
 def regenerate(tree: Path) -> dict[str, str]:
     for rel in HASHED:
         path = tree / rel
         shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
-    materialized = subprocess.run(  # the product is materialized before the renderer (Issue #1571 L4)
-        [sys.executable, str(ROOT / "tools" / "derived_data.py"), "--repo-root", str(tree), "materialize", "--product", "league-standings"],
-        capture_output=True, text=True, check=False,
-    )
-    if materialized.returncode != 0:
-        raise AssertionError(materialized.stderr[-1500:])
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "league_standings_app_publish.py"), "--repo-root", str(tree), "write"],
-        capture_output=True, text=True, check=False,
-    )
-    if result.returncode != 0:
-        raise AssertionError(result.stderr[-1500:])
-    for command in (("awards_materialize.py", "--product", "season-awards", "--scope", "all", "--write"),
-                    ("award_catalog_app_publish.py", "write")):
-        result = subprocess.run([sys.executable, str(ROOT / "tools" / command[0]), "--repo-root", str(tree), *command[1:]],
-                                capture_output=True, text=True, check=False)
-        if result.returncode != 0:
-            raise AssertionError(result.stderr[-1500:])
-    digests = {}
-    for rel in HASHED:
-        path = tree / rel
-        for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
-            if file.is_file():
-                digests[str(file.relative_to(tree))] = hashlib.sha256(file.read_bytes()).hexdigest()
-    return digests
+    run_publication_chain(tree)
+    return digests(tree, HASHED)
 
 
 class StandingsSparseProfileTest(unittest.TestCase):
@@ -113,16 +119,23 @@ class StandingsSparseProfileTest(unittest.TestCase):
         # historical player-stats feed NflStatsComplete only, never LeagueScoredWeek used by Standings
         self.assertFalse([p for p in profile if "player-stats" in p])
 
-    def test_publication_scope_includes_only_approved_shadow_product(self) -> None:
-        source = WORKFLOW.read_text(encoding="utf-8")
-        block = source.split("Rebuild and publish Standings data", 1)[1].split("league:", 1)[0]
-        self.assertEqual({"public/data", "data-derived/league-standings", "data-derived/season-awards"},
-                         {line.strip().split()[1] for line in block.splitlines() if line.strip().startswith("--path ")})
-        for fragment in ("--scope standings", "--path public/data", "--path data-derived/league-standings",
-                         "python3 tools/awards_materialize.py --product season-awards --scope all --write",
-                         "python3 tools/award_catalog_app_publish.py write",
-                         "python3 tools/league_standings_app_publish.py write"):
-            self.assertIn(fragment, block)
+    def test_both_writers_keep_the_same_bounded_publication_chain(self) -> None:
+        expected_script = " && ".join(
+            "python3 tools/" + " ".join(command) + (" > /dev/null" if index == 0 else "")
+            for index, command in enumerate(PUBLICATION_COMMANDS)
+        )
+        for workflow, job in ((WORKFLOW, "standings"), (WEEKLY_WORKFLOW, "update")):
+            with self.subTest(workflow=workflow.name):
+                data = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+                step = next(s for s in data["jobs"][job]["steps"]
+                            if s.get("name") == "Rebuild and publish Standings data")
+                args = shlex.split(step["run"])
+                self.assertEqual([
+                    "python3", "tools/rebuild_and_publish.py", "--scope", "standings",
+                    "--path", "public/data", "--path", "data-derived/league-standings",
+                    "--path", "data-derived/season-awards", "--", "bash", "-euo", "pipefail", "-c",
+                    expected_script,
+                ], args)
 
     def test_forced_regeneration_is_identical_without_the_excluded_data(self) -> None:
         profile = standings_profile()
@@ -133,6 +146,11 @@ class StandingsSparseProfileTest(unittest.TestCase):
             self.assertFalse((sparse / "data-source" / "nfl" / "player-stats").exists())
             self.assertTrue((full / "data-source" / "nfl" / "player-stats").exists())
             self.assertEqual(regenerate(full), regenerate(sparse))
+            # The second pass must keep the persisted siblings, delivery and freshness stamp byte-identical.
+            before = digests(sparse, OUTPUTS_COPIED)
+            self.assertIn("public/data/Timestamps.json", before)
+            run_publication_chain(sparse)
+            self.assertEqual(before, digests(sparse, OUTPUTS_COPIED))
 
 
 if __name__ == "__main__":
