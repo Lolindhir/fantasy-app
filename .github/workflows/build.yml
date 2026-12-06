@@ -237,7 +237,7 @@ jobs:
     needs: selector
     if: ${{ needs.selector.outputs.deep_nfl == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
