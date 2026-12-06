@@ -222,8 +222,26 @@ def _materialize(
         provider_mapping_payload,
         historical_claims,
     )
+    # Redirect-ledger duplicates (automatic merges) retire their CanonicalPlayerID just
+    # like an explicit merge decision, so their mappings and conflicts move to the target.
+    explicit_duplicates = {
+        str(dup)
+        for decision in decisions
+        if decision.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
+        for dup in decision["DuplicateCanonicalPlayerIDs"]
+    }
+    ledger_merge_decisions = [
+        {
+            "ResolutionKind": "confirmed-canonical-duplicate-merge",
+            "DuplicateCanonicalPlayerIDs": [duplicate],
+            "TargetCanonicalPlayerID": target,
+            "ContaminatedTokens": [],
+        }
+        for duplicate, target in sorted(redirect_ledger.items())
+        if duplicate not in explicit_duplicates
+    ]
     provider_mapping_payload = retire_merged_duplicate_mappings(
-        provider_mapping_payload, decisions
+        provider_mapping_payload, [*decisions, *ledger_merge_decisions]
     )
 
     combine_payloads: dict[int, dict[str, Any]] = {}
