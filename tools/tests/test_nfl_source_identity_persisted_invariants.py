@@ -60,6 +60,18 @@ class PersistedIdentityInvariants(unittest.TestCase):
         self.assertEqual([], [m for m in mappings
                               if int(m["FirstObservedSeason"]) > int(m["LastObservedSeason"])][:5])
 
+    def test_no_mapping_or_conflict_names_a_redirected_duplicate(self):
+        redirects = json.loads(
+            (ROOT / "data-source/nfl/identities/redirects.json").read_text(encoding="utf-8")
+        )
+        retired = {row["Duplicate"] for row in redirects["Redirects"]}
+        stale_mappings = [m for m in self.mappings["Mappings"] if m["CanonicalPlayerID"] in retired]
+        stale_conflicts = [
+            c for c in self.mappings["Conflicts"] if retired & set(c["CanonicalPlayerIDs"])
+        ]
+        self.assertEqual([], stale_mappings[:5])
+        self.assertEqual([], stale_conflicts[:5])
+
     def test_no_provider_token_has_overlapping_spans_for_different_people(self):
         spans = defaultdict(list)
         for m in self.mappings["Mappings"]:
@@ -84,10 +96,17 @@ class PersistedIdentityInvariants(unittest.TestCase):
     def test_weekly_roster_rows_have_an_existing_canonical_owner(self):
         files = sorted((ROOT / "data-source/nfl/weekly-rosters").glob("*/*.json"))
         self.assertTrue(files, "No weekly roster partitions found")
+        # Frozen partitions may still name a retired duplicate; the redirect ledger
+        # resolves it to a live owner (readers use resolve_loaded).
+        redirected = {
+            row["Duplicate"]: row["Target"]
+            for row in load(IDENTITIES / "redirects.json")["Redirects"]
+        }
         unowned = []
         for path in files:
             for row in load(path)["Records"]:
-                if row.get("CanonicalPlayerID") not in self.ids:
+                owner = row.get("CanonicalPlayerID")
+                if redirected.get(owner, owner) not in self.ids:
                     unowned.append((path.name, row.get("CanonicalPlayerID")))
         self.assertEqual([], unowned[:5], "Weekly roster rows without a canonical identity")
 
