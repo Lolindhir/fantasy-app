@@ -1635,6 +1635,12 @@ decisions:
       source_inputs_refreshed_by_pipeline), and fetcher code merges no longer refresh immediately; pull requests run
       the fetcher tests only. A queued materialization never cancels a running one. The former seven scheduler
       targets and workflows are removed; monitoring has one entry (important, staleness 1800 minutes).
+      Amendment (Issue #1818): retain the one workflow entry and scheduler target, but evaluate job-specific
+      execution paths from actual completed job/attempt and required-step evidence. Each of the six providers
+      and the materializer has independent freshness and failure history; a materialization-only push cannot
+      recover a provider incident. Gate/report and unattributed parent errors retain separate scopes. Manual
+      verified refresh/materialization success may recover the matching path without paging manual failures.
+      The existing isolated snapshot, deduplication and watcher remain; no writer or schedule changes.
     rationale: >
       A dependency chain belongs in one run (ADR-048): one scheduler decision, one retry cycle, one monitoring signal,
       and no push loop between producers and consumer. The productive profile is kept because the chain is short

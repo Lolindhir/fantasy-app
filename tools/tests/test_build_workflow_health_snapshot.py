@@ -242,7 +242,11 @@ class ExecutionJobEvidenceTests(unittest.TestCase):
 
 
 
-class ExecutionPathIntegrationTests(ExecutionJobEvidenceTests):
+class ExecutionPathIntegrationTests(unittest.TestCase):
+    WORKFLOW = ExecutionJobEvidenceTests.WORKFLOW
+    PROVIDER = ExecutionJobEvidenceTests.PROVIDER
+    MATERIALIZE = ExecutionJobEvidenceTests.MATERIALIZE
+    job = ExecutionJobEvidenceTests.job
     def test_event_history_and_all_attempt_job_queries(self):
         stamp = "2026-08-29T23:00:00Z"
         queries = []
@@ -338,6 +342,72 @@ class ExecutionPathIntegrationTests(ExecutionJobEvidenceTests):
             {1: [], 2: [self.job(21, "materialize", "success", stamp)]}, EVALUATION, NOW, None)
         self.assertEqual(result["executionPaths"]["orchestration-repository_dispatch"]["failureStreak"], 1)
         self.assertIn("orchestration-repository_dispatch", [i["executionPath"] for i in incidents])
+
+
+
+    def test_manual_success_only_recovers_matching_path(self):
+        older, newer, manual = "2026-08-29T20:00:00Z", "2026-08-29T21:00:00Z", "2026-08-29T23:00:00Z"
+        cbs = {**self.PROVIDER, "recoveryOnlyEvents": ["workflow_dispatch"]}
+        ffc = {**cbs, "jobName": "Provider • ffc-adp"}
+        entry = {"category": "important", "relevantEvents": ["repository_dispatch"],
+                 "executionPaths": {"cbs": cbs, "ffc": ffc}}
+        runs = [run(1, "failure", older, event="repository_dispatch"),
+                run(2, "failure", newer, event="repository_dispatch"),
+                run(3, "failure", manual, event="workflow_dispatch")]
+        steps = [{"name": "Commit and push updates", "status": "completed", "conclusion": "success"}]
+        jobs = {1: [self.job(11, cbs["jobName"], "failure", older), self.job(12, ffc["jobName"], "failure", older)],
+                2: [self.job(21, cbs["jobName"], "failure", newer), self.job(22, ffc["jobName"], "failure", newer)],
+                3: [self.job(31, cbs["jobName"], "success", manual, steps=steps),
+                    self.job(32, ffc["jobName"], "failure", manual)]}
+        result, incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, CATEGORY, API_WORKFLOW, runs, jobs, EVALUATION, NOW, None)
+        self.assertEqual(result["executionPaths"]["cbs"]["executionState"], "success")
+        self.assertEqual(result["executionPaths"]["cbs"]["failureStreak"], 0)
+        self.assertEqual(result["executionPaths"]["ffc"]["executionState"], "failed")
+        self.assertEqual(result["executionPaths"]["ffc"]["failureStreak"], 2)
+        self.assertTrue(all(i["executionPath"] == "ffc" for i in incidents))
+
+    def test_compaction_preserves_unique_oldest_failure_and_unknown(self):
+        events = []
+        for i in range(120):
+            stamp = (NOW - timedelta(minutes=120 - i)).isoformat()
+            events.append({**run(i + 1, "failure", stamp, event="repository_dispatch"),
+                           "job_id": i + 1, "job_name": "job", "run_attempt": 1})
+        events[-1]["conclusion"] = "missing-required-step-evidence"
+        compact = module.compact_execution_evidence(events, {}, "fp", EVALUATION)
+        self.assertEqual(len(compact), module.EXECUTION_HISTORY_LIMIT)
+        self.assertEqual(len({item["job_id"] for item in compact}), len(compact))
+        self.assertIn(1, {item["job_id"] for item in compact})
+        self.assertIn(120, {item["job_id"] for item in compact})
+
+    def test_actual_job_replaces_missing_attempt_before_compaction(self):
+        earlier, later = "2026-08-29T22:00:00Z", "2026-08-29T23:00:00Z"
+        missing = {**run(1, "missing-required-job-evidence", later, event="repository_dispatch"),
+                   "run_attempt": 1, "job_name": "job"}
+        actual = {**run(1, "success", earlier, event="repository_dispatch"),
+                  "run_attempt": 1, "job_name": "job", "job_id": 11}
+        retained = module.compact_execution_evidence([actual], {"evidenceFingerprint": "fp", "evidence": [missing]},
+                                                     "fp", EVALUATION)
+        self.assertEqual([item["conclusion"] for item in retained], ["success"])
+
+    def test_canonical_fm_policy_matches_all_matrix_legs(self):
+        policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")
+        workflow = module.load_policy(REPOSITORY_ROOT / self.WORKFLOW)
+        configs = policy["workflows"][self.WORKFLOW]["executionPaths"]
+        ids = {item["id"] for item in workflow["jobs"]["providers"]["strategy"]["matrix"]["include"]}
+        self.assertEqual({key.removeprefix("provider-") for key in configs if key.startswith("provider-")}, ids)
+        for provider in ids:
+            config = configs[f"provider-{provider}"]
+            self.assertEqual(config["jobName"], f"Provider • {provider}")
+            self.assertEqual(config["relevantEvents"], ["repository_dispatch"])
+            self.assertEqual(config["recoveryOnlyEvents"], ["workflow_dispatch"])
+            self.assertIn(f"Record successful {provider} refresh", config["requiredSuccessSteps"])
+            self.assertIn("Commit and push updates", config["requiredSuccessSteps"])
+        self.assertEqual(configs["materialize"]["requiredEvents"], ["repository_dispatch"])
+        self.assertEqual(set(configs["materialize"]["relevantEvents"]), {"repository_dispatch", "push"})
+        for key in ("materialize", "gate-refresh", "gate-push", "report"):
+            actual_steps = {step.get("name") for step in workflow["jobs"][configs[key]["jobName"]]["steps"]}
+            self.assertTrue(set(configs[key]["requiredSuccessSteps"]) <= actual_steps)
 
 
 class SnapshotTests(unittest.TestCase):

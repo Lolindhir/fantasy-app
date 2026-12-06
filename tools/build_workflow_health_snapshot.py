@@ -555,7 +555,8 @@ def fetch_execution_history(
                 raise ValueError(f"Incomplete job history response for run {run['id']}")
             jobs.extend(batch)
             if len(jobs) >= total:
-                if len({job.get("id") for job in jobs}) != total:
+                if (len(jobs) != total or any(not isinstance(job.get("id"), int) for job in jobs)
+                        or len({job["id"] for job in jobs}) != total):
                     raise ValueError(f"Unstable job history for run {run['id']}")
                 break
             if len(batch) != 100:
@@ -584,9 +585,15 @@ def compact_execution_evidence(
     ignored = set(evaluation.get("ignoredConclusions") or [])
     healthy = set(evaluation.get("healthyConclusions") or ["success"])
     unhealthy = set(evaluation.get("unhealthyConclusions") or ["failure"])
+    actual_attempts = {(item["id"], item.get("run_attempt")) for item in by_id.values()
+                       if item.get("job_id") is not None and item.get("conclusion") not in ignored}
     ordered = sorted(
-        (item for item in by_id.values() if item.get("conclusion") not in ignored),
-        key=lambda item: (item.get("created_at") or "", str(identity(item))), reverse=True,
+        (item for item in by_id.values() if item.get("conclusion") not in ignored
+         and (item.get("conclusion") != "missing-required-job-evidence"
+              or (item["id"], item.get("run_attempt")) not in actual_attempts)),
+        key=lambda item: (item.get("created_at") or "", item.get("run_attempt") or 0,
+                          item.get("conclusion") not in healthy, item.get("job_id") or 0,
+                          str(identity(item))), reverse=True,
     )
     unresolved: list[JsonDict] = []
     last_success = None
@@ -601,7 +608,11 @@ def compact_execution_evidence(
             matches = [item for item in unresolved if (item.get("conclusion") in unhealthy) == is_failure]
             if matches:
                 anchors.append(matches[-1])
-        unresolved = unresolved[:EXECUTION_HISTORY_LIMIT - len(anchors)] + anchors
+        anchors_by_id = {identity(item): item for item in anchors}
+        recent = [item for item in unresolved if identity(item) not in anchors_by_id]
+        keep = {identity(item) for item in recent[:EXECUTION_HISTORY_LIMIT - len(anchors_by_id)]}
+        keep.update(anchors_by_id)
+        unresolved = [item for item in unresolved if identity(item) in keep]
     return unresolved + ([last_success] if last_success else [])
 
 
@@ -621,12 +632,18 @@ def evaluate_execution_paths(
     ignored = set(evaluation.get("ignoredConclusions") or [])
     healthy = set(evaluation.get("healthyConclusions") or ["success"])
     unhealthy = set(evaluation.get("unhealthyConclusions") or ["failure"])
-    names = {config["jobName"] for config in paths.values()}
     for key, config in paths.items():
         scoped = {"category": entry["category"], **config}
-        if not set(scoped["relevantEvents"]) <= set(entry["relevantEvents"]):
+        paging_events = set(scoped["relevantEvents"])
+        recovery_events = set(scoped.get("recoveryOnlyEvents", []))
+        if (not paging_events or not paging_events <= set(entry["relevantEvents"])
+                or not set(scoped.get("requiredEvents", [])) <= paging_events
+                or recovery_events & paging_events or recovery_events & set(entry["relevantEvents"])):
             raise ValueError(f"Invalid execution path events for {path}#{key}")
+        scoped["relevantEvents"] = sorted(paging_events | recovery_events)
         observations = execution_job_observations(runs, jobs_by_run, scoped, evaluation)
+        observations = [item for item in observations if item["event"] not in recovery_events
+                        or item.get("conclusion") in healthy]
         observed_runs = {item["id"] for item in observations if item.get("conclusion") not in ignored}
         for run in runs:
             if (run.get("event") in scoped.get("requiredEvents", [])
@@ -638,16 +655,10 @@ def evaluate_execution_paths(
                     "job_name": scoped["jobName"], "run_attempt": run.get("run_attempt"),
                 })
         fingerprint = hashlib.sha256(json.dumps(
-            [scoped, category, evaluation.get("healthyConclusions"), evaluation.get("unhealthyConclusions"),
-             evaluation.get("ignoredConclusions")], sort_keys=True
+            [scoped, category, evaluation.get("defaultBranch"), evaluation.get("healthyConclusions"),
+             evaluation.get("unhealthyConclusions"), evaluation.get("ignoredConclusions")], sort_keys=True
         ).encode()).hexdigest()
         evidence = compact_execution_evidence(observations, prior_paths.get(key, {}), fingerprint, evaluation)
-        # A subsequently observed actual job can resolve missing synthetic
-        # evidence from that same attempt. An unrelated success cannot.
-        actual_attempts = {(item["id"], item.get("run_attempt")) for item in evidence
-                           if item.get("job_id") is not None}
-        evidence = [item for item in evidence if item.get("conclusion") != "missing-required-job-evidence"
-                    or (item["id"], item.get("run_attempt")) not in actual_attempts]
         result, found = evaluate_workflow(f"{path}#{key}", scoped, category, api_workflow, evidence, evaluation, now)
         for incident in found:
             incident["workflow"] = path
@@ -662,7 +673,15 @@ def evaluate_execution_paths(
                     incident["incidentKey"] = incident_key(f"{path}#{key}", "unknown-conclusion", onset)
                     result["incidentKeys"] = [incident["incidentKey"] if value == old_key else value
                                               for value in result["incidentKeys"]]
-        result.update(jobName=scoped["jobName"], evidenceFingerprint=fingerprint, evidence=evidence)
+        latest = evidence[0].get("conclusion") if evidence else None
+        execution_state = ("not-observed" if not evidence else "success" if latest in healthy
+                           else "failed" if latest in unhealthy else "unknown")
+        freshness_state = ("not-configured" if not scoped.get("staleAfterMinutes")
+                           else "missing" if not result["lastSuccess"]
+                           else "stale" if any(item["type"] == "stale-success" for item in found)
+                           else "fresh")
+        result.update(jobName=scoped["jobName"], evidenceFingerprint=fingerprint, evidence=evidence,
+                      executionState=execution_state, freshnessState=freshness_state)
         result["latestRelevantInFlightRun"] = run_summary(next(iter(relevant_inflight_runs(runs, scoped, evaluation)), None))
         results[key] = result
         incidents.extend(found)
@@ -672,14 +691,39 @@ def evaluate_execution_paths(
     for event in entry["relevantEvents"]:
         key = f"orchestration-{event}"
         scoped = {"category": entry["category"], "relevantEvents": [event]}
-        observations = [
-            run for run in runs if run.get("event") == event and run.get("status") == "completed"
-            and run["id"] in jobs_by_run
-            and (run.get("conclusion") in healthy or
-                 not any(job.get("name") in names and job.get("conclusion") in unhealthy
-                         for job in jobs_by_run[run["id"]]))
-        ]
-        fingerprint = hashlib.sha256(json.dumps([scoped, category], sort_keys=True).encode()).hexdigest()
+        observations = []
+        relevant_configs = [config for config in paths.values() if event in config["relevantEvents"]]
+        names = {config["jobName"] for config in relevant_configs}
+        success_job = entry.get("orchestrationSuccessJob")
+        success_configs = [config for config in relevant_configs
+                           if not success_job or config["jobName"] == success_job]
+        if not success_configs:
+            raise ValueError(f"No orchestration success job for {path}#{event}")
+        for run in runs:
+            if run.get("event") != event or run.get("status") != "completed" or run["id"] not in jobs_by_run:
+                continue
+            attempt = run.get("run_attempt")
+            latest_jobs = [job for job in jobs_by_run[run["id"]]
+                           if attempt is None or job.get("run_attempt") == attempt]
+            if run.get("conclusion") in healthy:
+                # A parent success alone cannot prove orchestration ran.
+                if not any(
+                    job.get("name") == config["jobName"] and job.get("conclusion") in healthy
+                    and job.get("status") == "completed"
+                    and set(config.get("requiredSuccessSteps", [])) <= {
+                        step.get("name") for step in job.get("steps", [])
+                        if step.get("status") == "completed" and step.get("conclusion") == "success"
+                    }
+                    for config in success_configs for job in latest_jobs
+                ):
+                    continue
+            elif any(job.get("name") in names and job.get("conclusion") in unhealthy for job in latest_jobs):
+                continue
+            stamp = run.get("updated_at") or run.get("created_at")
+            observations.append({**run, "created_at": stamp, "updated_at": stamp})
+        fingerprint = hashlib.sha256(json.dumps(
+            [scoped, category, success_configs, evaluation.get("defaultBranch")], sort_keys=True
+        ).encode()).hexdigest()
         evidence = compact_execution_evidence(observations, prior_paths.get(key, {}), fingerprint, evaluation)
         result, found = evaluate_workflow(f"{path}#{key}", scoped, category, api_workflow, evidence, evaluation, now)
         for incident in found:
@@ -693,6 +737,7 @@ def evaluate_execution_paths(
     successes = [result["lastSuccess"] for result in job_results if result.get("staleAfterMinutes")]
     base.update(
         executionPaths=results,
+        summaryBasis="execution-paths",
         status="incident" if incidents else "healthy",
         incidentKeys=[incident["incidentKey"] for incident in incidents],
         failureStreak=max((result["failureStreak"] for result in results.values()), default=0),
@@ -802,8 +847,11 @@ def build_snapshot(
             runs_data = api_get(query)
             runs = runs_data.get("workflow_runs", [])
         if entry.get("executionPaths") and api_workflow.get("state") == "active":
+            evidence_events = set(entry["relevantEvents"])
+            for config in entry["executionPaths"].values():
+                evidence_events.update(config.get("recoveryOnlyEvents", []))
             runs, jobs_by_run = fetch_execution_history(
-                api_get, api_workflow["id"], entry["relevantEvents"],
+                api_get, api_workflow["id"], sorted(evidence_events),
                 int(entry.get("executionRunsPerEvent", 20)), evaluation,
             )
             result, workflow_incidents = evaluate_execution_paths(
@@ -817,7 +865,15 @@ def build_snapshot(
 
         target = scheduler_targets.get(path)
         if target and runs and api_workflow.get("state") == "active":
-            volume = evaluate_run_volume(target, runs, volume_settings, evaluation, now)
+            volume_runs = runs
+            if entry.get("executionPaths"):
+                # Keep the existing 100-run volume bound independent of the
+                # intentionally smaller and more expensive job-evidence window.
+                response = api_get(f"/actions/workflows/{api_workflow['id']}/runs?per_page={run_limit}&event=repository_dispatch")
+                if not isinstance(response.get("workflow_runs"), list):
+                    raise ValueError(f"Missing run-volume history for {path}")
+                volume_runs = response["workflow_runs"]
+            volume = evaluate_run_volume(target, volume_runs, volume_settings, evaluation, now)
             if volume:
                 result["runVolume"] = volume
                 for kind, flag in (("multiple-starts", "warning"), ("many-cancelled-runs", "cancelledWarning")):

@@ -249,11 +249,13 @@ runEvaluation:
     newest successful relevant completed run. A successful relevant push run may satisfy freshness for the same workflow because
     it proves the production workflow logic completed successfully.
   executionPathEvaluation:
-    status: implementation-prepared-not-enabled
+    status: fm-daily-opt-in
     issue: 1818
     rule: >-
       The existing builder supports opt-in executionPaths keyed by workflow and stable path ID, each naming
-      a job, relevantEvents, requiredEvents, optional requiredSuccessSteps and optional staleAfterMinutes.
+      a job, relevantEvents (paging), requiredEvents, optional recoveryOnlyEvents, requiredSuccessSteps
+      and staleAfterMinutes. Recovery-only events contribute exclusively positively verified job success;
+      failures, skipped or unknown jobs on those events are not paging evidence.
       Read per-event run history separately (executionRunsPerEvent, default 20, maximum 100) and completed
       run jobs with filter=all including partial reruns; incomplete job pagination fails the snapshot.
       Skipped jobs never prove success; a required job absent or skipped is unknown evidence. Job success
@@ -262,11 +264,16 @@ runEvaluation:
       and oldest unresolved failure/unknown anchors; counts above the bound are lower bounds. Only matching
       newer success heals a path. Unattributed parent failures remain event-specific orchestration incidents.
       Parent summary is diagnostic; scoped workflow status and incident keys aggregate execution paths.
-      No workflow opts in until the FM Daily policy and production fixtures have been reviewed.
+      For paths, executionState identifies the latest actual outcome separately from paging status, and
+      freshnessState identifies stale/missing success evidence independently. Parent fallback recovery
+      requires actual success of a monitored job (or orchestrationSuccessJob when configured) in the same event.
+      FM Daily opts in with 20 runs per event and at most five job pages per completed run; no new
+      schedules, writes, credentials or watcher. The existing run-volume calculation retains its separate
+      repository_dispatch history bound. Other workflows retain legacy evaluation until audited.
   notificationDeduplication:
     sameIncident: suppress
     reNotifyAfterHours: 24
-    incidentFingerprint: Use workflow path plus alert type and incident onset. The snapshot carries firstObservedAt and notificationDue
+    incidentFingerprint: Use workflow path (plus stable executionPath for scoped incidents), alert type and incident onset. The snapshot carries firstObservedAt and notificationDue
       across runs so the external watcher can remain stateless for basic deduplication.
     materialChangeExamples:
     - failure streak increased
@@ -390,7 +397,104 @@ workflows:
     - repository_dispatch
     - push
     staleAfterMinutes: 1800
-    rationale: Daily Fantasy Operations pipeline dispatched by the central scheduler (Issue #947, replaces the six provider refresh workflows and the separate materializer). Six provider legs run as matrix jobs with fail-fast false and publish their own snapshots; the materializer runs afterwards even when a provider failed and uses the last good source state. A failed provider leg fails the run (and is named in the Job Summary and a warning annotation), so two consecutive production failures or a missed daily cycle are actionable. Main-push runs materialize League/Players/Metadata/draft and definition changes without the providers. Pull-request and manual repair runs remain non-paging.
+    executionRunsPerEvent: 20
+    orchestrationSuccessJob: gate
+    executionPaths:
+      provider-fantasypros:
+        jobName: "Provider • fantasypros"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update fantasypros source"
+        - "Record successful fantasypros refresh"
+        - Commit and push updates
+      provider-fantasycalc:
+        jobName: "Provider • fantasycalc"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update fantasycalc source"
+        - "Record successful fantasycalc refresh"
+        - Commit and push updates
+      provider-ffc-adp:
+        jobName: "Provider • ffc-adp"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update ffc-adp source"
+        - "Record successful ffc-adp refresh"
+        - Commit and push updates
+      provider-fftoday:
+        jobName: "Provider • fftoday"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update fftoday source"
+        - "Record successful fftoday refresh"
+        - Commit and push updates
+      provider-cbs-sports:
+        jobName: "Provider • cbs-sports"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update cbs-sports source"
+        - "Record successful cbs-sports refresh"
+        - Commit and push updates
+      provider-sleeper-trending:
+        jobName: "Provider • sleeper-trending"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update sleeper-trending source"
+        - "Record successful sleeper-trending refresh"
+        - Commit and push updates
+      materialize:
+        jobName: materialize
+        relevantEvents: [repository_dispatch, push]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - Rebuild and publish Fantasy Operations inputs
+      gate-refresh:
+        jobName: gate
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        requiredSuccessSteps: [Resolve materialization trigger]
+      gate-push:
+        jobName: gate
+        relevantEvents: [push]
+        requiredEvents: [push]
+        requiredSuccessSteps: [Resolve materialization trigger]
+      report:
+        jobName: report
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        requiredSuccessSteps: [Summarize provider and materializer results]
+    rationale: >-
+      Daily Fantasy Operations pipeline dispatched by the central scheduler (Issue #947). Each provider leg
+      and materializer has independent execution evidence and the existing 1800-minute freshness threshold.
+      Four successful providers and a successful last-good materialization cannot heal either failed provider.
+      Main push may prove materialization, never provider refresh; an intentional push skip is neutral.
+      Scheduled refresh/materialize/gate/report are required. Manual main runs remain non-paging but verified
+      provider, materializer and report job success can heal the matching path. Gate health is trigger-specific.
+      Parent failures not attributable to monitored jobs retain event-specific orchestration incidents.
+      Provider job success includes successful fetch, refresh heartbeat and publication steps, whether content
+      changed or not. This does not classify sample quality or season relevance (separate source contract).
+      Pull requests remain non-paging and non-recovery. No scheduler or publication change (Issue #1818).
   .github/workflows/clean-backups.yml:
     category: routine
     relevantEvents:
