@@ -199,6 +199,18 @@ class HistoricalBaselineTests(unittest.TestCase):
                 candidate[Path("season-awards") / league / "history.json"], selected)
             self.assert_exact_document(expected, read(output / "Standings.json"), context=f"{league} persisted C4 App")
             self.assert_exact_document(catalog.build_catalog(), read(output / "AwardCatalog.json"), context=f"{league} C4 catalogue")
+            # Exercise the League reader's central adapter with persisted files;
+            # build the same embedding/placements as RequestLeague, without
+            # invoking PowerShell or borrowing any published App input.
+            delivered = app.render_from_product(root, league, facts_only=True)
+            team_ids = [row["TeamID"] for row in facts[current]["Teams"]]
+            placements = app.render_placements(delivered, team_ids, current)
+            (output / "League.json").write_text(json.dumps({
+                "Season": str(current), "Standings": delivered,
+                "Teams": [{"TeamID": n, "Placements": placements[n]} for n in team_ids],
+            }), encoding="utf-8")
+            comparison = app.shadow_compare(root, league, facts_only=True)
+            self.assertFalse(any(comparison.values()), comparison)
             before = snapshot()
             publish()
             self.assertEqual(before, snapshot())

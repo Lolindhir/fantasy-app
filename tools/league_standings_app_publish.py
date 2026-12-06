@@ -281,18 +281,30 @@ def _load(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def shadow_compare(repo_root: Path, league_id: str, documents: dict[int, dict[str, Any]] | None = None) -> dict[str, list[str]]:
-    """Differences between the rendered product and the published App files; key = comparison, value = differences.
+def shadow_compare(repo_root: Path, league_id: str, documents: dict[int, dict[str, Any]] | None = None,
+                   *, facts_only: bool = False) -> dict[str, list[str]]:
+    """Compare complete App delivery against the selected contract without mutating files.
 
-    ``Standings.json`` and the ``League.json`` Standings copy are compared as a whole; the team placements are
-    compared per team. Season awards live only in the Standings sections, not in the placements (Issue #1195).
+    C4 compares the validated persisted family, never a new award selection.
+    The legacy branch remains the pre-cutover same-input oracle. The App copy
+    is comparison evidence only; it cannot choose the V2 season or models.
     """
-    documents = documents if documents is not None else build_league_standings(repo_root, league_id)
+    if facts_only:
+        if documents is not None:
+            raise ValueError("Facts-only comparison requires the persisted family")
+        lineage = standings_sources.manifest(repo_root, league_id)
+        league_year = standings_sources.current_season(lineage)
+        rendered = render_from_product(repo_root, league_id, facts_only=True)
     data = repo_root / "public" / "data"
     league = _load(data / "League.json")
-    league_year = int(league["Season"])
-    rendered = render_standings(documents, league_year)
+    published_year = int(league["Season"])
+    if not facts_only:
+        league_year = published_year
+        documents = documents if documents is not None else build_league_standings(repo_root, league_id)
+        rendered = render_standings(documents, league_year)
     results: dict[str, list[str]] = {}
+    if facts_only:
+        results["public/data/League.json#Season"] = difference(league_year, published_year)
 
     standings_path = data / "Standings.json"
     results["public/data/Standings.json"] = (

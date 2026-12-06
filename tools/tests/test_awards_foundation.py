@@ -1366,7 +1366,8 @@ class ScratchPartitionTests(unittest.TestCase):
                             with self.assertRaisesRegex(ValueError, "aggregation inventory"):
                                 render_standings_from_awards(lineage, w.scope.season, tables, family,
                                                              missing_collector, models)
-                            self._check_c4_persisted_delivery(w, lineage, facts, candidate, summary, rendered)
+                            self._check_c4_persisted_delivery(w, lineage, facts, candidate, summary, rendered,
+                                                              legacy, expected)
                             poisoned = copy.deepcopy(summary)
                             poisoned["Inputs"][0]["Digest"] = "sha256:" + "0" * 64
                             with self.assertRaisesRegex(ValueError, "history/season receipt"):
@@ -1396,7 +1397,7 @@ class ScratchPartitionTests(unittest.TestCase):
             partitions.build_season(w, self.finality(w), standings, None, has_previous=False,
                                     award_model_id="awards-v1")
 
-    def _check_c4_persisted_delivery(self, w, lineage, facts, candidate, summary, rendered):
+    def _check_c4_persisted_delivery(self, w, lineage, facts, candidate, summary, rendered, legacy, legacy_awards):
         import league_standings_app_publish as app
         lineage = {**lineage, "CurrentCanonicalLeagueSeasonID": w.scope.season_id,
                    "CurrentProviderLeagueID": "123"}
@@ -1420,11 +1421,45 @@ class ScratchPartitionTests(unittest.TestCase):
             output.mkdir(parents=True)
             with (patch.object(app.standings_sources, "manifest", return_value=lineage),
                   patch.object(app, "load_league_metadata", return_value=metadata),
+                  patch.object(app, "build_league_standings", side_effect=AssertionError("reader rebuilds facts")),
                   patch.object(legacy_v1, "compute", side_effect=AssertionError("reader selects")),
                   patch.object(legend_v1, "compute", side_effect=AssertionError("reader counts"))):
                 self.assertEqual(rendered, app.render_from_product(root, w.scope.league, facts_only=True))
+                # Both the pre-first-fill old family and a mixed family must
+                # fail closed before creating any delivery or freshness stamp.
+                put(table_path, legacy)
+                put(season_path, legacy_awards)
+                with self.assertRaisesRegex(ValueError, "facts-only standings schema"):
+                    app.write_standings(root, w.scope.league, facts_only=True)
+                self.assertEqual([], list(output.iterdir()))
+                put(table_path, facts)
+                with self.assertRaisesRegex(ValueError, "standings receipt"):
+                    app.write_standings(root, w.scope.league, facts_only=True)
+                self.assertEqual([], list(output.iterdir()))
+                put(season_path, candidate)
                 self.assertEqual(["public/data/Standings.json", "public/data/Timestamps.json"],
                                  app.write_standings(root, w.scope.league, facts_only=True))
+                team_ids = [row["TeamID"] for row in facts["Teams"]]
+                placements = app.render_placements(rendered, team_ids, w.scope.season)
+                league_path = output / "League.json"
+                league = {"Season": str(w.scope.season), "Standings": rendered,
+                          "Teams": [{"TeamID": n, "Placements": placements[n]} for n in team_ids]}
+                put(league_path, league)
+                comparison = app.shadow_compare(root, w.scope.league, facts_only=True)
+                self.assertEqual({"public/data/League.json#Season", "public/data/Standings.json",
+                                  "public/data/League.json#Standings", "public/data/League.json#Teams.Placements"},
+                                 set(comparison))
+                self.assertFalse(any(comparison.values()), comparison)
+                stale = copy.deepcopy(league)
+                stale["Season"] = str(w.scope.season - 1)
+                stale["Standings"][1]["Awards"] = []
+                first_team = stale["Teams"][0]["Placements"]["Current"]["Regular"]
+                first_team["Points"] += 1
+                put(league_path, stale)
+                comparison = app.shadow_compare(root, w.scope.league, facts_only=True)
+                self.assertFalse(comparison["public/data/Standings.json"])
+                self.assertTrue(all(comparison[key] for key in comparison if key != "public/data/Standings.json"))
+                put(league_path, league)
                 before = {p.name: p.read_bytes() for p in output.iterdir()}
                 self.assertEqual([], app.write_standings(root, w.scope.league, facts_only=True))
                 self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
@@ -1433,9 +1468,13 @@ class ScratchPartitionTests(unittest.TestCase):
                 put(history_path, poisoned)
                 with self.assertRaisesRegex(ValueError, "history/season receipt"):
                     app.write_standings(root, w.scope.league, facts_only=True)
+                with self.assertRaisesRegex(ValueError, "history/season receipt"):
+                    app.shadow_compare(root, w.scope.league, facts_only=True)
                 history_path.unlink()
                 with self.assertRaises(FileNotFoundError):
                     app.write_standings(root, w.scope.league, facts_only=True)
+                with self.assertRaises(FileNotFoundError):
+                    app.shadow_compare(root, w.scope.league, facts_only=True)
                 self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
 
     def test_scratch_noop_poison_and_outside_repository_guard(self):
