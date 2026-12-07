@@ -462,3 +462,18 @@ button.fgc-mini-player:focus-visible {
   .fgc-player-chip-row--mini .fgc-player-chip--slot { padding-inline: 3px; font-size: 0.4rem; }
   .fgc-timeline-side-score small { font-size: 0.47rem; }
 }
+
+/* NFL game lifecycle variants; shared token semantics, same component scope. */
+.fgc-status--live {
+  background: var(--lifecycle-active-bg);
+  color: var(--lifecycle-active-fg);
+}
+
+.fgc-status--unknown {
+  color: var(--lifecycle-review-fg);
+}
+
+.fgc-status--final {
+  background: var(--lifecycle-final-bg);
+  color: var(--lifecycle-final-fg);
+}

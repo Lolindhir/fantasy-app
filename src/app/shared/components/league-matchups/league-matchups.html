@@ -435,7 +435,8 @@
                           </svg>
                           Live
                         </span>
-                        <span class="fantasy-pulse-game-kickoff">{{ game.StartsAtUtc | date:'EEE · HH:mm' }}</span>
+                        <span *ngIf="gameStatusUnknown(game); else knownKickoff" class="fantasy-pulse-unknown">Unknown</span>
+                        <ng-template #knownKickoff><span class="fantasy-pulse-game-kickoff">{{ game.StartsAtUtc | date:'EEE · HH:mm' }}</span></ng-template>
                       </span>
                     </span>
                     <span class="fantasy-pulse-metrics">

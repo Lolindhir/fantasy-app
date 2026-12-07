@@ -223,7 +223,7 @@
                         </span>
                       </span>
                       <span class="nfl-tile-footer">
-                        <span class="nfl-status" [class.nfl-status--final]="tile.final">{{ tile.statusLabel }}</span>
+                        <span class="nfl-status" [class.nfl-status--final]="tile.final" [class.nfl-status--live]="tile.statusLabel === 'Live'" [class.nfl-status--unknown]="tile.statusLabel === 'Unknown'">{{ tile.statusLabel }}</span>
                         @if (tile.starterCount !== null) {
                           <span class="nfl-stars" [class.nfl-stars--none]="tile.starterCount === 0">{{ tile.starterCount }} ★</span>
                         }
