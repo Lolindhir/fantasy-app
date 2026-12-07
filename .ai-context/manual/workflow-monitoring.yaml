@@ -128,7 +128,14 @@ scheduler:
       Missing run observation is not a failed attempt.
       A run with conclusion `cancelled` (typically a waiting run replaced inside its concurrency group before any step ran) is neither a failed attempt nor an observation gap: it does not count toward maxAttempts, triggers no retry-wait, retry-exhausted or cooldown, and the next tick may dispatch normally.
       This matches Workflow Health, which ignores `cancelled`.
-    successRule: Any newer relevant successful run that satisfies the active cycle heals it and clears scheduler runtime state.
+    successRule: >
+      Any newer relevant successful run that satisfies the active cycle heals it and clears scheduler runtime state.
+      For targets with manualSuccessJobs, a completed manual run must prove all configured actual job/step
+      successes across its attempts; a successful read-only preflight or single Deep category is not equivalent to
+      the live chain or weekly Full Audit. Read at most ten relevant manual candidates and five job pages per
+      candidate only when needed; missing/truncated evidence fails closed rather than allowing a speculative dispatch.
+      Partial reruns may retain prior successful work in the same run unless superseded by a later actual failure.
+      Existing satisfyingEvents, cron, retry policy and manual full-scope recovery remain unchanged.
     exhaustionRule: After the configured observed failed attempts are exhausted, open the retry circuit for the configured cooldown instead of dispatching again on every scheduler tick.
     cooldownRule: >
       While the retry circuit is open, do not dispatch the target. After expiry a later scheduler tick may start a fresh

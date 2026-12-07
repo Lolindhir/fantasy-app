@@ -69,7 +69,21 @@
       "satisfyingEvents": [
         "repository_dispatch",
         "workflow_dispatch"
-      ]
+      ],
+      "manualSuccessJobs": {
+        "source / validate": [
+          "Validate League data-source registry and bootstrap"
+        ],
+        "source / sync": [
+          "Sync, materialize and publish League source data"
+        ],
+        "standings": [
+          "Rebuild and publish Standings data"
+        ],
+        "league": [
+          "Rebuild and publish League, PlayerWeekFantasy, MatchupProjections and current-season Derived"
+        ]
+      }
     },
     {
       "id": "players",
@@ -323,7 +337,30 @@
       "satisfyingEvents": [
         "repository_dispatch",
         "workflow_dispatch"
-      ]
+      ],
+      "manualSuccessJobs": {
+        "CI • Selection": [
+          "Validate complete PR diff and select Fast blocks"
+        ],
+        "CI Core • Contracts & Publication Safety": [
+          "Validate workflow, publisher and repository contracts"
+        ],
+        "CI Fast • NFL Source & Identity": [],
+        "CI Fast • League, Scoring & PWF/TWP": [],
+        "CI Fast • External Market Sources": [],
+        "CI Fast • Shared Derived & Consumers": [],
+        "CI Fast • PowerShell Data Regressions": [],
+        "CI Fast • Scheduler": [],
+        "CI Fast • Angular Tests & Build": [],
+        "CI Deep • NFL Identity Replay": [],
+        "CI Deep • League PWF & TWP": [],
+        "CI Deep • Market Restore": [],
+        "CI Deep • Consumer Restore": [],
+        "CI Audit • Derived Restore Gate": [],
+        "CI / Merge Gate": [
+          "Validate Core, selected Fast and audit results"
+        ]
+      }
     }
   ]
 }

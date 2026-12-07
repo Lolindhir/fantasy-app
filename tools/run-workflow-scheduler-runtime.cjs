@@ -10,6 +10,17 @@ const FALLBACK_DECISIONS = new Set([...OBSERVATION_DECISIONS, 'dispatch']);
 
 function validateConfig(config) {
   base.validateConfig(config);
+  for (const target of config.targets) {
+    if (target.manualSuccessJobs === undefined) continue;
+    const required = target.manualSuccessJobs;
+    if (!target.satisfyingEvents.includes('workflow_dispatch') || !required
+        || typeof required !== 'object' || Array.isArray(required) || !Object.keys(required).length
+        || Object.entries(required).some(([name, steps]) => !name.trim() || !Array.isArray(steps)
+          || steps.some((step) => typeof step !== 'string' || !step.trim())
+          || new Set(steps).size !== steps.length)) {
+      throw new Error(`Invalid manualSuccessJobs for ${target.id}`);
+    }
+  }
   if (!config.dispatchObservation || typeof config.dispatchObservation !== 'object' || Array.isArray(config.dispatchObservation)
     || !Number.isInteger(config.dispatchObservation.timeoutMinutes) || config.dispatchObservation.timeoutMinutes <= 0) {
     throw new Error('Invalid dispatchObservation timeoutMinutes');
@@ -89,6 +100,12 @@ function observationDecision(baseResult, cycleDue, latestDue, retryPolicy, state
 }
 
 function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, runs, targetState = null, satisfiedSlot = null) {
+  // For mixed-scope manual workflows, parent success is not a satisfying
+  // execution until the actual required work has been independently verified.
+  if (target.manualSuccessJobs) {
+    runs = runs.filter((run) => !(run.event === 'workflow_dispatch' && run.status === 'completed'
+      && run.conclusion === 'success' && run.schedulerManualSuccessVerified !== true));
+  }
   const latestDue = base.latestDueSlot(target.cron, target.timezone, now, lookbackMinutes);
   const baseResult = { id: target.id, workflow: target.workflow, profile: target.profile, healthBarrier: profile.healthBarrier };
   if (!latestDue) return { result: { ...baseResult, decision: 'no-due-slot-in-lookback' }, nextState: null };
@@ -328,6 +345,81 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
   };
 }
 
+const MAX_MANUAL_CANDIDATES = 10;
+const MAX_MANUAL_JOB_PAGES = 5;
+
+async function manualRunProvesScope(github, context, run, required) {
+  const jobs = [];
+  for (let page = 1; page <= MAX_MANUAL_JOB_PAGES; page++) {
+    const response = await github.rest.actions.listJobsForWorkflowRun({
+      owner: context.repo.owner, repo: context.repo.repo, run_id: run.id,
+      filter: 'all', per_page: 100, page,
+    });
+    const batch = response.data?.jobs;
+    const total = response.data?.total_count;
+    if (!Array.isArray(batch) || !Number.isInteger(total) || total < 0) {
+      throw new Error(`Incomplete manual run job evidence for #${run.id}`);
+    }
+    jobs.push(...batch);
+    if (jobs.length >= total) {
+      if (jobs.length !== total || jobs.some((job) => !Number.isInteger(job.id))
+          || new Set(jobs.map((job) => job.id)).size !== total) {
+        throw new Error(`Unstable manual run job evidence for #${run.id}`);
+      }
+      break;
+    }
+    if (batch.length !== 100 || page === MAX_MANUAL_JOB_PAGES) {
+      throw new Error(`Truncated manual run job evidence for #${run.id}`);
+    }
+  }
+  // Partial re-runs may retain an earlier real success. A later actual
+  // failure supersedes it; skipped jobs alone never prove execution.
+  const actual = jobs.filter((job) => !['cancelled', 'skipped', 'neutral'].includes(job.conclusion))
+    .sort((a, b) => (b.run_attempt || 0) - (a.run_attempt || 0)
+      || Date.parse(b.completed_at || b.started_at || '') - Date.parse(a.completed_at || a.started_at || '')
+      || b.id - a.id);
+  return Object.entries(required).every(([name, steps]) => {
+    const job = actual.find((item) => item.name === name);
+    if (!job || job.status !== 'completed' || job.conclusion !== 'success') return false;
+    const successfulSteps = new Set((job.steps || []).filter(
+      (step) => step.status === 'completed' && step.conclusion === 'success',
+    ).map((step) => step.name));
+    return steps.every((step) => successfulSteps.has(step));
+  });
+}
+
+async function verifyManualCandidates({ github, context, target, ref, now, lookbackMinutes, runs, targetState, satisfiedSlot }) {
+  if (!target.manualSuccessJobs) return { runs, evidence: null };
+  const manual = runs.filter((run) => run.event === 'workflow_dispatch'
+    && run.status === 'completed' && run.conclusion === 'success');
+  if (!manual.length) return { runs, evidence: null };
+  const latestDue = base.latestDueSlot(target.cron, target.timezone, now, lookbackMinutes);
+  if (!latestDue || base.slotCoveredByState(satisfiedSlot, latestDue)
+      || runs.some((run) => run.event !== 'workflow_dispatch' && base.runSatisfiesSlot(run, target, latestDue, ref))) {
+    return { runs, evidence: null };
+  }
+  const stateDueMs = Date.parse(targetState?.dueAt || '');
+  const earliest = Number.isFinite(stateDueMs) && stateDueMs <= now.getTime()
+    ? new Date(Math.min(stateDueMs, latestDue.getTime())) : latestDue;
+  const candidates = manual.filter((run) => base.runMatchesSlot(run, target, earliest, ref))
+    .sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
+  if (!candidates.length) return { runs, evidence: null };
+  const rejected = [];
+  for (const candidate of candidates.slice(0, MAX_MANUAL_CANDIDATES)) {
+    if (await manualRunProvesScope(github, context, candidate, target.manualSuccessJobs)) {
+      return {
+        runs: runs.map((run) => run.id === candidate.id ? { ...run, schedulerManualSuccessVerified: true } : run),
+        evidence: { verifiedRunId: candidate.id, rejectedRunIds: rejected },
+      };
+    }
+    rejected.push(candidate.id);
+  }
+  if (candidates.length > MAX_MANUAL_CANDIDATES) {
+    throw new Error(`Manual scope evidence budget exceeded for ${target.id}; refusing an unverified dispatch`);
+  }
+  return { runs, evidence: { verifiedRunId: null, rejectedRunIds: rejected } };
+}
+
 async function evaluateTargetFromGithub({ github, context, target, profile, retryPolicy, ref, now, lookbackMinutes, targetState, satisfiedSlot = null }) {
   const primaryResponse = await github.rest.actions.listWorkflowRuns({
     owner: context.repo.owner,
@@ -336,8 +428,13 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
     branch: ref,
     per_page: 100,
   });
-  const primaryRuns = primaryResponse.data.workflow_runs || [];
+  const primary = await verifyManualCandidates({
+    github, context, target, ref, now, lookbackMinutes,
+    runs: primaryResponse.data.workflow_runs || [], targetState, satisfiedSlot,
+  });
+  const primaryRuns = primary.runs;
   let evaluation = evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, primaryRuns, targetState, satisfiedSlot);
+  if (primary.evidence) evaluation.result.manualSuccessEvidence = primary.evidence;
   // Before starting a run, also confirm through the unfiltered query that no successful or running run is hiding from the primary list.
   if (!FALLBACK_DECISIONS.has(evaluation.result.decision)) return evaluation;
 
@@ -351,6 +448,7 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
   const fallbackRuns = fallbackResponse.data.workflow_runs || [];
   const mergedRuns = mergeWorkflowRuns(primaryRuns, fallbackRuns);
   evaluation = evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, mergedRuns, targetState, satisfiedSlot);
+  if (primary.evidence) evaluation.result.manualSuccessEvidence = primary.evidence;
   evaluation.result.runQueryFallbackUsed = true;
   evaluation.result.runQueryFallbackRecovered = !FALLBACK_DECISIONS.has(evaluation.result.decision);
   evaluation.result.primaryRunCount = primaryRuns.length;
@@ -547,6 +645,11 @@ function reasonForResult(result, timeZone) {
       break;
     default:
       text = result.deferralExpired ? 'Observation deferral limit expired.' : 'See machine-readable log.';
+  }
+  if (result.manualSuccessEvidence) {
+    const { verifiedRunId, rejectedRunIds } = result.manualSuccessEvidence;
+    if (rejectedRunIds.length) text += ` Manual run(s) #${rejectedRunIds.join(', #')} did not execute all required work.`;
+    if (verifiedRunId) text += ` Manual run #${verifiedRunId} proved the full required scope.`;
   }
   return appendWindow(result, appendFallback(result, text), timeZone);
 }

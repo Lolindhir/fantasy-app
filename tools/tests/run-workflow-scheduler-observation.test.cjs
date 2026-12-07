@@ -164,6 +164,57 @@ test('daily retry exhaustion survives elapsed cooldown and missing run history w
   assert.equal(tomorrow.result.retryAttempt, 1);
 });
 
+test('mixed-scope manual success requires actual job evidence before satisfying a slot', async () => {
+  const manual = run(701, '2026-09-04T13:32:00Z', 'completed', 'success', { event: 'workflow_dispatch' });
+  const mixed = target({ manualSuccessJobs: { publish: ['Publish live data'], restore: [] } });
+  const calls = [];
+  let jobs = [
+    { id: 1, name: 'preflight', status: 'completed', conclusion: 'success', run_attempt: 1 },
+    { id: 2, name: 'publish', status: 'completed', conclusion: 'skipped', run_attempt: 1 },
+  ];
+  let runs = [manual];
+  const github = { rest: { actions: {
+    listWorkflowRuns: async (args) => ({ data: { workflow_runs: args.event ? [] : runs } }),
+    listJobsForWorkflowRun: async (args) => {
+      calls.push(args);
+      return { data: { jobs, total_count: jobs.length } };
+    },
+  } } };
+  const args = { github, context: { repo: { owner: 'Lolindhir', repo: 'fantasy-app' } },
+    target: mixed, profile: productive, retryPolicy, ref: 'main', now: new Date('2026-09-04T13:39:00Z'),
+    lookbackMinutes: 180 };
+  const direct = scheduler.evaluateTargetWithRetry(
+    mixed, productive, retryPolicy, 'main', args.now, 180, runs,
+  );
+  assert.equal(direct.result.decision, 'dispatch');
+  const partial = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(partial.result.decision, 'dispatch');
+  assert.deepEqual(partial.result.manualSuccessEvidence.rejectedRunIds, [701]);
+  assert.match(scheduler.reasonForResult(partial.result, 'Europe/Berlin'), /did not execute all required work/);
+  const successful = [
+    { id: 3, name: 'publish', status: 'completed', conclusion: 'success', run_attempt: 1,
+      steps: [{ name: 'Publish live data', status: 'completed', conclusion: 'success' }] },
+    { id: 4, name: 'restore', status: 'completed', conclusion: 'success', run_attempt: 2 },
+  ];
+  jobs = successful;
+  const full = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(full.result.decision, 'satisfied');
+  assert.equal(full.result.satisfyingRunId, 701);
+  assert.equal(full.result.manualSuccessEvidence.verifiedRunId, 701);
+  assert.equal(calls.at(-1).filter, 'all');
+  jobs = [...successful, { id: 5, name: 'publish', status: 'completed', conclusion: 'failure', run_attempt: 2 }];
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.decision, 'dispatch');
+  jobs = successful.map((job) => job.name === 'publish' ? { ...job, steps: [] } : job);
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.decision, 'dispatch');
+  runs = [...runs, run(702, '2026-09-04T13:33:00Z', 'completed', 'success')];
+  const before = calls.length;
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.satisfyingRunId, 702);
+  assert.equal(calls.length, before);
+  runs = [manual];
+  github.rest.actions.listJobsForWorkflowRun = async () => ({ data: { jobs: [], total_count: 100 } });
+  await assert.rejects(scheduler.evaluateTargetFromGithub(args), /Truncated manual run job evidence/);
+});
+
 test('fallback workflow-run query recovers a success omitted by the branch-filtered query', async () => {
   const calls = [];
   const success = run(33878678558, '2026-09-04T13:32:56Z', 'completed', 'success', { updated_at: '2026-09-04T13:34:55Z' });
