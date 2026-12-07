@@ -2,6 +2,8 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const scheduler = require('../run-workflow-scheduler-runtime.cjs');
 
 function target(overrides = {}) {
@@ -231,6 +233,53 @@ test('mixed-scope manual success requires actual job evidence before satisfying 
   runs = [manual];
   github.rest.actions.listJobsForWorkflowRun = async () => ({ data: { jobs: [], total_count: 100 } });
   await assert.rejects(scheduler.evaluateTargetFromGithub(args), /Truncated manual run job evidence/);
+});
+
+test('weekly history requires the real full rebuild step, not Drafts-only or index-only success', async () => {
+  const root = path.resolve(__dirname, '../..');
+  const config = JSON.parse(fs.readFileSync(path.join(root, '.github/workflow-schedules.json'), 'utf8'));
+  const history = config.targets.find((item) => item.id === 'transactions');
+  const fullStep = 'Rebuild and publish historical League Derived and Transaction data';
+  assert.deepEqual(history.manualSuccessJobs, { update: [fullStep] });
+  const workflow = fs.readFileSync(path.join(root, history.path), 'utf8');
+  assert.ok(workflow.includes('- name: ' + fullStep));
+  assert.ok(workflow.includes("inputs.mode != 'drafts' && inputs.mode != 'index'"));
+
+  const manual = run(801, '2026-12-02T09:10:00Z', 'completed', 'success', { event: 'workflow_dispatch' });
+  let runs = [manual];
+  let steps = [];
+  let reads = 0;
+  const github = { rest: { actions: {
+    listWorkflowRuns: async (args) => ({ data: { workflow_runs: args.event ? [] : runs } }),
+    listJobsForWorkflowRun: async () => {
+      reads += 1;
+      return { data: { total_count: 1, jobs: [{
+        id: 11, name: 'update', status: 'completed', conclusion: 'success', run_attempt: 1, steps,
+      }] } };
+    },
+  } } };
+  const args = { github, context: { repo: { owner: 'Lolindhir', repo: 'fantasy-app' } },
+    target: history, profile: productive, retryPolicy, ref: 'main',
+    now: new Date('2026-12-07T09:32:00Z'), lookbackMinutes: 11520 };
+  const legacy = { dueAt: '2026-12-02T09:05:00.000Z', runId: manual.id, recordedAt: '2026-12-02T09:12:00Z' };
+  for (const name of ['Rebuild and publish Drafts-only data (manual)', 'Rebuild and publish Past Seasons index only (manual)']) {
+    steps = [
+      { name: fullStep, status: 'completed', conclusion: 'skipped' },
+      { name, status: 'completed', conclusion: 'success' },
+    ];
+    const result = await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy });
+    assert.equal(result.result.decision, 'dispatch');
+    assert.deepEqual(result.result.manualSuccessEvidence.rejectedRunIds, [801]);
+  }
+  steps = [{ name: fullStep, status: 'completed', conclusion: 'success' }];
+  const recovered = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(recovered.result.decision, 'satisfied');
+  assert.equal(recovered.result.satisfyingRunId, manual.id);
+  assert.equal(recovered.satisfiedSlot.satisfyingEvent, 'workflow_dispatch');
+  runs = [...runs, run(802, '2026-12-02T09:11:00Z', 'completed', 'success')];
+  const before = reads;
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.satisfyingRunId, 802);
+  assert.equal(reads, before);
 });
 
 test('fallback workflow-run query recovers a success omitted by the branch-filtered query', async () => {

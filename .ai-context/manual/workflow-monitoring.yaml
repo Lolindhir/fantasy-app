@@ -132,7 +132,8 @@ scheduler:
       Any newer relevant successful run that satisfies the active cycle heals it and clears scheduler runtime state.
       For targets with manualSuccessJobs, a completed manual run must prove all configured actual job/step
       successes across its attempts; a successful read-only preflight or single Deep category is not equivalent to
-      the live chain or weekly Full Audit. Read at most ten relevant manual candidates and five job pages per
+      the live chain or weekly Full Audit. A Drafts-only or index-only history repair is not a full weekly history rebuild.
+      Read at most ten relevant manual candidates and five job pages per
       candidate only when needed; missing/truncated evidence fails closed rather than allowing a speculative dispatch.
       Partial reruns may retain prior successful work in the same run unless superseded by a later actual failure.
       Existing cached slots without the current scope proof are revalidated against their recorded run before reuse; unavailable evidence blocks a speculative dispatch. New verified slots retain the scope proof for future bounded reads.
