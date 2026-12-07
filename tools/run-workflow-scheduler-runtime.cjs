@@ -99,6 +99,22 @@ function observationDecision(baseResult, cycleDue, latestDue, retryPolicy, state
   };
 }
 
+function hasScopedSlotProof(target, slot) {
+  return !target.manualSuccessJobs || slot?.scopeProof === JSON.stringify(target.manualSuccessJobs);
+}
+
+function satisfiedByScopedRun(target, baseResult, due, run, slot, now) {
+  const evaluation = base.satisfiedByRun(baseResult, due, run, slot, now);
+  if (target.manualSuccessJobs) {
+    evaluation.satisfiedSlot = {
+      ...evaluation.satisfiedSlot,
+      scopeProof: JSON.stringify(target.manualSuccessJobs),
+      satisfyingEvent: run.event,
+    };
+  }
+  return evaluation;
+}
+
 function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, runs, targetState = null, satisfiedSlot = null) {
   // For mixed-scope manual workflows, parent success is not a satisfying
   // execution until the actual required work has been independently verified.
@@ -111,9 +127,13 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
   if (!latestDue) return { result: { ...baseResult, decision: 'no-due-slot-in-lookback' }, nextState: null };
 
   const latestSuccess = runs.find((run) => base.runSatisfiesSlot(run, target, latestDue, ref));
-  if (latestSuccess) return base.satisfiedByRun(baseResult, latestDue, latestSuccess, satisfiedSlot, now);
-  // Absence from one run-list response is unknown state, never a reason to re-open a slot already seen as satisfied.
-  if (base.slotCoveredByState(satisfiedSlot, latestDue)) return base.satisfiedByState(baseResult, latestDue, satisfiedSlot);
+  if (latestSuccess) return satisfiedByScopedRun(target, baseResult, latestDue, latestSuccess, satisfiedSlot, now);
+  // Legacy cached successes must first be checked against the new scope contract.
+  // Never start a replacement merely because historical evidence was not listed.
+  if (base.slotCoveredByState(satisfiedSlot, latestDue)) {
+    if (!hasScopedSlotProof(target, satisfiedSlot)) throw new Error(`Unverified cached scope for ${target.id}`);
+    return base.satisfiedByState(baseResult, latestDue, satisfiedSlot);
+  }
 
   let state = targetState && typeof targetState === 'object' ? { ...targetState } : null;
   let stateDue = state ? new Date(state.dueAt) : null;
@@ -202,7 +222,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
   if (cycleSuccess) {
     const successCreatedAt = Date.parse(cycleSuccess.created_at || '');
     if (Number.isFinite(successCreatedAt) && successCreatedAt >= latestDue.getTime()) {
-      return base.satisfiedByRun(baseResult, latestDue, cycleSuccess, satisfiedSlot, now);
+      return satisfiedByScopedRun(target, baseResult, latestDue, cycleSuccess, satisfiedSlot, now);
     }
     state = null;
     cycleDue = latestDue;
@@ -428,9 +448,40 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
     branch: ref,
     per_page: 100,
   });
+  let listedRuns = primaryResponse.data.workflow_runs || [];
+  const latestDue = base.latestDueSlot(target.cron, target.timezone, now, lookbackMinutes);
+  const legacyCovered = latestDue && base.slotCoveredByState(satisfiedSlot, latestDue)
+    && !hasScopedSlotProof(target, satisfiedSlot);
+  if (legacyCovered) {
+    // Migrate only the current cached slot. A newer actual scheduled success
+    // needs no legacy lookup; otherwise recover the exact recorded witness.
+    if (!listedRuns.some((run) => run.event !== 'workflow_dispatch'
+        && base.runSatisfiesSlot(run, target, latestDue, ref))) {
+      const recordedId = satisfiedSlot.runId;
+      if (!Number.isInteger(recordedId) || recordedId <= 0) {
+        throw new Error(`Missing cached scope witness for ${target.id}`);
+      }
+      let recorded = listedRuns.find((run) => run.id === recordedId);
+      if (!recorded) {
+        const response = await github.rest.actions.getWorkflowRun({
+          owner: context.repo.owner, repo: context.repo.repo, run_id: recordedId,
+        });
+        recorded = response.data;
+        if (!recorded || recorded.id !== recordedId) throw new Error(`Missing cached scope witness for ${target.id}`);
+        listedRuns = mergeWorkflowRuns(listedRuns, [recorded]);
+      }
+      if (!base.runMatchesSlot(recorded, target, latestDue, ref)
+          || (recorded.path && recorded.path !== `.github/workflows/${target.workflow}`)) {
+        throw new Error(`Unexpected cached scope witness for ${target.id}`);
+      }
+    }
+    // A real candidate has been observed. Re-evaluate without the outdated
+    // cache, including the manual job proof, before persisting a new success.
+    satisfiedSlot = null;
+  }
   const primary = await verifyManualCandidates({
     github, context, target, ref, now, lookbackMinutes,
-    runs: primaryResponse.data.workflow_runs || [], targetState, satisfiedSlot,
+    runs: listedRuns, targetState, satisfiedSlot,
   });
   const primaryRuns = primary.runs;
   let evaluation = evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, primaryRuns, targetState, satisfiedSlot);
