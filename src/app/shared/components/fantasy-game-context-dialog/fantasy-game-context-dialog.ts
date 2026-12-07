@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, Inject, inject } from '@angular/core';
+import { createNflGameStatusClockSignal } from '../../utils/nfl-game-status-clock.util';
+import { resolveFantasyContextNflGameStatus } from '../../utils/nfl-game-status.util';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -248,6 +250,7 @@ export interface FantasyGameContextDialogData {
   styleUrls: ['./fantasy-game-context-dialog.scss', './fantasy-game-context-dialog-refinements.scss']
 })
 export class FantasyGameContextDialogComponent {
+  private readonly statusNow = createNflGameStatusClockSignal();
   private readonly dialog = inject(MatDialog);
   private readonly teamDialog = inject(TeamDetailDialogService);
   private readonly fantasyScoreFormatter = new Intl.NumberFormat('en-US', {
@@ -648,9 +651,7 @@ export class FantasyGameContextDialogComponent {
 
   gameStageLabel(game: FantasyGameContextGame | null): string {
     if (!game) return 'NFL game';
-    if (/^Final/i.test(game.Status ?? '')) return 'Final';
-    if ((game.RemainingRelevance?.LockedActiveStarterCount ?? 0) > 0) return 'Live';
-    return 'Upcoming';
+    return resolveFantasyContextNflGameStatus(game, this.statusNow());
   }
 
   playerStateLabel(player: FantasyGamePlayerDisplay): string {
