@@ -1,3 +1,4 @@
+import { resolveNflGameStatus, resolveFantasyContextNflGameStatus } from './nfl-game-status.util';
 import type { FantasyGameContextGame, FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
 import {
   compareFantasyGameImpact,
@@ -12,6 +13,27 @@ import {
   isFantasyGameImpactVisible,
   isFantasyMatchupFinalWindowGame
 } from './fantasy-game-context.util';
+
+describe('shared NFL game presentation status', () => {
+  const kickoff = '2026-12-07T01:20:00Z';
+  const atKickoff = new Date(kickoff);
+  it('changes at kickoff without a new data snapshot and remains Live until canonical Final', () => {
+    expect(resolveNflGameStatus(false, kickoff, new Date(atKickoff.getTime() - 1))).toBe('Upcoming');
+    expect(resolveNflGameStatus(false, kickoff, atKickoff)).toBe('Live');
+    expect(resolveNflGameStatus(false, kickoff, new Date('2026-12-08T01:20:00Z'))).toBe('Live');
+    expect(resolveNflGameStatus(true, kickoff, atKickoff)).toBe('Final');
+  });
+  it('does not infer status from missing or non-absolute kickoff data, but Final takes precedence', () => {
+    for (const value of [null, undefined, 'invalid', '2026-12-07T01:20:00']) {
+      expect(resolveNflGameStatus(false, value, atKickoff)).toBe('Unknown');
+      expect(resolveNflGameStatus(true, value, atKickoff)).toBe('Final');
+    }
+  });
+  it('uses the same rule for FantasyGameContext without any starter evidence', () => {
+    expect(resolveFantasyContextNflGameStatus({ Status: 'Scheduled', StartsAtUtc: kickoff }, atKickoff)).toBe('Live');
+    expect(resolveFantasyContextNflGameStatus({ Status: 'Final OT', StartsAtUtc: kickoff }, atKickoff)).toBe('Final');
+  });
+});
 
 function game(overrides: Partial<FantasyGameContextGame> = {}): FantasyGameContextGame {
   return {

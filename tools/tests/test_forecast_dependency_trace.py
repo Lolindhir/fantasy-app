@@ -158,8 +158,8 @@ from forecast_dependency_trace import ROOTS
         result = self.run_code("""
 from pathlib import Path
 from unittest.mock import patch
-from players_league_scoring import SleeperIdentityResolver
-with patch('players_league_scoring.load_provider_mappings', return_value={'Mappings': [
+from sleeper_identity_resolver import SleeperIdentityResolver
+with patch('sleeper_identity_resolver.load_provider_mappings', return_value={'Mappings': [
     {'Provider': 'Sleeper', 'ExternalID': 'p', 'FirstObservedSeason': 2024,
      'LastObservedSeason': 2025, 'CanonicalPlayerID': 'retired'}
 ]}):

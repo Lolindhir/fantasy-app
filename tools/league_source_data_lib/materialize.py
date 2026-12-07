@@ -12,6 +12,7 @@ from .week_structure import derive_season_week_structures, resolve_nfl_regular_s
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
 from nfl_source_data_lib.identity_redirect import load_redirect_map
+from sleeper_identity_resolver import SleeperIdentityResolver, read_json
 
 SCHEMA_VERSION = 1
 REQUIRED_DATASET_IDS = {
@@ -95,6 +96,17 @@ class PlayerMappingResolver:
     mappings: dict[tuple[str, str], list[dict[str, Any]]]
     conflicts: dict[tuple[str, str], list[dict[str, Any]]]
     redirect: dict[str, str] = field(default_factory=dict)
+    # Quarantine (Issue #1768): provider IDs without a unique identity in a season. They resolve to
+    # None (unresolved) for that player only instead of aborting the whole run; see `quarantined`.
+    quarantine: dict[tuple[str, str, int], str] = field(default_factory=dict)
+    sleeper: Any = None  # shared SleeperIdentityResolver, the single rule for Sleeper IDs
+
+    @property
+    def quarantined(self) -> list[dict[str, Any]]:
+        return [
+            {"Provider": provider, "ExternalID": external_id, "Season": season, "Reason": reason}
+            for (provider, external_id, season), reason in sorted(self.quarantine.items())
+        ]
 
     @classmethod
     def load(cls, repo_root: Path) -> "PlayerMappingResolver":
@@ -115,7 +127,16 @@ class PlayerMappingResolver:
                 raise ValueError("Player provider conflict entries must be objects")
             key = (str(item.get("Provider") or ""), str(item.get("ExternalID") or ""))
             conflicts.setdefault(key, []).append(item)
-        return cls(mappings, conflicts, load_redirect_map(repo_root, DATA_SOURCE_ROOT))
+        identities_path = repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json"
+        return cls(
+            mappings,
+            conflicts,
+            load_redirect_map(repo_root, DATA_SOURCE_ROOT),
+            sleeper=SleeperIdentityResolver(
+                raw, read_json(identities_path) if identities_path.exists() else {},
+                load_redirect_map(repo_root, DATA_SOURCE_ROOT),
+            ),
+        )
 
     @staticmethod
     def _active(item: dict[str, Any], season: int) -> bool:
@@ -126,12 +147,16 @@ class PlayerMappingResolver:
         return first <= season <= last
 
     def resolve(self, provider: str, external_id: str, season: int) -> str | None:
+        if provider == "Sleeper" and self.sleeper is not None:
+            cid, state = self.sleeper.resolve(external_id, season)
+            if state == SleeperIdentityResolver.AMBIGUOUS:
+                self.quarantine[(provider, external_id, season)] = "multiple-active-candidates"
+            return cid
         key = (provider, external_id)
         active_conflicts = [item for item in self.conflicts.get(key, []) if self._active(item, season)]
         if active_conflicts:
-            raise ValueError(
-                f"Ambiguous player provider mapping for {provider}/{external_id} in season {season}"
-            )
+            self.quarantine[(provider, external_id, season)] = "active-provider-conflict"
+            return None
         candidates = {
             str(item.get("CanonicalPlayerID") or "")
             for item in self.mappings.get(key, [])
@@ -139,10 +164,8 @@ class PlayerMappingResolver:
         }
         candidates = {self.redirect.get(cid, cid) for cid in candidates}
         if len(candidates) > 1:
-            raise ValueError(
-                f"Multiple active player provider mappings for {provider}/{external_id} "
-                f"in season {season}: {sorted(candidates)}"
-            )
+            self.quarantine[(provider, external_id, season)] = "multiple-active-mappings"
+            return None
         return next(iter(candidates), None)
 
 
