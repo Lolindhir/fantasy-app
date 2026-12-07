@@ -374,7 +374,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             plan_canonical_materialization(root, canonical_league_id, registry, resolver)
             self.assertEqual(
                 [(q["Provider"], q["ExternalID"], q["Reason"]) for q in resolver.quarantined],
-                [("Sleeper", "p1", "active-provider-conflict")],
+                [("Sleeper", "p1", "multiple-active-candidates")],
             )
             self.assertIsNone(resolver.resolve("Sleeper", "p1", 2025))
         finally:
