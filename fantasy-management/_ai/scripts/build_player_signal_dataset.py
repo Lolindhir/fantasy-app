@@ -378,11 +378,21 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
             f"Managed team {managed_team_id} not found in canonical ownership snapshot"
         )
 
-    loaded_sources = [
-        ops.resolve_catalog_source(root, definition)
-        for definition in catalog["sources"]
-        if definition.get("active")
-    ]
+    loaded_sources: list[ops.LoadedCatalogSource] = []
+    source_observation_files: list[ops.SourceFile] = []
+    source_availability_issues: list[dict[str, Any]] = []
+    for definition in catalog["sources"]:
+        if not definition.get("active"):
+            continue
+        usable, observation_source, availability_issue = ops.evaluate_catalog_source_observation(
+            root, definition
+        )
+        if observation_source is not None:
+            source_observation_files.append(observation_source)
+        if availability_issue is not None:
+            source_availability_issues.append(availability_issue)
+        if usable:
+            loaded_sources.append(ops.resolve_catalog_source(root, definition))
     ownership = external_signals.build_ownership(teams)
     activity_by_player, activity_metadata = activity_index(external_signal_document)
 
@@ -435,6 +445,7 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
         ),
         ops.source_file("operations_source_catalog", catalog_path, root),
         ops.source_file("external_signal_relevance", external_signal_path, root, external_signal_timestamp),
+        *source_observation_files,
     ]
     for source in loaded_sources:
         input_sources.extend([source.pointer_source, source.ranking_source])
@@ -462,7 +473,7 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
     generated_at = ops.max_timestamp(source.source_timestamp for source in input_sources)
     allowed_positions = {str(position).upper() for position in config["population"]["positions"]}
 
-    quality_issues: list[dict[str, Any]] = []
+    quality_issues: list[dict[str, Any]] = list(source_availability_issues)
     upstream_quality = external_signal_document.get("quality") if isinstance(external_signal_document.get("quality"), dict) else {}
     for issue in upstream_quality.get("issues") or []:
         if isinstance(issue, dict):
