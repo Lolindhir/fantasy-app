@@ -506,7 +506,33 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
         self.assertEqual({item["id"] for item in runs}, {1, 2})
         self.assertEqual(set(jobs), {1, 2})
         self.assertIn("/actions/runs/1/jobs?filter=all&per_page=100&page=1", queries)
-        self.assertIn("/actions/workflows/10/runs?per_page=20&event=repository_dispatch", queries)
+        self.assertIn("/actions/workflows/10/runs?per_page=20&event=repository_dispatch&branch=main", queries)
+        self.assertIn("/actions/workflows/10/runs?per_page=20&event=push&branch=main", queries)
+
+    def test_nonproductive_runs_cannot_crowd_out_scoped_history(self):
+        stamp = "2026-08-29T23:00:00Z"
+        main_run = run(1, "failure", stamp, event="workflow_dispatch", branch="release/current")
+        other_runs = [
+            run(index, "success", stamp, event="workflow_dispatch", branch="feature/other")
+            for index in range(2, 24)
+        ]
+        queries = []
+        def api_get(path):
+            queries.append(path)
+            if "/workflows/" in path:
+                # Model the API applying its per-page limit after server-side
+                # filtering. Also include an unexpected branch to exercise the
+                # retained local branch guard.
+                if "&branch=release%2Fcurrent" in path:
+                    return {"workflow_runs": [main_run, other_runs[0]]}
+                return {"workflow_runs": other_runs[:20]}
+            self.assertIn("/runs/1/jobs?", path)
+            return {"total_count": 1, "jobs": [self.job(10, "materialize", "failure", stamp)]}
+        runs, jobs = module.fetch_execution_history(
+            api_get, 10, ["workflow_dispatch"], 20, {**EVALUATION, "defaultBranch": "release/current"})
+        self.assertEqual([item["id"] for item in runs], [1])
+        self.assertEqual(set(jobs), {1})
+        self.assertIn("/actions/workflows/10/runs?per_page=20&event=workflow_dispatch&branch=release%2Fcurrent", queries)
 
     def test_truncated_job_page_fails_closed(self):
         stamp = "2026-08-29T23:00:00Z"

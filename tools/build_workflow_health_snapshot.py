@@ -536,16 +536,20 @@ def fetch_execution_history(
 
     if not 1 <= limit <= 100:
         raise ValueError("executionRunsPerEvent must be between 1 and 100")
+    branch = evaluation.get("defaultBranch", "main")
     by_id: dict[int, JsonDict] = {}
     for event in sorted(set(events)):
+        # Filter before the bounded history window is applied. A burst of
+        # manual runs on feature branches must not hide production evidence.
         response = api_get(
             f"/actions/workflows/{workflow_id}/runs?per_page={limit}&event={quote(event, safe='')}"
+            f"&branch={quote(branch, safe='')}"
         )
         if not isinstance(response.get("workflow_runs"), list):
             raise ValueError("Missing workflow run history")
         for run in response["workflow_runs"]:
             if run.get("event") == event and (
-                not run.get("head_branch") or run["head_branch"] == evaluation.get("defaultBranch", "main")
+                not run.get("head_branch") or run["head_branch"] == branch
             ):
                 by_id[run["id"]] = run
     runs = sorted(by_id.values(), key=lambda run: run.get("created_at") or "", reverse=True)

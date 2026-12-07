@@ -258,8 +258,9 @@ runEvaluation:
       a job, relevantEvents (paging), requiredEvents, optional recoveryOnlyEvents, requiredSuccessSteps
       and staleAfterMinutes. Recovery-only events contribute exclusively positively verified job success;
       failures, skipped or unknown jobs on those events are not paging evidence.
-      Read per-event run history separately (executionRunsPerEvent, default 20, maximum 100) and completed
-      run jobs with filter=all including partial reruns; incomplete job pagination fails the snapshot.
+      Read per-event run history separately with the configured defaultBranch filtered by the API before
+      the bounded window (executionRunsPerEvent, default 20, maximum 100); retain the local event/branch guard.
+      Read completed run jobs with filter=all including partial reruns; incomplete job pagination fails the snapshot.
       Skipped jobs never prove success; a required job absent or skipped is unknown evidence on a
       non-ignored completed parent run. A cancelled parent does not establish missing-job failure,
       but actual completed successful or failed jobs in that parent remain independently relevant.
