@@ -354,7 +354,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
         finally:
             temporary.cleanup()
 
-    def test_ambiguous_player_mapping_fails_closed(self) -> None:
+    def test_ambiguous_player_mapping_is_quarantined_not_resolved(self) -> None:
         temporary, root, canonical_league_id, _ = self._repo()
         try:
             mapping_path = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
@@ -371,8 +371,12 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             mapping_path.write_text(json.dumps(mapping), encoding="utf-8")
             registry = load_league_registry(root)
             resolver = PlayerMappingResolver.load(root)
-            with self.assertRaises(ValueError):
-                plan_canonical_materialization(root, canonical_league_id, registry, resolver)
+            plan_canonical_materialization(root, canonical_league_id, registry, resolver)
+            self.assertEqual(
+                [(q["Provider"], q["ExternalID"], q["Reason"]) for q in resolver.quarantined],
+                [("Sleeper", "p1", "active-provider-conflict")],
+            )
+            self.assertIsNone(resolver.resolve("Sleeper", "p1", 2025))
         finally:
             temporary.cleanup()
 

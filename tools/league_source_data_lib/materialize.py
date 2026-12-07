@@ -95,6 +95,16 @@ class PlayerMappingResolver:
     mappings: dict[tuple[str, str], list[dict[str, Any]]]
     conflicts: dict[tuple[str, str], list[dict[str, Any]]]
     redirect: dict[str, str] = field(default_factory=dict)
+    # Quarantine (Issue #1768): provider IDs without a unique identity in a season. They resolve to
+    # None (unresolved) for that player only instead of aborting the whole run; see `quarantined`.
+    quarantine: dict[tuple[str, str, int], str] = field(default_factory=dict)
+
+    @property
+    def quarantined(self) -> list[dict[str, Any]]:
+        return [
+            {"Provider": provider, "ExternalID": external_id, "Season": season, "Reason": reason}
+            for (provider, external_id, season), reason in sorted(self.quarantine.items())
+        ]
 
     @classmethod
     def load(cls, repo_root: Path) -> "PlayerMappingResolver":
@@ -129,9 +139,8 @@ class PlayerMappingResolver:
         key = (provider, external_id)
         active_conflicts = [item for item in self.conflicts.get(key, []) if self._active(item, season)]
         if active_conflicts:
-            raise ValueError(
-                f"Ambiguous player provider mapping for {provider}/{external_id} in season {season}"
-            )
+            self.quarantine[(provider, external_id, season)] = "active-provider-conflict"
+            return None
         candidates = {
             str(item.get("CanonicalPlayerID") or "")
             for item in self.mappings.get(key, [])
@@ -139,10 +148,8 @@ class PlayerMappingResolver:
         }
         candidates = {self.redirect.get(cid, cid) for cid in candidates}
         if len(candidates) > 1:
-            raise ValueError(
-                f"Multiple active player provider mappings for {provider}/{external_id} "
-                f"in season {season}: {sorted(candidates)}"
-            )
+            self.quarantine[(provider, external_id, season)] = "multiple-active-mappings"
+            return None
         return next(iter(candidates), None)
 
 
