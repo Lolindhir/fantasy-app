@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 MODULE_PATH = Path(__file__).parents[1] / "build_workflow_health_snapshot.py"
 REPOSITORY_ROOT = Path(__file__).parents[2]
@@ -659,8 +660,11 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
                 if query.startswith("/actions/workflows?"):
                     return {"workflows": [{"id": 10, "path": path, "state": "active"}]}
                 if "/workflows/" in query:
-                    event = query.split("event=")[1]
-                    return {"workflow_runs": [r for r in runs if r["event"] == event]}
+                    params = parse_qs(urlsplit(query).query)
+                    self.assertEqual(params["branch"], ["main"])
+                    event, = params["event"]
+                    return {"workflow_runs": [r for r in runs
+                                              if r["event"] == event and r["head_branch"] in params["branch"]]}
                 run_id = int(query.split("/runs/")[1].split("/")[0])
                 return {"total_count": len(jobs[run_id]), "jobs": jobs[run_id]}
             initial = module.build_snapshot(policy, "owner/repo", root, api_get, NOW)
