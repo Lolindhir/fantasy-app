@@ -139,6 +139,49 @@ test('403, 404 and 422 on list reads fail immediately without retry', async () =
   }
 });
 
+test('manual scope evidence reads use the same bounded retry and preserve request arguments', async () => {
+  for (const name of ['getWorkflowRun', 'listJobsForWorkflowRun']) {
+    const calls = [];
+    const delays = [];
+    const warnings = [];
+    const args = { owner: 'o', repo: 'r', run_id: 123, filter: 'all', page: 2 };
+    const response = { data: { id: 123, jobs: [] } };
+    const actions = {
+      async [name](request) {
+        assert.equal(this, actions);
+        calls.push(request);
+        if (calls.length === 1) throw httpError(503);
+        return response;
+      },
+    };
+    const github = { rest: { repos: { getContent: async () => ({}) }, actions } };
+    const retrying = entry.createStateReadRetryClient({
+      github, core: { warning: (m) => warnings.push(m) }, state: { branch: 'b', path: 'p' },
+      jitterFn: () => 0, sleepFn: async (d) => delays.push(d),
+    });
+    assert.equal(await retrying.rest.actions[name](args), response);
+    assert.deepEqual(calls, [args, args]);
+    assert.deepEqual(delays, [2000]);
+    assert.match(warnings[0], new RegExp(name + ' for run #123'));
+    let deniedCalls = 0;
+    actions[name] = async () => { deniedCalls += 1; throw httpError(404); };
+    const denied = entry.createStateReadRetryClient({
+      github, core: { warning() {} }, state: { branch: 'b', path: 'p' },
+      sleepFn: async () => assert.fail('must not sleep'),
+    });
+    await assert.rejects(denied.rest.actions[name](args), (error) => error.status === 404);
+    assert.equal(deniedCalls, 1);
+    let unavailableCalls = 0;
+    actions[name] = async () => { unavailableCalls += 1; throw httpError(502); };
+    const exhausted = entry.createStateReadRetryClient({
+      github, core: { warning() {} }, state: { branch: 'b', path: 'p' },
+      jitterFn: () => 0, sleepFn: async () => {},
+    });
+    await assert.rejects(exhausted.rest.actions[name](args), (error) => error.status === 502);
+    assert.equal(unavailableCalls, 4);
+  }
+});
+
 test('dispatch events are never wrapped by the retrying client', async () => {
   let calls = 0;
   const github = {

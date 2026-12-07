@@ -14,18 +14,18 @@ Existing source workflows refresh league, roster, transaction, player, draft, ma
 
 Source refreshers own acquisition and source-local normalization. They do not make roster recommendations.
 
-The productive morning refresh path uses independent source-triggered materialization around the 07:00 Europe/Berlin monitoring window:
+The productive morning refresh path uses one centrally scheduled FM Daily pipeline at 05:20 Europe/Berlin before the 07:00 monitoring window (#947):
 
-- every successful relevant external ranking, projection, activity or Success-Heartbeat push on `main` may materialize immediately, including pushes between 05:00 and 06:45 Europe/Berlin;
+- the six provider legs run in parallel; the same pipeline materializes after all provider legs settle, including partial failure. Source/heartbeat-only pushes do not launch a second materialization;
 - relevant `League.json`, league metadata (`data-meta/<CanonicalLeagueID>/metadata.json`), `Players.json` and current-season Canonical League `drafts.json` (`data-source/leagues/*/seasons/*/drafts.json`) input changes remain immediate materialization triggers; a `Timestamps.json`-only push no longer is one (Issue #930); the App read model `Drafts.json` no longer is one;
 - materialization code, configuration, schema and workflow changes remain immediate triggers;
-- the DST-safe scheduled 06:45 Europe/Berlin materializer remains only as an additional catch-up and is never the sole normal morning consolidation path;
-- a manual `workflow_dispatch` of the materializer always runs immediately;
+- the former separate 06:45 Europe/Berlin catch-up was removed; the central scheduler owns the existing bounded retries;
+- a manual `workflow_dispatch` runs the full FM Daily pipeline;
 - generated Operations-only commits do not recursively trigger the materializer, and PR-only validation must not publish production heartbeats or production materialization.
 
 The trigger decision is versioned and testable in `fantasy-management/_ai/scripts/resolve_fantasy_operations_materialization_trigger.py`. `FM • Pipeline • Daily` (`.github/workflows/fm-daily.yml`) separates its lightweight `gate` job from the expensive `materialize` job, which runs after the six provider matrix jobs (also when one of them failed) and publishes through `tools/rebuild_and_publish.py`. Pushes that only change source or heartbeat files do not start a second run, because the pipeline materializes explicitly after the providers. Materializations never cancel each other; a later push-triggered run queues behind a running one.
 
-Correctness does not depend on GitHub Actions starting the scheduled 06:45 catch-up on time or completing it before the 07:00 consumer. The latest successfully published canonical Operations state is authoritative, and its `source-freshness.json` contract determines whether monitoring may proceed, proceed in degraded mode or block.
+Correctness does not depend on the 05:20 target starting on time or completing before the 07:00 consumer. The latest successfully published canonical Operations state is authoritative, and its `source-freshness.json` contract determines whether monitoring may proceed, proceed in degraded mode or block.
 
 ### 2. Deterministic materialization
 
@@ -217,7 +217,7 @@ Each step consumes the freshly rebuilt upstream output from the same retry/rebui
 
 An external analyst may read the current materialized datasets, perform fresh research and interpret qualitative signals such as injury context, practice participation, role, opportunity, coaching comments and depth-chart changes.
 
-Before interpreting deterministic events, scheduled monitoring must read `source-freshness.json`. A `block` decision stops normal monitoring; `proceed_degraded` restricts conclusions to fresh supported signal families; and `no_event_conclusion_allowed = false` forbids treating a zero-event contract as proof that nothing relevant changed. Monitoring must never infer readiness merely because the local clock is after 06:45.
+Before interpreting deterministic events, scheduled monitoring must read `source-freshness.json`. A `block` decision stops normal monitoring; `proceed_degraded` restricts conclusions to fresh supported signal families; and `no_event_conclusion_allowed = false` forbids treating a zero-event contract as proof that nothing relevant changed. Monitoring must never infer readiness merely from the local clock.
 
 For a live or current Free-Agent Draft decision, `fa-board-readmodel.json` is the first deterministic availability/capacity gate. External research may rank, validate or qualitatively interpret only after the readmodel has established availability. `unknown` is fail-closed and must not enter an available shortlist.
 
@@ -441,19 +441,17 @@ New generated subdirectories must follow the same reproducibility rule and shoul
 The intended daily order is:
 
 ```text
-league/draft/source refreshes
-→ external ranking/projection refreshes
-→ external signal refreshes
-→ immediate deterministic materialization after each successful relevant source/heartbeat publication
-→ optional 06:45 Europe/Berlin catch-up
-→ scheduled monitoring
+independent league/draft/source refreshes
+→ FM Daily at 05:20 Europe/Berlin: parallel provider refreshes
+→ deterministic Operations materialization after the provider matrix
+→ scheduled 07:00 monitoring reads published readiness
 ```
 
-The morning workflows remain scheduled in Europe/Berlin order before the 07:00 monitoring window. Their successful relevant source or Success-Heartbeat commits are independently materializable; there is no 05:00-06:45 batching exception. Multiple morning materializer runs are an accepted cost of publishing the latest derived state as early as possible.
+There is one FM Daily scheduler target, not a series of staggered provider targets or a separate catch-up. Relevant non-provider input/code pushes retain their existing materialization path. A push-only materialization does not satisfy the scheduled provider refresh.
 
-The scheduled 06:45 run is only a best-effort reconciliation/catch-up. Its timing is not a readiness guarantee, and the 07:00 consumer must not assume that a scheduled materializer has started or finished. It must read the latest successfully published canonical Operations state and evaluate `source-freshness.json` before interpreting deterministic events. The Freshness Gate owns `proceed`, `proceed_degraded`, `block`, `no_event_conclusion_allowed`, blocking/unfresh sources and affected signal families.
+The 07:00 consumer must not assume that a scheduled materializer has started or finished. It must read the latest successfully published canonical Operations state and evaluate `source-freshness.json` before interpreting deterministic events. The Freshness Gate owns `proceed`, `proceed_degraded`, `block`, `no_event_conclusion_allowed`, blocking/unfresh sources and affected signal families.
 
-A successful source refresh that leaves content unchanged is still fresh when its Success-Heartbeat is current. `public/data/Timestamps.json` remains provenance and must not be used as a substitute fetch-success proof.
+A successful source refresh that leaves content unchanged is technically fresh when its Success-Heartbeat is current; configured dataset observations must independently establish usability (FFC). `public/data/Timestamps.json` remains provenance and must not be used as a substitute fetch-success proof.
 
 Downstream scheduled Free-Agent monitoring should read `free-agent-movement-events.json` as the primary daily deterministic trigger layer after the Freshness Gate. `free-agent-movement-signals.json` remains the detail/current-state source for those events. Monitoring must not reconstruct ranking, projection, ownership and activity joins or use Sleeper Trending as a discovery gate. Live/current Free-Agent-Draft decisions use `fa-board-readmodel.json` as the deterministic availability/capacity gate before qualitative ranking or pick recommendations. Kicker Streaming analyses remain downstream Weekly Decision modules.
 
@@ -516,7 +514,7 @@ Damit gilt:
 - Scheduler = technische Ausführungsgelegenheit;
 - Season Context = gemeinsame Domain-Fakten;
 - Consumer Activity = Fantasy-Operations-spezifische `required | secondary | inactive`-Policy;
-- Source Freshness = technische Readiness;
+- Source Freshness = technische Refresh-Bestätigung und konfigurierte Dataset-Usability als getrennte Readiness-Achsen;
 - Monitoring Materiality = erst nach Activity- und Freshness-Gate.
 
 Deterministische Materialisierungen dürfen weiterhin unabhängig erzeugt werden, auch wenn ein späterer Monitoring-Consumer inaktiv ist. Entscheidend ist, dass ein inaktiver Consumer die vorbereiteten Events/Targets nicht fachlich interpretiert oder daraus No-Event-Aussagen ableitet.

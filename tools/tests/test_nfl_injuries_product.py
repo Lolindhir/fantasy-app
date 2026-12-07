@@ -989,7 +989,8 @@ class NflInjuriesProductTests(unittest.TestCase):
         jobs = source["jobs"]
         self.assertIn("injury_history_due", jobs["sync"]["outputs"])
         step = next(s["run"] for s in jobs["sync"]["steps"] if s.get("id") == "injury_history_due")
-        self.assertIn("TZ=Europe/Berlin date +%u", step)
+        self.assertIn('timestamp("due_at")', step)
+        self.assertIn('timestamp("requested_at")', step)
         self.assertIn('GITHUB_EVENT_NAME" == "repository_dispatch"', step)
         script = next(s["run"] for s in jobs["sync"]["steps"] if s.get("name") == "Sync, validate and publish NFL source data")
         self.assertIn("--phase intake --write", script)
@@ -1016,6 +1017,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             for s in jobs["nfl_injuries_derived"]["steps"]))
 
     def test_manual_historical_injury_dispatch_opt_in_and_scope_guards(self):
+        import json
         import os
         import subprocess
         import tempfile
@@ -1034,23 +1036,37 @@ class NflInjuriesProductTests(unittest.TestCase):
         self.assertIn("inputs.reconcile_injury_history", history["env"]["MANUAL_INJURY_HISTORY"])
         script = history["run"]
         self.assertIn('GITHUB_EVENT_NAME" == "repository_dispatch"', script)
-        self.assertIn("TZ=Europe/Berlin date +%u", script)
+        self.assertIn('timestamp("due_at")', script)
+        self.assertIn('timestamp("requested_at")', script)
         self.assertIn('GITHUB_EVENT_NAME" == "workflow_dispatch"', script)
 
         def select(event="workflow_dispatch", *, enabled=True,
-                   scope="full", dataset="", season="", force=False):
+                   scope="full", dataset="", season="", force=False, backfill="",
+                   due_at="2026-12-07T03:00:00Z", requested_at="2026-12-07T03:01:00Z",
+                   action="scheduler-sync-nfl-source-data"):
             with tempfile.TemporaryDirectory() as tmp:
                 output = Path(tmp) / "output"
                 summary = Path(tmp) / "summary"
+                event_path = Path(tmp) / "event.json"
+                event_path.write_text(json.dumps({
+                    "action": action,
+                    "client_payload": {
+                        "scheduler_id": "nfl-source", "workflow": "sync-nfl-source-data.yml",
+                        "ref": "main", "due_at": due_at, "requested_at": requested_at,
+                    },
+                }), encoding="utf-8")
                 env = {
                     **os.environ,
                     "GITHUB_EVENT_NAME": event,
+                    "GITHUB_EVENT_PATH": str(event_path),
                     "GITHUB_OUTPUT": str(output),
                     "GITHUB_STEP_SUMMARY": str(summary),
                     "MANUAL_INJURY_HISTORY": "true" if enabled else "false",
                     "MATERIALIZATION_SCOPE": scope,
                     "DATASET": dataset, "SEASON": season,
                     "FORCE": "true" if force else "false",
+                    "HISTORICAL_BACKFILL_LIMIT": backfill,
+                    "EXPECTED_INJURY_SHA256": "",
                 }
                 result = subprocess.run(["bash", "-e", "-c", script], env=env,
                                         capture_output=True, text=True)
@@ -1062,6 +1078,36 @@ class NflInjuriesProductTests(unittest.TestCase):
         default, values = select(enabled=False)
         self.assertEqual(0, default.returncode, default.stderr)
         self.assertIn("due=false", values)
+        self.assertIn("daily_full=true", values)
+        # Scope proof cannot be established by filtered or reduced-backfill
+        # manual runs. The existing history opt-in stays independently gated.
+        for filters in ({"dataset": "nflverse.injuries"}, {"season": "2025"},
+                        {"scope": "injuries"}, {"force": True}, {"backfill": "0"}):
+            result, values = select(enabled=False, **filters)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("daily_full=false", values)
+        # These historical slot fixtures intentionally do not consult the
+        # actual worker date (including delayed jobs across midnight).
+        result, values = select(event="repository_dispatch", enabled=False)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("due=true", values)
+        result, values = select(event="repository_dispatch", enabled=False,
+                                due_at="2026-12-06T03:00:00Z",
+                                requested_at="2026-12-06T22:59:00Z")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("due=false", values)
+        result, values = select(event="repository_dispatch", enabled=False,
+                                requested_at="2026-12-08T03:01:00Z")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("due=false", values)
+        result, values = select(event="repository_dispatch", enabled=False,
+                                action="scheduler-nfl-live")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("due=false", values)
+        result, values = select(event="repository_dispatch", enabled=False,
+                                due_at="2026-12-07T02:00:00Z")
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual("", values)
         # A push or workflow_call must not inherit the explicit manual flag.
         for event in ("push", "workflow_call"):
             result, values = select(event=event)
