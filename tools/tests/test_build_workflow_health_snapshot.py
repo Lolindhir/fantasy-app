@@ -897,6 +897,24 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
         module.carry_incident_observation_state(next_incidents, previous, observed + timedelta(minutes=30), 24)
         self.assertEqual(repeated["incidentKeys"], result["incidentKeys"])
         self.assertTrue(all(not item["notificationDue"] for item in next_incidents))
+        recovery_at = observed + timedelta(hours=1)
+        recovery_run = run(999999, "success", module.iso_time(recovery_at), event="repository_dispatch")
+        by_name = {}
+        for config in entry["executionPaths"].values():
+            if "repository_dispatch" in config["relevantEvents"]:
+                by_name.setdefault(config["jobName"], set()).update(config.get("requiredSuccessSteps", []))
+        recovery_jobs = [
+            self.job(9999000 + index, name, "success", module.iso_time(recovery_at),
+                     steps=[{"name": step, "status": "completed", "conclusion": "success"}
+                            for step in sorted(steps)])
+            for index, (name, steps) in enumerate(by_name.items())
+        ]
+        recovered, recovery_incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, category, API_WORKFLOW, [*runs, recovery_run],
+            {**jobs, recovery_run["id"]: recovery_jobs}, evaluation,
+            recovery_at + timedelta(minutes=1), repeated)
+        self.assertEqual(recovered["status"], "healthy")
+        self.assertEqual(recovery_incidents, [])
 
 
 
