@@ -112,6 +112,58 @@ test('observation cooldown suppresses dispatches and later allows a fresh curren
   assert.equal(after.result.retryAttempt, 1);
 });
 
+test('daily retry exhaustion survives elapsed cooldown and missing run history without extra dispatch', () => {
+  const daily = target({
+    id: 'fm-daily', workflow: 'fm-daily.yml', eventType: 'scheduler-fm-daily',
+    timezone: 'Europe/Berlin', cron: ['20 5 * * *'],
+    satisfyingEvents: ['repository_dispatch', 'workflow_dispatch'],
+  });
+  const state = {
+    dueAt: '2026-12-07T04:20:00.000Z',
+    attemptsDispatched: 3,
+    lastDispatchAt: null,
+    retryNotBefore: null,
+    circuitOpenUntil: '2026-12-07T05:49:19.000Z',
+    circuitReason: 'retry-exhausted',
+    lastFailureRunId: 47751608599,
+    lastFailureConclusion: 'failure',
+  };
+  const failed = [
+    run(47751608599, '2026-12-07T04:46:27Z', 'completed', 'failure', { updated_at: '2026-12-07T04:49:19Z' }),
+    run(2, '2026-12-07T04:30:00Z', 'completed', 'failure'),
+    run(1, '2026-12-07T04:21:00Z', 'completed', 'failure'),
+  ];
+  const evaluate = (now, runs, current = state) => scheduler.evaluateTargetWithRetry(
+    daily, productive, retryPolicy, 'main', new Date(now), 11520, runs, current,
+  );
+  assert.equal(evaluate('2026-12-07T05:49:18Z', failed).result.decision, 'cooldown');
+  for (const history of [failed, failed.slice(0, 1), []]) {
+    const after = evaluate('2026-12-07T05:49:19Z', history);
+    assert.equal(after.result.decision, 'retry-exhausted');
+    assert.equal(after.result.cooldownExpired, true);
+    assert.equal(after.result.circuitOpenUntil, state.circuitOpenUntil);
+    assert.equal(after.result.attemptsDispatched, 3);
+    assert.deepEqual(after.nextState, state);
+    assert.match(scheduler.reasonForResult(after.result, 'Europe/Berlin'), /no extra automatic attempt/);
+  }
+  const push = run(4, '2026-12-07T06:00:00Z', 'completed', 'success', { event: 'push' });
+  assert.equal(evaluate('2026-12-07T07:15:00Z', [...failed, push]).result.decision, 'retry-exhausted');
+  const manual = run(5, '2026-12-07T06:30:00Z', 'in_progress', null, { event: 'workflow_dispatch' });
+  const running = evaluate('2026-12-07T07:15:00Z', [...failed, manual]);
+  assert.equal(running.result.decision, 'in-flight');
+  assert.deepEqual(running.nextState, state);
+  const recovered = evaluate('2026-12-07T07:15:00Z', [
+    ...failed, { ...manual, status: 'completed', conclusion: 'success' },
+  ]);
+  assert.equal(recovered.result.decision, 'satisfied');
+  assert.equal(recovered.result.satisfyingRunId, manual.id);
+  assert.equal(recovered.nextState, null);
+  const tomorrow = evaluate('2026-12-08T04:20:00Z', failed);
+  assert.equal(tomorrow.result.decision, 'dispatch');
+  assert.equal(tomorrow.result.dueAt, '2026-12-08T04:20:00.000Z');
+  assert.equal(tomorrow.result.retryAttempt, 1);
+});
+
 test('fallback workflow-run query recovers a success omitted by the branch-filtered query', async () => {
   const calls = [];
   const success = run(33878678558, '2026-09-04T13:32:56Z', 'completed', 'success', { updated_at: '2026-09-04T13:34:55Z' });

@@ -130,6 +130,48 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
           nextState: state,
         };
       }
+      // ADR-033 bounds observed attempts per anchored due slot, not per
+      // cooldown. Expiry permits a fresh *newer* slot, not a fourth attempt
+      // of the same exhausted slot. Preserve the known exhaustion even when
+      // the run-list window no longer exposes the old attempts.
+      const retryExhausted = state.circuitReason === 'retry-exhausted'
+        || (!state.circuitReason && state.attemptsDispatched >= retryPolicy.maxAttempts);
+      if (retryExhausted && latestDue.getTime() <= recoveryDue.getTime()) {
+        const inFlight = runs.find((run) => base.runIsInFlightForSlot(run, target, recoveryDue, ref));
+        if (inFlight) {
+          return {
+            result: {
+              ...baseResult,
+              decision: 'in-flight',
+              dueAt: state.dueAt,
+              inFlightRunId: inFlight.id,
+              inFlightEvent: inFlight.event,
+              inFlightStatus: inFlight.status,
+              inFlightCreatedAt: inFlight.created_at || null,
+              attemptsDispatched: state.attemptsDispatched,
+              maxAttempts: retryPolicy.maxAttempts,
+              cooldownExpired: true,
+            },
+            nextState: state,
+          };
+        }
+        return {
+          result: {
+            ...baseResult,
+            decision: 'retry-exhausted',
+            dueAt: state.dueAt,
+            latestDueAt: latestDue.toISOString(),
+            attemptsDispatched: state.attemptsDispatched,
+            maxAttempts: retryPolicy.maxAttempts,
+            circuitOpenUntil: state.circuitOpenUntil,
+            circuitReason: 'retry-exhausted',
+            cooldownExpired: true,
+            lastFailureRunId: state.lastFailureRunId || null,
+            lastFailureConclusion: state.lastFailureConclusion || null,
+          },
+          nextState: state,
+        };
+      }
       state = null;
     }
   }
@@ -214,6 +256,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
         maxAttempts: retryPolicy.maxAttempts,
         circuitOpenUntil,
         circuitReason: 'retry-exhausted',
+        cooldownExpired: now.getTime() >= Date.parse(circuitOpenUntil),
         lastFailureRunId: latestAttempt.id,
         lastFailureConclusion: latestAttempt.conclusion,
       },
@@ -436,7 +479,7 @@ function decisionLabel(result) {
 function actionLabel(result) {
   if (result.decision === 'dispatch') return result.dispatched ? 'Started' : 'Start';
   if (['deferred', 'retry-wait', 'awaiting-observation'].includes(result.decision)) return 'Wait';
-  if (result.decision === 'retry-exhausted') return 'Open circuit';
+  if (result.decision === 'retry-exhausted') return result.cooldownExpired ? 'Await next slot or recovery' : 'Open circuit';
   if (result.decision === 'observation-timeout') return 'Open observation circuit';
   return 'No action';
 }
@@ -476,7 +519,9 @@ function reasonForResult(result, timeZone) {
       text = `Observed attempt ${result.attemptsDispatched}/${result.maxAttempts} ended ${result.previousConclusion}; retry eligible at ${formatTimestamp(result.retryNotBefore, timeZone)}.`;
       break;
     case 'retry-exhausted':
-      text = `${result.attemptsDispatched}/${result.maxAttempts} observed failed attempts exhausted; circuit open until ${formatTimestamp(result.circuitOpenUntil, timeZone)}.`;
+      text = result.cooldownExpired
+        ? `${result.attemptsDispatched}/${result.maxAttempts} attempts exhausted for this slot; cooldown elapsed. Await a newer due slot or successful relevant recovery; no extra automatic attempt for this slot.`
+        : `${result.attemptsDispatched}/${result.maxAttempts} observed failed attempts exhausted; circuit open until ${formatTimestamp(result.circuitOpenUntil, timeZone)}.`;
       break;
     case 'cooldown':
       text = `Retry circuit remains open until ${formatTimestamp(result.circuitOpenUntil, timeZone)}.`;

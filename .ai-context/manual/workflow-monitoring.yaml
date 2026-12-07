@@ -130,7 +130,12 @@ scheduler:
       This matches Workflow Health, which ignores `cancelled`.
     successRule: Any newer relevant successful run that satisfies the active cycle heals it and clears scheduler runtime state.
     exhaustionRule: After the configured observed failed attempts are exhausted, open the retry circuit for the configured cooldown instead of dispatching again on every scheduler tick.
-    cooldownRule: While the retry circuit is open, do not dispatch the target; after expiry a later scheduler tick may start a fresh cycle for the then-current due slot.
+    cooldownRule: >
+      While the retry circuit is open, do not dispatch the target. After expiry a later scheduler tick may start a fresh
+      cycle only for a newer due slot. ADR-033 bounds observed failed attempts for the anchored slot; if the same slot
+      remains current, retain its exhausted state (including across missing run-list evidence), mark cooldownExpired,
+      and await a newer slot or a successful relevant recovery. Do not start a fourth automatic attempt for that slot.
+      Manual relevant success still satisfies the slot; early-recovery exceptions belong to Issue 363 and are not enabled here.
   gameWindow:
     issue: 946
     policyOwner: .github/workflow-schedules.json
