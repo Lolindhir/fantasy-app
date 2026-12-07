@@ -79,6 +79,33 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             self.assertEqual("current_source_observation_unusable", issue["kind"])
             self.assertEqual(43, issue["details"]["observed_rows"])
 
+    def test_current_observation_rejects_stale_sample_even_with_usable_coverage(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "observation.json"
+            dataset = {"coverage_status": "usable", "sample_age_status": "stale",
+                       "max_sample_age_days": 45, "sample": {"age_days": 59},
+                       "publishable": False}
+            observation = {"technical_status": "success", "checked_at": "2026-12-06T04:22:00Z",
+                           "datasets": {"test": dataset}}
+            definition = {"source_id": "test", "access": {"observation": {
+                "path": "observation.json", "dataset_id": "test",
+                "usable_statuses": ["usable", "reduced_coverage"],
+            }}}
+            path.write_text(json.dumps(observation), encoding="utf-8")
+            usable, source, issue = evaluate_catalog_source_observation(root, definition)
+            self.assertFalse(usable)
+            self.assertIsNotNone(source)
+            self.assertEqual("stale", issue["details"]["sample_age_status"])
+            self.assertEqual(59, issue["details"]["sample_age_days"])
+            dataset["publishable"] = True
+            path.write_text(json.dumps(observation), encoding="utf-8")
+            with self.assertRaisesRegex(MaterializationError, "invalid sample usability"):
+                evaluate_catalog_source_observation(root, definition)
+            dataset.update({"sample_age_status": "current", "sample": {"age_days": 45}})
+            path.write_text(json.dumps(observation), encoding="utf-8")
+            self.assertTrue(evaluate_catalog_source_observation(root, definition)[0])
+
     def test_missing_observation_uses_transitional_legacy_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             definition = {

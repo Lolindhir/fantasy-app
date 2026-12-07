@@ -180,6 +180,57 @@ class SourceFreshnessGateTests(unittest.TestCase):
         self.assertEqual("fresh", source["status"])
         self.assertFalse(source["content_changed"])
 
+    def test_fresh_heartbeat_cannot_hide_unusable_dataset(self) -> None:
+        self._write_timestamps("2026-08-18T04:35:00Z")
+        self._write_heartbeat(checked_at="2026-08-18T03:32:00Z")
+        source_config = self.config["sources"][1]
+        source_config["quality_observation"] = {
+            "path": "observation.json", "dataset_ids": ["ppr", "2qb"],
+        }
+        source_config["required_for_no_event_conclusion"] = False
+        path = self.root / "observation.json"
+        observation = {
+            "schema_version": 1, "source_id": "fantasycalc",
+            "technical_status": "success", "checked_at": "2026-08-18T03:30:00Z",
+            "datasets": {
+                "ppr": {"coverage_status": "usable", "sample_age_status": "current",
+                        "sample": {"age_days": 1}, "max_sample_age_days": 45, "publishable": True},
+                "2qb": {"coverage_status": "usable", "sample_age_status": "stale",
+                        "sample": {"age_days": 59}, "max_sample_age_days": 45, "publishable": False},
+            },
+        }
+        path.write_text(json.dumps(observation), encoding="utf-8")
+        report = freshness.evaluate_gate(root=self.root, config=self.config, now=self.NOW)
+        source = report["sources"][1]
+        self.assertEqual("fresh", source["refresh_status"])
+        self.assertEqual("unusable", source["status"])
+        self.assertEqual("unusable", source["quality_status"])
+        self.assertFalse(source["quality_datasets"]["2qb"]["usable"])
+        self.assertEqual(1, report["population"]["unusable_count"])
+        self.assertEqual("proceed_degraded", report["monitoring"]["decision"])
+        self.assertTrue(report["monitoring"]["no_event_conclusion_allowed"])
+        observation["datasets"]["2qb"].update(
+            {"sample_age_status": "current", "sample": {"age_days": 45}, "publishable": True}
+        )
+        path.write_text(json.dumps(observation), encoding="utf-8")
+        report = freshness.evaluate_gate(root=self.root, config=self.config, now=self.NOW)
+        self.assertEqual("fresh", report["sources"][1]["status"])
+        self.assertEqual("ok", report["overall_status"])
+        observation["checked_at"] = "2026-08-17T03:30:00Z"
+        path.write_text(json.dumps(observation), encoding="utf-8")
+        self.assertEqual("stale", freshness.evaluate_gate(
+            root=self.root, config=self.config, now=self.NOW)["sources"][1]["status"])
+        observation["checked_at"] = "2026-08-18T03:33:00Z"
+        path.write_text(json.dumps(observation), encoding="utf-8")
+        self.assertEqual("invalid", freshness.evaluate_gate(
+            root=self.root, config=self.config, now=self.NOW)["sources"][1]["status"])
+        path.unlink()
+        self.assertEqual("missing", freshness.evaluate_gate(
+            root=self.root, config=self.config, now=self.NOW)["sources"][1]["status"])
+        self._write_heartbeat(checked_at="2026-08-18T03:32:00Z", status="failed")
+        self.assertEqual("failed", freshness.evaluate_gate(
+            root=self.root, config=self.config, now=self.NOW)["sources"][1]["status"])
+
     def test_missing_external_heartbeat_degrades_and_disallows_zero_event_conclusion(self) -> None:
         self._write_timestamps("2026-08-18T04:35:00Z")
 

@@ -138,20 +138,16 @@ def main(argv: list[str] | None = None) -> int:
                     args.timeout,
                 )
 
-            if args.dry_run:
-                # Read-only diagnostics can inspect old samples without
-                # making them eligible for any publication or heartbeat.
-                sample = inspect_payload(
-                    payload, config, season=args.season, fetched_at=fetched_at
-                )
-            else:
-                sample = validate_payload(
-                    payload,
-                    config,
-                    season=args.season,
-                    fetched_at=fetched_at,
-                    max_stale_days=args.max_stale_days,
-                )
+            # Structural validation remains strict. Sample age is independently
+            # recorded as a publication/usability decision for each dataset.
+            sample = inspect_payload(
+                payload, config, season=args.season, fetched_at=fetched_at
+            )
+            age_status = sample_age_status(sample, args.max_stale_days)
+            age_quality = {
+                "sample_age_status": age_status,
+                "max_sample_age_days": args.max_stale_days,
+            }
             rows, diagnostics = parse_players(payload, config, sample)
             quality = evaluate_dataset_coverage(
                 contract,
@@ -163,10 +159,12 @@ def main(argv: list[str] | None = None) -> int:
                 "dataset_id": config["ranking_id"],
                 "technical_status": "valid",
                 **quality,
+                **age_quality,
+                "publishable": quality["publishable"] and age_status == "current",
                 "sample": sample,
                 "diagnostics": diagnostics,
             }
-            if quality["publishable"]:
+            if observations[config["ranking_id"]]["publishable"]:
                 prepared.append({
                     "key": key,
                     "config": config,
@@ -190,10 +188,12 @@ def main(argv: list[str] | None = None) -> int:
                     "dataset_id": KICKER_RANKING_ID,
                     "technical_status": "valid",
                     **kicker_quality,
+                    **age_quality,
+                    "publishable": kicker_quality["publishable"] and age_status == "current",
                     "sample": sample,
                     "diagnostics": kicker_diagnostics,
                 }
-                if kicker_quality["publishable"]:
+                if observations[KICKER_RANKING_ID]["publishable"]:
                     kicker_prepared = {
                         "payload": payload,
                         "response_headers": response_headers,
@@ -207,9 +207,9 @@ def main(argv: list[str] | None = None) -> int:
             stale = False
             for dataset_id, observation in observations.items():
                 sample = observation["sample"]
-                age_status = sample_age_status(sample, args.max_stale_days)
+                age_status = observation["sample_age_status"]
                 stale = stale or age_status == "stale"
-                publishable = observation["publishable"] and age_status == "current"
+                publishable = observation["publishable"]
                 print(
                     f"FFC ADP ranking={dataset_id} "
                     f"rows={observation['observed_rows']} "
@@ -222,8 +222,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"sample_age_status={age_status} "
                     f"publishable={str(publishable).lower()}"
                 )
-            # Preserve the nonzero stale-sample result; this is diagnostic,
-            # not a bypass of the existing production publication gate.
+            # Preserve the diagnostic exit convention for stale samples.
+            # Normal refresh reports technical success and unusable quality separately.
             return 1 if stale else 0
 
         for item in prepared:
@@ -268,6 +268,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     f"[ffc-adp:{dataset_id}] preserving-last-good: "
                     f"coverage={observation['coverage_status']} "
+                    f"sample_age_status={observation['sample_age_status']} "
                     f"rows={observation['observed_rows']}",
                     file=sys.stderr,
                 )

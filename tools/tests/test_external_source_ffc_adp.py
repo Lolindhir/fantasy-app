@@ -348,10 +348,49 @@ class FantasyFootballCalculatorAdpTests(unittest.TestCase):
                 self.assertIn("sample_age_status=stale", line)
                 self.assertIn("publishable=false", line)
             self.assertEqual(before, {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()})
-            # The normal production path must still reject the old sample and
-            # preserve every input/last-good artifact byte-for-byte.
-            self.assertEqual(1, module.main(args))
-            self.assertEqual(before, {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()})
+            # Normal refresh publishes quality evidence only, not stale rankings.
+            observation_path = root / "data-source/providers/fantasy-football-calculator/observation.json"
+            self.assertEqual(0, module.main(args))
+            observed = json.loads(observation_path.read_text(encoding="utf-8"))
+            self.assertEqual("success", observed["technical_status"])
+            for dataset in observed["datasets"].values():
+                self.assertEqual("stale", dataset["sample_age_status"])
+                self.assertFalse(dataset["publishable"])
+            self.assertEqual(before, {p.relative_to(root): p.read_bytes() for p in root.rglob("*")
+                                      if p.is_file() and p != observation_path})
+
+    def test_stale_format_preserves_last_good_while_current_format_publishes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write_runtime_contracts(root)
+            ppr_path, qb_path = root / "ppr.json", root / "2qb.json"
+            ppr = self.make_payload("ppr-8-team", end_date="2026-10-08")
+            qb = self.make_payload("2qb-10-team", end_date="2026-10-08")
+            ppr_path.write_text(json.dumps(ppr), encoding="utf-8")
+            qb_path.write_text(json.dumps(qb), encoding="utf-8")
+            args = ["--repo-root", str(root), "--season", "2026",
+                    "--input", f"ppr-8-team={ppr_path}", "--input", f"2qb-10-team={qb_path}",
+                    "--skip-unchanged"]
+            self.assertEqual(0, module.main([*args, "--fetched-at", "2026-11-22T04:22:00Z"]))
+            ppr_dir = root / "data-source/market/adp/fantasy-football-calculator/redraft-ppr-8-team"
+            raw_dir = root / "data-source/providers/fantasy-football-calculator/redraft-ppr-8-team"
+            before = {p: p.read_bytes() for base in (ppr_dir, raw_dir) for p in base.rglob("*") if p.is_file()}
+            qb["meta"]["end_date"] = "2026-12-05"
+            qb_path.write_text(json.dumps(qb), encoding="utf-8")
+            self.assertEqual(0, module.main([*args, "--fetched-at", "2026-12-06T04:22:00Z"]))
+            self.assertEqual(before, {p: p.read_bytes() for base in (ppr_dir, raw_dir) for p in base.rglob("*") if p.is_file()})
+            observation = json.loads((root / "data-source/providers/fantasy-football-calculator/observation.json").read_text(encoding="utf-8"))
+            self.assertFalse(observation["datasets"]["redraft-ppr-8-team"]["publishable"])
+            self.assertTrue(observation["datasets"]["redraft-2qb-10-team"]["publishable"])
+            self.assertFalse(observation["datasets"]["redraft-ppr-8-team-kicker"]["publishable"])
+            qb_latest = json.loads((ppr_dir.parent / "redraft-2qb-10-team/latest.json").read_text(encoding="utf-8"))
+            self.assertEqual("2026-12-06", qb_latest["snapshot_date"])
+            # Wrong response identity still aborts before any observation/ranking write.
+            qb["meta"]["teams"] = 8
+            qb_path.write_text(json.dumps(qb), encoding="utf-8")
+            before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            self.assertEqual(1, module.main([*args, "--fetched-at", "2026-12-07T04:22:00Z"]))
+            self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
 
     def test_inspection_keeps_response_identity_and_date_validation(self):
         config = module.FORMAT_CONFIGS["ppr-8-team"]

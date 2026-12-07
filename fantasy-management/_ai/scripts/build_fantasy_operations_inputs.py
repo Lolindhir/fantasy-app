@@ -522,6 +522,32 @@ def evaluate_catalog_source_observation(
             f"Current source observation for {source_id} has invalid coverage status"
         )
 
+    # New observations separate sample age from coverage; legacy observations
+    # retain their existing coverage-only semantics.
+    age_status = dataset.get("sample_age_status")
+    publishable = dataset.get("publishable")
+    if age_status is not None:
+        sample = dataset.get("sample")
+        maximum = dataset.get("max_sample_age_days")
+        age = sample.get("age_days") if isinstance(sample, dict) else None
+        if (
+            age_status not in {"current", "stale"}
+            or type(maximum) is not int or maximum < 0
+            or type(age) is not int or age < 0
+            or age_status != ("stale" if age > maximum else "current")
+            or type(publishable) is not bool
+            or publishable != (coverage_status in {"usable", "reduced_coverage"} and age_status == "current")
+        ):
+            raise MaterializationError(
+                f"Current source observation for {source_id} has invalid sample usability"
+            )
+    elif "publishable" in dataset and (
+        type(publishable) is not bool
+        or publishable != (coverage_status in {"usable", "reduced_coverage"})
+    ):
+        raise MaterializationError(
+            f"Current source observation for {source_id} has invalid legacy usability"
+        )
     observed_at = observation.get("checked_at")
     observation_source = source_file(
         f"{source_id}_observation",
@@ -529,7 +555,7 @@ def evaluate_catalog_source_observation(
         root,
         observed_at,
     )
-    if coverage_status in usable_statuses:
+    if coverage_status in usable_statuses and age_status != "stale" and publishable is not False:
         return True, observation_source, None
 
     return (
@@ -545,6 +571,10 @@ def evaluate_catalog_source_observation(
                 "observed_rows": dataset.get("observed_rows"),
                 "minimum_usable_rows": dataset.get("minimum_usable_rows"),
                 "expected_minimum_rows": dataset.get("expected_minimum_rows"),
+                **({"sample_age_status": age_status,
+                    "sample_age_days": dataset["sample"]["age_days"],
+                    "max_sample_age_days": dataset["max_sample_age_days"]}
+                   if age_status is not None else {}),
                 "checked_at": observed_at,
             },
         },

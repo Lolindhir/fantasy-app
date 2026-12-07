@@ -100,7 +100,8 @@
         "stale_count": {"type": "integer", "minimum": 0},
         "missing_count": {"type": "integer", "minimum": 0},
         "failed_count": {"type": "integer", "minimum": 0},
-        "invalid_count": {"type": "integer", "minimum": 0}
+        "invalid_count": {"type": "integer", "minimum": 0},
+        "unusable_count": {"type": "integer", "minimum": 0}
       }
     },
     "overall_status": {"enum": ["ok", "degraded", "blocked"]},
@@ -150,7 +151,9 @@
           "label": {"type": "string", "minLength": 1},
           "kind": {"enum": ["timestamp", "heartbeat"]},
           "path": {"type": "string", "minLength": 1},
-          "status": {"enum": ["fresh", "stale", "missing", "failed", "invalid"]},
+          "status": {"enum": ["fresh", "stale", "missing", "failed", "invalid", "unusable"]},
+          "refresh_status": {"enum": ["fresh", "stale", "missing", "failed", "invalid"]},
+          "quality_status": {"enum": ["not_evaluated", "missing", "stale", "invalid", "usable", "unusable"]},
           "reason": {"type": "string", "minLength": 1},
           "checked_at": {"type": ["string", "null"]},
           "age_minutes": {"type": ["number", "null"]},

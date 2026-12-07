@@ -22,8 +22,13 @@ from operations_consumer_activity import (  # noqa: E402
     resolve_consumer_activity,
 )
 
+from build_fantasy_operations_inputs import (  # noqa: E402
+    MaterializationError,
+    evaluate_catalog_source_observation,
+)
+
 DEFAULT_CONFIG = REPO_ROOT / "fantasy-management/automation/source-freshness-gate.json"
-VALID_SOURCE_STATUSES = {"fresh", "stale", "missing", "failed", "invalid"}
+VALID_SOURCE_STATUSES = {"fresh", "stale", "missing", "failed", "invalid", "unusable"}
 
 
 def _parse_datetime(value: str) -> datetime:
@@ -129,6 +134,69 @@ def _evaluate_heartbeat_source(root: Path, source: dict[str, Any], now: datetime
     }
 
 
+def _evaluate_observation_quality(
+    root: Path, source: dict[str, Any], result: dict[str, Any], now: datetime
+) -> dict[str, Any]:
+    """Require current quality evidence in addition to the technical heartbeat."""
+    config = source.get("quality_observation")
+    if config is None:
+        return result
+    result = {**result, "refresh_status": result["status"], "quality_status": "not_evaluated"}
+    if result["status"] != "fresh":
+        return result
+    path = root / config["path"]
+    if not path.is_file():
+        return {**result, "status": "missing", "quality_status": "missing",
+                "reason": "quality_observation_missing"}
+    try:
+        observation = _load_json(path)
+        if (observation.get("schema_version") != 1
+                or observation.get("source_id") != source["id"]
+                or observation.get("technical_status") != "success"):
+            raise ValueError("Invalid quality observation identity/status")
+        observed = _parse_datetime(observation["checked_at"])
+        heartbeat_at = _parse_datetime(result["checked_at"])
+        if observed > heartbeat_at or observed > now:
+            raise ValueError("Quality observation is newer than its success witness")
+        if (observed.astimezone(BERLIN).date() != now.astimezone(BERLIN).date()
+                or observed.astimezone(BERLIN).timetz().replace(tzinfo=None)
+                   < time.fromisoformat(source["required_after_local_time"])
+                or _age_minutes(now, observed) > float(source["max_age_minutes"])):
+            return {**result, "status": "stale", "quality_status": "stale",
+                    "reason": "quality_observation_not_current_cycle",
+                    "quality_checked_at": _iso_z(observed)}
+        datasets = {}
+        for dataset_id in config["dataset_ids"]:
+            definition = {"source_id": dataset_id, "access": {"observation": {
+                "path": config["path"], "dataset_id": dataset_id,
+                "usable_statuses": ["usable", "reduced_coverage"],
+            }}}
+            usable, witness, issue = evaluate_catalog_source_observation(root, definition)
+            if witness is None:
+                raise ValueError("Missing quality observation witness")
+            dataset = observation["datasets"][dataset_id]
+            datasets[dataset_id] = {
+                "usable": usable,
+                "coverage_status": dataset["coverage_status"],
+                "sample_age_status": dataset.get("sample_age_status"),
+                "sample_age_days": (dataset.get("sample") or {}).get("age_days"),
+            }
+        if not datasets:
+            raise ValueError("No quality datasets configured")
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, MaterializationError):
+        return {**result, "status": "invalid", "quality_status": "invalid",
+                "reason": "quality_observation_invalid"}
+    all_usable = all(dataset["usable"] for dataset in datasets.values())
+    return {
+        **result,
+        "status": "fresh" if all_usable else "unusable",
+        "reason": "successful_refresh_and_usable_observations" if all_usable else "successful_refresh_unusable_observations",
+        "quality_status": "usable" if all_usable else "unusable",
+        "quality_checked_at": _iso_z(observed),
+        "quality_datasets": datasets,
+    }
+
+
 def _effective_source_policy(
     source: dict[str, Any],
     *,
@@ -171,6 +239,7 @@ def evaluate_gate(*, root: Path, config: dict[str, Any], now: datetime) -> dict[
             result = _evaluate_timestamp_source(root, source, now)
         elif source["kind"] == "heartbeat":
             result = _evaluate_heartbeat_source(root, source, now)
+            result = _evaluate_observation_quality(root, source, result, now)
         else:
             raise ValueError(f"Unsupported freshness source kind: {source['kind']}")
         if result["status"] not in VALID_SOURCE_STATUSES:
@@ -219,6 +288,7 @@ def evaluate_gate(*, root: Path, config: dict[str, Any], now: datetime) -> dict[
             "missing_count": counts["missing"],
             "failed_count": counts["failed"],
             "invalid_count": counts["invalid"],
+            "unusable_count": counts["unusable"],
         },
         "overall_status": overall_status,
         "monitoring": {
@@ -233,8 +303,8 @@ def evaluate_gate(*, root: Path, config: dict[str, Any], now: datetime) -> dict[
         "sources": sources,
         "quality": {
             "status": overall_status,
-            "freshness_basis": "successful current-cycle refresh heartbeats for all monitored morning sources",
-            "unchanged_content_policy": "a successful current-cycle heartbeat is fresh even when content_changed is false",
+            "freshness_basis": "successful current-cycle refresh heartbeats plus configured current usable dataset observations",
+            "unchanged_content_policy": "a successful current-cycle heartbeat with usable required observations is fresh even when content_changed is false",
         },
     }
 
