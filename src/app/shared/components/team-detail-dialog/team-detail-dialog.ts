@@ -9,6 +9,9 @@ import type { DecisionWindow, DecisionWindowsReadModel } from '../../../core/mod
 import type { DraftPick, FantasyTeam, League, Player, RawDraft } from '../../../core/models/fantasy.models';
 import type { NFLTeam } from '../../../core/models/player.models';
 import { DataService } from '../../../core/services/data.service';
+import { isSeasonAwardOccurrence } from '../../../core/models/league.models';
+import type { AwardCatalogReadModel } from '../../../core/models/award-catalog.models';
+import { seasonAwardLabelsForTeam } from '../../utils/league-standings-view.util';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import {
   METRICS, METRIC_LABELS, decodeColumns, defaultColumns, encodeColumns,
@@ -161,6 +164,8 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     ? 2
     : this.data.initialTab === 'rivals' ? (this.decisionWindowPhaseActive ? 8 : 7) : 0;
   isMobile = window.innerWidth <= 600;
+  private seasonAwardCatalog: AwardCatalogReadModel | null = null;
+  private seasonAwardCatalogRequested = false;
   historicalDraftGroups: HistoricalDraftGroup[] = [];
   draftHistoryState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
@@ -202,6 +207,13 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
 
   onTabSelected(label: string): void {
     if (label === 'Drafts') this.loadDraftHistory();
+    if (label === 'History' && !this.seasonAwardCatalogRequested
+        && this.league.Standings.some(standing => standing.Awards?.some(isSeasonAwardOccurrence))) {
+      this.seasonAwardCatalogRequested = true;
+      this.subscriptions.add(this.dataService.getAwardCatalog().pipe(catchError(() => of(null))).subscribe(catalog => {
+        this.seasonAwardCatalog = catalog;
+      }));
+    }
   }
 
   ngOnDestroy(): void {
@@ -356,9 +368,7 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
         const regular = standing.RegularSeason.find(row => String(row.TeamID) === String(this.team.TeamID));
         if (!regular) return undefined;
         const playoff = standing.Playoffs?.find(row => String(row.TeamID) === String(this.team.TeamID));
-        const awards = (standing.Awards ?? [])
-          .filter(award => String(award.TeamID) === String(this.team.TeamID))
-          .map(award => award.Type.DisplayText || award.Name);
+        const awards = seasonAwardLabelsForTeam(standing, this.team.TeamID, this.seasonAwardCatalog);
         return {
           season: standing.Season,
           record: `${regular.Wins ?? 0}-${regular.Losses ?? 0}${regular.Ties ? `-${regular.Ties}` : ''}`,

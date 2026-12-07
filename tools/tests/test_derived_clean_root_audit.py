@@ -216,10 +216,10 @@ class CleanRootProbeTests(unittest.TestCase):
     # --- tests ---------------------------------------------------------------
     def test_build_order_puts_upstream_products_before_their_readers(self):
         order = list(probe.PRODUCTS)
-        # awards-v2/v3 of league-standings read the persisted season-statistics product,
-        # which reads PlayerWeekFantasy; a clean root must build them in that order.
+        # awards-v2/v3 now run only in season-awards, which reads statistics
+        # and standings facts. Standings itself has no statistics dependency.
         self.assertLess(order.index(probe.PLAYER_WEEK_FANTASY), order.index(probe.SEASON_STATISTICS))
-        self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_STANDINGS))
+        self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.SEASON_AWARDS))
         self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_RECORDS))
         self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_AWARDS))
         self.assertLess(order.index(probe.WEEKLY_AWARDS), order.index(probe.WEEKLY_RECAPS))

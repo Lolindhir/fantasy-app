@@ -64,9 +64,9 @@ NFL_INJURIES = "nfl-injuries"
 NFL_PLAYER_AVAILABILITY = "nfl-player-availability"
 
 # Stable build and report order, upstream before downstream; official TeamWeekPerformance is independent of PWF score
-# parity. The clean-root variant starts empty, so a product that reads another persisted product (awards-v2/v3 of
-# league-standings read season-statistics, which reads PlayerWeekFantasy) must be built after it, exactly like the
-# productive-like variant where the published products are already visible.
+# parity. The clean-root variant starts empty: season-awards reads standings facts and, for awards-v2/v3,
+# season-statistics (which reads PlayerWeekFantasy). Standings facts do not depend on season-statistics.
+# Build every upstream before its readers, exactly as in the productive-like variant.
 PRODUCTS = (
     PLAYER_VALUATION, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS,
     PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY, SEASON_STATISTICS,

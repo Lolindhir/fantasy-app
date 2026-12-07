@@ -18,7 +18,7 @@ export interface AwardCatalogDefinition {
     Plural: string | null;
     Description: string | null;
     Icon: unknown;
-    Category: { ID: string; Name: string; Order: number };
+    Category: { ID: string; Name: string; Order: number; Icon?: unknown };
     Order: number;
     Variants?: Record<string, { Name?: string; Templates?: Record<string, string> }>;
   };
@@ -132,6 +132,19 @@ export function awardPresentation(
     description: ruleID === null ? display.Description : (rule?.Description ?? null),
     icon: awardIconText(display.Icon)
   };
+}
+
+/** The legend publishes category IDs/counts only; its label and icon are catalogue-owned. */
+export function awardCategoryPresentation(catalog: AwardCatalogReadModel | null | undefined, categoryID: string): {
+  label: string; icon: string; order: number;
+} {
+  const categories = (catalog?.Definitions ?? []).map(item => item.Display.Category).filter(item => item.ID === categoryID);
+  const category = categories[0];
+  if (!category || categories.some(item => item.Name !== category.Name || item.Order !== category.Order
+      || awardIconText(item.Icon) !== awardIconText(category.Icon))) {
+    return { label: 'Awards', icon: '•', order: Number.MAX_SAFE_INTEGER };
+  }
+  return { label: category.Name, icon: awardIconText(category.Icon), order: category.Order };
 }
 
 export interface WeeklyPlayerAwardPresentation<K extends string = string> extends AwardPresentation {

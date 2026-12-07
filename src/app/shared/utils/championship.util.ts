@@ -11,10 +11,32 @@ export function getSeasonRingSrc(season: string | number): string {
   return `assets/awards/rings/${season}.png`;
 }
 
-type StandingsLike = Pick<Standing, 'Season' | 'Playoffs'>;
+type StandingsLike = Pick<Standing, 'Season' | 'Playoffs' | 'Achievements'>;
+type PlacementStanding = StandingsLike & Partial<Pick<Standing, 'RegularSeason'>>;
+type PlacementDefinition = 'champion' | 'runner-up' | 'third-place' | 'regular-season-winner';
+
+/** The new product owns awarded placements, including ties and finality.
+ * Legacy snapshots use the existing table projection only when Achievements is absent.
+ * An explicitly empty new list must never crown a winner from a provisional table.
+ */
+export function placementWinnerTeamIds(standing: PlacementStanding, definition: PlacementDefinition): string[] {
+  const regular = definition === 'regular-season-winner';
+  const place = definition === 'runner-up' ? 2 : definition === 'third-place' ? 3 : 1;
+  const rows = regular ? standing.RegularSeason ?? [] : standing.Playoffs ?? [];
+  if (standing.Achievements !== undefined) {
+    return standing.Achievements.filter(award => award.DefinitionID === definition
+      && award.Finality === 'final' && award.Subject.Kind === 'team'
+      && String(award.Subject.Season) === String(standing.Season)
+      && award.Period.Season === award.Subject.Season
+      && rows.some(row => row.Place === place && String(row.TeamID) === String(award.Subject.TeamID)))
+      .map(award => String(award.Subject.TeamID));
+  }
+  const matches = rows.filter(row => row.Place === place).map(row => String(row.TeamID));
+  return regular ? matches.slice(0, 1) : matches;
+}
 
 function hasPlayoffWinner(standing: StandingsLike): boolean {
-  return !!standing.Playoffs?.some(row => row.Place === 1);
+  return placementWinnerTeamIds(standing, 'champion').length > 0;
 }
 
 /**
@@ -45,10 +67,8 @@ export function getDefendingChampionTeamId(
 ): string | null {
   const season = getLatestChampionSeason(standings, currentSeason, isFinished);
   if (!season) return null;
-  const champion = standings
-    .find(standing => String(standing.Season) === season)
-    ?.Playoffs?.find(row => row.Place === 1);
-  return champion ? String(champion.TeamID) : null;
+  const standing = standings.find(row => String(row.Season) === season);
+  return standing ? placementWinnerTeamIds(standing, 'champion')[0] ?? null : null;
 }
 
 export interface TrophyRoomRing {
@@ -109,10 +129,13 @@ export function buildTrophyRoom(
   for (const standing of seasons) {
     const season = String(standing.Season);
     const playoff = standing.Playoffs?.find(row => String(row.TeamID) === teamId);
-    const regularWinner = standing.RegularSeason.find(row => row.Place === 1);
-    const isRegularSeasonChampion = !!regularWinner && String(regularWinner.TeamID) === teamId;
+    const isRegularSeasonChampion = placementWinnerTeamIds(standing, 'regular-season-winner').includes(teamId);
+    const regularWinner = isRegularSeasonChampion
+      ? standing.RegularSeason.find(row => String(row.TeamID) === teamId && row.Place === 1) : undefined;
+    const podiumDefinition = playoff?.Place === 1 ? 'champion' : playoff?.Place === 2 ? 'runner-up' : 'third-place';
 
-    if (playoff && (playoff.Place === 1 || playoff.Place === 2 || playoff.Place === 3)) {
+    if (playoff && (playoff.Place === 1 || playoff.Place === 2 || playoff.Place === 3)
+        && placementWinnerTeamIds(standing, podiumDefinition).includes(teamId)) {
       const place = playoff.Place as 1 | 2 | 3;
       const entry: TrophyRoomSeasonEntry = {
         season,
