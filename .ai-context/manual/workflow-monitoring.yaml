@@ -251,7 +251,7 @@ runEvaluation:
     newest successful relevant completed run. A successful relevant push run may satisfy freshness for the same workflow because
     it proves the production workflow logic completed successfully.
   executionPathEvaluation:
-    status: fm-daily-opt-in
+    status: fm-daily-and-injury-opt-in
     issue: 1818
     rule: >-
       The existing builder supports opt-in executionPaths keyed by workflow and stable path ID, each naming
@@ -273,9 +273,10 @@ runEvaluation:
       requires actual success of a monitored job (or orchestrationSuccessJob when configured) in the same event.
       A partial rerun may reuse a successful prerequisite from an earlier attempt of the same run, provided
       it was not superseded by failure and the latest attempt contains actual successful monitored work.
-      FM Daily opts in with 20 runs per event and at most five job pages per completed run; no new
-      schedules, writes, credentials or watcher. The existing run-volume calculation retains its separate
-      repository_dispatch history bound. Other workflows retain legacy evaluation until audited.
+      FM Daily opts in with 20 runs per event; the Injury wrapper opts in with 10. Both retain at most five job pages
+      per completed run; no new schedules, writes, credentials or watcher. summarySuccessPaths can identify
+      current daily paths independently of historical pilot work. The existing run-volume calculation retains
+      its separate repository_dispatch history bound. Other workflows retain legacy evaluation until audited.
   notificationDeduplication:
     sameIncident: suppress
     reNotifyAfterHours: 24
