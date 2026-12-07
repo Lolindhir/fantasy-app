@@ -136,7 +136,12 @@ scheduler:
       League Source manual full-scope proof requires its final metadata-only witness after existing validation and publication;
       targeted modes cannot produce that witness. Push and scheduled full Source runs retain existing event semantics.
       Read at most ten relevant manual candidates and five job pages per
-      candidate only when needed; missing/truncated evidence fails closed rather than allowing a speculative dispatch.
+      candidate only when needed; malformed/truncated evidence fails closed rather than allowing a speculative dispatch.
+      Distinguish verified full scope, positively partial scope (such as an explicitly skipped required step) and unknown
+      scope (such as a step absent from a pre-witness historical run). Unknown is neither success nor evidence of partial
+      execution. If a relevant unknown candidate would otherwise cause a dispatch, including after the existing fallback
+      query, report manual-scope-unknown, preserve retry and cached-slot state, and do not dispatch. An independently
+      proven success can still satisfy the slot. Unknown scope is nonblocking for Health observation of other targets.
       Partial reruns may retain prior successful work in the same run unless superseded by a later actual failure.
       Existing cached slots without the current scope proof are revalidated against their recorded run before reuse; unavailable evidence blocks a speculative dispatch. New verified slots retain the scope proof for future bounded reads.
       Existing satisfyingEvents, cron, retry policy and manual full-scope recovery remain unchanged.

@@ -368,7 +368,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
 const MAX_MANUAL_CANDIDATES = 10;
 const MAX_MANUAL_JOB_PAGES = 5;
 
-async function manualRunProvesScope(github, context, run, required) {
+async function classifyManualRunScope(github, context, run, required) {
   const jobs = [];
   for (let page = 1; page <= MAX_MANUAL_JOB_PAGES; page++) {
     const response = await github.rest.actions.listJobsForWorkflowRun({
@@ -398,14 +398,27 @@ async function manualRunProvesScope(github, context, run, required) {
     .sort((a, b) => (b.run_attempt || 0) - (a.run_attempt || 0)
       || Date.parse(b.completed_at || b.started_at || '') - Date.parse(a.completed_at || a.started_at || '')
       || b.id - a.id);
-  return Object.entries(required).every(([name, steps]) => {
+  const outcomes = Object.entries(required).map(([name, steps]) => {
     const job = actual.find((item) => item.name === name);
-    if (!job || job.status !== 'completed' || job.conclusion !== 'success') return false;
-    const successfulSteps = new Set((job.steps || []).filter(
-      (step) => step.status === 'completed' && step.conclusion === 'success',
-    ).map((step) => step.name));
-    return steps.every((step) => successfulSteps.has(step));
+    if (!job) {
+      // A present, explicitly skipped required job is positive partial-scope
+      // evidence. A missing job (including historical workflow versions) is not.
+      return jobs.some((item) => item.name === name && item.status === 'completed'
+        && item.conclusion === 'skipped') ? 'partial' : 'unknown';
+    }
+    if (job.status !== 'completed' || !job.conclusion) return 'unknown';
+    if (job.conclusion !== 'success') return 'partial';
+    const stepOutcomes = steps.map((name) => {
+      const matches = Array.isArray(job.steps) ? job.steps.filter((step) => step.name === name) : [];
+      if (matches.length !== 1 || matches[0].status !== 'completed') return 'unknown';
+      if (matches[0].conclusion === 'success') return 'full';
+      return ['skipped', 'failure'].includes(matches[0].conclusion) ? 'partial' : 'unknown';
+    });
+    if (stepOutcomes.includes('partial')) return 'partial';
+    return stepOutcomes.includes('unknown') ? 'unknown' : 'full';
   });
+  if (outcomes.includes('partial')) return 'partial';
+  return outcomes.includes('unknown') ? 'unknown' : 'full';
 }
 
 async function verifyManualCandidates({ github, context, target, ref, now, lookbackMinutes, runs, targetState, satisfiedSlot }) {
@@ -425,19 +438,39 @@ async function verifyManualCandidates({ github, context, target, ref, now, lookb
     .sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
   if (!candidates.length) return { runs, evidence: null };
   const rejected = [];
+  const unknown = [];
   for (const candidate of candidates.slice(0, MAX_MANUAL_CANDIDATES)) {
-    if (await manualRunProvesScope(github, context, candidate, target.manualSuccessJobs)) {
+    const scope = await classifyManualRunScope(github, context, candidate, target.manualSuccessJobs);
+    if (scope === 'full') {
       return {
         runs: runs.map((run) => run.id === candidate.id ? { ...run, schedulerManualSuccessVerified: true } : run),
-        evidence: { verifiedRunId: candidate.id, rejectedRunIds: rejected },
+        evidence: { verifiedRunId: candidate.id, rejectedRunIds: rejected, unknownRunIds: unknown },
       };
     }
-    rejected.push(candidate.id);
+    (scope === 'partial' ? rejected : unknown).push(candidate.id);
   }
   if (candidates.length > MAX_MANUAL_CANDIDATES) {
     throw new Error(`Manual scope evidence budget exceeded for ${target.id}; refusing an unverified dispatch`);
   }
-  return { runs, evidence: { verifiedRunId: null, rejectedRunIds: rejected } };
+  return { runs, evidence: { verifiedRunId: null, rejectedRunIds: rejected, unknownRunIds: unknown } };
+}
+
+function withManualScopeEvidence(evaluation, evidence, runs, target, ref, targetState) {
+  if (!evidence) return evaluation;
+  evaluation.result.manualSuccessEvidence = evidence;
+  if (evaluation.result.decision !== 'dispatch') return evaluation;
+  const due = new Date(evaluation.result.dueAt);
+  const blockingManualRunIds = evidence.unknownRunIds.filter((id) =>
+    runs.some((run) => run.id === id && base.runMatchesSlot(run, target, due, ref)));
+  if (!blockingManualRunIds.length) return evaluation;
+  // Do not claim satisfaction, overwrite the legacy witness or spend retry
+  // budget when the actual scope of a relevant manual success is unknown.
+  // An independently proven success or in-flight run still wins normally.
+  const { eventType, retryAttempt, ...result } = evaluation.result;
+  return {
+    result: { ...result, decision: 'manual-scope-unknown', blockingManualRunIds },
+    nextState: targetState,
+  };
 }
 
 async function evaluateTargetFromGithub({ github, context, target, profile, retryPolicy, ref, now, lookbackMinutes, targetState, satisfiedSlot = null }) {
@@ -485,9 +518,10 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
   });
   const primaryRuns = primary.runs;
   let evaluation = evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, primaryRuns, targetState, satisfiedSlot);
-  if (primary.evidence) evaluation.result.manualSuccessEvidence = primary.evidence;
   // Before starting a run, also confirm through the unfiltered query that no successful or running run is hiding from the primary list.
-  if (!FALLBACK_DECISIONS.has(evaluation.result.decision)) return evaluation;
+  if (!FALLBACK_DECISIONS.has(evaluation.result.decision)) {
+    return withManualScopeEvidence(evaluation, primary.evidence, primaryRuns, target, ref, targetState);
+  }
 
   const fallbackResponse = await github.rest.actions.listWorkflowRuns({
     owner: context.repo.owner,
@@ -499,12 +533,11 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
   const fallbackRuns = fallbackResponse.data.workflow_runs || [];
   const mergedRuns = mergeWorkflowRuns(primaryRuns, fallbackRuns);
   evaluation = evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, mergedRuns, targetState, satisfiedSlot);
-  if (primary.evidence) evaluation.result.manualSuccessEvidence = primary.evidence;
   evaluation.result.runQueryFallbackUsed = true;
   evaluation.result.runQueryFallbackRecovered = !FALLBACK_DECISIONS.has(evaluation.result.decision);
   evaluation.result.primaryRunCount = primaryRuns.length;
   evaluation.result.fallbackRunCount = fallbackRuns.length;
-  return evaluation;
+  return withManualScopeEvidence(evaluation, primary.evidence, mergedRuns, target, ref, targetState);
 }
 
 function blockerStartTime(peer) {
@@ -620,6 +653,7 @@ function decisionLabel(result) {
     'awaiting-observation': '👀 Awaiting observation',
     'observation-timeout': '⚠️ Observation timeout',
     'observation-cooldown': '🛰 Observation cooldown',
+    'manual-scope-unknown': '⚠️ Manual scope unknown',
     'no-due-slot-in-lookback': '⚪ No due slot',
   };
   return labels[result.decision] || result.decision;
@@ -627,7 +661,7 @@ function decisionLabel(result) {
 
 function actionLabel(result) {
   if (result.decision === 'dispatch') return result.dispatched ? 'Started' : 'Start';
-  if (['deferred', 'retry-wait', 'awaiting-observation'].includes(result.decision)) return 'Wait';
+  if (['deferred', 'retry-wait', 'awaiting-observation', 'manual-scope-unknown'].includes(result.decision)) return 'Wait';
   if (result.decision === 'retry-exhausted') return result.cooldownExpired ? 'Await next slot or recovery' : 'Open circuit';
   if (result.decision === 'observation-timeout') return 'Open observation circuit';
   return 'No action';
@@ -691,6 +725,9 @@ function reasonForResult(result, timeZone) {
         : `Health waits for productive work that is running or awaiting observation: ${blockers}.`;
       break;
     }
+    case 'manual-scope-unknown':
+      text = 'Required manual scope evidence is unavailable; neither satisfaction nor replacement dispatch is proven. Retry and cached slot state are retained.';
+      break;
     case 'no-due-slot-in-lookback':
       text = 'No matching schedule slot exists in the configured lookback.';
       break;
@@ -698,8 +735,9 @@ function reasonForResult(result, timeZone) {
       text = result.deferralExpired ? 'Observation deferral limit expired.' : 'See machine-readable log.';
   }
   if (result.manualSuccessEvidence) {
-    const { verifiedRunId, rejectedRunIds } = result.manualSuccessEvidence;
+    const { verifiedRunId, rejectedRunIds, unknownRunIds = [] } = result.manualSuccessEvidence;
     if (rejectedRunIds.length) text += ` Manual run(s) #${rejectedRunIds.join(', #')} did not execute all required work.`;
+    if (unknownRunIds.length) text += ` Manual run(s) #${unknownRunIds.join(', #')} have unknown scope.`;
     if (verifiedRunId) text += ` Manual run #${verifiedRunId} proved the full required scope.`;
   }
   return appendWindow(result, appendFallback(result, text), timeZone);
@@ -725,10 +763,11 @@ function buildSummaryMarkdown(results, now, config) {
   const satisfied = results.filter((result) => result.decision === 'satisfied').length;
   const inFlight = results.filter((result) => result.decision === 'in-flight').length;
   const apiErrors = results.filter((result) => result.decision === 'api-error').length;
+  const unknownScopes = results.filter((result) => result.decision === 'manual-scope-unknown').length;
 
   let markdown = `## Scheduler summary — ${formatTimestamp(now, timeZone)}\n\n`;
   markdown += `**${dispatched} dispatched · ${deferred} deferred · ${retryStates} retry/cooldown · ${observationStates} observation · ${inFlight} in flight · ${satisfied} satisfied`;
-  markdown += `${apiErrors > 0 ? ` · ${apiErrors} API error` : ''}**\n\n`;
+  markdown += `${apiErrors > 0 ? ` · ${apiErrors} API error` : ''}${unknownScopes > 0 ? ` · ${unknownScopes} unknown manual scope` : ''}**\n\n`;
   markdown += '| Target | Profile | Status | Action | Due slot | Attempt | Reason |\n';
   markdown += '| --- | --- | --- | --- | --- | --- | --- |\n';
   for (const result of results) {

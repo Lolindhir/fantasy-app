@@ -210,12 +210,15 @@ test('mixed-scope manual success requires actual job evidence before satisfying 
   assert.equal(migrated.result.decision, 'satisfied');
   assert.equal(migrated.satisfiedSlot.scopeProof, full.satisfiedSlot.scopeProof);
   jobs = [{ id: 8, name: 'preflight', status: 'completed', conclusion: 'success' }];
-  const rejectedLegacy = await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy });
-  assert.equal(rejectedLegacy.result.decision, 'dispatch');
-  assert.deepEqual(rejectedLegacy.result.manualSuccessEvidence.rejectedRunIds, [701]);
+  const unknownLegacy = await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy });
+  assert.equal(unknownLegacy.result.decision, 'manual-scope-unknown');
+  assert.deepEqual(unknownLegacy.result.manualSuccessEvidence.rejectedRunIds, []);
+  assert.deepEqual(unknownLegacy.result.manualSuccessEvidence.unknownRunIds, [701]);
+  assert.equal(unknownLegacy.satisfiedSlot, undefined);
+  assert.match(scheduler.reasonForResult(unknownLegacy.result, 'Europe/Berlin'), /unknown scope/);
   runs = [];
   github.rest.actions.getWorkflowRun = async () => ({ data: manual });
-  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy })).result.decision, 'dispatch');
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy })).result.decision, 'manual-scope-unknown');
   github.rest.actions.getWorkflowRun = async () => { throw new Error('historical witness unavailable'); };
   await assert.rejects(scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy }), /historical witness unavailable/);
   const beforeCached = calls.length;
@@ -225,7 +228,7 @@ test('mixed-scope manual success requires actual job evidence before satisfying 
   jobs = [...successful, { id: 5, name: 'publish', status: 'completed', conclusion: 'failure', run_attempt: 2 }];
   assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.decision, 'dispatch');
   jobs = successful.map((job) => job.name === 'publish' ? { ...job, steps: [] } : job);
-  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.decision, 'dispatch');
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.decision, 'manual-scope-unknown');
   runs = [...runs, run(702, '2026-09-04T13:33:00Z', 'completed', 'success')];
   const before = calls.length;
   assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.satisfyingRunId, 702);
@@ -305,7 +308,7 @@ test('League Source manual recovery requires full scope witness after existing p
       return { data: { total_count: 2, jobs: [
         { id: 21, name: 'validate', status: 'completed', conclusion: 'success', run_attempt: 1, steps: [step(validate)] },
         { id: 22, name: 'sync', status: 'completed', conclusion: 'success', run_attempt: 1,
-          steps: [step(publish), step(witness, witnessConclusion)] },
+          steps: [step(publish), ...(witnessConclusion === null ? [] : [step(witness, witnessConclusion)])] },
       ] } };
     },
   } } };
@@ -315,6 +318,26 @@ test('League Source manual recovery requires full scope witness after existing p
   const partial = await scheduler.evaluateTargetFromGithub(args);
   assert.equal(partial.result.decision, 'dispatch');
   assert.deepEqual(partial.result.manualSuccessEvidence.rejectedRunIds, [811]);
+  const legacy = { dueAt: partial.result.dueAt, runId: manual.id, recordedAt: args.now.toISOString() };
+  witnessConclusion = null; // a genuine full run from before the witness existed
+  for (let tick = 0; tick < 2; tick++) {
+    const unknown = await scheduler.evaluateTargetFromGithub({ ...args,
+      now: new Date(args.now.getTime() + tick * 60000), satisfiedSlot: legacy });
+    assert.equal(unknown.result.decision, 'manual-scope-unknown');
+    assert.equal(unknown.satisfiedSlot, undefined);
+    assert.deepEqual(unknown.result.manualSuccessEvidence.unknownRunIds, [811]);
+    assert.deepEqual(unknown.result.manualSuccessEvidence.rejectedRunIds, []);
+    assert.deepEqual(unknown.result.blockingManualRunIds, [811]);
+    assert.equal(unknown.nextState, undefined);
+    assert.match(scheduler.reasonForResult(unknown.result, 'Europe/Berlin'), /neither satisfaction nor replacement dispatch/);
+  }
+  witnessConclusion = 'skipped';
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy })).result.decision, 'dispatch');
+  witnessConclusion = null;
+  const fallbackSuccess = run(813, '2026-12-07T03:50:00Z', 'completed', 'success');
+  github.rest.actions.listWorkflowRuns = async (query) => ({ data: { workflow_runs: query.event ? [fallbackSuccess] : runs } });
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy })).result.satisfyingRunId, 813);
+  github.rest.actions.listWorkflowRuns = async (query) => ({ data: { workflow_runs: query.event ? [] : runs } });
   witnessConclusion = 'success';
   const full = await scheduler.evaluateTargetFromGithub(args);
   assert.equal(full.result.decision, 'satisfied');
