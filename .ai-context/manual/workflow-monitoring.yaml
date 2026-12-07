@@ -405,6 +405,38 @@ workflows:
     staleAfterMinutes: 1800
     executionRunsPerEvent: 20
     orchestrationSuccessJob: gate
+    providerEvidence:
+      provider-fantasypros:
+        sourceId: fantasypros
+        heartbeatPath: data-source/market/_status/fantasypros.json
+        maxAgeMinutes: 1800
+      provider-fantasycalc:
+        sourceId: fantasycalc
+        heartbeatPath: data-source/market/_status/fantasycalc.json
+        maxAgeMinutes: 1800
+      provider-ffc-adp:
+        sourceId: fantasy-football-calculator
+        heartbeatPath: data-source/market/_status/fantasy-football-calculator.json
+        maxAgeMinutes: 1800
+        quality:
+          observationPath: data-source/providers/fantasy-football-calculator/observation.json
+          registryPath: data-source/external-registry.json
+          datasets:
+            redraft-ppr-8-team: fantasy-football-calculator.adp.redraft-ppr-8-team
+            redraft-2qb-10-team: fantasy-football-calculator.adp.redraft-2qb-10-team
+            redraft-ppr-8-team-kicker: fantasy-football-calculator.adp.redraft-ppr-8-team-kicker
+      provider-fftoday:
+        sourceId: fftoday
+        heartbeatPath: data-source/market/_status/fftoday.json
+        maxAgeMinutes: 1800
+      provider-cbs-sports:
+        sourceId: cbs-sports
+        heartbeatPath: data-source/market/_status/cbs-sports.json
+        maxAgeMinutes: 1800
+      provider-sleeper-trending:
+        sourceId: sleeper-trending
+        heartbeatPath: data-source/market/_status/sleeper.json
+        maxAgeMinutes: 1800
     executionPaths:
       provider-fantasypros:
         jobName: "Provider • fantasypros"
@@ -499,7 +531,21 @@ workflows:
       provider, materializer and report job success can heal the matching path. Gate health is trigger-specific.
       Parent failures not attributable to monitored jobs retain event-specific orchestration incidents.
       Provider job success includes successful fetch, refresh heartbeat and publication steps, whether content
-      changed or not. This does not classify sample quality or season relevance (separate source contract).
+      changed or not. The independent providerEvidence axis checks the published heartbeat against the
+      actual successful job interval (same existing 1800-minute freshness limit). Changed and unchanged
+      content are both positive evidence; a job success without a trustworthy publication witness is not.
+      FFC quality uses the provider-owned observation exactly bound to its heartbeat by hash and time,
+      the canonical NFL season resolver and shared registry seasonPolicy (including the kicker dataset
+      at the provider level, not activation of an Operations consumer). Expected and optional active
+      datasets can be unusable; optional does not mean inactive or fresh. Inactive quality expectations
+      are not technical failure or proof of success. Keep technical path incidents independent.
+      An active, fresh successful job with invalid/unusable source evidence creates a separate
+      provider-source-health incident through the existing notification and deduplication contract.
+      Retain this incident across failed/unobserved refreshes until verified usable publication or
+      applicable quality inactivity; do not duplicate initial technical failure/staleness incidents.
+      A job newer than the checkout cutoff may be awaiting a consistent publication read and is
+      explicitly pending rather than a new source incident. The next normal snapshot re-evaluates it.
+      No new source writer, notification channel, schedule, threshold or consumer phase rule.
       Pull requests remain non-paging and non-recovery. No scheduler or publication change (Issue #1818).
   .github/workflows/clean-backups.yml:
     category: routine

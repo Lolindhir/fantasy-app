@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -39,6 +40,143 @@ CATEGORY = {"notify": True, "consecutiveFailures": 2}
 ENTRY = {"category": "important", "relevantEvents": ["schedule"]}
 API_WORKFLOW = {"id": 10, "state": "active"}
 NOW = datetime(2026, 8, 30, 0, 0, tzinfo=timezone.utc)
+
+
+class ProviderEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.config = {"sourceId": "ffc", "heartbeatPath": "heartbeat.json", "maxAgeMinutes": 1800,
+                       "quality": {"registryPath": "registry.json", "observationPath": "observation.json",
+                                   "datasets": {"ppr": "ffc.ppr", "2qb": "ffc.2qb"}}}
+        self.now = datetime(2026, 12, 7, 6, 0, tzinfo=timezone.utc)
+        self.path_result = {
+            "executionState": "success", "freshnessState": "fresh", "notify": True,
+            "status": "healthy", "incidentKeys": [], "jobName": "Provider • ffc-adp",
+            "lastSuccess": {"id": 3, "jobStartedAt": "2026-12-07T04:20:00Z",
+                            "updatedAt": "2026-12-07T04:24:00Z"},
+            "latestRelevantRun": {"id": 3},
+        }
+        self.write("data-source/nfl/schedules/2026.json", {"Season": 2026, "Games": [
+            {"GameType": "REG", "GameDay": "2026-09-09", "Week": 1},
+            {"GameType": "REG", "GameDay": "2027-01-10", "Week": 18},
+        ]})
+        self.write("registry.json", {"datasets": [
+            {"id": f"ffc.{name}", "provider": "ffc", "lifecycle": "active",
+             "seasonPolicy": {"pre_regular_season": "expected", "regular_season": "optional",
+                              "post_regular_season": "inactive", "postseason": "inactive"}}
+            for name in ("ppr", "2qb")
+        ]})
+        self.observation = {"schema_version": 1, "source_id": "ffc", "technical_status": "success",
+                            "checked_at": "2026-12-07T04:21:00Z", "datasets": {
+            name: {"dataset_id": name, "technical_status": "valid", "sample_age_status": "current",
+                   "sample": {"age_days": 45}, "max_sample_age_days": 45,
+                   "coverage_status": "usable", "publishable": True} for name in ("ppr", "2qb")
+        }}
+        self.heartbeat = {"schema_version": 1, "source_id": "ffc", "status": "success",
+                          "checked_at": "2026-12-07T04:22:00Z", "content_changed": False}
+
+    def write(self, name, data):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def publish(self):
+        path = self.write("observation.json", self.observation)
+        self.heartbeat["quality_observation"] = {
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "checked_at": self.observation["checked_at"],
+        }
+        self.write("heartbeat.json", self.heartbeat)
+
+    def evaluate(self, config=None, cutoff=None, now=None):
+        return module.read_provider_evidence(self.root, config or self.config, self.path_result,
+                                             now or self.now, cutoff)
+
+    def apply(self, previous=None):
+        result = {"executionPaths": {"ffc": dict(self.path_result, incidentKeys=[])},
+                  "status": "healthy", "incidentKeys": []}
+        incidents = module.apply_provider_health(
+            self.root, "fm.yml", {"category": "important", "providerEvidence": {"ffc": self.config}},
+            result, self.now, previous, None)
+        return result, incidents
+
+    def test_changed_unchanged_unusable_and_bound_observation(self):
+        self.publish()
+        self.assertEqual(self.evaluate()["state"], "fresh-unchanged")
+        self.assertEqual(self.evaluate()["qualityState"], "usable")
+        self.heartbeat["content_changed"] = True
+        self.publish()
+        self.assertEqual(self.evaluate()["state"], "fresh-changed")
+        self.observation["datasets"]["2qb"].update(
+            sample_age_status="stale", sample={"age_days": 59}, publishable=False)
+        self.publish()
+        evidence = self.evaluate()
+        self.assertEqual(evidence["refreshState"], "fresh")
+        self.assertEqual(evidence["state"], "unusable")
+        self.assertEqual(evidence["datasets"]["2qb"]["relevance"], "optional")
+        self.observation["datasets"]["2qb"].update(
+            sample_age_status="current", sample={"age_days": 45}, publishable=True)
+        self.write("observation.json", self.observation)
+        self.assertEqual(self.evaluate()["state"], "invalid")
+        self.publish()
+        self.assertEqual(self.evaluate()["qualityState"], "usable")
+
+    def test_source_incident_continuity_through_failure_and_recovery(self):
+        self.observation["datasets"]["ppr"].update(coverage_status="insufficient_coverage", publishable=False)
+        self.publish()
+        result, first = self.apply()
+        self.assertEqual(result["status"], "incident")
+        self.assertEqual(len(first), 1)
+        module.carry_incident_observation_state(first, None, self.now, 24)
+        self.assertTrue(first[0]["notificationDue"])
+        previous = {"generatedAt": module.iso_time(self.now), "incidents": first}
+        self.path_result["executionState"] = "failed"
+        self.path_result["freshnessState"] = "stale"
+        (self.root / "heartbeat.json").unlink()
+        _, retained = self.apply(previous)
+        module.carry_incident_observation_state(retained, previous, self.now + timedelta(minutes=30), 24)
+        self.assertEqual(retained[0]["incidentKey"], first[0]["incidentKey"])
+        self.assertFalse(retained[0]["notificationDue"])
+        self.assertEqual(self.apply()[1], [])  # no duplicate initial technical incident
+        self.path_result.update(executionState="success", freshnessState="fresh")
+        self.observation["datasets"]["ppr"].update(coverage_status="usable", publishable=True)
+        self.publish()
+        self.assertEqual(self.apply(previous)[1], [])
+
+    def test_missing_invalid_failed_stale_and_checkout_race(self):
+        self.assertEqual(self.evaluate()["state"], "missing")
+        self.publish()
+        no_quality = {k: v for k, v in self.config.items() if k != "quality"}
+        self.assertEqual(self.evaluate(no_quality)["state"], "fresh-unchanged")
+        self.heartbeat["status"] = "failed"
+        self.write("heartbeat.json", self.heartbeat)
+        self.assertEqual(self.evaluate()["state"], "failed")
+        self.heartbeat["status"] = "success"
+        self.publish()
+        self.assertEqual(self.evaluate(now=self.now + timedelta(days=2))["state"], "stale")
+        self.path_result["lastSuccess"].update(
+            jobStartedAt="2026-12-07T05:30:00Z", updatedAt="2026-12-07T05:35:00Z")
+        cutoff = datetime(2026, 12, 7, 5, 20, tzinfo=timezone.utc)
+        self.assertEqual(self.evaluate(cutoff=cutoff)["state"], "pending")
+        self.assertEqual(self.evaluate()["state"], "unknown")
+
+    def test_inactive_quality_does_not_mask_failed_technical_refresh(self):
+        now = datetime(2027, 1, 11, 6, 0, tzinfo=timezone.utc)
+        self.path_result["lastSuccess"].update(
+            jobStartedAt="2027-01-11T04:20:00Z", updatedAt="2027-01-11T04:24:00Z")
+        self.heartbeat.update(checked_at="2027-01-11T04:22:00Z", status="success")
+        self.write("heartbeat.json", self.heartbeat)
+        result = self.evaluate(now=now)
+        self.assertEqual(result["qualityState"], "inactive")
+        self.assertEqual(result["state"], "fresh-unchanged")
+        self.heartbeat["status"] = "failed"
+        self.write("heartbeat.json", self.heartbeat)
+        result = self.evaluate(now=now)
+        self.assertEqual(result["qualityState"], "inactive")
+        self.assertEqual(result["state"], "failed")
 
 
 class WorkflowEvaluationTests(unittest.TestCase):

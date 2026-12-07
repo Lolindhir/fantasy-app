@@ -20,6 +20,11 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Record source checkout cutoff
+        id: source-cutoff
+        shell: bash
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       # Issue #1263 G5 E6: the snapshot reads only the policy, the scheduler schedule, the workflow inventory and
       # tools/, and writes only workflow-health.json on the isolated state branch. A sparse/blobless checkout skips
       # the multi-gigabyte data trees (about 48 s of a 100 s run, 48 runs a day). /workflow-health.json keeps the
@@ -36,6 +41,10 @@ jobs:
             /.github/
             /tools/
             /.ai-context/manual/workflow-monitoring.yaml
+            /data-source/market/_status/
+            /data-source/providers/fantasy-football-calculator/observation.json
+            /data-source/external-registry.json
+            /data-source/nfl/schedules/
             /workflow-health.json
 
       - name: Verify sparse inputs (fall back to a complete checkout)
@@ -94,7 +103,8 @@ jobs:
             --repository "${GITHUB_REPOSITORY}"
             --policy .ai-context/manual/workflow-monitoring.yaml
             --output /tmp/workflow-health.json
-            --source-sha "${GITHUB_SHA}"
+            --source-sha "$(git rev-parse HEAD)"
+            --checkout-cutoff "${{ steps.source-cutoff.outputs.at }}"
           )
           if [[ -f /tmp/previous-workflow-health.json ]]; then
             args+=(--previous-snapshot /tmp/previous-workflow-health.json)

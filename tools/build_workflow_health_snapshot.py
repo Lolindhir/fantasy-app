@@ -18,6 +18,11 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 
+# Keep script and importlib-based tests on the same shared season resolver.
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from nfl_season_context import NflSeasonContextError, resolve_nfl_season_context
+
 JsonDict = dict[str, Any]
 ApiGet = Callable[[str], JsonDict]
 
@@ -239,7 +244,8 @@ def run_summary(run: JsonDict | None) -> JsonDict | None:
         "createdAt": run.get("created_at"),
         "updatedAt": run.get("updated_at"),
         "url": run.get("html_url"),
-        **({"jobId": run["job_id"], "jobName": run["job_name"], "runAttempt": run.get("run_attempt")} if "job_id" in run else {}),
+        **({"jobId": run["job_id"], "jobName": run["job_name"], "runAttempt": run.get("run_attempt"),
+            "jobStartedAt": run.get("job_started_at")} if "job_id" in run else {}),
     }
 
 
@@ -485,6 +491,7 @@ def execution_job_observations(
                 "html_url": job.get("html_url") or run.get("html_url"),
                 "job_id": job_id,
                 "job_name": name,
+                "job_started_at": job.get("started_at"),
                 "run_attempt": job.get("run_attempt"),
             })
     return observations
@@ -579,7 +586,7 @@ def compact_execution_evidence(
     """
     retained = prior.get("evidence", []) if prior.get("evidenceFingerprint") == fingerprint else []
     fields = ("id", "event", "head_branch", "head_sha", "status", "conclusion",
-              "created_at", "updated_at", "html_url", "job_id", "job_name", "run_attempt")
+              "created_at", "updated_at", "html_url", "job_id", "job_name", "job_started_at", "run_attempt")
     def identity(item: JsonDict) -> tuple:
         return (item["id"], item.get("job_id"), item.get("run_attempt"), item.get("job_name"))
     by_id = {identity(item): {key: item[key] for key in fields if key in item}
@@ -776,6 +783,171 @@ def evaluate_execution_paths(
     return base, incidents
 
 
+def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
+                           now: datetime, checkout_cutoff: datetime | None) -> JsonDict:
+    """Independent publication/quality evidence; never infer it from parent success."""
+    result: JsonDict = {
+        "sourceId": config["sourceId"], "heartbeatPath": config["heartbeatPath"],
+        "refreshState": "unknown", "qualityState": "not-configured",
+        "state": "unknown", "reason": "heartbeat-not-observed",
+    }
+    quality = config.get("quality")
+    if quality:
+        result["qualityState"] = "unknown"
+        # Shared registry is the owner of dataset season relevance. Inactivity
+        # applies only to quality expectations, never masks an actual job failure.
+        try:
+            context = resolve_nfl_season_context(root, as_of=now.astimezone(ZoneInfo("Europe/Berlin")).date())
+            phase = context["phase"]
+            registry = json.loads((root / quality["registryPath"]).read_text(encoding="utf-8"))
+            entries = {item["id"]: item for item in registry["datasets"]}
+            relevance = {}
+            for dataset_id, registry_id in quality["datasets"].items():
+                item = entries[registry_id]
+                if item["provider"] != config["sourceId"] or item["lifecycle"] != "active":
+                    raise ValueError("Unexpected registry dataset owner/lifecycle")
+                expectation = item["seasonPolicy"][phase]
+                if expectation not in {"expected", "optional", "inactive"}:
+                    raise ValueError("Unknown dataset season policy")
+                relevance[dataset_id] = expectation
+            if not relevance:
+                raise ValueError("No quality datasets configured")
+            result.update(phase=phase, datasetRelevance=relevance)
+            if all(value == "inactive" for value in relevance.values()):
+                result["qualityState"] = "inactive"
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, NflSeasonContextError):
+            result["qualityState"] = "invalid"
+            result["reason"] = "season-quality-policy-unverified"
+
+    heartbeat = None
+    try:
+        heartbeat = json.loads((root / config["heartbeatPath"]).read_text(encoding="utf-8"))
+        stamp = parse_time(heartbeat["checked_at"])
+        if (heartbeat.get("schema_version") != 1 or heartbeat.get("source_id") != config["sourceId"]
+                or stamp is None or stamp.tzinfo is None or stamp > now
+                or type(heartbeat.get("content_changed")) is not bool):
+            raise ValueError("Invalid heartbeat")
+        result.update(checkedAt=iso_time(stamp), contentChanged=heartbeat["content_changed"])
+        if heartbeat.get("status") != "success":
+            result.update(refreshState="failed", state="failed", reason="heartbeat-not-successful")
+            return result
+    except FileNotFoundError:
+        result.update(refreshState="missing", state="missing", reason="heartbeat-missing")
+        return result
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        result.update(refreshState="invalid", state="invalid", reason="heartbeat-invalid")
+        return result
+    last_success = path_result.get("lastSuccess") or {}
+    start = parse_time(last_success.get("jobStartedAt"))
+    end = parse_time(last_success.get("updatedAt"))
+    if not start or not end or not start <= stamp <= end:
+        # A run can finish after the checkout was pinned. Wait for the next
+        # consistent read rather than page on this specific observation race.
+        pending = checkout_cutoff is not None and end is not None and end >= checkout_cutoff
+        result.update(refreshState="unknown", state="pending" if pending else "unknown",
+                      reason="job-newer-than-checkout" if pending else "heartbeat-not-bound-to-successful-job")
+        return result
+    if (now - stamp).total_seconds() > config["maxAgeMinutes"] * 60:
+        result.update(refreshState="stale", state="stale", reason="heartbeat-too-old")
+        return result
+    result.update(refreshState="fresh", state="fresh-changed" if result["contentChanged"] else "fresh-unchanged",
+                  reason="matched-successful-provider-job")
+    if not quality or result["qualityState"] == "inactive":
+        return result
+    if result["qualityState"] == "invalid":
+        result.update(state="invalid", reason="season-quality-policy-unverified")
+        return result
+    try:
+        raw = (root / quality["observationPath"]).read_bytes()
+        observation = json.loads(raw)
+        checked = parse_time(observation["checked_at"])
+        binding = heartbeat.get("quality_observation")
+        if (observation.get("schema_version") != 1 or observation.get("source_id") != config["sourceId"]
+                or observation.get("technical_status") != "success"
+                or checked is None or checked.tzinfo is None or not start <= checked <= stamp
+                or not isinstance(binding, dict) or binding.get("sha256") != hashlib.sha256(raw).hexdigest()
+                or binding.get("checked_at") != iso_time(checked)):
+            raise ValueError("Observation does not belong to this heartbeat")
+        datasets = {}
+        for dataset_id, relevance in result["datasetRelevance"].items():
+            if relevance == "inactive":
+                datasets[dataset_id] = {"state": "inactive", "relevance": relevance}
+                continue
+            data = observation["datasets"][dataset_id]
+            age_status = data["sample_age_status"]
+            age = data["sample"]["age_days"]
+            maximum = data["max_sample_age_days"]
+            coverage = data["coverage_status"]
+            publishable = data["publishable"]
+            if (data.get("dataset_id") != dataset_id or data.get("technical_status") != "valid"
+                    or type(age) is not int or age < 0 or type(maximum) is not int or maximum < 0
+                    or age_status != ("stale" if age > maximum else "current")
+                    or coverage not in {"usable", "reduced_coverage", "insufficient_coverage"}
+                    or type(publishable) is not bool
+                    or publishable != (age_status == "current" and coverage in {"usable", "reduced_coverage"})):
+                raise ValueError("Inconsistent sample usability")
+            datasets[dataset_id] = {
+                "state": "usable" if publishable else "unusable", "relevance": relevance,
+                "sampleAgeStatus": age_status, "sampleAgeDays": age, "coverageStatus": coverage,
+            }
+        result.update(qualityCheckedAt=iso_time(checked), datasets=datasets)
+        if any(data["state"] == "unusable" for data in datasets.values()):
+            result.update(qualityState="unusable", state="unusable", reason="verified-unusable-dataset")
+        else:
+            result["qualityState"] = "usable"
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        result.update(qualityState="invalid", state="invalid", reason="quality-observation-unverified")
+    return result
+
+
+def apply_provider_health(root: Path, workflow: str, entry: JsonDict, result: JsonDict,
+                          now: datetime, previous: JsonDict | None,
+                          checkout_cutoff: datetime | None) -> list[JsonDict]:
+    """Reuse the existing incident/notification lifecycle for source evidence.
+
+    Technical failure/staleness is already represented by execution incidents.
+    A verified bad quality result, or a successful job without valid publication
+    evidence, is separate. Preserve an unresolved source incident through failed
+    jobs and missing evidence; only a verified good refresh or policy-inactive
+    quality resolves it.
+    """
+    incidents = []
+    prior = {item.get("executionPath"): item for item in (previous or {}).get("incidents", [])
+             if item.get("workflow") == workflow and item.get("type") == "provider-source-health"}
+    for key, config in entry["providerEvidence"].items():
+        path_result = result["executionPaths"][key]
+        evidence = read_provider_evidence(root, config, path_result, now, checkout_cutoff)
+        path_result["sourceEvidence"] = evidence
+        old = prior.get(key)
+        good = (evidence["state"] in {"fresh-changed", "fresh-unchanged"}
+                and path_result["executionState"] == "success")
+        quality_inactive = (evidence["qualityState"] == "inactive" and old
+                            and (old.get("details") or {}).get("qualityState") in {"unusable", "invalid"})
+        bad_current = (path_result["executionState"] == "success"
+                       and evidence["state"] not in {"fresh-changed", "fresh-unchanged", "pending"}
+                       and path_result["freshnessState"] == "fresh")
+        if good or quality_inactive or (not old and not bad_current):
+            continue
+        if not path_result["notify"]:
+            continue
+        onset = old["onset"] if old else (evidence.get("qualityCheckedAt") or evidence.get("checkedAt")
+                                           or (path_result.get("lastSuccess") or {}).get("updatedAt") or iso_time(now))
+        incident = {
+            "incidentKey": incident_key(f"{workflow}#{key}", "provider-source-health", onset),
+            "type": "provider-source-health", "workflow": workflow, "executionPath": key,
+            "jobName": path_result["jobName"], "category": entry["category"], "onset": onset,
+            "lastSuccess": path_result["lastSuccess"], "latestRun": path_result["latestRelevantRun"],
+            "details": {**evidence, "executionState": path_result["executionState"]},
+        }
+        incidents.append(incident)
+        path_result["status"] = "incident"
+        path_result["incidentKeys"].append(incident["incidentKey"])
+    if incidents:
+        result["status"] = "incident"
+        result["incidentKeys"].extend(item["incidentKey"] for item in incidents)
+    return incidents
+
+
 def carry_incident_observation_state(incidents: list[JsonDict], previous: JsonDict | None, now: datetime, renotify_hours: int) -> None:
     previous_by_key = {
         item.get("incidentKey"): item
@@ -815,6 +987,7 @@ def build_snapshot(
     now: datetime,
     source_sha: str | None = None,
     previous: JsonDict | None = None,
+    checkout_cutoff: datetime | None = None,
 ) -> JsonDict:
     evaluation = policy.get("runEvaluation") or {}
     categories = policy.get("categories") or {}
@@ -887,6 +1060,8 @@ def build_snapshot(
             )
         else:
             result, workflow_incidents = evaluate_workflow(path, entry, category, api_workflow, runs, evaluation, now)
+        if entry.get("providerEvidence") and api_workflow.get("state") == "active":
+            workflow_incidents.extend(apply_provider_health(root, path, entry, result, now, previous, checkout_cutoff))
         workflow_results[path] = result
         incidents.extend(workflow_incidents)
 
@@ -942,6 +1117,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--source-sha", default=os.getenv("GITHUB_SHA"))
     parser.add_argument("--previous-snapshot", type=Path)
+    parser.add_argument("--checkout-cutoff", help="UTC time before the source checkout was pinned")
     return parser.parse_args()
 
 
@@ -976,6 +1152,7 @@ def main() -> int:
         now=datetime.now(timezone.utc),
         source_sha=args.source_sha,
         previous=previous,
+        checkout_cutoff=parse_time(args.checkout_cutoff),
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
