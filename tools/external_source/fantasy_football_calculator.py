@@ -51,6 +51,7 @@ from external_source.fantasy_football_calculator_kicker_adp import (  # noqa: E4
 from external_source.fantasy_football_calculator_source_quality import (  # noqa: E402
     FantasyFootballCalculatorQualityError,
     evaluate_dataset_coverage,
+    evaluate_observation_quality,
     load_contract,
     write_observation,
 )
@@ -203,6 +204,22 @@ def main(argv: list[str] | None = None) -> int:
                         "diagnostics": kicker_diagnostics,
                     }
 
+        observation_payload = {
+            "schema_version": 1,
+            "source_id": "fantasy-football-calculator",
+            "technical_status": "success",
+            "checked_at": fetched_at.isoformat().replace("+00:00", "Z"),
+            "season_context": season_context,
+            "datasets": observations,
+        }
+        # The same source-near validator also serves consumers. Check all
+        # observation facts before the first local ranking publication.
+        for dataset_id in observations:
+            evaluate_observation_quality(
+                observation_payload, source_id="fantasy-football-calculator",
+                dataset_id=dataset_id, as_of=fetched_at,
+            )
+
         if args.dry_run:
             stale = False
             for dataset_id, observation in observations.items():
@@ -273,17 +290,7 @@ def main(argv: list[str] | None = None) -> int:
                     file=sys.stderr,
                 )
 
-        observation_path = write_observation(
-            repo_root,
-            {
-                "schema_version": 1,
-                "source_id": "fantasy-football-calculator",
-                "technical_status": "success",
-                "checked_at": fetched_at.isoformat().replace("+00:00", "Z"),
-                "season_context": season_context,
-                "datasets": observations,
-            },
-        )
+        observation_path = write_observation(repo_root, observation_payload)
         print(observation_path)
         return 0
     except (
