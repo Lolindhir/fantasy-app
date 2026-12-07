@@ -819,6 +819,16 @@ def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
             result["qualityState"] = "invalid"
             result["reason"] = "season-quality-policy-unverified"
 
+    last_success = path_result.get("lastSuccess") or {}
+    start = parse_time(last_success.get("jobStartedAt"))
+    end = parse_time(last_success.get("updatedAt"))
+    newer_than_checkout = checkout_cutoff is not None and end is not None and end >= checkout_cutoff
+
+    def incomplete_refresh(state: str, reason: str) -> JsonDict:
+        if newer_than_checkout:
+            return {**result, "refreshState": "unknown", "state": "pending", "reason": "job-newer-than-checkout"}
+        return {**result, "refreshState": state, "state": state, "reason": reason}
+
     heartbeat = None
     try:
         heartbeat = json.loads((root / config["heartbeatPath"]).read_text(encoding="utf-8"))
@@ -832,21 +842,13 @@ def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
             result.update(refreshState="failed", state="failed", reason="heartbeat-not-successful")
             return result
     except FileNotFoundError:
-        result.update(refreshState="missing", state="missing", reason="heartbeat-missing")
-        return result
+        return incomplete_refresh("missing", "heartbeat-missing")
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
-        result.update(refreshState="invalid", state="invalid", reason="heartbeat-invalid")
-        return result
-    last_success = path_result.get("lastSuccess") or {}
-    start = parse_time(last_success.get("jobStartedAt"))
-    end = parse_time(last_success.get("updatedAt"))
+        return incomplete_refresh("invalid", "heartbeat-invalid")
     if not start or not end or not start <= stamp <= end:
         # A run can finish after the checkout was pinned. Wait for the next
         # consistent read rather than page on this specific observation race.
-        pending = checkout_cutoff is not None and end is not None and end >= checkout_cutoff
-        result.update(refreshState="unknown", state="pending" if pending else "unknown",
-                      reason="job-newer-than-checkout" if pending else "heartbeat-not-bound-to-successful-job")
-        return result
+        return incomplete_refresh("unknown", "heartbeat-not-bound-to-successful-job")
     if (now - stamp).total_seconds() > config["maxAgeMinutes"] * 60:
         result.update(refreshState="stale", state="stale", reason="heartbeat-too-old")
         return result
@@ -921,12 +923,14 @@ def apply_provider_health(root: Path, workflow: str, entry: JsonDict, result: Js
         old = prior.get(key)
         good = (evidence["state"] in {"fresh-changed", "fresh-unchanged"}
                 and path_result["executionState"] == "success")
-        quality_inactive = (evidence["qualityState"] == "inactive" and old
-                            and (old.get("details") or {}).get("qualityState") in {"unusable", "invalid"})
+        if evidence["qualityState"] == "inactive" and old and old.get("evidenceAxis") == "quality":
+            # Resolve only the old quality incident; current bad publication
+            # evidence can still open its own independent incident.
+            old = None
         bad_current = (path_result["executionState"] == "success"
                        and evidence["state"] not in {"fresh-changed", "fresh-unchanged", "pending"}
                        and path_result["freshnessState"] == "fresh")
-        if good or quality_inactive or (not old and not bad_current):
+        if good or (not old and not bad_current):
             continue
         if not path_result["notify"]:
             continue
@@ -936,12 +940,22 @@ def apply_provider_health(root: Path, workflow: str, entry: JsonDict, result: Js
             "incidentKey": incident_key(f"{workflow}#{key}", "provider-source-health", onset),
             "type": "provider-source-health", "workflow": workflow, "executionPath": key,
             "jobName": path_result["jobName"], "category": entry["category"], "onset": onset,
+            "evidenceAxis": old.get("evidenceAxis", "publication") if old else (
+                "quality" if evidence["refreshState"] == "fresh" and evidence["qualityState"] in {"unusable", "invalid"}
+                else "publication"),
             "lastSuccess": path_result["lastSuccess"], "latestRun": path_result["latestRelevantRun"],
             "details": {**evidence, "executionState": path_result["executionState"]},
         }
         incidents.append(incident)
         path_result["status"] = "incident"
         path_result["incidentKeys"].append(incident["incidentKey"])
+    provider_paths = [result["executionPaths"][key] for key in entry["providerEvidence"]]
+    result["providerSourceStatus"] = (
+        "degraded" if any(item["sourceEvidence"]["state"] not in {"fresh-changed", "fresh-unchanged", "pending"}
+                          or item["executionState"] != "success" for item in provider_paths)
+        else "pending" if any(item["sourceEvidence"]["state"] == "pending" for item in provider_paths)
+        else "verified"
+    )
     if incidents:
         result["status"] = "incident"
         result["incidentKeys"].extend(item["incidentKey"] for item in incidents)

@@ -25,9 +25,10 @@ jobs:
         shell: bash
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
-      # Issue #1263 G5 E6: the snapshot reads only the policy, the scheduler schedule, the workflow inventory and
-      # tools/, and writes only workflow-health.json on the isolated state branch. A sparse/blobless checkout skips
-      # the multi-gigabyte data trees (about 48 s of a 100 s run, 48 runs a day). /workflow-health.json keeps the
+      # Issue #1263 G5 E6 / #1818: the snapshot reads the policy, schedule, workflow inventory, tools/,
+      # six provider heartbeats, one quality observation, the registry and canonical schedule partitions.
+      # It writes only workflow-health.json on the isolated state branch. Sparse/blobless checkout still skips
+      # the multi-gigabyte source, derived and App data trees. /workflow-health.json keeps the
       # state-branch switch of the publish step free of sparse-path conflicts. An incomplete profile falls back to a
       # complete checkout (verify step below). Token, concurrency, permissions and the publish step are unchanged.
       - name: Checkout main (sparse, blobless)
@@ -41,7 +42,12 @@ jobs:
             /.github/
             /tools/
             /.ai-context/manual/workflow-monitoring.yaml
-            /data-source/market/_status/
+            /data-source/market/_status/fantasypros.json
+            /data-source/market/_status/fantasycalc.json
+            /data-source/market/_status/fantasy-football-calculator.json
+            /data-source/market/_status/fftoday.json
+            /data-source/market/_status/cbs-sports.json
+            /data-source/market/_status/sleeper.json
             /data-source/providers/fantasy-football-calculator/observation.json
             /data-source/external-registry.json
             /data-source/nfl/schedules/
@@ -56,6 +62,16 @@ jobs:
           for path in tools/build_workflow_health_snapshot.py tools/tests/test_build_workflow_health_snapshot.py .ai-context/manual/workflow-monitoring.yaml .github/workflow-schedules.json .github/workflows; do
             [[ -e "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
+          # A truly absent provider file is evidence, not a reason to require
+          # a full checkout; a tracked file hidden by a broken sparse profile is.
+          for path in data-source/market/_status/{fantasypros,fantasycalc,fantasy-football-calculator,fftoday,cbs-sports,sleeper}.json data-source/providers/fantasy-football-calculator/observation.json data-source/external-registry.json; do
+            if git cat-file -e "HEAD:$path" 2>/dev/null && [[ ! -f "$path" ]]; then
+              echo "::warning::Missing tracked sparse provider input: $path"; missing=1
+            fi
+          done
+          if git cat-file -e HEAD:data-source/nfl/schedules 2>/dev/null && [[ ! -d data-source/nfl/schedules ]]; then
+            echo "::warning::Missing tracked canonical schedules"; missing=1
+          fi
           if (( missing != 0 )); then
             git sparse-checkout disable
             echo "- Snapshot checkout: sparse profile incomplete, complete checkout used" >> "$GITHUB_STEP_SUMMARY"

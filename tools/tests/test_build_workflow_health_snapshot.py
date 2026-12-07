@@ -129,7 +129,9 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.publish()
         result, first = self.apply()
         self.assertEqual(result["status"], "incident")
+        self.assertEqual(result["providerSourceStatus"], "degraded")
         self.assertEqual(len(first), 1)
+        self.assertEqual(first[0]["evidenceAxis"], "quality")
         module.carry_incident_observation_state(first, None, self.now, 24)
         self.assertTrue(first[0]["notificationDue"])
         previous = {"generatedAt": module.iso_time(self.now), "incidents": first}
@@ -139,6 +141,7 @@ class ProviderEvidenceTests(unittest.TestCase):
         _, retained = self.apply(previous)
         module.carry_incident_observation_state(retained, previous, self.now + timedelta(minutes=30), 24)
         self.assertEqual(retained[0]["incidentKey"], first[0]["incidentKey"])
+        self.assertEqual(retained[0]["evidenceAxis"], "quality")
         self.assertFalse(retained[0]["notificationDue"])
         self.assertEqual(self.apply()[1], [])  # no duplicate initial technical incident
         self.path_result.update(executionState="success", freshnessState="fresh")
@@ -162,6 +165,9 @@ class ProviderEvidenceTests(unittest.TestCase):
         cutoff = datetime(2026, 12, 7, 5, 20, tzinfo=timezone.utc)
         self.assertEqual(self.evaluate(cutoff=cutoff)["state"], "pending")
         self.assertEqual(self.evaluate()["state"], "unknown")
+        (self.root / "heartbeat.json").unlink()
+        self.assertEqual(self.evaluate(cutoff=cutoff)["state"], "pending")
+        self.assertEqual(self.evaluate()["state"], "missing")
 
     def test_inactive_quality_does_not_mask_failed_technical_refresh(self):
         now = datetime(2027, 1, 11, 6, 0, tzinfo=timezone.utc)

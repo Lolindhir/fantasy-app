@@ -17,7 +17,17 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "workflow-health-snapshot.yml"
 
+PROVIDER_INPUTS = [
+    *[f"data-source/market/_status/{source}.json" for source in
+      ("fantasypros", "fantasycalc", "fantasy-football-calculator", "fftoday", "cbs-sports", "sleeper")],
+    "data-source/providers/fantasy-football-calculator/observation.json",
+    "data-source/external-registry.json",
+    "data-source/nfl/schedules/2026.json",
+]
 FILES = [
+    *PROVIDER_INPUTS,
+    "data-source/market/_status/unrelated.json",
+    "data-source/providers/fantasy-football-calculator/redraft-ppr-8-team/raw.json",
     "AGENTS.md", "tools/build_workflow_health_snapshot.py", "tools/tests/test_build_workflow_health_snapshot.py",
     ".ai-context/manual/workflow-monitoring.yaml", ".ai-context/manual/domain.yaml",
     ".github/workflow-schedules.json", ".github/workflows/a.yml", ".github/workflows/b.yaml",
@@ -25,11 +35,14 @@ FILES = [
     "public/data/League.json", "src/app/a.ts", "fantasy-management/f.md",
 ]
 NEEDED = [
+    *PROVIDER_INPUTS,
     "tools/build_workflow_health_snapshot.py", "tools/tests/test_build_workflow_health_snapshot.py",
     ".ai-context/manual/workflow-monitoring.yaml", ".github/workflow-schedules.json",
     ".github/workflows/a.yml", ".github/workflows/b.yaml",
 ]
 ABSENT = [
+    "data-source/market/_status/unrelated.json",
+    "data-source/providers/fantasy-football-calculator/redraft-ppr-8-team/raw.json",
     "data-source/nfl/player-stats/2026/1.json", "data-derived/player-valuation/a.json", "public/data/League.json",
     "src/app/a.ts", "fantasy-management/f.md", ".ai-context/manual/domain.yaml",
 ]
@@ -73,13 +86,22 @@ class SnapshotSparseProfileTest(unittest.TestCase):
         self.assertIn("git add workflow-health.json", publish["run"])
         self.assertIn("workflow-health-state", publish["run"])
 
-    def test_profile_contains_inputs_and_state_file_but_no_data_trees(self) -> None:
+    def test_profile_contains_only_explicit_inputs_and_state_file(self) -> None:
         prof = profile()
-        for required in ("/.github/", "/tools/", "/.ai-context/manual/workflow-monitoring.yaml", "/workflow-health.json"):
-            self.assertIn(required, prof)
-        for entry in prof:
-            for bad in ("data-source", "data-derived", "public", "src", "fantasy-management"):
-                self.assertNotIn(bad, entry)
+        expected = {
+            "/.github/", "/tools/", "/.ai-context/manual/workflow-monitoring.yaml", "/workflow-health.json",
+            *("/" + path for path in PROVIDER_INPUTS if "/schedules/" not in path),
+            "/data-source/nfl/schedules/",
+        }
+        self.assertEqual(expected, set(prof))
+        policy = yaml.safe_load((ROOT / ".ai-context/manual/workflow-monitoring.yaml").read_text(encoding="utf-8"))
+        evidence = policy["workflows"][".github/workflows/fm-daily.yml"]["providerEvidence"]
+        self.assertEqual({"/" + item["heartbeatPath"] for item in evidence.values()},
+                         {entry for entry in expected if "/market/_status/" in entry})
+        for item in evidence.values():
+            if item.get("quality"):
+                self.assertIn("/" + item["quality"]["observationPath"], expected)
+                self.assertIn("/" + item["quality"]["registryPath"], expected)
 
     def test_profile_applied_by_git_keeps_all_inputs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
