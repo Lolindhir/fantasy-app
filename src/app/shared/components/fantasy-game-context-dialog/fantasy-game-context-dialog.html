@@ -24,8 +24,8 @@
             </strong>
           </ng-container>
           <ng-template #gameAt><span class="fgc-game-at">@</span></ng-template>
-          <span>{{ selectedGame.StartsAtUtc | date:'EEE, MMM d · HH:mm' }}</span>
-          <span class="fgc-status" [class.fgc-status--live]="gameStageLabel(selectedGame) === 'Live'" [class.fgc-status--final]="gameStageLabel(selectedGame) === 'Final'">
+          <span>{{ gameStageLabel(selectedGame) === 'Unknown' ? 'TBD' : (selectedGame.StartsAtUtc | date:'EEE, MMM d · HH:mm') }}</span>
+          <span class="fgc-status" [class.fgc-status--live]="gameStageLabel(selectedGame) === 'Live'" [class.fgc-status--final]="gameStageLabel(selectedGame) === 'Final'" [class.fgc-status--unknown]="gameStageLabel(selectedGame) === 'Unknown'">
             {{ gameStageLabel(selectedGame) }}
           </span>
         </div>
@@ -267,8 +267,8 @@
               </button>
 
               <div class="fgc-timeline-meta">
-                <span>{{ row.StartsAtUtc | date:'EEE · HH:mm' }}</span>
-                <span class="fgc-status" [class.fgc-status--live]="gameStageLabel(linkedGame) === 'Live'" [class.fgc-status--final]="gameStageLabel(linkedGame) === 'Final'">{{ gameStageLabel(linkedGame) }}</span>
+                <span>{{ gameStageLabel(linkedGame) === 'Unknown' ? 'TBD' : (row.StartsAtUtc | date:'EEE · HH:mm') }}</span>
+                <span class="fgc-status" [class.fgc-status--live]="gameStageLabel(linkedGame) === 'Live'" [class.fgc-status--final]="gameStageLabel(linkedGame) === 'Final'" [class.fgc-status--unknown]="gameStageLabel(linkedGame) === 'Unknown'">{{ gameStageLabel(linkedGame) }}</span>
                 <span *ngIf="isFinalWindow(selectedMatchup, row.GameID)" class="fgc-final-window-chip">Final window</span>
               </div>
             </div>
