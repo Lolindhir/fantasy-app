@@ -207,6 +207,7 @@ jobs:
             fetch: |
               python -m tools.external_source.fantasy_football_calculator --skip-unchanged
             source_id: fantasy-football-calculator
+            quality_observation: data-source/providers/fantasy-football-calculator/observation.json
             content_path: data-source/market/adp/fantasy-football-calculator
             stage_paths: >-
               data-source/market/adp/fantasy-football-calculator
@@ -293,6 +294,7 @@ jobs:
           --workflow "${{ matrix.label }}"
           --trigger "${{ github.event_name }}"
           --content-path "${{ matrix.content_path }}"
+          --quality-observation "${{ matrix.quality_observation }}"
           --output "${{ matrix.status_path }}"
 
       - name: Commit and push updates

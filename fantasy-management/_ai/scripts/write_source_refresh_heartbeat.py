@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 from datetime import datetime, timezone
@@ -61,6 +62,26 @@ def build_heartbeat(
     }
 
 
+def quality_observation_witness(
+    path: Path, *, source_id: str, checked_at: datetime
+) -> dict[str, str]:
+    # The current successful fetch must actually have produced the observation.
+    # An unchanged, pre-existing observation cannot witness a new refresh.
+    if not detect_content_changed([str(path)]):
+        raise ValueError(f"Quality observation was not refreshed: {path}")
+    raw = path.read_bytes()
+    observation = json.loads(raw)
+    if (observation.get("schema_version") != 1
+            or observation.get("source_id") != source_id
+            or observation.get("technical_status") != "success"):
+        raise ValueError(f"Invalid quality observation identity/status: {path}")
+    observed_at = _as_utc(datetime.fromisoformat(observation["checked_at"].replace("Z", "+00:00")))
+    checked_at = _as_utc(checked_at)
+    if observed_at > checked_at or observed_at.astimezone(BERLIN).date() != checked_at.astimezone(BERLIN).date():
+        raise ValueError(f"Quality observation is not from this refresh date: {path}")
+    return {"sha256": hashlib.sha256(raw).hexdigest(), "checked_at": _iso_z(observed_at)}
+
+
 def write_heartbeat(
     *,
     output_path: Path,
@@ -69,15 +90,21 @@ def write_heartbeat(
     trigger: str,
     content_paths: list[str],
     checked_at: datetime | None = None,
+    quality_observation: Path | None = None,
 ) -> dict[str, object]:
+    checked_at = checked_at or _utc_now()
     heartbeat = build_heartbeat(
         source_id=source_id,
         workflow=workflow,
         trigger=trigger,
         content_paths=content_paths,
         content_changed=detect_content_changed(content_paths),
-        checked_at=checked_at or _utc_now(),
+        checked_at=checked_at,
     )
+    if quality_observation is not None:
+        heartbeat["quality_observation"] = quality_observation_witness(
+            quality_observation, source_id=source_id, checked_at=checked_at
+        )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(heartbeat, indent=2) + "\n", encoding="utf-8")
     return heartbeat
@@ -91,6 +118,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--workflow", required=True)
     parser.add_argument("--trigger", required=True)
     parser.add_argument("--content-path", action="append", default=[])
+    parser.add_argument("--quality-observation", help="Optional current provider quality observation to bind to the heartbeat.")
     parser.add_argument("--output")
     parser.add_argument("--checked-at", help="Optional ISO timestamp for deterministic tests/debugging.")
     return parser.parse_args()
@@ -107,6 +135,7 @@ def main() -> int:
         trigger=args.trigger,
         content_paths=args.content_path,
         checked_at=checked_at,
+        quality_observation=Path(args.quality_observation) if args.quality_observation else None,
     )
     print(
         "Recorded successful refresh heartbeat for {} at {}; content_changed={}.".format(

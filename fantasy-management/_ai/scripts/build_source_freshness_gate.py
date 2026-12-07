@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from datetime import datetime, time, timezone
@@ -131,6 +132,8 @@ def _evaluate_heartbeat_source(root: Path, source: dict[str, Any], now: datetime
         "age_minutes": age,
         "content_changed": heartbeat.get("content_changed"),
         "trigger": heartbeat.get("trigger"),
+        **({"quality_observation": heartbeat.get("quality_observation")}
+           if source.get("quality_observation") else {}),
     }
 
 
@@ -149,7 +152,8 @@ def _evaluate_observation_quality(
         return {**result, "status": "missing", "quality_status": "missing",
                 "reason": "quality_observation_missing"}
     try:
-        observation = _load_json(path)
+        raw = path.read_bytes()
+        observation = json.loads(raw)
         if (observation.get("schema_version") != 1
                 or observation.get("source_id") != source["id"]
                 or observation.get("technical_status") != "success"):
@@ -164,6 +168,13 @@ def _evaluate_observation_quality(
                 or _age_minutes(now, observed) > float(source["max_age_minutes"])):
             return {**result, "status": "stale", "quality_status": "stale",
                     "reason": "quality_observation_not_current_cycle",
+                    "quality_checked_at": _iso_z(observed)}
+        binding = result.get("quality_observation")
+        if (not isinstance(binding, dict)
+                or binding.get("sha256") != hashlib.sha256(raw).hexdigest()
+                or binding.get("checked_at") != _iso_z(observed)):
+            return {**result, "status": "invalid", "quality_status": "invalid",
+                    "reason": "quality_observation_heartbeat_mismatch",
                     "quality_checked_at": _iso_z(observed)}
         datasets = {}
         for dataset_id in config["dataset_ids"]:

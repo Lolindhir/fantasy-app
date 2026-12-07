@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 
 def _load_module(name: str, relative_path: str):
@@ -199,7 +201,17 @@ class SourceFreshnessGateTests(unittest.TestCase):
                         "sample": {"age_days": 59}, "max_sample_age_days": 45, "publishable": False},
             },
         }
+        def bind_observation():
+            heartbeat_path = self.root / "data-source/market/_status/fantasycalc.json"
+            heartbeat = json.loads(heartbeat_path.read_text(encoding="utf-8"))
+            heartbeat["quality_observation"] = {
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "checked_at": observation["checked_at"],
+            }
+            heartbeat_path.write_text(json.dumps(heartbeat), encoding="utf-8")
+
         path.write_text(json.dumps(observation), encoding="utf-8")
+        bind_observation()
         report = freshness.evaluate_gate(root=self.root, config=self.config, now=self.NOW)
         source = report["sources"][1]
         self.assertEqual("fresh", source["refresh_status"])
@@ -213,6 +225,10 @@ class SourceFreshnessGateTests(unittest.TestCase):
             {"sample_age_status": "current", "sample": {"age_days": 45}, "publishable": True}
         )
         path.write_text(json.dumps(observation), encoding="utf-8")
+        mismatch = freshness.evaluate_gate(root=self.root, config=self.config, now=self.NOW)["sources"][1]
+        self.assertEqual("invalid", mismatch["status"])
+        self.assertEqual("quality_observation_heartbeat_mismatch", mismatch["reason"])
+        bind_observation()
         report = freshness.evaluate_gate(root=self.root, config=self.config, now=self.NOW)
         self.assertEqual("fresh", report["sources"][1]["status"])
         self.assertEqual("ok", report["overall_status"])
@@ -409,6 +425,36 @@ class SourceFreshnessGateTests(unittest.TestCase):
             self.assertEqual("inactive_by_policy", item["runtime_status"])
             self.assertFalse(item["execution_allowed"])
             self.assertIsNone(item["no_event_conclusion_allowed"])
+
+    def test_quality_heartbeat_binds_changed_observation_even_without_ranking_change(self) -> None:
+        path = self.root / "observation.json"
+        output = self.root / "heartbeat.json"
+        observation = {"schema_version": 1, "source_id": "ffc", "technical_status": "success",
+                       "checked_at": "2026-08-18T03:30:00Z"}
+        path.write_text(json.dumps(observation), encoding="utf-8")
+        checked_at = datetime(2026, 8, 18, 3, 32, tzinfo=timezone.utc)
+        kwargs = dict(output_path=output, source_id="ffc", workflow="FFC",
+                      trigger="repository_dispatch", content_paths=["rankings"],
+                      checked_at=checked_at, quality_observation=path)
+        with mock.patch.object(heartbeat_writer, "detect_content_changed",
+                               side_effect=lambda paths: paths == [str(path)]):
+            heartbeat = heartbeat_writer.write_heartbeat(**kwargs)
+        self.assertFalse(heartbeat["content_changed"])
+        self.assertEqual("success", heartbeat["status"])
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
+                         heartbeat["quality_observation"]["sha256"])
+        self.assertEqual(observation["checked_at"], heartbeat["quality_observation"]["checked_at"])
+        before = output.read_bytes()
+        with mock.patch.object(heartbeat_writer, "detect_content_changed", return_value=False):
+            with self.assertRaisesRegex(ValueError, "was not refreshed"):
+                heartbeat_writer.write_heartbeat(**kwargs)
+        self.assertEqual(before, output.read_bytes())
+        observation["source_id"] = "wrong"
+        path.write_text(json.dumps(observation), encoding="utf-8")
+        with mock.patch.object(heartbeat_writer, "detect_content_changed", return_value=True):
+            with self.assertRaisesRegex(ValueError, "identity/status"):
+                heartbeat_writer.write_heartbeat(**kwargs)
+        self.assertEqual(before, output.read_bytes())
 
     def test_heartbeat_writer_records_success_without_equating_unchanged_with_failure(self) -> None:
         heartbeat = heartbeat_writer.build_heartbeat(

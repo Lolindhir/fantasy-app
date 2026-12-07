@@ -51,6 +51,14 @@ class SourceRefreshFreshnessWorkflowTests(unittest.TestCase):
                 )
                 self.assertIn(f"{heartbeat_dir}/{heartbeat_file}", providers_job)
 
+    def test_ffc_heartbeat_witness_is_in_existing_provider_publication_scope(self) -> None:
+        workflow = self._read(self.FM_DAILY)
+        ffc = workflow.split("          - id: ffc-adp\n", 1)[1].split("          - id: fftoday\n", 1)[0]
+        self.assertIn("quality_observation: data-source/providers/fantasy-football-calculator/observation.json", ffc)
+        self.assertIn('--quality-observation "${{ matrix.quality_observation }}"', workflow)
+        self.assertIn("data-source/providers/fantasy-football-calculator\n", ffc)
+        self.assertIn("data-source/market/_status/fantasy-football-calculator.json", ffc)
+
     def test_source_workflows_use_shared_race_safe_publisher(self) -> None:
         workflow = self._read(self.FM_DAILY)
 
