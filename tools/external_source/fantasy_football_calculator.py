@@ -31,6 +31,8 @@ from external_source.fantasy_football_calculator_adp_core import (  # noqa: E402
     FantasyFootballCalculatorFetchError,
     build_source_url,
     fetch_payload,
+    inspect_payload,
+    sample_age_status,
     parse_players,
     parse_timestamp,
     request_parameters,
@@ -136,13 +138,20 @@ def main(argv: list[str] | None = None) -> int:
                     args.timeout,
                 )
 
-            sample = validate_payload(
-                payload,
-                config,
-                season=args.season,
-                fetched_at=fetched_at,
-                max_stale_days=args.max_stale_days,
-            )
+            if args.dry_run:
+                # Read-only diagnostics can inspect old samples without
+                # making them eligible for any publication or heartbeat.
+                sample = inspect_payload(
+                    payload, config, season=args.season, fetched_at=fetched_at
+                )
+            else:
+                sample = validate_payload(
+                    payload,
+                    config,
+                    season=args.season,
+                    fetched_at=fetched_at,
+                    max_stale_days=args.max_stale_days,
+                )
             rows, diagnostics = parse_players(payload, config, sample)
             quality = evaluate_dataset_coverage(
                 contract,
@@ -195,16 +204,27 @@ def main(argv: list[str] | None = None) -> int:
                     }
 
         if args.dry_run:
+            stale = False
             for dataset_id, observation in observations.items():
+                sample = observation["sample"]
+                age_status = sample_age_status(sample, args.max_stale_days)
+                stale = stale or age_status == "stale"
+                publishable = observation["publishable"] and age_status == "current"
                 print(
                     f"FFC ADP ranking={dataset_id} "
                     f"rows={observation['observed_rows']} "
                     f"coverage={observation['coverage_status']} "
                     f"minimum={observation['minimum_usable_rows']} "
                     f"expected={observation['expected_minimum_rows']} "
-                    f"phase={season_context['phase']}"
+                    f"phase={season_context['phase']} "
+                    f"technical=valid sample_end={sample['end_date']} "
+                    f"sample_age_days={sample['age_days']} "
+                    f"sample_age_status={age_status} "
+                    f"publishable={str(publishable).lower()}"
                 )
-            return 0
+            # Preserve the nonzero stale-sample result; this is diagnostic,
+            # not a bypass of the existing production publication gate.
+            return 1 if stale else 0
 
         for item in prepared:
             paths, created = write_format(

@@ -316,6 +316,59 @@ class FantasyFootballCalculatorAdpTests(unittest.TestCase):
                 ).exists()
             )
 
+
+    def test_dry_run_reports_age_and_coverage_for_both_formats_without_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write_runtime_contracts(root)
+            ppr_path, two_qb_path = root / "ppr.json", root / "2qb.json"
+            ppr = self.make_payload("ppr-8-team", offense_rows=2, end_date="2026-09-15")
+            two_qb = self.make_payload("2qb-10-team", offense_rows=123, end_date="2026-10-08")
+            ppr_path.write_text(json.dumps(ppr), encoding="utf-8")
+            two_qb_path.write_text(json.dumps(two_qb), encoding="utf-8")
+            args = ["--repo-root", str(root), "--season", "2026",
+                    "--fetched-at", "2026-12-06T04:22:00Z",
+                    "--input", f"ppr-8-team={ppr_path}",
+                    "--input", f"2qb-10-team={two_qb_path}"]
+            before = {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            output = io.StringIO()
+            with redirect_stdout(output):
+                result = module.main([*args, "--dry-run"])
+            self.assertEqual(1, result)
+            lines = {line.split()[2]: line for line in output.getvalue().splitlines()}
+            ppr_line = lines["ranking=redraft-ppr-8-team"]
+            qb_line = lines["ranking=redraft-2qb-10-team"]
+            kicker_line = lines["ranking=redraft-ppr-8-team-kicker"]
+            self.assertIn("coverage=insufficient_coverage", ppr_line)
+            self.assertIn("sample_age_days=82", ppr_line)
+            self.assertIn("coverage=usable", qb_line)
+            self.assertIn("sample_age_days=59", qb_line)
+            for line in (ppr_line, qb_line, kicker_line):
+                self.assertIn("technical=valid", line)
+                self.assertIn("sample_age_status=stale", line)
+                self.assertIn("publishable=false", line)
+            self.assertEqual(before, {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()})
+            # The normal production path must still reject the old sample and
+            # preserve every input/last-good artifact byte-for-byte.
+            self.assertEqual(1, module.main(args))
+            self.assertEqual(before, {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()})
+
+    def test_inspection_keeps_response_identity_and_date_validation(self):
+        config = module.FORMAT_CONFIGS["ppr-8-team"]
+        fetched_at = datetime(2026, 12, 6, tzinfo=timezone.utc)
+        payload = self.make_payload(end_date="2026-09-15")
+        sample = module.inspect_payload(payload, config, season=2026, fetched_at=fetched_at)
+        self.assertEqual("stale", module.sample_age_status(sample))
+        self.assertEqual("current", module.sample_age_status({"age_days": 45}))
+        self.assertEqual("stale", module.sample_age_status({"age_days": 46}))
+        payload["meta"]["teams"] = 10
+        with self.assertRaisesRegex(module.FantasyFootballCalculatorFetchError, "team count"):
+            module.inspect_payload(payload, config, season=2026, fetched_at=fetched_at)
+        payload["meta"]["teams"] = 8
+        payload["meta"]["end_date"] = "2026-12-07"
+        with self.assertRaisesRegex(module.FantasyFootballCalculatorFetchError, "sample dates"):
+            module.inspect_payload(payload, config, season=2026, fetched_at=fetched_at)
+
     def test_rejects_wrong_team_count_and_stale_sample(self):
         config = module.FORMAT_CONFIGS["ppr-8-team"]
         payload = self.make_payload()
