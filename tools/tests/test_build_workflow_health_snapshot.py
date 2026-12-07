@@ -1,4 +1,7 @@
 import importlib.util
+import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -586,6 +589,56 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
             runs, jobs, EVALUATION, NOW, None)
         self.assertEqual(result["executionPaths"]["orchestration-repository_dispatch"]["failureStreak"], 1)
         self.assertIn("orchestration-repository_dispatch", [i["executionPath"] for i in incidents])
+
+
+class PreviousSnapshotContinuityTests(unittest.TestCase):
+    def test_explicit_previous_snapshot_must_exist_and_match_owner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "previous.json"
+            with self.assertRaises(FileNotFoundError):
+                module.load_previous_snapshot(path, "owner/repo", "main")
+            valid = {"schemaVersion": 1, "repository": "owner/repo", "sourceRef": "main",
+                     "generatedAt": module.iso_time(NOW), "workflows": {}, "incidents": []}
+            path.write_text(json.dumps(valid), encoding="utf-8")
+            self.assertEqual(module.load_previous_snapshot(path, "owner/repo", "main"), valid)
+            for invalid in ({}, {**valid, "repository": "other/repo"},
+                            {**valid, "sourceRef": "feature"}, {**valid, "schemaVersion": 2},
+                            {**valid, "incidents": {}}, {**valid, "workflows": None}):
+                path.write_text(json.dumps(invalid), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    module.load_previous_snapshot(path, "owner/repo", "main")
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash required for the existing snapshot workflow")
+    def test_previous_state_load_distinguishes_absence_from_read_failure(self):
+        workflow = module.load_policy(REPOSITORY_ROOT / ".github/workflows/workflow-health-snapshot.yml")
+        steps = workflow["jobs"]["snapshot"]["steps"]
+        loader = next(step["run"] for step in steps if step.get("name") == "Load previous health snapshot")
+        publisher = next(step["run"] for step in steps if step.get("name") == "Publish snapshot to isolated state branch")
+        # No later fetch/rebase can substitute a new parent for the evaluated state.
+        self.assertNotIn("git fetch", publisher)
+        self.assertIn("git push origin HEAD:workflow-health-state", publisher)
+        self.assertNotIn("--force", publisher)
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "previous.json"
+            script = loader.replace("/tmp/previous-workflow-health.json", '"' + str(destination) + '"')
+            for probe, fetch, show, expected in ((2, 0, 0, 0), (128, 0, 0, 128),
+                                                  (0, 128, 0, 128), (0, 0, 128, 128),
+                                                  (0, 0, 0, 0)):
+                destination.unlink(missing_ok=True)
+                stub = f"""git() {{
+                  case "$1" in
+                    ls-remote) return {probe} ;;
+                    fetch) return {fetch} ;;
+                    show) echo '{{}}'; return {show} ;;
+                    *) return 99 ;;
+                  esac
+                }}
+                """
+                completed = subprocess.run(["bash", "-c", stub + script], capture_output=True, text=True)
+                self.assertEqual(completed.returncode, expected, completed.stdout + completed.stderr)
+                if expected == 0:
+                    self.assertEqual(destination.exists(), probe == 0)
+
 
 class SnapshotTests(unittest.TestCase):
     def test_canonical_monitoring_policy_parses(self):

@@ -66,10 +66,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git fetch --depth=1 origin workflow-health-state:refs/remotes/origin/workflow-health-state; then
-            git show origin/workflow-health-state:workflow-health.json > /tmp/previous-workflow-health.json || true
+          state_ref=refs/heads/workflow-health-state
+          # Exit 2 is a positive no-matching-ref result. Transport/auth errors
+          # must not erase the previous snapshot's incident continuity.
+          if git ls-remote --exit-code --heads origin "$state_ref" >/dev/null; then
+            git fetch --depth=1 origin "$state_ref:refs/remotes/origin/workflow-health-state"
+            git show origin/workflow-health-state:workflow-health.json > /tmp/previous-workflow-health.json
           else
-            echo "workflow-health-state branch is missing; the publish step will initialize it."
+            status=$?
+            if [[ "$status" != 2 ]]; then
+              echo "::error::Could not establish whether workflow-health-state exists (exit $status)."
+              exit "$status"
+            fi
+            echo "workflow-health-state branch is confirmed absent; the publish step will initialize it."
           fi
 
       - name: Test snapshot logic
@@ -96,7 +105,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git fetch --depth=1 origin workflow-health-state:refs/remotes/origin/workflow-health-state; then
+          # Publish on exactly the previously read state, not a newer parent
+          # fetched after evaluation. A non-fast-forward push fails closed.
+          if [[ -f /tmp/previous-workflow-health.json ]]; then
             git switch -C workflow-health-state origin/workflow-health-state
           else
             git switch --orphan workflow-health-state

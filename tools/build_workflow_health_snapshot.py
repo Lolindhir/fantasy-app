@@ -945,14 +945,29 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def load_previous_snapshot(path: Path, repository: str, source_ref: str) -> JsonDict:
+    """An explicitly supplied previous snapshot is continuity evidence, not optional cache."""
+    previous = json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(previous, dict) or previous.get("schemaVersion") != 1
+            or previous.get("repository") != repository or previous.get("sourceRef") != source_ref
+            or not isinstance(previous.get("workflows"), dict)
+            or not isinstance(previous.get("incidents"), list)
+            or not parse_time(previous.get("generatedAt"))):
+        raise ValueError(f"Invalid previous workflow-health snapshot: {path}")
+    return previous
+
+
 def main() -> int:
     args = parse_args()
     if not args.token:
         raise RuntimeError("GitHub token is required")
     policy = load_policy(args.policy)
     previous = None
-    if args.previous_snapshot and args.previous_snapshot.exists():
-        previous = json.loads(args.previous_snapshot.read_text(encoding="utf-8"))
+    if args.previous_snapshot is not None:
+        previous = load_previous_snapshot(
+            args.previous_snapshot, args.repository,
+            (policy.get("runEvaluation") or {}).get("defaultBranch", "main"),
+        )
     snapshot = build_snapshot(
         policy=policy,
         repository=args.repository,

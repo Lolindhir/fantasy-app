@@ -49,7 +49,9 @@ snapshot:
   principles:
   - The snapshotter reads this policy and GitHub Actions run metadata but does not send notifications or mutate Issues.
   - The snapshotter writes only the isolated workflow-health-state branch; it must never publish health snapshots to main.
-  - If the state branch does not yet exist, the snapshot producer initializes it as an orphan branch containing only monitoring state.
+  - If the state branch is positively confirmed absent (git ls-remote exit 2), the snapshot producer initializes it as an orphan branch containing only monitoring state.
+  - Previous-state transport/authentication errors, missing snapshot files on an existing branch and invalid previous snapshots fail closed; they never initialize empty incident history.
+  - Snapshot publication uses the previously read state commit as its parent; a non-fast-forward push fails closed instead of overwriting newer continuity evidence. No force push.
   - The central scheduler owns the `:07` and `:37` Health due slots according to `.github/workflow-schedules.json`.
   - Only scheduler targets whose configured profile has `healthBarrier: true` can delay Workflow Health. The current `productive` profile is blocking; `maintenance` and `observer` are not.
   - A productive target that will be dispatched in the same scheduler tick is a hard barrier while the retained Health due slot is younger than its 30-minute absolute starvation limit.
