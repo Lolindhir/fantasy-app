@@ -168,7 +168,7 @@ scheduler:
     policyKey: apiErrorPolicy.failAfterConsecutiveTicks
     implementation: tools/run-workflow-scheduler-entry.cjs (read retry) and tools/run-workflow-scheduler-runtime.cjs (decision and counter)
     retryRule: >-
-      Workflow-run list reads (primary and fallback) retry HTTP 429, 500, 502, 503, 504, network aborts and timeouts up to three times with backoff of about 2, 5 and 10 seconds plus jitter (retry-after honoured on 429, capped at 30 s); every retry is logged as a warning with workflow and attempt. 401, 403, 404, 422 and all other errors are not retried and fail the run immediately.
+      Workflow-run list reads (primary and fallback), exact historical run reads and manual-scope job evidence reads retry HTTP 429, 500, 502, 503, 504, network aborts and timeouts up to three times with backoff of about 2, 5 and 10 seconds plus jitter (retry-after honoured on 429, capped at 30 s); every retry is logged as a warning with workflow and attempt. 401, 403, 404, 422 and all other errors are not retried and fail the run immediately.
     dispatchRule: >-
       createDispatchEvent is never repeated blindly because a 5xx leaves it unknown whether the event was delivered. A transient dispatch failure records no run state and counts as an API error for that tick; the next tick sees a landed run as in-flight or dispatches again, so the existing observation logic (ADR-034) prevents duplicates.
     decisionRule: >-

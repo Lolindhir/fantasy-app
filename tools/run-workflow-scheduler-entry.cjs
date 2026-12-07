@@ -89,29 +89,34 @@ function createStateReadRetryClient({
   const rest = Object.create(github.rest);
   rest.repos = repos;
 
-  // Workflow-run list reads are idempotent: retry transient failures (5xx, 429, network) with backoff and jitter.
-  // Dispatch events are deliberately not wrapped because a 5xx leaves it unknown whether the event was delivered.
-  if (typeof github.rest.actions?.listWorkflowRuns === 'function') {
+  // These explicit Actions reads are idempotent, including historical run
+  // witnesses and job evidence. Never retry dispatch or other mutations here.
+  const readMethods = ['listWorkflowRuns', 'getWorkflowRun', 'listJobsForWorkflowRun'];
+  const availableReads = readMethods.filter((name) => typeof github.rest.actions?.[name] === 'function');
+  if (availableReads.length) {
     if (!Array.isArray(apiRetryDelaysMs) || apiRetryDelaysMs.some((value) => !Number.isInteger(value) || value < 0)) {
       throw new Error('API-read retry delays must be non-negative integer milliseconds');
     }
-    const originalList = github.rest.actions.listWorkflowRuns.bind(github.rest.actions);
     const actions = Object.create(github.rest.actions);
-    actions.listWorkflowRuns = async (args) => {
-      for (let attempt = 0; ; attempt += 1) {
-        try {
-          return await originalList(args);
-        } catch (error) {
-          if (!isTransientStateReadError(error) || attempt >= apiRetryDelaysMs.length) throw error;
-          const delayMs = Math.max(apiRetryDelaysMs[attempt], retryAfterMs(error)) + jitterFn();
-          core.warning(
-            `listWorkflowRuns for ${args?.workflow_id || 'unknown workflow'}${args?.event ? ` (event ${args.event})` : ''} failed transiently `
-            + `(${describeError(error)}); retrying in ${delayMs} ms (attempt ${attempt + 2}/${apiRetryDelaysMs.length + 1}).`,
-          );
-          await sleepFn(delayMs);
+    for (const name of availableReads) {
+      const read = github.rest.actions[name].bind(github.rest.actions);
+      actions[name] = async (args) => {
+        for (let attempt = 0; ; attempt += 1) {
+          try {
+            return await read(args);
+          } catch (error) {
+            if (!isTransientStateReadError(error) || attempt >= apiRetryDelaysMs.length) throw error;
+            const delayMs = Math.max(apiRetryDelaysMs[attempt], retryAfterMs(error)) + jitterFn();
+            const subject = args?.workflow_id || (args?.run_id ? `run #${args.run_id}` : 'unknown workflow/run');
+            core.warning(
+              `${name} for ${subject}${args?.event ? ` (event ${args.event})` : ''} failed transiently `
+              + `(${describeError(error)}); retrying in ${delayMs} ms (attempt ${attempt + 2}/${apiRetryDelaysMs.length + 1}).`,
+            );
+            await sleepFn(delayMs);
+          }
         }
-      }
-    };
+      };
+    }
     rest.actions = actions;
   }
   const wrappedGithub = Object.create(github);
