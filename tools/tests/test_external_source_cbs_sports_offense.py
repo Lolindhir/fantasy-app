@@ -157,7 +157,7 @@ class CBSSportsOffenseTests(unittest.TestCase):
             ({"RB": rb, "WR": fixture("WR", id_offset=1000)}, "no unique proper-page duplicate"),
             ({"RB": rb, "WR": fixture("WR", id_offset=1000, first_id=1000, negative_field="rush_yards")}, "disagrees in"),
             ({"RB": rb, "WR": good_wr.replace("Player 0</a> WR DAL", "Other 0</a> WR DAL", 1)}, "disagrees in"),
-            ({"RB": rb, "WR": good_wr, "TE": fixture("TE", id_offset=3000, first_id=1000)}, "no unique proper-page duplicate"),
+            ({"RB": rb, "WR": good_wr, "TE": fixture("TE", id_offset=3000, first_id=1000)}, "Conflicting CBS cross-page identity"),
             ({"RB": fixture("RB", first_source_position="WR", row_count=20), "WR": good_wr}, "Too few CBS RB"),
             ({"RB": rb, "WR": fixture("WR", id_offset=1000, first_id=1000, next_page=True)}, "paginated"),
             ({"TE": fixture("TE", first_source_position="WR"), "WR": good_wr}, "incompatible field sets"),
