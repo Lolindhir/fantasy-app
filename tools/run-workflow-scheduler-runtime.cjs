@@ -11,6 +11,18 @@ const FALLBACK_DECISIONS = new Set([...OBSERVATION_DECISIONS, 'dispatch']);
 function validateConfig(config) {
   base.validateConfig(config);
   for (const target of config.targets) {
+    if (target.fullSuccessJobs !== undefined) {
+      const maps = target.fullSuccessJobs;
+      const valid = (map) => map && typeof map === 'object' && !Array.isArray(map)
+        && Object.keys(map).length > 0 && Object.entries(map).every(([name, steps]) =>
+          name.trim() && Array.isArray(steps) && steps.length > 0
+          && steps.every((step) => typeof step === 'string' && step.trim())
+          && new Set(steps).size === steps.length);
+      if (target.manualSuccessJobs !== undefined || !maps || !valid(maps.daily)
+          || !valid(maps.monday) || Object.keys(maps).some((key) => !['daily', 'monday'].includes(key))) {
+        throw new Error(`Invalid fullSuccessJobs for ${target.id}`);
+      }
+    }
     if (target.manualSuccessJobs === undefined) continue;
     const required = target.manualSuccessJobs;
     if (!target.satisfyingEvents.includes('workflow_dispatch') || !required
@@ -99,8 +111,33 @@ function observationDecision(baseResult, cycleDue, latestDue, retryPolicy, state
   };
 }
 
-function hasScopedSlotProof(target, slot) {
+function scopeForDue(target, due) {
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: target.timezone, weekday: 'short' }).format(due);
+  return weekday === 'Mon' ? 'monday' : 'daily';
+}
+
+function requiredScopeJobs(target, scope) {
+  const required = { ...target.fullSuccessJobs.daily };
+  if (scope === 'monday') {
+    for (const [job, steps] of Object.entries(target.fullSuccessJobs.monday)) {
+      required[job] = [...new Set([...(required[job] || []), ...steps])];
+    }
+  }
+  return required;
+}
+
+function hasScopedSlotProof(target, slot, due) {
+  if (target.fullSuccessJobs) {
+    return slot?.dueAt === due?.toISOString()
+      && slot.scopeProof === JSON.stringify(target.fullSuccessJobs)
+      && slot.scopeObligation === scopeForDue(target, due);
+  }
   return !target.manualSuccessJobs || slot?.scopeProof === JSON.stringify(target.manualSuccessJobs);
+}
+
+function runSatisfiesScopedSlot(run, target, due, ref) {
+  return base.runSatisfiesSlot(run, target, due, ref)
+    && (!target.fullSuccessJobs || run.schedulerFullScopeEvidence?.[scopeForDue(target, due)] === 'full');
 }
 
 function satisfiedByScopedRun(target, baseResult, due, run, slot, now) {
@@ -109,6 +146,14 @@ function satisfiedByScopedRun(target, baseResult, due, run, slot, now) {
     evaluation.satisfiedSlot = {
       ...evaluation.satisfiedSlot,
       scopeProof: JSON.stringify(target.manualSuccessJobs),
+      satisfyingEvent: run.event,
+    };
+  }
+  if (target.fullSuccessJobs) {
+    evaluation.satisfiedSlot = {
+      ...evaluation.satisfiedSlot,
+      scopeProof: JSON.stringify(target.fullSuccessJobs),
+      scopeObligation: scopeForDue(target, due),
       satisfyingEvent: run.event,
     };
   }
@@ -126,12 +171,12 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
   const baseResult = { id: target.id, workflow: target.workflow, profile: target.profile, healthBarrier: profile.healthBarrier };
   if (!latestDue) return { result: { ...baseResult, decision: 'no-due-slot-in-lookback' }, nextState: null };
 
-  const latestSuccess = runs.find((run) => base.runSatisfiesSlot(run, target, latestDue, ref));
+  const latestSuccess = runs.find((run) => runSatisfiesScopedSlot(run, target, latestDue, ref));
   if (latestSuccess) return satisfiedByScopedRun(target, baseResult, latestDue, latestSuccess, satisfiedSlot, now);
   // Legacy cached successes must first be checked against the new scope contract.
   // Never start a replacement merely because historical evidence was not listed.
   if (base.slotCoveredByState(satisfiedSlot, latestDue)) {
-    if (!hasScopedSlotProof(target, satisfiedSlot)) throw new Error(`Unverified cached scope for ${target.id}`);
+    if (!hasScopedSlotProof(target, satisfiedSlot, latestDue)) throw new Error(`Unverified cached scope for ${target.id}`);
     return base.satisfiedByState(baseResult, latestDue, satisfiedSlot);
   }
 
@@ -142,7 +187,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
 
   if (state && state.circuitOpenUntil) {
     const recoveryDue = new Date(state.dueAt);
-    const recovery = runs.find((run) => base.runSatisfiesSlot(run, target, recoveryDue, ref));
+    const recovery = runs.find((run) => runSatisfiesScopedSlot(run, target, recoveryDue, ref));
     if (recovery) {
       state = null;
     } else {
@@ -213,15 +258,30 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
     }
   }
 
+  // A completed but scope-incomplete prior scheduled run is not recovery.
+  // Once a genuinely newer daily slot is due, it must not block that slot
+  // forever. Do not invent a successful old witness or another old retry.
+  if (target.fullSuccessJobs && state && new Date(state.dueAt) < latestDue) {
+    const oldAttempts = base.schedulerAttemptRuns(runs, target, new Date(state.dueAt), ref)
+      .filter((run) => Date.parse(run.created_at) < latestDue.getTime());
+    const newest = oldAttempts.find((run) => !base.isCancelledRun(run));
+    if (newest?.status === 'completed' && newest.conclusion === 'success'
+        && !runSatisfiesScopedSlot(newest, target, new Date(state.dueAt), ref)
+        && !oldAttempts.some((run) => run.status !== 'completed')) {
+      state = null;
+    }
+  }
+
   let cycleDue = state ? new Date(state.dueAt) : latestDue;
   let cycleRuns = runs
     .filter((run) => base.runMatchesSlot(run, target, cycleDue, ref))
     .sort((left, right) => Date.parse(right.created_at || '') - Date.parse(left.created_at || ''));
 
-  const cycleSuccess = cycleRuns.find((run) => run.status === 'completed' && run.conclusion === 'success');
+  const cycleSuccess = cycleRuns.find((run) => runSatisfiesScopedSlot(run, target, cycleDue, ref));
   if (cycleSuccess) {
     const successCreatedAt = Date.parse(cycleSuccess.created_at || '');
-    if (Number.isFinite(successCreatedAt) && successCreatedAt >= latestDue.getTime()) {
+    if (Number.isFinite(successCreatedAt) && successCreatedAt >= latestDue.getTime()
+        && runSatisfiesScopedSlot(cycleSuccess, target, latestDue, ref)) {
       return satisfiedByScopedRun(target, baseResult, latestDue, cycleSuccess, satisfiedSlot, now);
     }
     state = null;
@@ -368,7 +428,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
 const MAX_MANUAL_CANDIDATES = 10;
 const MAX_MANUAL_JOB_PAGES = 5;
 
-async function classifyManualRunScope(github, context, run, required) {
+async function fetchScopeJobs(github, context, run) {
   const jobs = [];
   for (let page = 1; page <= MAX_MANUAL_JOB_PAGES; page++) {
     const response = await github.rest.actions.listJobsForWorkflowRun({
@@ -392,6 +452,10 @@ async function classifyManualRunScope(github, context, run, required) {
       throw new Error(`Truncated manual run job evidence for #${run.id}`);
     }
   }
+  return jobs;
+}
+
+function classifyScopeJobs(jobs, required) {
   // Partial re-runs may retain an earlier real success. A later actual
   // failure supersedes it; skipped jobs alone never prove execution.
   const actual = jobs.filter((job) => !['cancelled', 'skipped', 'neutral'].includes(job.conclusion))
@@ -419,6 +483,62 @@ async function classifyManualRunScope(github, context, run, required) {
   });
   if (outcomes.includes('partial')) return 'partial';
   return outcomes.includes('unknown') ? 'unknown' : 'full';
+}
+
+async function classifyManualRunScope(github, context, run, required) {
+  return classifyScopeJobs(await fetchScopeJobs(github, context, run), required);
+}
+
+async function verifyFullScopeCandidates({ github, context, target, ref, now, lookbackMinutes, runs, targetState, satisfiedSlot, observed }) {
+  const latestDue = base.latestDueSlot(target.cron, target.timezone, now, lookbackMinutes);
+  if (!latestDue || (base.slotCoveredByState(satisfiedSlot, latestDue)
+      && hasScopedSlotProof(target, satisfiedSlot, latestDue))) return runs;
+  const stateDueMs = Date.parse(targetState?.dueAt || '');
+  const earliest = Number.isFinite(stateDueMs) && stateDueMs <= now.getTime()
+    ? new Date(Math.min(stateDueMs, latestDue.getTime())) : latestDue;
+  const candidates = runs.filter((run) => base.runSatisfiesSlot(run, target, earliest, ref))
+    .sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
+  for (const candidate of candidates) {
+    if (!observed.has(candidate.id)) {
+      if (observed.size >= MAX_MANUAL_CANDIDATES) {
+        throw new Error(`Full scope evidence budget exceeded for ${target.id}; refusing an unverified dispatch`);
+      }
+      const jobs = await fetchScopeJobs(github, context, candidate);
+      observed.set(candidate.id, {
+        daily: classifyScopeJobs(jobs, requiredScopeJobs(target, 'daily')),
+        monday: classifyScopeJobs(jobs, requiredScopeJobs(target, 'monday')),
+      });
+    }
+    const verified = { ...candidate, schedulerFullScopeEvidence: observed.get(candidate.id) };
+    // A positive witness for the latest due slot makes older candidates irrelevant.
+    if (runSatisfiesScopedSlot(verified, target, latestDue, ref)) break;
+  }
+  return runs.map((run) => observed.has(run.id)
+    ? { ...run, schedulerFullScopeEvidence: observed.get(run.id) } : run);
+}
+
+function withFullScopeEvidence(evaluation, runs, target, ref, targetState) {
+  const due = new Date(evaluation.result.dueAt || '');
+  if (!Number.isFinite(due.getTime())) return evaluation;
+  const obligation = scopeForDue(target, due);
+  const completed = runs.filter((run) => base.runSatisfiesSlot(run, target, due, ref));
+  const unknown = completed.filter((run) => run.schedulerFullScopeEvidence?.[obligation] !== 'full'
+    && run.schedulerFullScopeEvidence?.[obligation] !== 'partial');
+  const scheduledPartial = completed.filter((run) => run.event === 'repository_dispatch'
+    && run.schedulerFullScopeEvidence?.[obligation] === 'partial');
+  evaluation.result.scopeObligation = obligation;
+  evaluation.result.scopeEvidence = completed.map((run) => ({
+    runId: run.id, event: run.event, outcome: run.schedulerFullScopeEvidence?.[obligation] || 'unknown',
+  }));
+  if ((evaluation.result.decision === 'dispatch' || (evaluation.result.decision === 'awaiting-observation'
+      && !evaluation.result.unobservedDispatches)) && (unknown.length || scheduledPartial.length)) {
+    const { eventType, retryAttempt, ...result } = evaluation.result;
+    return {
+      result: { ...result, decision: 'scope-unproven' },
+      nextState: evaluation.nextState || (targetState?.dueAt === due.toISOString() ? targetState : null),
+    };
+  }
+  return evaluation;
 }
 
 async function verifyManualCandidates({ github, context, target, ref, now, lookbackMinutes, runs, targetState, satisfiedSlot }) {
@@ -484,11 +604,11 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
   let listedRuns = primaryResponse.data.workflow_runs || [];
   const latestDue = base.latestDueSlot(target.cron, target.timezone, now, lookbackMinutes);
   const legacyCovered = latestDue && base.slotCoveredByState(satisfiedSlot, latestDue)
-    && !hasScopedSlotProof(target, satisfiedSlot);
+    && !hasScopedSlotProof(target, satisfiedSlot, latestDue);
   if (legacyCovered) {
     // Migrate only the current cached slot. A newer actual scheduled success
     // needs no legacy lookup; otherwise recover the exact recorded witness.
-    if (!listedRuns.some((run) => run.event !== 'workflow_dispatch'
+    if (target.fullSuccessJobs || !listedRuns.some((run) => run.event !== 'workflow_dispatch'
         && base.runSatisfiesSlot(run, target, latestDue, ref))) {
       const recordedId = satisfiedSlot.runId;
       if (!Number.isInteger(recordedId) || recordedId <= 0) {
@@ -512,6 +632,12 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
     // cache, including the manual job proof, before persisting a new success.
     satisfiedSlot = null;
   }
+  const observed = new Map();
+  if (target.fullSuccessJobs) {
+    listedRuns = await verifyFullScopeCandidates({
+      github, context, target, ref, now, lookbackMinutes, runs: listedRuns, targetState, satisfiedSlot, observed,
+    });
+  }
   const primary = await verifyManualCandidates({
     github, context, target, ref, now, lookbackMinutes,
     runs: listedRuns, targetState, satisfiedSlot,
@@ -520,7 +646,8 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
   let evaluation = evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, primaryRuns, targetState, satisfiedSlot);
   // Before starting a run, also confirm through the unfiltered query that no successful or running run is hiding from the primary list.
   if (!FALLBACK_DECISIONS.has(evaluation.result.decision)) {
-    return withManualScopeEvidence(evaluation, primary.evidence, primaryRuns, target, ref, targetState);
+    return target.fullSuccessJobs ? withFullScopeEvidence(evaluation, primaryRuns, target, ref, targetState)
+      : withManualScopeEvidence(evaluation, primary.evidence, primaryRuns, target, ref, targetState);
   }
 
   const fallbackResponse = await github.rest.actions.listWorkflowRuns({
@@ -531,13 +658,19 @@ async function evaluateTargetFromGithub({ github, context, target, profile, retr
     per_page: 100,
   });
   const fallbackRuns = fallbackResponse.data.workflow_runs || [];
-  const mergedRuns = mergeWorkflowRuns(primaryRuns, fallbackRuns);
+  let mergedRuns = mergeWorkflowRuns(primaryRuns, fallbackRuns);
+  if (target.fullSuccessJobs) {
+    mergedRuns = await verifyFullScopeCandidates({
+      github, context, target, ref, now, lookbackMinutes, runs: mergedRuns, targetState, satisfiedSlot, observed,
+    });
+  }
   evaluation = evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, mergedRuns, targetState, satisfiedSlot);
   evaluation.result.runQueryFallbackUsed = true;
   evaluation.result.runQueryFallbackRecovered = !FALLBACK_DECISIONS.has(evaluation.result.decision);
   evaluation.result.primaryRunCount = primaryRuns.length;
   evaluation.result.fallbackRunCount = fallbackRuns.length;
-  return withManualScopeEvidence(evaluation, primary.evidence, mergedRuns, target, ref, targetState);
+  return target.fullSuccessJobs ? withFullScopeEvidence(evaluation, mergedRuns, target, ref, targetState)
+    : withManualScopeEvidence(evaluation, primary.evidence, mergedRuns, target, ref, targetState);
 }
 
 function blockerStartTime(peer) {
@@ -654,6 +787,7 @@ function decisionLabel(result) {
     'observation-timeout': '⚠️ Observation timeout',
     'observation-cooldown': '🛰 Observation cooldown',
     'manual-scope-unknown': '⚠️ Manual scope unknown',
+    'scope-unproven': '⚠️ Required scope unproven',
     'no-due-slot-in-lookback': '⚪ No due slot',
   };
   return labels[result.decision] || result.decision;
@@ -725,6 +859,9 @@ function reasonForResult(result, timeZone) {
         : `Health waits for productive work that is running or awaiting observation: ${blockers}.`;
       break;
     }
+    case 'scope-unproven':
+      text = `The ${result.scopeObligation} obligation lacks a proven successful execution. No automatic duplicate or speculative replacement dispatch.`;
+      break;
     case 'manual-scope-unknown':
       text = 'Required manual scope evidence is unavailable; neither satisfaction nor replacement dispatch is proven. Retry and cached slot state are retained.';
       break;

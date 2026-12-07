@@ -348,6 +348,70 @@ test('League Source manual recovery requires full scope witness after existing p
   assert.equal(reads, before);
 });
 
+test('NFL full-scope proof separates daily success and Monday history across all triggers', async () => {
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../.github/workflow-schedules.json'), 'utf8'));
+  const nfl = config.targets.find((item) => item.id === 'nfl-source');
+  scheduler.validateConfig(config);
+  const success = run(901, '2026-12-07T03:01:00Z', 'completed', 'success', { event: 'push' });
+  let runs = [success];
+  let fallback = [];
+  let mode = 'daily';
+  let reads = 0;
+  const jobsFor = (id, scope) => {
+    const maps = nfl.fullSuccessJobs;
+    return Object.entries(maps.daily).map(([name, steps], index) => ({
+      id: id * 10 + index, name, status: 'completed', conclusion: 'success', run_attempt: 1,
+      steps: [...steps.map((step) => ({
+        name: step, status: 'completed',
+        conclusion: scope === 'partial' && step === 'Record completed full daily NFL Source scope' ? 'skipped' : 'success',
+      })), ...(maps.monday[name] || []).map((step) => ({
+        name: step, status: 'completed', conclusion: scope === 'monday' ? 'success' : 'skipped',
+      }))].filter((step) => scope !== 'legacy' || !step.name.startsWith('Record completed')),
+    }));
+  };
+  const github = { rest: { actions: {
+    listWorkflowRuns: async (args) => ({ data: { workflow_runs: args.event ? fallback : runs } }),
+    listJobsForWorkflowRun: async (args) => {
+      reads += 1;
+      const jobs = jobsFor(args.run_id, args.run_id === 902 ? 'monday' : mode);
+      return { data: { jobs, total_count: jobs.length } };
+    },
+  } } };
+  const args = { github, context: { repo: { owner: 'Lolindhir', repo: 'fantasy-app' } },
+    target: nfl, profile: productive, retryPolicy, ref: 'main', now: new Date('2026-12-07T04:30:00Z'),
+    lookbackMinutes: 11520 };
+  const monday = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(monday.result.decision, 'dispatch');
+  assert.equal(monday.result.scopeObligation, 'monday');
+  runs = [{ ...success, event: 'repository_dispatch' }];
+  const scheduledPartial = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(scheduledPartial.result.decision, 'scope-unproven');
+  assert.equal(scheduledPartial.nextState.attemptsDispatched, 1);
+  // No extra Monday retry for a successful but incomplete scheduled attempt.
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, targetState: scheduledPartial.nextState })).result.decision, 'scope-unproven');
+  fallback = [run(902, '2026-12-07T03:02:00Z', 'completed', 'success')];
+  const repaired = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(repaired.result.decision, 'satisfied');
+  assert.equal(repaired.result.satisfyingRunId, 902);
+  assert.equal(repaired.satisfiedSlot.scopeObligation, 'monday');
+  fallback = [];
+  runs = [];
+  const before = reads;
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: repaired.satisfiedSlot })).result.satisfiedFromState, true);
+  assert.equal(reads, before);
+  const tuesday = { ...args, now: new Date('2026-12-08T04:30:00Z') };
+  runs = [{ ...success, created_at: '2026-12-08T03:01:00Z', event: 'workflow_dispatch' }];
+  assert.equal((await scheduler.evaluateTargetFromGithub(tuesday)).result.decision, 'satisfied');
+  mode = 'partial';
+  assert.equal((await scheduler.evaluateTargetFromGithub(tuesday)).result.decision, 'dispatch');
+  mode = 'legacy';
+  assert.equal((await scheduler.evaluateTargetFromGithub(tuesday)).result.decision, 'scope-unproven');
+  // New due slot does not inherit the incompletely executed prior Monday.
+  mode = 'daily';
+  runs = [{ ...success, event: 'repository_dispatch' }];
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...tuesday, targetState: scheduledPartial.nextState })).result.decision, 'dispatch');
+});
+
 test('fallback workflow-run query recovers a success omitted by the branch-filtered query', async () => {
   const calls = [];
   const success = run(33878678558, '2026-09-04T13:32:56Z', 'completed', 'success', { updated_at: '2026-09-04T13:34:55Z' });

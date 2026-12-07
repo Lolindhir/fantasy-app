@@ -170,7 +170,31 @@
         "repository_dispatch",
         "workflow_dispatch",
         "push"
-      ]
+      ],
+      "fullSuccessJobs": {
+        "daily": {
+          "sync": [
+            "Sync, validate and publish NFL source data",
+            "Record completed full daily NFL Source scope"
+          ],
+          "Publish global NFL Game Shared Derived": [
+            "Rebuild and publish only NFL Game Derived seasons",
+            "Rebuild and publish current-season NFL GameDetails"
+          ],
+          "Publish isolated NFL Injury Shared Derived": [
+            "Rebuild and publish NFL Player Availability Derived (Issue #1590)"
+          ]
+        },
+        "monday": {
+          "sync": [
+            "Record completed historical NFL Injury Source scope"
+          ],
+          "Publish isolated NFL Injury Shared Derived": [
+            "Rebuild and publish all accepted historical Injury Derived",
+            "Audit frozen original Injury release revisions without repair"
+          ]
+        }
+      }
     },
     {
       "id": "nfl-injuries",
