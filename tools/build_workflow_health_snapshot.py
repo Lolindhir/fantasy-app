@@ -544,8 +544,10 @@ def fetch_execution_history(
     runs = sorted(by_id.values(), key=lambda run: run.get("created_at") or "", reverse=True)
     jobs_by_run: dict[int, list[JsonDict]] = {}
     for run in runs:
-        if run.get("status") != "completed" or run.get("conclusion") in evaluation.get("ignoredConclusions", []):
+        if run.get("status") != "completed":
             continue
+        # A cancelled parent can contain already completed independent jobs.
+        # Evaluate those jobs on their own evidence, not the parent conclusion.
         jobs: list[JsonDict] = []
         for page in range(1, EXECUTION_JOB_PAGE_LIMIT + 1):
             response = api_get(f"/actions/runs/{run['id']}/jobs?filter=all&per_page=100&page={page}")
@@ -647,6 +649,7 @@ def evaluate_execution_paths(
         observed_runs = {item["id"] for item in observations if item.get("conclusion") not in ignored}
         for run in runs:
             if (run.get("event") in scoped.get("requiredEvents", [])
+                    and run.get("conclusion") not in ignored
                     and run["id"] in jobs_by_run and run["id"] not in observed_runs):
                 # Required work skipped or absent: no positive evidence.
                 observations.append({
@@ -705,17 +708,41 @@ def evaluate_execution_paths(
             attempt = run.get("run_attempt")
             latest_jobs = [job for job in jobs_by_run[run["id"]]
                            if attempt is None or job.get("run_attempt") == attempt]
+            if run.get("conclusion") in ignored:
+                continue
             if run.get("conclusion") in healthy:
-                # A parent success alone cannot prove orchestration ran.
-                if not any(
-                    job.get("name") == config["jobName"] and job.get("conclusion") in healthy
-                    and job.get("status") == "completed"
-                    and set(config.get("requiredSuccessSteps", [])) <= {
-                        step.get("name") for step in job.get("steps", [])
-                        if step.get("status") == "completed" and step.get("conclusion") == "success"
-                    }
-                    for config in success_configs for job in latest_jobs
-                ):
+                # For a partial rerun, a successful prerequisite can belong to
+                # an earlier attempt of this same run. Use the latest actual
+                # execution per job, not a stale success superseded by failure.
+                all_jobs = jobs_by_run[run["id"]]
+                def proves_success(config: JsonDict, job: JsonDict) -> bool:
+                    return (
+                        job.get("name") == config["jobName"] and job.get("conclusion") in healthy
+                        and job.get("status") == "completed"
+                        and set(config.get("requiredSuccessSteps", [])) <= {
+                            step.get("name") for step in job.get("steps", [])
+                            if step.get("status") == "completed" and step.get("conclusion") == "success"
+                        }
+                    )
+                latest_actual: dict[str, JsonDict] = {}
+                for job in all_jobs:
+                    if job.get("name") not in names or job.get("conclusion") in ignored:
+                        continue
+                    name = job["name"]
+                    previous_job = latest_actual.get(name)
+                    order = (job.get("run_attempt") or 0, job.get("completed_at") or "", job.get("id") or 0)
+                    if previous_job is None or order > (
+                        previous_job.get("run_attempt") or 0, previous_job.get("completed_at") or "",
+                        previous_job.get("id") or 0
+                    ):
+                        latest_actual[name] = job
+                if not any(proves_success(config, latest_actual.get(config["jobName"], {}))
+                           for config in success_configs):
+                    continue
+                # An entirely skipped/empty latest attempt must not recover
+                # an orchestration incident from parent success alone.
+                if not any(proves_success(config, job)
+                           for config in relevant_configs for job in latest_jobs):
                     continue
             elif any(job.get("name") in names and job.get("conclusion") in unhealthy for job in latest_jobs):
                 continue

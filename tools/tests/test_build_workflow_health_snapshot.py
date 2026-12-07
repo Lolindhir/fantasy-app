@@ -519,6 +519,74 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
         self.assertTrue(all(not item["notificationDue"] for item in next_incidents))
 
 
+
+    def test_cancelled_parent_preserves_completed_jobs_without_missing_job_incident(self):
+        older, newer, cancelled = "2026-08-29T20:00:00Z", "2026-08-29T21:00:00Z", "2026-08-29T23:00:00Z"
+        cbs = {**self.PROVIDER, "requiredEvents": ["repository_dispatch"]}
+        ffc = {**cbs, "jobName": "Provider • ffc-adp"}
+        entry = {"category": "important", "relevantEvents": ["repository_dispatch"],
+                 "executionPaths": {"cbs": cbs, "ffc": ffc}}
+        runs = [run(1, "failure", older, event="repository_dispatch"),
+                run(2, "failure", newer, event="repository_dispatch"),
+                run(3, "cancelled", cancelled, event="repository_dispatch")]
+        steps = [{"name": "Commit and push updates", "status": "completed", "conclusion": "success"}]
+        jobs = {1: [self.job(11, cbs["jobName"], "failure", older), self.job(12, ffc["jobName"], "failure", older)],
+                2: [self.job(21, cbs["jobName"], "failure", newer), self.job(22, ffc["jobName"], "failure", newer)],
+                3: [self.job(31, cbs["jobName"], "success", cancelled, steps=steps)]}
+        def api_get(query):
+            if "/workflows/" in query:
+                return {"workflow_runs": runs}
+            run_id = int(query.split("/runs/")[1].split("/")[0])
+            return {"total_count": len(jobs[run_id]), "jobs": jobs[run_id]}
+        fetched, fetched_jobs = module.fetch_execution_history(
+            api_get, 10, ["repository_dispatch"], 20, EVALUATION)
+        self.assertIn(3, fetched_jobs)
+        result, incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, CATEGORY, API_WORKFLOW, fetched, fetched_jobs, EVALUATION, NOW, None)
+        self.assertEqual(result["executionPaths"]["cbs"]["failureStreak"], 0)
+        self.assertEqual(result["executionPaths"]["ffc"]["failureStreak"], 2)
+        self.assertTrue(all(i["executionPath"] == "ffc" for i in incidents))
+        self.assertNotIn("unknown-conclusion", [i["type"] for i in incidents])
+
+    def test_cancelled_parent_can_contain_an_actual_failed_job(self):
+        stamp = "2026-08-29T23:00:00Z"
+        entry = {"category": "important", "relevantEvents": ["repository_dispatch"],
+                 "executionPaths": {"cbs": {**self.PROVIDER, "requiredEvents": ["repository_dispatch"]}}}
+        runs = [run(1, "cancelled", stamp, event="repository_dispatch")]
+        result, _ = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, CATEGORY, API_WORKFLOW, runs,
+            {1: [self.job(11, self.PROVIDER["jobName"], "failure", stamp)]}, EVALUATION, NOW, None)
+        self.assertEqual(result["executionPaths"]["cbs"]["executionState"], "failed")
+        self.assertEqual(result["executionPaths"]["cbs"]["failureStreak"], 1)
+
+    def test_orchestration_partial_rerun_uses_same_run_prerequisite(self):
+        old, gate_at, retry_at = "2026-08-29T20:00:00Z", "2026-08-29T21:00:00Z", "2026-08-29T23:00:00Z"
+        gate = {"jobName": "gate", "relevantEvents": ["repository_dispatch"]}
+        entry = {"category": "important", "relevantEvents": ["repository_dispatch"],
+                 "orchestrationSuccessJob": "gate",
+                 "executionPaths": {"gate": gate, "materialize": self.MATERIALIZE}}
+        # Materialize fixture includes push; narrow it to the declared parent event.
+        entry["executionPaths"]["materialize"] = {**self.MATERIALIZE, "relevantEvents": ["repository_dispatch"]}
+        runs = [run(1, "failure", old, event="repository_dispatch"),
+                {**run(2, "success", gate_at, event="repository_dispatch"),
+                 "run_attempt": 2, "updated_at": retry_at}]
+        jobs = {1: [],
+                2: [self.job(21, "gate", "success", gate_at, attempt=1),
+                    self.job(22, "materialize", "success", retry_at, attempt=2)]}
+        result, incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, {**CATEGORY, "consecutiveFailures": 1}, API_WORKFLOW,
+            runs, jobs, EVALUATION, NOW, None)
+        self.assertEqual(result["executionPaths"]["orchestration-repository_dispatch"]["failureStreak"], 0)
+        self.assertEqual(incidents, [])
+        # A success conclusion with an entirely skipped latest attempt is
+        # insufficient, even with a good gate in an older attempt.
+        jobs[2][-1] = self.job(22, "materialize", "skipped", retry_at, attempt=2)
+        result, incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, {**CATEGORY, "consecutiveFailures": 1}, API_WORKFLOW,
+            runs, jobs, EVALUATION, NOW, None)
+        self.assertEqual(result["executionPaths"]["orchestration-repository_dispatch"]["failureStreak"], 1)
+        self.assertIn("orchestration-repository_dispatch", [i["executionPath"] for i in incidents])
+
 class SnapshotTests(unittest.TestCase):
     def test_canonical_monitoring_policy_parses(self):
         policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")
