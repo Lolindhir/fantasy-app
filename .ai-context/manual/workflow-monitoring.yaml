@@ -133,6 +133,8 @@ scheduler:
       For targets with manualSuccessJobs, a completed manual run must prove all configured actual job/step
       successes across its attempts; a successful read-only preflight or single Deep category is not equivalent to
       the live chain or weekly Full Audit. A Drafts-only or index-only history repair is not a full weekly history rebuild.
+      League Source manual full-scope proof requires its final metadata-only witness after existing validation and publication;
+      targeted modes cannot produce that witness. Push and scheduled full Source runs retain existing event semantics.
       Read at most ten relevant manual candidates and five job pages per
       candidate only when needed; missing/truncated evidence fails closed rather than allowing a speculative dispatch.
       Partial reruns may retain prior successful work in the same run unless superseded by a later actual failure.

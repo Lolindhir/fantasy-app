@@ -261,7 +261,16 @@
         "repository_dispatch",
         "workflow_dispatch",
         "push"
-      ]
+      ],
+      "manualSuccessJobs": {
+        "validate": [
+          "Validate League data-source registry and bootstrap"
+        ],
+        "sync": [
+          "Sync, materialize and publish League source data",
+          "Witness full League Source scope"
+        ]
+      }
     },
     {
       "id": "source-data-readiness",

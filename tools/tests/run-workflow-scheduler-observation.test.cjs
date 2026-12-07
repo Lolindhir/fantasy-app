@@ -282,6 +282,49 @@ test('weekly history requires the real full rebuild step, not Drafts-only or ind
   assert.equal(reads, before);
 });
 
+test('League Source manual recovery requires full scope witness after existing publisher', async () => {
+  const root = path.resolve(__dirname, '../..');
+  const config = JSON.parse(fs.readFileSync(path.join(root, '.github/workflow-schedules.json'), 'utf8'));
+  const source = config.targets.find((item) => item.id === 'league-source');
+  const witness = 'Witness full League Source scope';
+  const validate = 'Validate League data-source registry and bootstrap';
+  const publish = 'Sync, materialize and publish League source data';
+  assert.deepEqual(source.manualSuccessJobs, { validate: [validate], sync: [publish, witness] });
+  const workflow = fs.readFileSync(path.join(root, source.path), 'utf8');
+  assert.ok(workflow.indexOf('- name: ' + witness) > workflow.indexOf('- name: ' + publish));
+  assert.ok(workflow.includes("success() && (inputs.materialization_scope == 'full' || !inputs.materialization_scope)"));
+  const manual = run(811, '2026-12-07T03:40:00Z', 'completed', 'success', { event: 'workflow_dispatch' });
+  let runs = [manual];
+  let witnessConclusion = 'skipped';
+  let reads = 0;
+  const step = (name, conclusion = 'success') => ({ name, conclusion, status: 'completed' });
+  const github = { rest: { actions: {
+    listWorkflowRuns: async (args) => ({ data: { workflow_runs: args.event ? [] : runs } }),
+    listJobsForWorkflowRun: async () => {
+      reads += 1;
+      return { data: { total_count: 2, jobs: [
+        { id: 21, name: 'validate', status: 'completed', conclusion: 'success', run_attempt: 1, steps: [step(validate)] },
+        { id: 22, name: 'sync', status: 'completed', conclusion: 'success', run_attempt: 1,
+          steps: [step(publish), step(witness, witnessConclusion)] },
+      ] } };
+    },
+  } } };
+  const args = { github, context: { repo: { owner: 'Lolindhir', repo: 'fantasy-app' } },
+    target: source, profile: productive, retryPolicy, ref: 'main',
+    now: new Date('2026-12-07T04:30:00Z'), lookbackMinutes: 11520 };
+  const partial = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(partial.result.decision, 'dispatch');
+  assert.deepEqual(partial.result.manualSuccessEvidence.rejectedRunIds, [811]);
+  witnessConclusion = 'success';
+  const full = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(full.result.decision, 'satisfied');
+  assert.equal(full.result.satisfyingRunId, 811);
+  const before = reads;
+  runs = [...runs, run(812, '2026-12-07T03:50:00Z', 'completed', 'success', { event: 'push' })];
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.satisfyingRunId, 812);
+  assert.equal(reads, before);
+});
+
 test('fallback workflow-run query recovers a success omitted by the branch-filtered query', async () => {
   const calls = [];
   const success = run(33878678558, '2026-09-04T13:32:56Z', 'completed', 'success', { updated_at: '2026-09-04T13:34:55Z' });
