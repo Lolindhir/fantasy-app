@@ -51,11 +51,7 @@ Der Contract behandelt das source-treu:
 
 - `position` bleibt die Fantasy-/Seitenposition des Rankings (`RB` bzw. `TE`)
 - `source_position` speichert den von CBS tatsächlich angezeigten Wert, zum Beispiel `FB`
-- unerwartete Source-Positionen außerhalb der positionsspezifisch erlaubten Menge führen weiterhin fail-closed zu einem Fehler, außer wenn die gesamte angeforderte Positionsgruppe eine nachweislich verlustfreie Cross-Page-Duplikation belegt.
-
-Nachprüfung #1818 (7. Dezember 2026): produktive CBS-Logs zeigen einen als WR bezeichneten Eintrag auf der RB-Seite; die öffentlich indexierte Non-PPR-Rest-of-Season-RB-Tabelle und das CBS-Spielerprofil bestätigen diese widersprüchliche Darstellung. Die exakten kanonischen HTML-Antworten beider Seiten konnten im Analysezugang nicht direkt abgerufen werden; insbesondere ist ein identischer WR-Tabelleneintrag noch nicht live bestätigt.
-
-Der Kandidat akzeptiert deshalb **nur** einen vollständig belegten Duplikatfall: Beide Positionsseiten müssen unabhängig alle bestehenden Identity-, Schema-, Zahlen- und Completeness-Gates erfüllen; die numerische CBS-ID muss genau zweimal vorkommen, genau einmal auf der laut CBS-Source-Position passenden Seite, mit exakt gleichem Namen, Team, Saison, Source-Position und sämtlichen Feldern bei identischer Feldmenge. Nur die redundante Off-Position-Zeile entfällt im normalisierten Ranking, die korrekte Zeile und beide Raw-Seiten bleiben erhalten. Keine Umpositionierung, kein Name-Override, keine kanonische Identity-Änderung. Fehlende/mehrdeutige/abweichende Evidenz oder nicht kompatible Feldmengen blockieren den ganzen Offense-Batch vor Writes. Die ursprüngliche Zeilenposition bleibt als source_rank nachweisbar, Rank wird eindeutig neu vergeben, Diagnose enthält CBS-ID und beide Quellpositionen. Die Mindestzeilenzahl gilt auch nach Reconciliation. Live-Validierung bleibt zwingend vor produktiver Freigabe.
+- unerwartete Source-Positionen außerhalb der positionsspezifisch erlaubten Menge führen weiterhin fail-closed zu einem Fehler
 
 ### Signed Yardage
 
@@ -140,7 +136,7 @@ Der Fetcher muss fail-closed arbeiten und insbesondere prüfen:
 5. eindeutige CBS-Spieler-IDs aus offiziellen Spielerlinks
 6. plausible Games-Played-Werte
 7. plausible FPPG-Rundung gegenüber FPTS / GP
-8. nur positionsspezifisch erlaubte Source-Positionen im normalisierten Ergebnis; eine nachweislich identische Cross-Page-Duplikation ist nur nach vollständiger Batch-Reconciliation zulässig
+8. nur positionsspezifisch erlaubte Source-Positionen
 9. negative Werte nur in explizit signed-fähigen Yardage-/Average-Feldern
 10. keine unerwartete Pagination
 11. für Kicker zusätzlich Makes <= Attempts und die positionsspezifischen Distanz-Bucket-Regeln

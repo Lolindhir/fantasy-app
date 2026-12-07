@@ -95,7 +95,6 @@ Jeder aktive Ranking-Ordner verwendet denselben Grundvertrag:
 - `source_player_id` wird aus dem offiziellen CBS-NFL-Spielerlink `/nfl/players/<id>/...` übernommen und ist eine CBS-ID, keine Sleeper-ID.
 - Für Kicker erfolgt die deterministische Sortierung nach `projected_fantasy_points`, danach FGM, XPM und `source_player_id`.
 - Für QB/RB/WR/TE erfolgt die deterministische Sortierung nach `projected_fantasy_points`, danach `source_player_id`.
-- Offense validiert alle angeforderten Seiten vor der ersten lokalen Veröffentlichung. Ein unerwarteter Source-Positionswert darf nur bei einem vollständig belegten, identischen Cross-Page-Duplikat (gleiche CBS-ID, Source-Position, Name, Team, Saison und sämtliche Felder bei identischer Feldmenge) als redundante Zeile entfallen; die korrekte Zeile muss auf ihrer eigentlichen Positionsseite im selben Batch vorhanden sein. Die Raw-Seiten bleiben unverändert, source_rank behält die Quellreihenfolge, Rank wird neu vergeben. Diagnose wird auch bei unverändertem Ranking ausgegeben. Kein Re-Labeling, kein Name-Override, keine Identity-Mapping-Änderung; bei fehlender oder widersprüchlicher Evidenz bleibt der gesamte Batch unveröffentlicht. Siehe SOURCE_AUDIT.md (#1818; Live-Validierung ausstehend).
 
 ## Qualitäts- und Completeness-Gates
 
