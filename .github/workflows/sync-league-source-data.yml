@@ -885,6 +885,27 @@ jobs:
               exit "$materialize_status"
             fi
 
+            # Issue #1768: players without a unique identity are quarantined per player (not a run failure); make them visible.
+            python - "$materialize_log" >> "$GITHUB_STEP_SUMMARY" <<'PY' || true
+          import json
+          import sys
+          from pathlib import Path
+
+          try:
+              result = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          except ValueError:
+              raise SystemExit(0)
+          rows = [
+              (item.get("CanonicalLeagueID"), q)
+              for item in result.get("Leagues", [])
+              for q in item.get("QuarantinedPlayers", [])
+          ]
+          if rows:
+              print(f"- Identity quarantine: {len(rows)} player/season combination(s) unresolved (resolved per player, run continues)")
+              for league, q in rows[:20]:
+                  print(f"  - {league}: {q['Provider']} {q['ExternalID']} season {q['Season']}: {q['Reason']}")
+          PY
+
             noop_log="$(mktemp)"
             set +e
             python tools/league_source_data.py "${materialize_args[@]}" 2>&1 | tee "$noop_log"
