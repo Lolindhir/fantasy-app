@@ -854,11 +854,30 @@ def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
         return incomplete_refresh("missing", "heartbeat-missing")
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return incomplete_refresh("invalid", "heartbeat-invalid")
+    result["heartbeatAgeMinutes"] = int((now - stamp).total_seconds() // 60)
+    result["heartbeatFreshness"] = (
+        "stale" if (now - stamp).total_seconds() > config["maxAgeMinutes"] * 60 else "fresh"
+    )
     if not start or not end or not start <= stamp <= end:
+        # The heartbeat can also be published *before* the parent run finishes.
+        # A matching in-flight parent is observation context, never success.
+        # Do not open a new source incident for this short publication/read race,
+        # and do not resolve an existing incident until actual job proof arrives.
+        inflight = path_result.get("latestRelevantInFlightRun") or {}
+        inflight_start = parse_time(inflight.get("createdAt"))
+        if (result["heartbeatFreshness"] == "fresh" and inflight_start is not None
+                and inflight_start.tzinfo is not None
+                and inflight.get("status") not in {None, "completed"}
+                and heartbeat.get("trigger") in {"repository_dispatch", "workflow_dispatch"}
+                and heartbeat["trigger"] == inflight.get("event")
+                and inflight_start <= stamp and (end is None or stamp > end)):
+            return {**result, "refreshState": "unknown", "state": "pending",
+                    "reason": "heartbeat-published-before-job-completion",
+                    "pendingRunId": inflight.get("id")}
         # A run can finish after the checkout was pinned. Wait for the next
         # consistent read rather than page on this specific observation race.
         return incomplete_refresh("unknown", "heartbeat-not-bound-to-successful-job")
-    if (now - stamp).total_seconds() > config["maxAgeMinutes"] * 60:
+    if result["heartbeatFreshness"] == "stale":
         result.update(refreshState="stale", state="stale", reason="heartbeat-too-old")
         return result
     result.update(refreshState="fresh", state="fresh-changed" if result["contentChanged"] else "fresh-unchanged",

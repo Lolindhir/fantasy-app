@@ -169,6 +169,52 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.assertEqual(self.evaluate(cutoff=cutoff)["state"], "pending")
         self.assertEqual(self.evaluate()["state"], "missing")
 
+    def test_published_heartbeat_waits_for_matching_inflight_run_without_healing(self):
+        self.observation["datasets"]["ppr"].update(coverage_status="insufficient_coverage", publishable=False)
+        self.publish()
+        _, old = self.apply()
+        self.assertEqual(len(old), 1)
+        previous = {"generatedAt": module.iso_time(self.now), "incidents": old}
+        self.observation["datasets"]["ppr"].update(coverage_status="usable", publishable=True)
+        self.observation["checked_at"] = "2026-12-07T05:32:00Z"
+        self.heartbeat.update(checked_at="2026-12-07T05:33:00Z", trigger="repository_dispatch")
+        self.publish()
+        self.path_result["latestRelevantInFlightRun"] = {
+            "id": 4, "event": "repository_dispatch", "status": "in_progress",
+            "createdAt": "2026-12-07T05:30:00Z",
+        }
+        pending = self.evaluate()
+        self.assertEqual(pending["state"], "pending")
+        self.assertEqual(pending["pendingRunId"], 4)
+        self.assertEqual(pending["heartbeatFreshness"], "fresh")
+        self.assertEqual(pending["heartbeatAgeMinutes"], 27)
+        self.assertEqual(pending["refreshState"], "unknown")
+        result, incidents = self.apply()
+        self.assertEqual(result["providerSourceStatus"], "pending")
+        self.assertEqual(incidents, [])
+        _, retained = self.apply(previous)
+        self.assertEqual(retained[0]["incidentKey"], old[0]["incidentKey"])
+        # Unrelated push, later run, and completed parent are not a pending witness.
+        for change in ({"event": "push"}, {"createdAt": "2026-12-07T05:34:00Z"}, {"status": "completed"}):
+            original = self.path_result["latestRelevantInFlightRun"]
+            self.path_result["latestRelevantInFlightRun"] = {**original, **change}
+            self.assertEqual(self.evaluate()["state"], "unknown")
+            self.path_result["latestRelevantInFlightRun"] = original
+        self.assertEqual(self.evaluate(now=self.now + timedelta(days=2))["heartbeatFreshness"], "stale")
+        self.assertEqual(self.evaluate(now=self.now + timedelta(days=2))["state"], "unknown")
+        # A finished failed parent cannot turn this newer published heartbeat into recovery.
+        self.path_result.pop("latestRelevantInFlightRun")
+        self.path_result["executionState"] = "failed"
+        _, retained = self.apply(previous)
+        self.assertEqual(retained[0]["incidentKey"], old[0]["incidentKey"])
+        # Positive evidence from the matching finished job resolves the incident.
+        self.path_result.update(executionState="success", lastSuccess={
+            "id": 4, "jobStartedAt": "2026-12-07T05:30:00Z", "updatedAt": "2026-12-07T05:35:00Z",
+        })
+        result, resolved = self.apply(previous)
+        self.assertEqual(result["providerSourceStatus"], "verified")
+        self.assertEqual(resolved, [])
+
     def test_inactive_quality_does_not_mask_failed_technical_refresh(self):
         now = datetime(2027, 1, 11, 6, 0, tzinfo=timezone.utc)
         self.path_result["lastSuccess"].update(

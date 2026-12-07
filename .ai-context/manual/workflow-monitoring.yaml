@@ -579,7 +579,11 @@ workflows:
       Retain this incident across failed/unobserved refreshes until verified usable publication or
       applicable quality inactivity; do not duplicate initial technical failure/staleness incidents.
       A job newer than the checkout cutoff may be awaiting a consistent publication read and is
-      explicitly pending rather than a new source incident. The next normal snapshot re-evaluates it.
+      explicitly pending rather than a new source incident. Conversely, a valid recent heartbeat published
+      during a matching relevant in-flight parent, newer than the last successful job, is pending until
+      actual completion evidence arrives. Neither direction resolves an existing incident. Raw heartbeat
+      age/freshness remains visible separately from its verified binding to a successful job.
+      The next normal snapshot re-evaluates it.
       No new source writer, notification channel, schedule, threshold or consumer phase rule.
       Pull requests remain non-paging and non-recovery. No scheduler or publication change (Issue #1818).
   .github/workflows/clean-backups.yml:
