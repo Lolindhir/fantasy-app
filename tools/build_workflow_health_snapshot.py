@@ -22,6 +22,9 @@ from zoneinfo import ZoneInfo
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nfl_season_context import NflSeasonContextError, resolve_nfl_season_context
+from external_source.fantasy_football_calculator_source_quality import (
+    FantasyFootballCalculatorQualityError, evaluate_observation_quality,
+)
 
 JsonDict = dict[str, Any]
 ApiGet = Callable[[str], JsonDict]
@@ -244,7 +247,9 @@ def run_summary(run: JsonDict | None) -> JsonDict | None:
         "createdAt": run.get("created_at"),
         "updatedAt": run.get("updated_at"),
         "url": run.get("html_url"),
-        **({"jobId": run["job_id"], "jobName": run["job_name"], "runAttempt": run.get("run_attempt"),
+        **({"runAttempt": run.get("run_attempt")}
+           if "job_id" in run or run.get("run_attempt") is not None else {}),
+        **({"jobId": run["job_id"], "jobName": run["job_name"],
             "jobStartedAt": run.get("job_started_at")} if "job_id" in run else {}),
     }
 
@@ -862,7 +867,22 @@ def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
     result["heartbeatFreshness"] = (
         "stale" if (now - stamp).total_seconds() > config["maxAgeMinutes"] * 60 else "fresh"
     )
-    if not start or not end or not start <= stamp <= end:
+    # Legacy heartbeats are still observable, but timestamps alone cannot
+    # prove which actual execution published them.
+    if "run_id" not in heartbeat and "run_attempt" not in heartbeat:
+        return incomplete_refresh("unknown", "heartbeat-legacy-execution-identity-missing")
+    run_id, attempt, trigger = heartbeat.get("run_id"), heartbeat.get("run_attempt"), heartbeat.get("trigger")
+    if (type(run_id) is not int or run_id <= 0 or type(attempt) is not int
+            or attempt <= 0 or trigger not in {"repository_dispatch", "workflow_dispatch"}):
+        return incomplete_refresh("invalid", "heartbeat-execution-identity-invalid")
+    result.update(runId=run_id, runAttempt=attempt, trigger=trigger)
+
+    def matches_execution(observed: JsonDict) -> bool:
+        return (type(observed.get("id")) is int and observed["id"] == run_id
+                and type(observed.get("runAttempt")) is int and observed["runAttempt"] == attempt
+                and observed.get("event") == trigger)
+
+    if not matches_execution(last_success) or not start or not end or not start <= stamp <= end:
         # The heartbeat can also be published *before* the parent run finishes.
         # A matching in-flight parent is observation context, never success.
         # Do not open a new source incident for this short publication/read race,
@@ -872,8 +892,7 @@ def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
         if (result["heartbeatFreshness"] == "fresh" and inflight_start is not None
                 and inflight_start.tzinfo is not None
                 and inflight.get("status") not in {None, "completed"}
-                and heartbeat.get("trigger") in {"repository_dispatch", "workflow_dispatch"}
-                and heartbeat["trigger"] == inflight.get("event")
+                and matches_execution(inflight)
                 and inflight_start <= stamp and (end is None or stamp > end)):
             return {**result, "refreshState": "unknown", "state": "pending",
                     "reason": "heartbeat-published-before-job-completion",
@@ -907,29 +926,20 @@ def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
             if relevance == "inactive":
                 datasets[dataset_id] = {"state": "inactive", "relevance": relevance}
                 continue
-            data = observation["datasets"][dataset_id]
-            age_status = data["sample_age_status"]
-            age = data["sample"]["age_days"]
-            maximum = data["max_sample_age_days"]
-            coverage = data["coverage_status"]
-            publishable = data["publishable"]
-            if (data.get("dataset_id") != dataset_id or data.get("technical_status") != "valid"
-                    or type(age) is not int or age < 0 or type(maximum) is not int or maximum < 0
-                    or age_status != ("stale" if age > maximum else "current")
-                    or coverage not in {"usable", "reduced_coverage", "insufficient_coverage"}
-                    or type(publishable) is not bool
-                    or publishable != (age_status == "current" and coverage in {"usable", "reduced_coverage"})):
-                raise ValueError("Inconsistent sample usability")
+            facts = evaluate_observation_quality(
+                observation, source_id=config["sourceId"], dataset_id=dataset_id, as_of=now,
+            )
             datasets[dataset_id] = {
-                "state": "usable" if publishable else "unusable", "relevance": relevance,
-                "sampleAgeStatus": age_status, "sampleAgeDays": age, "coverageStatus": coverage,
+                "state": "usable" if facts["publishable"] else "unusable", "relevance": relevance,
+                "sampleAgeStatus": facts["sample_age_status"], "sampleAgeDays": facts["sample_age_days"],
+                "coverageStatus": facts["coverage_status"],
             }
         result.update(qualityCheckedAt=iso_time(checked), datasets=datasets)
         if any(data["state"] == "unusable" for data in datasets.values()):
             result.update(qualityState="unusable", state="unusable", reason="verified-unusable-dataset")
         else:
             result["qualityState"] = "usable"
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, FantasyFootballCalculatorQualityError):
         result.update(qualityState="invalid", state="invalid", reason="quality-observation-unverified")
     return result
 

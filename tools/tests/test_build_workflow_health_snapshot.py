@@ -54,7 +54,8 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.path_result = {
             "executionState": "success", "freshnessState": "fresh", "notify": True,
             "status": "healthy", "incidentKeys": [], "jobName": "Provider • ffc-adp",
-            "lastSuccess": {"id": 3, "jobStartedAt": "2026-12-07T04:20:00Z",
+            "lastSuccess": {"id": 3, "event": "repository_dispatch", "runAttempt": 1,
+                            "jobStartedAt": "2026-12-07T04:20:00Z",
                             "updatedAt": "2026-12-07T04:24:00Z"},
             "latestRelevantRun": {"id": 3},
         }
@@ -71,10 +72,13 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.observation = {"schema_version": 1, "source_id": "ffc", "technical_status": "success",
                             "checked_at": "2026-12-07T04:21:00Z", "datasets": {
             name: {"dataset_id": name, "technical_status": "valid", "sample_age_status": "current",
-                   "sample": {"age_days": 45}, "max_sample_age_days": 45,
+                   "sample": {"start_date": "2026-09-08", "end_date": "2026-10-23", "age_days": 45},
+                   "max_sample_age_days": 45,
+                   "observed_rows": 50, "minimum_usable_rows": 50, "expected_minimum_rows": 50,
                    "coverage_status": "usable", "publishable": True} for name in ("ppr", "2qb")
         }}
         self.heartbeat = {"schema_version": 1, "source_id": "ffc", "status": "success",
+                          "run_id": 3, "run_attempt": 1, "trigger": "repository_dispatch",
                           "checked_at": "2026-12-07T04:22:00Z", "content_changed": False}
 
     def write(self, name, data):
@@ -111,21 +115,61 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.publish()
         self.assertEqual(self.evaluate()["state"], "fresh-changed")
         self.observation["datasets"]["2qb"].update(
-            sample_age_status="stale", sample={"age_days": 59}, publishable=False)
+            sample_age_status="stale",
+            sample={"start_date": "2026-09-08", "end_date": "2026-10-09", "age_days": 59},
+            publishable=False)
         self.publish()
         evidence = self.evaluate()
         self.assertEqual(evidence["refreshState"], "fresh")
         self.assertEqual(evidence["state"], "unusable")
         self.assertEqual(evidence["datasets"]["2qb"]["relevance"], "optional")
         self.observation["datasets"]["2qb"].update(
-            sample_age_status="current", sample={"age_days": 45}, publishable=True)
+            sample_age_status="current",
+            sample={"start_date": "2026-09-08", "end_date": "2026-10-23", "age_days": 45},
+            publishable=True)
         self.write("observation.json", self.observation)
         self.assertEqual(self.evaluate()["state"], "invalid")
         self.publish()
         self.assertEqual(self.evaluate()["qualityState"], "usable")
 
+    def test_matching_timestamp_cannot_prove_wrong_execution_or_legacy_heartbeat(self):
+        self.publish()
+        original = dict(self.heartbeat)
+        for change in ({"run_id": 9}, {"run_attempt": 2}, {"trigger": "workflow_dispatch"}):
+            self.heartbeat = {**original, **change}
+            self.publish()
+            evidence = self.evaluate()
+            self.assertEqual(evidence["state"], "unknown")
+            self.assertEqual(evidence["reason"], "heartbeat-not-bound-to-successful-job")
+        self.heartbeat = {k: v for k, v in original.items() if k not in {"run_id", "run_attempt"}}
+        self.publish()
+        self.assertEqual(self.evaluate()["reason"], "heartbeat-legacy-execution-identity-missing")
+        self.heartbeat["run_id"] = 3
+        self.publish()
+        self.assertEqual(self.evaluate()["state"], "invalid")
+        self.heartbeat = original
+        self.publish()
+        self.assertEqual(self.evaluate()["state"], "fresh-unchanged")
+
+    def test_shared_quality_recomputes_age_with_identical_observation(self):
+        self.publish()
+        self.assertEqual(self.evaluate()["qualityState"], "usable")
+        later = self.now + timedelta(days=1)
+        result = self.evaluate(now=later)
+        self.assertEqual(result["refreshState"], "fresh")
+        self.assertEqual(result["qualityState"], "unusable")
+        self.assertEqual(result["datasets"]["2qb"]["sampleAgeDays"], 46)
+        # Legacy quality facts with actual sample dates follow the same rule,
+        # provided the heartbeat itself has an exact execution identity.
+        for dataset in self.observation["datasets"].values():
+            dataset.pop("sample_age_status")
+            dataset.pop("max_sample_age_days")
+        self.publish()
+        self.assertEqual(self.evaluate()["qualityState"], "usable")
+        self.assertEqual(self.evaluate(now=later)["qualityState"], "unusable")
+
     def test_source_incident_continuity_through_failure_and_recovery(self):
-        self.observation["datasets"]["ppr"].update(coverage_status="insufficient_coverage", publishable=False)
+        self.observation["datasets"]["ppr"].update(coverage_status="insufficient_coverage", observed_rows=0, publishable=False)
         self.publish()
         result, first = self.apply()
         self.assertEqual(result["status"], "incident")
@@ -145,7 +189,7 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.assertFalse(retained[0]["notificationDue"])
         self.assertEqual(self.apply()[1], [])  # no duplicate initial technical incident
         self.path_result.update(executionState="success", freshnessState="fresh")
-        self.observation["datasets"]["ppr"].update(coverage_status="usable", publishable=True)
+        self.observation["datasets"]["ppr"].update(coverage_status="usable", observed_rows=50, publishable=True)
         self.publish()
         self.assertEqual(self.apply(previous)[1], [])
 
@@ -170,17 +214,17 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.assertEqual(self.evaluate()["state"], "missing")
 
     def test_published_heartbeat_waits_for_matching_inflight_run_without_healing(self):
-        self.observation["datasets"]["ppr"].update(coverage_status="insufficient_coverage", publishable=False)
+        self.observation["datasets"]["ppr"].update(coverage_status="insufficient_coverage", observed_rows=0, publishable=False)
         self.publish()
         _, old = self.apply()
         self.assertEqual(len(old), 1)
         previous = {"generatedAt": module.iso_time(self.now), "incidents": old}
-        self.observation["datasets"]["ppr"].update(coverage_status="usable", publishable=True)
+        self.observation["datasets"]["ppr"].update(coverage_status="usable", observed_rows=50, publishable=True)
         self.observation["checked_at"] = "2026-12-07T05:32:00Z"
-        self.heartbeat.update(checked_at="2026-12-07T05:33:00Z", trigger="repository_dispatch")
+        self.heartbeat.update(checked_at="2026-12-07T05:33:00Z", trigger="repository_dispatch", run_id=4)
         self.publish()
         self.path_result["latestRelevantInFlightRun"] = {
-            "id": 4, "event": "repository_dispatch", "status": "in_progress",
+            "id": 4, "event": "repository_dispatch", "status": "in_progress", "runAttempt": 1,
             "createdAt": "2026-12-07T05:30:00Z",
         }
         pending = self.evaluate()
@@ -195,7 +239,8 @@ class ProviderEvidenceTests(unittest.TestCase):
         _, retained = self.apply(previous)
         self.assertEqual(retained[0]["incidentKey"], old[0]["incidentKey"])
         # Unrelated push, later run, and completed parent are not a pending witness.
-        for change in ({"event": "push"}, {"createdAt": "2026-12-07T05:34:00Z"}, {"status": "completed"}):
+        for change in ({"event": "push"}, {"createdAt": "2026-12-07T05:34:00Z"}, {"status": "completed"},
+                       {"id": 5}, {"runAttempt": 2}):
             original = self.path_result["latestRelevantInFlightRun"]
             self.path_result["latestRelevantInFlightRun"] = {**original, **change}
             self.assertEqual(self.evaluate()["state"], "unknown")
@@ -209,7 +254,8 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.assertEqual(retained[0]["incidentKey"], old[0]["incidentKey"])
         # Positive evidence from the matching finished job resolves the incident.
         self.path_result.update(executionState="success", lastSuccess={
-            "id": 4, "jobStartedAt": "2026-12-07T05:30:00Z", "updatedAt": "2026-12-07T05:35:00Z",
+            "id": 4, "event": "repository_dispatch", "runAttempt": 1,
+            "jobStartedAt": "2026-12-07T05:30:00Z", "updatedAt": "2026-12-07T05:35:00Z",
         })
         result, resolved = self.apply(previous)
         self.assertEqual(result["providerSourceStatus"], "verified")

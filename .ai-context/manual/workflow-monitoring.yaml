@@ -568,9 +568,13 @@ workflows:
       Parent failures not attributable to monitored jobs retain event-specific orchestration incidents.
       Provider job success includes successful fetch, refresh heartbeat and publication steps, whether content
       changed or not. The independent providerEvidence axis checks the published heartbeat against the
-      actual successful job interval (same existing 1800-minute freshness limit). Changed and unchanged
-      content are both positive evidence; a job success without a trustworthy publication witness is not.
-      FFC quality uses the provider-owned observation exactly bound to its heartbeat by hash and time,
+      exact successful run ID, attempt and trigger as well as actual job interval (same existing 1800-minute
+      freshness limit). Changed and unchanged content are both positive evidence; a job success without
+      a trustworthy publication witness is not. Legacy heartbeat identity missing is explicitly unknown,
+      never positive recovery; producer identity must roll out before this reader. Transitional unknown
+      evidence may be visible until the next successful provider refresh.
+      FFC quality reuses the source-near sample fact/age validator at the snapshot as-of, with the
+      provider-owned observation exactly bound to its heartbeat by hash and time,
       the canonical NFL season resolver and shared registry seasonPolicy (including the kicker dataset
       at the provider level, not activation of an Operations consumer). Expected and optional active
       datasets can be unusable; optional does not mean inactive or fresh. Inactive quality expectations
@@ -581,7 +585,7 @@ workflows:
       applicable quality inactivity; do not duplicate initial technical failure/staleness incidents.
       A job newer than the checkout cutoff may be awaiting a consistent publication read and is
       explicitly pending rather than a new source incident. Conversely, a valid recent heartbeat published
-      during a matching relevant in-flight parent, newer than the last successful job, is pending until
+      during a matching relevant in-flight parent (same run ID, attempt and trigger), newer than the last successful job, is pending until
       actual completion evidence arrives. Neither direction resolves an existing incident. Raw heartbeat
       age/freshness remains visible separately from its verified binding to a successful job.
       The next normal snapshot re-evaluates it.
