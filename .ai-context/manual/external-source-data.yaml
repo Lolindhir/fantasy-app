@@ -224,6 +224,23 @@ identity:
     - The index is regenerable from snapshots and identities and is written only when its content differs.
     - Provider evidence is never rewritten when an identity is adjudicated later.
 
+sourceQuality:
+  fantasyFootballCalculator:
+    contract: data-source/providers/fantasy-football-calculator/source-contract.json
+    observation: data-source/providers/fantasy-football-calculator/observation.json
+    owner: tools/external_source/fantasy_football_calculator.py
+    semantics: >-
+      A structurally valid response can have stale samples or insufficient coverage.
+      Record sample_age_status and max_sample_age_days alongside coverage_status;
+      publishable requires both current sample age (default limit 45 days) and
+      usable coverage. A stale or insufficient dataset preserves its last-good
+      normalized and raw ranking evidence; a usable sibling may update independently.
+      All requested payloads must pass technical validation before publication.
+      A success heartbeat attests technical refresh, not usability. Consumers must
+      evaluate the latest quality observation before treating a ranking as current.
+      The existing dataset season policies, thresholds, paths and retention remain
+      unchanged. No new writer or archive is enabled.
+
 http:
   module: tools/external_source/http.py
   rules:
