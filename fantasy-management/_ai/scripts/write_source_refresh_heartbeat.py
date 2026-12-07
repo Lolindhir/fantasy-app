@@ -46,7 +46,14 @@ def build_heartbeat(
     content_paths: list[str],
     content_changed: bool,
     checked_at: datetime,
+    run_id: int | None = None,
+    run_attempt: int | None = None,
 ) -> dict[str, object]:
+    if run_id is not None or run_attempt is not None:
+        if (type(run_id) is not int or run_id <= 0
+                or type(run_attempt) is not int or run_attempt <= 0
+                or trigger not in {"repository_dispatch", "workflow_dispatch"}):
+            raise ValueError("Invalid heartbeat execution identity")
     checked_utc = _as_utc(checked_at)
     checked_berlin = checked_utc.astimezone(BERLIN)
     return {
@@ -59,6 +66,8 @@ def build_heartbeat(
         "trigger": trigger,
         "content_changed": content_changed,
         "content_paths": content_paths,
+        **({"run_id": run_id, "run_attempt": run_attempt}
+           if run_id is not None else {}),
     }
 
 
@@ -91,6 +100,8 @@ def write_heartbeat(
     content_paths: list[str],
     checked_at: datetime | None = None,
     quality_observation: Path | None = None,
+    run_id: int | None = None,
+    run_attempt: int | None = None,
 ) -> dict[str, object]:
     checked_at = checked_at or _utc_now()
     heartbeat = build_heartbeat(
@@ -100,6 +111,8 @@ def write_heartbeat(
         content_paths=content_paths,
         content_changed=detect_content_changed(content_paths),
         checked_at=checked_at,
+        run_id=run_id,
+        run_attempt=run_attempt,
     )
     if quality_observation is not None:
         heartbeat["quality_observation"] = quality_observation_witness(
@@ -117,6 +130,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--source-id", required=True)
     parser.add_argument("--workflow", required=True)
     parser.add_argument("--trigger", required=True)
+    parser.add_argument("--run-id", type=int, required=True)
+    parser.add_argument("--run-attempt", type=int, required=True)
     parser.add_argument("--content-path", action="append", default=[])
     parser.add_argument("--quality-observation", help="Optional current provider quality observation to bind to the heartbeat.")
     parser.add_argument("--output")
@@ -135,6 +150,8 @@ def main() -> int:
         trigger=args.trigger,
         content_paths=args.content_path,
         checked_at=checked_at,
+        run_id=args.run_id,
+        run_attempt=args.run_attempt,
         quality_observation=Path(args.quality_observation) if args.quality_observation else None,
     )
     print(

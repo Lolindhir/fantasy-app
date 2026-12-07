@@ -37,6 +37,8 @@ class SourceRefreshFreshnessWorkflowTests(unittest.TestCase):
         providers_job = workflow.split("  providers:\n", 1)[1].split("\n  materialize:\n", 1)[0]
 
         self.assertIn("write_source_refresh_heartbeat.py", providers_job)
+        self.assertIn('--run-id "${{ github.run_id }}"', providers_job)
+        self.assertIn('--run-attempt "${{ github.run_attempt }}"', providers_job)
         self.assertLess(
             providers_job.index("write_source_refresh_heartbeat.py"),
             providers_job.index("Commit and push updates"),

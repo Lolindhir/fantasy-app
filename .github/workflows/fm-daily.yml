@@ -293,6 +293,8 @@ jobs:
           --source-id "${{ matrix.source_id }}"
           --workflow "${{ matrix.label }}"
           --trigger "${{ github.event_name }}"
+          --run-id "${{ github.run_id }}"
+          --run-attempt "${{ github.run_attempt }}"
           --content-path "${{ matrix.content_path }}"
           --quality-observation "${{ matrix.quality_observation }}"
           --output "${{ matrix.status_path }}"

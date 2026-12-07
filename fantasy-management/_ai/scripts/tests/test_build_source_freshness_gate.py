@@ -445,12 +445,15 @@ class SourceFreshnessGateTests(unittest.TestCase):
         checked_at = datetime(2026, 8, 18, 3, 32, tzinfo=timezone.utc)
         kwargs = dict(output_path=output, source_id="ffc", workflow="FFC",
                       trigger="repository_dispatch", content_paths=["rankings"],
-                      checked_at=checked_at, quality_observation=path)
+                      checked_at=checked_at, quality_observation=path,
+                      run_id=123, run_attempt=2)
         with mock.patch.object(heartbeat_writer, "detect_content_changed",
                                side_effect=lambda paths: paths == [str(path)]):
             heartbeat = heartbeat_writer.write_heartbeat(**kwargs)
         self.assertFalse(heartbeat["content_changed"])
         self.assertEqual("success", heartbeat["status"])
+        self.assertEqual(123, heartbeat["run_id"])
+        self.assertEqual(2, heartbeat["run_attempt"])
         self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),
                          heartbeat["quality_observation"]["sha256"])
         self.assertEqual(observation["checked_at"], heartbeat["quality_observation"]["checked_at"])
@@ -479,6 +482,21 @@ class SourceFreshnessGateTests(unittest.TestCase):
         self.assertEqual("success", heartbeat["status"])
         self.assertFalse(heartbeat["content_changed"])
         self.assertEqual("2026-08-18", heartbeat["berlin_date"])
+        self.assertNotIn("run_id", heartbeat)  # legacy/offline helper compatibility
+
+    def test_heartbeat_execution_identity_requires_both_positive_ids_and_refresh_trigger(self) -> None:
+        kwargs = dict(source_id="ffc", workflow="FFC", content_paths=[], content_changed=False,
+                      checked_at=self.NOW)
+        for identity in (
+            {"run_id": 1}, {"run_id": 1, "run_attempt": 0},
+            {"run_id": True, "run_attempt": 1},
+        ):
+            with self.assertRaisesRegex(ValueError, "execution identity"):
+                heartbeat_writer.build_heartbeat(trigger="repository_dispatch", **kwargs, **identity)
+        with self.assertRaisesRegex(ValueError, "execution identity"):
+            heartbeat_writer.build_heartbeat(
+                trigger="push", run_id=1, run_attempt=1, **kwargs,
+            )
 
 
 if __name__ == "__main__":
