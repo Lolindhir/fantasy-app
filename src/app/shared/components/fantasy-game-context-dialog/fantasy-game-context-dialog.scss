@@ -105,8 +105,8 @@
   width: fit-content;
   padding: 3px 7px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--lifecycle-neutral-bg);
+  color: var(--lifecycle-neutral-fg);
   font-size: 0.6rem;
   font-weight: 900;
   text-transform: uppercase;
@@ -115,6 +115,10 @@
 .fgc-status--live {
   background: var(--lifecycle-active-bg);
   color: var(--lifecycle-active-fg);
+}
+
+.fgc-status--unknown {
+  color: var(--lifecycle-review-fg);
 }
 
 .fgc-status--final {

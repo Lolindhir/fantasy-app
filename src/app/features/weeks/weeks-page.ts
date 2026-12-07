@@ -11,6 +11,7 @@ import { catchError, combineLatest, firstValueFrom, map, type Observable, of, sw
 import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
 import type { NflScheduleReadModel } from '../../core/models/nfl-schedule.models';
 import { buildNflWeekChips, buildNflWeekView, resolveNflWeek, type NflGameTile } from '../../shared/utils/nfl-schedule-view.util';
+import { nflGameStatusClock$ } from '../../shared/utils/countdown-clock.util';
 import { DataService } from '../../core/services/data.service';
 import type { NFLTeam, PlayerIdentitySummary } from '../../core/models/player.models';
 import {
@@ -218,12 +219,13 @@ export class WeeksPageComponent {
     const schedule = this.nflSchedule();
     return schedule ? resolveNflWeek(schedule, this.pickedNflWeek(), this.activeOrNextWeek()) : null;
   });
+  private readonly nflStatusNow = toSignal(nflGameStatusClock$, { initialValue: new Date() });
   readonly nflWeekView = computed(() => {
     const schedule = this.nflSchedule();
     const week = this.selectedNflWeek();
     const teams = this.nflTeamsForTab();
     if (!schedule || week === null || !teams) return null;
-    return buildNflWeekView(schedule, week, teams, this.contextForWeek(week));
+    return buildNflWeekView(schedule, week, teams, this.contextForWeek(week), undefined, this.nflStatusNow());
   });
 
   readonly firstPlayoffWeek = computed(() => this.weekTabs().find(tab => tab.isPlayoff)?.week ?? null);
@@ -304,7 +306,7 @@ export class WeeksPageComponent {
     if (tile.final && tile.awayScore !== null && tile.homeScore !== null) {
       return `${base}, ${tile.awayScore} to ${tile.homeScore}, final`;
     }
-    return tile.kickoffLabel ? `${base}, kickoff ${tile.kickoffLabel}` : `${base}, upcoming`;
+    return `${base}, ${tile.statusLabel}${tile.kickoffLabel ? `, kickoff ${tile.kickoffLabel}` : ''}`;
   }
 
   async openNflGame(gameId: string): Promise<void> {

@@ -1,3 +1,5 @@
+import { buildNflWeekView } from '../../shared/utils/nfl-schedule-view.util';
+import type { NflScheduleReadModel } from '../../core/models/nfl-schedule.models';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -180,6 +182,17 @@ describe('WeeksPageComponent', () => {
         ] }
       ]
     };
+
+    it('updates NFL game status at kickoff without fantasy context or a fabricated score', () => {
+      const schedule = nflSchedule as unknown as NflScheduleReadModel;
+      const before = buildNflWeekView(schedule, 3, [], null, 'UTC', new Date('2026-10-02T16:59:59Z'))!;
+      const live = buildNflWeekView(schedule, 3, [], null, 'UTC', new Date('2026-10-02T17:00:00Z'))!;
+      expect(before.days[1].tiles[0].statusLabel).toBe('Upcoming');
+      expect(live.days[0].tiles[0].statusLabel).toBe('Final');
+      expect(live.days[1].tiles[0].statusLabel).toBe('Live');
+      expect(live.days[1].tiles[0].awayScore).toBeNull();
+      expect(live.days[1].tiles[0].homeScore).toBeNull();
+    });
 
     async function openNfl(): Promise<HTMLElement> {
       dataService.getNflSchedule.and.returnValue(of(nflSchedule));

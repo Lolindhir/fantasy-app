@@ -2,6 +2,9 @@ import { Observable, concat, defer, map, of, share, timer } from 'rxjs';
 
 import { HOUR_MS, SECOND_MS } from './countdown.util';
 
+/** Shared lightweight presentation clock; no network or data refresh. */
+export const nflGameStatusClock$ = timer(0, 30_000).pipe(map(() => new Date()), share());
+
 export type CountdownClockTarget = Date | string | number | null | undefined;
 
 const secondAlignedClock$ = defer(() => {

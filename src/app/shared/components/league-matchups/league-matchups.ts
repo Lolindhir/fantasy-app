@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { catchError, combineLatest, map, of, shareReplay, tap, timer } from 'rxjs';
+import { catchError, combineLatest, map, of, shareReplay, tap } from 'rxjs';
 
 import type { DecisionWindowsReadModel } from '../../../core/models/decision-window.models';
 import type {
@@ -27,6 +27,8 @@ import type {
 import type { NFLTeam } from '../../../core/models/player.models';
 import type { WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
 import { DataService } from '../../../core/services/data.service';
+import { nflGameStatusClock$ } from '../../utils/countdown-clock.util';
+import { resolveFantasyContextNflGameStatus } from '../../utils/nfl-game-status.util';
 import { OverviewDataScope } from '../../services/overview-data-scope.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import {
@@ -162,7 +164,7 @@ export class LeagueMatchupsComponent {
   private readonly nflTeamsSignal = toSignal(this.nflTeams$, { initialValue: [] as NFLTeam[] });
 
   private readonly nowSignal = toSignal(
-    timer(0, 30_000).pipe(map(() => new Date())),
+    nflGameStatusClock$,
     { initialValue: new Date() }
   );
 
@@ -508,13 +510,15 @@ export class LeagueMatchupsComponent {
   }
 
   gameIsLiveForFantasy(game: FantasyGameContextGame): boolean {
-    // Generated locked-active starters are evidence of the live NFL window, not
-    // a real-time NFL score. Final is authoritative even for stale locked paths.
-    return !this.gameIsFinal(game) && (game.RemainingRelevance?.LockedActiveStarterCount ?? 0) > 0;
+    return resolveFantasyContextNflGameStatus(game, this.nowSignal()) === 'Live';
   }
 
   gameIsFinal(game: FantasyGameContextGame): boolean {
-    return /^Final/i.test(game.Status ?? '');
+    return resolveFantasyContextNflGameStatus(game, this.nowSignal()) === 'Final';
+  }
+
+  gameStatusUnknown(game: FantasyGameContextGame): boolean {
+    return resolveFantasyContextNflGameStatus(game, this.nowSignal()) === 'Unknown';
   }
 
   hasNflScore(game: FantasyGameContextGame): boolean {
