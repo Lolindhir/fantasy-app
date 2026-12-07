@@ -1154,7 +1154,17 @@ def _apply_duplicate_merges(
                 (str(t["Provider"]), str(t["ExternalID"]))
                 for t in decision.get("ContaminatedTokens") or []
             }
+            # A reviewed attribute disagreement or empty shell must not lend its descriptive
+            # fields (name variant, birth date, stale team id) to the surviving identity.
+            drop_descriptive = bool(
+                decision.get("ReviewedAttributeDisagreement")
+                or duplicate_id in (decision.get("ReviewedEmptyShells") or [])
+            )
             for member in members:
+                if drop_descriptive and member.existing_internal_id != target_id:
+                    member.name = member.first_name = member.last_name = None
+                    member.birth_date = member.descriptive_birth_date = None
+                    member.latest_team = None
                 if member.existing_internal_id and member.existing_internal_id != target_id:
                     member.existing_internal_id = target_id
                 for key in [k for k, v in member.ids.items() if (k, v) in contaminated]:

@@ -33,6 +33,36 @@ _MERGE_ANCHOR_ATTRIBUTES = "attribute-agreement"
 _MERGE_ANCHOR_SHARED = "shared-provider-token"
 _MERGE_SHARED_PROVIDERS = frozenset({"GSIS", "Sleeper", "ESPN", "PFR", "PFF", "Yahoo"})
 _MERGE_REQUIRED_ATTRIBUTES = frozenset({"BirthDate", "NormalizedName", "Position"})
+# Issue #1768 (Opus review 2026-12-07): a reviewed merge may declare that one source carries a wrong
+# birth date or a name variant. The exact values of both records are pinned, so the check stays
+# fail-closed on any other change; MFL then counts as shared-token anchor next to the attributes.
+_DISAGREEMENT_FIELDS = frozenset({"TargetBirthDate", "DuplicateBirthDate", "TargetName", "DuplicateName", "Basis"})
+_DISAGREEMENT_SHARED_PROVIDERS = _MERGE_SHARED_PROVIDERS | {"MFL"}
+
+
+def _validate_attribute_disagreement(item: dict[str, Any], *, context: str) -> dict[str, str] | None:
+    value = item.get("ReviewedAttributeDisagreement")
+    if value is None:
+        return None
+    place = f"{context}.ReviewedAttributeDisagreement"
+    if not isinstance(value, dict) or not set(value) <= _DISAGREEMENT_FIELDS or "Basis" not in value:
+        raise ValueError(f"{place} needs a Basis and only {sorted(_DISAGREEMENT_FIELDS)}")
+    result = {k: _required_text(value, k, context=place) for k in value}
+    dates = ("TargetBirthDate", "DuplicateBirthDate")
+    names = ("TargetName", "DuplicateName")
+    for pair in (dates, names):
+        if (pair[0] in result) != (pair[1] in result):
+            raise ValueError(f"{place}.{pair[0]} and {pair[1]} must be given together")
+    if "TargetBirthDate" in result:
+        if date.fromisoformat(result["TargetBirthDate"]) == date.fromisoformat(result["DuplicateBirthDate"]):
+            raise ValueError(f"{place} birth dates must differ")
+    if "TargetName" in result and normalize_person_name(result["TargetName"]) == normalize_person_name(
+        result["DuplicateName"]
+    ):
+        raise ValueError(f"{place} names must differ")
+    if not (set(result) & {"TargetBirthDate", "TargetName"}):
+        raise ValueError(f"{place} must declare a birth date or name disagreement")
+    return result
 # Issue #1768 (owner approved 2026-12-05): a reviewed pair with equal normalized name and equal
 # birth date, no contradicting provider key and the GSIS-bearing record as target may be merged
 # without a shared token or equal position. The duplicate is re-found on every run through its
@@ -315,6 +345,23 @@ def _validate_duplicate_merge(
             item, context=context, normalized_duplicates=normalized_duplicates
         )
 
+    disagreement = _validate_attribute_disagreement(item, context=context)
+    shells = item.get("ReviewedEmptyShells")
+    if shells is not None:
+        if (not isinstance(shells, list) or not shells
+                or not all(isinstance(v, str) and v in normalized_duplicates for v in shells)
+                or len(set(shells)) != len(shells)):
+            raise ValueError(
+                f"{context}.ReviewedEmptyShells must list distinct IDs that are also DuplicateCanonicalPlayerIDs"
+            )
+    required_attributes = set(_MERGE_REQUIRED_ATTRIBUTES)
+    shared_providers = _MERGE_SHARED_PROVIDERS
+    if disagreement:
+        shared_providers = _DISAGREEMENT_SHARED_PROVIDERS
+        if "TargetBirthDate" in disagreement:
+            required_attributes.discard("BirthDate")
+        if "TargetName" in disagreement:
+            required_attributes.discard("NormalizedName")
     anchors = item.get("IndependentAnchors")
     if not isinstance(anchors, list) or len(anchors) < 2:
         raise ValueError(
@@ -348,9 +395,9 @@ def _validate_duplicate_merge(
             )
         elif kind == _MERGE_ANCHOR_SHARED:
             provider = _required_text(anchor, "Provider", context=place)
-            if provider not in _MERGE_SHARED_PROVIDERS:
+            if provider not in shared_providers:
                 raise ValueError(
-                    f"{place}.Provider must be one of {sorted(_MERGE_SHARED_PROVIDERS)}"
+                    f"{place}.Provider must be one of {sorted(shared_providers)}"
                 )
             shared.append(
                 {
@@ -361,11 +408,11 @@ def _validate_duplicate_merge(
             )
         elif kind == _MERGE_ANCHOR_ATTRIBUTES:
             fields = anchor.get("Fields")
-            if not isinstance(fields, list) or not _MERGE_REQUIRED_ATTRIBUTES <= {
+            if not isinstance(fields, list) or not required_attributes <= {
                 str(value) for value in fields
             }:
                 raise ValueError(
-                    f"{place}.Fields must include {sorted(_MERGE_REQUIRED_ATTRIBUTES)}"
+                    f"{place}.Fields must include {sorted(required_attributes)}"
                 )
             attribute_seen = True
         else:
@@ -404,7 +451,11 @@ def _validate_duplicate_merge(
                     "Source": _required_text(entry, "Source", context=place),
                 }
             )
+    extra = {"ReviewedAttributeDisagreement": disagreement} if disagreement else {}
+    if shells:
+        extra["ReviewedEmptyShells"] = sorted(shells)
     return {
+        **extra,
         "DuplicateCanonicalPlayerIDs": sorted(normalized_duplicates),
         "IndependentAnchors": sorted(
             [*cross, *shared],
@@ -439,13 +490,44 @@ def verify_duplicate_pair(
             f"{adjudication['TargetCanonicalPlayerID']}: {reason}"
         )
 
+    if duplicate_id in (adjudication.get("ReviewedEmptyShells") or []):
+        # An app-era shell (name, position and team id only, no provider ID, no birth date) can
+        # only be recognized by name and position; anything else on it fails closed.
+        disagreement = adjudication.get("ReviewedAttributeDisagreement") or {}
+        allowed_names = {normalize_person_name(v) for k, v in disagreement.items() if k.endswith("Name")}
+        allowed_names |= {str(v) for v in target_view.get("Names") or set()}
+        if any(values for values in (duplicate_view.get("IDs") or {}).values()):
+            reject("a reviewed empty shell must not carry provider IDs")
+        if duplicate_view.get("BirthDates"):
+            reject("a reviewed empty shell must not carry a birth date")
+        if not (duplicate_view.get("Names") or set()) <= allowed_names or not duplicate_view.get("Names"):
+            reject(f"shell name {sorted(duplicate_view.get('Names') or [])} does not match the pair")
+        positions = {str(v) for v in duplicate_view.get("Positions") or set()}
+        if positions and positions != {str(v) for v in target_view.get("Positions") or set()}:
+            reject(f"shell position {sorted(positions)} differs from the target")
+        return
     pair_rule = adjudication.get("PairRule") == PAIR_RULE
     checked = (("BirthDate", "BirthDates"), ("name", "Names")) if pair_rule else (
         ("BirthDate", "BirthDates"), ("Position", "Positions"), ("name", "Names"),
     )
+    disagreement = adjudication.get("ReviewedAttributeDisagreement") or {}
+    pinned = {
+        "BirthDate": ("TargetBirthDate", "DuplicateBirthDate", str),
+        "name": ("TargetName", "DuplicateName", normalize_person_name),
+    }
     for field, key in checked:
         target_values = {str(v) for v in target_view.get(key) or set() if str(v or "").strip()}
         duplicate_values = {str(v) for v in duplicate_view.get(key) or set() if str(v or "").strip()}
+        if field in pinned and pinned[field][0] in disagreement:
+            t_key, d_key, norm = pinned[field]
+            # The merged candidate component can carry further variants of the same person (for
+            # example the suffix-less name of the duplicate), so each side must contain its pinned value.
+            if norm(disagreement[t_key]) not in target_values or norm(disagreement[d_key]) not in duplicate_values:
+                reject(
+                    f"reviewed {field} disagreement no longer matches (target {sorted(target_values)}, "
+                    f"duplicate {sorted(duplicate_values)})"
+                )
+            continue
         if len(target_values) != 1 or target_values != duplicate_values:
             reject(
                 f"{field} is missing or differs (target {sorted(target_values)}, "
