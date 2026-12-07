@@ -1017,6 +1017,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             for s in jobs["nfl_injuries_derived"]["steps"]))
 
     def test_manual_historical_injury_dispatch_opt_in_and_scope_guards(self):
+        import json
         import os
         import subprocess
         import tempfile
