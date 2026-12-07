@@ -69,7 +69,21 @@
       "satisfyingEvents": [
         "repository_dispatch",
         "workflow_dispatch"
-      ]
+      ],
+      "manualSuccessJobs": {
+        "source / validate": [
+          "Validate League data-source registry and bootstrap"
+        ],
+        "source / sync": [
+          "Sync, materialize and publish League source data"
+        ],
+        "standings": [
+          "Rebuild and publish Standings data"
+        ],
+        "league": [
+          "Rebuild and publish League, PlayerWeekFantasy, MatchupProjections and current-season Derived"
+        ]
+      }
     },
     {
       "id": "players",
@@ -119,7 +133,12 @@
         "repository_dispatch",
         "schedule",
         "workflow_dispatch"
-      ]
+      ],
+      "manualSuccessJobs": {
+        "update": [
+          "Rebuild and publish historical League Derived and Transaction data"
+        ]
+      }
     },
     {
       "id": "teams",
@@ -151,7 +170,31 @@
         "repository_dispatch",
         "workflow_dispatch",
         "push"
-      ]
+      ],
+      "fullSuccessJobs": {
+        "daily": {
+          "sync": [
+            "Sync, validate and publish NFL source data",
+            "Record completed full daily NFL Source scope"
+          ],
+          "Publish global NFL Game Shared Derived": [
+            "Rebuild and publish only NFL Game Derived seasons",
+            "Rebuild and publish current-season NFL GameDetails"
+          ],
+          "Publish isolated NFL Injury Shared Derived": [
+            "Rebuild and publish NFL Player Availability Derived (Issue #1590)"
+          ]
+        },
+        "monday": {
+          "sync": [
+            "Record completed historical NFL Injury Source scope"
+          ],
+          "Publish isolated NFL Injury Shared Derived": [
+            "Rebuild and publish all accepted historical Injury Derived",
+            "Audit frozen original Injury release revisions without repair"
+          ]
+        }
+      }
     },
     {
       "id": "nfl-injuries",
@@ -242,7 +285,16 @@
         "repository_dispatch",
         "workflow_dispatch",
         "push"
-      ]
+      ],
+      "manualSuccessJobs": {
+        "validate": [
+          "Validate League data-source registry and bootstrap"
+        ],
+        "sync": [
+          "Sync, materialize and publish League source data",
+          "Witness full League Source scope"
+        ]
+      }
     },
     {
       "id": "source-data-readiness",
@@ -323,7 +375,30 @@
       "satisfyingEvents": [
         "repository_dispatch",
         "workflow_dispatch"
-      ]
+      ],
+      "manualSuccessJobs": {
+        "CI • Selection": [
+          "Validate complete PR diff and select Fast blocks"
+        ],
+        "CI Core • Contracts & Publication Safety": [
+          "Validate workflow, publisher and repository contracts"
+        ],
+        "CI Fast • NFL Source & Identity": [],
+        "CI Fast • League, Scoring & PWF/TWP": [],
+        "CI Fast • External Market Sources": [],
+        "CI Fast • Shared Derived & Consumers": [],
+        "CI Fast • PowerShell Data Regressions": [],
+        "CI Fast • Scheduler": [],
+        "CI Fast • Angular Tests & Build": [],
+        "CI Deep • NFL Identity Replay": [],
+        "CI Deep • League PWF & TWP": [],
+        "CI Deep • Market Restore": [],
+        "CI Deep • Consumer Restore": [],
+        "CI Audit • Derived Restore Gate": [],
+        "CI / Merge Gate": [
+          "Validate Core, selected Fast and audit results"
+        ]
+      }
     }
   ]
 }

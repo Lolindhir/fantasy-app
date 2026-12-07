@@ -486,6 +486,53 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
     PROVIDER = ExecutionJobEvidenceTests.PROVIDER
     MATERIALIZE = ExecutionJobEvidenceTests.MATERIALIZE
     job = ExecutionJobEvidenceTests.job
+    def test_nfl_full_scope_health_requires_actual_independent_monday_proof(self):
+        path = ".github/workflows/sync-nfl-source-data.yml"
+        policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")
+        entry = policy["workflows"][path]
+        category = policy["categories"][entry["category"]]
+        target = module.load_scheduler_targets(REPOSITORY_ROOT, ".github/workflow-schedules.json")[path]
+        maps = target["fullSuccessJobs"]
+        daily_time = "2026-12-09T03:01:00Z"
+        monday_time = "2026-12-07T03:01:00Z"
+        now = datetime.fromisoformat("2026-12-09T05:00:00+00:00")
+        def jobs_for(run_id, stamp, historical=False, partial=False):
+            return [self.job(run_id * 10 + i, name, "success", stamp, steps=[
+                {"name": step, "status": "completed",
+                 "conclusion": "skipped" if partial and step.startswith("Record completed full daily") else "success"}
+                for step in steps
+            ] + [{"name": step, "status": "completed", "conclusion": "success" if historical else "skipped"}
+                 for step in maps["monday"].get(name, [])])
+                for i, (name, steps) in enumerate(maps["daily"].items())]
+        runs = [run(1, "success", monday_time, event="repository_dispatch"),
+                run(2, "success", daily_time, event="push")]
+        jobs = {1: jobs_for(1, monday_time), 2: jobs_for(2, daily_time)}
+        def assess(runs, jobs, previous=None):
+            return module.evaluate_scheduler_full_scopes(path, entry, target, category, API_WORKFLOW,
+                runs, jobs, policy["runEvaluation"], now, previous)
+        result, found = assess(runs, jobs)
+        self.assertEqual(result["executionPaths"]["daily"]["lastSuccess"]["id"], 2)
+        self.assertIsNone(result["executionPaths"]["monday"]["lastSuccess"])
+        self.assertTrue(any(item["executionPath"] == "monday" and item["type"] == "missing-success-evidence" for item in found))
+        self.assertFalse(any(item["executionPath"] == "daily" for item in found))
+        # A newer targeted success cannot heal either obligation.
+        targeted = run(3, "success", "2026-12-09T04:00:00Z", event="workflow_dispatch")
+        jobs[3] = jobs_for(3, targeted["created_at"], partial=True)
+        after, found = assess([*runs, targeted], jobs, result)
+        self.assertEqual(after["executionPaths"]["daily"]["lastSuccess"]["id"], 2)
+        self.assertTrue(any(item["executionPath"] == "monday" for item in found))
+        # A genuine manually requested historical success can recover Monday.
+        jobs[3] = jobs_for(3, targeted["created_at"], historical=True)
+        repaired, found = assess([*runs, targeted], jobs, after)
+        self.assertEqual(repaired["executionPaths"]["monday"]["lastSuccess"]["id"], 3)
+        self.assertEqual(found, [])
+        self.assertEqual(repaired["status"], "healthy")
+        # A delayed Monday job is still evidence for the original run date.
+        jobs[1] = jobs_for(1, "2026-12-08T01:00:00Z", historical=True)
+        delayed, found = assess(runs, jobs)
+        self.assertEqual(delayed["executionPaths"]["monday"]["lastSuccess"]["id"], 1)
+        self.assertEqual(found, [])
+
     def test_injury_historical_push_and_current_refresh_are_independent(self):
         path = ".github/workflows/sync-nfl-injuries.yml"
         policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")

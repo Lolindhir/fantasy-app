@@ -801,6 +801,179 @@ def evaluate_execution_paths(
     return base, incidents
 
 
+def classify_full_scope(jobs: list[JsonDict], required: JsonDict) -> str:
+    """Same full/partial/unknown proof semantics as the scheduler's shared job maps."""
+    actual = sorted(
+        (job for job in jobs if job.get("conclusion") not in {"cancelled", "skipped", "neutral"}),
+        key=lambda job: (job.get("run_attempt") or 0, job.get("completed_at") or job.get("started_at") or "",
+                         job.get("id") or 0),
+        reverse=True,
+    )
+    outcomes = []
+    for name, steps in required.items():
+        job = next((item for item in actual if item.get("name") == name), None)
+        if job is None:
+            outcomes.append("partial" if any(item.get("name") == name
+                            and item.get("status") == "completed" and item.get("conclusion") == "skipped"
+                            for item in jobs) else "unknown")
+            continue
+        if job.get("status") != "completed" or not job.get("conclusion"):
+            outcomes.append("unknown")
+            continue
+        if job["conclusion"] != "success":
+            outcomes.append("partial")
+            continue
+        for step_name in steps:
+            matches = [step for step in (job.get("steps") or []) if step.get("name") == step_name]
+            if len(matches) != 1 or matches[0].get("status") != "completed":
+                outcomes.append("unknown")
+            elif matches[0].get("conclusion") == "success":
+                outcomes.append("full")
+            elif matches[0].get("conclusion") in {"skipped", "failure"}:
+                outcomes.append("partial")
+            else:
+                outcomes.append("unknown")
+    if "partial" in outcomes:
+        return "partial"
+    return "unknown" if "unknown" in outcomes or not outcomes else "full"
+
+
+def latest_monday_scope_due(target: JsonDict, now: datetime, grace_minutes: int) -> datetime:
+    # The NFL Source target is one daily fixed local-time slot. Do not
+    # maintain a second schedule or silently accept unsupported cron changes.
+    expressions = target.get("cron") or []
+    if len(expressions) != 1:
+        raise ValueError("Full-scope monitor requires one daily scheduler slot")
+    fields = expressions[0].split()
+    if len(fields) != 5 or fields[2:] != ["*", "*", "*"] or not all(v.isdigit() for v in fields[:2]):
+        raise ValueError("Full-scope monitor requires a fixed daily scheduler time")
+    local = (now - timedelta(minutes=grace_minutes)).astimezone(ZoneInfo(target["timezone"]))
+    monday = (local - timedelta(days=local.weekday())).replace(
+        hour=int(fields[1]), minute=int(fields[0]), second=0, microsecond=0)
+    if monday > local:
+        monday -= timedelta(days=7)
+    return monday.astimezone(timezone.utc)
+
+
+def evaluate_scheduler_full_scopes(
+    path: str, entry: JsonDict, target: JsonDict, category: JsonDict, api_workflow: JsonDict,
+    runs: list[JsonDict], jobs_by_run: dict[int, list[JsonDict]], evaluation: JsonDict,
+    now: datetime, previous: JsonDict | None,
+) -> tuple[JsonDict, list[JsonDict]]:
+    """NFL Source daily and historical obligations share scheduler proof maps.
+
+    Called refreshes remain a separate operational signal; they cannot satisfy
+    either full obligation. Successful manual proofs recover without paging on
+    manual failures. No parent-only success proves the daily or weekly scope.
+    """
+    base, _ = evaluate_workflow(path, entry, category, api_workflow, runs, evaluation, now)
+    if api_workflow.get("state") != "active":
+        return base, []
+    maps = target.get("fullSuccessJobs") or {}
+    if target.get("path") != path or set(maps) != {"daily", "monday"}:
+        raise ValueError(f"Missing shared fullSuccessJobs for {path}")
+    if any(not isinstance(mapping, dict) or not mapping
+           or any(not isinstance(steps, list) or not steps for steps in mapping.values())
+           for mapping in maps.values()):
+        raise ValueError(f"Invalid shared fullSuccessJobs for {path}")
+    healthy = set(evaluation.get("healthyConclusions") or ["success"])
+    unhealthy = set(evaluation.get("unhealthyConclusions") or ["failure"])
+    paging = set(entry["relevantEvents"]) - {"workflow_call"}
+    events = paging | {"workflow_dispatch"}
+    prior_paths = (previous or {}).get("executionPaths", {})
+    results: JsonDict = {}
+    incidents: list[JsonDict] = []
+    for key, required in maps.items():
+        scope_entry = {
+            "category": entry["category"], "relevantEvents": sorted(events),
+            "consecutiveFailures": entry.get("consecutiveFailures", category.get("consecutiveFailures")),
+            **({"staleAfterMinutes": entry["staleAfterMinutes"]} if key == "daily" else {}),
+        }
+        observations = []
+        for run in runs:
+            if (run.get("event") not in events or run.get("status") != "completed"
+                    or run.get("head_branch", evaluation.get("defaultBranch", "main")) != evaluation.get("defaultBranch", "main")):
+                continue
+            jobs = jobs_by_run.get(run["id"], [])
+            proof = classify_full_scope(jobs, required)
+            conclusion = run.get("conclusion")
+            if proof == "full" and conclusion in healthy:
+                observations.append(run)
+                continue
+            if run["event"] not in paging:
+                continue
+            if key == "monday":
+                # Ordinary runs skip this historical witness. Failures after
+                # positive Source evidence belong to this path; earlier
+                # failures still page daily and leave the weekly proof missing.
+                historical_source_proven = classify_full_scope(jobs, {
+                    name: steps for name, steps in required.items() if name == "sync"
+                }) == "full"
+                if not historical_source_proven:
+                    continue
+            if conclusion in unhealthy:
+                observations.append(run)
+            elif conclusion in healthy and (proof == "unknown" or run["event"] == "repository_dispatch" or key == "monday"):
+                observations.append({**run, "conclusion": "missing-required-step-evidence"})
+        fingerprint = hashlib.sha256(json.dumps(
+            [scope_entry, required, target["cron"], target["timezone"], category,
+             evaluation.get("defaultBranch"), evaluation.get("healthyConclusions"),
+             evaluation.get("unhealthyConclusions"), evaluation.get("ignoredConclusions")],
+            sort_keys=True).encode()).hexdigest()
+        evidence = compact_execution_evidence(observations, prior_paths.get(key, {}), fingerprint, evaluation)
+        result, found = evaluate_workflow(f"{path}#{key}", scope_entry, category, api_workflow,
+                                          evidence, evaluation, now)
+        for incident in found:
+            incident["workflow"] = path
+            incident["executionPath"] = key
+            if incident["type"] == "unknown-conclusion":
+                unknown = [item["created_at"] for item in evidence
+                           if item.get("conclusion") not in healthy | unhealthy]
+                if unknown:
+                    old_key = incident["incidentKey"]
+                    incident["onset"] = min(unknown)
+                    incident["incidentKey"] = incident_key(f"{path}#{key}", "unknown-conclusion", min(unknown))
+                    result["incidentKeys"] = [incident["incidentKey"] if value == old_key else value
+                                              for value in result["incidentKeys"]]
+        if key == "monday":
+            # Use the existing daily staleness allowance as completion grace,
+            # anchored on the real Monday slot rather than rolling last success.
+            expected_due = latest_monday_scope_due(target, now, int(entry["staleAfterMinutes"]))
+            last = result.get("lastSuccess") or {}
+            success_started = parse_time(last.get("createdAt"))
+            result["expectedScopeDueAt"] = iso_time(expected_due)
+            if result["notify"] and (success_started is None or success_started < expected_due):
+                onset = iso_time(expected_due)
+                missing = {"incidentKey": incident_key(f"{path}#{key}", "missing-success-evidence", onset),
+                           "type": "missing-success-evidence", "workflow": path, "executionPath": key,
+                           "category": entry["category"], "onset": onset,
+                           "details": "No proven historical Injury reconciliation for the latest due Monday slot."}
+                found.append(missing)
+                result["incidentKeys"].append(missing["incidentKey"])
+        result.update(evidence=evidence, evidenceFingerprint=fingerprint,
+                      status="incident" if found else "healthy")
+        results[key] = result
+        incidents.extend(found)
+    if "workflow_call" in entry["relevantEvents"]:
+        called_entry = {"category": entry["category"], "relevantEvents": ["workflow_call"],
+                        "consecutiveFailures": entry.get("consecutiveFailures", category.get("consecutiveFailures"))}
+        result, found = evaluate_workflow(f"{path}#called", called_entry, category, api_workflow, runs, evaluation, now)
+        for incident in found:
+            incident["workflow"] = path
+            incident["executionPath"] = "called"
+        results["called"] = result
+        incidents.extend(found)
+    base.update(executionPaths=results, summaryBasis="execution-paths",
+                status="incident" if incidents else "healthy",
+                incidentKeys=[item["incidentKey"] for item in incidents],
+                failureStreak=max(item["failureStreak"] for item in results.values()),
+                lastSuccess=results["daily"]["lastSuccess"])
+    base.pop("successAgeMinutes", None)
+    if "successAgeMinutes" in results["daily"]:
+        base["successAgeMinutes"] = results["daily"]["successAgeMinutes"]
+    return base, incidents
+
+
 def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
                            now: datetime, checkout_cutoff: datetime | None) -> JsonDict:
     """Independent publication/quality evidence; never infer it from parent success."""
@@ -1092,7 +1265,8 @@ def build_snapshot(
             continue
 
         runs: list[JsonDict] = []
-        if api_workflow.get("state") == "active" and (entry.get("relevantEvents") or []) and not entry.get("executionPaths"):
+        if api_workflow.get("state") == "active" and (entry.get("relevantEvents") or []) and not (
+                entry.get("executionPaths") or entry.get("schedulerFullScope")):
             event_filter = entry.get("runListEvent")
             if event_filter and event_filter not in (entry.get("relevantEvents") or []):
                 raise ValueError(f"Invalid runListEvent for {path}: {event_filter!r}")
@@ -1102,7 +1276,19 @@ def build_snapshot(
                 query += f"&event={quote(event_filter, safe='')}"
             runs_data = api_get(query)
             runs = runs_data.get("workflow_runs", [])
-        if entry.get("executionPaths") and api_workflow.get("state") == "active":
+        if entry.get("schedulerFullScope") and api_workflow.get("state") == "active":
+            target = scheduler_targets.get(path)
+            if not target:
+                raise ValueError(f"Missing scheduler target for scoped monitoring: {path}")
+            runs, jobs_by_run = fetch_execution_history(
+                api_get, api_workflow["id"], sorted(set(entry["relevantEvents"]) | {"workflow_dispatch"}),
+                int(entry.get("executionRunsPerEvent", 20)), evaluation,
+            )
+            result, workflow_incidents = evaluate_scheduler_full_scopes(
+                path, entry, target, category, api_workflow, runs, jobs_by_run, evaluation, now,
+                ((previous or {}).get("workflows") or {}).get(path),
+            )
+        elif entry.get("executionPaths") and api_workflow.get("state") == "active":
             evidence_events = set(entry["relevantEvents"])
             for config in entry["executionPaths"].values():
                 evidence_events.update(config.get("recoveryOnlyEvents", []))
@@ -1124,7 +1310,7 @@ def build_snapshot(
         target = scheduler_targets.get(path)
         if target and runs and api_workflow.get("state") == "active":
             volume_runs = runs
-            if entry.get("executionPaths"):
+            if entry.get("executionPaths") or entry.get("schedulerFullScope"):
                 # Keep the existing 100-run volume bound independent of the
                 # intentionally smaller and more expensive job-evidence window.
                 response = api_get(f"/actions/workflows/{api_workflow['id']}/runs?per_page={run_limit}&event=repository_dispatch")
