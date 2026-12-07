@@ -11,7 +11,7 @@ import { catchError, combineLatest, firstValueFrom, map, type Observable, of, sw
 import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
 import type { NflScheduleReadModel } from '../../core/models/nfl-schedule.models';
 import { buildNflWeekChips, buildNflWeekView, resolveNflWeek, type NflGameTile } from '../../shared/utils/nfl-schedule-view.util';
-import { nflGameStatusClock$ } from '../../shared/utils/countdown-clock.util';
+import { createNflGameStatusClockSignal } from '../../shared/utils/nfl-game-status-clock.util';
 import { DataService } from '../../core/services/data.service';
 import type { NFLTeam, PlayerIdentitySummary } from '../../core/models/player.models';
 import {
@@ -219,7 +219,7 @@ export class WeeksPageComponent {
     const schedule = this.nflSchedule();
     return schedule ? resolveNflWeek(schedule, this.pickedNflWeek(), this.activeOrNextWeek()) : null;
   });
-  private readonly nflStatusNow = toSignal(nflGameStatusClock$, { initialValue: new Date() });
+  private readonly nflStatusNow = createNflGameStatusClockSignal();
   readonly nflWeekView = computed(() => {
     const schedule = this.nflSchedule();
     const week = this.selectedNflWeek();

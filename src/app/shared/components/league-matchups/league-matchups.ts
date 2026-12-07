@@ -27,7 +27,7 @@ import type {
 import type { NFLTeam } from '../../../core/models/player.models';
 import type { WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
 import { DataService } from '../../../core/services/data.service';
-import { nflGameStatusClock$ } from '../../utils/countdown-clock.util';
+import { createNflGameStatusClockSignal } from '../../utils/nfl-game-status-clock.util';
 import { resolveFantasyContextNflGameStatus } from '../../utils/nfl-game-status.util';
 import { OverviewDataScope } from '../../services/overview-data-scope.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
@@ -163,10 +163,7 @@ export class LeagueMatchupsComponent {
   );
   private readonly nflTeamsSignal = toSignal(this.nflTeams$, { initialValue: [] as NFLTeam[] });
 
-  private readonly nowSignal = toSignal(
-    nflGameStatusClock$,
-    { initialValue: new Date() }
-  );
+  private readonly nowSignal = createNflGameStatusClockSignal();
 
   readonly mobileTeamIdentityElements: readonly TeamIdentityElement[] = ['logo', 'abbr'];
   readonly desktopTeamIdentityElements: readonly TeamIdentityElement[] = ['logo', 'name'];

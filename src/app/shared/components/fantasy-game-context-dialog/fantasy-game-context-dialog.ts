@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, Inject, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { nflGameStatusClock$ } from '../../utils/countdown-clock.util';
+import { createNflGameStatusClockSignal } from '../../utils/nfl-game-status-clock.util';
 import { resolveFantasyContextNflGameStatus } from '../../utils/nfl-game-status.util';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -251,7 +250,7 @@ export interface FantasyGameContextDialogData {
   styleUrls: ['./fantasy-game-context-dialog.scss', './fantasy-game-context-dialog-refinements.scss']
 })
 export class FantasyGameContextDialogComponent {
-  private readonly statusNow = toSignal(nflGameStatusClock$, { initialValue: new Date() });
+  private readonly statusNow = createNflGameStatusClockSignal();
   private readonly dialog = inject(MatDialog);
   private readonly teamDialog = inject(TeamDetailDialogService);
   private readonly fantasyScoreFormatter = new Intl.NumberFormat('en-US', {
