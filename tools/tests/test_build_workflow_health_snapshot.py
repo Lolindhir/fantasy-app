@@ -394,6 +394,57 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
     PROVIDER = ExecutionJobEvidenceTests.PROVIDER
     MATERIALIZE = ExecutionJobEvidenceTests.MATERIALIZE
     job = ExecutionJobEvidenceTests.job
+    def test_injury_historical_push_and_current_refresh_are_independent(self):
+        path = ".github/workflows/sync-nfl-injuries.yml"
+        policy = module.load_policy(REPOSITORY_ROOT / ".ai-context/manual/workflow-monitoring.yaml")
+        entry = policy["workflows"][path]
+        category = policy["categories"][entry["category"]]
+        configs = entry["executionPaths"]
+        stamps = ["2026-12-06T08:40:00Z", "2026-12-06T09:00:00Z",
+                  "2026-12-06T10:00:00Z", "2026-12-07T08:40:00Z",
+                  "2026-12-07T09:00:00Z"]
+        runs = []
+        jobs = {}
+        def add(run_id, event, parent_conclusion, stamp, statuses):
+            runs.append(run(run_id, parent_conclusion, stamp, event=event))
+            jobs[run_id] = [
+                self.job(run_id * 10 + i, configs[key]["jobName"], outcome, stamp,
+                         steps=[{"name": step, "status": "completed", "conclusion": outcome}
+                                for step in configs[key]["requiredSuccessSteps"]])
+                for i, (key, outcome) in enumerate(statuses.items(), 1)
+            ]
+        add(1, "repository_dispatch", "failure", stamps[0],
+            {"current-source": "success", "current-derived": "failure"})
+        add(2, "push", "failure", stamps[1],
+            {"historical-preflight": "success", "historical-source": "success", "historical-derived": "failure"})
+        add(3, "push", "success", stamps[2],
+            {"historical-preflight": "success", "historical-source": "skipped", "historical-derived": "skipped"})
+        now = datetime.fromisoformat("2026-12-06T10:30:00+00:00")
+        result, incidents = module.evaluate_execution_paths(
+            path, entry, category, API_WORKFLOW, runs, jobs, policy["runEvaluation"], now, None)
+        self.assertEqual({(item["executionPath"], item["type"]) for item in incidents}, {
+            ("current-derived", "failure-streak"), ("historical-derived", "failure-streak"),
+        })
+        self.assertEqual(result["executionPaths"]["current-derived"]["consecutiveFailureThreshold"], 1)
+        self.assertEqual(result["executionPaths"]["historical-derived"]["executionState"], "failed")
+        self.assertIsNone(result["lastSuccess"])
+        self.assertIsNone(result["executionPaths"]["current-source"]["staleAfterMinutes"])
+        add(4, "repository_dispatch", "success", stamps[3],
+            {"current-source": "success", "current-derived": "success"})
+        now = datetime.fromisoformat("2026-12-07T08:45:00+00:00")
+        recovered, remaining = module.evaluate_execution_paths(
+            path, entry, category, API_WORKFLOW, runs, jobs, policy["runEvaluation"], now, result)
+        self.assertEqual({item["executionPath"] for item in remaining}, {"historical-derived"})
+        self.assertEqual(recovered["lastSuccess"]["id"], 4)
+        add(5, "push", "success", stamps[4],
+            {"historical-preflight": "success", "historical-source": "success", "historical-derived": "success"})
+        result, incidents = module.evaluate_execution_paths(
+            path, entry, category, API_WORKFLOW, runs, jobs, policy["runEvaluation"],
+            datetime.fromisoformat("2026-12-07T09:30:00+00:00"), recovered)
+        self.assertEqual(incidents, [])
+        self.assertEqual(result["lastSuccess"]["id"], 4)
+        self.assertEqual(result["status"], "healthy")
+
     def test_event_history_and_all_attempt_job_queries(self):
         stamp = "2026-08-29T23:00:00Z"
         queries = []

@@ -642,7 +642,9 @@ def evaluate_execution_paths(
     healthy = set(evaluation.get("healthyConclusions") or ["success"])
     unhealthy = set(evaluation.get("unhealthyConclusions") or ["failure"])
     for key, config in paths.items():
-        scoped = {"category": entry["category"], **config}
+        scoped = {"category": entry["category"],
+                  **({"consecutiveFailures": entry["consecutiveFailures"]} if "consecutiveFailures" in entry else {}),
+                  **config}
         paging_events = set(scoped["relevantEvents"])
         recovery_events = set(scoped.get("recoveryOnlyEvents", []))
         if (not paging_events or not paging_events <= set(entry["relevantEvents"])
@@ -700,7 +702,8 @@ def evaluate_execution_paths(
     # (e.g. startup failure) retain separate event-specific health signals.
     for event in entry["relevantEvents"]:
         key = f"orchestration-{event}"
-        scoped = {"category": entry["category"], "relevantEvents": [event]}
+        scoped = {"category": entry["category"], "relevantEvents": [event],
+                  **({"consecutiveFailures": entry["consecutiveFailures"]} if "consecutiveFailures" in entry else {})}
         observations = []
         relevant_configs = [config for config in paths.values() if event in config["relevantEvents"]]
         names = {config["jobName"] for config in relevant_configs}
@@ -768,7 +771,13 @@ def evaluate_execution_paths(
         incidents.extend(found)
 
     job_results = [results[key] for key in paths]
-    successes = [result["lastSuccess"] for result in job_results if result.get("staleAfterMinutes")]
+    summary_paths = entry.get("summarySuccessPaths")
+    if summary_paths is not None:
+        if not summary_paths or not set(summary_paths) <= set(paths):
+            raise ValueError(f"Invalid summarySuccessPaths for {path}")
+        successes = [results[key]["lastSuccess"] for key in summary_paths]
+    else:
+        successes = [result["lastSuccess"] for result in job_results if result.get("staleAfterMinutes")]
     base.update(
         executionPaths=results,
         summaryBasis="execution-paths",
