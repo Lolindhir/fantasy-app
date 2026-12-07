@@ -278,11 +278,18 @@ runEvaluation:
       per completed run; no new schedules, writes, credentials or watcher. summarySuccessPaths can identify
       current daily paths independently of historical pilot work. The existing run-volume calculation retains
       its separate repository_dispatch history bound. Other workflows retain legacy evaluation until audited.
+      The existing builder logs read-only githubApiReadMetrics (logical requests, HTTP attempts, retries, job
+      pages, run lists, elapsed seconds including backoff) for production budget/latency measurement.
+      Metrics are diagnostic only and never affect incident or publication semantics.
   notificationDeduplication:
     sameIncident: suppress
     reNotifyAfterHours: 24
     incidentFingerprint: Use workflow path (plus stable executionPath for scoped incidents), alert type and incident onset. The snapshot carries firstObservedAt and notificationDue
-      across runs so the external watcher can remain stateless for basic deduplication.
+      across runs so the external watcher can remain stateless for basic deduplication. During legacy-to-scoped
+      cutover, aggregate keys are not mapped onto individual scope keys: actual unresolved scoped evidence
+      produces intentional first notifications, with exact-key deduplication thereafter. Only proven scoped
+      success can recover a required scope; missing proof does not inherit legacy aggregate success.
+      Validate the existing watcher against the cutover snapshot; do not introduce a second watcher.
     materialChangeExamples:
     - failure streak increased
     - alert category changed

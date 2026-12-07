@@ -62,12 +62,16 @@ def github_getter(
     sleep: Callable[[float], None] = time.sleep,
     jitter: Callable[[], float] = lambda: random.uniform(0.0, JITTER_MAX_SECONDS),
     retry_delays: tuple[float, ...] = DEFAULT_RETRY_DELAYS_SECONDS,
+    stats: JsonDict | None = None,
 ) -> ApiGet:
     """Read-only GitHub API getter. Transient failures (5xx, 429, network aborts, timeouts) are retried with
     backoff; 401/403/404/422 and other client errors fail immediately."""
     base = f"https://api.github.com/repos/{repository}"
 
-    def get(path: str) -> JsonDict:
+    counters = stats if stats is not None else {}
+    counters.update(logicalRequests=0, httpAttempts=0, retries=0, jobPages=0, runLists=0, elapsedSeconds=0.0)
+
+    def read(path: str) -> JsonDict:
         request = Request(
             f"{base}{path}",
             headers={
@@ -78,6 +82,7 @@ def github_getter(
             },
         )
         for attempt in range(len(retry_delays) + 1):
+            counters["httpAttempts"] += 1
             wait = 0.0
             try:
                 with opener(request, timeout=30) as response:
@@ -100,8 +105,21 @@ def github_getter(
                 f"retrying in {delay:.1f} s (attempt {attempt + 2}/{len(retry_delays) + 1}).",
                 file=sys.stderr,
             )
+            counters["retries"] += 1
             sleep(delay)
         raise AssertionError("unreachable")  # pragma: no cover
+
+    def get(path: str) -> JsonDict:
+        counters["logicalRequests"] += 1
+        if "/jobs?" in path:
+            counters["jobPages"] += 1
+        elif "/runs?" in path:
+            counters["runLists"] += 1
+        started = time.monotonic()
+        try:
+            return read(path)
+        finally:
+            counters["elapsedSeconds"] += time.monotonic() - started
 
     return get
 
@@ -1386,11 +1404,13 @@ def main() -> int:
             args.previous_snapshot, args.repository,
             (policy.get("runEvaluation") or {}).get("defaultBranch", "main"),
         )
+    read_stats: JsonDict = {}
+    api_get = github_getter(args.repository, args.token, stats=read_stats)
     snapshot = build_snapshot(
         policy=policy,
         repository=args.repository,
         root=args.root,
-        api_get=github_getter(args.repository, args.token),
+        api_get=api_get,
         now=datetime.now(timezone.utc),
         source_sha=args.source_sha,
         previous=previous,
@@ -1398,7 +1418,8 @@ def main() -> int:
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps({"overall": snapshot["overall"], "incidentCount": len(snapshot["incidents"]), "output": str(args.output)}))
+    print(json.dumps({"overall": snapshot["overall"], "incidentCount": len(snapshot["incidents"]), "output": str(args.output),
+                      "githubApiReadMetrics": {**read_stats, "elapsedSeconds": round(read_stats["elapsedSeconds"], 3)}}))
     return 0
 
 

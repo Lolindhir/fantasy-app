@@ -871,9 +871,26 @@ class ExecutionPathIntegrationTests(unittest.TestCase):
             ("provider-cbs-sports", "failure-streak"), ("provider-cbs-sports", "stale-success"),
             ("provider-ffc-adp", "failure-streak"), ("provider-ffc-adp", "stale-success"),
         })
-        module.carry_incident_observation_state(incidents, None, observed, 24)
-        self.assertTrue(all(item["notificationDue"] for item in incidents))
-        previous = {"generatedAt": module.iso_time(observed), "incidents": incidents}
+        # Reconstruct the unresolved legacy aggregate before the materialize-only
+        # push hid it. A scoped incident is a different obligation, so its
+        # first notification is intentional, never suppressed by aggregate keys.
+        legacy_at = datetime.fromisoformat("2026-12-06T04:50:00+00:00")
+        legacy_entry = {key: value for key, value in entry.items() if key != "executionPaths"}
+        legacy_result, legacy_incidents = module.evaluate_workflow(
+            self.WORKFLOW, legacy_entry, category, API_WORKFLOW,
+            [run for run in runs if run["event"] == "repository_dispatch"], evaluation, legacy_at)
+        self.assertEqual(legacy_result["status"], "incident")
+        self.assertTrue(legacy_incidents)
+        module.carry_incident_observation_state(legacy_incidents, None, legacy_at, 24)
+        legacy_snapshot = {"generatedAt": module.iso_time(legacy_at), "incidents": legacy_incidents}
+        migrated, migrated_incidents = module.evaluate_execution_paths(
+            self.WORKFLOW, entry, category, API_WORKFLOW, runs, jobs, evaluation, observed, legacy_result)
+        self.assertEqual(migrated["incidentKeys"], result["incidentKeys"])
+        self.assertFalse(set(migrated["incidentKeys"]) & set(legacy_result["incidentKeys"]))
+        module.carry_incident_observation_state(migrated_incidents, legacy_snapshot, observed, 24)
+        self.assertTrue(all(item["notificationDue"] for item in migrated_incidents))
+        self.assertTrue(all(item["firstObservedAt"] == module.iso_time(observed) for item in migrated_incidents))
+        previous = {"generatedAt": module.iso_time(observed), "incidents": migrated_incidents}
         repeated, next_incidents = module.evaluate_execution_paths(
             self.WORKFLOW, entry, category, API_WORKFLOW, runs, jobs, evaluation,
             observed + timedelta(minutes=30), result)
@@ -1095,7 +1112,7 @@ class _FakeResponse:
 
 
 class GithubGetterRetryTests(unittest.TestCase):
-    def getter(self, outcomes, delays=None):
+    def getter(self, outcomes, delays=None, stats=None):
         calls = []
         sleeps = []
 
@@ -1107,7 +1124,7 @@ class GithubGetterRetryTests(unittest.TestCase):
             return _FakeResponse(outcome)
 
         get = module.github_getter(
-            "owner/repo", "token", opener=opener, sleep=sleeps.append, jitter=lambda: 0.0,
+            "owner/repo", "token", opener=opener, sleep=sleeps.append, jitter=lambda: 0.0, stats=stats,
             **({"retry_delays": delays} if delays else {}),
         )
         return get, calls, sleeps
@@ -1126,6 +1143,20 @@ class GithubGetterRetryTests(unittest.TestCase):
         self.assertEqual(get("/actions/workflows?per_page=100"), {"ok": True})
         self.assertEqual(len(calls), 2)
         self.assertEqual(sleeps, [2.0])
+
+    def test_api_read_metrics_count_requests_attempts_retry_and_job_pages(self):
+        stats = {}
+        get, calls, sleeps = self.getter([self.http_error(502), b"{}", b"{}"], stats=stats)
+        get("/actions/runs/10/jobs?filter=all&per_page=100&page=1")
+        get("/actions/workflows/20/runs?event=push")
+        self.assertEqual(stats["logicalRequests"], 2)
+        self.assertEqual(stats["httpAttempts"], 3)
+        self.assertEqual(stats["retries"], 1)
+        self.assertEqual(stats["jobPages"], 1)
+        self.assertEqual(stats["runLists"], 1)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sleeps, [2.0])
+        self.assertGreaterEqual(stats["elapsedSeconds"], 0)
 
     def test_persistent_5xx_fails_after_budget_with_backoff(self):
         get, calls, sleeps = self.getter([self.http_error(503)])
