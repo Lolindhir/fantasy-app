@@ -6,7 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import jsonschema
@@ -176,6 +176,8 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
                 "technical_status": "success",
                 "checked_at": "2026-08-16T05:30:00Z",
                 "datasets": {"wr-adp": {
+                    "dataset_id": "wr-adp", "technical_status": "valid",
+                    "sample": {"start_date": "2026-06-01", "end_date": "2026-07-02", "age_days": 45},
                     "coverage_status": "usable",
                     "observed_rows": 1,
                     "minimum_usable_rows": 1,
@@ -183,15 +185,21 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
                 }},
             }
             self.write_json(root, "sources/wr-adp/observation.json", observation)
-            before = MODULE.build(root, config, previous)
+            as_of = datetime.fromisoformat("2026-08-16T12:00:00+00:00")
+            next_day = datetime.fromisoformat("2026-08-17T12:00:00+00:00")
+            before = MODULE.build(root, config, previous, source_as_of=as_of)
             before_wr = next(item for item in before["discoveries"] if item["player_id"] == "fa-wr")
             self.assertIn("redraft_adp", before_wr["materiality"]["material_families"])
+            aged = MODULE.build(root, config, previous, source_as_of=next_day)
+            self.assertFalse(aged["source"]["ranking_observations"]["wr-adp"]["usable"])
+            self.assertNotEqual(before["input_fingerprint"], aged["input_fingerprint"])
+            self.assertEqual(before, MODULE.build(root, config, previous, source_as_of=as_of))
             observation["datasets"]["wr-adp"].update({
                 "coverage_status": "insufficient_coverage",
                 "observed_rows": 0,
             })
             self.write_json(root, "sources/wr-adp/observation.json", observation)
-            after = MODULE.build(root, config, previous)
+            after = MODULE.build(root, config, previous, source_as_of=as_of)
             after_wr = next(item for item in after["discoveries"] if item["player_id"] == "fa-wr")
             after_k = next(item for item in after["discoveries"] if item["player_id"] == "fa-k")
             self.assertNotIn("redraft_adp", after_wr["materiality"]["material_families"])
@@ -216,7 +224,7 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
             ))
             self.assertNotEqual(before["input_fingerprint"], after["input_fingerprint"])
             (root / "sources/wr-adp/snapshots/2026-08-16/ranking.csv").unlink()
-            self.assertEqual(after, MODULE.build(root, config, previous))
+            self.assertEqual(after, MODULE.build(root, config, previous, source_as_of=as_of))
 
     def test_team_change_is_suppressed_only_across_source_contract_migration(self) -> None:
         current = self.player("fa-wr", "WR", "fantasy_free_agent")

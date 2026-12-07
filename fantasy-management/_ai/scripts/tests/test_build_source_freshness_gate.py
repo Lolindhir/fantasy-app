@@ -197,10 +197,16 @@ class SourceFreshnessGateTests(unittest.TestCase):
             "schema_version": 1, "source_id": "fantasycalc",
             "technical_status": "success", "checked_at": "2026-08-18T03:30:00Z",
             "datasets": {
-                "ppr": {"coverage_status": "usable", "sample_age_status": "current",
-                        "sample": {"age_days": 1}, "max_sample_age_days": 45, "publishable": True},
-                "2qb": {"coverage_status": "usable", "sample_age_status": "stale",
-                        "sample": {"age_days": 59}, "max_sample_age_days": 45, "publishable": False},
+                "ppr": {"dataset_id": "ppr", "technical_status": "valid",
+                        "observed_rows": 50, "minimum_usable_rows": 50, "expected_minimum_rows": 50,
+                        "coverage_status": "usable", "sample_age_status": "current",
+                        "sample": {"start_date": "2026-08-10", "end_date": "2026-08-17", "age_days": 1},
+                        "max_sample_age_days": 45, "publishable": True},
+                "2qb": {"dataset_id": "2qb", "technical_status": "valid",
+                        "observed_rows": 50, "minimum_usable_rows": 50, "expected_minimum_rows": 50,
+                        "coverage_status": "usable", "sample_age_status": "stale",
+                        "sample": {"start_date": "2026-06-01", "end_date": "2026-06-20", "age_days": 59},
+                        "max_sample_age_days": 45, "publishable": False},
             },
         }
         def bind_observation():
@@ -224,7 +230,9 @@ class SourceFreshnessGateTests(unittest.TestCase):
         self.assertEqual("proceed_degraded", report["monitoring"]["decision"])
         self.assertTrue(report["monitoring"]["no_event_conclusion_allowed"])
         observation["datasets"]["2qb"].update(
-            {"sample_age_status": "current", "sample": {"age_days": 45}, "publishable": True}
+            {"sample_age_status": "current",
+             "sample": {"start_date": "2026-06-01", "end_date": "2026-07-04", "age_days": 45},
+             "publishable": True}
         )
         path.write_text(json.dumps(observation), encoding="utf-8")
         mismatch = freshness.evaluate_gate(root=self.root, config=self.config, now=self.NOW)["sources"][1]

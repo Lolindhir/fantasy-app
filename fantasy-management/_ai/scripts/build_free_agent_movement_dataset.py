@@ -15,7 +15,7 @@ import sys
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 from typing import Any
@@ -970,7 +970,9 @@ def validate_output(data: dict[str, Any]) -> None:
         raise FreeAgentMovementMaterializationError("Movement output contains unsupported position")
 
 
-def build(root: Path, config_path: Path, previous_free_agent_path: Path | None = None) -> dict[str, Any]:
+def build(root: Path, config_path: Path, previous_free_agent_path: Path | None = None, *,
+          source_as_of: datetime | None = None) -> dict[str, Any]:
+    source_as_of = source_as_of or ops.run_instant_utc()
     config = load_json(config_path)
     if not isinstance(config, dict):
         raise FreeAgentMovementMaterializationError("Movement materialization config must be an object")
@@ -1025,7 +1027,7 @@ def build(root: Path, config_path: Path, previous_free_agent_path: Path | None =
             continue
         try:
             usable, observation_source, availability_issue = ops.evaluate_catalog_source_observation(
-                root, definition
+                root, definition, as_of=source_as_of
             )
             if observation_source is not None:
                 observation_records[definition["source_id"]] = {

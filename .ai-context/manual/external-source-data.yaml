@@ -238,6 +238,14 @@ sourceQuality:
       All requested payloads must pass technical validation before publication.
       A success heartbeat attests technical refresh, not usability. Consumers must
       evaluate the latest quality observation before treating a ranking as current.
+      The existing fantasy_football_calculator_source_quality.py validates observed
+      identity, coverage counts, sample dates, age and publishability, and recomputes
+      sample age against an explicit UTC as-of instant. Legacy observations use the
+      original default 45-day limit; configured missing observations and invalid
+      sample facts cannot authorize current use. Historical replay supplies its own
+      as-of instant and cannot consume future observations. A failed next refresh
+      does not freeze usability; crossing the age boundary invalidates consumers
+      without overwriting last-good source bytes.
       The existing dataset season policies, thresholds, paths and retention remain
       unchanged. No new writer or archive is enabled.
 

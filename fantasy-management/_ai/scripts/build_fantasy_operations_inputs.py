@@ -25,6 +25,10 @@ from typing import Any, Iterable
 
 import canonical_player_inputs
 from operations_age_reference import OperationsAgeReferenceError, age_reference_date
+from operations_run_instant import run_instant_utc
+from external_source.fantasy_football_calculator_source_quality import (
+    FantasyFootballCalculatorQualityError, evaluate_observation_quality,
+)
 from operations_team_display import enrich_from_members
 from canonical_league_ownership import (
     CanonicalOwnershipError,
@@ -486,99 +490,64 @@ def match_source_row(player: dict[str, Any], source: LoadedCatalogSource) -> tup
 def evaluate_catalog_source_observation(
     root: Path,
     definition: dict[str, Any],
+    *,
+    as_of: datetime | None = None,
 ) -> tuple[bool, SourceFile | None, dict[str, Any] | None]:
     observation_config = (definition.get("access") or {}).get("observation")
     if not observation_config:
         return True, None, None
 
     source_id = definition["source_id"]
+    dataset_id = observation_config["dataset_id"]
     observation_path = root / observation_config["path"]
     if not observation_path.exists():
-        # Transitional rollout guard: the catalog may land before the first
-        # provider run publishes its observation. Once present, the observation
-        # becomes authoritative for current dataset usability.
-        return True, None, None
-
-    observation = load_json(observation_path)
-    if observation.get("technical_status") != "success":
-        raise MaterializationError(
-            f"Current source observation for {source_id} is not technically successful"
-        )
-    datasets = observation.get("datasets")
-    if not isinstance(datasets, dict):
-        raise MaterializationError(
-            f"Current source observation for {source_id} has no datasets object"
-        )
-    dataset_id = observation_config["dataset_id"]
-    dataset = datasets.get(dataset_id)
-    if not isinstance(dataset, dict):
-        raise MaterializationError(
-            f"Current source observation for {source_id} has no dataset {dataset_id}"
-        )
-    coverage_status = optional_text(dataset.get("coverage_status"))
-    usable_statuses = set(observation_config["usable_statuses"])
-    if coverage_status not in {"usable", "reduced_coverage", "insufficient_coverage"}:
-        raise MaterializationError(
-            f"Current source observation for {source_id} has invalid coverage status"
-        )
-
-    # New observations separate sample age from coverage; legacy observations
-    # retain their existing coverage-only semantics.
-    age_status = dataset.get("sample_age_status")
-    publishable = dataset.get("publishable")
-    if age_status is not None:
-        sample = dataset.get("sample")
-        maximum = dataset.get("max_sample_age_days")
-        age = sample.get("age_days") if isinstance(sample, dict) else None
-        if (
-            age_status not in {"current", "stale"}
-            or type(maximum) is not int or maximum < 0
-            or type(age) is not int or age < 0
-            or age_status != ("stale" if age > maximum else "current")
-            or type(publishable) is not bool
-            or publishable != (coverage_status in {"usable", "reduced_coverage"} and age_status == "current")
-        ):
-            raise MaterializationError(
-                f"Current source observation for {source_id} has invalid sample usability"
-            )
-    elif "publishable" in dataset and (
-        type(publishable) is not bool
-        or publishable != (coverage_status in {"usable", "reduced_coverage"})
-    ):
-        raise MaterializationError(
-            f"Current source observation for {source_id} has invalid legacy usability"
-        )
-    observed_at = observation.get("checked_at")
-    observation_source = source_file(
-        f"{source_id}_observation",
-        observation_path,
-        root,
-        observed_at,
-    )
-    if coverage_status in usable_statuses and age_status != "stale" and publishable is not False:
-        return True, observation_source, None
-
-    return (
-        False,
-        observation_source,
-        {
+        # A retained last-good ranking cannot substitute for missing
+        # configured current usability evidence.
+        return False, None, {
             "severity": "warning",
             "kind": "current_source_observation_unusable",
             "source": source_id,
-            "details": {
-                "dataset_id": dataset_id,
-                "coverage_status": coverage_status,
-                "observed_rows": dataset.get("observed_rows"),
-                "minimum_usable_rows": dataset.get("minimum_usable_rows"),
-                "expected_minimum_rows": dataset.get("expected_minimum_rows"),
-                **({"sample_age_status": age_status,
-                    "sample_age_days": dataset["sample"]["age_days"],
-                    "max_sample_age_days": dataset["max_sample_age_days"]}
-                   if age_status is not None else {}),
-                "checked_at": observed_at,
-            },
-        },
+            "details": {"dataset_id": dataset_id, "reason": "observation_missing"},
+        }
+
+    observation = load_json(observation_path)
+    try:
+        facts = evaluate_observation_quality(
+            observation, source_id=definition.get("provider"),
+            dataset_id=dataset_id, as_of=as_of or run_instant_utc(),
+        )
+    except FantasyFootballCalculatorQualityError as exc:
+        raise MaterializationError(
+            f"Current source observation for {source_id} has invalid sample usability"
+        ) from exc
+    dataset = observation["datasets"][dataset_id]
+    observed_at = observation["checked_at"]
+    observation_source = source_file(
+        f"{source_id}_observation", observation_path, root, observed_at,
     )
+    if facts["publishable"] and facts["coverage_status"] in set(observation_config["usable_statuses"]):
+        return True, observation_source, None
+
+    return False, observation_source, {
+        "severity": "warning",
+        "kind": "current_source_observation_unusable",
+        "source": source_id,
+        "details": {
+            "dataset_id": dataset_id,
+            "coverage_status": facts["coverage_status"],
+            "observed_rows": dataset["observed_rows"],
+            "minimum_usable_rows": dataset["minimum_usable_rows"],
+            "expected_minimum_rows": dataset["expected_minimum_rows"],
+            "sample_age_status": facts["sample_age_status"],
+            # Preserve stable observed age facts after crossing the boundary,
+            # rather than making every stale day a new materialization.
+            "sample_age_days": facts["observed_sample_age_days"],
+            "sample_age_days_basis": "observation",
+            "sample_end_date": facts["sample_end_date"],
+            "max_sample_age_days": facts["max_sample_age_days"],
+            "checked_at": observed_at,
+        },
+    }
 
 
 def resolve_catalog_source(root: Path, definition: dict[str, Any]) -> LoadedCatalogSource:
@@ -830,7 +799,8 @@ def quality_status(issues: list[dict[str, Any]]) -> str:
     return "ok"
 
 
-def build(root: Path, config_path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    source_as_of = source_as_of or run_instant_utc()
     config = load_json(config_path)
     if config.get("schema_version") != 2:
         raise MaterializationError("Unexpected input materialization config schema version")
@@ -909,13 +879,17 @@ def build(root: Path, config_path: Path) -> tuple[dict[str, Any], dict[str, Any]
     loaded_sources: list[LoadedCatalogSource] = []
     source_observation_files: list[SourceFile] = []
     source_availability_issues: list[dict[str, Any]] = []
+    source_observation_usability: dict[str, bool] = {}
     for definition in catalog["sources"]:
         if not definition.get("active"):
             continue
         usable, observation_source, availability_issue = evaluate_catalog_source_observation(
             root,
             definition,
+            as_of=source_as_of,
         )
+        if (definition.get("access") or {}).get("observation"):
+            source_observation_usability[definition["source_id"]] = usable
         if observation_source is not None:
             source_observation_files.append(observation_source)
         if availability_issue is not None:
@@ -1103,7 +1077,11 @@ def build(root: Path, config_path: Path) -> tuple[dict[str, Any], dict[str, Any]
     # Age is a time-dependent derived input: include actual values, not a daily
     # clock tick, so an unchanged Age vector preserves semantic no-op behavior.
     age_values = [(row["player_id"], row["app_data"]["age"]) for row in output_players]
-    input_fingerprint = sha256_text(canonical_json({"sources": source_records, "age_values": age_values}))
+    input_fingerprint = sha256_text(canonical_json({
+        "sources": source_records, "age_values": age_values,
+        **({"source_observation_usability": source_observation_usability}
+           if source_observation_usability else {}),
+    }))
     coverage = {
         "managed_roster_ids": len(sections_by_player),
         "resolved_players": len(output_players),

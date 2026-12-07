@@ -23,9 +23,10 @@ from operations_consumer_activity import (  # noqa: E402
     resolve_consumer_activity,
 )
 
-from build_fantasy_operations_inputs import (  # noqa: E402
-    MaterializationError,
-    evaluate_catalog_source_observation,
+if str(REPO_ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+from external_source.fantasy_football_calculator_source_quality import (  # noqa: E402
+    FantasyFootballCalculatorQualityError, evaluate_observation_quality,
 )
 
 DEFAULT_CONFIG = REPO_ROOT / "fantasy-management/automation/source-freshness-gate.json"
@@ -178,23 +179,18 @@ def _evaluate_observation_quality(
                     "quality_checked_at": _iso_z(observed)}
         datasets = {}
         for dataset_id in config["dataset_ids"]:
-            definition = {"source_id": dataset_id, "access": {"observation": {
-                "path": config["path"], "dataset_id": dataset_id,
-                "usable_statuses": ["usable", "reduced_coverage"],
-            }}}
-            usable, witness, issue = evaluate_catalog_source_observation(root, definition)
-            if witness is None:
-                raise ValueError("Missing quality observation witness")
-            dataset = observation["datasets"][dataset_id]
+            facts = evaluate_observation_quality(
+                observation, source_id=source["id"], dataset_id=dataset_id, as_of=now,
+            )
             datasets[dataset_id] = {
-                "usable": usable,
-                "coverage_status": dataset["coverage_status"],
-                "sample_age_status": dataset.get("sample_age_status"),
-                "sample_age_days": (dataset.get("sample") or {}).get("age_days"),
+                "usable": facts["publishable"],
+                "coverage_status": facts["coverage_status"],
+                "sample_age_status": facts["sample_age_status"],
+                "sample_age_days": facts["sample_age_days"],
             }
         if not datasets:
             raise ValueError("No quality datasets configured")
-    except (OSError, KeyError, ValueError, TypeError, AttributeError, MaterializationError):
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, FantasyFootballCalculatorQualityError):
         return {**result, "status": "invalid", "quality_status": "invalid",
                 "reason": "quality_observation_invalid"}
     all_usable = all(dataset["usable"] for dataset in datasets.values())

@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 SCRIPT_DIRECTORY = Path(__file__).resolve().parents[1]
@@ -53,6 +53,8 @@ class FantasyOperationsInputsTests(unittest.TestCase):
                         "checked_at": "2026-09-21T04:14:44Z",
                         "datasets": {
                             "redraft-ppr-8-team": {
+                                "dataset_id": "redraft-ppr-8-team", "technical_status": "valid",
+                                "sample": {"start_date": "2026-09-15", "end_date": "2026-09-20", "age_days": 1},
                                 "coverage_status": "insufficient_coverage",
                                 "observed_rows": 43,
                                 "minimum_usable_rows": 50,
@@ -65,6 +67,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             )
             definition = {
                 "source_id": "ffc-redraft-ppr-8-team",
+                "provider": "fantasy-football-calculator",
                 "access": {
                     "observation": {
                         "path": "sources/ffc/observation.json",
@@ -73,7 +76,9 @@ class FantasyOperationsInputsTests(unittest.TestCase):
                     }
                 },
             }
-            usable, source, issue = evaluate_catalog_source_observation(root, definition)
+            usable, source, issue = evaluate_catalog_source_observation(
+                root, definition, as_of=datetime.fromisoformat("2026-09-21T12:00:00+00:00"),
+            )
             self.assertFalse(usable)
             self.assertIsNotNone(source)
             self.assertEqual("current_source_observation_unusable", issue["kind"])
@@ -83,17 +88,22 @@ class FantasyOperationsInputsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             path = root / "observation.json"
-            dataset = {"coverage_status": "usable", "sample_age_status": "stale",
-                       "max_sample_age_days": 45, "sample": {"age_days": 59},
+            dataset = {"dataset_id": "test", "technical_status": "valid",
+                       "coverage_status": "usable", "observed_rows": 50,
+                       "minimum_usable_rows": 50, "expected_minimum_rows": 50,
+                       "sample_age_status": "stale", "max_sample_age_days": 45,
+                       "sample": {"start_date": "2026-09-08", "end_date": "2026-10-08", "age_days": 59},
                        "publishable": False}
-            observation = {"technical_status": "success", "checked_at": "2026-12-06T04:22:00Z",
+            observation = {"schema_version": 1, "source_id": "test",
+                           "technical_status": "success", "checked_at": "2026-12-06T04:22:00Z",
                            "datasets": {"test": dataset}}
-            definition = {"source_id": "test", "access": {"observation": {
+            as_of = datetime.fromisoformat("2026-12-06T12:00:00+00:00")
+            definition = {"source_id": "test", "provider": "test", "access": {"observation": {
                 "path": "observation.json", "dataset_id": "test",
                 "usable_statuses": ["usable", "reduced_coverage"],
             }}}
             path.write_text(json.dumps(observation), encoding="utf-8")
-            usable, source, issue = evaluate_catalog_source_observation(root, definition)
+            usable, source, issue = evaluate_catalog_source_observation(root, definition, as_of=as_of)
             self.assertFalse(usable)
             self.assertIsNotNone(source)
             self.assertEqual("stale", issue["details"]["sample_age_status"])
@@ -101,15 +111,20 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             dataset["publishable"] = True
             path.write_text(json.dumps(observation), encoding="utf-8")
             with self.assertRaisesRegex(MaterializationError, "invalid sample usability"):
-                evaluate_catalog_source_observation(root, definition)
-            dataset.update({"sample_age_status": "current", "sample": {"age_days": 45}})
+                evaluate_catalog_source_observation(root, definition, as_of=as_of)
+            dataset.update({"sample_age_status": "current",
+                            "sample": {"start_date": "2026-09-08", "end_date": "2026-10-22", "age_days": 45}})
             path.write_text(json.dumps(observation), encoding="utf-8")
-            self.assertTrue(evaluate_catalog_source_observation(root, definition)[0])
+            self.assertTrue(evaluate_catalog_source_observation(root, definition, as_of=as_of)[0])
+            next_day = datetime.fromisoformat("2026-12-07T12:00:00+00:00")
+            self.assertFalse(evaluate_catalog_source_observation(root, definition, as_of=next_day)[0])
+            self.assertTrue(evaluate_catalog_source_observation(root, definition, as_of=as_of)[0])
 
-    def test_missing_observation_uses_transitional_legacy_fallback(self) -> None:
+    def test_missing_observation_cannot_make_last_good_current(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             definition = {
                 "source_id": "ffc-redraft-ppr-8-team",
+                "provider": "fantasy-football-calculator",
                 "access": {
                     "observation": {
                         "path": "sources/ffc/observation.json",
@@ -122,9 +137,9 @@ class FantasyOperationsInputsTests(unittest.TestCase):
                 Path(directory),
                 definition,
             )
-            self.assertTrue(usable)
+            self.assertFalse(usable)
             self.assertIsNone(source)
-            self.assertIsNone(issue)
+            self.assertEqual("observation_missing", issue["details"]["reason"])
 
     def test_name_normalization_removes_suffix_and_punctuation(self) -> None:
         self.assertEqual("marvinharrison", normalize_name("Marvin Harrison Jr."))

@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 import jsonschema
@@ -613,6 +614,8 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 "checked_at": "2026-08-08T05:42:00Z",
                 "datasets": {
                     "ffc-k": {
+                        "dataset_id": "ffc-k", "technical_status": "valid",
+                        "sample": {"start_date": "2026-06-01", "end_date": "2026-06-24", "age_days": 45},
                         "coverage_status": "usable",
                         "observed_rows": 2,
                         "minimum_usable_rows": 1,
@@ -621,16 +624,23 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 },
             }
             self.write_json(root, observation_relative, observation)
-            before = MODULE.build(root, config_path)
+            as_of = datetime.fromisoformat("2026-08-08T12:00:00+00:00")
+            next_day = datetime.fromisoformat("2026-08-09T12:00:00+00:00")
+            before = MODULE.build(root, config_path, source_as_of=as_of)
             before_players = {player["player_id"]: player for player in before["players"]}
             self.assertEqual(90, before_players["2"]["redraft_adp"]["primary"]["adp"])
 
+            aged = MODULE.build(root, config_path, source_as_of=next_day)
+            aged_players = {player["player_id"]: player for player in aged["players"]}
+            self.assertIsNone(aged_players["2"]["redraft_adp"]["primary"])
+            self.assertNotEqual(before["input_fingerprint"], aged["input_fingerprint"])
+            self.assertEqual(before, MODULE.build(root, config_path, source_as_of=as_of))
             observation["datasets"]["ffc-k"].update({
                 "coverage_status": "insufficient_coverage",
                 "observed_rows": 0,
             })
             self.write_json(root, observation_relative, observation)
-            after = MODULE.build(root, config_path)
+            after = MODULE.build(root, config_path, source_as_of=as_of)
             after_players = {player["player_id"]: player for player in after["players"]}
             self.assertEqual(set(before_players), set(after_players))
             self.assertIsNone(after_players["2"]["redraft_adp"]["primary"])
@@ -652,7 +662,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             ))
             # An explicitly unusable dataset never requires its retained ranking.
             (root / "fantasy-management/sources/test/ffc/ranking.csv").unlink()
-            self.assertEqual(after, MODULE.build(root, config_path))
+            self.assertEqual(after, MODULE.build(root, config_path, source_as_of=as_of))
 
     def test_legacy_league_rosters_do_not_control_player_signal_ownership(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

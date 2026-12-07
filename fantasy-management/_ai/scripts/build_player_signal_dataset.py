@@ -13,6 +13,7 @@ import argparse
 import json
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -308,7 +309,8 @@ def validate_output(data: dict[str, Any]) -> None:
         raise PlayerSignalMaterializationError("Player-signal output contains duplicate player IDs")
 
 
-def build(root: Path, config_path: Path) -> dict[str, Any]:
+def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None) -> dict[str, Any]:
+    source_as_of = source_as_of or ops.run_instant_utc()
     config = ops.load_json(config_path)
     if config.get("schema_version") != CONFIG_SCHEMA_VERSION:
         raise PlayerSignalMaterializationError("Unexpected player-signal materialization config schema version")
@@ -381,12 +383,15 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
     loaded_sources: list[ops.LoadedCatalogSource] = []
     source_observation_files: list[ops.SourceFile] = []
     source_availability_issues: list[dict[str, Any]] = []
+    source_observation_usability: dict[str, bool] = {}
     for definition in catalog["sources"]:
         if not definition.get("active"):
             continue
         usable, observation_source, availability_issue = ops.evaluate_catalog_source_observation(
-            root, definition
+            root, definition, as_of=source_as_of
         )
+        if (definition.get("access") or {}).get("observation"):
+            source_observation_usability[definition["source_id"]] = usable
         if observation_source is not None:
             source_observation_files.append(observation_source)
         if availability_issue is not None:
@@ -649,6 +654,8 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
     fingerprint_payload = {
         "config": config,
         "sources": source_records,
+        **({"source_observation_usability": source_observation_usability}
+           if source_observation_usability else {}),
         # Age changes invalidate the result only when a rounded value changes.
         "age_values": [(row["player_id"], row["app_data"]["age"]) for row in output_players],
         "players": [
