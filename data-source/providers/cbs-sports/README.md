@@ -104,7 +104,7 @@ Die Fetcher veröffentlichen nur, wenn unter anderem folgende Prüfungen bestehe
 - Source-Identität entspricht explizit `Rest of Season Proj Fantasy Football <Position> Stats`.
 - Non-PPR-Projection-Kontext ist vorhanden.
 - mindestens 20 Zeilen pro Position werden gefunden.
-- jede Zeile hat eine eindeutige CBS-Spieler-ID.
+- jede Zeile hat eine pro Tabelle eindeutige CBS-Spieler-ID; auch auf einzeln zulässigen Positionsseiten dürfen sich Source-Position, Name, Team und Saison derselben CBS-ID nicht widersprechen. Die bestehende RB-/TE-Zulässigkeit identischer Fullback-Identitäten bleibt erhalten; keine positionsübergreifende Eindeutigkeit aller IDs wird erzwungen.
 - Games Played liegt im plausiblen NFL-Bereich.
 - FPPG stimmt innerhalb der jeweiligen Rundung plausibel mit FPTS / Games Played überein.
 - eine unerwartete Pagination blockiert die Veröffentlichung.

@@ -265,6 +265,17 @@ def parse_projection_batch(pages: dict[str, str], *, season: int) -> dict[str, t
     for rows, _ in parsed.values():
         for row in rows:
             by_id.setdefault(row["source_player_id"], []).append(row)
+    # Even individually valid page positions must not contradict a single
+    # provider identity. Keep the existing RB/TE fullback contract: identical
+    # source identity may legitimately appear on both position pages.
+    for player_id, occurrences in by_id.items():
+        valid = [row for row in occurrences
+                 if row["source_position"] in POSITIONS[row["position"]]["source_positions"]]
+        for field in ("source_position", "name", "team", "season"):
+            if len({row[field] for row in valid}) > 1:
+                raise ProjectionError(
+                    f"Conflicting CBS cross-page identity for CBS ID {player_id}: {field}"
+                )
     result = {}
     for position, (rows, diagnostics) in parsed.items():
         kept = []

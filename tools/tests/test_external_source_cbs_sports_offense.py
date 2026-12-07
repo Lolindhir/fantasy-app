@@ -166,6 +166,30 @@ class CBSSportsOffenseTests(unittest.TestCase):
             with self.subTest(error=error), self.assertRaisesRegex(module.ProjectionError, error):
                 module.parse_projection_batch(pages, season=2026)
 
+    def test_valid_page_positions_cannot_contradict_one_provider_identity(self):
+        rb = fixture("RB")
+        wr = fixture("WR", id_offset=1000, first_id=1000)
+        with self.assertRaisesRegex(module.ProjectionError, "Conflicting CBS cross-page identity"):
+            module.parse_projection_batch({"RB": rb, "WR": wr}, season=2026)
+
+    def test_legitimate_fullback_on_rb_and_te_pages_is_preserved(self):
+        rb = fixture("RB", first_source_position="FB")
+        te = fixture("TE", first_source_position="FB", id_offset=1000, first_id=1000)
+        result = module.parse_projection_batch({"RB": rb, "TE": te}, season=2026)
+        for position in ("RB", "TE"):
+            rows, diagnostics = result[position]
+            self.assertEqual(24, len(rows))
+            self.assertEqual("1000", rows[0]["source_player_id"])
+            self.assertEqual("FB", rows[0]["source_position"])
+            self.assertEqual(position, rows[0]["position"])
+            self.assertEqual([], diagnostics["reconciled_cross_page_duplicates"])
+        for contradictory in (
+            te.replace("Player 0</a> FB DAL", "Other 0</a> FB DAL", 1),
+            te.replace("Player 0</a> FB DAL", "Player 0</a> FB BUF", 1),
+        ):
+            with self.assertRaisesRegex(module.ProjectionError, "Conflicting CBS cross-page identity"):
+                module.parse_projection_batch({"RB": rb, "TE": contradictory}, season=2026)
+
     def test_conflicting_player_links_in_same_cell_fail_closed(self):
         html = fixture("RB").replace('/nfl/players/1000/x/">Player 0', '/nfl/players/9999/x/">Player 0', 1)
         with self.assertRaisesRegex(module.ProjectionError, "Conflicting CBS player links"):
