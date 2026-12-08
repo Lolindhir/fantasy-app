@@ -5699,6 +5699,269 @@
           "Summary": "Pair found by equal normalized name and birth date, no contradicting strong provider key."
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-chris-rodriguez-jr",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-07",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-3bf38211647fcb11da7f",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-1702402b3985f41579a7",
+        "NFLP-bdfeeb18fab96feccd54"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Chris Rodriguez Jr. (duplicate record)",
+      "Rationale": "The MFL-only record of Chris Rodriguez Jr. carries MFL 16174 like the GSIS record, same position (RB) and franchise (JAX), observed in 2026, but one source has a different birth date or name variant. The GSIS side stays the target and keeps its birth date (1999-09-26). Target birth date agrees with Sleeper; the MFL/ff-player-ids record shows 2000-09-26 and no name suffix.",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-09-26",
+        "DuplicateBirthDate": "2000-09-26",
+        "Basis": "Target birth date agrees with Sleeper; the MFL/ff-player-ids record shows 2000-09-26 and no name suffix.",
+        "TargetName": "Chris Rodriguez Jr.",
+        "DuplicateName": "Chris Rodriguez"
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16174",
+          "Summary": "Both records carry MFL 16174 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Chris Rodriguez Jr., RB, JAX, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-3bf38211647fcb11da7f: GSIS, birth date 1999-09-26. Duplicate NFLP-bdfeeb18fab96feccd54: MFL only, birth date 2000-09-26."
+        },
+        {
+          "Source": "measurement 2026-12-07",
+          "Summary": "Same position, same franchise, both on a current league roster context; no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell NFLP-1702402b3985f41579a7 (same name, same position, no provider ID, no birth date) holds the stale Tank01 mapping 2025-2026 and is merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-1702402b3985f41579a7"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-ladd-mcconkey",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-07",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-0c8662956fb41db47489",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-30d6e15f56f7c1f405e9",
+        "NFLP-8c226073619ab2ee9f97"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Ladd McConkey (duplicate record)",
+      "Rationale": "The MFL-only record of Ladd McConkey carries MFL 16627 like the GSIS record, same position (WR) and franchise (LAC), observed in 2026, but one source has a different birth date or name variant. The GSIS side stays the target and keeps its birth date (2001-11-11). Target birth date agrees with Sleeper; ff-player-ids shows 2001-11-01 (a one-digit difference).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2001-11-11",
+        "DuplicateBirthDate": "2001-11-01",
+        "Basis": "Target birth date agrees with Sleeper; ff-player-ids shows 2001-11-01 (a one-digit difference)."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16627",
+          "Summary": "Both records carry MFL 16627 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Ladd McConkey, WR, LAC, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-0c8662956fb41db47489: GSIS, birth date 2001-11-11. Duplicate NFLP-30d6e15f56f7c1f405e9: MFL only, birth date 2001-11-01."
+        },
+        {
+          "Source": "measurement 2026-12-07",
+          "Summary": "Same position, same franchise, both on a current league roster context; no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell NFLP-8c226073619ab2ee9f97 (same name, same position, no provider ID, no birth date) holds the stale Tank01 mapping 2025-2026 and is merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-8c226073619ab2ee9f97"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-malik-washington",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-07",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-ded19f9492072b1d5862",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-9c35c62bf6b2758f6188",
+        "NFLP-c976861f13af7601cc62"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Malik Washington (duplicate record)",
+      "Rationale": "The MFL-only record of Malik Washington carries MFL 16684 like the GSIS record, same position (WR) and franchise (MIA), observed in 2026, but one source has a different birth date or name variant. The GSIS side stays the target and keeps its birth date (2000-10-20). Target birth date comes from nflverse.players; Sleeper and ff-player-ids show 2001-01-04.",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-10-20",
+        "DuplicateBirthDate": "2001-01-04",
+        "Basis": "Target birth date comes from nflverse.players; Sleeper and ff-player-ids show 2001-01-04."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16684",
+          "Summary": "Both records carry MFL 16684 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Malik Washington, WR, MIA, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-ded19f9492072b1d5862: GSIS, birth date 2000-10-20. Duplicate NFLP-c976861f13af7601cc62: MFL only, birth date 2001-01-04."
+        },
+        {
+          "Source": "measurement 2026-12-07",
+          "Summary": "Same position, same franchise, both on a current league roster context; no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell NFLP-9c35c62bf6b2758f6188 (same name, same position, no provider ID, no birth date) holds the stale Tank01 mapping 2025-2026 and is merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-9c35c62bf6b2758f6188"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-bhayshul-tuten",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-07",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-fbd7ce3e42721ed14f47",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-98282778fb5e6e2e824f",
+        "NFLP-b240286a455d982489a4"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Bhayshul Tuten (duplicate record)",
+      "Rationale": "The MFL-only record of Bhayshul Tuten carries MFL 17052 like the GSIS record, same position (RB) and franchise (JAX), observed in 2026, but one source has a different birth date or name variant. The GSIS side stays the target and keeps its birth date (2002-02-14). Target birth date comes from nflverse.players; Sleeper and ff-player-ids show 2003-02-14.",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2002-02-14",
+        "DuplicateBirthDate": "2003-02-14",
+        "Basis": "Target birth date comes from nflverse.players; Sleeper and ff-player-ids show 2003-02-14."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17052",
+          "Summary": "Both records carry MFL 17052 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Bhayshul Tuten, RB, JAX, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-fbd7ce3e42721ed14f47: GSIS, birth date 2002-02-14. Duplicate NFLP-b240286a455d982489a4: MFL only, birth date 2003-02-14."
+        },
+        {
+          "Source": "measurement 2026-12-07",
+          "Summary": "Same position, same franchise, both on a current league roster context; no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell NFLP-98282778fb5e6e2e824f (same name, same position, no provider ID, no birth date) holds the stale Tank01 mapping 2025-2026 and is merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-98282778fb5e6e2e824f"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-token-mike-washington-espn-4686658",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-07",
+      "TargetCanonicalPlayerID": "NFLP-f0274aeb296b8867b51b",
+      "SourceCanonicalPlayerIDs": [
+        "NFLP-3e30c8eca007d8d85b9a"
+      ],
+      "SubjectLabel": "Mike Washington Jr. (RB) vs Mike Washington (DB, born 1953)",
+      "ResolutionKind": "stale-temporal-mapping-retirement",
+      "ConflictPolicy": "retire-exact-stale-temporal-mapping",
+      "ProviderAssignments": [
+        {
+          "Provider": "ESPN",
+          "ExternalID": "4686658"
+        }
+      ],
+      "ReviewedSourceBridge": {
+        "Source": "nflverse.players",
+        "GSIS": "00-0040878",
+        "Provider": "ESPN",
+        "ExternalID": "4686658"
+      },
+      "Rationale": "The persisted canonical graph already gives ESPN 4686658 solely to the GSIS-bearing RB (GSIS 00-0040878). Only the stale 2026 temporal mapping of the unrelated 1953-born DB (GSIS WAS569019, last season 1984) and the resulting two-party ambiguity are retired; no token moves, no CanonicalPlayerID is created, merged or retired, earlier seasons stay untouched.",
+      "Evidence": [
+        {
+          "Source": "data-source/providers/nflverse/players/raw-latest.csv",
+          "Summary": "Row 00-0040878 Mike Washington Jr., RB, LV, born 2003-07-03, ESPN 4686658, PFR WashMi00. Row WAS569019 Mike Washington, DB, TB, born 1953-07-01, last season 1984, no ESPN ID, PFR WashMi21."
+        },
+        {
+          "Source": "data-source/nfl/identities/provider-mappings",
+          "Summary": "The 2026 ESPN 4686658 mapping to the 1953 DB comes from an earlier nflverse.players state and is no longer observed upstream."
+        }
+      ]
     }
   ]
 }
