@@ -48,6 +48,7 @@ EXEMPT = {
     "nfl_pbp_metric_field_audit.py": "team/play level audit",
     "player_injury_history_app_publish.py": "renders the derived availability product",
     "ci_test_impact.py": "path literals only",
+    "nfl_near_duplicate_report.py": "report only; maps roster IDs through load_redirect_map itself and writes nothing",
     "canonical_routing.py": "path literals only",
 }
 
