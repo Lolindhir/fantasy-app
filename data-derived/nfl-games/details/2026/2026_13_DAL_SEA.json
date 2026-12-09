@@ -87,32 +87,89 @@
   },
   "SnapCounts": {
     "SourceDataset": "nflverse.snap-counts",
-    "Status": "unavailable",
+    "Status": "available",
     "SourceFinalized": false,
     "UnresolvedPlayerIdentityRows": 0,
     "HistoricalFranchiseAliasRows": 0,
     "Method": "unique-integer-denominator-from-rounded-player-percentages",
     "TeamTotalsOfficiallyVerified": false,
-    "Teams": null
+    "Teams": [
+      {
+        "Team": "DAL",
+        "PlayerRows": 47,
+        "Offense": {
+          "TotalSnaps": 56,
+          "Status": "unique-rounded-share-denominator",
+          "PositiveParticipantRows": 20,
+          "MissingPlayerFields": 0,
+          "ObservedPlayerSnapSum": 616,
+          "PossibleTeamTotals": 1
+        },
+        "Defense": {
+          "TotalSnaps": 63,
+          "Status": "unique-rounded-share-denominator",
+          "PositiveParticipantRows": 20,
+          "MissingPlayerFields": 0,
+          "ObservedPlayerSnapSum": 693,
+          "PossibleTeamTotals": 1
+        },
+        "SpecialTeams": {
+          "TotalSnaps": 22,
+          "Status": "unique-rounded-share-denominator",
+          "PositiveParticipantRows": 34,
+          "MissingPlayerFields": 0,
+          "ObservedPlayerSnapSum": 242,
+          "PossibleTeamTotals": 1
+        }
+      },
+      {
+        "Team": "SEA",
+        "PlayerRows": 47,
+        "Offense": {
+          "TotalSnaps": 63,
+          "Status": "unique-rounded-share-denominator",
+          "PositiveParticipantRows": 19,
+          "MissingPlayerFields": 0,
+          "ObservedPlayerSnapSum": 693,
+          "PossibleTeamTotals": 1
+        },
+        "Defense": {
+          "TotalSnaps": 56,
+          "Status": "unique-rounded-share-denominator",
+          "PositiveParticipantRows": 23,
+          "MissingPlayerFields": 0,
+          "ObservedPlayerSnapSum": 616,
+          "PossibleTeamTotals": 1
+        },
+        "SpecialTeams": {
+          "TotalSnaps": 22,
+          "Status": "unique-rounded-share-denominator",
+          "PositiveParticipantRows": 30,
+          "MissingPlayerFields": 0,
+          "ObservedPlayerSnapSum": 242,
+          "PossibleTeamTotals": 1
+        }
+      }
+    ]
   },
   "Coverage": {
     "GameIndex": "available",
     "TeamStats": "available",
-    "TeamSnapCounts": "unavailable",
+    "TeamSnapCounts": "available",
     "PlayByPlay": "source-rows-observed-upstream-completeness-unverified",
     "FullPlayByPlayAvailable": false,
     "PlayByPlayMetrics": "candidate-observed-unverified-completeness"
   },
   "Derivation": {
     "DefinitionVersion": 2,
-    "InputFingerprintSHA256": "ec17092bea67d577e9a87ff0144f040fe8767c4046c81dcf230c72fad00e8307",
-    "CoreV1InputFingerprintSHA256": "12f842307ec781ab1cd904d41eef150fbc477a876c41d27c3e8761b0a66a59e7",
+    "InputFingerprintSHA256": "61d4311e83f513991311d5b8764b0afcfac079aa4228651408bc6ad0dffc165a",
+    "CoreV1InputFingerprintSHA256": "3ce4292b38e510c4b8e12a36aa5e6b575513dade90d20aefa9bb5c5a6b99572a",
     "PBPMetricDefinitionVersion": 1
   },
   "PlayByPlayMetrics": {
     "Status": "candidate-observed-unverified-completeness",
     "SourceDataset": "nflverse.play-by-play",
-    "OriginalAssetSHA256": "c7078840fc0161ffc9e250f9b87fccf8b65a89f6da2c466fd03b6e5ad7af3801",
+    "OriginalAssetSHA256": "0fca454c2b77ff000bec1c44a655c9f71330d034e4d63c3c9f49e65d8af6184d",
     "Population": "competitive-opportunities-not-official-attempts",
     "MetricCatalogVersion": 1,
     "MetricDefinitionVersion": 1,
@@ -203,7 +260,7 @@
             "Status": "candidate-observed",
             "Unit": "epa-per-play",
             "Value": -0.186,
-            "Numerator": -5.021821780685508,
+            "Numerator": -5.021821780685509,
             "Denominator": 27,
             "Eligible": 27,
             "Observed": 27,
