@@ -5962,6 +5962,2070 @@
           "Summary": "The 2026 ESPN 4686658 mapping to the 1953 DB comes from an earlier nflverse.players state and is no longer observed upstream."
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-andrewbillings",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-fa4e8cba855b45ba8d63",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-5fa06706eb83afebd101"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Andrew Billings (duplicate record)",
+      "Rationale": "The MFL-only record of Andrew Billings carries MFL 12699 like the GSIS record, same position (DT) and franchise (ARI), but a different birth date. The GSIS side stays the target and keeps its birth date (1995-06-03).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1995-06-03",
+        "DuplicateBirthDate": "1995-03-06",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1995-06-03; the MFL-only record carries 1995-03-06 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "12699",
+          "Summary": "Both records carry MFL 12699 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: andrewbillings, DT, ARI, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-fa4e8cba855b45ba8d63: GSIS 00-0033066, birth date 1995-06-03. Duplicate NFLP-5fa06706eb83afebd101: MFL only, birth date 1995-03-06."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-averysmith",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-b40788d7f1d1fd9eb8c7",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-b877a7087fc842a745fd"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Avery Smith (duplicate record)",
+      "Rationale": "The MFL-only record of Avery Smith carries MFL 17751 like the GSIS record, same position (CB) and franchise (LAC), but a different birth date. The GSIS side stays the target and keeps its birth date (2004-07-01).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2004-07-01",
+        "DuplicateBirthDate": "2004-01-01",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2004-07-01; the MFL-only record carries 2004-01-01 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17751",
+          "Summary": "Both records carry MFL 17751 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: averysmith, CB, LAC, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-b40788d7f1d1fd9eb8c7: GSIS 00-0041382, birth date 2004-07-01. Duplicate NFLP-b877a7087fc842a745fd: MFL only, birth date 2004-01-01."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-brandonsmith",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-84e374e9618fdbe430e1",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-4a16597e7d8090b3ae26",
+        "NFLP-4994a3239abdfe952a92"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Brandon Smith (duplicate record)",
+      "Rationale": "The MFL-only record of Brandon Smith carries MFL 17405 like the GSIS record, same position (WR) and franchise (PIT), but a different birth date. The GSIS side stays the target and keeps its birth date (1998-12-10).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1998-12-10",
+        "DuplicateBirthDate": "1998-10-12",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1998-12-10; the MFL-only record carries 1998-10-12 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17405",
+          "Summary": "Both records carry MFL 17405 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: brandonsmith, WR, PIT, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-84e374e9618fdbe430e1: GSIS 00-0036775, birth date 1998-12-10. Duplicate NFLP-4a16597e7d8090b3ae26: MFL only, birth date 1998-10-12."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-4994a3239abdfe952a92 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-4994a3239abdfe952a92"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-brendenbates",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-52249aed92b55abd43e9",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-bc9e8b14401ba37f1b90",
+        "NFLP-f59e52e78da3b2586875"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Brenden Bates (duplicate record)",
+      "Rationale": "The MFL-only record of Brenden Bates carries MFL 16962 like the GSIS record, same position (TE) and franchise (CLE), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-10-16).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-10-16",
+        "DuplicateBirthDate": "1999-10-17",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-10-16; the MFL-only record carries 1999-10-17 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16962",
+          "Summary": "Both records carry MFL 16962 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: brendenbates, TE, CLE, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-52249aed92b55abd43e9: GSIS 00-0039458, birth date 1999-10-16. Duplicate NFLP-bc9e8b14401ba37f1b90: MFL only, birth date 1999-10-17."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-f59e52e78da3b2586875 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-f59e52e78da3b2586875"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-cameronthomas",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-74d17fe08fffd68b42cd",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-a4dc9db1de192991dd14"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Cameron Thomas (duplicate record)",
+      "Rationale": "The MFL-only record of Cameron Thomas carries MFL 15814 like the GSIS record, same position (DE) and franchise (ATL), but a different birth date. The GSIS side stays the target and keeps its birth date (2000-07-01).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-07-01",
+        "DuplicateBirthDate": "2000-01-07",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2000-07-01; the MFL-only record carries 2000-01-07 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "15814",
+          "Summary": "Both records carry MFL 15814 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: cameronthomas, DE, ATL, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-74d17fe08fffd68b42cd: GSIS 00-0037815, birth date 2000-07-01. Duplicate NFLP-a4dc9db1de192991dd14: MFL only, birth date 2000-01-07."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-carsonbruener",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-7bfe5175448418d97381",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-38e5fcf36e890c57f2b3"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Carson Bruener (duplicate record)",
+      "Rationale": "The MFL-only record of Carson Bruener carries MFL 17247 like the GSIS record, same position (LB) and franchise (PIT), but a different birth date. The GSIS side stays the target and keeps its birth date (2001-06-06).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2001-06-06",
+        "DuplicateBirthDate": "2001-06-05",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2001-06-06; the MFL-only record carries 2001-06-05 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17247",
+          "Summary": "Both records carry MFL 17247 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: carsonbruener, LB, PIT, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-7bfe5175448418d97381: GSIS 00-0040231, birth date 2001-06-06. Duplicate NFLP-38e5fcf36e890c57f2b3: MFL only, birth date 2001-06-05."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-cashjones",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-76ddd461dcfaf4a4b7e5",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-541da4504155721050a5",
+        "NFLP-651a1b864b51b7ebf506"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Cash Jones (duplicate record)",
+      "Rationale": "The MFL-only record of Cash Jones carries MFL 17493 like the GSIS record, same position (RB) and franchise (ATL), but a different birth date. The GSIS side stays the target and keeps its birth date (2000-04-05).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-04-05",
+        "DuplicateBirthDate": "2002-04-05",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2000-04-05; the MFL-only record carries 2002-04-05 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17493",
+          "Summary": "Both records carry MFL 17493 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: cashjones, RB, ATL, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-76ddd461dcfaf4a4b7e5: GSIS 00-0041191, birth date 2000-04-05. Duplicate NFLP-541da4504155721050a5: MFL only, birth date 2002-04-05."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-651a1b864b51b7ebf506 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-651a1b864b51b7ebf506"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-claudincherelus",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-b81c12ca6ac1e61a283f",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-bfd3adcaba3f424e4b81"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Claudin Cherelus (duplicate record)",
+      "Rationale": "The MFL-only record of Claudin Cherelus carries MFL 16492 like the GSIS record, same position (LB) and franchise (CAR), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-02-09).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-02-09",
+        "DuplicateBirthDate": "1998-02-09",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-02-09; the MFL-only record carries 1998-02-09 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16492",
+          "Summary": "Both records carry MFL 16492 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: claudincherelus, LB, CAR, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-b81c12ca6ac1e61a283f: GSIS 00-0038493, birth date 1999-02-09. Duplicate NFLP-bfd3adcaba3f424e4b81: MFL only, birth date 1998-02-09."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-demetriusknight",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-c999105f9482ce59a55f",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-f3485cac3ba02b76f071"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Demetrius Knight Jr. (duplicate record)",
+      "Rationale": "The MFL-only record of Demetrius Knight Jr. carries MFL 17125 like the GSIS record, same position (LB) and franchise (CIN), but a different birth date. The GSIS side stays the target and keeps its birth date (2000-07-21).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-07-21",
+        "DuplicateBirthDate": "2000-01-04",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2000-07-21; the MFL-only record carries 2000-01-04 from ff-player-ids.",
+        "TargetName": "Demetrius Knight Jr.",
+        "DuplicateName": "Demetrius Knight"
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17125",
+          "Summary": "Both records carry MFL 17125 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: demetriusknight, LB, CIN, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-c999105f9482ce59a55f: GSIS 00-0040738, birth date 2000-07-21. Duplicate NFLP-f3485cac3ba02b76f071: MFL only, birth date 2000-01-04."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-deontebanks",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-838e68cdf6ec9e5495ed",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-a82e750c65208236f6a7"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Deonte Banks (duplicate record)",
+      "Rationale": "The MFL-only record of Deonte Banks carries MFL 16255 like the GSIS record, same position (CB) and franchise (NYG), but a different birth date. The GSIS side stays the target and keeps its birth date (2001-04-03).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2001-04-03",
+        "DuplicateBirthDate": "2001-03-03",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2001-04-03; the MFL-only record carries 2001-03-03 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16255",
+          "Summary": "Both records carry MFL 16255 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: deontebanks, CB, NYG, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-838e68cdf6ec9e5495ed: GSIS 00-0039000, birth date 2001-04-03. Duplicate NFLP-a82e750c65208236f6a7: MFL only, birth date 2001-03-03."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-drewsanders",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-729e87bb54c3bc862494",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-fa9b3c165da5522a5b48"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Drew Sanders (duplicate record)",
+      "Rationale": "The MFL-only record of Drew Sanders carries MFL 16231 like the GSIS record, same position (LB) and franchise (DEN), but a different birth date. The GSIS side stays the target and keeps its birth date (2000-12-31).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-12-31",
+        "DuplicateBirthDate": "2001-12-31",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2000-12-31; the MFL-only record carries 2001-12-31 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16231",
+          "Summary": "Both records carry MFL 16231 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: drewsanders, LB, DEN, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-729e87bb54c3bc862494: GSIS 00-0039003, birth date 2000-12-31. Duplicate NFLP-fa9b3c165da5522a5b48: MFL only, birth date 2001-12-31."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-eliheidenreich",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-2c92cc6f9d6a61b9bc3f",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-625af3df60102fc3f5c1",
+        "NFLP-8699797815597c99b026"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Eli Heidenreich (duplicate record)",
+      "Rationale": "The MFL-only record of Eli Heidenreich carries MFL 17685 like the GSIS record, same position (RB) and franchise (PIT), but a different birth date. The GSIS side stays the target and keeps its birth date (2003-07-28).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2003-07-28",
+        "DuplicateBirthDate": "2003-06-28",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2003-07-28; the MFL-only record carries 2003-06-28 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17685",
+          "Summary": "Both records carry MFL 17685 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: eliheidenreich, RB, PIT, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-2c92cc6f9d6a61b9bc3f: GSIS 00-0041490, birth date 2003-07-28. Duplicate NFLP-625af3df60102fc3f5c1: MFL only, birth date 2003-06-28."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-8699797815597c99b026 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-8699797815597c99b026"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-gervondexter",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-38b005f84f55bef863d7",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-29131ba30b68ee3d55a8"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Gervon Dexter Sr. (duplicate record)",
+      "Rationale": "The MFL-only record of Gervon Dexter Sr. carries MFL 16265 like the GSIS record, same position (DT) and franchise (CHI), but a different birth date. The GSIS side stays the target and keeps its birth date (2001-10-05).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2001-10-05",
+        "DuplicateBirthDate": "2001-10-05",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2001-10-05; the MFL-only record carries 2001-10-05 from ff-player-ids.",
+        "TargetName": "Gervon Dexter Sr.",
+        "DuplicateName": "Gervon Dexter"
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16265",
+          "Summary": "Both records carry MFL 16265 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: gervondexter, DT, CHI, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-38b005f84f55bef863d7: GSIS 00-0039070, birth date 2001-10-05. Duplicate NFLP-29131ba30b68ee3d55a8: MFL only, birth date 2001-10-05."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-jacobsaylors",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-8a27e8eca183eb77f860",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-ffaf8122becbf71f010e",
+        "NFLP-dc4efb02851a1e8c5021"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Jacob Saylors (duplicate record)",
+      "Rationale": "The MFL-only record of Jacob Saylors carries MFL 16850 like the GSIS record, same position (RB) and franchise (DET), but a different birth date. The GSIS side stays the target and keeps its birth date (2000-03-08).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-03-08",
+        "DuplicateBirthDate": "2001-03-08",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2000-03-08; the MFL-only record carries 2001-03-08 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16850",
+          "Summary": "Both records carry MFL 16850 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: jacobsaylors, RB, DET, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-8a27e8eca183eb77f860: GSIS 00-0038896, birth date 2000-03-08. Duplicate NFLP-ffaf8122becbf71f010e: MFL only, birth date 2001-03-08."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-dc4efb02851a1e8c5021 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-dc4efb02851a1e8c5021"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-jamalhill",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-020b699c8eacd589535a",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-29128386e03b16e01515"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Jamal Hill (duplicate record)",
+      "Rationale": "The MFL-only record of Jamal Hill carries MFL 16761 like the GSIS record, same position (LB) and franchise (HOU), but a different birth date. The GSIS side stays the target and keeps its birth date (2001-04-01).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2001-04-01",
+        "DuplicateBirthDate": "2001-04-04",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2001-04-01; the MFL-only record carries 2001-04-04 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16761",
+          "Summary": "Both records carry MFL 16761 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: jamalhill, LB, HOU, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-020b699c8eacd589535a: GSIS 00-0039395, birth date 2001-04-01. Duplicate NFLP-29128386e03b16e01515: MFL only, birth date 2001-04-04."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-jamarkisweston",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-2ef6fe932b482e6b0c6a",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-7f00abf3663052586dbe"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Ja'Markis Weston (duplicate record)",
+      "Rationale": "The MFL-only record of Ja'Markis Weston carries MFL 17401 like the GSIS record, same position (LB) and franchise (SEA), but a different birth date. The GSIS side stays the target and keeps its birth date (2000-08-10).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-08-10",
+        "DuplicateBirthDate": "1998-08-25",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2000-08-10; the MFL-only record carries 1998-08-25 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17401",
+          "Summary": "Both records carry MFL 17401 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: jamarkisweston, LB, SEA, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-2ef6fe932b482e6b0c6a: GSIS 00-0040408, birth date 2000-08-10. Duplicate NFLP-7f00abf3663052586dbe: MFL only, birth date 1998-08-25."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-jamesproche",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-900dbd4f6c37c7c56ee0",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-44ad02f49790afaa502f",
+        "NFLP-708b805d6ebd87ef2c0f"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "James Proche (duplicate record)",
+      "Rationale": "The MFL-only record of James Proche carries MFL 14848 like the GSIS record, same position (WR) and franchise (TEN), but a different birth date. The GSIS side stays the target and keeps its birth date (1996-09-20).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1996-09-20",
+        "DuplicateBirthDate": "1996-09-21",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1996-09-20; the MFL-only record carries 1996-09-21 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "14848",
+          "Summary": "Both records carry MFL 14848 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: jamesproche, WR, TEN, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-900dbd4f6c37c7c56ee0: GSIS 00-0036133, birth date 1996-09-20. Duplicate NFLP-44ad02f49790afaa502f: MFL only, birth date 1996-09-21."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-708b805d6ebd87ef2c0f (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-708b805d6ebd87ef2c0f"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-jamorimaclin",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-38586d23fc59bcc6bb3b",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-12b4cad097b62777197e",
+        "NFLP-e9f71347d97328a8b2ba"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Ja'Mori Maclin (duplicate record)",
+      "Rationale": "The MFL-only record of Ja'Mori Maclin carries MFL 17757 like the GSIS record, same position (WR) and franchise (BUF), but a different birth date. The GSIS side stays the target and keeps its birth date (2001-09-22).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2001-09-22",
+        "DuplicateBirthDate": "2001-09-08",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2001-09-22; the MFL-only record carries 2001-09-08 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17757",
+          "Summary": "Both records carry MFL 17757 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: jamorimaclin, WR, BUF, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-38586d23fc59bcc6bb3b: GSIS 00-0041272, birth date 2001-09-22. Duplicate NFLP-12b4cad097b62777197e: MFL only, birth date 2001-09-08."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-e9f71347d97328a8b2ba (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-e9f71347d97328a8b2ba"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-jermainejohnson",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-1a809012e010a9ebcd1c",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-2c2a542668efc5224df3"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Jermaine Johnson II (duplicate record)",
+      "Rationale": "The MFL-only record of Jermaine Johnson II carries MFL 15809 like the GSIS record, same position (DE) and franchise (TEN), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-01-08).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-01-08",
+        "DuplicateBirthDate": "1999-01-07",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-01-08; the MFL-only record carries 1999-01-07 from ff-player-ids.",
+        "TargetName": "Jermaine Johnson II",
+        "DuplicateName": "Jermaine Johnson"
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "15809",
+          "Summary": "Both records carry MFL 15809 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: jermainejohnson, DE, TEN, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-1a809012e010a9ebcd1c: GSIS 00-0037663, birth date 1999-01-08. Duplicate NFLP-2c2a542668efc5224df3: MFL only, birth date 1999-01-07."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-joshcuevas",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-d930d09bec24cff258c6",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-3971ad45a98c1686be86",
+        "NFLP-14f75a26206fd0bc978b"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Josh Cuevas (duplicate record)",
+      "Rationale": "The MFL-only record of Josh Cuevas carries MFL 17651 like the GSIS record, same position (TE) and franchise (BAL), but a different birth date. The GSIS side stays the target and keeps its birth date (2002-09-25).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2002-09-25",
+        "DuplicateBirthDate": "2003-09-15",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2002-09-25; the MFL-only record carries 2003-09-15 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17651",
+          "Summary": "Both records carry MFL 17651 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: joshcuevas, TE, BAL, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-d930d09bec24cff258c6: GSIS 00-0040887, birth date 2002-09-25. Duplicate NFLP-3971ad45a98c1686be86: MFL only, birth date 2003-09-15."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-14f75a26206fd0bc978b (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-14f75a26206fd0bc978b"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-keldricfaulk",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-af0abab8faa771f32295",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-88c0b2e7914895058c6f"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Keldric Faulk (duplicate record)",
+      "Rationale": "The MFL-only record of Keldric Faulk carries MFL 17553 like the GSIS record, same position (DE) and franchise (TEN), but a different birth date. The GSIS side stays the target and keeps its birth date (2005-09-07).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2005-09-07",
+        "DuplicateBirthDate": "2004-09-07",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2005-09-07; the MFL-only record carries 2004-09-07 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17553",
+          "Summary": "Both records carry MFL 17553 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: keldricfaulk, DE, TEN, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-af0abab8faa771f32295: GSIS 00-0041508, birth date 2005-09-07. Duplicate NFLP-88c0b2e7914895058c6f: MFL only, birth date 2004-09-07."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-malikheath",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-83654a40eb6250166452",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-0f2b38b32318995fa8cb",
+        "NFLP-3e0a5d3d54ef235fbced"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Malik Heath (duplicate record)",
+      "Rationale": "The MFL-only record of Malik Heath carries MFL 16413 like the GSIS record, same position (WR) and franchise (ATL), but a different birth date. The GSIS side stays the target and keeps its birth date (2000-03-31).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-03-31",
+        "DuplicateBirthDate": "2000-03-03",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2000-03-31; the MFL-only record carries 2000-03-03 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16413",
+          "Summary": "Both records carry MFL 16413 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: malikheath, WR, ATL, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-83654a40eb6250166452: GSIS 00-0038465, birth date 2000-03-31. Duplicate NFLP-0f2b38b32318995fa8cb: MFL only, birth date 2000-03-03."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-3e0a5d3d54ef235fbced (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-3e0a5d3d54ef235fbced"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-masongraham",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-13b38aa34760271ceb69",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-06ca111df151cc26d7cd"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Mason Graham (duplicate record)",
+      "Rationale": "The MFL-only record of Mason Graham carries MFL 17121 like the GSIS record, same position (DT) and franchise (CLE), but a different birth date. The GSIS side stays the target and keeps its birth date (2003-09-03).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2003-09-03",
+        "DuplicateBirthDate": "2003-09-02",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2003-09-03; the MFL-only record carries 2003-09-02 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17121",
+          "Summary": "Both records carry MFL 17121 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: masongraham, DT, CLE, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-13b38aa34760271ceb69: GSIS 00-0040685, birth date 2003-09-03. Duplicate NFLP-06ca111df151cc26d7cd: MFL only, birth date 2003-09-02."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-michaeldansby",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-1292e89e056ca684583e",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-544c7070a8d0aa5dc532"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Michael Dansby (duplicate record)",
+      "Rationale": "The MFL-only record of Michael Dansby carries MFL 17705 like the GSIS record, same position (CB) and franchise (SEA), but a different birth date. The GSIS side stays the target and keeps its birth date (2004-07-22).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2004-07-22",
+        "DuplicateBirthDate": "2001-03-25",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2004-07-22; the MFL-only record carries 2001-03-25 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17705",
+          "Summary": "Both records carry MFL 17705 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: michaeldansby, CB, SEA, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-1292e89e056ca684583e: GSIS 00-0040910, birth date 2004-07-22. Duplicate NFLP-544c7070a8d0aa5dc532: MFL only, birth date 2001-03-25."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-nicknash",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-aa2d7845f678a636bc51",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-b51e1133a1b8fb1e8f5d",
+        "NFLP-76b3cc540da3a2d1ea30"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Nick Nash (duplicate record)",
+      "Rationale": "The MFL-only record of Nick Nash carries MFL 17100 like the GSIS record, same position (WR) and franchise (WAS), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-07-08).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-07-08",
+        "DuplicateBirthDate": "2000-08-02",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-07-08; the MFL-only record carries 2000-08-02 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17100",
+          "Summary": "Both records carry MFL 17100 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: nicknash, WR, WAS, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-aa2d7845f678a636bc51: GSIS 00-0040551, birth date 1999-07-08. Duplicate NFLP-b51e1133a1b8fb1e8f5d: MFL only, birth date 2000-08-02."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-76b3cc540da3a2d1ea30 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-76b3cc540da3a2d1ea30"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-oluwafemioladejo",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-62ff9f0d0f12969807e0",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-9e78fba232e9abf40ee6"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Oluwafemi Oladejo (duplicate record)",
+      "Rationale": "The MFL-only record of Oluwafemi Oladejo carries MFL 17150 like the GSIS record, same position (DE) and franchise (TEN), but a different birth date. The GSIS side stays the target and keeps its birth date (2003-09-29).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2003-09-29",
+        "DuplicateBirthDate": "2003-09-20",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2003-09-29; the MFL-only record carries 2003-09-20 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17150",
+          "Summary": "Both records carry MFL 17150 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: oluwafemioladejo, DE, TEN, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-62ff9f0d0f12969807e0: GSIS 00-0040752, birth date 2003-09-29. Duplicate NFLP-9e78fba232e9abf40ee6: MFL only, birth date 2003-09-20."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-quinnewers",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-100f461f5508f63bbb17",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-8325ad0bd5317978ec0b",
+        "NFLP-7a9bd02111f3adbe6119"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Quinn Ewers (duplicate record)",
+      "Rationale": "The MFL-only record of Quinn Ewers carries MFL 17034 like the GSIS record, same position (QB) and franchise (MIA), but a different birth date. The GSIS side stays the target and keeps its birth date (2003-03-15).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2003-03-15",
+        "DuplicateBirthDate": "2003-05-13",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2003-03-15; the MFL-only record carries 2003-05-13 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17034",
+          "Summary": "Both records carry MFL 17034 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: quinnewers, QB, MIA, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-100f461f5508f63bbb17: GSIS 00-0040234, birth date 2003-03-15. Duplicate NFLP-8325ad0bd5317978ec0b: MFL only, birth date 2003-05-13."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-7a9bd02111f3adbe6119 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-7a9bd02111f3adbe6119"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-raydavis",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-277e918af8f11a9ff678",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-6618d89de2e252e87b2d",
+        "NFLP-40247fde205514cce7cd"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Ray Davis (duplicate record)",
+      "Rationale": "The MFL-only record of Ray Davis carries MFL 16603 like the GSIS record, same position (RB) and franchise (BUF), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-11-20).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-11-20",
+        "DuplicateBirthDate": "1999-11-11",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-11-20; the MFL-only record carries 1999-11-11 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16603",
+          "Summary": "Both records carry MFL 16603 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: raydavis, RB, BUF, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-277e918af8f11a9ff678: GSIS 00-0039875, birth date 1999-11-20. Duplicate NFLP-6618d89de2e252e87b2d: MFL only, birth date 1999-11-11."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-40247fde205514cce7cd (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-40247fde205514cce7cd"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-rickybarber",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-e00c6c698382736f42b8",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-3f6071d48c5185ba2052"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Ricky Barber (duplicate record)",
+      "Rationale": "The MFL-only record of Ricky Barber carries MFL 17436 like the GSIS record, same position (DT) and franchise (WAS), but a different birth date. The GSIS side stays the target and keeps its birth date (2001-01-31).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2001-01-31",
+        "DuplicateBirthDate": "2001-05-07",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2001-01-31; the MFL-only record carries 2001-05-07 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17436",
+          "Summary": "Both records carry MFL 17436 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: rickybarber, DT, WAS, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-e00c6c698382736f42b8: GSIS 00-0040314, birth date 2001-01-31. Duplicate NFLP-3f6071d48c5185ba2052: MFL only, birth date 2001-05-07."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-salvonahmed",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-5575d60ac6ceeeb995b1",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-56e8a72a0f5c838c742c",
+        "NFLP-53d3109a9a2a37fbca3c"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Salvon Ahmed (duplicate record)",
+      "Rationale": "The MFL-only record of Salvon Ahmed carries MFL 14811 like the GSIS record, same position (RB) and franchise (CHI), but a different birth date. The GSIS side stays the target and keeps its birth date (1998-12-29).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1998-12-29",
+        "DuplicateBirthDate": "1998-12-30",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1998-12-29; the MFL-only record carries 1998-12-30 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "14811",
+          "Summary": "Both records carry MFL 14811 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: salvonahmed, RB, CHI, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-5575d60ac6ceeeb995b1: GSIS 00-0036020, birth date 1998-12-29. Duplicate NFLP-56e8a72a0f5c838c742c: MFL only, birth date 1998-12-30."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-53d3109a9a2a37fbca3c (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-53d3109a9a2a37fbca3c"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-samhartman",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-4b3c97f8876389e5541c",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-7fa8ff89887143c98603",
+        "NFLP-d15e6f4152f34c0f177c"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Sam Hartman (duplicate record)",
+      "Rationale": "The MFL-only record of Sam Hartman carries MFL 16587 like the GSIS record, same position (QB) and franchise (WAS), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-07-29).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-07-29",
+        "DuplicateBirthDate": "1998-10-15",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-07-29; the MFL-only record carries 1998-10-15 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16587",
+          "Summary": "Both records carry MFL 16587 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: samhartman, QB, WAS, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-4b3c97f8876389e5541c: GSIS 00-0039677, birth date 1999-07-29. Duplicate NFLP-7fa8ff89887143c98603: MFL only, birth date 1998-10-15."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-d15e6f4152f34c0f177c (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-d15e6f4152f34c0f177c"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-shavonrevel",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-935269ef53fce600d377",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-d7b35122e555c7667f41"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Shavon Revel Jr. (duplicate record)",
+      "Rationale": "The MFL-only record of Shavon Revel Jr. carries MFL 17142 like the GSIS record, same position (CB) and franchise (DAL), but a different birth date. The GSIS side stays the target and keeps its birth date (2002-04-12).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2002-04-12",
+        "DuplicateBirthDate": "2001-04-08",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2002-04-12; the MFL-only record carries 2001-04-08 from ff-player-ids.",
+        "TargetName": "Shavon Revel Jr.",
+        "DuplicateName": "Shavon Revel"
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17142",
+          "Summary": "Both records carry MFL 17142 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: shavonrevel, CB, DAL, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-935269ef53fce600d377: GSIS 00-0040008, birth date 2002-04-12. Duplicate NFLP-d7b35122e555c7667f41: MFL only, birth date 2001-04-08."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-tankbigsby",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-26811bba8963101e12e0",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-d907c08427684b76ad98",
+        "NFLP-09dc9fc7c47137daa1ac"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Tank Bigsby (duplicate record)",
+      "Rationale": "The MFL-only record of Tank Bigsby carries MFL 16164 like the GSIS record, same position (RB) and franchise (PHI), but a different birth date. The GSIS side stays the target and keeps its birth date (2002-08-30).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2002-08-30",
+        "DuplicateBirthDate": "2001-08-30",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2002-08-30; the MFL-only record carries 2001-08-30 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16164",
+          "Summary": "Both records carry MFL 16164 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: tankbigsby, RB, PHI, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-26811bba8963101e12e0: GSIS 00-0038555, birth date 2002-08-30. Duplicate NFLP-d907c08427684b76ad98: MFL only, birth date 2001-08-30."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-09dc9fc7c47137daa1ac (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-09dc9fc7c47137daa1ac"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-thomasincoom",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-e4375fc8de4733df6601",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-d4bd26fd8a0bd6e900f5"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Thomas Incoom (duplicate record)",
+      "Rationale": "The MFL-only record of Thomas Incoom carries MFL 16485 like the GSIS record, same position (LB) and franchise (CAR), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-02-01).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-02-01",
+        "DuplicateBirthDate": "1999-02-19",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-02-01; the MFL-only record carries 1999-02-19 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16485",
+          "Summary": "Both records carry MFL 16485 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: thomasincoom, LB, CAR, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-e4375fc8de4733df6601: GSIS 00-0038791, birth date 1999-02-01. Duplicate NFLP-d4bd26fd8a0bd6e900f5: MFL only, birth date 1999-02-19."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-tyleikwilliams",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-ef078be8cc9364896d8b",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-cc5f471f83dc61759e39"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Tyleik Williams (duplicate record)",
+      "Rationale": "The MFL-only record of Tyleik Williams carries MFL 17146 like the GSIS record, same position (DT) and franchise (DET), but a different birth date. The GSIS side stays the target and keeps its birth date (2003-02-24).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2003-02-24",
+        "DuplicateBirthDate": "2003-02-25",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2003-02-24; the MFL-only record carries 2003-02-25 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17146",
+          "Summary": "Both records carry MFL 17146 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: tyleikwilliams, DT, DET, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-ef078be8cc9364896d8b: GSIS 00-0040672, birth date 2003-02-24. Duplicate NFLP-cc5f471f83dc61759e39: MFL only, birth date 2003-02-25."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-tylerbadie",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-8f94dab98eeb619067f3",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-294989b220b09baca3a6",
+        "NFLP-3e68c6c01fd19f2d1cb0"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Tyler Badie (duplicate record)",
+      "Rationale": "The MFL-only record of Tyler Badie carries MFL 15718 like the GSIS record, same position (RB) and franchise (DEN), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-02-07).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-02-07",
+        "DuplicateBirthDate": "2000-02-07",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-02-07; the MFL-only record carries 2000-02-07 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "15718",
+          "Summary": "Both records carry MFL 15718 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: tylerbadie, RB, DEN, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-8f94dab98eeb619067f3: GSIS 00-0037085, birth date 1999-02-07. Duplicate NFLP-294989b220b09baca3a6: MFL only, birth date 2000-02-07."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-3e68c6c01fd19f2d1cb0 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-3e68c6c01fd19f2d1cb0"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-tyleronyedim",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-acac4db01bf30ade4691",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-53846e7a53b47673807e"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Tyler Onyedim (duplicate record)",
+      "Rationale": "The MFL-only record of Tyler Onyedim carries MFL 17595 like the GSIS record, same position (DT) and franchise (DEN), but a different birth date. The GSIS side stays the target and keeps its birth date (2003-05-14).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2003-05-14",
+        "DuplicateBirthDate": "2003-04-14",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2003-05-14; the MFL-only record carries 2003-04-14 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17595",
+          "Summary": "Both records carry MFL 17595 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: tyleronyedim, DT, DEN, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-acac4db01bf30ade4691: GSIS 00-0041552, birth date 2003-05-14. Duplicate NFLP-53846e7a53b47673807e: MFL only, birth date 2003-04-14."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-tyriceknight",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-40c2361502cf5113c6e0",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-9b21fe4a642621bfca78"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Tyrice Knight (duplicate record)",
+      "Rationale": "The MFL-only record of Tyrice Knight carries MFL 16722 like the GSIS record, same position (LB) and franchise (SEA), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-12-20).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-12-20",
+        "DuplicateBirthDate": "2000-12-20",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-12-20; the MFL-only record carries 2000-12-20 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16722",
+          "Summary": "Both records carry MFL 16722 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: tyriceknight, LB, SEA, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-40c2361502cf5113c6e0: GSIS 00-0039815, birth date 1999-12-20. Duplicate NFLP-9b21fe4a642621bfca78: MFL only, birth date 2000-12-20."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-zackkuntz",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-dec98197c3e7e11a62af",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-1d6ac7ebb03bf22d4759",
+        "NFLP-65ee400603e49553c325"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Zack Kuntz (duplicate record)",
+      "Rationale": "The MFL-only record of Zack Kuntz carries MFL 16249 like the GSIS record, same position (TE) and franchise (DAL), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-06-09).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-06-09",
+        "DuplicateBirthDate": "1999-06-06",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-06-09; the MFL-only record carries 1999-06-06 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16249",
+          "Summary": "Both records carry MFL 16249 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: zackkuntz, TE, DAL, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-dec98197c3e7e11a62af: GSIS 00-0038406, birth date 1999-06-09. Duplicate NFLP-1d6ac7ebb03bf22d4759: MFL only, birth date 1999-06-06."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) NFLP-65ee400603e49553c325 (same name and position, no provider ID, no birth date) merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-65ee400603e49553c325"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-zanedurant",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-eb1224ed043e7863141e",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-7a67080278f428b0660b"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Zane Durant (duplicate record)",
+      "Rationale": "The MFL-only record of Zane Durant carries MFL 17656 like the GSIS record, same position (DT) and franchise (BUF), but a different birth date. The GSIS side stays the target and keeps its birth date (2004-05-01).",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2004-05-01",
+        "DuplicateBirthDate": "2004-05-06",
+        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 2004-05-01; the MFL-only record carries 2004-05-06 from ff-player-ids."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17656",
+          "Summary": "Both records carry MFL 17656 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: zanedurant, DT, BUF, 2026."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-eb1224ed043e7863141e: GSIS 00-0041091, birth date 2004-05-01. Duplicate NFLP-7a67080278f428b0660b: MFL only, birth date 2004-05-06."
+        },
+        {
+          "Source": "near-duplicate report 2026-12-10",
+          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
+        }
+      ]
     }
   ]
 }
