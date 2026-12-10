@@ -72,6 +72,44 @@ class LedgerTests(unittest.TestCase):
                 ir.resolve_loaded(nfl / "identities/players.json", row)["Records"][0]["CanonicalPlayerID"], "D1"
             )
 
+    def test_resolve_loaded_preserves_namespace_of_linked_partition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp)
+            original = parent / "original"
+            scratch = parent / "scratch"
+            for root, target in ((original, "ORIGINAL"), (scratch, "SCRATCH")):
+                ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+                ident.mkdir(parents=True)
+                (ident / "redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": target})))
+            source = original / DATA_SOURCE_ROOT / "nfl/weekly-rosters"
+            source.mkdir()
+            (source / "01.json").write_text('{"CanonicalPlayerID":"D1"}')
+            linked = scratch / DATA_SOURCE_ROOT / "nfl/weekly-rosters"
+            linked.symlink_to(source, target_is_directory=True)
+            self.addCleanup(ir._REDIRECT_CACHE.clear)
+            ir._REDIRECT_CACHE.clear()
+            row = json.loads((linked / "01.json").read_text())
+            self.assertEqual(ir.resolve_loaded(source / "01.json", row)["CanonicalPlayerID"], "ORIGINAL")
+            self.assertEqual(ir.resolve_loaded(linked / "01.json", row)["CanonicalPlayerID"], "SCRATCH")
+            self.assertEqual(row, {"CanonicalPlayerID": "D1"})
+
+    def test_cache_separates_logical_root_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp)
+            root = parent / "source"
+            ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+            ident.mkdir(parents=True)
+            (ident / "redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": "T1"})))
+            alias = parent / "scratch"
+            alias.symlink_to(root, target_is_directory=True)
+            self.addCleanup(ir._REDIRECT_CACHE.clear)
+            ir._REDIRECT_CACHE.clear()
+            original = ir.cached_redirect_map(root)
+            isolated = ir.cached_redirect_map(alias)
+            self.assertEqual(original, isolated)
+            self.assertIsNot(original, isolated)
+            self.assertIs(isolated, ir.cached_redirect_map(alias))
+
     def test_veto_file_needs_reason(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

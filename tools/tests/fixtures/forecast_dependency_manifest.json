@@ -741,6 +741,24 @@
       "note": "Issue #1768 approved shared read-time redirect boundary: SleeperIdentityResolver uses reviewed duplicate-merge decisions for retired canonical IDs; observed in Full Audit #47560890268 for both matchup-context and App delivery. No broad identity-source permission."
     },
     {
+      "id": "partition-reader-reviewed-redirects",
+      "root": "source",
+      "pattern": "nfl/identities/current-identity-adjudications.json",
+      "reader": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
+      "caller": "tools/nfl_source_data_lib/identity_redirect.py:cached_redirect_map",
+      "role": "input",
+      "note": "Issue #1768: shared cached partition resolver reads reviewed redirect decisions through the logical repository namespace, including linked scratch roots. Exact file and call boundary; no checkout bypass."
+    },
+    {
+      "id": "identity-redirect-ledger",
+      "root": "source",
+      "pattern": "nfl/identities/redirects.json",
+      "reader": "tools/nfl_source_data_lib/identity_redirect.py:load_ledger",
+      "caller": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
+      "role": "input",
+      "note": "Issue #1768: the existing shared redirect-map loader also reads the carried-forward automatic redirect ledger; exact file and loader boundary, not a permission for other identity reads."
+    },
+    {
       "id": "outlook-league",
       "root": "source",
       "pattern": "leagues/*/seasons/*/league.json",
