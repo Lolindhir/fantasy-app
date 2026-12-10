@@ -6,7 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import jsonschema
@@ -157,6 +157,74 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
             self.assertIn(15, kicker_thresholds)
             self.assertIn("depth_chart_order_change", {x["kind"] for x in by_id["fa-wr"]["movement"]["structural_day_over_day"]["changes"]})
             self.assertEqual(set(result["population"]["positions"]), {"QB", "RB", "WR", "TE", "K"})
+
+    def test_unusable_current_adp_cannot_create_movement_or_replacement_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config, previous = self.fixture(root)
+            catalog = json.loads((root / "catalog.json").read_text(encoding="utf-8"))
+            definition = next(source for source in catalog["sources"] if source["source_id"] == "wr-adp")
+            definition["access"]["observation"] = {
+                "path": "sources/wr-adp/observation.json",
+                "dataset_id": "wr-adp",
+                "usable_statuses": ["usable", "reduced_coverage"],
+            }
+            self.write_json(root, "catalog.json", catalog)
+            observation = {
+                "schema_version": 1,
+                "source_id": "wr-adp",
+                "technical_status": "success",
+                "checked_at": "2026-08-16T05:30:00Z",
+                "datasets": {"wr-adp": {
+                    "dataset_id": "wr-adp", "technical_status": "valid",
+                    "sample": {"start_date": "2026-06-01", "end_date": "2026-07-02", "age_days": 45},
+                    "coverage_status": "usable",
+                    "observed_rows": 1,
+                    "minimum_usable_rows": 1,
+                    "expected_minimum_rows": 1,
+                }},
+            }
+            self.write_json(root, "sources/wr-adp/observation.json", observation)
+            as_of = datetime.fromisoformat("2026-08-16T12:00:00+00:00")
+            next_day = datetime.fromisoformat("2026-08-17T12:00:00+00:00")
+            before = MODULE.build(root, config, previous, source_as_of=as_of)
+            before_wr = next(item for item in before["discoveries"] if item["player_id"] == "fa-wr")
+            self.assertIn("redraft_adp", before_wr["materiality"]["material_families"])
+            aged = MODULE.build(root, config, previous, source_as_of=next_day)
+            self.assertFalse(aged["source"]["ranking_observations"]["wr-adp"]["usable"])
+            self.assertNotEqual(before["input_fingerprint"], aged["input_fingerprint"])
+            self.assertEqual(before, MODULE.build(root, config, previous, source_as_of=as_of))
+            observation["datasets"]["wr-adp"].update({
+                "coverage_status": "insufficient_coverage",
+                "observed_rows": 0,
+            })
+            self.write_json(root, "sources/wr-adp/observation.json", observation)
+            after = MODULE.build(root, config, previous, source_as_of=as_of)
+            after_wr = next(item for item in after["discoveries"] if item["player_id"] == "fa-wr")
+            after_k = next(item for item in after["discoveries"] if item["player_id"] == "fa-k")
+            self.assertNotIn("redraft_adp", after_wr["materiality"]["material_families"])
+            self.assertFalse(any(
+                change["family"] == "redraft_adp"
+                for change in after_wr["materiality"]["coverage_changes"]
+            ))
+            self.assertIsNone(after_wr["replacement_relevance"]["family_percentiles"]["redraft_adp"])
+            self.assertIsNone(after_wr["replacement_relevance"]["distance_to_owned_boundary"]["redraft_adp"])
+            self.assertEqual(
+                0, after["replacement_context"]["boundaries"]["WR"]["families"]["redraft_adp"]["owned_player_count"]
+            )
+            self.assertIn("season_projection", after_wr["materiality"]["material_families"])
+            self.assertIn("redraft_adp", after_k["materiality"]["material_families"])
+            self.assertNotIn("wr-adp", after["source"]["ranking_histories"])
+            self.assertFalse(after["source"]["ranking_observations"]["wr-adp"]["usable"])
+            self.assertEqual("warning", after["quality"]["status"])
+            self.assertTrue(any(
+                issue["kind"] == "current_source_observation_unusable"
+                and issue["source"] == "wr-adp"
+                for issue in after["quality"]["issues"]
+            ))
+            self.assertNotEqual(before["input_fingerprint"], after["input_fingerprint"])
+            (root / "sources/wr-adp/snapshots/2026-08-16/ranking.csv").unlink()
+            self.assertEqual(after, MODULE.build(root, config, previous, source_as_of=as_of))
 
     def test_team_change_is_suppressed_only_across_source_contract_migration(self) -> None:
         current = self.player("fa-wr", "WR", "fantasy_free_agent")

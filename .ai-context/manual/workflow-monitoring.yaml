@@ -49,7 +49,9 @@ snapshot:
   principles:
   - The snapshotter reads this policy and GitHub Actions run metadata but does not send notifications or mutate Issues.
   - The snapshotter writes only the isolated workflow-health-state branch; it must never publish health snapshots to main.
-  - If the state branch does not yet exist, the snapshot producer initializes it as an orphan branch containing only monitoring state.
+  - If the state branch is positively confirmed absent (git ls-remote exit 2), the snapshot producer initializes it as an orphan branch containing only monitoring state.
+  - Previous-state transport/authentication errors, missing snapshot files on an existing branch and invalid previous snapshots fail closed; they never initialize empty incident history.
+  - Snapshot publication uses the previously read state commit as its parent; a non-fast-forward push fails closed instead of overwriting newer continuity evidence. No force push.
   - The central scheduler owns the `:07` and `:37` Health due slots according to `.github/workflow-schedules.json`.
   - Only scheduler targets whose configured profile has `healthBarrier: true` can delay Workflow Health. The current `productive` profile is blocking; `maintenance` and `observer` are not.
   - A productive target that will be dispatched in the same scheduler tick is a hard barrier while the retained Health due slot is younger than its 30-minute absolute starvation limit.
@@ -128,9 +130,30 @@ scheduler:
       Missing run observation is not a failed attempt.
       A run with conclusion `cancelled` (typically a waiting run replaced inside its concurrency group before any step ran) is neither a failed attempt nor an observation gap: it does not count toward maxAttempts, triggers no retry-wait, retry-exhausted or cooldown, and the next tick may dispatch normally.
       This matches Workflow Health, which ignores `cancelled`.
-    successRule: Any newer relevant successful run that satisfies the active cycle heals it and clears scheduler runtime state.
+    successRule: >
+      Any newer relevant successful run that satisfies the active cycle heals it and clears scheduler runtime state.
+      For targets with manualSuccessJobs, a completed manual run must prove all configured actual job/step
+      successes across its attempts; a successful read-only preflight or single Deep category is not equivalent to
+      the live chain or weekly Full Audit. A Drafts-only or index-only history repair is not a full weekly history rebuild.
+      League Source manual full-scope proof requires its final metadata-only witness after existing validation and publication;
+      targeted modes cannot produce that witness. Push and scheduled full Source runs retain existing event semantics.
+      Read at most ten relevant manual candidates and five job pages per
+      candidate only when needed; malformed/truncated evidence fails closed rather than allowing a speculative dispatch.
+      Distinguish verified full scope, positively partial scope (such as an explicitly skipped required step) and unknown
+      scope (such as a step absent from a pre-witness historical run). Unknown is neither success nor evidence of partial
+      execution. If a relevant unknown candidate would otherwise cause a dispatch, including after the existing fallback
+      query, report manual-scope-unknown, preserve retry and cached-slot state, and do not dispatch. An independently
+      proven success can still satisfy the slot. Unknown scope is nonblocking for Health observation of other targets.
+      Partial reruns may retain prior successful work in the same run unless superseded by a later actual failure.
+      Existing cached slots without the current scope proof are revalidated against their recorded run before reuse; unavailable evidence blocks a speculative dispatch. New verified slots retain the scope proof for future bounded reads.
+      Existing satisfyingEvents, cron, retry policy and manual full-scope recovery remain unchanged.
     exhaustionRule: After the configured observed failed attempts are exhausted, open the retry circuit for the configured cooldown instead of dispatching again on every scheduler tick.
-    cooldownRule: While the retry circuit is open, do not dispatch the target; after expiry a later scheduler tick may start a fresh cycle for the then-current due slot.
+    cooldownRule: >
+      While the retry circuit is open, do not dispatch the target. After expiry a later scheduler tick may start a fresh
+      cycle only for a newer due slot. ADR-033 bounds observed failed attempts for the anchored slot; if the same slot
+      remains current, retain its exhausted state (including across missing run-list evidence), mark cooldownExpired,
+      and await a newer slot or a successful relevant recovery. Do not start a fourth automatic attempt for that slot.
+      Manual relevant success still satisfies the slot; early-recovery exceptions belong to Issue 363 and are not enabled here.
   gameWindow:
     issue: 946
     policyOwner: .github/workflow-schedules.json
@@ -155,7 +178,7 @@ scheduler:
     policyKey: apiErrorPolicy.failAfterConsecutiveTicks
     implementation: tools/run-workflow-scheduler-entry.cjs (read retry) and tools/run-workflow-scheduler-runtime.cjs (decision and counter)
     retryRule: >-
-      Workflow-run list reads (primary and fallback) retry HTTP 429, 500, 502, 503, 504, network aborts and timeouts up to three times with backoff of about 2, 5 and 10 seconds plus jitter (retry-after honoured on 429, capped at 30 s); every retry is logged as a warning with workflow and attempt. 401, 403, 404, 422 and all other errors are not retried and fail the run immediately.
+      Workflow-run list reads (primary and fallback), exact historical run reads and manual-scope job evidence reads retry HTTP 429, 500, 502, 503, 504, network aborts and timeouts up to three times with backoff of about 2, 5 and 10 seconds plus jitter (retry-after honoured on 429, capped at 30 s); every retry is logged as a warning with workflow and attempt. 401, 403, 404, 422 and all other errors are not retried and fail the run immediately.
     dispatchRule: >-
       createDispatchEvent is never repeated blindly because a 5xx leaves it unknown whether the event was delivered. A transient dispatch failure records no run state and counts as an API error for that tick; the next tick sees a landed run as in-flight or dispatches again, so the existing observation logic (ADR-034) prevents duplicates.
     decisionRule: >-
@@ -248,11 +271,46 @@ runEvaluation:
   stalenessRule: Only evaluate staleness when staleAfterMinutes is explicitly configured for the workflow. Measure from the
     newest successful relevant completed run. A successful relevant push run may satisfy freshness for the same workflow because
     it proves the production workflow logic completed successfully.
+  executionPathEvaluation:
+    status: fm-daily-and-injury-opt-in
+    issue: 1818
+    rule: >-
+      The existing builder supports opt-in executionPaths keyed by workflow and stable path ID, each naming
+      a job, relevantEvents (paging), requiredEvents, optional recoveryOnlyEvents, requiredSuccessSteps
+      and staleAfterMinutes. Recovery-only events contribute exclusively positively verified job success;
+      failures, skipped or unknown jobs on those events are not paging evidence.
+      Read per-event run history separately with the configured defaultBranch filtered by the API before
+      the bounded window (executionRunsPerEvent, default 20, maximum 100); retain the local event/branch guard.
+      Read completed run jobs with filter=all including partial reruns; incomplete job pagination fails the snapshot.
+      Skipped jobs never prove success; a required job absent or skipped is unknown evidence on a
+      non-ignored completed parent run. A cancelled parent does not establish missing-job failure,
+      but actual completed successful or failed jobs in that parent remain independently relevant.
+      Job success requires all configured success steps. Path-scoped incident keys preserve the canonical workflow field
+      and add executionPath. The previous snapshot retains bounded job evidence, preserving latest success
+      and oldest unresolved failure/unknown anchors; counts above the bound are lower bounds. Only matching
+      newer success heals a path. Unattributed parent failures remain event-specific orchestration incidents.
+      Parent summary is diagnostic; scoped workflow status and incident keys aggregate execution paths.
+      For paths, executionState identifies the latest actual outcome separately from paging status, and
+      freshnessState identifies stale/missing success evidence independently. Parent fallback recovery
+      requires actual success of a monitored job (or orchestrationSuccessJob when configured) in the same event.
+      A partial rerun may reuse a successful prerequisite from an earlier attempt of the same run, provided
+      it was not superseded by failure and the latest attempt contains actual successful monitored work.
+      FM Daily opts in with 20 runs per event; the Injury wrapper opts in with 10. Both retain at most five job pages
+      per completed run; no new schedules, writes, credentials or watcher. summarySuccessPaths can identify
+      current daily paths independently of historical pilot work. The existing run-volume calculation retains
+      its separate repository_dispatch history bound. Other workflows retain legacy evaluation until audited.
+      The existing builder logs read-only githubApiReadMetrics (logical requests, HTTP attempts, retries, job
+      pages, run lists, elapsed seconds including backoff) for production budget/latency measurement.
+      Metrics are diagnostic only and never affect incident or publication semantics.
   notificationDeduplication:
     sameIncident: suppress
     reNotifyAfterHours: 24
-    incidentFingerprint: Use workflow path plus alert type and incident onset. The snapshot carries firstObservedAt and notificationDue
-      across runs so the external watcher can remain stateless for basic deduplication.
+    incidentFingerprint: Use workflow path (plus stable executionPath for scoped incidents), alert type and incident onset. The snapshot carries firstObservedAt and notificationDue
+      across runs so the external watcher can remain stateless for basic deduplication. During legacy-to-scoped
+      cutover, aggregate keys are not mapped onto individual scope keys; actual unresolved scoped evidence
+      produces intentional first notifications, with exact-key deduplication thereafter. Only proven scoped
+      success can recover a required scope; missing proof does not inherit legacy aggregate success.
+      Validate the existing watcher against the cutover snapshot; do not introduce a second watcher.
     materialChangeExamples:
     - failure streak increased
     - alert category changed
@@ -321,7 +379,41 @@ workflows:
     - repository_dispatch
     - push
     consecutiveFailures: 1
-    rationale: Scheduler-owned daily Sep-Feb Injury Report producer runs after nflverse release update; delegates to the existing protected two-phase NFL Source publisher and its isolated Derived job. A main-push change of the permanent wrapper also performs a read-only full-asset identity/game-link preflight and at most one historical missing verified pilot through the same existing writer; any blocked pilot fails closed with no data commits. One failed run leaves last good data but may miss a report correction; manual repair invocations are non-paging. No 10-minute polling and no staleness timer outside the seasonal window.
+    executionRunsPerEvent: 10
+    summarySuccessPaths: [current-source, current-derived]
+    executionPaths:
+      current-source:
+        jobName: NFL injury source and derived via existing publisher / sync
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        requiredSuccessSteps: ["Sync, validate and publish NFL source data"]
+      current-derived:
+        jobName: NFL injury source and derived via existing publisher / Publish isolated NFL Injury Shared Derived
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        requiredSuccessSteps: [Rebuild and publish isolated Injury Derived product]
+      historical-preflight:
+        jobName: Verify one discovered historical Injury season before first publication
+        relevantEvents: [push]
+        requiredEvents: [push]
+        requiredSuccessSteps: ["Verify official original, identity and schedule without publishing"]
+      historical-source:
+        jobName: Publish the verified historical Injury pilot via existing writer / sync
+        relevantEvents: [push]
+        requiredSuccessSteps: ["Sync, validate and publish NFL source data"]
+      historical-derived:
+        jobName: Publish the verified historical Injury pilot via existing writer / Publish isolated NFL Injury Shared Derived
+        relevantEvents: [push]
+        requiredSuccessSteps: [Rebuild and publish isolated Injury Derived product]
+    rationale: >-
+      Scheduler-owned daily Sep-Feb Injury Report producer runs after nflverse release update; delegates to the
+      existing protected two-phase NFL Source publisher and its isolated Derived job. Main-push wrapper changes
+      run a separate read-only full-asset preflight and at most one historical missing verified pilot.
+      Evaluate actual scheduled current Source and Derived separately from historical preflight and optional pilot
+      Source/Derived. A no-candidate historical push is neutral for the optional pilot, never current-season
+      recovery. Inherit the existing single-failure threshold; no new staleness timer outside or inside the
+      seasonal window, no change to cadence, writer, injury or availability contracts. Parent orchestration
+      failures retain separate event evidence; manual targeted repairs remain non-paging/non-recovery.
   .github/workflows/sync-nfl-source-data.yml:
     category: important
     relevantEvents:
@@ -330,7 +422,9 @@ workflows:
     - workflow_call
     consecutiveFailures: 1
     staleAfterMinutes: 1800
-    rationale: Daily persistent NFL Source sync dispatched by the central scheduler; main-push/called runs verify source-layer changes. Issue #1077 additionally admits up to three verified, dynamically discovered missing historical original PBP seasons only on scheduled or manually dispatched unfiltered full runs; each accepted Original is immutable and a frozen upstream revision produces a review notice, not overwrite. The same full sync's existing NFL Games Derived job replays accepted history weekly on Monday, or immediately when new historical PBP first becomes accepted, with a verified local cache for prior originals.     rationale: Daily persistent NFL Source sync dispatched by the central scheduler; main-push/called runs verify source-layer changes. Its Monday 04:00 Europe/Berlin unfiltered full sync first discovers all official historical Injury seasons, may atomically preflight and admit all dynamically eligible missing historical seasons or restore only missing Raw/metadata halves after pinned official asset/size, available SHA and full original self-hash/identity/game-link preflight through the same protected Source writer, then replays all accepted historical Injury Canonical and the existing Injury Derived publisher and audits frozen original revisions without replacing them. Official digestless historical originals are eligible after the tiered release-identity/byte-size/self-hash/full-content attestation; incomplete Source pairs are retried on every Monday and cannot silently replace surviving frozen evidence. Explicit manual workflow_dispatch with reconcile_injury_history=true and unfiltered full scope/force=false runs the same bounded historical path on any day, without a new writer/schedule; ordinary manual calls, pushes and targeted calls skip it. Manual invocations remain non-paging. Failures keep last good history but require review.
+    schedulerFullScope: true
+    executionRunsPerEvent: 10
+    rationale: Daily persistent NFL Source sync dispatched by the central scheduler; main-push/called runs verify source-layer changes. Issue #1077 additionally admits up to three verified, dynamically discovered missing historical original PBP seasons only on scheduled or manually dispatched unfiltered full runs; each accepted Original is immutable and a frozen upstream revision produces a review notice, not overwrite. The same full sync's existing NFL Games Derived job replays accepted history weekly on Monday, or immediately when new historical PBP first becomes accepted, with a verified local cache for prior originals. Its Monday 04:00 Europe/Berlin unfiltered full sync first discovers all official historical Injury seasons, may atomically preflight and admit all dynamically eligible missing historical seasons or restore only missing Raw/metadata halves after pinned official asset/size, available SHA and full original self-hash/identity/game-link preflight through the same protected Source writer, then replays all accepted historical Injury Canonical and the existing Injury Derived publisher and audits frozen original revisions without replacing them. Official digestless historical originals are eligible after the tiered release-identity/byte-size/self-hash/full-content attestation; incomplete Source pairs are retried on every Monday and cannot silently replace surviving frozen evidence. Explicit manual workflow_dispatch with reconcile_injury_history=true and unfiltered full scope/force=false runs the same bounded historical path on any day, without a new writer/schedule; ordinary manual calls, pushes and targeted calls skip it. Manual invocations remain non-paging. Failures keep last good history but require review. Health consumes the existing scheduler fullSuccessJobs maps rather than duplicating job/step definitions; daily and historical Monday scope are independent, with successful explicit manual recovery, and a called refresh is a separate operational signal. The historical missing-proof check uses the actual Monday schedule slot and the existing daily staleAfterMinutes as completion grace; ordinary push/current/manual success cannot recover Monday. Historical failures before a completed Source/Canonical witness remain visible on daily failure and leave weekly proof missing. Scheduler fullSuccessJobs requires actual successful daily Source and both Derived paths, with additional historical Source/Canonical witness, historical Injury Derived and frozen-revision audit on the Monday due slot. Unknown pre-witness runs or successful scheduled partial scope are not satisfaction or permission for an extra dispatch; explicit targeted non-scheduled success does not satisfy the slot. Normal retry limits and the next regular daily slot remain unchanged. The history producer binds a scheduled Monday request to its Berlin due/request date, not delayed job start; no new missed-Monday catch-up. Ten runs per event, bounded existing all-attempt job pagination; no new writer, scheduler, watcher or retry.
   .github/workflows/odds-refresh.yml:
     category: important
     relevantEvents:
@@ -375,7 +469,158 @@ workflows:
     - repository_dispatch
     - push
     staleAfterMinutes: 1800
-    rationale: Daily Fantasy Operations pipeline dispatched by the central scheduler (Issue #947, replaces the six provider refresh workflows and the separate materializer). Six provider legs run as matrix jobs with fail-fast false and publish their own snapshots; the materializer runs afterwards even when a provider failed and uses the last good source state. A failed provider leg fails the run (and is named in the Job Summary and a warning annotation), so two consecutive production failures or a missed daily cycle are actionable. Main-push runs materialize League/Players/Metadata/draft and definition changes without the providers. Pull-request and manual repair runs remain non-paging.
+    executionRunsPerEvent: 20
+    orchestrationSuccessJob: gate
+    providerEvidence:
+      provider-fantasypros:
+        sourceId: fantasypros
+        heartbeatPath: data-source/market/_status/fantasypros.json
+        maxAgeMinutes: 1800
+      provider-fantasycalc:
+        sourceId: fantasycalc
+        heartbeatPath: data-source/market/_status/fantasycalc.json
+        maxAgeMinutes: 1800
+      provider-ffc-adp:
+        sourceId: fantasy-football-calculator
+        heartbeatPath: data-source/market/_status/fantasy-football-calculator.json
+        maxAgeMinutes: 1800
+        quality:
+          observationPath: data-source/providers/fantasy-football-calculator/observation.json
+          registryPath: data-source/external-registry.json
+          datasets:
+            redraft-ppr-8-team: fantasy-football-calculator.adp.redraft-ppr-8-team
+            redraft-2qb-10-team: fantasy-football-calculator.adp.redraft-2qb-10-team
+            redraft-ppr-8-team-kicker: fantasy-football-calculator.adp.redraft-ppr-8-team-kicker
+      provider-fftoday:
+        sourceId: fftoday
+        heartbeatPath: data-source/market/_status/fftoday.json
+        maxAgeMinutes: 1800
+      provider-cbs-sports:
+        sourceId: cbs-sports
+        heartbeatPath: data-source/market/_status/cbs-sports.json
+        maxAgeMinutes: 1800
+      provider-sleeper-trending:
+        sourceId: sleeper-trending
+        heartbeatPath: data-source/market/_status/sleeper.json
+        maxAgeMinutes: 1800
+    executionPaths:
+      provider-fantasypros:
+        jobName: "Provider • fantasypros"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update fantasypros source"
+        - "Record successful fantasypros refresh"
+        - Commit and push updates
+      provider-fantasycalc:
+        jobName: "Provider • fantasycalc"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update fantasycalc source"
+        - "Record successful fantasycalc refresh"
+        - Commit and push updates
+      provider-ffc-adp:
+        jobName: "Provider • ffc-adp"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update ffc-adp source"
+        - "Record successful ffc-adp refresh"
+        - Commit and push updates
+      provider-fftoday:
+        jobName: "Provider • fftoday"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update fftoday source"
+        - "Record successful fftoday refresh"
+        - Commit and push updates
+      provider-cbs-sports:
+        jobName: "Provider • cbs-sports"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update cbs-sports source"
+        - "Record successful cbs-sports refresh"
+        - Commit and push updates
+      provider-sleeper-trending:
+        jobName: "Provider • sleeper-trending"
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - "Update sleeper-trending source"
+        - "Record successful sleeper-trending refresh"
+        - Commit and push updates
+      materialize:
+        jobName: materialize
+        relevantEvents: [repository_dispatch, push]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        staleAfterMinutes: 1800
+        requiredSuccessSteps:
+        - Rebuild and publish Fantasy Operations inputs
+      gate-refresh:
+        jobName: gate
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        requiredSuccessSteps: [Resolve materialization trigger]
+      gate-push:
+        jobName: gate
+        relevantEvents: [push]
+        requiredEvents: [push]
+        requiredSuccessSteps: [Resolve materialization trigger]
+      report:
+        jobName: report
+        relevantEvents: [repository_dispatch]
+        requiredEvents: [repository_dispatch]
+        recoveryOnlyEvents: [workflow_dispatch]
+        requiredSuccessSteps: [Summarize provider and materializer results]
+    rationale: >-
+      Daily Fantasy Operations pipeline dispatched by the central scheduler (Issue #947). Each provider leg
+      and materializer has independent execution evidence and the existing 1800-minute freshness threshold.
+      Four successful providers and a successful last-good materialization cannot heal either failed provider.
+      Main push may prove materialization, never provider refresh; an intentional push skip is neutral.
+      Scheduled refresh/materialize/gate/report are required. Manual main runs remain non-paging but verified
+      provider, materializer and report job success can heal the matching path. Gate health is trigger-specific.
+      Parent failures not attributable to monitored jobs retain event-specific orchestration incidents.
+      Provider job success includes successful fetch, refresh heartbeat and publication steps, whether content
+      changed or not. The independent providerEvidence axis checks the published heartbeat against the
+      exact successful run ID, attempt and trigger as well as actual job interval (same existing 1800-minute
+      freshness limit). Changed and unchanged content are both positive evidence; a job success without
+      a trustworthy publication witness is not. Legacy heartbeat identity missing is explicitly unknown,
+      never positive recovery; producer identity must roll out before this reader. Transitional unknown
+      evidence may be visible until the next successful provider refresh.
+      FFC quality reuses the source-near sample fact/age validator at the snapshot as-of, with the
+      provider-owned observation exactly bound to its heartbeat by hash and time,
+      the canonical NFL season resolver and shared registry seasonPolicy (including the kicker dataset
+      at the provider level, not activation of an Operations consumer). Expected and optional active
+      datasets can be unusable; optional does not mean inactive or fresh. Inactive quality expectations
+      are not technical failure or proof of success. Keep technical path incidents independent.
+      An active, fresh successful job with invalid/unusable source evidence creates a separate
+      provider-source-health incident through the existing notification and deduplication contract.
+      Retain this incident across failed/unobserved refreshes until verified usable publication or
+      applicable quality inactivity; do not duplicate initial technical failure/staleness incidents.
+      A job newer than the checkout cutoff may be awaiting a consistent publication read and is
+      explicitly pending rather than a new source incident. Conversely, a valid recent heartbeat published
+      during a matching relevant in-flight parent (same run ID, attempt and trigger), newer than the last successful job, is pending until
+      actual completion evidence arrives. Neither direction resolves an existing incident. Raw heartbeat
+      age/freshness remains visible separately from its verified binding to a successful job.
+      The next normal snapshot re-evaluates it.
+      No new source writer, notification channel, schedule, threshold or consumer phase rule.
+      Pull requests remain non-paging and non-recovery. No scheduler or publication change (Issue #1818).
   .github/workflows/clean-backups.yml:
     category: routine
     relevantEvents:

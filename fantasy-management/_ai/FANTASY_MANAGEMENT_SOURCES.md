@@ -237,7 +237,7 @@ When current state and transaction history disagree, current state from `League.
 
 ## Timestamp source rules
 
-For App readmodels, `public/data/Timestamps.json` records the last *content change*, not proof of a successful refresh. For Fantasy Operations monitoring, use the published `source-freshness.json` heartbeat/readiness contract. C9c.1 removes App timestamps from productive Operations materializers; C9c.2 separately audited remaining declarative job dependencies; C9c.4 replaced the disabled Weekly Review's final App Timestamp dependency with independently verified full League Source witness readiness.
+For App readmodels, `public/data/Timestamps.json` records the last *content change*, not proof of a successful refresh. For Fantasy Operations monitoring, use the published `source-freshness.json` heartbeat/readiness contract. Issue #1818 CP3 distinguishes technical refresh from current usability: for FFC, both active offensive datasets require current quality observations in addition to the heartbeat. A technically fresh but unusable provider is marked `unusable`; its last-good ranking is historical evidence, not a current input. Managed-roster, player-signal and movement materializers use the same catalog observation gate. Existing seasonal relevance and no-event policy remain unchanged. C9c.1 removes App timestamps from productive Operations materializers; C9c.2 separately audited remaining declarative job dependencies; C9c.4 replaced the disabled Weekly Review's final App Timestamp dependency with independently verified full League Source witness readiness.
 
 ## External fantasy sources
 
