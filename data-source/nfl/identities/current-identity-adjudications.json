@@ -7512,62 +7512,6 @@
       ]
     },
     {
-      "AdjudicationID": "2026-pair-merge-samhartman",
-      "Season": 2026,
-      "Status": "confirmed",
-      "DecisionAuthority": "repository-owner-approved-review",
-      "DecisionDate": "2026-12-10",
-      "ResolutionKind": "confirmed-canonical-duplicate-merge",
-      "ConflictPolicy": "reject-conflict-outside-declared-pair",
-      "TargetCanonicalPlayerID": "NFLP-4b3c97f8876389e5541c",
-      "DuplicateCanonicalPlayerIDs": [
-        "NFLP-7fa8ff89887143c98603",
-        "NFLP-d15e6f4152f34c0f177c"
-      ],
-      "SourceCanonicalPlayerIDs": [],
-      "ProviderAssignments": [],
-      "SubjectLabel": "Sam Hartman (duplicate record)",
-      "Rationale": "The MFL-only record of Sam Hartman carries MFL 16587 like the GSIS record, same position (QB) and franchise (WAS), but a different birth date. The GSIS side stays the target and keeps its birth date (1999-07-29).",
-      "ReviewedAttributeDisagreement": {
-        "TargetBirthDate": "1999-07-29",
-        "DuplicateBirthDate": "1998-10-15",
-        "Basis": "GSIS record (nflverse.players) is the NFL-issued source with birth date 1999-07-29; the MFL-only record carries 1998-10-15 from ff-player-ids."
-      },
-      "IndependentAnchors": [
-        {
-          "Kind": "shared-provider-token",
-          "Provider": "MFL",
-          "ExternalID": "16587",
-          "Summary": "Both records carry MFL 16587 (the token that created the ambiguous conflict)."
-        },
-        {
-          "Kind": "attribute-agreement",
-          "Fields": [
-            "NormalizedName",
-            "Position"
-          ],
-          "Summary": "Both records: samhartman, QB, WAS, 2026."
-        }
-      ],
-      "Evidence": [
-        {
-          "Source": "data-source/nfl/identities/players.json",
-          "Summary": "Target NFLP-4b3c97f8876389e5541c: GSIS 00-0039677, birth date 1999-07-29. Duplicate NFLP-7fa8ff89887143c98603: MFL only, birth date 1998-10-15."
-        },
-        {
-          "Source": "near-duplicate report 2026-12-10",
-          "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
-        },
-        {
-          "Source": "data-source/nfl/identities/players.json",
-          "Summary": "Empty app-era shell(s) NFLP-d15e6f4152f34c0f177c (same name and position, no provider ID, no birth date) merged with the pair."
-        }
-      ],
-      "ReviewedEmptyShells": [
-        "NFLP-d15e6f4152f34c0f177c"
-      ]
-    },
-    {
       "AdjudicationID": "2026-pair-merge-shavonrevel",
       "Season": 2026,
       "Status": "confirmed",
