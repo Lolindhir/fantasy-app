@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
   "dataset_id": "free-agent-movement-signals",
-  "generated_at": "2026-12-10T04:32:17.076168Z",
-  "input_fingerprint": "071011a870eb943ec3b25b7ef29947cdc0e6e8358832b6a6364ebde89d9d41e4",
+  "generated_at": "2026-12-10T04:47:29.627888Z",
+  "input_fingerprint": "de97ac18db32fd3e8f9146c31154eec04f504bae87b0650468ea56effab4193b",
   "source": {
     "free_agent_signals": {
       "path": "fantasy-management/generated/operations/free-agent-signals.json",
       "dataset_id": "free-agent-signals",
-      "input_fingerprint": "2e5f8e3c5bc05c18bac6f178fa13a2b562340e282a137af5c92fcb9ab92f455b"
+      "input_fingerprint": "0aa9e196f5bdee58594d0399ed647092be935def055d79d5c3c8754e5c2cbbe3"
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
       "dataset_id": "player-signals",
-      "input_fingerprint": "510807222cb94e82a99c84df68e3def6088a04b2aa70b6eddaeebe963ced0097"
+      "input_fingerprint": "8109e171b6578285299d8480be0aa7667e9f45c18bd49a0b2a1eb17b386db795"
     },
     "canonical_league_scoring": {
       "canonical_league_id": "nfl-reise",
@@ -34,7 +34,7 @@
     "comparison_anchor_policy": "calendar windows are anchored to the evaluation date; each source uses the last available snapshot at or before the cutoff",
     "previous_free_agent_signals": {
       "status": "available",
-      "input_fingerprint": "9f3ff536aad816a2340b1c7cd68adc720d2a2adb40c5d438d91d2ac02457411d"
+      "input_fingerprint": "2e5f8e3c5bc05c18bac6f178fa13a2b562340e282a137af5c92fcb9ab92f455b"
     },
     "ranking_histories": {
       "cbs-sports-redraft-kicker-preseason": {
@@ -890,7 +890,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 42152,
+              "to": 39808
+            }
+          ]
         }
       },
       "activity": {
@@ -898,7 +904,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 85,
-        "drop_count": 42152,
+        "drop_count": 39808,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -2876,15 +2882,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 79,
+              "to": 78
+            },
+            {
+              "field": "drop_count",
+              "from": 45904,
+              "to": 43448
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 79,
-        "drop_count": 45904,
+        "drop_rank": 78,
+        "drop_count": 43448,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -3906,17 +3923,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 56,
+              "to": 54
+            },
+            {
               "field": "add_count",
-              "from": 39000,
-              "to": 39156
+              "from": 39156,
+              "to": 37640
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 56,
-        "add_count": 39156,
+        "add_rank": 54,
+        "add_count": 37640,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -6700,15 +6722,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 47,
+              "to": 44
+            },
+            {
+              "field": "drop_count",
+              "from": 81021,
+              "to": 77724
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 47,
-        "drop_count": 81021,
+        "drop_rank": 44,
+        "drop_count": 77724,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -7163,8 +7196,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 478208,
-              "to": 479480
+              "from": 479480,
+              "to": 446200
+            },
+            {
+              "field": "drop_rank",
+              "from": 82,
+              "to": 77
+            },
+            {
+              "field": "drop_count",
+              "from": 44624,
+              "to": 44384
             }
           ]
         }
@@ -7172,9 +7215,9 @@
       "activity": {
         "listed": true,
         "add_rank": 5,
-        "add_count": 479480,
-        "drop_rank": 82,
-        "drop_count": 44624,
+        "add_count": 446200,
+        "drop_rank": 77,
+        "drop_count": 44384,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -8636,7 +8679,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 161360,
+              "to": 151976
+            }
+          ]
         }
       },
       "activity": {
@@ -8644,7 +8693,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 15,
-        "drop_count": 161360,
+        "drop_count": 151976,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -9124,8 +9173,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 442464,
-              "to": 443496
+              "from": 443496,
+              "to": 404013
             }
           ]
         }
@@ -9133,7 +9182,7 @@
       "activity": {
         "listed": true,
         "add_rank": 7,
-        "add_count": 443496,
+        "add_count": 404013,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -9696,15 +9745,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 36,
+              "to": 37
+            },
+            {
+              "field": "drop_count",
+              "from": 102906,
+              "to": 95172
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 36,
-        "drop_count": 102906,
+        "drop_rank": 37,
+        "drop_count": 95172,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -10680,8 +10740,13 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 92439,
-              "to": 92907
+              "from": 92907,
+              "to": 86913
+            },
+            {
+              "field": "drop_count",
+              "from": 107370,
+              "to": 102564
             }
           ]
         }
@@ -10689,9 +10754,9 @@
       "activity": {
         "listed": true,
         "add_rank": 31,
-        "add_count": 92907,
+        "add_count": 86913,
         "drop_rank": 32,
-        "drop_count": 107370,
+        "drop_count": 102564,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -11562,17 +11627,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 48,
+              "to": 47
+            },
+            {
               "field": "add_count",
-              "from": 56718,
-              "to": 57015
+              "from": 57015,
+              "to": 56385
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 48,
-        "add_count": 57015,
+        "add_rank": 47,
+        "add_count": 56385,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -12457,15 +12527,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": null,
+              "to": 100
+            },
+            {
+              "field": "drop_count",
+              "from": null,
+              "to": 29915
+            }
+          ]
         }
       },
       "activity": {
-        "listed": false,
+        "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": null,
-        "drop_count": null,
+        "drop_rank": 100,
+        "drop_count": 29915,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -13393,15 +13474,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 50,
+              "to": 52
+            },
+            {
+              "field": "drop_count",
+              "from": 78714,
+              "to": 73944
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 50,
-        "drop_count": 78714,
+        "drop_rank": 52,
+        "drop_count": 73944,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -14323,7 +14415,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 60075,
+              "to": 56598
+            }
+          ]
         }
       },
       "activity": {
@@ -14331,7 +14429,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 61,
-        "drop_count": 60075,
+        "drop_count": 56598,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -14827,19 +14925,29 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 76,
+              "to": 75
+            },
+            {
               "field": "add_count",
-              "from": 22148,
-              "to": 22216
+              "from": 22216,
+              "to": 21736
+            },
+            {
+              "field": "drop_count",
+              "from": 68320,
+              "to": 64104
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 76,
-        "add_count": 22216,
+        "add_rank": 75,
+        "add_count": 21736,
         "drop_rank": 58,
-        "drop_count": 68320,
+        "drop_count": 64104,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -15346,15 +15454,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 22,
+              "to": 19
+            },
+            {
+              "field": "drop_count",
+              "from": 135280,
+              "to": 131920
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 22,
-        "drop_count": 135280,
+        "drop_rank": 19,
+        "drop_count": 131920,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -15393,7 +15512,8 @@
         ],
         "coverage_changes": [],
         "reasons": [
-          "material_movement_threshold"
+          "material_movement_threshold",
+          "activity_near_replacement_boundary"
         ],
         "final_roster_recommendation": null
       }
@@ -16696,17 +16816,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 86,
+              "to": 87
+            },
+            {
               "field": "add_count",
-              "from": 19464,
-              "to": 19494
+              "from": 19494,
+              "to": 18258
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 86,
-        "add_count": 19494,
+        "add_rank": 87,
+        "add_count": 18258,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -17150,8 +17275,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 82134,
-              "to": 82374
+              "from": 82374,
+              "to": 76914
             }
           ]
         }
@@ -17159,7 +17284,7 @@
       "activity": {
         "listed": true,
         "add_rank": 36,
-        "add_count": 82374,
+        "add_count": 76914,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -18463,17 +18588,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 54,
+              "to": 57
+            },
+            {
               "field": "add_count",
-              "from": 39620,
-              "to": 39720
+              "from": 39720,
+              "to": 36660
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 54,
-        "add_count": 39720,
+        "add_rank": 57,
+        "add_count": 36660,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -19328,19 +19458,34 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 78,
+              "to": 76
+            },
+            {
               "field": "add_count",
-              "from": 21301,
-              "to": 21385
+              "from": 21385,
+              "to": 20573
+            },
+            {
+              "field": "drop_rank",
+              "from": 95,
+              "to": 96
+            },
+            {
+              "field": "drop_count",
+              "from": 34545,
+              "to": 31717
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 78,
-        "add_count": 21385,
-        "drop_rank": 95,
-        "drop_count": 34545,
+        "add_rank": 76,
+        "add_count": 20573,
+        "drop_rank": 96,
+        "drop_count": 31717,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -22060,19 +22205,34 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 92,
+              "to": 93
+            },
+            {
               "field": "add_count",
-              "from": 17181,
-              "to": 17262
+              "from": 17262,
+              "to": 15921
+            },
+            {
+              "field": "drop_rank",
+              "from": 94,
+              "to": 95
+            },
+            {
+              "field": "drop_count",
+              "from": 34830,
+              "to": 32067
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 92,
-        "add_count": 17262,
-        "drop_rank": 94,
-        "drop_count": 34830,
+        "add_rank": 93,
+        "add_count": 15921,
+        "drop_rank": 95,
+        "drop_count": 32067,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -22950,7 +23110,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 218781,
+              "to": 206847
+            }
+          ]
         }
       },
       "activity": {
@@ -22958,7 +23124,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 9,
-        "drop_count": 218781,
+        "drop_count": 206847,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -27077,7 +27243,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 109521,
+              "to": 102951
+            }
+          ]
         }
       },
       "activity": {
@@ -27085,7 +27257,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 31,
-        "drop_count": 109521,
+        "drop_count": 102951,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -27982,15 +28154,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 18,
+              "to": 20
+            },
+            {
+              "field": "drop_count",
+              "from": 140338,
+              "to": 130440
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 18,
-        "drop_count": 140338,
+        "drop_rank": 20,
+        "drop_count": 130440,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -29936,8 +30119,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 70749,
-              "to": 71094
+              "from": 71094,
+              "to": 68283
             }
           ]
         }
@@ -29945,7 +30128,7 @@
       "activity": {
         "listed": true,
         "add_rank": 42,
-        "add_count": 71094,
+        "add_count": 68283,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -33230,19 +33413,34 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 57,
+              "to": 56
+            },
+            {
               "field": "add_count",
-              "from": 38542,
-              "to": 38724
+              "from": 38724,
+              "to": 36897
+            },
+            {
+              "field": "drop_rank",
+              "from": 44,
+              "to": 47
+            },
+            {
+              "field": "drop_count",
+              "from": 83090,
+              "to": 77000
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 57,
-        "add_count": 38724,
-        "drop_rank": 44,
-        "drop_count": 83090,
+        "add_rank": 56,
+        "add_count": 36897,
+        "drop_rank": 47,
+        "drop_count": 77000,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -35168,15 +35366,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 69,
+              "to": 68
+            },
+            {
+              "field": "drop_count",
+              "from": 50202,
+              "to": 48069
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 69,
-        "drop_count": 50202,
+        "drop_rank": 68,
+        "drop_count": 48069,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -35428,17 +35637,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 15,
+              "to": 14
+            },
+            {
               "field": "add_count",
-              "from": 192836,
-              "to": 193445
+              "from": 193445,
+              "to": 186928
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 15,
-        "add_count": 193445,
+        "add_rank": 14,
+        "add_count": 186928,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -35851,8 +36065,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 497115,
-              "to": 498665
+              "from": 498665,
+              "to": 479240
             }
           ]
         }
@@ -35860,7 +36074,7 @@
       "activity": {
         "listed": true,
         "add_rank": 4,
-        "add_count": 498665,
+        "add_count": 479240,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -36057,17 +36271,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 30,
+              "to": 29
+            },
+            {
               "field": "add_count",
-              "from": 97000,
-              "to": 97310
+              "from": 97310,
+              "to": 92530
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 30,
-        "add_count": 97310,
+        "add_rank": 29,
+        "add_count": 92530,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -36472,17 +36691,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 40,
+              "to": 41
+            },
+            {
               "field": "add_count",
-              "from": 74364,
-              "to": 74604
+              "from": 74604,
+              "to": 69246
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 40,
-        "add_count": 74604,
+        "add_rank": 41,
+        "add_count": 69246,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -37395,15 +37619,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 89,
+              "to": 91
+            },
+            {
+              "field": "drop_count",
+              "from": 37692,
+              "to": 34029
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 89,
-        "drop_count": 37692,
+        "drop_rank": 91,
+        "drop_count": 34029,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -40979,17 +41214,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 84,
+              "to": 80
+            },
+            {
               "field": "add_count",
-              "from": 19866,
-              "to": 19978
+              "from": 19978,
+              "to": 19761
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 84,
-        "add_count": 19978,
+        "add_rank": 80,
+        "add_count": 19761,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -41394,17 +41634,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 89,
+              "to": null
+            },
+            {
               "field": "add_count",
-              "from": 17904,
-              "to": 17928
+              "from": 17928,
+              "to": null
             }
           ]
         }
       },
       "activity": {
-        "listed": true,
-        "add_rank": 89,
-        "add_count": 17928,
+        "listed": false,
+        "add_rank": null,
+        "add_count": null,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -42379,17 +42624,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 47,
+              "to": 48
+            },
+            {
               "field": "add_count",
-              "from": 56824,
-              "to": 57040
+              "from": 57040,
+              "to": 54280
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 47,
-        "add_count": 57040,
+        "add_rank": 48,
+        "add_count": 54280,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -44991,17 +45241,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 75,
+              "to": 78
+            },
+            {
               "field": "add_count",
-              "from": 22176,
-              "to": 22287
+              "from": 22287,
+              "to": 20112
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 75,
-        "add_count": 22287,
+        "add_rank": 78,
+        "add_count": 20112,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -45423,15 +45678,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 70,
+              "to": 72
+            },
+            {
+              "field": "drop_count",
+              "from": 50200,
+              "to": 47084
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 70,
-        "drop_count": 50200,
+        "drop_rank": 72,
+        "drop_count": 47084,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -62352,7 +62618,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 285237,
+              "to": 261171
+            }
+          ]
         }
       },
       "activity": {
@@ -62360,7 +62632,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 6,
-        "drop_count": 285237,
+        "drop_count": 261171,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -63744,8 +64016,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 21490,
-              "to": 21546
+              "from": 21546,
+              "to": 20195
             }
           ]
         }
@@ -63753,7 +64025,7 @@
       "activity": {
         "listed": true,
         "add_rank": 77,
-        "add_count": 21546,
+        "add_count": 20195,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -66416,15 +66688,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 66,
+              "to": 71
+            },
+            {
+              "field": "drop_count",
+              "from": 53012,
+              "to": 47462
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 66,
-        "drop_count": 53012,
+        "drop_rank": 71,
+        "drop_count": 47462,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -71178,17 +71461,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 96,
+              "to": 97
+            },
+            {
               "field": "add_count",
-              "from": 16074,
-              "to": 16134
+              "from": 16134,
+              "to": 15096
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 96,
-        "add_count": 16134,
+        "add_rank": 97,
+        "add_count": 15096,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -84121,8 +84409,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 105840,
-              "to": 106128
+              "from": 106128,
+              "to": 99324
+            },
+            {
+              "field": "drop_rank",
+              "from": 35,
+              "to": 33
+            },
+            {
+              "field": "drop_count",
+              "from": 104760,
+              "to": 100557
             }
           ]
         }
@@ -84130,9 +84428,9 @@
       "activity": {
         "listed": true,
         "add_rank": 25,
-        "add_count": 106128,
-        "drop_rank": 35,
-        "drop_count": 104760,
+        "add_count": 99324,
+        "drop_rank": 33,
+        "drop_count": 100557,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -89769,19 +90067,29 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 29,
+              "to": 28
+            },
+            {
               "field": "add_count",
-              "from": 97200,
-              "to": 97812
+              "from": 97812,
+              "to": 94500
+            },
+            {
+              "field": "drop_count",
+              "from": 80793,
+              "to": 75582
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 29,
-        "add_count": 97812,
+        "add_rank": 28,
+        "add_count": 94500,
         "drop_rank": 48,
-        "drop_count": 80793,
+        "drop_count": 75582,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -123517,7 +123825,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 58653,
+              "to": 54882
+            }
+          ]
         }
       },
       "activity": {
@@ -123525,7 +123839,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 63,
-        "drop_count": 58653,
+        "drop_count": 54882,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -129176,15 +129490,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 78,
+              "to": 79
+            },
+            {
+              "field": "drop_count",
+              "from": 46025,
+              "to": 42994
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 78,
-        "drop_count": 46025,
+        "drop_rank": 79,
+        "drop_count": 42994,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -132081,19 +132406,34 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 38,
+              "to": 39
+            },
+            {
               "field": "add_count",
-              "from": 77973,
-              "to": 78148
+              "from": 78148,
+              "to": 73094
+            },
+            {
+              "field": "drop_rank",
+              "from": 84,
+              "to": 83
+            },
+            {
+              "field": "drop_count",
+              "from": 43925,
+              "to": 41797
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 38,
-        "add_count": 78148,
-        "drop_rank": 84,
-        "drop_count": 43925,
+        "add_rank": 39,
+        "add_count": 73094,
+        "drop_rank": 83,
+        "drop_count": 41797,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -132538,8 +132878,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 143600,
-              "to": 143986
+              "from": 143986,
+              "to": 129928
             }
           ]
         }
@@ -132547,7 +132887,7 @@
       "activity": {
         "listed": true,
         "add_rank": 21,
-        "add_count": 143986,
+        "add_count": 129928,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -133816,17 +134156,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 80,
+              "to": 84
+            },
+            {
               "field": "add_count",
-              "from": 20340,
-              "to": 20466
+              "from": 20466,
+              "to": 19035
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 80,
-        "add_count": 20466,
+        "add_rank": 84,
+        "add_count": 19035,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -134354,6 +134699,6 @@
     "fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db"
   },
   "evidence": {
-    "input_fingerprint": "d1fd80dc4353b732eef4c6891f55d315d4027304cf14ef910b9360803a0cfd7e"
+    "input_fingerprint": "c5d88efd31e8d498075c46ab13131c90318bd39d1e9f1a92a4b12ab6a45c6880"
   }
 }
