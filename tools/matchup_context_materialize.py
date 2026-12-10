@@ -10,6 +10,7 @@ Layout (CanonicalLeagueID and Season are part of the path; no AsOfUtc is stored,
   <out-root>/matchup-context/<CanonicalLeagueID>/<Season>/matchups.json              season Matchups model
   <out-root>/matchup-context/<CanonicalLeagueID>/<Season>/fantasy-game-context.json  history document (final for a completed season,
                                                                                       partial = finished weeks of the running season)
+  <out-root>/matchup-context/<CanonicalLeagueID>/<Season>/playoffs.json              playoff series (legs, totals, seeds, places, chance to advance)
   <out-root>/matchup-context/<CanonicalLeagueID>/<Season>/current.json               running season only: FantasyGameContext of the lineup
                                                                                       week and MatchupProjections (WinProbability, HybridExpected)
 
@@ -51,6 +52,7 @@ FIRST_CONTEXT_HISTORY_SEASON = 2022
 MATCHUPS = "matchups.json"
 CONTEXT_HISTORY = "fantasy-game-context.json"
 CURRENT = "current.json"
+PLAYOFFS = "playoffs.json"
 EXPECTED_ERRORS = (MatchupContextError, LifecycleError, StandingsSourceError, LeagueMetadataError)
 
 
@@ -120,14 +122,34 @@ def current_document(repo_root: Path, league_id: str, season: int, at_utc: datet
 def build_documents(
     repo_root: Path, league_id: str, season: int, current: int, at_utc: datetime,
 ) -> dict[str, Callable[[], Any]]:
-    """Lazy builders of the documents of one season; a failing optional document is skipped with a warning by the caller."""
+    """Lazy builders of the documents of one season; a failing optional document is skipped with a warning by the caller.
+
+    The season Matchups model and (running season) the current document are computed once and shared by the dependent documents.
+    """
+    cache: dict[str, Any] = {}
+
+    def matchups() -> Any:
+        if "matchups" not in cache:
+            cache["matchups"] = resolve_matchups(repo_root, league_id, season, at_utc)
+        return cache["matchups"]
+
+    def current_doc() -> Any:
+        if "current" not in cache:
+            cache["current"] = current_document(repo_root, league_id, season, at_utc)
+        return cache["current"]
+
+    def playoffs() -> Any:
+        projections = current_doc().get("MatchupProjections") if season == current else None
+        return resolve_playoffs(repo_root, league_id, season, matchups(), projections)
+
     if season == current:
         return {
-            MATCHUPS: lambda: resolve_matchups(repo_root, league_id, season, at_utc),
+            MATCHUPS: matchups,
             CONTEXT_HISTORY: lambda: resolve_current_season_history(repo_root, league_id, season, at_utc),
-            CURRENT: lambda: current_document(repo_root, league_id, season, at_utc),
+            CURRENT: current_doc,
+            PLAYOFFS: playoffs,
         }
-    builders: dict[str, Callable[[], Any]] = {MATCHUPS: lambda: resolve_matchups(repo_root, league_id, season, at_utc)}
+    builders: dict[str, Callable[[], Any]] = {MATCHUPS: matchups, PLAYOFFS: playoffs}
     if season >= FIRST_CONTEXT_HISTORY_SEASON:
         builders[CONTEXT_HISTORY] = lambda: resolve_historical_season(repo_root, league_id, season)
     return builders

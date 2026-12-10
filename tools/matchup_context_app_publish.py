@@ -5,7 +5,7 @@ Renders exactly the files the App reads from the persisted documents of data-der
 tools/matchup_context_materialize.py, which calls the pure function tools/derived_data_lib/matchup_context.py); nothing is
 read from public/data and no computation happens here:
 
-  public/data/Matchups.json                                   season Matchups model of the current season
+  public/data/Matchups.json                                   season Matchups model of the current season plus the additive Playoffs block
   public/data/FantasyGameContext.json                         FantasyGameContext of the current lineup week
   public/data/FantasyGameContextHistory.json                  finished weeks of the current season (ScoringState partial)
   public/data/MatchupProjections.json                         team projections of the lineup week (WinProbability, HybridExpected)
@@ -39,7 +39,7 @@ from app_delivery import Writer, history_matchup_seasons, load_json, warn  # noq
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data_lib.matchup_context import MatchupContextError  # noqa: E402
 from league_standings_sources import current_season, manifest  # noqa: E402
-from matchup_context_materialize import CONTEXT_HISTORY, CURRENT, EXPECTED_ERRORS, MATCHUPS, read_document  # noqa: E402
+from matchup_context_materialize import CONTEXT_HISTORY, CURRENT, EXPECTED_ERRORS, MATCHUPS, PLAYOFFS, read_document  # noqa: E402
 
 FIRST_CONTEXT_HISTORY_SEASON = 2022
 
@@ -59,13 +59,26 @@ def _product(repo_root: Path, league_id: str, season: int, name: str) -> Any | N
     return read_document(data_derived_dir(repo_root), league_id, season, name)
 
 
+def with_playoffs(repo_root: Path, league_id: str, season: int, matchups: dict[str, Any]) -> dict[str, Any]:
+    """The Matchups model plus the additive top-level ``Playoffs`` block of the persisted playoffs document (no computation here).
+
+    A season without a playoffs document keeps the plain Matchups model (older consumers ignore the block either way).
+    """
+    document = _product(repo_root, league_id, season, PLAYOFFS)
+    if not isinstance(document, dict):
+        warn(f"Playoffs {season} not published", f"matchup-context product document {PLAYOFFS} is not materialized")
+        return matchups
+    block = {key: value for key, value in document.items() if key not in ("Product", "CanonicalLeagueID", "Season")}
+    return {**matchups, "Playoffs": block}
+
+
 def write_current(repo_root: Path, league_id: str, writer: Writer, at_utc: datetime | None = None) -> None:
     """Render the current App files from the persisted matchup-context documents (products before consumers, ADR-089)."""
     season = current_season(manifest(repo_root, league_id))
     matchups = _product(repo_root, league_id, season, MATCHUPS)
     if matchups is None:
         raise MatchupContextError(f"matchup-context product {season}/{MATCHUPS} is not materialized")
-    writer.put("Matchups.json", matchups, "Matchups")
+    writer.put("Matchups.json", with_playoffs(repo_root, league_id, season, matchups), "Matchups")
     current = _product(repo_root, league_id, season, CURRENT) or {}
     # No loadable current matchup week (or no projections of that week): the previous App file stays.
     if current.get("FantasyGameContext") is not None:
@@ -87,7 +100,7 @@ def write_history(repo_root: Path, league_id: str, writer: Writer, at_utc: datet
         if model is None:
             warn(f"Historical Matchups {season} not published", "matchup-context product document is not materialized")
             continue
-        writer.put(f"past_seasons/Matchups/Matchups_{season}.json", model)
+        writer.put(f"past_seasons/Matchups/Matchups_{season}.json", with_playoffs(repo_root, league_id, season, model))
     for season in history_context_seasons(repo_root, current):
         model = _product(repo_root, league_id, season, CONTEXT_HISTORY)
         if model is None:

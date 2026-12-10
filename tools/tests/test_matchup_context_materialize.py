@@ -76,9 +76,9 @@ class MaterializeTests(unittest.TestCase):
         with mock.patch.object(mat, "resolve_matchups", return_value={}), \
                 mock.patch.object(mat, "resolve_current_season_history", return_value={}), \
                 mock.patch.object(mat, "resolve_historical_season", return_value={}):
-            self.assertEqual({mat.MATCHUPS, mat.CONTEXT_HISTORY, mat.CURRENT}, set(mat.build_documents(self.root, LEAGUE, 2026, 2026, NOW)))
-            self.assertEqual({mat.MATCHUPS, mat.CONTEXT_HISTORY}, set(mat.build_documents(self.root, LEAGUE, 2025, 2026, NOW)))
-            self.assertEqual({mat.MATCHUPS}, set(mat.build_documents(self.root, LEAGUE, 2021, 2026, NOW)))
+            self.assertEqual({mat.MATCHUPS, mat.CONTEXT_HISTORY, mat.CURRENT, mat.PLAYOFFS}, set(mat.build_documents(self.root, LEAGUE, 2026, 2026, NOW)))
+            self.assertEqual({mat.MATCHUPS, mat.CONTEXT_HISTORY, mat.PLAYOFFS}, set(mat.build_documents(self.root, LEAGUE, 2025, 2026, NOW)))
+            self.assertEqual({mat.MATCHUPS, mat.PLAYOFFS}, set(mat.build_documents(self.root, LEAGUE, 2021, 2026, NOW)))
 
     def test_running_season_error_fails_only_with_flag(self):
         with mock.patch.object(mat, "seasons_for_scope", return_value=(2026, [2026])), \

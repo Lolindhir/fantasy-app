@@ -153,6 +153,16 @@ class HistoryTests(RepoCase):
         self.assertTrue((self.data / "past_seasons" / "Matchups" / "Matchups_2025.json").is_file())
         self.assertTrue((self.data / "past_seasons" / "FantasyGameContext" / "FantasyGameContext_2025.json").is_file())
 
+class WithPlayoffsTests(RepoCase):
+    def test_playoffs_document_becomes_additive_block_without_identity_keys(self):
+        self.product(2025, "playoffs.json", {"Product": "x", "CanonicalLeagueID": LEAGUE, "Season": 2025, "Format": {"RoundCount": 2}, "Series": []})
+        out = publish.with_playoffs(self.root, LEAGUE, 2025, {"Season": 2025})
+        self.assertEqual({"Format": {"RoundCount": 2}, "Series": []}, out["Playoffs"])
+        self.assertEqual(2025, out["Season"])
+
+    def test_missing_playoffs_document_keeps_plain_matchups(self):
+        self.assertEqual({"Season": 2025}, publish.with_playoffs(self.root, LEAGUE, 2025, {"Season": 2025}))
+
 
 if __name__ == "__main__":
     unittest.main()
