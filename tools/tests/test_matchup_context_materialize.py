@@ -80,6 +80,13 @@ class MaterializeTests(unittest.TestCase):
             self.assertEqual({mat.MATCHUPS, mat.CONTEXT_HISTORY, mat.PLAYOFFS}, set(mat.build_documents(self.root, LEAGUE, 2025, 2026, NOW)))
             self.assertEqual({mat.MATCHUPS, mat.PLAYOFFS}, set(mat.build_documents(self.root, LEAGUE, 2021, 2026, NOW)))
 
+    def test_playoffs_builder_calls_resolve_playoffs_with_season_matchups(self):
+        with mock.patch.object(mat, "resolve_matchups", return_value={"M": 1}), \
+                mock.patch.object(mat, "resolve_playoffs", return_value={"P": 1}) as rp:
+            doc = mat.build_documents(self.root, LEAGUE, 2025, 2026, NOW)[mat.PLAYOFFS]()
+        self.assertEqual({"P": 1}, doc)
+        self.assertEqual((self.root, LEAGUE, 2025, {"M": 1}, None), rp.call_args.args)
+
     def test_running_season_error_fails_only_with_flag(self):
         with mock.patch.object(mat, "seasons_for_scope", return_value=(2026, [2026])), \
                 mock.patch.object(mat, "materialize_season", side_effect=MatchupContextError("incomplete")):
