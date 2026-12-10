@@ -54,6 +54,7 @@ identity:
       - awards-v2
       - awards-v3
       - lifecycle-v1
+      - lifecycle-v2
       - repairability-v1
       - team-range-v1
       - win-prob-v1
@@ -280,6 +281,14 @@ models:
       - The clock is an explicit input of the model (AtUtc); the model reads no clock, no file and no league configuration.
       - The result carries the instants at which its clock-dependent part may change (cap window end, season window start, next waiver run).
       - Known v1 quirks (CutsAllowed constant, trade deadline against CurrentWeek, UTC calendar days) are kept and listed in the contract for lifecycle-v2.
+
+  lifecycle-v2:
+    status: selected-2026
+    behaviour: lifecycle-v1 with exactly one changed rule (ADR-103) - Playoffs also when the provider reports post_season or playoffs, or when the last regular-season week (PlayoffStartWeek - 1) is scored (LeagueScoredWeek). Provider complete still wins; all other rules, fields and parameters equal v1 (the model delegates to v1).
+    contract: .ai-context/manual/league-lifecycle.yaml
+    rules:
+      - No hard-coded weeks or provider values beyond the two provider statuses; the weeks come from Settings.playoff_week_start and week finality.
+      - Selected from season 2026 in data-meta; earlier seasons keep lifecycle-v1 and stay reproducible.
 
   repairability-v1:
     status: productive-1199-section-2-step-5
