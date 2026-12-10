@@ -40,6 +40,28 @@ _DISAGREEMENT_FIELDS = frozenset({"TargetBirthDate", "DuplicateBirthDate", "Targ
 _DISAGREEMENT_SHARED_PROVIDERS = _MERGE_SHARED_PROVIDERS | {"MFL"}
 
 
+_KEY_DISAGREEMENT_FIELDS = frozenset({"Provider", "TargetExternalID", "DuplicateExternalID", "Basis"})
+
+
+def _validate_key_disagreement(item: dict[str, Any], *, context: str) -> dict[str, str] | None:
+    """Reviewed provider-key disagreement: one provider holds two different IDs on the pair.
+
+    The exact value of each side is pinned and re-checked on every run, so any other change fails
+    closed. It is meant for a wrongly filed key (for example an ESB ID stored as GSIS), not for a
+    second person.
+    """
+    value = item.get("ReviewedProviderKeyDisagreement")
+    if value is None:
+        return None
+    place = f"{context}.ReviewedProviderKeyDisagreement"
+    if not isinstance(value, dict) or set(value) != _KEY_DISAGREEMENT_FIELDS:
+        raise ValueError(f"{place} needs exactly {sorted(_KEY_DISAGREEMENT_FIELDS)}")
+    result = {k: _required_text(value, k, context=place) for k in value}
+    if result["TargetExternalID"] == result["DuplicateExternalID"]:
+        raise ValueError(f"{place} IDs must differ")
+    return result
+
+
 def _validate_attribute_disagreement(item: dict[str, Any], *, context: str) -> dict[str, str] | None:
     value = item.get("ReviewedAttributeDisagreement")
     if value is None:
@@ -346,6 +368,7 @@ def _validate_duplicate_merge(
         )
 
     disagreement = _validate_attribute_disagreement(item, context=context)
+    key_disagreement = _validate_key_disagreement(item, context=context)
     shells = item.get("ReviewedEmptyShells")
     if shells is not None:
         if (not isinstance(shells, list) or not shells
@@ -452,6 +475,8 @@ def _validate_duplicate_merge(
                 }
             )
     extra = {"ReviewedAttributeDisagreement": disagreement} if disagreement else {}
+    if key_disagreement:
+        extra["ReviewedProviderKeyDisagreement"] = key_disagreement
     if shells:
         extra["ReviewedEmptyShells"] = sorted(shells)
     return {
@@ -570,8 +595,15 @@ def verify_duplicate_pair(
         carried = {(p, v) for p, values in duplicate_ids.items() for v in values}
         if not listed <= carried:
             reject(f"listed duplicate tokens are not carried by the duplicate: {sorted(listed - carried)}")
+    key_pin = adjudication.get("ReviewedProviderKeyDisagreement") or {}
     for provider in sorted(set(target_ids) & set(duplicate_ids)):
         if target_ids[provider] and duplicate_ids[provider] and target_ids[provider] != duplicate_ids[provider]:
+            if (
+                key_pin.get("Provider") == provider
+                and target_ids[provider] == {str(key_pin["TargetExternalID"])}
+                and duplicate_ids[provider] == {str(key_pin["DuplicateExternalID"])}
+            ):
+                continue
             reject(
                 f"provider {provider} contradicts (target {sorted(target_ids[provider])}, "
                 f"duplicate {sorted(duplicate_ids[provider])})"
