@@ -3544,6 +3544,25 @@ decisions:
         - The index still holds all conflicts; a very large conflict list would need its own sharding later (#1768 re-derives conflicts every run).
 
   - id: ADR-103
+    title: lifecycle-v2 reports Playoffs from the provider post season or the scored last regular-season week
+    status: accepted
+    amends: [ADR-073]
+    context: >-
+      Sleeper has reported post_season since 2026-12-09, but lifecycle-v1 knows only the provider status playoffs or a scored playoff start week, so
+      League.json and the App showed In-Season for the whole last regular-season week although the regular season was over (Issue #1199 follow-up).
+    decision: >-
+      Robert approved on 2026-12-10 (playoff display thread, package P0, standard risk). A new immutable model lifecycle-v2 equals v1 except that
+      Playoffs also applies when the provider status is playoffs or post_season, or when the last regular-season week (Settings.playoff_week_start minus 1)
+      is scored (LeagueScoredWeek, ADR-071). Provider complete still wins. v1 stays for older seasons; data-meta selects v2 for nfl-reise 2026 by hand.
+      No new writer, prefix or workflow; the League Live run renders the new status with its next tick. Consumers that read Playoffs were checked
+      (Angular overview, timeline, matchups, decision windows, Fantasy Management taxi phase).
+    consequences:
+      positive:
+        - The lifecycle follows the provider and the real end of the regular season.
+      negative:
+        - Trade and waiver fields stay as in v1; only Status and Phase change.
+
+  - id: ADR-104
     title: Playoff series state and series chance are part of the matchup-context product with win-prob-v2
     status: accepted
     amends: [ADR-075, ADR-081, ADR-089]

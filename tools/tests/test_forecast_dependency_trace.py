@@ -155,6 +155,9 @@ from forecast_dependency_trace import ROOTS
             "ResolutionKind": "confirmed-canonical-duplicate-merge",
             "TargetCanonicalPlayerID": "live", "DuplicateCanonicalPlayerIDs": ["retired"]
         }]})
+        self.put(identities / "redirects.json", {"Redirects": [
+            {"Duplicate": "automatic-retired", "Target": "live"}
+        ]})
         result = self.run_code("""
 from pathlib import Path
 from unittest.mock import patch
@@ -166,7 +169,8 @@ with patch('sleeper_identity_resolver.load_provider_mappings', return_value={'Ma
     assert SleeperIdentityResolver.from_repo(Path.cwd()).resolve('p', 2025) == ('live', 'resolved')
 """)
         rows = classify_reads(result.events, self.rules, own_product="matchup-context")
-        self.assertEqual({"population-resolver-players", "population-resolver-reviewed-redirects"},
+        self.assertEqual({"population-resolver-players", "population-resolver-reviewed-redirects",
+                          "identity-redirect-ledger"},
                          {row["rule"] for row in rows})
         self.assertTrue(all(row["role"] == "input" for row in rows))
         self.assertFalse(any(event.get("write") for event in result.events))
@@ -174,10 +178,51 @@ with patch('sleeper_identity_resolver.load_provider_mappings', return_value={'Ma
         unknown = self.run_code("""
 from pathlib import Path
 from nfl_source_data_lib.identity_redirect import load_redirect_map
-assert load_redirect_map(Path.cwd()) == {'retired': 'live'}
+assert load_redirect_map(Path.cwd()) == {'retired': 'live', 'automatic-retired': 'live'}
 """)
         with self.assertRaisesRegex(TraceError, "Expected one read rule"):
             classify_reads(unknown.events, self.rules, own_product="matchup-context")
+
+    def test_linked_source_redirects_stay_in_scratch_namespace(self):
+        upstream = tempfile.TemporaryDirectory()
+        self.addCleanup(upstream.cleanup)
+        source = Path(upstream.name) / DATA_SOURCE_ROOT
+        identities = source / "nfl/identities"
+        identities.mkdir(parents=True)
+        (identities / "current-identity-adjudications.json").write_text(json.dumps({"Adjudications": [{
+            "ResolutionKind": "confirmed-canonical-duplicate-merge",
+            "TargetCanonicalPlayerID": "reviewed-live", "DuplicateCanonicalPlayerIDs": ["reviewed-retired"]
+        }]}))
+        (identities / "redirects.json").write_text(json.dumps({"Redirects": [
+            {"Duplicate": "automatic-retired", "Target": "automatic-live"}
+        ]}))
+        profiles = source / "nfl/player-profiles"
+        profiles.mkdir()
+        (profiles / "nflverse.json").write_text("{}")
+        (self.root / DATA_SOURCE_ROOT).symlink_to(source, target_is_directory=True)
+        result = self.run_code("""
+from pathlib import Path
+from data_roots import DATA_SOURCE_ROOT
+from nfl_source_data_lib.identity_redirect import resolve_loaded
+path = Path.cwd() / DATA_SOURCE_ROOT / 'nfl/player-profiles/nflverse.json'
+rows = [{'CanonicalPlayerID': 'reviewed-retired'}, {'CanonicalPlayerID': 'automatic-retired'}]
+assert resolve_loaded(path, rows) == [{'CanonicalPlayerID': 'reviewed-live'},
+                                       {'CanonicalPlayerID': 'automatic-live'}]
+""")
+        rows = classify_reads(result.events, self.rules, own_product="matchup-context")
+        self.assertEqual({"partition-reader-reviewed-redirects", "identity-redirect-ledger"},
+                         {row["rule"] for row in rows})
+        self.assertEqual(2, len(rows))
+        self.assertTrue(all(row["root"] == "source" and row["role"] == "input" for row in rows))
+        self.assertFalse(any(event.get("write") for event in result.events))
+        # A direct ledger read from an unclassified caller is still forbidden.
+        unknown = self.run_code("""
+from pathlib import Path
+from nfl_source_data_lib.identity_redirect import load_ledger
+assert load_ledger(Path.cwd()) == {'automatic-retired': 'automatic-live'}
+""")
+        with self.assertRaisesRegex(TraceError, "Expected one read rule"):
+            classify_reads(unknown.events, self.rules)
 
     def test_missing_roster_is_an_attempt_not_a_success(self):
         result = self.run_code("""

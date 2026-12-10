@@ -125,6 +125,15 @@ statusRules:
     11: 'season window not started -> Pre-Season'
     12: 'otherwise -> In-Season'
 
+statusRulesV2:
+  model: lifecycle-v2 (selected for nfl-reise 2026, ADR-103)
+  rule2: >-
+    provider Status complete still wins first. Then provider Status playoffs or post_season, or PlayoffStartWeek > 1 and
+    FinalScoredWeek >= PlayoffStartWeek - 1 (the last regular-season week is scored), gives Playoffs. Reason: Sleeper reports
+    post_season from the last regular-season week on, while v1 showed In-Season until the playoff start week itself was scored.
+  otherwise: rules 3 to 12 and all other outputs equal v1 (v2 delegates to v1 and only lifts a non-Completed status to Playoffs).
+  consumers: Angular Overview, timeline, matchups and decision-window views and the Fantasy Management taxi phase already treat Playoffs like In-Season for lineup and lock behaviour.
+
 tradeRules:
   - TradesOpen starts as Settings.disable_trades equal 0.
   - A positive trade_review_days closes trades (CommissionerReview).
@@ -140,7 +149,7 @@ cutsRules:
   - CutsAllowed is always true except for Completed (v1 quirk).
 
 knownQuirks:
-  note: Kept in v1 to stay 1:1 with today. Candidates for lifecycle-v2; none of them is changed silently.
+  note: Kept in v1 to stay 1:1 with today. Candidates for a later version; none of them is changed silently. lifecycle-v2 (ADR-103) changes only the Playoffs rule (see statusRulesV2).
   items:
     - CutsAllowed is a constant true, not derived from a provider field (domain.yaml: do not derive it from Phase).
     - The trade deadline compares against CurrentWeek (the first open game week), not against the lineup or scored week.

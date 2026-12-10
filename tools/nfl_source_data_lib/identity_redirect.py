@@ -8,6 +8,7 @@ decisions and never persisted, so adding it changes no stored byte. Pure functio
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -204,10 +205,10 @@ _REDIRECT_CACHE: dict[str, dict[str, str]] = {}
 
 
 def cached_redirect_map(repo_root: Path) -> dict[str, str]:
-    """Process-wide cached ``load_redirect_map`` (the ledger is read once per repo root)."""
-    key = str(Path(repo_root).resolve())
+    """Cache per logical repository namespace, without following source/root symlinks."""
+    key = os.path.abspath(repo_root)
     if key not in _REDIRECT_CACHE:
-        _REDIRECT_CACHE[key] = load_redirect_map(Path(repo_root))
+        _REDIRECT_CACHE[key] = load_redirect_map(Path(key))
     return _REDIRECT_CACHE[key]
 
 
@@ -223,7 +224,10 @@ def resolve_loaded(path: Path, payload: Any) -> Any:
     The repository root is derived from the path (the ancestor holding the data-source root);
     files outside ``<data-source>/nfl`` and the identity files themselves are returned unchanged.
     """
-    parts = Path(path).resolve().parts
+    # Derive the logical namespace from the supplied path, not its symlink target.
+    # Scratch/restore readers may link immutable source partitions into a separate
+    # root; redirect inputs must be opened through that same root.
+    parts = Path(os.path.abspath(path)).parts
     if DATA_SOURCE_ROOT not in parts:
         return payload
     index = len(parts) - 1 - parts[::-1].index(DATA_SOURCE_ROOT)

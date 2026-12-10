@@ -17,7 +17,7 @@ import derived_data_lib.league_lifecycle as lifecycle  # noqa: E402
 import league_lifecycle as cli  # noqa: E402
 import league_live_invalidation_audit as invalidation  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
-from derived_data_lib.models.lifecycle import v1  # noqa: E402
+from derived_data_lib.models.lifecycle import v1, v2  # noqa: E402
 
 REPO_ROOT = TOOLS.parent
 UTC = timezone.utc
@@ -303,11 +303,12 @@ def write(path: Path, payload) -> None:
     path.write_text(json.dumps(payload), encoding="utf-8")
 
 
-def build_repo(root: Path, *, status: str = "in_season", drafts=None, final_weeks: int = 1, scored: int = 1) -> None:
+def build_repo(root: Path, *, status: str = "in_season", drafts=None, final_weeks: int = 1, scored: int = 1, lifecycle_model: str = "lifecycle-v1") -> None:
     """A synthetic repository with exactly the inputs of the lifecycle loader (and no public/data)."""
     meta = json.loads((REPO_ROOT / "data-meta/nfl-reise/metadata.json").read_text(encoding="utf-8"))
     meta["CanonicalLeagueID"] = LEAGUE
-    models = dict(meta["Seasons"]["2026"]["Models"])
+    models = dict(meta["Seasons"]["2025"]["Models"])
+    models["Lifecycle"] = lifecycle_model
     meta["Seasons"] = {str(SEASON): {"CapDeadline": "2030-06-30T23:59:59Z", "CapDeadlineBufferDays": 2, "Models": models}}
     write(root / f"data-meta/{LEAGUE}/metadata.json", meta)
     write(root / f"data-source/leagues/{LEAGUE}/seasons/{SEASON}/league.json", {
@@ -335,6 +336,44 @@ def build_repo(root: Path, *, status: str = "in_season", drafts=None, final_week
                                                                   "ScheduleDataset": "nflverse.schedules", "Finalized": False, "Games": finality_games, "Weeks": weeks})
 
 
+class LifecycleV2Tests(unittest.TestCase):
+    """lifecycle-v2: Playoffs also from provider post_season or a scored last regular-season week; otherwise v1."""
+
+    def status(self, f: v1.Facts, when: datetime = IN_SEASON_AT) -> tuple[str, str]:
+        result = v2.resolve(f, when)
+        return result["Status"], result["Phase"]
+
+    def test_provider_post_season_and_playoffs_are_playoffs(self) -> None:
+        for provider in ("post_season", "POST_SEASON", "playoffs"):
+            self.assertEqual(("Playoffs", ""), self.status(facts(provider_status=provider)))
+
+    def test_last_regular_season_week_scored_is_playoffs_derived_from_settings(self) -> None:
+        for start in (8, 14):
+            s = settings(playoff_week_start=start)
+            self.assertEqual(("In-Season", ""), self.status(facts(final_scored_week=start - 2, settings=s)))
+            self.assertEqual(("Playoffs", ""), self.status(facts(final_scored_week=start - 1, settings=s)))
+            self.assertEqual(("Playoffs", ""), self.status(facts(final_scored_week=start, settings=s)))
+
+    def test_missing_playoff_week_and_completed_are_unchanged(self) -> None:
+        self.assertEqual(("In-Season", ""), self.status(facts(final_scored_week=16, settings=settings(playoff_week_start=None))))
+        completed = v2.resolve(facts(provider_status="complete", final_scored_week=16), IN_SEASON_AT)
+        self.assertEqual(("Completed", "", False, False), (completed["Status"], completed["Phase"], completed["TradesOpen"], completed["WaiversOpen"]))
+
+    def test_playoffs_beat_open_drafts_and_everything_else_equals_v1(self) -> None:
+        self.assertEqual(("Playoffs", ""), self.status(facts(provider_status="post_season", drafts=[draft("Drafting")])))
+        for f in (facts(), facts(final_scored_week=3), facts(drafts=[draft("Virtual")]), facts(provider_status="complete")):
+            old, new = v1.resolve(f, IN_SEASON_AT), v2.resolve(f, IN_SEASON_AT)
+            self.assertEqual(old, new)
+        playoff = facts(provider_status="post_season")
+        old, new = v1.resolve(playoff, IN_SEASON_AT), v2.resolve(playoff, IN_SEASON_AT)
+        old["Status"], old["Phase"] = "Playoffs", ""
+        self.assertEqual(old, new)
+
+    def test_registered_and_selectable(self) -> None:
+        self.assertIs(v2, registry.get_model("lifecycle-v2", kind="lifecycle"))
+        self.assertEqual("lifecycle-v2", v2.MODEL_ID)
+
+
 class LoaderTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -346,6 +385,9 @@ class LoaderTests(unittest.TestCase):
         self.assertFalse((self.root / "public").exists())
         result = lifecycle.resolve_lifecycle(self.root, LEAGUE, SEASON, at("2030-10-01T12:00:00Z"))
         self.assertEqual(("lifecycle-v1", "In-Season", ""), (result["Model"], result["Status"], result["Phase"]))
+        build_repo(self.root, status="post_season", lifecycle_model="lifecycle-v2")
+        v2_result = lifecycle.resolve_lifecycle(self.root, LEAGUE, SEASON, at("2030-10-01T12:00:00Z"))
+        self.assertEqual(("lifecycle-v2", "Playoffs"), (v2_result["Model"], v2_result["Status"]))
         self.assertEqual((2, 1, 4, 3), (result["CurrentWeek"], result["FinalScoredWeek"], result["LastLeagueWeek"], result["PlayoffStartWeek"]))
         self.assertEqual(("2030-09-08T17:00:00Z", "2030-09-22T17:00:00Z"), (result["SeasonKickoff"], result["PlayoffStart"]))
         self.assertEqual("2030-10-01T12:00:00Z", result["AtUtc"])
