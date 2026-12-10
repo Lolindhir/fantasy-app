@@ -23,6 +23,7 @@ from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 
 from .nfl_games import kickoff_utc as shared_kickoff_utc
 from .playoff_brackets import load_season_brackets
+from .playoff_series import build_playoff_series
 
 UTC = timezone.utc
 NON_STARTER_POSITIONS = ("BN", "IR", "TAXI", "RESERVE")
@@ -846,8 +847,58 @@ def resolve_matchups(repo_root: Path, league_id: str, season: int, at_utc: datet
     return build_matchups_model(repo_root, league_id, season, order, at_utc, decision_facts, rows, week, evidence)
 
 
+def resolve_playoffs(
+    repo_root: Path, league_id: str, season: int, matchups_model: dict[str, Any], projections: Any = None,
+) -> dict[str, Any]:
+    """The playoff block (series, legs, totals, seeds, overall places, chance to advance) of one season; computed, never reads public/data.
+
+    ``matchups_model`` is the season Matchups model of the same instant and ``projections`` the optional MatchupProjections of the
+    current lineup week (only the running season has them). The series chance is computed only when the win-prob model chosen for the
+    season in data-meta (Models.WinProb) offers it (win-prob-v2); otherwise it stays null (playoffs.yaml: unknown is never 50 percent).
+    See ``playoff_series.py`` and ``matchup-context.yaml`` (playoffSeries).
+    """
+    from league_metadata import data_meta_root, load_league_metadata, model_for
+
+    from .models.registry import get_model
+
+    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    league_source = _read(season_dir / "league.json", "Canonical league source")
+    structure = value_of(league_source, "WeekStructure")
+    settings = value_of(league_source, "Settings")
+
+    def optional(name: str) -> Any:
+        path = season_dir / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+    product = standings_product(repo_root, league_id, season)
+    roster_team = {
+        _text(value_of(team, "CanonicalLeagueRosterID")): value_of(team, "TeamID")
+        for team in collection(value_of(product, "Teams")) if not _blank(value_of(team, "CanonicalLeagueRosterID"))
+    }
+    # Seed = regular-season final place of the standings product, only for the default Sleeper seeding (playoff_seed_type 0) and once
+    # the regular season is scored; anything else is unknown, never guessed.
+    playoff_start = to_int(value_of(structure, "PlayoffStartWeek"))
+    scored = to_int(value_of(value_of(product, "AsOf"), "LeagueScoredWeek"))
+    seeds: dict[str, int] = {}
+    if value_of(settings, "playoff_seed_type") == 0 and playoff_start > 0 and (scored >= playoff_start - 1 or bool(value_of(product, "IsCompleted"))):
+        for row in collection(value_of(product, "RegularSeason")):
+            place = value_of(row, "Place")
+            if type(place) is int and place > 0:
+                seeds[_text(value_of(row, "TeamID"))] = place
+    metadata = load_league_metadata(league_id, data_meta_root(repo_root))
+    win_model = get_model(model_for(metadata, season, "WinProb"), "win-prob")
+    block = build_playoff_series(
+        structure=structure, winners=optional("winners-bracket.json"), losers=optional("losers-bracket.json"),
+        roster_team=roster_team, seeds=seeds, matchups_model=matchups_model, projections=projections, win_model=win_model,
+    )
+    return {
+        "SchemaVersion": 1, "Product": "matchup-context-playoffs", "CanonicalLeagueID": league_id, "Season": season,
+        "WinProbModel": win_model.MODEL_ID, **block,
+    }
+
+
 __all__ = [
-    "matchup_load_week", "resolve_matchups", "standings_product",
+    "matchup_load_week", "resolve_matchups", "resolve_playoffs", "standings_product",
     "MatchupContextError", "active_completion_state", "build_matchups_model", "canonical_pairings", "current_matchup_rows",
     "effective_score", "expected_starter_count", "fantasy_matchup_id", "finality_map", "kickoff_utc", "known_last_week",
     "neutral_order_index", "non_active_completion_state", "participant_order_from_standings", "schedule_games",

@@ -3561,3 +3561,27 @@ decisions:
         - The lifecycle follows the provider and the real end of the regular season.
       negative:
         - Trade and waiver fields stay as in v1; only Status and Phase change.
+
+  - id: ADR-104
+    title: Playoff series state and series chance are part of the matchup-context product with win-prob-v2
+    status: accepted
+    amends: [ADR-075, ADR-081, ADR-089]
+    context: >-
+      Playoff rounds of one or two weeks give every leg its own Matchups result, so no product carried the series total, the leader or a chance to advance;
+      win-prob-v1 is per week and ignores the first-leg score in a second leg. The playoff presentation in Overview and Standings needs one neutral source
+      (analysis 2026-12-10, F1 to F6).
+    decision: >-
+      Robert decided on 2026-12-10 (F1 to F4, package P1): the matchup-context product gains the document playoffs.json per season with PlayoffSeries (format,
+      byes, seeds, legs, totals, leader, bracket-fact winners, overall places) and a series chance. The chance is the new immutable model win-prob-v2 (series
+      normal difference over scored legs and current team projections of open legs), chosen per season in data-meta from 2026. Delivery is an additive top-level
+      Playoffs block of Matchups.json and the past_seasons files, rendered from the persisted document. Winner and loser come only from Sleeper bracket facts.
+      Nothing about team count, rounds, weeks per round or byes is hard-coded. No new writer, write prefix, workflow or permission. The draft consequence of the
+      consolation bracket (F5) and the bracket of past seasons in the UI (F6) follow separately. Contract: .ai-context/manual/matchup-context.yaml (playoffSeries).
+    consequences:
+      positive:
+        - One neutral source for series totals and the chance to advance for App, Fantasy Management and chat analyses.
+        - Frontend only displays; seasons on win-prob-v1 stay reproducible.
+      negative:
+        - Open legs use the current team projection, a documented model assumption; the chance is not calibrated.
+        - The running-season document is a current snapshot, not byte-reproducible from a clean root.
+

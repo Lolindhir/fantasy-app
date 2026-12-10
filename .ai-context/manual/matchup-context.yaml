@@ -146,6 +146,27 @@ winProbability:
     metadata: 'DisplayWinProbability, DisplayWinProbabilityRaw, DisplayWinProbabilityIsDeterministic, DisplayWinProbabilityBasis (lineup | season-bestball-efficiency-estimate | null); independent original WinProbability stays null for incomplete lineups.'
     display: 'Angular displays the published chance and shows EST. only for season-bestball-efficiency-estimate; Matchup detail explains historical volatility and that the estimate is not calibrated.'
 
+playoffSeries:
+  scope: 'Playoff series state and the series chance ("Chance to advance"); package P1 of the playoff presentation work (Robert 2026-12-10, F1 to F6).'
+  implementation: tools/derived_data_lib/playoff_series.py::build_playoff_series, loaded by tools/derived_data_lib/matchup_context.py::resolve_playoffs, persisted as data-derived/matchup-context/<CanonicalLeagueID>/<Season>/playoffs.json by tools/matchup_context_materialize.py (existing writers league-live.yml and update-history.yml, no new writer, no new write prefix).
+  inputs: 'Canonical winners-bracket.json / losers-bracket.json, league.json (WeekStructure, Settings.playoff_seed_type), the computed Matchups model of the same season, the league-standings product (regular-season Place for Seeds) and, for the running season only, the MatchupProjections of the current document.'
+  block:
+    Format: 'RoundCount, StartWeek, Rounds[{Round, Weeks}], WinnersBracketTeamCount; null (with empty Series) when the week structure has no round window.'
+    Byes: '[{TeamID, Seed, EntersRound, Bracket}] - direct entries into a later round, derived from bracket facts (a direct roster id without a source in round > 1).'
+    Series: 'One entry per bracket game: BracketSide, Match, Round, RoundCount, RoundWeeks, Category (championship, placement, consolation), Placement, OverallPlaces, Participants[{Slot, TeamID, CanonicalLeagueRosterID, Seed, Source, Bye}], Legs[{Week, FantasyMatchupID, CompletionState, Points[2]}], Totals[2], LeaderTeamID, Margin, State (not-started, in-progress, final, unknown), WinnerTeamID, LoserTeamID, SeriesWinProbability (whole percents), SeriesWinProbabilityRaw, SeriesWinProbabilityIsDeterministic, SeriesWinProbabilityModel, SeriesWinProbabilityBasis, ProjectionWeek.'
+  rules:
+    - 'WinnerTeamID and LoserTeamID come only from the Sleeper bracket facts, never from the points; the leader (LeaderTeamID, Margin) is a points fact and may differ from the winner while the series is open.'
+    - 'Round windows of 1 or 2 weeks follow WeekStructure (PlayoffRoundType); Totals are the sum of the leg points of the series, the legs of a later round are listed with unresolved participants (TeamID null) until the bracket resolves them.'
+    - 'Seeds are the final regular-season Place of the league-standings product, only for playoff_seed_type 0 and only once the regular season is scored; otherwise null. Unknown stays null, never guessed.'
+    - 'OverallPlaces: winners bracket {winner: Placement, loser: Placement + 1}; losers bracket places are offset by the number of distinct teams of the winners bracket; null where the bracket gives no placement.'
+    - 'The series chance exists only for not-started and in-progress series. Actual points of scored legs plus the current team projections (ProjectedFinalScore, StandardDeviation of team-range-v1) of every open leg are combined: P(A advances) = Phi(D / sqrt(V)), D the total difference (scored legs actual, open legs mean difference), V the sum of the variances of the open legs. Model assumption: open legs, including future ones, use the current team projection; the basis is published as SeriesWinProbabilityBasis (current-team-projection).'
+    - 'Unknown projections, an earlier non-final leg or a model without series support (win-prob-v1) give null, never 50 percent.'
+    - 'The leg win probability of win-prob-v1 (per week) is unchanged; the series chance is an additional value.'
+  model: win-prob-v2 (tools/derived_data_lib/models/win_prob/v2.py, immutable, selected per season in data-meta Models.WinProb; reuses the unchanged v1 functions and adds series_win_probability). Selected from season 2026; 2024 and 2025 stay on v1 (their series show no chance).
+  delivery: 'Additive top-level block Playoffs of Matchups.json and past_seasons/Matchups/Matchups_<season>.json, rendered by tools/matchup_context_app_publish.py::with_playoffs from the persisted playoffs.json (no computation, product metadata keys removed). A season without a document keeps the plain Matchups file and warns. Angular only displays.'
+  persistence: 'Completed seasons are reproducible from canonical inputs and covered by the restore probe; the running-season document depends on the current projections and is a current snapshot like the current document.'
+  compatibility: 'Additive only: existing Matchups fields, PlayoffRound metadata and win-prob-v1 numbers are unchanged. Rivalry counting of each leg as own duel is out of scope.'
+
 projectionModel:
   kind: team-range
   id: team-range-v1

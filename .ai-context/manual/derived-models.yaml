@@ -58,6 +58,7 @@ identity:
       - repairability-v1
       - team-range-v1
       - win-prob-v1
+      - win-prob-v2
       - season-stats-v1
       - schedule-outlook-v1
       - schedule-outlook-v2
@@ -327,6 +328,17 @@ models:
       - Upset means the winner had less than 35 percent before the week (unrounded value); a tie has no upset.
       - Recap mark (Issue #1446, upset_level): a winner below 35 percent is an upset, a winner from 35 up to (excluding) 50 percent is an underdog win, every other winner has no mark; unknown chance and ties give null. The thresholds live only in this model, never in the frontend.
       - A better chance comes from a better projection model (a new team-range version chosen per season) or a new win-prob version chosen per season in data-meta (Models.WinProb), never from a silent change of the numbers.
+
+  win-prob-v2:
+    status: registered-p1-playoff-series
+    module: tools/derived_data_lib/models/win_prob/v2.py
+    behaviour: Same single-matchup functions as win-prob-v1 (re-exported unchanged) plus series_win_probability for playoff series over one or two legs - P(A advances) = Phi(D / sqrt(V)) from the scored leg differences and the open-leg projection differences and variances
+    contract: .ai-context/manual/matchup-context.yaml (playoffSeries)
+    parameters: As win-prob-v1 plus Series normal-difference-over-open-legs and OpenLegEstimate current-team-projection
+    rules:
+      - A pure function of scored leg points and the team projections of open legs; no file, no clock, no league configuration.
+      - Missing inputs give null, never 50 percent; no calibration factor.
+      - A different series estimate is a new version chosen per season in data-meta (Models.WinProb), never a silent change.
 
   season-stats-v1:
     status: registered-506

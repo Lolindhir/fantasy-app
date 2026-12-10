@@ -44,11 +44,14 @@ class LeagueMetadataLoaderTests(unittest.TestCase):
         current = int(manifest["CurrentCanonicalLeagueSeasonID"].rsplit("-", 1)[1])
         self.assertTrue(all(lm.cap_deadline(meta, current)))
         for kind, expected in (("Salary", "salary-v1"), ("SalaryCap", "salary-cap-v1"), ("Grading", "grading-v1"),
-                               ("Standings", "standings-v1"), ("Awards", "awards-v3"), ("Repairability", "repairability-v1"), ("TeamRange", "team-range-v1"), ("WinProb", "win-prob-v1"), ("RosterCap", "roster-cap-v1"), ("AutoCut", "auto-cut-v1"), ("SeasonStats", "season-stats-v1"), ("Rivalry", "rivalry-v2"), ("WeeklyRecap", "weekly-recap-v2"), ("ScheduleOutlook", "schedule-outlook-v3")):
+                               ("Standings", "standings-v1"), ("Awards", "awards-v3"), ("Repairability", "repairability-v1"), ("TeamRange", "team-range-v1"), ("RosterCap", "roster-cap-v1"), ("AutoCut", "auto-cut-v1"), ("SeasonStats", "season-stats-v1"), ("Rivalry", "rivalry-v2"), ("WeeklyRecap", "weekly-recap-v2"), ("ScheduleOutlook", "schedule-outlook-v3")):
             for season in meta["Seasons"]:
                 self.assertEqual(expected, lm.model_for(meta, season, kind))
         for season in meta["Seasons"]:
             self.assertIn(lm.model_for(meta, season, "Lifecycle"), ("lifecycle-v1", "lifecycle-v2"))
+        # win-prob-v2 (playoff series chance) is chosen from 2026 on; earlier seasons keep the unchanged v1 numbers.
+        for season in meta["Seasons"]:
+            self.assertEqual("win-prob-v2" if int(season) >= 2026 else "win-prob-v1", lm.model_for(meta, season, "WinProb"))
         self.assertFalse((REPO_ROOT / "public/data/Metadata.json").exists())
         self.assertFalse((REPO_ROOT / "public/data/Metadata.ai-doc.yaml").exists())
         self.assertFalse((REPO_ROOT / "data-source/leagues/_bootstrap").exists())
