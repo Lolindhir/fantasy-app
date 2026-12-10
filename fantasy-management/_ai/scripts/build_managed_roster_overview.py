@@ -190,7 +190,7 @@ def _derive_taxi_phase(lifecycle: dict[str, Any]) -> str:
         return "locked"
     if "draft" in status or "draft" in phase or "preseason" in status or "pre-season" in status:
         return "pre_lock"
-    if status in {"in_season", "in season", "in-season", "regular season", "regular-season"}:
+    if status in {"in_season", "in season", "in-season", "regular season", "regular-season", "playoffs"}:
         return "locked"
     return "unknown"
 
