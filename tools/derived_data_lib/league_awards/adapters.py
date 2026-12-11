@@ -363,6 +363,10 @@ def render_weekly_recaps(core: dict, partition: dict, scope: Scope) -> dict:
     return {**core, "Weeks": rendered}
 
 
+# Overall playoff place -> achievement definition (one owner; also read by playoff_series for the series stakes).
+PLAYOFF_PLACE_ACHIEVEMENTS: dict[int, str] = {1: "champion", 2: "runner-up", 3: "third-place"}
+
+
 def placement_achievements(document: Mapping[str, Any], witnesses: TeamWitnesses, *,
                            regular_final: bool, playoffs_final: bool) -> list[dict[str, Any]]:
     """Project actual tied standings places; no independent ranking.
@@ -378,9 +382,7 @@ def placement_achievements(document: Mapping[str, Any], witnesses: TeamWitnesses
               "Season": scope.season}
     results = []
     for key, section, place, final in (
-            ("champion", "Playoffs", 1, playoffs_final),
-            ("runner-up", "Playoffs", 2, playoffs_final),
-            ("third-place", "Playoffs", 3, playoffs_final),
+            *((key, "Playoffs", place, playoffs_final) for place, key in PLAYOFF_PLACE_ACHIEVEMENTS.items()),
             ("regular-season-winner", "RegularSeason", 1, regular_final)):
         winners = []
         if final:

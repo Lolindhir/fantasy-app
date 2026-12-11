@@ -255,6 +255,29 @@ describe('playoff-bracket-view.util', () => {
       expect(view.rounds[0].series[0].sides.map(side => side.projectedTotal)).toEqual([null, null]);
     });
 
+    it('shows the published stakes and nothing without them', () => {
+      const none = { Place: null, Achievement: null, Advances: null, DraftPositions: [] };
+      const withStakes = JSON.parse(JSON.stringify(fourTeamLive())) as MatchupsReadModel;
+      const all = withStakes.Playoffs!.Series;
+      all[0].Stakes = {
+        Winner: { ...none, Advances: { BracketSide: 'winners', Match: 3, Title: 'Final' } },
+        Loser: { ...none, Advances: { BracketSide: 'winners', Match: 4, Title: '3rd place' } }
+      };
+      all[2].Stakes = {
+        Winner: { ...none, Place: 1, Achievement: 'champion', DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 6 }] },
+        Loser: { ...none, Place: 2, Achievement: 'runner-up', DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 5 }] }
+      };
+      all[4].Stakes = {
+        Winner: { ...none, Place: 5, DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 1 }] },
+        Loser: { ...none, Place: 6, DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 2 }, { DraftType: 'Free_Agent', Season: '2027', Position: 3 }] }
+      };
+      const stakes = buildPlayoffBracketView(withStakes, teams(6))!;
+      expect(stakes.rounds[0].series[0].stakes).toEqual(['Winner → Final', 'Loser → 3rd place']);
+      expect(stakes.rounds[1].series[0].stakes).toEqual(['W: Champion · Draft position 6', 'L: Runner-up · Draft position 5']);
+      expect(stakes.consolation[0].series[0].stakes).toEqual(['W: Draft position 1', 'L: Rookie draft position 2, Free Agent draft position 3']);
+      expect(view.rounds[0].series[0].stakes).toEqual([]);
+    });
+
     it('links matchup ids to their series', () => {
       expect(view.seriesByMatchupId.get('fgm-winners-1-14')?.shortTitle).toBe('SF 1');
       expect(view.seriesByMatchupId.get('fgm-winners-1-15')?.shortTitle).toBe('SF 1');

@@ -1,6 +1,7 @@
 import type {
   MatchupsReadModel,
   PlayoffSeries,
+  PlayoffStakeSide,
   PlayoffSeriesParticipant,
   PlayoffSeriesState
 } from '../../core/models/matchup.models';
@@ -45,6 +46,25 @@ export interface PlayoffLegView {
   isCurrent: boolean;
 }
 
+const ACHIEVEMENT_LABELS: Record<string, string> = { champion: 'Champion', 'runner-up': 'Runner-up', 'third-place': '3rd place' };
+
+function stakeSegment(who: 'Winner' | 'Loser', stake: PlayoffStakeSide): string | null {
+  if (stake.Advances?.Title) { return `${who} → ${stake.Advances.Title}`; }
+  const parts: string[] = [];
+  const achievement = stake.Achievement ? ACHIEVEMENT_LABELS[stake.Achievement] : undefined;
+  if (achievement) { parts.push(achievement); }
+  const positions = stake.DraftPositions ?? [];
+  if (positions.length === 1) { parts.push(`Draft position ${positions[0].Position}`); }
+  else if (positions.length > 1) { parts.push(positions.map(item => `${item.DraftType.replace(/_/g, ' ')} draft position ${item.Position}`).join(', ')); }
+  return parts.length > 0 ? `${who === 'Winner' ? 'W' : 'L'}: ${parts.join(' · ')}` : null;
+}
+
+/** Winner and loser segments of the published stakes; a side without anything to show is left out. */
+function stakeSegments(series: PlayoffSeries): string[] {
+  if (!series.Stakes) { return []; }
+  return [stakeSegment('Winner', series.Stakes.Winner), stakeSegment('Loser', series.Stakes.Loser)].filter((segment): segment is string => segment !== null);
+}
+
 export interface PlayoffSeriesView {
   id: string;
   side: 'winners' | 'losers';
@@ -72,6 +92,8 @@ export interface PlayoffSeriesView {
   /** Final places of winner and loser when the bracket game decides them (for example 5th place game: 5 and 6). */
   overallPlaces: { winner: number | null; loser: number | null } | null;
   resultLabels: { winner: string | null; loser: string | null } | null;
+  /** Display segments of what the winner and the loser get ("W: Champion · Draft position 6", "Winner → Final"); empty without published stakes. */
+  stakes: string[];
   chanceKnown: boolean;
   chanceDeterministic: boolean;
   /** Both teams are known, so the series can be shown with identities. */
@@ -220,6 +242,7 @@ export function buildPlayoffBracketView(
       leaderTeamId: series.LeaderTeamID,
       winnerTeamId: series.WinnerTeamID,
       resultLabels: series.ResultLabels ? { winner: series.ResultLabels.Winner, loser: series.ResultLabels.Loser } : null,
+      stakes: stakeSegments(series),
       overallPlaces: series.OverallPlaces ? { winner: series.OverallPlaces.Winner, loser: series.OverallPlaces.Loser } : null,
       chanceKnown,
       chanceDeterministic: series.SeriesWinProbabilityIsDeterministic === true,

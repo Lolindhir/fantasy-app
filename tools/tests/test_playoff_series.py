@@ -378,6 +378,66 @@ class DisplayTitleTests(unittest.TestCase):
         self.assertEqual(["Round 1", "Quarterfinals", "Semifinal", "Final"], [r["Title"] for r in block["Format"]["Rounds"]])
 
 
+class StakesTests(unittest.TestCase):
+    """Stakes of every series: overall place, achievement, next series and draft positions from the data-meta draft configuration."""
+
+    ROOKIE = {"DraftType": "Rookie", "OrderSource": "PreviousPlayoffs", "OrderMap": {"1": 6, "2": 5, "3": 4, "4": 3, "5": 1, "6": 2}}
+    OTHER = {"DraftType": "Free_Agent", "OrderSource": "AllTime", "Order": "Descending"}
+
+    def four_teams(self, draft_types, season=2026):
+        winners = [game(1, 1, 1, 4), game(1, 2, 2, 3),
+                   game(2, 3, src_a=src(1, "Winner"), src_b=src(2, "Winner"), placement=1),
+                   game(2, 4, src_a=src(1, "Loser"), src_b=src(2, "Loser"), placement=3)]
+        block = build_playoff_series(structure=structure(14, 2, 2), winners=winners, losers=[game(1, 1, 5, 6, placement=1)],
+                                     roster_team=ROSTERS, seeds=SEEDS, matchups_model=model({}), draft_types=draft_types, season=season)
+        return {(s["BracketSide"], s["Match"]): s["Stakes"] for s in block["Series"]}
+
+    def test_places_achievements_and_draft_positions_follow_the_configuration(self):
+        stakes = self.four_teams([self.ROOKIE, self.OTHER])
+        final = stakes[("winners", 3)]
+        self.assertEqual({"Place": 1, "Achievement": "champion", "Advances": None,
+                          "DraftPositions": [{"DraftType": "Rookie", "Season": "2027", "Position": 6}]}, final["Winner"])
+        self.assertEqual(("runner-up", 2, 5), (final["Loser"]["Achievement"], final["Loser"]["Place"], final["Loser"]["DraftPositions"][0]["Position"]))
+        third = stakes[("winners", 4)]
+        self.assertEqual(("third-place", 3, 4), (third["Winner"]["Achievement"], third["Winner"]["Place"], third["Winner"]["DraftPositions"][0]["Position"]))
+        self.assertEqual((None, 4, 3), (third["Loser"]["Achievement"], third["Loser"]["Place"], third["Loser"]["DraftPositions"][0]["Position"]))
+        fifth = stakes[("losers", 1)]
+        self.assertEqual((5, None, 1), (fifth["Winner"]["Place"], fifth["Winner"]["Achievement"], fifth["Winner"]["DraftPositions"][0]["Position"]))
+        self.assertEqual((6, 2), (fifth["Loser"]["Place"], fifth["Loser"]["DraftPositions"][0]["Position"]))
+
+    def test_series_without_a_place_name_the_next_series(self):
+        stakes = self.four_teams([self.ROOKIE])
+        semi = stakes[("winners", 1)]
+        self.assertEqual({"BracketSide": "winners", "Match": 3, "Title": "Final"}, semi["Winner"]["Advances"])
+        self.assertEqual({"BracketSide": "winners", "Match": 4, "Title": "3rd place"}, semi["Loser"]["Advances"])
+        for key in ("Winner", "Loser"):
+            self.assertIsNone(semi[key]["Place"])
+            self.assertEqual([], semi[key]["DraftPositions"])
+
+    def test_missing_configuration_or_order_map_entry_gives_no_draft_position(self):
+        for draft_types in (None, [], [self.OTHER], [{"DraftType": "Rookie", "OrderSource": "PreviousPlayoffs"}],
+                            [{"DraftType": "Rookie", "OrderSource": "PreviousPlayoffs", "OrderMap": {"1": 6}}]):
+            stakes = self.four_teams(draft_types)
+            self.assertEqual([], stakes[("winners", 4)]["Winner"]["DraftPositions"], draft_types)
+            self.assertEqual(3, stakes[("winners", 4)]["Winner"]["Place"])
+        self.assertEqual([], self.four_teams([self.ROOKIE], season=None)[("winners", 3)]["Winner"]["DraftPositions"])
+
+    def test_six_teams_with_byes_and_several_draft_types(self):
+        winners = [game(1, 1, 4, 5), game(1, 2, 3, 6),
+                   game(2, 3, 1, src_b=src(1, "Winner")), game(2, 4, 2, src_b=src(2, "Winner")),
+                   game(2, 5, src_a=src(1, "Loser"), src_b=src(2, "Loser"), placement=5),
+                   game(3, 6, src_a=src(3, "Winner"), src_b=src(4, "Winner"), placement=1),
+                   game(3, 7, src_a=src(3, "Loser"), src_b=src(4, "Loser"), placement=3)]
+        second = {"DraftType": "Veteran", "OrderSource": "PreviousPlayoffs", "OrderMap": {"1": 1}}
+        block = build_playoff_series(structure=structure(15, 3, 0), winners=winners, losers=[], roster_team=ROSTERS, seeds=SEEDS,
+                                     matchups_model=model({}), draft_types=[self.ROOKIE, second], season=2024)
+        by_match = {s["Match"]: s["Stakes"] for s in block["Series"]}
+        self.assertEqual([("Rookie", "2025", 6), ("Veteran", "2025", 1)],
+                         [(d["DraftType"], d["Season"], d["Position"]) for d in by_match[6]["Winner"]["DraftPositions"]])
+        self.assertEqual("Final", by_match[4]["Winner"]["Advances"]["Title"])
+        self.assertEqual({"Match": 5, "Title": "5th place"}, {k: by_match[1]["Loser"]["Advances"][k] for k in ("Match", "Title")})
+
+
 class RepositorySeasonsTests(unittest.TestCase):
     """The persisted products of the repository: every final series total agrees with the provider bracket winner (no fixed seasons or teams)."""
 

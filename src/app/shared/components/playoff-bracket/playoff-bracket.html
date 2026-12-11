@@ -170,6 +170,10 @@
       <span class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
     </p>
 
+    <p *ngIf="series.stakes.length > 0" class="pb-stakes" data-stakes>
+      <span *ngFor="let segment of series.stakes">{{ segment }}</span>
+    </p>
+
     <p *ngIf="series.chanceKnown && series.sides[0].chance !== null && series.sides[1].chance !== null" class="pb-chance-label" data-chance-label>{{ chanceLabel(series) }}</p>
     <app-win-chance-bar
       *ngIf="series.chanceKnown && series.sides[0].chance !== null && series.sides[1].chance !== null"
