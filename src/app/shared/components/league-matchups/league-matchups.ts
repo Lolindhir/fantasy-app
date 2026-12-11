@@ -432,13 +432,6 @@ export class LeagueMatchupsComponent {
     return record ? formatRivalryRecord(record) : null;
   }
 
-  /** Tone of the all-time record from the left team's view: lead (green), trail (red) or tie. */
-  headToHeadTone(matchup: LeagueMatchupView): 'lead' | 'trail' | 'tie' | null {
-    const record = this.rivalryLookupSignal()?.headToHead(Number(matchup.left.team.TeamID), Number(matchup.right.team.TeamID));
-    if (!record) return null;
-    return record.wins > record.losses ? 'lead' : record.wins < record.losses ? 'trail' : 'tie';
-  }
-
   currentContext(context: FantasyGameContextReadModel | null): FantasyGameContextReadModel | null {
     return this.interactiveWeekReady && isFantasyGameContextForLeagueWeek(context, this.league.Season, this.week) ? context : null;
   }
@@ -681,8 +674,7 @@ export class LeagueMatchupsComponent {
       nflTeams: state.nflTeams,
       league: this.league,
       fantasyMatchupId: resolved.FantasyMatchupID,
-      headToHead: this.headToHead(matchup),
-      headToHeadTone: this.headToHeadTone(matchup)
+      headToHead: this.headToHead(matchup)
     });
   }
 
