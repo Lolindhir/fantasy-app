@@ -285,6 +285,11 @@ class RepositoryAdjudicationBuilderTests(unittest.TestCase):
         after = {row["CanonicalPlayerID"] for row in self.canonical}
         # Automatic duplicate merges retire an ID behind a permanent redirect (never silently).
         after |= {merge["Duplicate"] for merge in self.auto_merges}
+        # Merges already published stay visible through the permanent redirect ledger.
+        ledger = json.loads(
+            (ROOT / "data-source/nfl/identities/redirects.json").read_text(encoding="utf-8")
+        )
+        after |= {row["Duplicate"] for row in ledger["Redirects"]}
         self.assertLessEqual(before, after)
 
     def test_assigned_tokens_belong_to_the_target_and_not_to_the_sources(self):
