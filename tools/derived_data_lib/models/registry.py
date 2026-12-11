@@ -20,6 +20,7 @@ from .playoff_odds import v3 as playoff_odds_v3, v4 as playoff_odds_v4
 from .repairability import v1 as repairability_v1
 from .rivalry import v1 as rivalry_v1
 from .rivalry import v2 as rivalry_v2
+from .rivalry import v3 as rivalry_v3
 from .roster_cap import v1 as roster_cap_v1
 from .salary import v1 as salary_v1
 from .salary_cap import v1 as salary_cap_v1
@@ -37,7 +38,7 @@ from .win_prob import v2 as win_prob_v2
 SELECTABLE = "selectable"
 FIXED = "fixed"
 
-_SELECTABLE_MODULES: tuple[ModuleType, ...] = (salary_v1, salary_cap_v1, roster_cap_v1, auto_cut_v1, grading_v1, standings_v1, awards_v1, awards_v2, awards_v3, lifecycle_v1, lifecycle_v2, repairability_v1, team_range_v1, win_prob_v1, win_prob_v2, season_stats_v1, schedule_outlook_v1, schedule_outlook_v2, schedule_outlook_v3, playoff_odds_v1, playoff_odds_v2, playoff_odds_v3, playoff_odds_v4, rivalry_v1, rivalry_v2, weekly_recap_v1, weekly_recap_v2, injury_impact_v1)
+_SELECTABLE_MODULES: tuple[ModuleType, ...] = (salary_v1, salary_cap_v1, roster_cap_v1, auto_cut_v1, grading_v1, standings_v1, awards_v1, awards_v2, awards_v3, lifecycle_v1, lifecycle_v2, repairability_v1, team_range_v1, win_prob_v1, win_prob_v2, season_stats_v1, schedule_outlook_v1, schedule_outlook_v2, schedule_outlook_v3, playoff_odds_v1, playoff_odds_v2, playoff_odds_v3, playoff_odds_v4, rivalry_v1, rivalry_v2, rivalry_v3, weekly_recap_v1, weekly_recap_v2, injury_impact_v1)
 _FIXED_MODULES = (legacy_v1, legend_v1, player_history_v1, records_v1, underdog_v1)
 _MODULES = _SELECTABLE_MODULES + _FIXED_MODULES
 _REGISTRY: dict[str, ModuleType] = {module.MODEL_ID: module for module in _MODULES}
