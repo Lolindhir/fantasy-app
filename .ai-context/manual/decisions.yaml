@@ -3585,3 +3585,22 @@ decisions:
         - Open legs use the current team projection, a documented model assumption; the chance is not calibrated.
         - The running-season document is a current snapshot, not byte-reproducible from a clean root.
 
+  - id: ADR-105
+    title: rivalry-v3 counts a multi-week playoff round as one duel
+    status: accepted
+    amends: [ADR-083, ADR-085]
+    context: >-
+      rivalry-v2 counted every final fantasy matchup, so a playoff round played over two weeks counted as two duels in the head-to-head statistic
+      (side finding of Issue #1837, 2025: ten playoff games instead of five series).
+    decision: >-
+      Robert decided on 2026-12-11: a series is one duel. The immutable model rivalry-v3 (chosen for all seasons in data-meta, Models.Rivalry) takes the
+      playoff series of the matchup-context playoff block (ADR-104) as the unit: a final series counts once with the bracket winner, the series totals as
+      points and its last leg as date; not-final series count nothing yet; final playoff matchups outside every series count individually like in v2.
+      Regular-season counting is unchanged. No new writer, write prefix, workflow or permission; the existing writers publish the new numbers. Contract:
+      .ai-context/manual/league-rivalry.yaml (rivalryV3Active).
+    consequences:
+      positive:
+        - Head-to-head playoff records follow the series, not the number of legs; format changes need no code change.
+      negative:
+        - Playoff records of seasons with multi-week rounds change (2025: 10 games become 5); published Rivalry.json changes once.
+        - A season whose playoff block cannot be built fails closed for the whole product (fail-soft in League Live).

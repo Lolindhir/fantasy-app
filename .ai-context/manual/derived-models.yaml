@@ -373,6 +373,18 @@ models:
       - The source Matchups finality and valid result/participants establish the actual duel, bracket labels are descriptive evidence only (not a filter).
       - Selected for all league seasons in data-meta (Models.Rivalry, #1470); never silently changes rivalry-v1.
 
+  rivalry-v3:
+    status: registered-1837
+    module: tools/derived_data_lib/models/rivalry/v3.py
+    behaviour: Like rivalry-v2, but a multi-week playoff round counts as one duel (series) instead of one duel per leg. A final series counts once with the bracket winner and the series totals; a series that is not final counts nothing yet. Final playoff matchups that belong to no series count individually like in v2.
+    contract: .ai-context/manual/league-rivalry.yaml
+    parameters: Filters all/regular/playoffs, playoff unit series (from the matchup-context playoff block), winner from provider bracket facts, points rounded half up to two decimals, no ranking
+    rules:
+      - Immutable successor to rivalry-v2, which is kept unchanged; v1 record, outcome and rounding functions are shared.
+      - The game of a series carries Legs, the week and FantasyMatchupID of its last leg and the series totals as points.
+      - The series come from tools/derived_data_lib/matchup_context.py resolve_playoffs (ADR-104); nothing about team count, rounds or legs is hard-coded.
+      - Selected for all league seasons in data-meta (Models.Rivalry); a missing playoff block fails closed.
+
   weekly-recap-v1:
     status: registered-499
     module: tools/derived_data_lib/models/weekly_recap/v1.py

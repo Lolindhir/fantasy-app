@@ -36,7 +36,7 @@ foreach ($s in $manifest.Seasons) {
     Assert-Equal 'roster-cap-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'RosterCap') "RosterCap model $($s.Season)."
     Assert-Equal 'auto-cut-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'AutoCut') "AutoCut model $($s.Season)."
     Assert-Equal 'season-stats-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'SeasonStats') "SeasonStats model $($s.Season)."
-    Assert-Equal 'rivalry-v2' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Rivalry') "Rivalry model $($s.Season)."
+    Assert-Equal 'rivalry-v3' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Rivalry') "Rivalry model $($s.Season)."
     Assert-Equal 'weekly-recap-v2' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'WeeklyRecap') "WeeklyRecap model $($s.Season)."
     Assert-Equal 'schedule-outlook-v3' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'ScheduleOutlook') "ScheduleOutlook model $($s.Season)."
     $expectedPlayoffOdds = if ([int]$s.Season -eq 2026) { 'playoff-odds-v4' } else { 'playoff-odds-v2' }

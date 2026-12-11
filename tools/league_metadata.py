@@ -38,7 +38,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "RosterCap": frozenset({"roster-cap-v1"}),
     "AutoCut": frozenset({"auto-cut-v1"}),
     "SeasonStats": frozenset({"season-stats-v1"}),
-    "Rivalry": frozenset({"rivalry-v1", "rivalry-v2"}),
+    "Rivalry": frozenset({"rivalry-v1", "rivalry-v2", "rivalry-v3"}),
     "WeeklyRecap": frozenset({"weekly-recap-v1", "weekly-recap-v2"}),
     "ScheduleOutlook": frozenset({"schedule-outlook-v1", "schedule-outlook-v2", "schedule-outlook-v3"}),
     "PlayoffOdds": frozenset({"playoff-odds-v1", "playoff-odds-v2", "playoff-odds-v3", "playoff-odds-v4"}),

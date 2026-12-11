@@ -16,7 +16,7 @@ architecture:
   decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-071, ADR-075, ADR-083]
   logicalLayer: Shared Derived Data
   physicalStorage: data-derived/league-rivalry/<CanonicalLeagueID>.json
-  models: .ai-context/manual/derived-models.yaml (rivalry-v1 historical, rivalry-v2 active since #1470)
+  models: .ai-context/manual/derived-models.yaml (rivalry-v1 and rivalry-v2 historical, rivalry-v3 active since the series follow-up of #1837)
   owner:
     bracketLabel: tools/derived_data_lib/playoff_brackets.py (called by tools/derived_data_lib/matchup_context.py)
     function: tools/derived_data_lib/rivalry.py resolve(repo_root, CanonicalLeagueID, AtUtc)
@@ -26,7 +26,7 @@ architecture:
     tests: tools/tests/test_rivalry.py
   rules:
     - The product is consumer-neutral. public/data/Rivalry.json is rendered by tools/rivalry_app_publish.py as the unchanged product document; consumer shapes never feed back.
-    - The counting rules are central and league-independent (immutable rivalry-v1 or rivalry-v2). The league selects a model ID per season in data-meta (Models.Rivalry, ADR-054, ADR-055). This product aggregates all seasons with one common model; mixed-version selection fails closed.
+    - The counting rules are central and league-independent (immutable rivalry-v1, rivalry-v2 or rivalry-v3). The league selects a model ID per season in data-meta (Models.Rivalry, ADR-054, ADR-055). This product aggregates all seasons with one common model; mixed-version selection fails closed.
     - Inputs are only the computed matchup context of every season (canonical matchups with the bracket label), the canonical season status and data-meta. No public/data file is an input.
     - Finality and participant/result evidence are required and never guessed. Bracket uncertainty stays visible as `unclassified`. In v1 such a game was excluded; in v2 any final game with a valid two-team result counts regardless of bracket classification. Bracket still describes provenance but is no eligibility gate.
     - Fantasy-Management-specific interpretation (rivals, trade context) never enters the product.
@@ -64,13 +64,19 @@ weekBasis:
     playoffSeasonStatus: Informative PlayoffsComplete field, not a counting gate.
     nonGoals: No change to Sleeper, real Draft-Pick rules, standings or league scoring.
 
+  rivalryV3Active:
+    decision: 'Robert 2026-12-11 (Issue #1837 follow-up): a playoff round that is played over several weeks is one duel; its legs are not counted individually.'
+    unit: A final playoff series from the matchup-context playoff block (ADR-104) is one game with Legs, the series totals as points, the bracket winner as outcome and the last leg as week. Not-final series count nothing yet. Final playoff matchups outside every series count individually (as v2).
+    nonGoals: No change to regular-season counting, Sleeper, standings or the draft consequences of the consolation bracket.
+    appEffect: Game rows gain the additive field Legs (v3 only); consumers ignore it unless they display it.
+
 contract:
   version: 2
   versionNote: 'Issue #1659: contract version 2 adds SeasonRecords additively (SchemaVersion 2); Records and all existing fields are unchanged and the counting rule (rivalry-v2) is unchanged.'
   rootShape: |
     {
       "SchemaVersion": 1, "Product": "league-rivalry", "CanonicalLeagueID": "<id>",
-      "Models": { "<season>": { "Rivalry": "rivalry-v1|rivalry-v2" } },
+      "Models": { "<season>": { "Rivalry": "rivalry-v1|rivalry-v2|rivalry-v3" } },
       "Seasons": [ { "Season": "<season>", "PlayoffsComplete": <bool>, "CountedRegular", "CountedPlayoffs", "ExcludedConsolation", "ExcludedUnclassified", "ExcludedSeasonIncomplete" } ],
       "Records": [ { "TeamID", "OpponentID", "Filter": "all"|"regular"|"playoffs", "Wins", "Losses", "Ties", "PointsFor", "PointsAgainst",
                      "BiggestWinMatchupID", "ClosestLossMatchupID",
