@@ -1,0 +1,103 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+
+import type { MatchupsReadModel, PlayoffSeries } from '../../../core/models/matchup.models';
+import { buildPlayoffBracketView, type PlayoffBracketView } from '../../utils/playoff-bracket-view.util';
+import { PlayoffBracketComponent } from './playoff-bracket';
+
+const teams = [1, 2, 3, 4, 5, 6].map(id => ({ TeamID: id, Team: `Team ${id}`, Owner: `Owner ${id}`, Avatar: '', TeamAbbr: `T${id}` }));
+
+function series(match: number, round: number, weeks: number[], slots: Array<number | { Match: number; Outcome: 'Winner' | 'Loser' }>, extra: Partial<PlayoffSeries> = {}): PlayoffSeries {
+  return {
+    BracketSide: 'winners', Match: match, Round: round, RoundCount: 2, RoundWeeks: weeks, Category: 'championship', Placement: null,
+    OverallPlaces: null,
+    Participants: slots.map((slot, index) => ({
+      Slot: index + 1,
+      TeamID: typeof slot === 'number' ? slot : null,
+      CanonicalLeagueRosterID: null,
+      Seed: typeof slot === 'number' ? slot : null,
+      Source: typeof slot === 'number' ? null : slot,
+      Bye: false
+    })),
+    Legs: weeks.map(week => ({ Week: week, FantasyMatchupID: `m-${match}-${week}`, CompletionState: 'open' as const, Points: [null, null] as [number | null, number | null] })),
+    Totals: [null, null], LeaderTeamID: null, Margin: null, State: 'not-started', WinnerTeamID: null, LoserTeamID: null,
+    SeriesWinProbability: null, SeriesWinProbabilityRaw: null, SeriesWinProbabilityIsDeterministic: null,
+    ...extra
+  };
+}
+
+function view(consolation: PlayoffSeries[] = []): PlayoffBracketView {
+  const model: MatchupsReadModel = {
+    SchemaVersion: 1, Season: '2026', Weeks: [], Summary: { LastCompletedWeek: 13, ActiveOrNextWeek: 14 } as never,
+    Playoffs: {
+      SchemaVersion: 1,
+      Format: { RoundCount: 2, StartWeek: 14, Rounds: [{ Round: 1, Weeks: [14, 15] }, { Round: 2, Weeks: [16, 17] }], WinnersBracketTeamCount: 4 },
+      Byes: [],
+      Series: [
+        series(1, 1, [14, 15], [1, 4], { State: 'in-progress', SeriesWinProbability: [74, 26], SeriesWinProbabilityRaw: [0.74, 0.26], SeriesWinProbabilityIsDeterministic: false }),
+        series(2, 1, [14, 15], [2, 3]),
+        series(3, 2, [16, 17], [{ Match: 1, Outcome: 'Winner' }, { Match: 2, Outcome: 'Winner' }], { OverallPlaces: { Winner: 1, Loser: 2 } }),
+        ...consolation
+      ]
+    }
+  };
+  return buildPlayoffBracketView(model, teams)!;
+}
+
+describe('PlayoffBracketComponent', () => {
+  let fixture: ComponentFixture<PlayoffBracketComponent>;
+
+  function render(bracket: PlayoffBracketView, variant: 'full' | 'compact'): HTMLElement {
+    fixture = TestBed.createComponent(PlayoffBracketComponent);
+    fixture.componentRef.setInput('view', bracket);
+    fixture.componentRef.setInput('variant', variant);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(() => TestBed.configureTestingModule({
+    imports: [PlayoffBracketComponent],
+    providers: [provideHttpClient(), provideHttpClientTesting()]
+  }));
+
+  it('shows rounds, placeholders and the chance of the full bracket', () => {
+    const el = render(view(), 'full');
+    expect(el.querySelectorAll('.pb-round').length).toBe(2);
+    expect(el.textContent).toContain('Winner SF 1');
+    expect(el.textContent).toContain('Semifinals');
+    expect(el.querySelector('app-win-chance-bar')).not.toBeNull();
+    expect(el.textContent).toContain('Live');
+  });
+
+  it('preselects the current round for narrow screens and switches by tab', () => {
+    const el = render(view(), 'full');
+    const rounds = Array.from(el.querySelectorAll('.pb-round'));
+    expect(rounds[0].classList.contains('pb-round--hidden-narrow')).toBeFalse();
+    expect(rounds[1].classList.contains('pb-round--hidden-narrow')).toBeTrue();
+    (el.querySelectorAll('.pb-tab')[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(rounds[0].classList.contains('pb-round--hidden-narrow')).toBeTrue();
+    expect(rounds[1].classList.contains('pb-round--hidden-narrow')).toBeFalse();
+  });
+
+  it('shows a small consolation bracket and folds a larger one', () => {
+    const small = render(view([series(1, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', OverallPlaces: { Winner: 5, Loser: 6 } })]), 'full');
+    expect(small.querySelector('.pb-consolation-body')).not.toBeNull();
+    expect(small.textContent).toContain('5th place');
+
+    const many = [1, 2, 3].map(match => series(match, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation' }));
+    const big = render(view(many), 'full');
+    expect(big.querySelector('.pb-consolation-body')).toBeNull();
+    (big.querySelector('.pb-consolation-toggle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(big.querySelector('.pb-consolation-body')).not.toBeNull();
+  });
+
+  it('renders the compact list with seeds and italic placeholders', () => {
+    const el = render(view(), 'compact');
+    expect(el.querySelectorAll('.pb-compact-round').length).toBe(2);
+    expect(el.textContent).toContain('#1');
+    expect(el.querySelector('.pb-placeholder')?.textContent).toContain('Winner SF 1');
+  });
+});

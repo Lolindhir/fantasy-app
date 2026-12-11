@@ -28,6 +28,8 @@ import type {
 })
 export class SeasonArchiveComponent {
   @Input({ required: true }) history: SeasonHistoryViewModel | null | undefined;
+  /** Season whose panel starts open (the just-finished season on the Standings page). */
+  @Input() expandedSeason: string | null = null;
 
 
   playoffResultsViewModel(season: SeasonHistorySeasonViewModel): SeasonResultsViewModel {

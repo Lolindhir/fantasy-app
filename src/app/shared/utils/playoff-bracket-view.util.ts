@@ -1,0 +1,412 @@
+import type {
+  MatchupsReadModel,
+  PlayoffSeries,
+  PlayoffSeriesParticipant,
+  PlayoffSeriesState
+} from '../../core/models/matchup.models';
+import type { FantasyTeamSummary } from '../../core/models/league.models';
+
+/**
+ * Pure presentation mapping of the generated `Playoffs` block of Matchups.json (matchup-context product,
+ * playoffSeries). Nothing is derived from points here: winners, losers, seeds, totals, leaders and the series
+ * chance are generator facts. Round titles, labels and the grouping into rounds are display only and follow the
+ * published format (round count, round windows, byes), never fixed numbers.
+ */
+
+export type PlayoffTeam = Pick<FantasyTeamSummary, 'TeamID' | 'Team' | 'Owner' | 'Avatar'> & Partial<Pick<FantasyTeamSummary, 'TeamAbbr' | 'IsDefendingChampion'>>;
+
+export type PlayoffBracketState = 'upcoming' | 'live' | 'final';
+export type PlayoffPresentationMode = 'none' | 'live' | 'final';
+
+export interface PlayoffSideView {
+  teamId: number | null;
+  team: PlayoffTeam | null;
+  seed: number | null;
+  /** Text for a side that is not decided yet, for example "Winner SF 1"; null once the team is known. */
+  placeholder: string | null;
+  bye: boolean;
+  /** Series total over the scored legs; null until the participant is known or a leg is scored. */
+  total: number | null;
+  legPoints: Array<number | null>;
+  /** Whole percent chance to advance; null when unknown (never 50 percent). */
+  chance: number | null;
+  chanceRaw: number | null;
+  isWinner: boolean;
+  isLoser: boolean;
+  isLeader: boolean;
+}
+
+export interface PlayoffLegView {
+  index: number;
+  week: number;
+  state: 'open' | 'final' | 'unknown';
+  isCurrent: boolean;
+}
+
+export interface PlayoffSeriesView {
+  id: string;
+  side: 'winners' | 'losers';
+  match: number;
+  round: number;
+  roundCount: number;
+  category: 'championship' | 'placement' | 'consolation';
+  /** Chip title: "Semifinal", "3rd place", "Consolation". */
+  title: string;
+  /** Short title used for placeholders: "SF 1". */
+  shortTitle: string;
+  weeks: number[];
+  weeksLabel: string;
+  legCount: number;
+  legs: PlayoffLegView[];
+  /** Index of the leg of the displayed/active week; null when every leg is final or unknown. */
+  currentLegIndex: number | null;
+  state: PlayoffSeriesState;
+  sides: [PlayoffSideView, PlayoffSideView];
+  margin: number | null;
+  leaderTeamId: number | null;
+  winnerTeamId: number | null;
+  /** Final places of winner and loser when the bracket game decides them (for example 5th place game: 5 and 6). */
+  overallPlaces: { winner: number | null; loser: number | null } | null;
+  chanceKnown: boolean;
+  chanceDeterministic: boolean;
+  /** Both teams are known, so the series can be shown with identities. */
+  resolved: boolean;
+}
+
+export interface PlayoffByeView {
+  team: PlayoffTeam | null;
+  teamId: number;
+  seed: number | null;
+  entersRoundTitle: string;
+}
+
+export interface PlayoffRoundView {
+  key: string;
+  round: number;
+  title: string;
+  weeks: number[];
+  weeksLabel: string;
+  isCurrent: boolean;
+  isComplete: boolean;
+  series: PlayoffSeriesView[];
+  byes: PlayoffByeView[];
+}
+
+export interface PlayoffBracketView {
+  state: PlayoffBracketState;
+  /** Winners side per round (championship and placement games). */
+  rounds: PlayoffRoundView[];
+  /** Losers side per round (consolation and its placement games). */
+  consolation: PlayoffRoundView[];
+  consolationTeamCount: number;
+  /** Weeks per round when every round has the same length, otherwise null. */
+  weeksPerRound: number | null;
+  champion: PlayoffTeam | null;
+  championTeamId: number | null;
+  currentRound: number | null;
+  seriesByMatchupId: ReadonlyMap<string, PlayoffSeriesView>;
+}
+
+export function ordinalPlace(place: number): string {
+  const tens = place % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th'
+    : place % 10 === 1 ? 'st' : place % 10 === 2 ? 'nd' : place % 10 === 3 ? 'rd' : 'th';
+  return `${place}${suffix}`;
+}
+
+export function playoffWeeksLabel(weeks: readonly number[]): string {
+  const sorted = [...weeks].filter(week => Number.isInteger(week)).sort((a, b) => a - b);
+  if (sorted.length === 0) return '';
+  if (sorted.length === 1) return `W${sorted[0]}`;
+  const contiguous = sorted.every((week, index) => index === 0 || week === sorted[index - 1] + 1);
+  return contiguous ? `W${sorted[0]}–${sorted[sorted.length - 1]}` : sorted.map(week => `W${week}`).join(', ');
+}
+
+function roundName(round: number, roundCount: number): { singular: string; abbr: string } {
+  const remaining = roundCount - round;
+  if (remaining === 0) return { singular: 'Final', abbr: 'Final' };
+  if (remaining === 1) return { singular: 'Semifinal', abbr: 'SF' };
+  if (remaining === 2) return { singular: 'Quarterfinal', abbr: 'QF' };
+  return { singular: `Round ${round}`, abbr: `R${round}` };
+}
+
+function seriesTitle(series: PlayoffSeries): string {
+  if (series.Category === 'championship') return roundName(series.Round, series.RoundCount).singular;
+  const place = series.OverallPlaces?.Winner ?? series.Placement;
+  if (place != null && Number.isInteger(place) && place > 0) return `${ordinalPlace(place)} place`;
+  return 'Consolation';
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** Same readable edge cases as the win chance bar: an unrounded value near 0/100 is not shown as certain unless deterministic. */
+export function formatPlayoffChance(rounded: number, raw: number | null | undefined, deterministic: boolean): string {
+  if (!deterministic && raw != null && Number.isFinite(raw)) {
+    if (raw < 0.01) return '<1%';
+    if (raw > 0.99) return '>99%';
+  }
+  return `${rounded}%`;
+}
+
+const pointsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function formatPlayoffPoints(value: number | null | undefined): string {
+  return isFiniteNumber(value) ? pointsFormatter.format(value) : '–';
+}
+
+export function buildPlayoffBracketView(
+  model: MatchupsReadModel | null | undefined,
+  teams: readonly PlayoffTeam[],
+  activeWeek: number | null = model?.Summary?.ActiveOrNextWeek ?? null
+): PlayoffBracketView | null {
+  const playoffs = model?.Playoffs;
+  const allSeries = playoffs?.Series ?? [];
+  if (!playoffs || allSeries.length === 0) return null;
+
+  const teamByID = new Map(teams.map(team => [Number(team.TeamID), team]));
+  const resolveTeam = (teamId: number | null | undefined) =>
+    teamId == null ? null : teamByID.get(Number(teamId)) ?? null;
+
+  // Short titles ("SF 1") are numbered inside the group of the same bracket side, round and title.
+  const shortTitleByKey = new Map<string, string>();
+  const titleGroups = new Map<string, PlayoffSeries[]>();
+  for (const series of [...allSeries].sort((a, b) => a.Match - b.Match)) {
+    const group = `${series.BracketSide}:${series.Round}:${series.Category}`;
+    titleGroups.set(group, [...(titleGroups.get(group) ?? []), series]);
+  }
+  for (const group of titleGroups.values()) {
+    for (const [index, series] of group.entries()) {
+      const base = series.Category === 'championship'
+        ? roundName(series.Round, series.RoundCount).abbr
+        : seriesTitle(series);
+      shortTitleByKey.set(`${series.BracketSide}:${series.Match}`, group.length > 1 ? `${base} ${index + 1}` : base);
+    }
+  }
+
+  const placeholderFor = (participant: PlayoffSeriesParticipant, side: PlayoffSeries['BracketSide']): string | null => {
+    if (participant.TeamID != null) return null;
+    if (participant.Source) {
+      const source = shortTitleByKey.get(`${side}:${participant.Source.Match}`);
+      return `${participant.Source.Outcome} ${source ?? `game ${participant.Source.Match}`}`;
+    }
+    return 'TBD';
+  };
+
+  const toSeriesView = (series: PlayoffSeries): PlayoffSeriesView => {
+    const participants = [...series.Participants].sort((a, b) => a.Slot - b.Slot);
+    const probability = series.SeriesWinProbability;
+    const raw = series.SeriesWinProbabilityRaw;
+    const chanceKnown = series.State !== 'final' && Array.isArray(probability) && probability.length === 2
+      && probability.every(isFiniteNumber);
+
+    const sides = [0, 1].map((index): PlayoffSideView => {
+      const participant = participants[index];
+      const teamId = participant?.TeamID ?? null;
+      return {
+        teamId,
+        team: resolveTeam(teamId),
+        seed: participant?.Seed ?? null,
+        placeholder: participant ? placeholderFor(participant, series.BracketSide) : 'TBD',
+        bye: participant?.Bye === true,
+        total: series.Totals?.[index] ?? null,
+        legPoints: series.Legs.map(leg => leg.Points?.[index] ?? null),
+        chance: chanceKnown ? probability![index] : null,
+        chanceRaw: chanceKnown && Array.isArray(raw) && isFiniteNumber(raw[index]) ? raw[index] : null,
+        isWinner: teamId !== null && series.WinnerTeamID === teamId,
+        isLoser: teamId !== null && series.LoserTeamID === teamId,
+        isLeader: teamId !== null && series.LeaderTeamID === teamId
+      };
+    }) as [PlayoffSideView, PlayoffSideView];
+
+    const explicitCurrent = activeWeek === null ? -1 : series.Legs.findIndex(leg => leg.Week === activeWeek);
+    const firstOpen = series.Legs.findIndex(leg => leg.CompletionState !== 'final');
+    const currentLegIndex = explicitCurrent >= 0 ? explicitCurrent : firstOpen >= 0 ? firstOpen : null;
+
+    return {
+      id: `${series.BracketSide}-${series.Match}`,
+      side: series.BracketSide,
+      match: series.Match,
+      round: series.Round,
+      roundCount: series.RoundCount,
+      category: series.Category,
+      title: seriesTitle(series),
+      shortTitle: shortTitleByKey.get(`${series.BracketSide}:${series.Match}`) ?? seriesTitle(series),
+      weeks: series.RoundWeeks,
+      weeksLabel: playoffWeeksLabel(series.RoundWeeks),
+      legCount: series.Legs.length,
+      legs: series.Legs.map((leg, index) => ({
+        index,
+        week: leg.Week,
+        state: leg.CompletionState,
+        isCurrent: index === currentLegIndex
+      })),
+      currentLegIndex,
+      state: series.State,
+      sides,
+      margin: series.Margin,
+      leaderTeamId: series.LeaderTeamID,
+      winnerTeamId: series.WinnerTeamID,
+      overallPlaces: series.OverallPlaces ? { winner: series.OverallPlaces.Winner, loser: series.OverallPlaces.Loser } : null,
+      chanceKnown,
+      chanceDeterministic: series.SeriesWinProbabilityIsDeterministic === true,
+      resolved: sides.every(side => side.teamId !== null)
+    };
+  };
+
+  const views = allSeries.map(toSeriesView);
+  const seriesByMatchupId = new Map<string, PlayoffSeriesView>();
+  allSeries.forEach((series, index) => {
+    for (const leg of series.Legs) {
+      if (leg.FantasyMatchupID) seriesByMatchupId.set(leg.FantasyMatchupID, views[index]);
+    }
+  });
+
+  const roundWindow = new Map((playoffs.Format?.Rounds ?? []).map(window => [window.Round, window.Weeks]));
+  const buildRounds = (side: PlayoffSeries['BracketSide']): PlayoffRoundView[] => {
+    const sideViews = views.filter(view => view.side === side);
+    const rounds = [...new Set(sideViews.map(view => view.round))].sort((a, b) => a - b);
+    return rounds.map(round => {
+      const inRound = sideViews.filter(view => view.round === round).sort((a, b) => a.match - b.match);
+      const weeks = roundWindow.get(round) ?? inRound[0]?.weeks ?? [];
+      const championship = inRound.filter(view => view.category === 'championship');
+      let title: string;
+      if (side === 'losers') {
+        title = 'Consolation';
+      } else if (championship.length > 0) {
+        const name = roundName(round, championship[0].roundCount).singular;
+        title = championship.length > 1 && name !== 'Final' && !name.startsWith('Round') ? `${name}s` : name;
+      } else {
+        title = `Round ${round}`;
+      }
+      const byes: PlayoffByeView[] = side === 'winners' && round === rounds[0]
+        ? (playoffs.Byes ?? [])
+            .filter(bye => bye.Bracket === 'winners' || bye.Bracket === side)
+            .map(bye => ({
+              team: resolveTeam(bye.TeamID),
+              teamId: bye.TeamID,
+              seed: bye.Seed,
+              entersRoundTitle: roundName(bye.EntersRound, inRound[0]?.roundCount ?? bye.EntersRound).singular
+            }))
+        : [];
+      return {
+        key: `${side}-${round}`,
+        round,
+        title,
+        weeks,
+        weeksLabel: playoffWeeksLabel(weeks),
+        isCurrent: activeWeek !== null && weeks.includes(activeWeek),
+        isComplete: inRound.every(view => view.state === 'final'),
+        series: inRound,
+        byes
+      };
+    });
+  };
+
+  const winnersRounds = buildRounds('winners');
+  const consolation = buildRounds('losers');
+  const allRounds = [...winnersRounds, ...consolation];
+
+  const everyFinal = views.every(view => view.state === 'final');
+  const anyStarted = views.some(view => view.state === 'in-progress' || view.state === 'final');
+  const state: PlayoffBracketState = everyFinal ? 'final' : anyStarted ? 'live' : 'upcoming';
+
+  const finalSeries = views.find(view => view.side === 'winners' && view.category === 'championship'
+    && allSeries.find(series => series.Match === view.match && series.BracketSide === 'winners')?.OverallPlaces?.Winner === 1);
+  const championTeamId = finalSeries?.state === 'final' ? finalSeries.winnerTeamId : null;
+
+  const currentRound = winnersRounds.find(round => round.isCurrent)?.round
+    ?? winnersRounds.find(round => !round.isComplete)?.round
+    ?? winnersRounds[winnersRounds.length - 1]?.round
+    ?? null;
+
+  const lengths = new Set(allRounds.map(round => round.weeks.length).filter(length => length > 0));
+  const consolationTeams = new Set<number>();
+  for (const view of views.filter(item => item.side === 'losers')) {
+    for (const side of view.sides) if (side.teamId !== null) consolationTeams.add(side.teamId);
+  }
+
+  return {
+    state,
+    rounds: winnersRounds,
+    consolation,
+    consolationTeamCount: consolationTeams.size,
+    weeksPerRound: lengths.size === 1 ? [...lengths][0] : null,
+    champion: resolveTeam(championTeamId),
+    championTeamId,
+    currentRound,
+    seriesByMatchupId
+  };
+}
+
+/**
+ * Which playoff surface to show. The UI switches on the stage of the active week (F2); a fully decided
+ * bracket is the final state of the season. A bracket that has not started because the regular season is
+ * still running is never shown.
+ */
+export function resolvePlayoffPresentation(
+  model: MatchupsReadModel | null | undefined,
+  teams: readonly PlayoffTeam[],
+  season: string | number | null | undefined
+): { mode: PlayoffPresentationMode; view: PlayoffBracketView | null } {
+  if (!model || (season != null && String(model.Season) !== String(season))) return { mode: 'none', view: null };
+  const view = buildPlayoffBracketView(model, teams);
+  if (!view) return { mode: 'none', view: null };
+  if (view.state === 'final') return { mode: 'final', view };
+
+  const stageOf = (week: number | null | undefined) =>
+    week == null ? null : model.Weeks.find(candidate => candidate.Week === week)?.Stage ?? null;
+  const active = stageOf(model.Summary?.ActiveOrNextWeek);
+  const last = stageOf(model.Summary?.LastCompletedWeek);
+  const live = active === 'playoffs' || (active === null && last === 'playoffs');
+  return live ? { mode: 'live', view } : { mode: 'none', view: null };
+}
+
+/** Text under a series card: the leader of an unfinished series, oriented by team abbreviation. */
+export function describeSeriesLead(series: PlayoffSeriesView, nameOf: (team: PlayoffTeam | null, id: number) => string): string | null {
+  if (series.state !== 'in-progress' || series.leaderTeamId === null || series.margin === null || series.margin <= 0) return null;
+  const leader = series.sides.find(side => side.teamId === series.leaderTeamId);
+  if (!leader) return null;
+  return `${nameOf(leader.team, series.leaderTeamId)} leads the series by ${formatPlayoffPoints(series.margin)}`;
+}
+
+export interface PlayoffTeamChip {
+  label: string;
+  tone: 'active' | 'final';
+}
+
+/**
+ * One status chip per team that took part in the bracket, for the regular-season table ("Semifinal", "5th place",
+ * "Champion"). A team shows its furthest known series; once that series is final the decided place replaces the round.
+ */
+export function buildPlayoffTeamChips(view: PlayoffBracketView | null | undefined): Map<string, PlayoffTeamChip> {
+  const chips = new Map<string, PlayoffTeamChip>();
+  if (!view) return chips;
+  const all = [...view.rounds, ...view.consolation].flatMap(round => round.series.map(series => ({ series, round: round.round })));
+  const furthest = new Map<number, { series: PlayoffSeriesView; round: number; winners: boolean }>();
+  for (const { series, round } of all) {
+    for (const side of series.sides) {
+      if (side.teamId === null) continue;
+      const candidate = { series, round, winners: series.side === 'winners' };
+      const current = furthest.get(side.teamId);
+      if (!current || round > current.round || (round === current.round && candidate.winners && !current.winners)) {
+        furthest.set(side.teamId, candidate);
+      }
+    }
+  }
+  for (const bye of view.rounds.flatMap(round => round.byes)) {
+    if (!furthest.has(bye.teamId)) chips.set(String(bye.teamId), { label: `Bye · ${bye.entersRoundTitle}`, tone: 'active' });
+  }
+  for (const [teamId, entry] of furthest) {
+    const { series } = entry;
+    const side = series.sides.find(candidate => candidate.teamId === teamId)!;
+    if (series.state === 'final' && series.overallPlaces) {
+      const place = side.isWinner ? series.overallPlaces.winner : series.overallPlaces.loser;
+      if (place === 1) { chips.set(String(teamId), { label: 'Champion', tone: 'final' }); continue; }
+      if (place !== null) { chips.set(String(teamId), { label: `${ordinalPlace(place)} place`, tone: 'final' }); continue; }
+    }
+    chips.set(String(teamId), { label: series.title, tone: series.state === 'final' ? 'final' : 'active' });
+  }
+  return chips;
+}

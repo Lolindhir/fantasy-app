@@ -1,0 +1,54 @@
+:host { display: block; }
+.pb-seed { flex: 0 0 auto; min-width: 1.6rem; font-size: 0.7rem; font-weight: 800; color: #64748b; font-variant-numeric: tabular-nums; }
+.pb-placeholder { flex: 1 1 auto; min-width: 0; font-size: 0.8rem; font-style: italic; color: #64748b; }
+.pb-total { margin-left: auto; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: #0f172a; }
+.pb-bye-note { font-size: 0.7rem; color: #64748b; }
+
+/* compact (Overview tile) */
+.pb-compact { display: flex; flex-direction: column; gap: 0.65rem; }
+.pb-compact-heading { display: flex; justify-content: space-between; margin: 0 0 0.25rem; font-size: 0.65rem; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; font-weight: 800; }
+.pb-compact-weeks { font-weight: 700; }
+.pb-compact-series { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.3rem 0; border-top: 1px solid #e2e8f0; }
+.pb-compact-series:first-of-type { border-top: 0; }
+.pb-compact-side { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.pb-compact-side--winner .pb-total, .pb-compact-side--winner { font-weight: 800; }
+.pb-compact-bye { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0 0; }
+
+/* full (Standings) */
+.pb-tabs { display: none; gap: 0.35rem; margin-bottom: 0.75rem; overflow-x: auto; }
+.pb-tab { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 0.05rem; padding: 0.4rem 0.5rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #fff; color: #475569; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.pb-tab small { font-size: 0.65rem; font-weight: 600; color: #64748b; }
+.pb-tab--selected { border-color: #7c3aed; color: #6d28d9; background: #f5f3ff; }
+.pb-rounds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 1rem; align-items: start; overflow-x: auto; }
+.pb-round { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.pb-round-heading { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; font-weight: 800; }
+.pb-round-heading small { font-size: 0.68rem; font-weight: 700; }
+.pb-byes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.5rem 0.65rem; border: 1px dashed #cbd5e1; border-radius: 0.75rem; }
+.pb-byes-title { font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 800; color: #64748b; }
+.pb-bye { display: inline-flex; align-items: center; gap: 0.35rem; }
+.pb-series { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.65rem 0.75rem; border: 1px solid #e2e8f0; border-radius: 0.85rem; background: #fff; }
+.pb-series--live { border-color: #93c5fd; }
+.pb-series-head { display: flex; justify-content: space-between; font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 800; color: #64748b; }
+.pb-side { display: flex; align-items: center; gap: 0.45rem; min-width: 0; padding: 0.25rem 0.4rem; border-radius: 0.55rem; border: 2px solid transparent; }
+.pb-side--winner { border-color: #7c3aed; background: #faf5ff; }
+.pb-side--winner .pb-total, .pb-side--winner .pb-identity { font-weight: 800; }
+.pb-side--leader .pb-total { color: #6d28d9; }
+.pb-identity { min-width: 0; flex: 1 1 auto; }
+.pb-series-foot { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; margin: 0; font-size: 0.7rem; color: #64748b; }
+.pb-status { margin-left: auto; font-weight: 700; }
+.pb-status--live { color: #1d4ed8; }
+.pb-chance { margin-top: 0.1rem; }
+.pb-consolation { margin-top: 1rem; border-top: 1px solid #e2e8f0; padding-top: 0.5rem; }
+.pb-consolation-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0.4rem 0; border: 0; background: none; font: inherit; font-size: 0.8rem; font-weight: 800; color: #334155; cursor: pointer; }
+.pb-consolation-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem; margin-top: 0.4rem; }
+.pb-consolation-round { display: flex; flex-direction: column; gap: 0.5rem; }
+
+@media (max-width: 760px) {
+  .pb-tabs { display: flex; }
+  .pb-rounds { display: block; overflow: visible; }
+  .pb-round--hidden-narrow { display: none; }
+  .pb-round-heading { display: none; }
+  .pb-round { gap: 0.6rem; }
+}
+.pb-compact-series-title { margin: 0; font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; font-weight: 800; }
+.pb-chance-label { margin: 0.35rem 0 0.1rem; font-size: 0.62rem; letter-spacing: 0.05em; text-transform: uppercase; color: #64748b; font-weight: 800; }

@@ -42,6 +42,8 @@ export class CurrentStandingsComponent {
 
   /** Generated playoff status per TeamID (Issue #1588); null while unavailable or after the regular season. */
   @Input() playoffOdds: PlayoffOddsView | null = null;
+  /** Generated playoff status per TeamID shown as a chip ("Semifinal", "5th place"); absent outside the playoffs. */
+  @Input() statusChips: ReadonlyMap<string, { label: string; tone: 'active' | 'final' }> | null = null;
 
   expandedTeamId: number | null = null;
 
