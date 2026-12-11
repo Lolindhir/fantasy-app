@@ -265,6 +265,10 @@ def main() -> int:
         )
     else:
         print(json.dumps({key: value for key, value in result.items() if key != "audit"}, indent=2))
+        # A state that still moves after the bounded convergence passes is never a success
+        # (Issue #1768); the workflow's second-pass no-op check would also catch it.
+        if result.get("converged") is False:
+            return 1
     return 0
 
 

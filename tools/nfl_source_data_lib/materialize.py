@@ -140,6 +140,8 @@ def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = 
     for key in _CONVERGENCE_KEYS:
         aggregated.setdefault(key, False)
     aggregated["converged"] = not any(result.get(key) for key in _CONVERGENCE_KEYS)
+    # Every pass recomputes the warnings from scratch, so the last pass is the current state.
+    aggregated["identityWarnings"] = result.get("identityWarnings") or []
     return aggregated
 
 
@@ -173,8 +175,12 @@ def _materialize(
 
     observation_season = _observation_season(repo_root)
     auto_merges: list[dict[str, str]] = []
+    identity_warnings: list[dict[str, str]] = []
     canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = (
-        build_identities(repo_root, datasets, observation_season, auto_merges=auto_merges)
+        build_identities(
+            repo_root, datasets, observation_season,
+            auto_merges=auto_merges, warnings=identity_warnings,
+        )
     )
     live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
     previous_ledger = load_ledger(repo_root)
@@ -385,6 +391,9 @@ def _materialize(
         "identityCount": len(canonical),
         "identityChanged": identity_changed,
         "redirectLedgerChanged": ledger_changed,
+        # Reviewed decisions skipped because upstream no longer reports their token (reported by
+        # the workflow Job Summary; kept in the JSON result like the counters around it).
+        "identityWarnings": identity_warnings,
         "redirectLedgerCount": len(redirect_ledger),
         # Entries whose merge already converged in the persisted identities (informational, kept in
         # the JSON result because the workflow parses the whole log as one JSON document).
