@@ -77,6 +77,9 @@ describe('PlayoffBracketComponent', () => {
     const rounds = Array.from(el.querySelectorAll('.pb-round'));
     expect(rounds[0].querySelector('.pb-round-ring')).toBeNull();
     expect(rounds[1].querySelector('.pb-round-ring')).not.toBeNull();
+    const tabs = Array.from(el.querySelectorAll('.pb-tab'));
+    expect(tabs[0].querySelector('.pb-round-ring')).toBeNull();
+    expect(tabs[1].querySelector('.pb-round-ring')).not.toBeNull();
   });
 
   it('preselects the current round for narrow screens and switches by tab', () => {
