@@ -1205,6 +1205,7 @@ def build_identities(
     observation_season: int | None = None,
     _held_sleeper_ids: frozenset[str] = frozenset(),
     auto_merges: list[dict[str, str]] | None = None,
+    warnings: list[dict[str, str]] | None = None,
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, str]],
@@ -1366,6 +1367,14 @@ def build_identities(
                     # Yahoo 28833 dropped from ff-player-ids). Nothing contradicts the reviewed
                     # transfer, so a vanished claim must not stop the whole materialization;
                     # the persisted mapping keeps its history. Another owner still raises.
+                    # The skip is reported (Job Summary) so dead decisions do not pile up silently.
+                    if warnings is not None:
+                        warnings.append({
+                            "Kind": "reviewed-token-vanished-upstream",
+                            "AdjudicationID": str(decision.get("AdjudicationID") or decision.get("Provenance")),
+                            "Provider": str(token[0]),
+                            "ExternalID": str(token[1]),
+                        })
                     continue
                 if owners != {target}:
                     raise ValueError(
@@ -1548,12 +1557,15 @@ def build_identities(
     if held_sleeper_ids - persisted_sleeper_ids:
         if auto_merges is not None:
             auto_merges.clear()
+        if warnings is not None:
+            warnings.clear()
         return build_identities(
             repo_root,
             datasets,
             observation_season,
             _held_sleeper_ids=held_sleeper_ids,
             auto_merges=auto_merges,
+            warnings=warnings,
         )
     return canonical, resolved_ff_rows, source_conflicts, provider_claims, mapping_conflicts
 
