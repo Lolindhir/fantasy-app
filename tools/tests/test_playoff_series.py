@@ -328,7 +328,7 @@ class DisplayTitleTests(unittest.TestCase):
                     game(4, 8, src_a=src(7, "Winner"), src_b=src(7, "Loser"), placement=1)]
         block, by = self.titles(structure(13, 4, 0), winners)
         self.assertEqual(["Round 1", "Quarterfinal", "Semifinal", "Final"], [by[("winners", m)]["Title"] for m in (1, 5, 7, 8)])
-        self.assertEqual(["R1 1", "R1 2", "R1 3", "R1 4"], [by[("winners", m)]["ShortTitle"] for m in range(1, 5)])
+        self.assertEqual(["R1 G1", "R1 G2", "R1 G3", "R1 G4"], [by[("winners", m)]["ShortTitle"] for m in range(1, 5)])
         self.assertEqual(["Round 1", "Quarterfinals", "Semifinal", "Final"], [r["Title"] for r in block["Format"]["Rounds"]])
 
 

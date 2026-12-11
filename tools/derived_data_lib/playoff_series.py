@@ -186,7 +186,8 @@ def _add_titles(base: dict[str, Any], series: list[dict[str, Any]], byes: list[d
     for group in groups.values():
         for index, entry in enumerate(group):
             short = _round_name(entry["Round"], entry["RoundCount"])[1] if entry["Category"] == CHAMPIONSHIP else entry["Title"]
-            entry["ShortTitle"] = f"{short} {index + 1}" if len(group) > 1 else short
+            generic = entry["Category"] == CHAMPIONSHIP and entry["Title"].startswith("Round ")
+            entry["ShortTitle"] = (f"{short} G{index + 1}" if generic else f"{short} {index + 1}") if len(group) > 1 else short
     for side in (WINNERS, LOSERS):
         for round_number in {e["Round"] for e in series if e["BracketSide"] == side}:
             entries = [e for e in series if e["BracketSide"] == side and e["Round"] == round_number]
