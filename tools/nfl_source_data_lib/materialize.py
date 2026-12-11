@@ -114,9 +114,33 @@ def _combine_payloads(
     return payloads, preserved
 
 
+_CONVERGENCE_KEYS = ("identityChanged", "redirectLedgerChanged", "providerMappingsChanged", "auditChanged")
+_CONVERGENCE_EXTRA_PASSES = 3
+
+
 def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False) -> dict[str, Any]:
     # The production entry point cannot select the dormant routing path.
-    return _materialize(repo_root, datasets, force=force)
+    result = _materialize(repo_root, datasets, force=force)
+    # Identity resolution reads its own persisted state, so a run that changed the identity,
+    # provider mappings, redirect ledger or audit can need one more pass before the written
+    # state is a fixed point (Issue #1779). Converge inside this call, so the next full run on the
+    # same raw state is a semantic no-op instead of failing the second-pass check. The returned
+    # flags describe the whole call (any pass changed); a state that still moves after the
+    # bounded passes is returned as is and fails the workflow's no-op check, never hidden.
+    aggregated = dict(result)
+    for _ in range(_CONVERGENCE_EXTRA_PASSES):
+        if not any(result.get(key) for key in _CONVERGENCE_KEYS):
+            break
+        result = _materialize(repo_root, datasets, force=force)
+        for key in _CONVERGENCE_KEYS:
+            aggregated[key] = bool(aggregated.get(key)) or bool(result.get(key))
+        for key in ("phase1FilesChanged", "draftFilesChanged", "combineFilesChanged"):
+            aggregated[key] = (aggregated.get(key) or 0) + (result.get(key) or 0)
+        aggregated["convergencePasses"] = aggregated.get("convergencePasses", 1) + 1
+    for key in _CONVERGENCE_KEYS:
+        aggregated.setdefault(key, False)
+    aggregated["converged"] = not any(result.get(key) for key in _CONVERGENCE_KEYS)
+    return aggregated
 
 
 def _materialize(

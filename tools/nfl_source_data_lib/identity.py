@@ -1360,7 +1360,14 @@ def build_identities(
             target = decision["TargetCanonicalPlayerID"]
             for assignment in decision["ProviderAssignments"]:
                 token = (assignment["Provider"], assignment["ExternalID"])
-                if current_claim_owners.get(token, set()) != {target}:
+                owners = current_claim_owners.get(token, set())
+                if not owners:
+                    # Upstream no longer reports this token at all (Issue #1779, Kevin White
+                    # Yahoo 28833 dropped from ff-player-ids). Nothing contradicts the reviewed
+                    # transfer, so a vanished claim must not stop the whole materialization;
+                    # the persisted mapping keeps its history. Another owner still raises.
+                    continue
+                if owners != {target}:
                     raise ValueError(
                         f"{decision['AdjudicationID']}: reviewed transfer did not resolve "
                         f"to its target: {token}"
