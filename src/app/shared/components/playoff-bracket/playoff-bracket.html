@@ -22,6 +22,14 @@
                 <ng-template #miniPlaceholder><span class="pb-placeholder">{{ side.placeholder || 'TBD' }}</span></ng-template>
                 <span class="pb-total">{{ showTotals(series) && side.total !== null ? points(side.total) : '–' }}</span>
               </div>
+              <div *ngIf="series.stakes.length > 0" class="pb-stakes pb-stakes--mini" data-stakes>
+                <div *ngFor="let stake of series.stakes" class="pb-stake" [class.pb-stake--win]="stake.who === 'W'" [attr.data-stake]="stake.who">
+                  <span class="pb-stake-who">{{ stake.who }}</span>
+                  <span *ngIf="stake.advance" class="pb-chip pb-chip--next">→ {{ stake.advance }}</span>
+                  <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
+                  <span *ngFor="let draft of stake.drafts" class="pb-chip pb-chip--draft" [attr.title]="'Draft position ' + draft.position"><small>{{ draft.label || 'Draft' }}</small>#{{ draft.position }}</span>
+                </div>
+              </div>
             </div>
           </article>
         </div>
