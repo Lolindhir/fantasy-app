@@ -252,6 +252,8 @@ jobs:
           SEASON: ${{ inputs.season }}
           MANUAL_INJURY_HISTORY: ${{ inputs.reconcile_injury_history || 'false' }}
           FORCE: ${{ inputs.force }}
+          HISTORICAL_BACKFILL_LIMIT: ${{ inputs.historical_backfill_limit }}
+          EXPECTED_INJURY_SHA256: ${{ inputs.expected_injury_sha256 || '' }}
         run: |
           set -euo pipefail
           due=false
@@ -259,8 +261,41 @@ jobs:
           # The recurring scheduler owns Mondays; a manual checkbox explicitly
           # opts into the SAME bounded Source -> Canonical -> Derived writers.
           scheduled_monday=false
-          if [[ "$GITHUB_EVENT_NAME" == "repository_dispatch" && "$(TZ=Europe/Berlin date +%u)" == "1" ]]; then
-            scheduled_monday=true
+          if [[ "$GITHUB_EVENT_NAME" == "repository_dispatch" ]]; then
+            # A queued run retains its scheduler slot, not the worker's wall
+            # clock weekday. Do not authorize a new missed-Monday catch-up:
+            # the original request must also have been sent on that Monday.
+            scheduled_monday="$(python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
+              event = json.load(handle)
+          if event.get("action") != "scheduler-sync-nfl-source-data":
+              # Reusable calls can inherit another caller's dispatch event.
+              print("false")
+          else:
+              payload = event.get("client_payload", {})
+              if (payload.get("scheduler_id") != "nfl-source"
+                      or payload.get("workflow") != "sync-nfl-source-data.yml"
+                      or payload.get("ref") != "main"):
+                  raise SystemExit("Invalid NFL Source scheduler slot identity")
+              def timestamp(key):
+                  value = datetime.fromisoformat(payload[key].replace("Z", "+00:00"))
+                  if value.tzinfo is None or value.utcoffset() != timezone.utc.utcoffset(value):
+                      raise ValueError("Scheduler slot timestamps must be UTC")
+                  return value.astimezone(ZoneInfo("Europe/Berlin"))
+              due_at = timestamp("due_at")
+              requested_at = timestamp("requested_at")
+              if (due_at.hour, due_at.minute, due_at.second, due_at.microsecond) != (4, 0, 0, 0):
+                  raise SystemExit("Invalid NFL Source daily due slot")
+              if requested_at < due_at:
+                  raise SystemExit("NFL Source request precedes due slot")
+              print("true" if due_at.weekday() == 0 and due_at.date() == requested_at.date() else "false")
+          PY
+            )"
           fi
           manual_requested=false
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${MANUAL_INJURY_HISTORY:-false}" == "true" ]]; then
@@ -281,7 +316,14 @@ jobs:
              [[ "$scheduled_monday" == "true" || "$manual_requested" == "true" ]]; then
             due=true
           fi
+          daily_full=false
+          if [[ "${MATERIALIZATION_SCOPE:-full}" == "full" && -z "${DATASET:-}" && -z "${SEASON:-}" &&
+                "${HISTORICAL_BACKFILL_LIMIT:-12}" == "12" && "${FORCE:-false}" != "true" &&
+                -z "${EXPECTED_INJURY_SHA256:-}" ]]; then
+            daily_full=true
+          fi
           echo "due=$due" >> "$GITHUB_OUTPUT"
+          echo "daily_full=$daily_full" >> "$GITHUB_OUTPUT"
           echo "- Historical Injury reconciliation due: $due (scheduledMonday=$scheduled_monday; manualRequested=$manual_requested)" >> "$GITHUB_STEP_SUMMARY"
 
       # Regression tests run in PR CI and the periodic full audit.
@@ -987,6 +1029,14 @@ jobs:
             echo "- Publication (attempt $attempt): ${publication_seconds}s; canonical push raced with main, rebuilding" >> "$GITHUB_STEP_SUMMARY"
           done
 
+
+      - name: Record completed full daily NFL Source scope
+        if: ${{ success() && steps.injury_history_due.outputs.daily_full == 'true' }}
+        run: echo "Full unfiltered NFL Source publication completed"
+
+      - name: Record completed historical NFL Injury Source scope
+        if: ${{ success() && steps.injury_history_due.outputs.due == 'true' }}
+        run: echo "Historical Injury Source and Canonical reconciliation completed"
 
       # Issue #1077: reproducible empirical report on a change to this read-only
       # researcher, using the accepted Release asset. Not a new scheduler or
