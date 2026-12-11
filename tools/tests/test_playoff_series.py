@@ -114,7 +114,7 @@ class FourTeamTwoWeekRoundTests(unittest.TestCase):
     def test_format_comes_from_the_data(self):
         block = self.build({})
         self.assertEqual(2, block["Format"]["RoundCount"])
-        self.assertEqual([{"Round": 1, "Weeks": [14, 15]}, {"Round": 2, "Weeks": [16, 17]}], block["Format"]["Rounds"])
+        self.assertEqual([{"Round": 1, "Weeks": [14, 15], "Title": "Semifinals"}, {"Round": 2, "Weeks": [16, 17], "Title": "Final"}], block["Format"]["Rounds"])
         self.assertEqual(4, block["Format"]["WinnersBracketTeamCount"])
         self.assertEqual([], block["Byes"])
         self.assertEqual(5, len(block["Series"]))
@@ -281,6 +281,55 @@ class TwelveTeamFormatTests(unittest.TestCase):
         series = block["Series"][0]
         self.assertEqual([200.0, 240.0], series["Totals"])
         self.assertEqual([None, None], [p["Seed"] for p in series["Participants"]])
+
+
+class DisplayTitleTests(unittest.TestCase):
+    """Titles come only from Round, RoundCount, Category and the places of the bracket."""
+
+    def titles(self, struct, winners, losers=()):
+        block = build_playoff_series(structure=struct, winners=winners, losers=list(losers), roster_team=ROSTERS, seeds=SEEDS,
+                                     matchups_model=model({}), win_model=win_v2)
+        return block, {(s["BracketSide"], s["Match"]): s for s in block["Series"]}
+
+    def test_four_teams_two_two_week_rounds(self):
+        winners = [game(1, 1, 1, 4), game(1, 2, 2, 3),
+                   game(2, 3, src_a=src(1, "Winner"), src_b=src(2, "Winner"), placement=1),
+                   game(2, 4, src_a=src(1, "Loser"), src_b=src(2, "Loser"), placement=3)]
+        block, by = self.titles(structure(14, 2, 2), winners, [game(1, 1, 5, 6, placement=1)])
+        self.assertEqual(["Semifinal", "Semifinal", "Final", "3rd place", "5th place"],
+                         [by[k]["Title"] for k in (("winners", 1), ("winners", 2), ("winners", 3), ("winners", 4), ("losers", 1))])
+        self.assertEqual(["SF 1", "SF 2", "Final", "3rd place", "5th place"],
+                         [by[k]["ShortTitle"] for k in (("winners", 1), ("winners", 2), ("winners", 3), ("winners", 4), ("losers", 1))])
+        self.assertEqual(["Semifinals", "Final"], [r["Title"] for r in block["Format"]["Rounds"]])
+        self.assertEqual("Semifinals", by[("winners", 1)]["RoundTitle"])
+        self.assertEqual("Final", by[("winners", 4)]["RoundTitle"])
+        self.assertEqual("Consolation", by[("losers", 1)]["RoundTitle"])
+
+    def test_six_teams_byes_three_rounds(self):
+        winners = [game(1, 1, 4, 5), game(1, 2, 3, 6),
+                   game(2, 3, 1, src_b=src(1, "Winner")), game(2, 4, 2, src_b=src(2, "Winner")),
+                   game(2, 5, src_a=src(1, "Loser"), src_b=src(2, "Loser"), placement=5),
+                   game(3, 6, src_a=src(3, "Winner"), src_b=src(4, "Winner"), placement=1),
+                   game(3, 7, src_a=src(3, "Loser"), src_b=src(4, "Loser"), placement=3)]
+        block, by = self.titles(structure(15, 3, 0), winners)
+        self.assertEqual("Quarterfinal", by[("winners", 1)]["Title"])
+        self.assertEqual("QF 1", by[("winners", 1)]["ShortTitle"])
+        self.assertEqual("Semifinal", by[("winners", 3)]["Title"])
+        self.assertEqual("SF 2", by[("winners", 4)]["ShortTitle"])
+        self.assertEqual("5th place", by[("winners", 5)]["ShortTitle"])
+        self.assertEqual("Final", by[("winners", 6)]["Title"])
+        self.assertEqual(["Quarterfinals", "Semifinals", "Final"], [r["Title"] for r in block["Format"]["Rounds"]])
+        self.assertEqual({"Semifinal"}, {b["EntersRoundTitle"] for b in block["Byes"]})
+
+    def test_twelve_team_format_with_generic_rounds(self):
+        winners = [game(1, m, 2 * m - 1, 2 * m) for m in range(1, 5)]
+        winners += [game(2, 5, src_a=src(1, "Winner"), src_b=src(2, "Winner")), game(2, 6, src_a=src(3, "Winner"), src_b=src(4, "Winner")),
+                    game(3, 7, src_a=src(5, "Winner"), src_b=src(6, "Winner")),
+                    game(4, 8, src_a=src(7, "Winner"), src_b=src(7, "Loser"), placement=1)]
+        block, by = self.titles(structure(13, 4, 0), winners)
+        self.assertEqual(["Round 1", "Quarterfinal", "Semifinal", "Final"], [by[("winners", m)]["Title"] for m in (1, 5, 7, 8)])
+        self.assertEqual(["R1 G1", "R1 G2", "R1 G3", "R1 G4"], [by[("winners", m)]["ShortTitle"] for m in range(1, 5)])
+        self.assertEqual(["Round 1", "Quarterfinals", "Semifinal", "Final"], [r["Title"] for r in block["Format"]["Rounds"]])
 
 
 class RepositorySeasonsTests(unittest.TestCase):

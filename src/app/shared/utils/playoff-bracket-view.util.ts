@@ -54,6 +54,8 @@ export interface PlayoffSeriesView {
   title: string;
   /** Short title used for placeholders: "SF 1". */
   shortTitle: string;
+  /** Heading of the round this series belongs to, published by the product. */
+  roundTitle: string;
   weeks: number[];
   weeksLabel: string;
   legCount: number;
@@ -122,21 +124,6 @@ export function playoffWeeksLabel(weeks: readonly number[]): string {
   return contiguous ? `W${sorted[0]}–${sorted[sorted.length - 1]}` : sorted.map(week => `W${week}`).join(', ');
 }
 
-function roundName(round: number, roundCount: number): { singular: string; abbr: string } {
-  const remaining = roundCount - round;
-  if (remaining === 0) return { singular: 'Final', abbr: 'Final' };
-  if (remaining === 1) return { singular: 'Semifinal', abbr: 'SF' };
-  if (remaining === 2) return { singular: 'Quarterfinal', abbr: 'QF' };
-  return { singular: `Round ${round}`, abbr: `R${round}` };
-}
-
-function seriesTitle(series: PlayoffSeries): string {
-  if (series.Category === 'championship') return roundName(series.Round, series.RoundCount).singular;
-  const place = series.OverallPlaces?.Winner ?? series.Placement;
-  if (place != null && Number.isInteger(place) && place > 0) return `${ordinalPlace(place)} place`;
-  return 'Consolation';
-}
-
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -169,27 +156,13 @@ export function buildPlayoffBracketView(
   const resolveTeam = (teamId: number | null | undefined) =>
     teamId == null ? null : teamByID.get(Number(teamId)) ?? null;
 
-  // Short titles ("SF 1") are numbered inside the group of the same bracket side, round and title.
-  const shortTitleByKey = new Map<string, string>();
-  const titleGroups = new Map<string, PlayoffSeries[]>();
-  for (const series of [...allSeries].sort((a, b) => a.Match - b.Match)) {
-    const group = `${series.BracketSide}:${series.Round}:${series.Category}`;
-    titleGroups.set(group, [...(titleGroups.get(group) ?? []), series]);
-  }
-  for (const group of titleGroups.values()) {
-    for (const [index, series] of group.entries()) {
-      const base = series.Category === 'championship'
-        ? roundName(series.Round, series.RoundCount).abbr
-        : seriesTitle(series);
-      shortTitleByKey.set(`${series.BracketSide}:${series.Match}`, group.length > 1 ? `${base} ${index + 1}` : base);
-    }
-  }
+  const shortTitleByKey = new Map(allSeries.map(series => [`${series.BracketSide}:${series.Match}`, series.ShortTitle ?? '']));
 
   const placeholderFor = (participant: PlayoffSeriesParticipant, side: PlayoffSeries['BracketSide']): string | null => {
     if (participant.TeamID != null) return null;
     if (participant.Source) {
       const source = shortTitleByKey.get(`${side}:${participant.Source.Match}`);
-      return `${participant.Source.Outcome} ${source ?? `game ${participant.Source.Match}`}`;
+      return `${participant.Source.Outcome} ${source || `game ${participant.Source.Match}`}`;
     }
     return 'TBD';
   };
@@ -231,8 +204,9 @@ export function buildPlayoffBracketView(
       round: series.Round,
       roundCount: series.RoundCount,
       category: series.Category,
-      title: seriesTitle(series),
-      shortTitle: shortTitleByKey.get(`${series.BracketSide}:${series.Match}`) ?? seriesTitle(series),
+      title: series.Title ?? `Round ${series.Round}`,
+      shortTitle: series.ShortTitle ?? series.Title ?? `Round ${series.Round}`,
+      roundTitle: series.RoundTitle ?? `Round ${series.Round}`,
       weeks: series.RoundWeeks,
       weeksLabel: playoffWeeksLabel(series.RoundWeeks),
       legCount: series.Legs.length,
@@ -270,16 +244,7 @@ export function buildPlayoffBracketView(
     return rounds.map(round => {
       const inRound = sideViews.filter(view => view.round === round).sort((a, b) => a.match - b.match);
       const weeks = roundWindow.get(round) ?? inRound[0]?.weeks ?? [];
-      const championship = inRound.filter(view => view.category === 'championship');
-      let title: string;
-      if (side === 'losers') {
-        title = 'Consolation';
-      } else if (championship.length > 0) {
-        const name = roundName(round, championship[0].roundCount).singular;
-        title = championship.length > 1 && name !== 'Final' && !name.startsWith('Round') ? `${name}s` : name;
-      } else {
-        title = `Round ${round}`;
-      }
+      const title = inRound[0]?.roundTitle ?? `Round ${round}`;
       const byes: PlayoffByeView[] = side === 'winners' && round === rounds[0]
         ? (playoffs.Byes ?? [])
             .filter(bye => bye.Bracket === 'winners' || bye.Bracket === side)
@@ -287,7 +252,7 @@ export function buildPlayoffBracketView(
               team: resolveTeam(bye.TeamID),
               teamId: bye.TeamID,
               seed: bye.Seed,
-              entersRoundTitle: roundName(bye.EntersRound, inRound[0]?.roundCount ?? bye.EntersRound).singular
+              entersRoundTitle: bye.EntersRoundTitle ?? `Round ${bye.EntersRound}`
             }))
         : [];
       return {
