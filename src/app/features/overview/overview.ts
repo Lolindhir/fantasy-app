@@ -1,5 +1,5 @@
 import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
-import { TeamIdentityComponent } from '../../shared/components/team-identity/team-identity';
+import { TeamIdentityComponent, type TeamIdentityElement } from '../../shared/components/team-identity/team-identity';
 import { GlyphComponent } from '../../shared/components/glyph/glyph';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
@@ -136,6 +136,7 @@ interface SeasonLeaderCard {
   styleUrls: ['./overview.scss', './active-overview.scss']
 })
 export class OverviewComponent {
+  readonly championIdentity: readonly TeamIdentityElement[] = ['logo', 'name'];
 
   private readonly dataScope = inject(OverviewDataScope);
   private readonly dataService = inject(DataService);

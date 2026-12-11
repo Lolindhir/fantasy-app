@@ -462,7 +462,7 @@ export class LeagueMatchupsComponent {
     matchup: LeagueMatchupView,
     context: FantasyGameContextReadModel | null
   ): { left: string; right: string; leftFallback: boolean; rightFallback: boolean } | null {
-    if (matchup.completionState === 'final' || this.seriesView(matchup)) return null;
+    if (matchup.completionState === 'final') return null;
     const teams = this.matchupContext(matchup, context)?.Projection?.Teams;
     if (!teams) return null;
 
@@ -487,7 +487,8 @@ export class LeagueMatchupsComponent {
     matchup: LeagueMatchupView,
     context: FantasyGameContextReadModel | null
   ): { left: number; right: number; leftRaw: number | null; rightRaw: number | null; deterministic: boolean; live: boolean; estimated: boolean } | null {
-    if (matchup.completionState === 'final') return null;
+    // A playoff series shows the series chance instead of the single-week chance.
+    if (matchup.completionState === 'final' || this.seriesView(matchup)) return null;
     const teams = this.matchupContext(matchup, context)?.Projection?.Teams;
     if (!teams) return null;
     const find = (teamID: string | number) => teams.find(team => String(team.FantasyTeamID) === String(teamID));

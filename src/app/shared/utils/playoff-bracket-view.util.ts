@@ -150,7 +150,7 @@ export function formatPlayoffChance(rounded: number, raw: number | null | undefi
   return `${rounded}%`;
 }
 
-const pointsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+const pointsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function formatPlayoffPoints(value: number | null | undefined): string {
   return isFiniteNumber(value) ? pointsFormatter.format(value) : '–';

@@ -1172,7 +1172,9 @@ app-league-matchups {
   cursor: pointer;
 }
 
-@media (max-width: 560px) {
-  .standing-detailed-chip { padding: 1px 5px; font-size: 0.56rem; letter-spacing: 0; }
-  .standing-detailed-form-line:has(.standing-detailed-chip) .standing-detailed-form { gap: 1px; }
+/* Phones: the playoff status chip sits on the team name line (like the playoff odds pill) so the owner never shrinks. */
+@media (max-width: 599px) {
+  .standing-detailed-team--chip .standing-detailed-identity { padding-right: 68px; box-sizing: border-box; }
+  .standing-detailed-team .standing-detailed-form-line.standing-detailed-form-line--chip { overflow: visible; }
+  .standing-detailed-team .standing-detailed-form-line--chip .standing-detailed-chip { position: absolute; top: -19px; right: 0; margin-left: 0; padding: 1px 6px; font-size: 0.6rem; letter-spacing: 0; }
 }

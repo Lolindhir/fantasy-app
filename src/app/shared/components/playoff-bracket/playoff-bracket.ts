@@ -29,6 +29,8 @@ export type PlayoffBracketVariant = 'full' | 'compact';
 export class PlayoffBracketComponent implements OnChanges {
   @Input({ required: true }) view!: PlayoffBracketView;
   @Input() variant: PlayoffBracketVariant = 'full';
+  /** Team identities open the team dialog; only for the current season (FDS-007). */
+  @Input() interactive = false;
 
   readonly logoAbbr: readonly TeamIdentityElement[] = ['logo', 'abbr'];
   readonly logoName: readonly TeamIdentityElement[] = ['logo', 'name'];
@@ -68,6 +70,13 @@ export class PlayoffBracketComponent implements OnChanges {
 
   get consolationGames(): number {
     return this.view.consolation.reduce((sum, round) => sum + round.series.length, 0);
+  }
+
+  /** Compact tile: only the current and the next round (all rounds when none is current). */
+  compactRounds(rounds: PlayoffRoundView[]): PlayoffRoundView[] {
+    const current = this.view.currentRound;
+    if (current === null) return rounds;
+    return rounds.filter(round => round.round === current || round.round === current + 1);
   }
 
   trackRound(_: number, round: PlayoffRoundView): string { return round.key; }

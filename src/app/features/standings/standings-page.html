@@ -1,10 +1,11 @@
 <div class="standings-page" *ngIf="vm$ | async as vm">
   <section *ngIf="vm.playoffView as bracket" class="standings-playoffs-card" data-standings-bracket>
     <h2>Playoffs</h2>
-    <p *ngIf="bracket.champion as champion" class="standings-playoffs-champion">
-      Champion: {{ champion.Team || champion.Owner }}
+    <p *ngIf="bracket.champion as champion" class="standings-playoffs-champion" data-champion>
+      <span class="standing-detailed-chip standing-detailed-chip--final">Champion</span>
+      <app-team-identity [team]="champion" [elements]="championIdentity" size="small" [interactive]="true"></app-team-identity>
     </p>
-    <app-playoff-bracket [view]="bracket" variant="full"></app-playoff-bracket>
+    <app-playoff-bracket [view]="bracket" variant="full" [interactive]="true"></app-playoff-bracket>
   </section>
 
   <ng-container *ngIf="!vm.archivedCurrent">
@@ -22,7 +23,7 @@
       <app-current-standings
         *ngIf="regularSeasonOpen"
         variant="detailed"
-        title="Final table"
+        title=""
         [playoffTeams]="vm.playoffTeams"
         [statistics]="vm.currentStatistics"
         [injuryImpact]="vm.currentInjuryImpact"

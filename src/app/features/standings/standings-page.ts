@@ -9,6 +9,7 @@ import { DataService } from '../../core/services/data.service';
 import { CurrentStandingsComponent } from '../../shared/components/current-standings/current-standings';
 import { PlayoffPictureComponent } from '../../shared/components/playoff-picture/playoff-picture';
 import { resolvePlayoffOdds } from '../../shared/utils/schedule-outlook-view.util';
+import { TeamIdentityComponent, type TeamIdentityElement } from '../../shared/components/team-identity/team-identity';
 import { PlayoffBracketComponent } from '../../shared/components/playoff-bracket/playoff-bracket';
 import { buildPlayoffTeamChips, resolvePlayoffPresentation } from '../../shared/utils/playoff-bracket-view.util';
 import { SeasonArchiveComponent } from '../../shared/components/season-archive/season-archive';
@@ -26,12 +27,14 @@ import {
     CurrentStandingsComponent,
     PlayoffPictureComponent,
     PlayoffBracketComponent,
+    TeamIdentityComponent,
     SeasonArchiveComponent
   ],
   templateUrl: './standings-page.html',
   styleUrl: './standings-page.scss'
 })
 export class StandingsPageComponent {
+  readonly championIdentity: readonly TeamIdentityElement[] = ['logo', 'name'];
   private dataService = inject(DataService);
 
   /** The regular-season table stays reachable while the bracket leads; the user can fold it away. */

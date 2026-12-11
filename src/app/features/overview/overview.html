@@ -411,8 +411,11 @@
 
   <section *ngIf="finalPlayoffs$ | async as bracket" class="standings-playoffs-card" data-overview-final-bracket>
     <h2>Playoffs · Final</h2>
-    <p *ngIf="bracket.champion as champion" class="standings-playoffs-champion">Champion: {{ champion.Team || champion.Owner }}</p>
-    <app-playoff-bracket [view]="bracket" variant="full"></app-playoff-bracket>
+    <p *ngIf="bracket.champion as champion" class="standings-playoffs-champion" data-champion>
+      <span class="standing-detailed-chip standing-detailed-chip--final">Champion</span>
+      <app-team-identity [team]="champion" [elements]="championIdentity" size="small" [interactive]="true"></app-team-identity>
+    </p>
+    <app-playoff-bracket [view]="bracket" variant="full" [interactive]="true"></app-playoff-bracket>
   </section>
 
   <app-season-results

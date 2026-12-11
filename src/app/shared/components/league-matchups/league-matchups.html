@@ -18,7 +18,7 @@
           <ng-container *ngTemplateOutlet="standingRows; context: { $implicit: context }"></ng-container>
         </ng-template>
       </div>
-      <a routerLink="/standings" class="weekly-playoffs-link">Regular season final · Final table ›</a>
+      <a routerLink="/standings" class="weekly-playoffs-link" data-playoffs-link>{{ playoffTileMode === 'bracket' ? 'Full bracket ›' : 'Full standings ›' }}</a>
     </section>
 
     <a *ngIf="!playoffBracket" routerLink="/standings" class="weekly-context-half weekly-context-half--standings">
