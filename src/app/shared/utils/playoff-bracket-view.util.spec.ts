@@ -272,9 +272,18 @@ describe('playoff-bracket-view.util', () => {
         Loser: { ...none, Place: 6, DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 2 }, { DraftType: 'Free_Agent', Season: '2027', Position: 3 }] }
       };
       const stakes = buildPlayoffBracketView(withStakes, teams(6))!;
-      expect(stakes.rounds[0].series[0].stakes).toEqual(['Winner → Final', 'Loser → 3rd place']);
-      expect(stakes.rounds[1].series[0].stakes).toEqual(['W: Champion · Draft position 6', 'L: Runner-up · Draft position 5']);
-      expect(stakes.consolation[0].series[0].stakes).toEqual(['W: Draft position 1', 'L: Rookie draft position 2, Free Agent draft position 3']);
+      expect(stakes.rounds[0].series[0].stakes).toEqual([
+        { who: 'W', advance: 'Final', achievement: null, drafts: [] },
+        { who: 'L', advance: '3rd place', achievement: null, drafts: [] }
+      ]);
+      expect(stakes.rounds[1].series[0].stakes).toEqual([
+        { who: 'W', advance: null, achievement: 'Champion', drafts: [{ label: null, position: 6 }] },
+        { who: 'L', advance: null, achievement: 'Runner-up', drafts: [{ label: null, position: 5 }] }
+      ]);
+      expect(stakes.consolation[0].series[0].stakes).toEqual([
+        { who: 'W', advance: null, achievement: null, drafts: [{ label: null, position: 1 }] },
+        { who: 'L', advance: null, achievement: null, drafts: [{ label: 'Rookie', position: 2 }, { label: 'Free Agent', position: 3 }] }
+      ]);
       expect(view.rounds[0].series[0].stakes).toEqual([]);
     });
 

@@ -170,9 +170,14 @@
       <span class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
     </p>
 
-    <p *ngIf="series.stakes.length > 0" class="pb-stakes" data-stakes>
-      <span *ngFor="let segment of series.stakes">{{ segment }}</span>
-    </p>
+    <div *ngIf="series.stakes.length > 0" class="pb-stakes" data-stakes>
+      <div *ngFor="let stake of series.stakes" class="pb-stake" [class.pb-stake--win]="stake.who === 'W'" [attr.data-stake]="stake.who">
+        <span class="pb-stake-who">{{ stake.who }}</span>
+        <span *ngIf="stake.advance" class="pb-chip pb-chip--next">→ {{ stake.advance }}</span>
+        <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
+        <span *ngFor="let draft of stake.drafts" class="pb-chip pb-chip--draft" [attr.title]="'Draft position ' + draft.position"><small>{{ draft.label || 'Draft' }}</small>#{{ draft.position }}</span>
+      </div>
+    </div>
 
     <p *ngIf="series.chanceKnown && series.sides[0].chance !== null && series.sides[1].chance !== null" class="pb-chance-label" data-chance-label>{{ chanceLabel(series) }}</p>
     <app-win-chance-bar

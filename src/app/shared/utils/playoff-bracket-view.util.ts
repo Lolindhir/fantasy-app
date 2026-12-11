@@ -48,21 +48,29 @@ export interface PlayoffLegView {
 
 const ACHIEVEMENT_LABELS: Record<string, string> = { champion: 'Champion', 'runner-up': 'Runner-up', 'third-place': '3rd place' };
 
-function stakeSegment(who: 'Winner' | 'Loser', stake: PlayoffStakeSide): string | null {
-  if (stake.Advances?.Title) { return `${who} → ${stake.Advances.Title}`; }
-  const parts: string[] = [];
-  const achievement = stake.Achievement ? ACHIEVEMENT_LABELS[stake.Achievement] : undefined;
-  if (achievement) { parts.push(achievement); }
-  const positions = stake.DraftPositions ?? [];
-  if (positions.length === 1) { parts.push(`Draft position ${positions[0].Position}`); }
-  else if (positions.length > 1) { parts.push(positions.map(item => `${item.DraftType.replace(/_/g, ' ')} draft position ${item.Position}`).join(', ')); }
-  return parts.length > 0 ? `${who === 'Winner' ? 'W' : 'L'}: ${parts.join(' · ')}` : null;
+export interface PlayoffStakeView {
+  who: 'W' | 'L';
+  /** Next series ("Final") for a series that decides no place. */
+  advance: string | null;
+  /** Placement label ("Champion", "Runner-up", "3rd place"); null without an achievement. */
+  achievement: string | null;
+  /** Draft positions; the draft type is only named when several drafts are configured. */
+  drafts: { label: string | null; position: number }[];
 }
 
-/** Winner and loser segments of the published stakes; a side without anything to show is left out. */
-function stakeSegments(series: PlayoffSeries): string[] {
+function stakeView(who: 'W' | 'L', stake: PlayoffStakeSide): PlayoffStakeView | null {
+  const advance = stake.Advances?.Title ?? null;
+  const achievement = stake.Achievement ? (ACHIEVEMENT_LABELS[stake.Achievement] ?? null) : null;
+  const positions = stake.DraftPositions ?? [];
+  const drafts = positions.map(item => ({ label: positions.length > 1 ? item.DraftType.replace(/_/g, ' ') : null, position: item.Position }));
+  if (!advance && !achievement && drafts.length === 0) { return null; }
+  return { who, advance, achievement, drafts };
+}
+
+/** Winner and loser stakes as published; a side without anything to show is left out. */
+function stakeViews(series: PlayoffSeries): PlayoffStakeView[] {
   if (!series.Stakes) { return []; }
-  return [stakeSegment('Winner', series.Stakes.Winner), stakeSegment('Loser', series.Stakes.Loser)].filter((segment): segment is string => segment !== null);
+  return [stakeView('W', series.Stakes.Winner), stakeView('L', series.Stakes.Loser)].filter((item): item is PlayoffStakeView => item !== null);
 }
 
 export interface PlayoffSeriesView {
@@ -92,8 +100,8 @@ export interface PlayoffSeriesView {
   /** Final places of winner and loser when the bracket game decides them (for example 5th place game: 5 and 6). */
   overallPlaces: { winner: number | null; loser: number | null } | null;
   resultLabels: { winner: string | null; loser: string | null } | null;
-  /** Display segments of what the winner and the loser get ("W: Champion · Draft position 6", "Winner → Final"); empty without published stakes. */
-  stakes: string[];
+  /** What the winner and the loser get, as chips; empty without published stakes. */
+  stakes: PlayoffStakeView[];
   chanceKnown: boolean;
   chanceDeterministic: boolean;
   /** Both teams are known, so the series can be shown with identities. */
@@ -242,7 +250,7 @@ export function buildPlayoffBracketView(
       leaderTeamId: series.LeaderTeamID,
       winnerTeamId: series.WinnerTeamID,
       resultLabels: series.ResultLabels ? { winner: series.ResultLabels.Winner, loser: series.ResultLabels.Loser } : null,
-      stakes: stakeSegments(series),
+      stakes: stakeViews(series),
       overallPlaces: series.OverallPlaces ? { winner: series.OverallPlaces.Winner, loser: series.OverallPlaces.Loser } : null,
       chanceKnown,
       chanceDeterministic: series.SeriesWinProbabilityIsDeterministic === true,
