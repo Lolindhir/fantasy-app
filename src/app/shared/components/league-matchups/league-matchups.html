@@ -1,6 +1,27 @@
 <ng-container *ngIf="weeklyDashboardEnabled">
   <section *ngIf="topContext as context" class="weekly-context-shell" data-weekly-context>
-    <a routerLink="/standings" class="weekly-context-half weekly-context-half--standings">
+    <section *ngIf="playoffBracket as bracket" class="weekly-context-half weekly-context-half--playoffs" data-playoffs-tile>
+      <div class="weekly-context-heading weekly-playoffs-heading">
+        <a routerLink="/standings" class="weekly-playoffs-title">
+          <span>Playoffs</span>
+          <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        </a>
+        <div class="weekly-playoffs-toggle" role="group" aria-label="Playoffs tile view">
+          <button type="button" [class.weekly-playoffs-toggle--active]="playoffTileMode === 'bracket'" [attr.aria-pressed]="playoffTileMode === 'bracket'" (click)="setPlayoffTileMode('bracket')">Bracket</button>
+          <button type="button" [class.weekly-playoffs-toggle--active]="playoffTileMode === 'table'" [attr.aria-pressed]="playoffTileMode === 'table'" (click)="setPlayoffTileMode('table')">Table</button>
+        </div>
+      </div>
+      <div class="weekly-playoffs-body">
+        <app-playoff-bracket *ngIf="playoffTileMode === 'bracket'; else playoffTable" [view]="bracket" variant="compact"></app-playoff-bracket>
+        <ng-template #playoffTable>
+          <p class="weekly-playoffs-caption">Regular season · final</p>
+          <ng-container *ngTemplateOutlet="standingRows; context: { $implicit: context }"></ng-container>
+        </ng-template>
+      </div>
+      <a routerLink="/standings" class="weekly-playoffs-link" data-playoffs-link>{{ playoffTileMode === 'bracket' ? 'Full bracket ›' : 'Full standings ›' }}</a>
+    </section>
+
+    <a *ngIf="!playoffBracket" routerLink="/standings" class="weekly-context-half weekly-context-half--standings">
       <div class="weekly-context-heading">
         <span>Standings</span>
         <span
@@ -16,35 +37,7 @@
         <mat-icon aria-hidden="true">chevron_right</mat-icon>
       </div>
 
-      <div class="weekly-context-rows">
-        <div
-          *ngFor="let row of context.standings"
-          class="weekly-context-row weekly-standing-row"
-          [class.weekly-standing-row--eliminated]="playoffFlag(row) === 'e'"
-          [class.weekly-standing-row--playoff-cutline]="row.displayPlace === playoffCutlineStartPlace"
-        >
-          <strong class="weekly-standing-rank">{{ row.displayPlace }}</strong>
-          <span class="weekly-team-logo">
-            <span class="weekly-team-avatar">
-              <img *ngIf="row.team.Avatar" [src]="row.team.Avatar" alt="" />
-              <span *ngIf="!row.team.Avatar">{{ teamShortName(row.team).slice(0, 2) }}</span>
-            </span>
-            <app-champion-badge *ngIf="row.team.IsDefendingChampion" class="weekly-team-champion" title="Defending Champion"></app-champion-badge>
-          </span>
-          <span class="weekly-team-identity weekly-team-identity--short">{{ teamShortName(row.team) }}<sup *ngIf="playoffFlag(row) as flag" class="weekly-standing-flag" [attr.aria-label]="playoffFlagLabel(row)" [title]="playoffFlagLabel(row)">{{ playoffFlagText(row) }}</sup></span>
-          <span class="weekly-team-identity weekly-team-identity--full">{{ teamDisplayName(row.team) }}<sup *ngIf="playoffFlag(row) as flag" class="weekly-standing-flag" [attr.aria-label]="playoffFlagLabel(row)" [title]="playoffFlagLabel(row)">{{ playoffFlagText(row) }}</sup></span>
-          <strong class="weekly-standing-record">{{ row.record }}</strong>
-          <strong
-            class="weekly-standing-movement"
-            [class.weekly-standing-movement--up]="row.placeDelta !== null && row.placeDelta > 0"
-            [class.weekly-standing-movement--down]="row.placeDelta !== null && row.placeDelta < 0"
-            [class.weekly-standing-movement--none]="row.placeDelta === null || row.placeDelta === 0"
-            [attr.aria-label]="standingMovementLabel(row.placeDelta)"
-            [title]="standingMovementLabel(row.placeDelta)"
-          ><span aria-hidden="true">{{ standingMovementText(row.placeDelta) }}</span></strong>
-        </div>
-        <p *ngIf="playoffLegend.clinched || playoffLegend.eliminated" class="weekly-standing-legend"><span *ngIf="playoffLegend.clinched"><b>x</b> clinched</span><span *ngIf="playoffLegend.eliminated"><b>e</b> eliminated</span></p>
-      </div>
+      <ng-container *ngTemplateOutlet="standingRows; context: { $implicit: context }"></ng-container>
     </a>
 
     <a
@@ -98,6 +91,7 @@
       <div class="matchups-heading">
         <div>
           <h2>Week {{ week }} Matchups</h2>
+          <p *ngIf="playoffSubtitle as subtitle" class="matchup-playoff-subtitle" data-playoff-subtitle>{{ subtitle }}</p>
           <p *ngIf="!interactiveWeekReady" class="matchup-rollover-note" role="status">Waiting for updated lineup and matchup details.</p>
         </div>
       </div>
@@ -115,6 +109,7 @@
           (keydown.space)="interactiveWeekReady && $event.preventDefault(); openMatchupDetailFromOverview(matchup)"
         >
           <div class="matchup-primary">
+            <p *ngIf="seriesChip(matchup) as chip" class="matchup-series-chip" data-series-chip>{{ chip }}</p>
             <div class="matchup-scoreboard">
               <div class="matchup-team matchup-team--left">
                 <app-team-identity
@@ -133,7 +128,10 @@
                   [interactive]="false"
                   size="large"
                 ></app-team-identity>
-                <ng-container *ngTemplateOutlet="teamContext; context: { $implicit: matchup.left.context }"></ng-container>
+                <span *ngIf="seriesSide(matchup, 'left') as seriesTeam; else leftContext" class="matchup-series-seed"><ng-container *ngIf="seriesTeam.seed !== null">#{{ seriesTeam.seed }} seed</ng-container></span>
+                <ng-template #leftContext>
+                  <ng-container *ngTemplateOutlet="teamContext; context: { $implicit: matchup.left.context }"></ng-container>
+                </ng-template>
               </div>
 
               <div
@@ -180,11 +178,35 @@
                   size="large"
                   align="end"
                 ></app-team-identity>
-                <ng-container *ngTemplateOutlet="teamContext; context: { $implicit: matchup.right.context }"></ng-container>
+                <span *ngIf="seriesSide(matchup, 'right') as seriesTeam; else rightContext" class="matchup-series-seed"><ng-container *ngIf="seriesTeam.seed !== null">#{{ seriesTeam.seed }} seed</ng-container></span>
+                <ng-template #rightContext>
+                  <ng-container *ngTemplateOutlet="teamContext; context: { $implicit: matchup.right.context }"></ng-container>
+                </ng-template>
               </div>
 
               <mat-icon *ngIf="interactiveWeekReady" class="matchup-primary-chevron" aria-hidden="true">chevron_right</mat-icon>
             </div>
+
+            <div *ngIf="seriesRunningLine(matchup) as running" class="matchup-series-line" data-series-line>
+              <span>{{ running.legs }}</span>
+              <strong>{{ running.total }}</strong>
+              <span *ngIf="running.lead">{{ running.lead }}</span>
+            </div>
+            <ng-container *ngIf="seriesChance(matchup) as seriesChance">
+              <p class="matchup-series-chance-label" data-series-chance-label>{{ seriesChance.label }}</p>
+              <app-win-chance-bar
+                class="matchup-win-chance"
+                [left]="seriesChance.left"
+                [right]="seriesChance.right"
+                [leftRaw]="seriesChance.leftRaw"
+                [rightRaw]="seriesChance.rightRaw"
+                [deterministic]="seriesChance.deterministic"
+                [compact]="true"
+                [label]="seriesChance.label"
+                [leftName]="teamShortName(matchup.left.team)"
+                [rightName]="teamShortName(matchup.right.team)"
+              ></app-win-chance-bar>
+            </ng-container>
 
             <ng-container *ngIf="fantasyContextState$ | async as chanceState">
               <p *ngIf="interactiveWeekReady && matchup.completionState !== 'final' && !matchupProjection(matchup, chanceState.context)"
@@ -541,4 +563,36 @@
       </div>
     </div>
   </div>
+</ng-template>
+
+<ng-template #standingRows let-context>
+      <div class="weekly-context-rows">
+        <div
+          *ngFor="let row of context.standings"
+          class="weekly-context-row weekly-standing-row"
+          [class.weekly-standing-row--eliminated]="playoffFlag(row) === 'e'"
+          [class.weekly-standing-row--playoff-cutline]="row.displayPlace === playoffCutlineStartPlace"
+        >
+          <strong class="weekly-standing-rank">{{ row.displayPlace }}</strong>
+          <span class="weekly-team-logo">
+            <span class="weekly-team-avatar">
+              <img *ngIf="row.team.Avatar" [src]="row.team.Avatar" alt="" />
+              <span *ngIf="!row.team.Avatar">{{ teamShortName(row.team).slice(0, 2) }}</span>
+            </span>
+            <app-champion-badge *ngIf="row.team.IsDefendingChampion" class="weekly-team-champion" title="Defending Champion"></app-champion-badge>
+          </span>
+          <span class="weekly-team-identity weekly-team-identity--short">{{ teamShortName(row.team) }}<sup *ngIf="playoffFlag(row) as flag" class="weekly-standing-flag" [attr.aria-label]="playoffFlagLabel(row)" [title]="playoffFlagLabel(row)">{{ playoffFlagText(row) }}</sup></span>
+          <span class="weekly-team-identity weekly-team-identity--full">{{ teamDisplayName(row.team) }}<sup *ngIf="playoffFlag(row) as flag" class="weekly-standing-flag" [attr.aria-label]="playoffFlagLabel(row)" [title]="playoffFlagLabel(row)">{{ playoffFlagText(row) }}</sup></span>
+          <strong class="weekly-standing-record">{{ row.record }}</strong>
+          <strong
+            class="weekly-standing-movement"
+            [class.weekly-standing-movement--up]="row.placeDelta !== null && row.placeDelta > 0"
+            [class.weekly-standing-movement--down]="row.placeDelta !== null && row.placeDelta < 0"
+            [class.weekly-standing-movement--none]="row.placeDelta === null || row.placeDelta === 0"
+            [attr.aria-label]="standingMovementLabel(row.placeDelta)"
+            [title]="standingMovementLabel(row.placeDelta)"
+          ><span aria-hidden="true">{{ standingMovementText(row.placeDelta) }}</span></strong>
+        </div>
+        <p *ngIf="playoffLegend.clinched || playoffLegend.eliminated" class="weekly-standing-legend"><span *ngIf="playoffLegend.clinched"><b>x</b> clinched</span><span *ngIf="playoffLegend.eliminated"><b>e</b> eliminated</span></p>
+      </div>
 </ng-template>

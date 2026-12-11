@@ -51,6 +51,8 @@ export class WinChanceBarComponent {
   @Input() compact = false;
   @Input() leftName = '';
   @Input() rightName = '';
+  /** Names the chance when it is not the weekly win chance, for example "Chance to advance" of a playoff series. */
+  @Input() label = '';
 
   private formatChance(rounded: number, raw: number | null | undefined): string {
     if (!this.deterministic && raw != null && Number.isFinite(raw)) {
@@ -75,6 +77,6 @@ export class WinChanceBarComponent {
   get ariaLabel(): string {
     const left = this.leftName ? `${this.leftName} ` : '';
     const right = this.rightName ? `${this.rightName} ` : '';
-    return `${this.estimated ? 'Estimated win chance' : 'Win chance'}: ${left}${this.spokenChance(this.leftLabel)}, ${right}${this.spokenChance(this.rightLabel)}`;
+    return `${this.label || (this.estimated ? 'Estimated win chance' : 'Win chance')}: ${left}${this.spokenChance(this.leftLabel)}, ${right}${this.spokenChance(this.rightLabel)}`;
   }
 }

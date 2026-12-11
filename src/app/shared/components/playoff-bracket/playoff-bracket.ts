@@ -1,0 +1,131 @@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+
+import {
+  formatPlayoffChance,
+  formatPlayoffPoints,
+  type PlayoffBracketView,
+  type PlayoffRoundView,
+  type PlayoffSeriesView,
+  type PlayoffSideView
+} from '../../utils/playoff-bracket-view.util';
+import { TeamIdentityComponent, type TeamIdentityElement } from '../team-identity/team-identity';
+import { WinChanceBarComponent } from '../win-chance-bar/win-chance-bar';
+
+export type PlayoffBracketVariant = 'full' | 'compact';
+
+/**
+ * Display of the generated playoff bracket (Matchups.json `Playoffs`). The component only lays out
+ * rounds, series and the generator's totals/chances; it never decides who advanced or computes a chance.
+ */
+@Component({
+  selector: 'app-playoff-bracket',
+  standalone: true,
+  imports: [CommonModule, TeamIdentityComponent, WinChanceBarComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './playoff-bracket.html',
+  styleUrl: './playoff-bracket.scss'
+})
+export class PlayoffBracketComponent implements OnChanges {
+  @Input({ required: true }) view!: PlayoffBracketView;
+  @Input() variant: PlayoffBracketVariant = 'full';
+  /** Team identities open the team dialog; only for the current season (FDS-007). */
+  @Input() interactive = false;
+
+  readonly logoAbbr: readonly TeamIdentityElement[] = ['logo', 'abbr'];
+  readonly logoName: readonly TeamIdentityElement[] = ['logo', 'name'];
+
+  /** Round shown on narrow screens; defaults to the current round and follows a changed view. */
+  selectedRound: number | null = null;
+  /** Null until the user toggles; then the user's choice wins over the default. */
+  private consolationToggle: boolean | null = null;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['view']) {
+      const rounds = this.view?.rounds ?? [];
+      if (this.selectedRound === null || !rounds.some(round => round.round === this.selectedRound)) {
+        this.selectedRound = this.view?.currentRound ?? rounds[0]?.round ?? null;
+      }
+    }
+  }
+
+  selectRound(round: number): void {
+    this.selectedRound = round;
+  }
+
+  /**
+   * A consolation bracket that has more games than the first main round starts collapsed so it does not push
+   * the main bracket out of view; a smaller one is shown right away.
+   */
+  get consolationOpen(): boolean {
+    if (this.consolationToggle !== null) return this.consolationToggle;
+    const firstRoundSize = this.view.rounds[0]?.series.length ?? 0;
+    const consolationSize = this.view.consolation.reduce((sum, round) => sum + round.series.length, 0);
+    return consolationSize <= firstRoundSize;
+  }
+
+  toggleConsolation(): void {
+    this.consolationToggle = !this.consolationOpen;
+  }
+
+  get consolationGames(): number {
+    return this.view.consolation.reduce((sum, round) => sum + round.series.length, 0);
+  }
+
+  /** Compact tile: only the current and the next round (all rounds when none is current). */
+  compactRounds(rounds: PlayoffRoundView[]): PlayoffRoundView[] {
+    const current = this.view.currentRound;
+    if (current === null) return rounds;
+    return rounds.filter(round => round.round === current || round.round === current + 1);
+  }
+
+  /** The per-series title in the compact tile is only useful when the series of a round are not alike. */
+  seriesTitlesDiffer(round: PlayoffRoundView): boolean {
+    return new Set(round.series.map(series => series.title)).size > 1;
+  }
+
+  trackRound(_: number, round: PlayoffRoundView): string { return round.key; }
+  trackSeries(_: number, series: PlayoffSeriesView): string { return series.id; }
+
+  sideName(side: PlayoffSideView): string {
+    return side.team?.Team?.trim() || side.team?.Owner?.trim() || (side.teamId !== null ? `Team ${side.teamId}` : 'TBD');
+  }
+
+  /** Per-leg text under a series: finished legs with their score, the running leg as live. */
+  legSummary(series: PlayoffSeriesView): string[] {
+    if (series.legCount < 2 || series.state === 'not-started') return [];
+    return series.legs.map(leg => {
+      const a = series.sides[0].legPoints[leg.index];
+      const b = series.sides[1].legPoints[leg.index];
+      if (leg.state === 'final' && a !== null && b !== null) {
+        return `Leg ${leg.index + 1} ${formatPlayoffPoints(a)}–${formatPlayoffPoints(b)}`;
+      }
+      if (leg.isCurrent && series.state === 'in-progress') return `Leg ${leg.index + 1} live`;
+      return `Leg ${leg.index + 1}`;
+    });
+  }
+
+  showTotals(series: PlayoffSeriesView): boolean {
+    return series.state !== 'not-started' && series.resolved;
+  }
+
+  chanceLabel(series: PlayoffSeriesView): string {
+    return series.category === 'championship' && series.round < series.roundCount ? 'Chance to advance' : 'Chance to win';
+  }
+
+  chanceText(series: PlayoffSeriesView, side: PlayoffSideView): string | null {
+    return side.chance === null ? null : formatPlayoffChance(side.chance, side.chanceRaw, series.chanceDeterministic);
+  }
+
+  /** Short statement under a series, for example "Live · 74% to advance". */
+  seriesStatus(series: PlayoffSeriesView): string {
+    if (series.state === 'final') return 'Final';
+    if (series.state === 'in-progress') {
+      return 'Live';
+    }
+    if (!series.resolved) return 'Waiting for earlier games';
+    return 'Upcoming';
+  }
+
+  points(value: number | null): string { return formatPlayoffPoints(value); }
+}
