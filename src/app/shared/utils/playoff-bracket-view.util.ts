@@ -1,3 +1,4 @@
+import { getDraftRoundColor } from './draft-ui.util';
 import type {
   MatchupsReadModel,
   PlayoffSeries,
@@ -55,22 +56,22 @@ export interface PlayoffStakeView {
   /** Placement label ("Champion", "Runner-up", "3rd place"); null without an achievement. */
   achievement: string | null;
   /** Draft positions; the draft type is only named when several drafts are configured. */
-  drafts: { label: string | null; position: number }[];
+  drafts: { label: string | null; position: number; color: string }[];
 }
 
-function stakeView(who: 'W' | 'L', stake: PlayoffStakeSide): PlayoffStakeView | null {
+function stakeView(who: 'W' | 'L', stake: PlayoffStakeSide, maxPosition: number): PlayoffStakeView | null {
   const advance = stake.Advances?.Title ?? null;
   const achievement = stake.Achievement ? (ACHIEVEMENT_LABELS[stake.Achievement] ?? null) : null;
   const positions = stake.DraftPositions ?? [];
-  const drafts = positions.map(item => ({ label: positions.length > 1 ? item.DraftType.replace(/_/g, ' ') : null, position: item.Position }));
+  const drafts = positions.map(item => ({ label: positions.length > 1 ? item.DraftType.replace(/_/g, ' ') : null, position: item.Position, color: getDraftRoundColor(item.Position, maxPosition) }));
   if (!advance && !achievement && drafts.length === 0) { return null; }
   return { who, advance, achievement, drafts };
 }
 
 /** Winner and loser stakes as published; a side without anything to show is left out. */
-function stakeViews(series: PlayoffSeries): PlayoffStakeView[] {
+function stakeViews(series: PlayoffSeries, maxPosition: number): PlayoffStakeView[] {
   if (!series.Stakes) { return []; }
-  return [stakeView('W', series.Stakes.Winner), stakeView('L', series.Stakes.Loser)].filter((item): item is PlayoffStakeView => item !== null);
+  return [stakeView('W', series.Stakes.Winner, maxPosition), stakeView('L', series.Stakes.Loser, maxPosition)].filter((item): item is PlayoffStakeView => item !== null);
 }
 
 export interface PlayoffSeriesView {
@@ -177,6 +178,8 @@ export function buildPlayoffBracketView(
   const playoffs = model?.Playoffs;
   const allSeries = playoffs?.Series ?? [];
   if (!playoffs || allSeries.length === 0) return null;
+  // The colour scale runs over the draft positions published for this bracket (as the draft board runs over its rounds); nothing is assumed about the league size.
+  const maxDraftPosition = Math.max(1, ...allSeries.flatMap(series => [series.Stakes?.Winner, series.Stakes?.Loser].flatMap(side => (side?.DraftPositions ?? []).map(item => item.Position))));
 
   const teamByID = new Map(teams.map(team => [Number(team.TeamID), team]));
   const resolveTeam = (teamId: number | null | undefined) =>
@@ -250,7 +253,7 @@ export function buildPlayoffBracketView(
       leaderTeamId: series.LeaderTeamID,
       winnerTeamId: series.WinnerTeamID,
       resultLabels: series.ResultLabels ? { winner: series.ResultLabels.Winner, loser: series.ResultLabels.Loser } : null,
-      stakes: stakeViews(series),
+      stakes: stakeViews(series, maxDraftPosition),
       overallPlaces: series.OverallPlaces ? { winner: series.OverallPlaces.Winner, loser: series.OverallPlaces.Loser } : null,
       chanceKnown,
       chanceDeterministic: series.SeriesWinProbabilityIsDeterministic === true,
