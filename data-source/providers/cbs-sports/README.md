@@ -95,6 +95,7 @@ Jeder aktive Ranking-Ordner verwendet denselben Grundvertrag:
 - `source_player_id` wird aus dem offiziellen CBS-NFL-Spielerlink `/nfl/players/<id>/...` übernommen und ist eine CBS-ID, keine Sleeper-ID.
 - Für Kicker erfolgt die deterministische Sortierung nach `projected_fantasy_points`, danach FGM, XPM und `source_player_id`.
 - Für QB/RB/WR/TE erfolgt die deterministische Sortierung nach `projected_fantasy_points`, danach `source_player_id`.
+- Offense validiert alle angeforderten Seiten vor der ersten lokalen Veröffentlichung. Ein unerwarteter Source-Positionswert darf nur bei einem vollständig belegten, identischen Cross-Page-Duplikat (gleiche CBS-ID, Source-Position, Name, Team, Saison und sämtliche Felder bei identischer Feldmenge) als redundante Zeile entfallen; die korrekte Zeile muss auf ihrer eigentlichen Positionsseite im selben Batch vorhanden sein. Die Raw-Seiten bleiben unverändert, source_rank behält die Quellreihenfolge, Rank wird neu vergeben. Diagnose wird auch bei unverändertem Ranking ausgegeben. Kein Re-Labeling, kein Name-Override, keine Identity-Mapping-Änderung; bei fehlender oder widersprüchlicher Evidenz bleibt der gesamte Batch unveröffentlicht. Siehe SOURCE_AUDIT.md (#1818; Live-Validierung ausstehend).
 
 ## Qualitäts- und Completeness-Gates
 
@@ -103,7 +104,7 @@ Die Fetcher veröffentlichen nur, wenn unter anderem folgende Prüfungen bestehe
 - Source-Identität entspricht explizit `Rest of Season Proj Fantasy Football <Position> Stats`.
 - Non-PPR-Projection-Kontext ist vorhanden.
 - mindestens 20 Zeilen pro Position werden gefunden.
-- jede Zeile hat eine eindeutige CBS-Spieler-ID.
+- jede Zeile hat eine pro Tabelle eindeutige CBS-Spieler-ID; auch auf einzeln zulässigen Positionsseiten dürfen sich Source-Position, Name, Team und Saison derselben CBS-ID nicht widersprechen. Die bestehende RB-/TE-Zulässigkeit identischer Fullback-Identitäten bleibt erhalten; keine positionsübergreifende Eindeutigkeit aller IDs wird erzwungen.
 - Games Played liegt im plausiblen NFL-Bereich.
 - FPPG stimmt innerhalb der jeweiligen Rundung plausibel mit FPTS / Games Played überein.
 - eine unerwartete Pagination blockiert die Veröffentlichung.
