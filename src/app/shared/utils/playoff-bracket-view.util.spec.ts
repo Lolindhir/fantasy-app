@@ -5,6 +5,8 @@ import type {
   PlayoffSeriesCategory,
   PlayoffSeriesState
 } from '../../core/models/matchup.models';
+import type { FantasyTeamSummary } from '../../core/models/league.models';
+import { buildScheduleOverview } from './weeks-view.util';
 import {
   buildPlayoffBracketView,
   buildPlayoffMiniView,
@@ -313,6 +315,22 @@ describe('playoff-bracket-view.util', () => {
       expect(chips.get('3')?.label).toBe('2nd place');
       expect(chips.get('1')?.label).toBe('3rd place');
       expect(chips.get('6')?.label).toBe('4th place');
+    });
+  });
+
+  describe('schedule placeholders for unpublished playoff weeks', () => {
+    it('adds planned games for weeks missing in Matchups, from the Playoffs block only', () => {
+      const overview = buildScheduleOverview(fourTeamLive(), teams(6) as unknown as FantasyTeamSummary[], true);
+      const weeks = overview.upcoming.map(row => row.week);
+      expect(weeks).toEqual([...weeks].sort((a, b) => a - b));
+      const planned = overview.upcoming.filter(row => row.plannedGames.length > 0);
+      expect(planned.length).toBeGreaterThan(0);
+      expect(planned.every(row => row.matchups.length === 0 && row.isPlayoff)).toBeTrue();
+      expect(planned.flatMap(row => row.plannedGames).map(game => game.sides.join(' ')).join(' ')).toContain('Winner');
+    });
+
+    it('adds nothing for archived seasons', () => {
+      expect(buildScheduleOverview(fourTeamLive(), teams(6) as unknown as FantasyTeamSummary[], false).played.every(row => row.plannedGames.length === 0)).toBeTrue();
     });
   });
 
