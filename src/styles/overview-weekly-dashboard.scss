@@ -1000,3 +1000,179 @@ app-league-matchups {
   color: #94a3b8; font-size: 0.58rem; font-weight: 650;
 }
 .weekly-standing-legend b { color: #64748b; font-weight: 900; }
+
+/* Playoffs tile and series cards (playoff weeks). Display only; values come from the generated Playoffs block. */
+.weekly-context-half--playoffs {
+  display: flex;
+  flex-direction: column;
+}
+
+.weekly-playoffs-heading { gap: 6px; }
+
+.weekly-playoffs-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.weekly-playoffs-toggle {
+  display: inline-flex;
+  margin-left: auto;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+
+  button {
+    padding: 2px 8px;
+    border: 0;
+    background: #fff;
+    color: #64748b;
+    font: inherit;
+    font-size: 0.58rem;
+    font-weight: 850;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .weekly-playoffs-toggle--active {
+    background: #f5f3ff;
+    color: #6d28d9;
+  }
+}
+
+.weekly-playoffs-body { flex: 1 1 auto; padding: 8px 10px; }
+
+.weekly-playoffs-caption {
+  margin: 0 0 4px;
+  color: var(--weekly-muted);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.weekly-playoffs-link {
+  padding: 6px 10px 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  color: var(--weekly-accent);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.matchup-playoff-subtitle {
+  margin: 2px 0 0;
+  color: var(--weekly-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.matchup-series-chip {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-size: 0.66rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.matchup-series-seed {
+  color: var(--weekly-muted);
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.matchup-series-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 10px;
+  margin-top: 6px;
+  color: var(--weekly-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+
+  strong { color: var(--weekly-text); font-weight: 850; }
+}
+
+.matchup-series-chance-label {
+  margin: 8px 0 2px;
+  text-align: center;
+  color: var(--weekly-muted);
+  font-size: 0.62rem;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Playoff status chip in the detailed standings row (display of the generated bracket state; never dims a team). */
+.standing-detailed-chip {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.standing-detailed-chip--final {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.standings-playoffs-card {
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+
+  h2 { margin: 0 0 10px; color: #172033; font-size: 1.08rem; font-weight: 850; }
+}
+
+.standings-playoffs-champion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #15803d;
+  font-size: 0.8rem;
+  font-weight: 850;
+}
+
+.standings-regular-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 12px;
+  background: #fff;
+  color: #172033;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .standing-detailed-chip { padding: 1px 5px; font-size: 0.56rem; letter-spacing: 0; }
+  .standing-detailed-form-line:has(.standing-detailed-chip) .standing-detailed-form { gap: 1px; }
+}

@@ -1,12 +1,47 @@
 <div class="standings-page" *ngIf="vm$ | async as vm">
-  <app-current-standings
-    variant="detailed"
-    [playoffTeams]="vm.playoffTeams"
-    [statistics]="vm.currentStatistics"
-    [injuryImpact]="vm.currentInjuryImpact"
-    [standings]="vm.currentStandings"
-    [playoffOdds]="vm.playoffOdds"
-  ></app-current-standings>
+  <section *ngIf="vm.playoffView as bracket" class="standings-playoffs-card" data-standings-bracket>
+    <h2>Playoffs</h2>
+    <p *ngIf="bracket.champion as champion" class="standings-playoffs-champion">
+      Champion: {{ champion.Team || champion.Owner }}
+    </p>
+    <app-playoff-bracket [view]="bracket" variant="full"></app-playoff-bracket>
+  </section>
+
+  <ng-container *ngIf="!vm.archivedCurrent">
+    <ng-container *ngIf="vm.playoffMode !== 'none'; else plainStandings">
+      <button
+        type="button"
+        class="standings-regular-toggle"
+        data-regular-season-toggle
+        [attr.aria-expanded]="regularSeasonOpen"
+        (click)="regularSeasonOpen = !regularSeasonOpen"
+      >
+        <span>Regular Season · Final</span>
+        <span aria-hidden="true">{{ regularSeasonOpen ? '▾' : '▸' }}</span>
+      </button>
+      <app-current-standings
+        *ngIf="regularSeasonOpen"
+        variant="detailed"
+        title="Final table"
+        [playoffTeams]="vm.playoffTeams"
+        [statistics]="vm.currentStatistics"
+        [injuryImpact]="vm.currentInjuryImpact"
+        [standings]="vm.currentStandings"
+        [playoffOdds]="vm.playoffOdds"
+        [statusChips]="vm.playoffChips"
+      ></app-current-standings>
+    </ng-container>
+    <ng-template #plainStandings>
+      <app-current-standings
+        variant="detailed"
+        [playoffTeams]="vm.playoffTeams"
+        [statistics]="vm.currentStatistics"
+        [injuryImpact]="vm.currentInjuryImpact"
+        [standings]="vm.currentStandings"
+        [playoffOdds]="vm.playoffOdds"
+      ></app-current-standings>
+    </ng-template>
+  </ng-container>
 
   <app-playoff-picture
     *ngIf="vm.playoffOdds as odds"
@@ -16,5 +51,6 @@
 
   <app-season-archive
     [history]="vm.seasonHistory"
+    [expandedSeason]="vm.expandedSeason"
   ></app-season-archive>
 </div>

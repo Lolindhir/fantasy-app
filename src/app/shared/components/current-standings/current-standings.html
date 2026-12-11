@@ -90,6 +90,12 @@
               </span>
             </ng-container>
             <app-playoff-odds-pill *ngIf="playoffTeamOdds(row) as odds" class="standing-detailed-playoffs" [team]="odds"></app-playoff-odds-pill>
+            <span
+              *ngIf="statusChips?.get('' + row.team.TeamID) as chip"
+              class="standing-detailed-chip"
+              [class.standing-detailed-chip--final]="chip.tone === 'final'"
+              data-playoff-chip
+            >{{ chip.label }}</span>
           </div>
         </div>
 
