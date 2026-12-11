@@ -15,7 +15,7 @@ import sys
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 from typing import Any
@@ -464,7 +464,9 @@ def _quantile(values: list[float], q: float) -> float | None:
     return round(ordered[lower] * (1 - weight) + ordered[upper] * weight, 2)
 
 
-def _player_family_percentiles(player: dict[str, Any]) -> dict[str, float | None]:
+def _player_family_percentiles(
+    player: dict[str, Any], *, adp_usable: bool = True
+) -> dict[str, float | None]:
     market = player.get("market") if isinstance(player.get("market"), dict) else {}
     market_values = []
     for provider in market.values():
@@ -477,7 +479,7 @@ def _player_family_percentiles(player: dict[str, Any]) -> dict[str, float | None
 
     adp = player.get("redraft_adp") if isinstance(player.get("redraft_adp"), dict) else {}
     primary = adp.get("primary") if isinstance(adp.get("primary"), dict) else {}
-    redraft_value = ops.optional_number(primary.get("percentile")) if primary.get("listed") else None
+    redraft_value = ops.optional_number(primary.get("percentile")) if adp_usable and primary.get("listed") else None
 
     projections = player.get("projections") if isinstance(player.get("projections"), dict) else {}
     summary = projections.get("summary") if isinstance(projections.get("summary"), dict) else {}
@@ -490,7 +492,10 @@ def _player_family_percentiles(player: dict[str, Any]) -> dict[str, float | None
     }
 
 
-def _replacement_boundaries(players: list[dict[str, Any]], quantile: float) -> dict[str, dict[str, Any]]:
+def _replacement_boundaries(
+    players: list[dict[str, Any]], quantile: float, *,
+    unusable_adp_positions: set[str] | None = None,
+) -> dict[str, dict[str, Any]]:
     buckets: dict[str, dict[str, list[float]]] = {
         position: {"dynasty_market": [], "redraft_adp": [], "season_projection": []}
         for position in sorted(POSITIONS)
@@ -506,7 +511,9 @@ def _replacement_boundaries(players: list[dict[str, Any]], quantile: float) -> d
         if position not in POSITIONS:
             continue
         counts[position] += 1
-        for family, value in _player_family_percentiles(player).items():
+        for family, value in _player_family_percentiles(
+            player, adp_usable=position not in (unusable_adp_positions or set())
+        ).items():
             if value is not None:
                 buckets[position][family].append(value)
 
@@ -530,9 +537,11 @@ def _replacement_relevance(
     player: dict[str, Any],
     boundaries: dict[str, dict[str, Any]],
     near_distance: float,
+    *,
+    adp_usable: bool = True,
 ) -> dict[str, Any]:
     position = str(player.get("position") or "").upper()
-    current = _player_family_percentiles(player)
+    current = _player_family_percentiles(player, adp_usable=adp_usable)
     position_boundaries = (boundaries.get(position) or {}).get("families") or {}
     distances: dict[str, float | None] = {}
     comparable: list[float] = []
@@ -961,7 +970,9 @@ def validate_output(data: dict[str, Any]) -> None:
         raise FreeAgentMovementMaterializationError("Movement output contains unsupported position")
 
 
-def build(root: Path, config_path: Path, previous_free_agent_path: Path | None = None) -> dict[str, Any]:
+def build(root: Path, config_path: Path, previous_free_agent_path: Path | None = None, *,
+          source_as_of: datetime | None = None) -> dict[str, Any]:
+    source_as_of = source_as_of or ops.run_instant_utc()
     config = load_json(config_path)
     if not isinstance(config, dict):
         raise FreeAgentMovementMaterializationError("Movement materialization config must be an object")
@@ -1009,10 +1020,31 @@ def build(root: Path, config_path: Path, previous_free_agent_path: Path | None =
 
     histories: dict[str, SourceHistory] = {}
     history_issues: list[dict[str, Any]] = []
+    observation_records: dict[str, dict[str, Any]] = {}
+    unusable_adp_positions: set[str] = set()
     for definition in catalog["sources"]:
         if not definition.get("active"):
             continue
         try:
+            usable, observation_source, availability_issue = ops.evaluate_catalog_source_observation(
+                root, definition, as_of=source_as_of
+            )
+            if observation_source is not None:
+                observation_records[definition["source_id"]] = {
+                    "path": observation_source.relative_path,
+                    "content_sha256": observation_source.content_sha256,
+                    "source_timestamp": observation_source.source_timestamp,
+                    "usable": usable,
+                }
+            if availability_issue is not None:
+                history_issues.append(availability_issue)
+            if not usable:
+                if definition["output"]["section"] == "redraft_adp":
+                    unusable_adp_positions.update(
+                        str(position).upper()
+                        for position in (definition.get("roles") or {}).get("primary_for_positions", [])
+                    )
+                continue
             histories[definition["source_id"]] = _build_source_history(
                 root,
                 definition,
@@ -1032,7 +1064,10 @@ def build(root: Path, config_path: Path, previous_free_agent_path: Path | None =
         history_issues.append({"severity": "info", "kind": "configured_source_not_materialized", **pending})
 
     replacement_cfg = config["replacement_relevance"]
-    boundaries = _replacement_boundaries(players.get("players") or [], float(replacement_cfg["owned_boundary_quantile"]))
+    boundaries = _replacement_boundaries(
+        players.get("players") or [], float(replacement_cfg["owned_boundary_quantile"]),
+        unusable_adp_positions=unusable_adp_positions,
+    )
     discoveries: list[dict[str, Any]] = []
     discovery_positions: Counter[str] = Counter()
     priority_counts: Counter[str] = Counter()
@@ -1045,7 +1080,10 @@ def build(root: Path, config_path: Path, previous_free_agent_path: Path | None =
         position = str(player.get("position") or "").upper()
         if position not in POSITIONS:
             continue
-        replacement = _replacement_relevance(player, boundaries, float(replacement_cfg["near_distance_percentile_points"]))
+        replacement = _replacement_relevance(
+            player, boundaries, float(replacement_cfg["near_distance_percentile_points"]),
+            adp_usable=position not in unusable_adp_positions,
+        )
         adp, adp_crossed, adp_coverage, adp_deltas = _adp_movement(
             player, _primary_adp_source(histories, position), windows, thresholds["adp"]
         )
@@ -1144,6 +1182,7 @@ def build(root: Path, config_path: Path, previous_free_agent_path: Path | None =
         "player_input_fingerprint": players.get("input_fingerprint"),
         "previous_free_agent_input_fingerprint": (previous_free_agents or {}).get("input_fingerprint"),
         "source_records": source_records,
+        "source_observations": observation_records,
         "thresholds": thresholds,
         "canonical_league_scoring": canonical_scoring_source,
         "replacement_boundaries": boundaries,
@@ -1159,7 +1198,10 @@ def build(root: Path, config_path: Path, previous_free_agent_path: Path | None =
         ],
     }
     source_quality = free_agents.get("quality") or {}
-    quality_status = "warning" if source_quality.get("status") == "warning" else "ok"
+    quality_status = "warning" if (
+        source_quality.get("status") == "warning"
+        or any(issue.get("severity") == "warning" for issue in history_issues)
+    ) else "ok"
     history_status = "partial" if history_issues else "full"
     materiality_thresholds = dict(thresholds)
     if market_value_materiality is not None:
@@ -1180,6 +1222,7 @@ def build(root: Path, config_path: Path, previous_free_agent_path: Path | None =
             "comparison_anchor_policy": "calendar windows are anchored to the evaluation date; each source uses the last available snapshot at or before the cutoff",
             "previous_free_agent_signals": {"status": "available" if previous_free_agents is not None else "not_available", "input_fingerprint": (previous_free_agents or {}).get("input_fingerprint")},
             "ranking_histories": source_records,
+            "ranking_observations": observation_records,
         },
         "comparison_windows_days": windows,
         "materiality_thresholds": materiality_thresholds,

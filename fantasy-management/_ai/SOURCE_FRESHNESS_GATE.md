@@ -2,12 +2,13 @@
 
 ## Zweck
 
-Das Source Freshness Gate trennt zwei Fragen, die nicht vermischt werden dürfen:
+Das Source Freshness Gate trennt drei Fragen, die nicht vermischt werden dürfen:
 
-1. **Wurde eine überwachte Fantasy-Operations-Quelle im aktuellen Morgenzyklus erfolgreich geprüft?**
+1. **Wurde eine überwachte Fantasy-Operations-Quelle im aktuellen Morgenzyklus technisch erfolgreich geprüft?**
 2. **Hat sich ihr Inhalt gegenüber dem letzten gespeicherten Stand verändert?**
+3. **Sind die aktuell beobachteten Daten fachlich nutzbar?**
 
-Ein erfolgreicher Abruf mit unverändertem Inhalt ist `fresh`. `--skip-unchanged` darf deshalb niemals als Fehler- oder Stale-Signal interpretiert werden.
+Ein erfolgreicher Abruf mit unverändertem Inhalt ist technisch frisch. `--skip-unchanged` darf deshalb niemals als Fehler- oder Stale-Signal interpretiert werden. Für FFC muss zusätzlich die aktuelle, exakt zum Heartbeat passende Qualitätsbeobachtung nutzbar sein.
 
 ## Verträge
 
@@ -17,7 +18,7 @@ Konfiguration:
 
 Erfolgs-Heartbeats der überwachten Morgenquellen:
 
-`fantasy-management/sources/refresh-status/*.json`
+`data-source/market/_status/*.json`
 
 Deterministischer Output:
 
@@ -72,11 +73,12 @@ Damit zählt beispielsweise ein erfolgreicher unveränderter 05:32-FantasyCalc-R
 
 Jede konfigurierte Quelle erhält genau einen Status:
 
-- `fresh`: aktuelle erfolgreiche Refresh-Bestätigung liegt vor;
+- `fresh`: aktuelle erfolgreiche Refresh-Bestätigung und, soweit konfiguriert, nutzbare aktuelle Qualitätsbeobachtung liegen vor;
 - `stale`: ein vorhandener bestätigter Stand erfüllt das aktuelle Zeitfenster/Maximalalter nicht;
 - `missing`: erforderlicher Heartbeat fehlt;
 - `failed`: ein expliziter nicht erfolgreicher Heartbeat liegt vor, falls ein Workflow dies künftig schreibt;
-- `invalid`: Heartbeat ist strukturell oder zeitlich nicht vertrauenswürdig.
+- `invalid`: Heartbeat oder erforderliche Qualitätsbeobachtung ist strukturell, zeitlich oder durch fehlende eindeutige Bindung nicht vertrauenswürdig;
+- `unusable`: der Refresh ist technisch frisch, aber mindestens ein für diesen Gate-Eintrag konfiguriertes Dataset ist fachlich nicht nutzbar.
 
 Der Gesamtstatus ist:
 
@@ -110,15 +112,13 @@ Der Builder unterstützt weiterhin Blocking Inputs für zukünftige ausdrücklic
 
 League und Players gehören nicht zu diesen blockierenden Freshness-Grundlagen; ihre veröffentlichten App-Datensätze bleiben read-only konsumierte Inputs.
 
-## Unabhängige Morgen-Materialisierung und 06:45-Catch-up
+## Konsolidierte Morgen-Pipeline
 
-Jeder erfolgreiche relevante Source- oder Success-Heartbeat-Commit auf `main` darf unmittelbar eine vollständige Fantasy-Operations-Materialisierung anstoßen. Zusätzlich bleiben relevante Änderungen an kanonischen App-Daten wie `League.json`, `Players.json` und `Timestamps.json` normale read-only Input-Trigger für die Materialisierung, ohne dass Fantasy Management deren Erzeugungsworkflow verändert. Für diese Entscheidung gibt es keinen Unterschied zwischen dem Morgenfenster und anderen Tageszeiten.
+Seit #947 gibt es genau einen zentralen Scheduler-Target `fm-daily` um 05:20 Europe/Berlin. Die sechs Provider-Jobs laufen parallel und der Materializer folgt auch bei Teilfehlern. Ein Source- oder Heartbeat-only-Push erzeugt keinen zweiten Materializer-Lauf. Relevante andere Inputs und Materialisierungsänderungen können weiterhin den bestehenden Push-Pfad auslösen; die genaue Entscheidung gehört dem versionierten Trigger-Resolver.
 
-Der DST-sichere 06:45-Europe/Berlin-Lauf bleibt ausschließlich als zusätzlicher Catch-up bestehen. Er ist weder die einzige reguläre Morgen-Materialisierung noch ein Readiness-Beweis für das 07:00-Monitoring. Korrektheit darf nicht davon abhängen, dass GitHub Actions diesen Schedule pünktlich startet oder vor 07:00 beendet. Entsprechend heißt der Konfigurationswert im Freshness-Vertrag `morning_cycle.catch_up_time`; die frühere Bezeichnung `consolidation_time` ist entfernt.
+Der frühere separate 06:45-Catch-up ist entfallen. `morning_cycle.refresh_target_time` dokumentiert den bestehenden Scheduler-Termin; der Legacy-Wert `catch_up_time` ist für neue Reports null. Er ist kein Ausführungs- oder Readiness-Trigger. Der Scheduler behält seine bestehenden Retry- und manuellen Recovery-Pfade; Push-Erfolg allein erfüllt den täglichen Provider-Slot nicht.
 
-Kommt ein erfolgreicher externer Source- oder Heartbeat-Commit verspätet, löst auch er unmittelbar eine neue Materialisierung aus. Ebenso können echte relevante App-Datenänderungen unmittelbar materialisieren. Ein zuvor degradierter Freshness-Stand kann dadurch automatisch auf dem aktuellen `main` neu aufgebaut werden.
-
-Für den 07:00-Consumer gilt ausschließlich der tatsächlich veröffentlichte kanonische Operations-State. Der Consumer liest `source-freshness.json` und beachtet `decision`, `no_event_conclusion_allowed`, `blocking_source_ids`, nicht frische Quellen und `affected_signal_families`; aus der Uhrzeit oder dem 06:45-Schedule darf keine Readiness abgeleitet werden.
+Für den 07:00-Consumer gilt ausschließlich der tatsächlich veröffentlichte kanonische Operations-State. Der Consumer liest `source-freshness.json` und beachtet `decision`, `no_event_conclusion_allowed`, `blocking_source_ids`, nicht frische Quellen und `affected_signal_families`; aus einer Uhrzeit allein darf keine Readiness abgeleitet werden.
 
 ## Materialisierungs-Observability
 
@@ -138,7 +138,7 @@ Diese Werte sind **nur Observability**. Sie werden nicht in `source-freshness.js
 - Fehlende Frische darf nie als negatives Spielersignal interpretiert werden.
 - Letzte gute Source-Daten bleiben erhalten, wenn ein Refresh nicht bestätigt ist.
 - Das Gate erfindet keinen konkreten Fehlergrund aus einem fehlenden Heartbeat.
-- Ein unveränderter, aber erfolgreich geprüfter Source-Stand bleibt vollständig nutzbar.
+- Ein unveränderter, technisch erfolgreich geprüfter und fachlich nutzbarer Source-Stand bleibt nutzbar.
 - Ein Content-Timestamp ist nicht automatisch ein Fetch-Erfolgsnachweis.
 - Fantasy Management darf für eigene Freshness-Zwecke keine App-Produktionspipeline zur Laufzeitabhängigkeit machen.
 - `event_count = 0` ist nur dann ein belastbarer No-Event-Befund, wenn `no_event_conclusion_allowed = true`.
@@ -149,8 +149,9 @@ Technische Source-Freshness, Dataset-Coverage und Consumer-Criticality sind getr
 
 - Ein technisch erfolgreicher Abruf mit gültigem HTTP-/JSON-/Schema-/Plausibilitätsvertrag darf als erfolgreicher Source-Refresh bestätigt werden, auch wenn ein einzelnes Dataset aktuell zu wenig Coverage für die fachliche Nutzung besitzt.
 - Ein Dataset mit `insufficient_coverage` darf dadurch nicht automatisch aktuell nutzbar werden. Der letzte gute normalisierte Snapshot bleibt erhalten, aber eine aktuelle Source-Observation muss den Dataset-Zustand explizit als nicht nutzbar markieren.
-- Fantasy Operations darf einen solchen Last-Good-Snapshot nicht still als aktuellen Input konsumieren, sobald eine aktuelle Observation seine Usability verneint.
-- `source-freshness.json` bewertet weiterhin die technische Refresh-Bestätigung der überwachten Source. Dataset-Usability wird über den jeweiligen Source-/Dataset-Quality-Vertrag bewertet.
+- Fantasy Operations darf einen solchen Last-Good-Snapshot nicht still als aktuellen Input konsumieren, sobald die konfigurierte Observation fehlt oder die gemeinsam validierten Sample-Fakten seine Usability verneinen. Das Sample-Alter wird bei jeder Auswertung aus dem Sample-Enddatum und dem expliziten UTC-Auswertungszeitpunkt berechnet (Operations-Run-Instant bzw. Gate-Zeitpunkt; historischer Replay mit eigenem As-of). Ein am Beobachtungstag 45 Tage altes Sample wird am Folgetag auch ohne neue Provider-Datei unbrauchbar; die Consumer-Fingerprints berücksichtigen den Usability-Wechsel statt eines täglichen Uhr-Ticks.
+- Jeder produktive Provider-Heartbeat enthält additiv `run_id` und `run_attempt` des tatsächlich ausführenden GitHub-Runs sowie dessen Trigger. Legacy-Heartbeats bleiben als historische Evidenz lesbar, beweisen für die neue Workflow-Health-Zuordnung aber keine eindeutige erfolgreiche Ausführung.
+- `source-freshness.json` bewertet technische Refresh-Bestätigung und konfigurierte Dataset-Usability getrennt. FFC bindet die im aktuellen Abruf geänderte Observation mit SHA-256 und Observation-Zeitstempel an den Success-Heartbeat; beide aktiven offensiven Datasets müssen für den Status `fresh` nutzbar sein. Bei unbrauchbaren Daten bleibt `refresh_status=fresh`, aber der Gate-Status ist `unusable`. Der Kicker-Consumer bleibt inaktiv im aktuellen Katalog.
 - Die Monitoring-Criticality darf aus einem kanonischen NFL-Domain-Context abgeleitet werden. Der Scheduler bestimmt weiterhin nur die Ausführungsgelegenheit und keine fachliche Saisonphase.
 
 Für FFC ist der erste produktive Vertrag:
@@ -159,7 +160,7 @@ Für FFC ist der erste produktive Vertrag:
 - in Postseason bzw. nach Ende der Regular Season wird FFC für diesen Freshness-Consumer aus der erwarteten Population genommen;
 - die Phase stammt aus dem kanonischen NFL Schedule unter `data-source/nfl/schedules/<season>.json`, nicht aus Sleeper- oder Workflow-Kalenderheuristik.
 
-Diese Policy ändert keine technische Validierungsgrenze. Malformed Payload, falsche Source-Identity, ungültige Teamzahl, veraltetes Sample oder mathematisch inkonsistente Playerdaten bleiben technische Fehler und erzeugen keinen Success-Heartbeat.
+Diese Policy ändert keine Validierungsgrenze. Malformed Payload, falsche Source-Identity, ungültige Teamzahl oder mathematisch inkonsistente Playerdaten bleiben technische Fehler und erzeugen keinen Success-Heartbeat. Ein strukturell valides Sample jenseits der unveränderten Altersgrenze (standardmäßig 45 Tage) ist dagegen ausdrücklich nicht publizierbar, kann jedoch als technische Beobachtung mit `sample_age_status=stale` erfasst werden. Der letzte gute Ranking- und Raw-Stand bleibt erhalten.
 
 ## Consumer Activity Contract
 
