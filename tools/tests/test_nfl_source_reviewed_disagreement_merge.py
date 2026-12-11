@@ -100,5 +100,50 @@ class BuilderTests(unittest.TestCase):
                     self.merge(cands)
 
 
+KEY_PIN = {"Provider": "GSIS", "TargetExternalID": "00-0040792", "DuplicateExternalID": "PRY456541",
+           "Basis": "PRY456541 is the ESB ID of the target, filed as GSIS on the duplicate."}
+
+
+def key_records():
+    target = candidate({"GSIS": "00-0040792", "ESB": "PRY456541"}, source="canonical-existing",
+                       existing=TARGET, name="Layne Pryor", birth="2002-12-09", position="TE")
+    dup = candidate({"GSIS": "PRY456541", "ESB": "PRY456541"}, source="canonical-existing",
+                    existing=DUP, name="Layne Pryor", birth="2002-12-09", position="TE")
+    return [target, dup]
+
+
+def key_decision(**overrides):
+    base = merge_decision(
+        DUP, ReviewedProviderKeyDisagreement=dict(KEY_PIN),
+        IndependentAnchors=[
+            {"Kind": "cross-provider-id-equality", "TargetProvider": "ESB", "DuplicateProvider": "GSIS",
+             "ExternalID": "PRY456541", "Summary": "Target ESB equals duplicate GSIS value."},
+            {"Kind": "attribute-agreement", "Fields": ["BirthDate", "NormalizedName", "Position"],
+             "Summary": "Equal name, birth date and position."}],
+    )
+    base.update(overrides)
+    return base
+
+
+class KeyDisagreementTests(unittest.TestCase):
+    def test_pinned_key_disagreement_merges(self) -> None:
+        cands = key_records()
+        uf, _ = run_merge(cands, loaded(key_decision(), {TARGET, PHANTOM}))
+        self.assertEqual(1, len(_component_members(uf, cands)))
+
+    def test_unpinned_or_drifted_key_fails_closed(self) -> None:
+        with self.assertRaises(ValueError):
+            run_merge(key_records(), loaded(key_decision(ReviewedProviderKeyDisagreement=None), {TARGET, PHANTOM}))
+        cands = key_records()
+        cands[1].ids["GSIS"] = "OTHER000"
+        with self.assertRaises(ValueError):
+            run_merge(cands, loaded(key_decision(), {TARGET, PHANTOM}))
+
+    def test_malformed_pin_is_rejected(self) -> None:
+        for pin in ({**KEY_PIN, "DuplicateExternalID": "00-0040792"}, {"Provider": "GSIS", "Basis": "x"}):
+            with self.subTest(pin), self.assertRaises(ValueError):
+                loaded(key_decision(ReviewedProviderKeyDisagreement=pin), {TARGET, PHANTOM})
+
+
 if __name__ == "__main__":
     unittest.main()

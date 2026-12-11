@@ -7856,6 +7856,61 @@
           "Summary": "Same position and franchise, overlapping observation seasons, no provider key contradicts, relevant through the 2026 NFL roster."
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-layne-pryor",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-10",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-ca6176f260ec963f238e",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-1db59d598591fe5d7c2b",
+        "NFLP-9f4f9870178629daa575"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Layne Pryor (duplicate record)",
+      "Rationale": "The duplicate stores the ESB ID PRY456541 under GSIS. The real record (GSIS 00-0040792, Sleeper 13261) carries the same value as ESB. Same name, birth date 2002-12-09, position TE and team HOU. The wrongly filed GSIS key is pinned as a reviewed key disagreement.",
+      "ReviewedProviderKeyDisagreement": {
+        "Provider": "GSIS",
+        "TargetExternalID": "00-0040792",
+        "DuplicateExternalID": "PRY456541",
+        "Basis": "PRY456541 is the ESB ID of the target (ESB PRY456541); the duplicate filed it under GSIS."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "cross-provider-id-equality",
+          "TargetProvider": "ESB",
+          "DuplicateProvider": "GSIS",
+          "ExternalID": "PRY456541",
+          "Summary": "Target ESB PRY456541 equals the value the duplicate holds as GSIS."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "BirthDate",
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Layne Pryor, TE, 2002-12-09, HOU."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-ca6176f260ec963f238e: GSIS 00-0040792, ESB PRY456541. Duplicate NFLP-1db59d598591fe5d7c2b: GSIS PRY456541, ESB PRY456541, no source."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell NFLP-9f4f9870178629daa575 (same name and position, no provider ID, no birth date) holds the 2025 Sleeper/Tank01 mapping and is merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-9f4f9870178629daa575"
+      ]
     }
   ]
 }
