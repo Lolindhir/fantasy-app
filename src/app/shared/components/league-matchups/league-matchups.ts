@@ -213,8 +213,6 @@ export class LeagueMatchupsComponent {
     maximumFractionDigits: 0
   });
 
-  /** Overview left tile in the playoffs: Bracket (default) or the regular-season table. */
-  playoffTileMode: 'bracket' | 'table' = 'bracket';
   private playoffMemo: { model: MatchupsReadModel | null; teams: League['Teams']; season: string; value: PlayoffBracketView | null } | null = null;
 
   /** Generated bracket while the active week is a playoff week; null otherwise (regular season, no bracket data). */
@@ -227,10 +225,6 @@ export class LeagueMatchupsComponent {
       this.playoffMemo = { model, teams, season, value: resolved.mode === 'none' ? null : resolved.view };
     }
     return this.playoffMemo.value;
-  }
-
-  setPlayoffTileMode(mode: 'bracket' | 'table'): void {
-    this.playoffTileMode = mode;
   }
 
   /** Series that a matchup card of the displayed week belongs to (every leg has its own matchup ID). */

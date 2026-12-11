@@ -1,24 +1,9 @@
 <ng-container *ngIf="weeklyDashboardEnabled">
   <section *ngIf="topContext as context" class="weekly-context-shell" [class.weekly-context-shell--playoffs]="!!playoffBracket" data-weekly-context>
     <section *ngIf="playoffBracket as bracket" class="weekly-context-half weekly-context-half--playoffs" data-playoffs-tile>
-      <div class="weekly-context-heading weekly-playoffs-heading">
-        <a routerLink="/standings" class="weekly-playoffs-title">
-          <span>Playoffs</span>
-          <mat-icon aria-hidden="true">chevron_right</mat-icon>
-        </a>
-        <div class="weekly-playoffs-toggle" role="group" aria-label="Playoffs tile view">
-          <button type="button" [class.weekly-playoffs-toggle--active]="playoffTileMode === 'bracket'" [attr.aria-pressed]="playoffTileMode === 'bracket'" (click)="setPlayoffTileMode('bracket')">Bracket</button>
-          <button type="button" [class.weekly-playoffs-toggle--active]="playoffTileMode === 'table'" [attr.aria-pressed]="playoffTileMode === 'table'" (click)="setPlayoffTileMode('table')">Seeds</button>
-        </div>
-      </div>
       <div class="weekly-playoffs-body">
-        <app-playoff-bracket *ngIf="playoffTileMode === 'bracket'; else playoffTable" [view]="bracket" variant="road"></app-playoff-bracket>
-        <ng-template #playoffTable>
-          <p class="weekly-playoffs-caption">Regular season · final</p>
-          <ng-container *ngTemplateOutlet="standingRows; context: { $implicit: context }"></ng-container>
-        </ng-template>
+        <app-playoff-bracket [view]="bracket" variant="mini"></app-playoff-bracket>
       </div>
-      <a routerLink="/standings" class="weekly-playoffs-link" data-playoffs-link>{{ playoffTileMode === 'bracket' ? 'Full bracket ›' : 'Full standings ›' }}</a>
     </section>
 
     <a *ngIf="!playoffBracket" routerLink="/standings" class="weekly-context-half weekly-context-half--standings">

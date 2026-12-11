@@ -373,66 +373,70 @@ export function buildPlayoffTeamChips(view: PlayoffBracketView | null | undefine
   return chips;
 }
 
-export interface PlayoffRoadRoundPill {
+export interface PlayoffMiniColumn {
   round: number;
   title: string;
   weeksLabel: string;
-  state: 'done' | 'current' | 'upcoming';
-}
-
-export interface PlayoffRoadTarget {
-  round: PlayoffRoundView;
-  /** The target round decides the champion. */
-  isFinal: boolean;
-  /** Championship series of the target round; sides already carry bye teams by name or the published placeholders. */
+  isCurrent: boolean;
+  /** Series of this section that are played in this round (may be empty, the grid keeps the column). */
   series: PlayoffSeriesView[];
 }
 
+export interface PlayoffMiniSection {
+  key: 'championship' | 'consolation';
+  title: string;
+  columns: PlayoffMiniColumn[];
+}
+
 /**
- * "Road to the Title" tile model (Overview, playoff phase). The rule is generic: show the current round in full
- * and the next round as the target; placement and consolation games are only counted. Everything comes from the
- * published format, nothing about team count, rounds or byes is fixed here.
+ * Mini bracket tile (Overview, playoff phase): one compact bracket with two equal sections, championship and
+ * consolation. Columns follow the published rounds; the consolation series stand under the round they are played in.
+ * Display rule only: when a round has many series the tile shows the current and the next round and the rest stays
+ * on the Standings bracket. Nothing about team count, rounds or byes is fixed here.
  */
-export interface PlayoffRoadView {
-  pills: PlayoffRoadRoundPill[];
-  current: PlayoffRoundView | null;
-  /** Championship series of the current round. */
-  main: PlayoffSeriesView[];
-  /** From three series on the current round uses a two-column grid and the target shrinks to one line. */
-  grid: boolean;
-  /** Next round as the target; null in the last round (the ring then stands for the champion). */
-  target: PlayoffRoadTarget | null;
-  /** Last round of the main bracket (the final), used for the ring row when the target is not the final itself. */
-  finalRound: PlayoffRoundView | null;
-  /** Placement and consolation games that are not decided yet or belong to the current round. */
-  sideGames: PlayoffSeriesView[];
+export interface PlayoffMiniView {
+  /** Header text, for example "Semifinals · Leg 1/2". */
+  heading: string;
+  sections: PlayoffMiniSection[];
+  /** Earlier or later rounds are left out of the tile (large formats). */
+  truncated: boolean;
   champion: PlayoffTeam | null;
 }
 
-export function buildPlayoffRoadView(view: PlayoffBracketView): PlayoffRoadView {
-  const rounds = view.rounds;
-  const current = rounds.find(round => round.round === view.currentRound) ?? null;
-  const next = current ? rounds.find(round => round.round === current.round + 1) ?? null : null;
-  const finalRound = rounds.length > 0 ? rounds[rounds.length - 1] : null;
-  const championship = (round: PlayoffRoundView | null) => round?.series.filter(series => series.category === 'championship') ?? [];
-  const main = championship(current);
-  const sideGames = [...rounds, ...view.consolation]
-    .flatMap(round => round.series)
-    .filter(series => series.category !== 'championship')
-    .filter(series => series.state !== 'final' || (current !== null && series.weeks.some(week => current.weeks.includes(week))));
-  return {
-    pills: rounds.map(round => ({
-      round: round.round,
-      title: round.title,
-      weeksLabel: round.weeksLabel,
-      state: current && round.round === current.round ? 'current' : round.isComplete ? 'done' : 'upcoming'
-    })),
-    current,
-    main,
-    grid: main.length >= 3,
-    target: next ? { round: next, isFinal: next.round === finalRound?.round, series: championship(next) } : null,
-    finalRound,
-    sideGames,
-    champion: view.champion
+/** From this many series in one round on the tile shows only the current and the next round. */
+export const PLAYOFF_MINI_LARGE_ROUND = 4;
+
+export function buildPlayoffMiniView(view: PlayoffBracketView): PlayoffMiniView {
+  const roundNumbers = [...new Set([...view.rounds, ...view.consolation].map(round => round.round))].sort((a, b) => a - b);
+  const seriesCount = (rounds: PlayoffRoundView[], round: number) => rounds.find(candidate => candidate.round === round)?.series.length ?? 0;
+  const large = roundNumbers.some(round => Math.max(seriesCount(view.rounds, round), seriesCount(view.consolation, round)) >= PLAYOFF_MINI_LARGE_ROUND);
+  const currentRound = view.currentRound
+    ?? view.rounds.find(round => !round.isComplete)?.round
+    ?? roundNumbers[roundNumbers.length - 1]
+    ?? null;
+  const visible = large && currentRound !== null
+    ? roundNumbers.filter(round => round === currentRound || round === currentRound + 1)
+    : roundNumbers;
+  const column = (rounds: PlayoffRoundView[], round: number): PlayoffMiniColumn => {
+    const own = rounds.find(candidate => candidate.round === round);
+    const reference = own ?? view.rounds.find(candidate => candidate.round === round) ?? view.consolation.find(candidate => candidate.round === round);
+    return {
+      round,
+      title: reference?.title ?? '',
+      weeksLabel: reference?.weeksLabel ?? '',
+      isCurrent: round === currentRound,
+      series: own?.series ?? []
+    };
   };
+  const currentMain = view.rounds.find(round => round.round === currentRound) ?? null;
+  const lead = currentMain?.series.find(series => series.currentLegIndex !== null) ?? currentMain?.series[0] ?? null;
+  const leg = lead && lead.legCount > 1 && lead.currentLegIndex !== null ? `Leg ${lead.currentLegIndex + 1}/${lead.legCount}` : currentMain?.weeksLabel ?? '';
+  const heading = view.state === 'final'
+    ? 'Final result'
+    : [currentMain?.title, leg].filter(part => !!part).join(' · ');
+  const sections: PlayoffMiniSection[] = [{ key: 'championship', title: 'Championship', columns: visible.map(round => column(view.rounds, round)) }];
+  if (view.consolation.length > 0) {
+    sections.push({ key: 'consolation', title: 'Consolation', columns: visible.map(round => column(view.consolation, round)) });
+  }
+  return { heading, sections, truncated: visible.length < roundNumbers.length, champion: view.champion };
 }

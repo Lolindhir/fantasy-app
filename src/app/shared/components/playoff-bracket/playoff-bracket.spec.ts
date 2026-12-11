@@ -50,7 +50,7 @@ function view(consolation: PlayoffSeries[] = []): PlayoffBracketView {
 describe('PlayoffBracketComponent', () => {
   let fixture: ComponentFixture<PlayoffBracketComponent>;
 
-  function render(bracket: PlayoffBracketView, variant: 'full' | 'compact' | 'road'): HTMLElement {
+  function render(bracket: PlayoffBracketView, variant: 'full' | 'compact' | 'mini'): HTMLElement {
     fixture = TestBed.createComponent(PlayoffBracketComponent);
     fixture.componentRef.setInput('view', bracket);
     fixture.componentRef.setInput('variant', variant);
@@ -103,15 +103,14 @@ describe('PlayoffBracketComponent', () => {
     expect(el.querySelector('.pb-placeholder')?.textContent).toContain('Winner SF 1');
   });
 
-  it('renders the road tile: current round in full, next round as target with the ring for the final', () => {
-    const el = render(view(), 'road');
-    expect(el.querySelectorAll('.pb-road-pill').length).toBe(2);
-    expect(el.querySelectorAll('.pb-road-series').length).toBe(2);
-    expect(el.querySelector('app-win-chance-bar')).not.toBeNull();
-    const target = el.querySelector('[data-road-target]')!;
-    expect(target.textContent).toContain('Winner SF 1');
-    expect(target.querySelector('img.pb-road-ring')).not.toBeNull();
-    expect(el.querySelector('[data-road-next]')).toBeNull();
+  it('renders the mini bracket: two equal sections, no chances, placeholders and a Bracket link', () => {
+    const el = render(view([series(1, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', OverallPlaces: { Winner: 5, Loser: 6 }, Title: '5th place', ShortTitle: '5th place', RoundTitle: 'Consolation' })]), 'mini');
+    expect(el.querySelectorAll('[data-mini-section]').length).toBe(2);
+    expect(el.querySelector('app-win-chance-bar')).toBeNull();
+    expect(el.querySelector('[data-mini-link]')?.textContent).toContain('Bracket');
+    expect(el.querySelector('.pb-mini-ring')).not.toBeNull();
+    expect(el.textContent).toContain('Winner SF 1');
+    expect(el.querySelector('[data-mini-section="consolation"] .pb-mini-box')).not.toBeNull();
   });
 
   it('omits the series title when it only repeats the round heading', () => {

@@ -1,73 +1,36 @@
-<ng-container *ngIf="variant === 'road'">
-  <div class="pb-road" data-playoff-bracket="road">
-    <nav class="pb-road-pills" aria-label="Playoff rounds">
-      <span *ngFor="let pill of road.pills" class="pb-road-pill" [class.pb-road-pill--current]="pill.state === 'current'" [class.pb-road-pill--done]="pill.state === 'done'">{{ pill.title }}</span>
-    </nav>
-    <p *ngIf="road.current as current" class="pb-road-sub" data-road-sub>{{ current.title }} · {{ current.weeksLabel }}</p>
-
-    <div class="pb-road-body" [class.pb-road-body--grid]="road.grid">
-      <div class="pb-road-main">
-        <article *ngFor="let series of road.main; trackBy: trackSeries" class="pb-road-series" [class.pb-road-series--live]="series.state === 'in-progress'" [attr.data-series]="series.id">
-          <header class="pb-road-series-head">
-            <span>{{ series.shortTitle }}</span><span>{{ legLabel(series) }}</span>
-          </header>
-          <div *ngFor="let side of series.sides" class="pb-road-side" [class.pb-road-side--winner]="side.isWinner">
-            <span class="pb-seed">{{ side.seed !== null ? '#' + side.seed : '' }}</span>
-            <app-team-identity *ngIf="side.team; else roadPlaceholder" class="pb-identity" [team]="side.team" [elements]="logoName" size="small" [interactive]="false"></app-team-identity>
-            <ng-template #roadPlaceholder><span class="pb-placeholder">{{ side.placeholder }}</span></ng-template>
-            <strong *ngIf="showTotals(series) && side.total !== null" class="pb-total">{{ points(side.total) }}</strong>
-          </div>
-          <app-win-chance-bar
-            *ngIf="series.chanceKnown && series.sides[0].chance !== null && series.sides[1].chance !== null"
-            class="pb-chance"
-            [left]="series.sides[0].chance"
-            [right]="series.sides[1].chance"
-            [leftRaw]="series.sides[0].chanceRaw"
-            [rightRaw]="series.sides[1].chanceRaw"
-            [deterministic]="series.chanceDeterministic"
-            [compact]="true"
-            [label]="chanceLabel(series)"
-            [leftName]="sideName(series.sides[0])"
-            [rightName]="sideName(series.sides[1])"
-          ></app-win-chance-bar>
-        </article>
+<ng-container *ngIf="variant === 'mini'">
+  <div class="pb-mini" data-playoff-bracket="mini">
+    <header class="pb-mini-head">
+      <span class="pb-mini-title">Playoffs<ng-container *ngIf="mini.heading"> · {{ mini.heading }}</ng-container></span>
+      <a routerLink="/standings" class="pb-mini-link" data-mini-link>Bracket ›</a>
+    </header>
+    <section *ngFor="let section of mini.sections" class="pb-mini-section" [attr.data-mini-section]="section.key">
+      <h3 class="pb-mini-section-title">
+        <img *ngIf="section.key === 'championship'" class="pb-mini-ring" [src]="ringSrc" alt="" />
+        <span>{{ section.title }}</span>
+        <strong *ngIf="section.key === 'championship' && mini.champion as champion" class="pb-mini-champion">{{ champion.TeamAbbr || champion.Team }}</strong>
+      </h3>
+      <div class="pb-mini-grid" [style.--pb-mini-columns]="section.columns.length">
+        <div *ngFor="let column of section.columns" class="pb-mini-column" [class.pb-mini-column--current]="column.isCurrent">
+          <p *ngIf="section.key === 'championship'" class="pb-mini-colhead">{{ column.title }}<small>{{ column.weeksLabel }}</small></p>
+          <article *ngFor="let series of column.series; trackBy: trackSeries" class="pb-mini-series" [attr.data-series]="series.id">
+            <p class="pb-mini-caption">
+              <ng-container *ngIf="section.key === 'championship'; else miniConsolationCaption">{{ series.category !== 'championship' ? series.title : '' }}</ng-container>
+              <ng-template #miniConsolationCaption>{{ series.title }}<small>{{ series.weeksLabel }}</small></ng-template>
+            </p>
+            <div class="pb-mini-box">
+              <div *ngFor="let side of series.sides" class="pb-mini-side" [class.pb-mini-side--strong]="isStrong(series, side)" [class.pb-mini-side--weak]="isWeak(series, side)">
+                <span class="pb-seed">{{ side.seed !== null ? side.seed : '' }}</span>
+                <app-team-identity *ngIf="side.team; else miniPlaceholder" class="pb-identity" [team]="side.team" [elements]="logoAbbr" size="small" [interactive]="false"></app-team-identity>
+                <ng-template #miniPlaceholder><span class="pb-placeholder">{{ side.placeholder || 'TBD' }}</span></ng-template>
+                <span class="pb-total">{{ showTotals(series) && side.total !== null ? points(side.total) : '–' }}</span>
+              </div>
+            </div>
+          </article>
+        </div>
       </div>
-
-      <aside *ngIf="!road.grid" class="pb-road-target" [class.pb-road-target--final]="!road.target || road.target.isFinal" data-road-target>
-        <ng-container *ngIf="road.target as target; else roadChampion">
-          <img *ngIf="target.isFinal" class="pb-road-ring" [src]="ringSrc" alt="" />
-          <p class="pb-road-target-title">{{ target.round.title }} · {{ target.round.weeksLabel }}</p>
-          <p *ngFor="let series of target.series" class="pb-road-target-line">
-            <strong>{{ sideText(series.sides[0]) }}</strong><small *ngIf="series.sides[0].bye"> bye</small>
-            <span class="pb-road-vs">vs</span>
-            <strong>{{ sideText(series.sides[1]) }}</strong><small *ngIf="series.sides[1].bye"> bye</small>
-          </p>
-        </ng-container>
-        <ng-template #roadChampion>
-          <img class="pb-road-ring" [src]="ringSrc" alt="" />
-          <p class="pb-road-target-title">Champion</p>
-          <p *ngIf="road.champion as champion" class="pb-road-target-line"><strong>{{ champion.TeamAbbr || champion.Team }}</strong></p>
-        </ng-template>
-      </aside>
-    </div>
-
-    <p *ngIf="road.grid && road.target as target" class="pb-road-next" data-road-next>
-      <span>Next: {{ target.round.title }} · {{ target.round.weeksLabel }}</span>
-      <ng-container *ngIf="!target.isFinal && road.finalRound as finalRound"><span aria-hidden="true">→</span><img class="pb-road-ring pb-road-ring--small" [src]="ringSrc" alt="" /><span>{{ finalRound.title }} · {{ finalRound.weeksLabel }}</span></ng-container>
-    </p>
-    <p *ngIf="!road.grid && road.target && !road.target.isFinal && road.finalRound as finalRound" class="pb-road-next" data-road-next>
-      <img class="pb-road-ring pb-road-ring--small" [src]="ringSrc" alt="" /><span>{{ finalRound.title }} · {{ finalRound.weeksLabel }}</span>
-    </p>
-
-    <ng-container *ngIf="road.sideGames.length > 0">
-      <p *ngIf="road.sideGames.length === 1; else roadSideLink" class="pb-road-side-game" data-road-side-game>
-        <span>{{ road.sideGames[0].title }} · {{ road.sideGames[0].weeksLabel }}</span>
-        <span>{{ sideText(road.sideGames[0].sides[0]) }}<ng-container *ngIf="showTotals(road.sideGames[0]) && road.sideGames[0].sides[0].total !== null"> {{ points(road.sideGames[0].sides[0].total) }}</ng-container> – <ng-container *ngIf="showTotals(road.sideGames[0]) && road.sideGames[0].sides[1].total !== null">{{ points(road.sideGames[0].sides[1].total) }} </ng-container>{{ sideText(road.sideGames[0].sides[1]) }}</span>
-      </p>
-      <ng-template #roadSideLink>
-        <a routerLink="/standings" class="pb-road-side-link" data-road-side-link>Placement games: {{ road.sideGames.length }} ›</a>
-      </ng-template>
-    </ng-container>
+    </section>
+    <a *ngIf="mini.truncated" routerLink="/standings" class="pb-mini-more" data-mini-more>All rounds ›</a>
   </div>
 </ng-container>
 
