@@ -1,5 +1,5 @@
 <ng-container *ngIf="weeklyDashboardEnabled">
-  <section *ngIf="topContext as context" class="weekly-context-shell" data-weekly-context>
+  <section *ngIf="topContext as context" class="weekly-context-shell" [class.weekly-context-shell--playoffs]="!!playoffBracket" data-weekly-context>
     <section *ngIf="playoffBracket as bracket" class="weekly-context-half weekly-context-half--playoffs" data-playoffs-tile>
       <div class="weekly-context-heading weekly-playoffs-heading">
         <a routerLink="/standings" class="weekly-playoffs-title">
@@ -8,11 +8,11 @@
         </a>
         <div class="weekly-playoffs-toggle" role="group" aria-label="Playoffs tile view">
           <button type="button" [class.weekly-playoffs-toggle--active]="playoffTileMode === 'bracket'" [attr.aria-pressed]="playoffTileMode === 'bracket'" (click)="setPlayoffTileMode('bracket')">Bracket</button>
-          <button type="button" [class.weekly-playoffs-toggle--active]="playoffTileMode === 'table'" [attr.aria-pressed]="playoffTileMode === 'table'" (click)="setPlayoffTileMode('table')">Table</button>
+          <button type="button" [class.weekly-playoffs-toggle--active]="playoffTileMode === 'table'" [attr.aria-pressed]="playoffTileMode === 'table'" (click)="setPlayoffTileMode('table')">Seeds</button>
         </div>
       </div>
       <div class="weekly-playoffs-body">
-        <app-playoff-bracket *ngIf="playoffTileMode === 'bracket'; else playoffTable" [view]="bracket" variant="compact"></app-playoff-bracket>
+        <app-playoff-bracket *ngIf="playoffTileMode === 'bracket'; else playoffTable" [view]="bracket" variant="road"></app-playoff-bracket>
         <ng-template #playoffTable>
           <p class="weekly-playoffs-caption">Regular season · final</p>
           <ng-container *ngTemplateOutlet="standingRows; context: { $implicit: context }"></ng-container>
@@ -41,6 +41,7 @@
     </a>
 
     <a
+      *ngIf="!playoffBracket"
       class="weekly-context-half weekly-context-half--last"
       [attr.href]="context.lastCompletedWeek !== null ? '#week-recap' : null"
       [attr.aria-disabled]="context.lastCompletedWeek === null ? 'true' : null"

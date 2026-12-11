@@ -52,3 +52,32 @@
 }
 .pb-compact-series-title { margin: 0; font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; font-weight: 800; }
 .pb-chance-label { margin: 0.35rem 0 0.1rem; font-size: 0.62rem; letter-spacing: 0.05em; text-transform: uppercase; color: #64748b; font-weight: 800; }
+
+/* road (Overview, playoff phase) */
+.pb-road { display: flex; flex-direction: column; gap: 0.6rem; }
+.pb-road-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.pb-road-pill { padding: 0.15rem 0.6rem; border: 1px solid #e2e8f0; border-radius: 999px; font-size: 0.68rem; font-weight: 800; color: #64748b; background: #fff; }
+.pb-road-pill--current { border-color: #c4b5fd; background: #f5f3ff; color: #6d28d9; }
+.pb-road-pill--done { color: #94a3b8; }
+.pb-road-sub { margin: 0; font-size: 0.72rem; color: #64748b; font-weight: 700; }
+.pb-road-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-items: stretch; }
+.pb-road-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+.pb-road-body--grid .pb-road-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pb-road-series { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.55rem 0.7rem; border: 1px solid #e2e8f0; border-radius: 0.85rem; background: #fff; }
+.pb-road-series--live { border-color: #93c5fd; }
+.pb-road-series-head { display: flex; justify-content: space-between; font-size: 0.64rem; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 800; color: #64748b; }
+.pb-road-side { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+.pb-road-side--winner { font-weight: 800; }
+.pb-road-target { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; padding: 0.6rem 0.75rem; border: 2px dashed #ddd6fe; border-radius: 0.9rem; text-align: center; }
+.pb-road-target-title { margin: 0; font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 800; color: #64748b; }
+.pb-road-target-line { margin: 0; font-size: 0.78rem; color: #334155; }
+.pb-road-target-line small { color: #64748b; }
+.pb-road-vs { margin: 0 0.3rem; color: #94a3b8; font-size: 0.7rem; }
+.pb-road-ring { width: 2.1rem; height: 2.1rem; object-fit: contain; }
+.pb-road-ring--small { width: 1.1rem; height: 1.1rem; }
+.pb-road-next { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding-top: 0.45rem; border-top: 1px solid #e2e8f0; font-size: 0.74rem; font-weight: 700; color: #475569; }
+.pb-road-side-game { display: flex; justify-content: space-between; gap: 0.5rem; margin: 0; font-size: 0.72rem; color: #475569; }
+.pb-road-side-link { font-size: 0.72rem; font-weight: 800; color: #6d28d9; text-decoration: none; }
+@media (min-width: 640px) {
+  .pb-road-body:not(.pb-road-body--grid) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+}

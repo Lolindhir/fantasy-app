@@ -372,3 +372,67 @@ export function buildPlayoffTeamChips(view: PlayoffBracketView | null | undefine
   }
   return chips;
 }
+
+export interface PlayoffRoadRoundPill {
+  round: number;
+  title: string;
+  weeksLabel: string;
+  state: 'done' | 'current' | 'upcoming';
+}
+
+export interface PlayoffRoadTarget {
+  round: PlayoffRoundView;
+  /** The target round decides the champion. */
+  isFinal: boolean;
+  /** Championship series of the target round; sides already carry bye teams by name or the published placeholders. */
+  series: PlayoffSeriesView[];
+}
+
+/**
+ * "Road to the Title" tile model (Overview, playoff phase). The rule is generic: show the current round in full
+ * and the next round as the target; placement and consolation games are only counted. Everything comes from the
+ * published format, nothing about team count, rounds or byes is fixed here.
+ */
+export interface PlayoffRoadView {
+  pills: PlayoffRoadRoundPill[];
+  current: PlayoffRoundView | null;
+  /** Championship series of the current round. */
+  main: PlayoffSeriesView[];
+  /** From three series on the current round uses a two-column grid and the target shrinks to one line. */
+  grid: boolean;
+  /** Next round as the target; null in the last round (the ring then stands for the champion). */
+  target: PlayoffRoadTarget | null;
+  /** Last round of the main bracket (the final), used for the ring row when the target is not the final itself. */
+  finalRound: PlayoffRoundView | null;
+  /** Placement and consolation games that are not decided yet or belong to the current round. */
+  sideGames: PlayoffSeriesView[];
+  champion: PlayoffTeam | null;
+}
+
+export function buildPlayoffRoadView(view: PlayoffBracketView): PlayoffRoadView {
+  const rounds = view.rounds;
+  const current = rounds.find(round => round.round === view.currentRound) ?? null;
+  const next = current ? rounds.find(round => round.round === current.round + 1) ?? null : null;
+  const finalRound = rounds.length > 0 ? rounds[rounds.length - 1] : null;
+  const championship = (round: PlayoffRoundView | null) => round?.series.filter(series => series.category === 'championship') ?? [];
+  const main = championship(current);
+  const sideGames = [...rounds, ...view.consolation]
+    .flatMap(round => round.series)
+    .filter(series => series.category !== 'championship')
+    .filter(series => series.state !== 'final' || (current !== null && series.weeks.some(week => current.weeks.includes(week))));
+  return {
+    pills: rounds.map(round => ({
+      round: round.round,
+      title: round.title,
+      weeksLabel: round.weeksLabel,
+      state: current && round.round === current.round ? 'current' : round.isComplete ? 'done' : 'upcoming'
+    })),
+    current,
+    main,
+    grid: main.length >= 3,
+    target: next ? { round: next, isFinal: next.round === finalRound?.round, series: championship(next) } : null,
+    finalRound,
+    sideGames,
+    champion: view.champion
+  };
+}

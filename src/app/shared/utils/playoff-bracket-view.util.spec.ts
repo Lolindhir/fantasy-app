@@ -7,6 +7,7 @@ import type {
 } from '../../core/models/matchup.models';
 import {
   buildPlayoffBracketView,
+  buildPlayoffRoadView,
   buildPlayoffTeamChips,
   formatPlayoffChance,
   playoffWeeksLabel,
@@ -312,6 +313,47 @@ describe('playoff-bracket-view.util', () => {
       expect(chips.get('3')?.label).toBe('2nd place');
       expect(chips.get('1')?.label).toBe('3rd place');
       expect(chips.get('6')?.label).toBe('4th place');
+    });
+  });
+
+  describe('road view (current round in full, next round as target)', () => {
+    it('four teams: semifinals as main, the final is the target, one consolation game is a side game', () => {
+      const road = buildPlayoffRoadView(buildPlayoffBracketView(fourTeamLive(), teams(6))!);
+      expect(road.pills.map(pill => pill.state)).toEqual(['current', 'upcoming']);
+      expect(road.main.length).toBe(2);
+      expect(road.grid).toBeFalse();
+      expect(road.target?.isFinal).toBeTrue();
+      expect(road.sideGames.length).toBe(2);
+      expect(road.sideGames.every(series => series.category !== 'championship')).toBeTrue();
+    });
+
+    it('six teams with byes: the target round already names the bye teams', () => {
+      const six = sixTeamWithByes();
+      const quarter = JSON.parse(JSON.stringify(six)) as MatchupsReadModel;
+      for (const item of quarter.Playoffs!.Series) {
+        if (item.Round === 1) { item.State = 'in-progress'; item.Legs.forEach(leg => { leg.CompletionState = 'open'; }); }
+        else { item.State = 'not-started'; item.Legs.forEach(leg => { leg.CompletionState = 'open'; }); }
+      }
+      quarter.Summary.ActiveOrNextWeek = 15;
+      const road = buildPlayoffRoadView(buildPlayoffBracketView(quarter, teams(6))!);
+      expect(road.current?.round).toBe(1);
+      expect(road.target?.round.round).toBe(2);
+      expect(road.target?.isFinal).toBeFalse();
+      expect(road.finalRound?.round).toBe(3);
+      expect(road.target?.series[0].sides.some(side => side.teamId === 2)).toBeTrue();
+    });
+
+    it('three or more series in the current round switch to the grid layout', () => {
+      const road = buildPlayoffRoadView(buildPlayoffBracketView(twelveTeam(), teams(12))!);
+      expect(road.main.length).toBe(4);
+      expect(road.grid).toBeTrue();
+      expect(road.target?.round.round).toBe(2);
+      expect(road.sideGames.length).toBe(3);
+    });
+
+    it('the last round has no target and shows the champion placeholder', () => {
+      const road = buildPlayoffRoadView(buildPlayoffBracketView(sixTeamWithByes(), teams(6))!);
+      expect(road.target).toBeNull();
     });
   });
 });

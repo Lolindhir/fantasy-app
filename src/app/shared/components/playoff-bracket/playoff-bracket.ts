@@ -1,18 +1,22 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
+  buildPlayoffRoadView,
   formatPlayoffChance,
   formatPlayoffPoints,
   type PlayoffBracketView,
+  type PlayoffRoadView,
   type PlayoffRoundView,
   type PlayoffSeriesView,
   type PlayoffSideView
 } from '../../utils/playoff-bracket-view.util';
+import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../utils/championship.util';
 import { TeamIdentityComponent, type TeamIdentityElement } from '../team-identity/team-identity';
 import { WinChanceBarComponent } from '../win-chance-bar/win-chance-bar';
 
-export type PlayoffBracketVariant = 'full' | 'compact';
+export type PlayoffBracketVariant = 'full' | 'compact' | 'road';
 
 /**
  * Display of the generated playoff bracket (Matchups.json `Playoffs`). The component only lays out
@@ -21,7 +25,7 @@ export type PlayoffBracketVariant = 'full' | 'compact';
 @Component({
   selector: 'app-playoff-bracket',
   standalone: true,
-  imports: [CommonModule, TeamIdentityComponent, WinChanceBarComponent],
+  imports: [CommonModule, RouterLink, TeamIdentityComponent, WinChanceBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './playoff-bracket.html',
   styleUrl: './playoff-bracket.scss'
@@ -31,6 +35,15 @@ export class PlayoffBracketComponent implements OnChanges {
   @Input() variant: PlayoffBracketVariant = 'full';
   /** Team identities open the team dialog; only for the current season (FDS-007). */
   @Input() interactive = false;
+
+  readonly ringSrc = GENERIC_CHAMPIONSHIP_RING_SRC;
+  private roadCache: { view: PlayoffBracketView; road: PlayoffRoadView } | null = null;
+
+  /** Model of the "Road to the Title" tile (variant road). */
+  get road(): PlayoffRoadView {
+    if (!this.roadCache || this.roadCache.view !== this.view) this.roadCache = { view: this.view, road: buildPlayoffRoadView(this.view) };
+    return this.roadCache.road;
+  }
 
   readonly logoAbbr: readonly TeamIdentityElement[] = ['logo', 'abbr'];
   readonly logoName: readonly TeamIdentityElement[] = ['logo', 'name'];
@@ -82,6 +95,23 @@ export class PlayoffBracketComponent implements OnChanges {
   /** The per-series title in the compact tile is only useful when the series of a round are not alike. */
   seriesTitlesDiffer(round: PlayoffRoundView): boolean {
     return new Set(round.series.map(series => series.title)).size > 1;
+  }
+
+  /** Series title is omitted when it only repeats the round heading (for example "Final" under "Final"). */
+  showSeriesTitle(series: PlayoffSeriesView): boolean {
+    return series.title.trim().toLowerCase() !== series.roundTitle.trim().toLowerCase();
+  }
+
+  /** "Leg 1/2" for multi-leg series, otherwise the week window. */
+  legLabel(series: PlayoffSeriesView): string {
+    if (series.legCount > 1 && series.currentLegIndex !== null) return `Leg ${series.currentLegIndex + 1}/${series.legCount}`;
+    return series.weeksLabel;
+  }
+
+  /** One side of a target series: the team (bye noted) or the published placeholder. */
+  sideText(side: PlayoffSideView): string {
+    if (side.team) return `${side.seed !== null ? '#' + side.seed + ' ' : ''}${side.team.TeamAbbr?.trim() || this.sideName(side)}`;
+    return side.placeholder ?? 'TBD';
   }
 
   trackRound(_: number, round: PlayoffRoundView): string { return round.key; }

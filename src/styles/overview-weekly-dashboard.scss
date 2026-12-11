@@ -24,6 +24,8 @@ app-league-matchups {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
+.weekly-context-shell--playoffs { grid-template-columns: minmax(0, 1fr); }
+
 .weekly-context-half {
   min-width: 0;
   color: inherit;
@@ -833,7 +835,7 @@ app-league-matchups {
 .fantasy-pulse-grid { grid-template-columns: minmax(0, 1fr) !important; }
 
 @container (max-width: 370px) {
-  .weekly-context-shell { grid-template-columns: minmax(0, 0.47fr) minmax(0, 0.53fr); }
+  .weekly-context-shell:not(.weekly-context-shell--playoffs) { grid-template-columns: minmax(0, 0.47fr) minmax(0, 0.53fr); }
   .weekly-context-heading { padding-inline: 6px; font-size: 0.61rem; }
   .weekly-context-row { padding-inline: 5px; }
   .weekly-standing-row { grid-template-columns: 14px 22px minmax(0, 1fr) 27px 3.6ch; column-gap: 3px; }
