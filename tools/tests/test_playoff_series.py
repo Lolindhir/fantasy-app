@@ -341,6 +341,15 @@ class DisplayTitleTests(unittest.TestCase):
         self.assertEqual("Semifinals", by[("winners", 1)]["RoundTitle"])
         self.assertEqual("Final", by[("winners", 4)]["RoundTitle"])
         self.assertEqual("Consolation", by[("losers", 1)]["RoundTitle"])
+        # Chip text for decided places comes from the same product; empty places stay null.
+        for entry in block["Series"]:
+            places = entry["OverallPlaces"]
+            if places is None:
+                self.assertIsNone(entry["ResultLabels"])
+                continue
+            expected = {k: ("Champion" if v == 1 else f"{v}{'th' if 10 <= v % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(v % 10, 'th')} place") if v else None
+                        for k, v in places.items()}
+            self.assertEqual(expected, entry["ResultLabels"])
 
     def test_six_teams_byes_three_rounds(self):
         winners = [game(1, 1, 4, 5), game(1, 2, 3, 6),

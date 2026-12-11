@@ -9,7 +9,6 @@ import {
   buildPlayoffBracketView,
   buildPlayoffTeamChips,
   formatPlayoffChance,
-  ordinalPlace,
   playoffWeeksLabel,
   resolvePlayoffPresentation,
   type PlayoffTeam
@@ -95,7 +94,9 @@ function withPublishedTitles(all: PlayoffSeries[], byes: PlayoffBye[]): { series
   const titled = all.map(item => {
     const places = item.OverallPlaces?.Winner ?? item.Placement;
     const title = item.Category === 'championship' ? name(item.Round, item.RoundCount)[0] : places ? `${place(places)} place` : 'Consolation';
-    return { ...item, Title: title };
+    const label = (n: number | null | undefined) => n ? (n === 1 ? 'Champion' : `${place(n)} place`) : null;
+    const resultLabels = item.OverallPlaces ? { Winner: label(item.OverallPlaces.Winner), Loser: label(item.OverallPlaces.Loser) } : null;
+    return { ...item, Title: title, ResultLabels: resultLabels };
   });
   const out = titled.map(item => {
     const group = titled.filter(o => o.BracketSide === item.BracketSide && o.Round === item.Round && o.Category === item.Category)
@@ -201,10 +202,6 @@ describe('playoff-bracket-view.util', () => {
   });
 
   it('formats places and week windows', () => {
-    expect(ordinalPlace(1)).toBe('1st');
-    expect(ordinalPlace(5)).toBe('5th');
-    expect(ordinalPlace(11)).toBe('11th');
-    expect(ordinalPlace(22)).toBe('22nd');
     expect(playoffWeeksLabel([14, 15])).toBe('W14–15');
     expect(playoffWeeksLabel([17])).toBe('W17');
   });

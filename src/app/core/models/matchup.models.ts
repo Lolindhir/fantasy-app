@@ -103,6 +103,8 @@ export interface PlayoffSeries {
   RoundTitle?: string | null;
   Placement: number | null;
   OverallPlaces: { Winner: number | null; Loser: number | null } | null;
+  /** Published chip text for the decided places ("Champion", "3rd place"). */
+  ResultLabels?: { Winner: string | null; Loser: string | null } | null;
   Participants: PlayoffSeriesParticipant[];
   Legs: PlayoffSeriesLeg[];
   Totals: [number | null, number | null];

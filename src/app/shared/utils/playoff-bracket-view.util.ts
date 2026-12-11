@@ -69,6 +69,7 @@ export interface PlayoffSeriesView {
   winnerTeamId: number | null;
   /** Final places of winner and loser when the bracket game decides them (for example 5th place game: 5 and 6). */
   overallPlaces: { winner: number | null; loser: number | null } | null;
+  resultLabels: { winner: string | null; loser: string | null } | null;
   chanceKnown: boolean;
   chanceDeterministic: boolean;
   /** Both teams are known, so the series can be shown with identities. */
@@ -107,13 +108,6 @@ export interface PlayoffBracketView {
   championTeamId: number | null;
   currentRound: number | null;
   seriesByMatchupId: ReadonlyMap<string, PlayoffSeriesView>;
-}
-
-export function ordinalPlace(place: number): string {
-  const tens = place % 100;
-  const suffix = tens >= 11 && tens <= 13 ? 'th'
-    : place % 10 === 1 ? 'st' : place % 10 === 2 ? 'nd' : place % 10 === 3 ? 'rd' : 'th';
-  return `${place}${suffix}`;
 }
 
 export function playoffWeeksLabel(weeks: readonly number[]): string {
@@ -222,6 +216,7 @@ export function buildPlayoffBracketView(
       margin: series.Margin,
       leaderTeamId: series.LeaderTeamID,
       winnerTeamId: series.WinnerTeamID,
+      resultLabels: series.ResultLabels ? { winner: series.ResultLabels.Winner, loser: series.ResultLabels.Loser } : null,
       overallPlaces: series.OverallPlaces ? { winner: series.OverallPlaces.Winner, loser: series.OverallPlaces.Loser } : null,
       chanceKnown,
       chanceDeterministic: series.SeriesWinProbabilityIsDeterministic === true,
@@ -366,10 +361,9 @@ export function buildPlayoffTeamChips(view: PlayoffBracketView | null | undefine
   for (const [teamId, entry] of furthest) {
     const { series } = entry;
     const side = series.sides.find(candidate => candidate.teamId === teamId)!;
-    if (series.state === 'final' && series.overallPlaces) {
-      const place = side.isWinner ? series.overallPlaces.winner : series.overallPlaces.loser;
-      if (place === 1) { chips.set(String(teamId), { label: 'Champion', tone: 'final' }); continue; }
-      if (place !== null) { chips.set(String(teamId), { label: `${ordinalPlace(place)} place`, tone: 'final' }); continue; }
+    if (series.state === 'final' && series.resultLabels) {
+      const label = side.isWinner ? series.resultLabels.winner : series.resultLabels.loser;
+      if (label) { chips.set(String(teamId), { label, tone: 'final' }); continue; }
     }
     chips.set(String(teamId), { label: series.title, tone: series.state === 'final' ? 'final' : 'active' });
   }

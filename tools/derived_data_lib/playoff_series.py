@@ -214,6 +214,11 @@ def _add_titles(base: dict[str, Any], series: list[dict[str, Any]], byes: list[d
     """Display titles derived only from Round, RoundCount, Category and the places of the bracket (additive, never hard-coded)."""
     for entry in series:
         entry["Title"] = _series_title(entry)
+        places = entry.get("OverallPlaces") or {}
+        entry["ResultLabels"] = {
+            key: ("Champion" if places.get(key) == 1 else f"{_ordinal(places[key])} place") if places.get(key) else None
+            for key in ("Winner", "Loser")
+        } if places else None
     groups: dict[tuple[str, int, str], list[dict[str, Any]]] = {}
     for entry in sorted(series, key=lambda e: e["Match"]):
         groups.setdefault((entry["BracketSide"], entry["Round"], entry["Category"]), []).append(entry)
