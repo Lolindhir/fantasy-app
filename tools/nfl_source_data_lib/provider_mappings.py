@@ -9,7 +9,7 @@ from .identity_adjudications import (
     apply_identity_adjudications,
     load_identity_adjudication_claims,
 )
-from .identity_model import ANCHOR_ID_KEYS
+from .identity_model import ANCHOR_ID_KEYS, VALID_GSIS_RE
 from .provisional_reconciliation import _without_season
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
@@ -154,7 +154,18 @@ def build_provider_mapping_payload(
         external_id = str(item.get("ExternalID") or "")
         internal_id = str(item.get("CanonicalPlayerID") or "")
         current_values = current_values_by_owner_provider.get((internal_id, provider))
-        if provider not in ANCHOR_ID_KEYS or not current_values or external_id in current_values:
+        if (
+            provider not in ANCHOR_ID_KEYS
+            or not current_values
+            or external_id in current_values
+            # Same rule as the identity builder (Issue #1779): a real GSIS is not
+            # retired by a placeholder-shaped current value.
+            or (
+                provider == "GSIS"
+                and VALID_GSIS_RE.fullmatch(external_id)
+                and not any(VALID_GSIS_RE.fullmatch(value) for value in current_values)
+            )
+        ):
             reconciled_mappings.append(item)
             continue
 

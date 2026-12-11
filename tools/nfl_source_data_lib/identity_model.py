@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from .common import IDENTITY_ID_KEYS, clean
+
+# A real NFL GSIS ID; placeholder-shaped values (ESB-as-GSIS) do not match.
+VALID_GSIS_RE = re.compile(r"^00-\d{7}$")
 
 SLEEPER_PLAYERS_SOURCE = "sleeper.players"
 SLEEPER_ATTRIBUTE_BRIDGE_PROVENANCE = "auto.sleeper-roster-attribute-bridge"
