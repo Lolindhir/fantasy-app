@@ -161,6 +161,43 @@ class FourTeamTwoWeekRoundTests(unittest.TestCase):
         unavailable["Matchups"][0]["Teams"][1]["State"] = "unavailable"
         self.assertIsNone(pick(self.build(weeks, unavailable))["SeriesWinProbability"])
 
+    def test_projected_totals_combine_actual_projected_and_carried_legs(self):
+        pick = lambda block: next(x for x in block["Series"] if x["Match"] == 1 and x["BracketSide"] == "winners")  # noqa: E731
+        # first leg running, second leg not started: projection of the running leg plus the carried projection
+        weeks = {14: [(1, 40.0, 4, 30.0, "open")], 15: [(1, 0.0, 4, 0.0, "open")]}
+        series = pick(self.build(weeks, projections(14, {1: (130.0, 25.0), 4: (110.0, 25.0)})))
+        self.assertEqual([260.0, 220.0], series["ProjectedTotals"])
+        self.assertEqual(["projection", "carried-projection"], [r["Basis"] for r in series["ProjectedLegs"]])
+        self.assertEqual([14, 15], [r["Week"] for r in series["ProjectedLegs"]])
+        # first leg final: actual points plus the projection of the open leg
+        weeks = {14: [(1, 160.0, 4, 100.0, "final")], 15: [(1, 40.0, 4, 70.0, "open")]}
+        series = pick(self.build(weeks, projections(15, {1: (125.0, 25.0), 4: (120.0, 25.0)})))
+        self.assertEqual([285.0, 220.0], series["ProjectedTotals"])
+        self.assertEqual(["actual", "projection"], [r["Basis"] for r in series["ProjectedLegs"]])
+        self.assertEqual([160.0, 100.0], series["ProjectedLegs"][0]["Points"])
+
+    def test_projected_totals_are_none_without_complete_evidence_and_for_final_series(self):
+        pick = lambda block: next(x for x in block["Series"] if x["Match"] == 1 and x["BracketSide"] == "winners")  # noqa: E731
+        weeks = {14: [(1, 0.0, 4, 0.0, "open")], 15: [(1, 0.0, 4, 0.0, "open")]}
+        for proj in (None, projections(13, {1: (130.0, 25.0), 4: (110.0, 25.0)}), projections(14, {1: (130.0, 25.0)})):
+            series = pick(self.build(weeks, proj))
+            self.assertIsNone(series["ProjectedTotals"])
+            self.assertIsNone(series["ProjectedLegs"])
+        # an earlier leg that is not final: no projection exists for it
+        weeks = {14: [(1, 100.0, 4, 90.0, "open")], 15: [(1, 0.0, 4, 0.0, "open")]}
+        self.assertIsNone(pick(self.build(weeks, projections(15, {1: (125.0, 25.0), 4: (120.0, 25.0)})))["ProjectedTotals"])
+        winners = [game(1, 1, 1, 4, winner=4, loser=1), *self.winners[1:]]
+        weeks = {14: [(1, 100.0, 4, 130.0, "final")], 15: [(1, 100.0, 4, 90.0, "final")]}
+        final = pick(self.build(weeks, projections(15, {1: (1.0, 1.0), 4: (1.0, 1.0)}), winners=winners))
+        self.assertIsNone(final["ProjectedTotals"])
+
+    def test_projected_totals_do_not_need_a_win_model(self):
+        weeks = {14: [(1, 0.0, 4, 0.0, "open")], 15: [(1, 0.0, 4, 0.0, "open")]}
+        series = next(x for x in self.build(weeks, projections(14, {1: (130.0, 25.0), 4: (110.0, 25.0)}), win_model=None)["Series"]
+                      if x["Match"] == 1 and x["BracketSide"] == "winners")
+        self.assertEqual([260.0, 220.0], series["ProjectedTotals"])
+        self.assertIsNone(series["SeriesWinProbability"])
+
     def test_unscored_earlier_leg_gives_no_chance(self):
         weeks = {14: [(1, 100.0, 4, 90.0, "open")], 15: [(1, 0.0, 4, 0.0, "open")]}
         proj = projections(15, {1: (125.0, 25.0), 4: (120.0, 25.0)})

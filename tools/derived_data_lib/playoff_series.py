@@ -137,6 +137,40 @@ def _series_chance(
     }
 
 
+def _projected_totals(
+    legs: list[dict[str, Any]], team_ids: tuple[Any, Any], projection_week: int | None, projection_teams: dict[str, dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Projected series total of both teams: final legs count with their real points, every open leg with the current team projection.
+
+    The current projection exists only for the matchup week of MatchupProjections. A later open leg therefore reuses it as a carried
+    assumption (the same basis as the series chance) and is marked as such; without a projection or with an earlier leg that is not final
+    yet the result is None (never a guessed zero).
+    """
+    if projection_week is None or any(team_id is None for team_id in team_ids) or not legs or projection_week < legs[0]["Week"]:
+        return None
+    rows: list[dict[str, Any]] = []
+    for leg in legs:
+        if leg["CompletionState"] == "final":
+            if leg["Points"][0] is None or leg["Points"][1] is None:
+                return None
+            rows.append({"Week": leg["Week"], "Basis": "actual", "Points": list(leg["Points"])})
+        elif leg["Week"] >= projection_week:
+            means = []
+            for team_id in team_ids:
+                team = projection_teams.get(str(team_id))
+                mean = _finite(team.get("ProjectedFinalScore")) if team else None
+                if team is None or team.get("State") != "available" or mean is None:
+                    return None
+                means.append(round(mean, 2))
+            rows.append({"Week": leg["Week"], "Basis": "projection" if leg["Week"] == projection_week else "carried-projection", "Points": means})
+        else:
+            return None
+    return {
+        "ProjectedTotals": [round(sum(r["Points"][i] for r in rows), 2) for i in (0, 1)],
+        "ProjectedLegs": rows,
+    }
+
+
 def _ordinal(place: int) -> str:
     tens = place % 100
     suffix = "th" if 11 <= tens <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(place % 10, "th")
@@ -324,8 +358,12 @@ def build_playoff_series(
                 "LoserTeamID": roster_team.get(loser_roster) if loser_roster else None,
                 "SeriesWinProbability": None, "SeriesWinProbabilityRaw": None, "SeriesWinProbabilityIsDeterministic": None,
                 "SeriesWinProbabilityModel": None, "SeriesWinProbabilityBasis": None, "ProjectionWeek": None,
+                "ProjectedTotals": None, "ProjectedLegs": None,
             }
             if state in (NOT_STARTED, IN_PROGRESS):
+                projected = _projected_totals(legs, team_ids, projection_week, projection_teams)
+                if projected is not None:
+                    entry.update(projected)
                 chance = _series_chance(legs, team_ids, projection_week, projection_teams, win_model)
                 if chance is not None:
                     entry.update(chance)
