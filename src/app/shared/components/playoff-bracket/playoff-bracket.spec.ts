@@ -23,6 +23,7 @@ function series(match: number, round: number, weeks: number[], slots: Array<numb
     Legs: weeks.map(week => ({ Week: week, FantasyMatchupID: `m-${match}-${week}`, CompletionState: 'open' as const, Points: [null, null] as [number | null, number | null] })),
     Totals: [null, null], LeaderTeamID: null, Margin: null, State: 'not-started', WinnerTeamID: null, LoserTeamID: null,
     SeriesWinProbability: null, SeriesWinProbabilityRaw: null, SeriesWinProbabilityIsDeterministic: null,
+    Title: round === 1 ? 'Semifinal' : 'Final', ShortTitle: round === 1 ? `SF ${match}` : 'Final', RoundTitle: round === 1 ? 'Semifinals' : 'Final',
     ...extra
   };
 }
@@ -82,7 +83,7 @@ describe('PlayoffBracketComponent', () => {
   });
 
   it('shows a small consolation bracket and folds a larger one', () => {
-    const small = render(view([series(1, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', OverallPlaces: { Winner: 5, Loser: 6 } })]), 'full');
+    const small = render(view([series(1, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', OverallPlaces: { Winner: 5, Loser: 6 }, Title: '5th place', ShortTitle: '5th place', RoundTitle: 'Consolation' })]), 'full');
     expect(small.querySelector('.pb-consolation-body')).not.toBeNull();
     expect(small.textContent).toContain('5th place');
 

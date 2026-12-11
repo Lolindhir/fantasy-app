@@ -137,6 +137,72 @@ def _series_chance(
     }
 
 
+def _ordinal(place: int) -> str:
+    tens = place % 100
+    suffix = "th" if 11 <= tens <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(place % 10, "th")
+    return f"{place}{suffix}"
+
+
+def _round_name(round_number: int, round_count: int) -> tuple[str, str]:
+    """Singular name and abbreviation of a winners-bracket championship round, counted from the final backwards."""
+    remaining = round_count - round_number
+    if remaining == 0:
+        return "Final", "Final"
+    if remaining == 1:
+        return "Semifinal", "SF"
+    if remaining == 2:
+        return "Quarterfinal", "QF"
+    return f"Round {round_number}", f"R{round_number}"
+
+
+def _series_title(entry: dict[str, Any]) -> str:
+    if entry["Category"] == CHAMPIONSHIP:
+        return _round_name(entry["Round"], entry["RoundCount"])[0]
+    places = entry.get("OverallPlaces") or {}
+    place = places.get("Winner") if places.get("Winner") is not None else entry.get("Placement")
+    if isinstance(place, int) and place > 0:
+        return f"{_ordinal(place)} place"
+    return "Consolation"
+
+
+def _round_title(side: str, round_number: int, round_count: int, entries: list[dict[str, Any]]) -> str:
+    """Heading of one round of one bracket side; plural when several championship games share the round."""
+    if side == LOSERS:
+        return "Consolation"
+    championship = [e for e in entries if e["Category"] == CHAMPIONSHIP]
+    if not championship:
+        return f"Round {round_number}"
+    name = _round_name(round_number, round_count)[0]
+    return f"{name}s" if len(championship) > 1 and name != "Final" and not name.startswith("Round") else name
+
+
+def _add_titles(base: dict[str, Any], series: list[dict[str, Any]], byes: list[dict[str, Any]], round_count: int) -> None:
+    """Display titles derived only from Round, RoundCount, Category and the places of the bracket (additive, never hard-coded)."""
+    for entry in series:
+        entry["Title"] = _series_title(entry)
+    groups: dict[tuple[str, int, str], list[dict[str, Any]]] = {}
+    for entry in sorted(series, key=lambda e: e["Match"]):
+        groups.setdefault((entry["BracketSide"], entry["Round"], entry["Category"]), []).append(entry)
+    for group in groups.values():
+        for index, entry in enumerate(group):
+            short = _round_name(entry["Round"], entry["RoundCount"])[1] if entry["Category"] == CHAMPIONSHIP else entry["Title"]
+            entry["ShortTitle"] = f"{short} {index + 1}" if len(group) > 1 else short
+    for side in (WINNERS, LOSERS):
+        for round_number in {e["Round"] for e in series if e["BracketSide"] == side}:
+            entries = [e for e in series if e["BracketSide"] == side and e["Round"] == round_number]
+            title = _round_title(side, round_number, round_count, entries)
+            for entry in entries:
+                entry["RoundTitle"] = title
+            if side == WINNERS:
+                for window in base["Format"]["Rounds"]:
+                    if window["Round"] == round_number:
+                        window["Title"] = title
+    for window in base["Format"]["Rounds"]:
+        window.setdefault("Title", f"Round {window['Round']}")
+    for bye in byes:
+        bye["EntersRoundTitle"] = _round_name(bye["EntersRound"], round_count)[0]
+
+
 def build_playoff_series(
     *,
     structure: Any,
@@ -263,6 +329,7 @@ def build_playoff_series(
                 if chance is not None:
                     entry.update(chance)
             series.append(entry)
+    _add_titles(base, series, byes, len(windows))
     base["Byes"] = byes
     base["Series"] = series
     return base

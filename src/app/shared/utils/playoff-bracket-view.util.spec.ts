@@ -83,7 +83,40 @@ function series(spec: SeriesSpec): PlayoffSeries {
   };
 }
 
+
+/**
+ * Fixture stand-in for the titles the matchup-context product publishes (tools/derived_data_lib/playoff_series.py owns the rule and
+ * its Python tests). The view under test must only read these fields.
+ */
+function withPublishedTitles(all: PlayoffSeries[], byes: PlayoffBye[]): { series: PlayoffSeries[]; byes: PlayoffBye[] } {
+  const place = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+  const name = (round: number, count: number) => count - round === 0 ? ['Final', 'Final'] : count - round === 1 ? ['Semifinal', 'SF']
+    : count - round === 2 ? ['Quarterfinal', 'QF'] : [`Round ${round}`, `R${round}`];
+  const titled = all.map(item => {
+    const places = item.OverallPlaces?.Winner ?? item.Placement;
+    const title = item.Category === 'championship' ? name(item.Round, item.RoundCount)[0] : places ? `${place(places)} place` : 'Consolation';
+    return { ...item, Title: title };
+  });
+  const out = titled.map(item => {
+    const group = titled.filter(o => o.BracketSide === item.BracketSide && o.Round === item.Round && o.Category === item.Category)
+      .sort((a, b) => a.Match - b.Match);
+    const base = item.Category === 'championship' ? name(item.Round, item.RoundCount)[1] : item.Title!;
+    const entries = titled.filter(o => o.BracketSide === item.BracketSide && o.Round === item.Round);
+    const champions = entries.filter(o => o.Category === 'championship').length;
+    const roundName = name(item.Round, item.RoundCount)[0];
+    const roundTitle = item.BracketSide === 'losers' ? 'Consolation'
+      : champions === 0 ? `Round ${item.Round}`
+      : champions > 1 && roundName !== 'Final' && !roundName.startsWith('Round') ? `${roundName}s` : roundName;
+    return { ...item, ShortTitle: group.length > 1 ? `${base} ${group.indexOf(item) + 1}` : base, RoundTitle: roundTitle };
+  });
+  return {
+    series: out,
+    byes: byes.map(bye => ({ ...bye, EntersRoundTitle: name(bye.EntersRound, out[0]?.RoundCount ?? bye.EntersRound)[0] }))
+  };
+}
+
 function model(allSeries: PlayoffSeries[], active: number, stage: 'playoffs' | 'regular-season' = 'playoffs', byes: PlayoffBye[] = [], weeks: number[][] = []): MatchupsReadModel {
+  const published = withPublishedTitles(allSeries, byes);
   return {
     SchemaVersion: 1,
     Season: '2026',
@@ -97,8 +130,8 @@ function model(allSeries: PlayoffSeries[], active: number, stage: 'playoffs' | '
         Rounds: weeks.map((roundWeeks, index) => ({ Round: index + 1, Weeks: roundWeeks })),
         WinnersBracketTeamCount: 4
       },
-      Byes: byes,
-      Series: allSeries
+      Byes: published.byes,
+      Series: published.series
     }
   };
 }

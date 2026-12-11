@@ -48,6 +48,8 @@ export type PlayoffSeriesCategory = 'championship' | 'placement' | 'consolation'
 export interface PlayoffRoundWindow {
   Round: number;
   Weeks: number[];
+  /** Heading of the winners-bracket round, for example "Semifinals"; published by the product. */
+  Title?: string | null;
 }
 
 export interface PlayoffFormat {
@@ -62,6 +64,8 @@ export interface PlayoffBye {
   Seed: number | null;
   EntersRound: number;
   Bracket: string;
+  /** Title of the round the team enters, for example "Semifinal"; published by the product. */
+  EntersRoundTitle?: string | null;
 }
 
 export interface PlayoffSeriesSource {
@@ -93,6 +97,10 @@ export interface PlayoffSeries {
   RoundCount: number;
   RoundWeeks: number[];
   Category: PlayoffSeriesCategory;
+  /** Display titles published by the product: "Semifinal", "3rd place"; "SF 1"; round heading "Semifinals". */
+  Title?: string | null;
+  ShortTitle?: string | null;
+  RoundTitle?: string | null;
   Placement: number | null;
   OverallPlaces: { Winner: number | null; Loser: number | null } | null;
   Participants: PlayoffSeriesParticipant[];
