@@ -10,6 +10,7 @@ import type { WeeklyRecapsReadModel, WeeklyRecapWinProbability } from '../../cor
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
 import type { WeekRecapContent, WeekRecapUpset } from '../components/week-recap-content/week-recap-content';
 import { buildNeutralFantasyTeamOrderIndex } from './fantasy-team-order.util';
+import { buildPlayoffBracketView, type PlayoffSideView } from './playoff-bracket-view.util';
 
 /**
  * Pure presentation helpers of the Weeks page. They only select and arrange values that the generated
@@ -57,6 +58,15 @@ export interface ScheduleOverviewWeek {
   isPlayoff: boolean;
   state: MatchupCompletionState;
   matchups: WeekScoreboardMatchup[];
+  /** Playoff games of a week Sleeper has not published yet, taken from the generated Playoffs block (placeholders until confirmed). */
+  plannedGames: PlannedPlayoffGame[];
+}
+
+export interface PlannedPlayoffGame {
+  title: string;
+  /** "Leg 1/2" for a multi-leg series, otherwise empty. */
+  legLabel: string;
+  sides: [string, string];
 }
 
 export interface ScheduleOverview {
@@ -268,9 +278,32 @@ export function buildScheduleOverview(
       week: week.Week,
       isPlayoff: week.Stage === 'playoffs',
       state: week.CompletionState,
-      matchups: buildWeekScoreboard(week, teams, displayLabels)
+      matchups: buildWeekScoreboard(week, teams, displayLabels),
+      plannedGames: []
     };
     (isCurrentSeason && !weekIsSettled(week) ? upcoming : played).push(row);
+  }
+  if (isCurrentSeason) {
+    const known = new Set((model?.Weeks ?? []).map(week => week.Week));
+    const planned = new Map<number, PlannedPlayoffGame[]>();
+    const view = buildPlayoffBracketView(model, teams);
+    for (const series of view ? [...view.rounds, ...view.consolation].flatMap(round => round.series) : []) {
+      if (series.state === 'final') continue;
+      for (const leg of series.legs) {
+        if (known.has(leg.week) || leg.state === 'final') continue;
+        const games = planned.get(leg.week) ?? [];
+        games.push({
+          title: series.title,
+          legLabel: series.legCount > 1 ? `Leg ${leg.index + 1}/${series.legCount}` : '',
+          sides: [plannedSideText(series.sides[0]), plannedSideText(series.sides[1])]
+        });
+        planned.set(leg.week, games);
+      }
+    }
+    for (const [week, plannedGames] of planned) {
+      upcoming.push({ week, isPlayoff: true, state: 'open', matchups: [], plannedGames });
+    }
+    upcoming.sort((a, b) => a.week - b.week);
   }
   return { upcoming, played: played.reverse() };
 }
@@ -437,4 +470,9 @@ export function buildSeasonGrid<T extends FantasyTeamSummary>(
 
   const playoffWeekCount = weeks.filter(week => week.isPlayoff).length;
   return { weeks, regularWeekCount: weeks.length - playoffWeekCount, playoffWeekCount, rows };
+}
+
+function plannedSideText(side: PlayoffSideView): string {
+  if (side.team) return side.team.TeamAbbr?.trim() || side.team.Team?.trim() || side.placeholder || 'TBD';
+  return side.placeholder ?? 'TBD';
 }
