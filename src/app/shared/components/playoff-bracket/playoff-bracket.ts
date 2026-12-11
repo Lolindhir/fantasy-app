@@ -112,6 +112,12 @@ export class PlayoffBracketComponent implements OnChanges {
     return !this.isStrong(series, side) && series.sides.some(other => other !== side && this.isStrong(series, other));
   }
 
+  /** The last winners-bracket round that contains a championship series decides the champion (structural, not title-based). */
+  decidesChampion(round: PlayoffRoundView): boolean {
+    const last = this.view.rounds.length > 0 ? Math.max(...this.view.rounds.map(candidate => candidate.round)) : null;
+    return round.round === last && round.series.some(series => series.category === 'championship');
+  }
+
   trackRound(_: number, round: PlayoffRoundView): string { return round.key; }
   trackSeries(_: number, series: PlayoffSeriesView): string { return series.id; }
 

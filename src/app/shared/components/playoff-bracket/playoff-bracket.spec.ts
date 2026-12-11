@@ -72,6 +72,13 @@ describe('PlayoffBracketComponent', () => {
     expect(el.textContent).toContain('Live');
   });
 
+  it('marks only the champion-deciding round with the ring in the full bracket', () => {
+    const el = render(view(), 'full');
+    const rounds = Array.from(el.querySelectorAll('.pb-round'));
+    expect(rounds[0].querySelector('.pb-round-ring')).toBeNull();
+    expect(rounds[1].querySelector('.pb-round-ring')).not.toBeNull();
+  });
+
   it('preselects the current round for narrow screens and switches by tab', () => {
     const el = render(view(), 'full');
     const rounds = Array.from(el.querySelectorAll('.pb-round'));

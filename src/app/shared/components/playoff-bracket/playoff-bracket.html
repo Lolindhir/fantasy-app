@@ -100,7 +100,7 @@
         [attr.data-round]="round.round"
       >
         <h3 class="pb-round-heading">
-          <span>{{ round.title }}</span><small>{{ round.weeksLabel }}</small>
+          <span class="pb-round-title"><img *ngIf="decidesChampion(round)" class="pb-round-ring" [src]="ringSrc" alt="" />{{ round.title }}</span><small>{{ round.weeksLabel }}</small>
         </h3>
 
         <div *ngIf="round.byes.length > 0" class="pb-byes">
