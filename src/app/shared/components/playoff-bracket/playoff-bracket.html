@@ -12,7 +12,7 @@
       </h3>
       <div class="pb-mini-grid" [style.--pb-mini-columns]="section.columns.length">
         <div *ngFor="let column of section.columns" class="pb-mini-column" [class.pb-mini-column--current]="column.isCurrent">
-          <p *ngIf="section.key === 'championship'" class="pb-mini-colhead">{{ column.title }}<small>{{ column.weeksLabel }}</small></p>
+          <p *ngIf="section.key === 'championship'" class="pb-mini-colhead"><img *ngIf="column.decidesChampion" class="pb-mini-ring pb-mini-ring--column" [src]="ringSrc" alt="" />{{ column.title }}<small>{{ column.weeksLabel }}</small></p>
           <article *ngFor="let series of column.series; trackBy: trackSeries" class="pb-mini-series" [attr.data-series]="series.id">
             <p class="pb-mini-caption">
               <ng-container *ngIf="section.key === 'championship'; else miniConsolationCaption">{{ series.category !== 'championship' ? series.title : '' }}</ng-container>

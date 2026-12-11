@@ -378,6 +378,8 @@ export interface PlayoffMiniColumn {
   title: string;
   weeksLabel: string;
   isCurrent: boolean;
+  /** Last round of the winners bracket with a championship series: the round that decides the champion (structure from the product, not from titles). */
+  decidesChampion: boolean;
   /** Series of this section that are played in this round (may be empty, the grid keeps the column). */
   series: PlayoffSeriesView[];
 }
@@ -417,6 +419,7 @@ export function buildPlayoffMiniView(view: PlayoffBracketView): PlayoffMiniView 
   const visible = large && currentRound !== null
     ? roundNumbers.filter(round => round === currentRound || round === currentRound + 1)
     : roundNumbers;
+  const lastMainRound = view.rounds.length > 0 ? Math.max(...view.rounds.map(round => round.round)) : null;
   const column = (rounds: PlayoffRoundView[], round: number): PlayoffMiniColumn => {
     const own = rounds.find(candidate => candidate.round === round);
     const reference = own ?? view.rounds.find(candidate => candidate.round === round) ?? view.consolation.find(candidate => candidate.round === round);
@@ -425,6 +428,7 @@ export function buildPlayoffMiniView(view: PlayoffBracketView): PlayoffMiniView 
       title: reference?.title ?? '',
       weeksLabel: reference?.weeksLabel ?? '',
       isCurrent: round === currentRound,
+      decidesChampion: rounds === view.rounds && round === lastMainRound && (own?.series.some(series => series.category === 'championship') ?? false),
       series: own?.series ?? []
     };
   };

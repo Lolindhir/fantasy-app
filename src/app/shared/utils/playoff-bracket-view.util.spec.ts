@@ -323,6 +323,8 @@ describe('playoff-bracket-view.util', () => {
       expect(mini.sections[0].columns.map(column => column.series.length)).toEqual([2, 2]);
       expect(mini.sections[1].columns.map(column => column.series.length)).toEqual([1, 0]);
       expect(mini.heading).toContain('Leg 1/2');
+      expect(mini.sections[0].columns.map(column => column.decidesChampion)).toEqual([false, true]);
+      expect(mini.sections[1].columns.some(column => column.decidesChampion)).toBeFalse();
       expect(mini.truncated).toBeFalse();
     });
 
