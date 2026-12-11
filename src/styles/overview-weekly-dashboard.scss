@@ -1007,7 +1007,7 @@ app-league-matchups {
   flex-direction: column;
 }
 
-.weekly-playoffs-heading { gap: 6px; }
+.weekly-playoffs-heading { gap: 6px; flex-wrap: wrap; }
 
 .weekly-playoffs-title {
   display: inline-flex;
@@ -1018,14 +1018,15 @@ app-league-matchups {
 }
 
 .weekly-playoffs-toggle {
-  display: inline-flex;
-  margin-left: auto;
+  display: flex;
+  flex: 1 0 100%;
   overflow: hidden;
   border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: 999px;
 
   button {
-    padding: 2px 8px;
+    flex: 1 1 0;
+    padding: 3px 8px;
     border: 0;
     background: #fff;
     color: #64748b;
