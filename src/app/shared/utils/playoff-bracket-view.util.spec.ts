@@ -7,6 +7,7 @@ import type {
 } from '../../core/models/matchup.models';
 import {
   buildPlayoffBracketView,
+  buildPlayoffMiniView,
   buildPlayoffTeamChips,
   formatPlayoffChance,
   playoffWeeksLabel,
@@ -312,6 +313,32 @@ describe('playoff-bracket-view.util', () => {
       expect(chips.get('3')?.label).toBe('2nd place');
       expect(chips.get('1')?.label).toBe('3rd place');
       expect(chips.get('6')?.label).toBe('4th place');
+    });
+  });
+
+  describe('mini view (two equal sections, consolation under its round)', () => {
+    it('four teams: championship and consolation share the round columns', () => {
+      const mini = buildPlayoffMiniView(buildPlayoffBracketView(fourTeamLive(), teams(6))!);
+      expect(mini.sections.map(section => section.key)).toEqual(['championship', 'consolation']);
+      expect(mini.sections[0].columns.map(column => column.series.length)).toEqual([2, 2]);
+      expect(mini.sections[1].columns.map(column => column.series.length)).toEqual([1, 0]);
+      expect(mini.heading).toContain('Leg 1/2');
+      expect(mini.sections[0].columns.map(column => column.decidesChampion)).toEqual([false, true]);
+      expect(mini.sections[1].columns.some(column => column.decidesChampion)).toBeFalse();
+      expect(mini.truncated).toBeFalse();
+    });
+
+    it('six teams with byes: all three rounds stay visible, byes sit in their later round', () => {
+      const mini = buildPlayoffMiniView(buildPlayoffBracketView(sixTeamWithByes(), teams(6))!);
+      expect(mini.sections[0].columns.length).toBe(3);
+      expect(mini.sections[0].columns[1].series.some(series => series.sides.some(side => side.teamId === 2))).toBeTrue();
+    });
+
+    it('large formats show only the current and the next round in both sections', () => {
+      const mini = buildPlayoffMiniView(buildPlayoffBracketView(twelveTeam(), teams(12))!);
+      expect(mini.truncated).toBeTrue();
+      expect(mini.sections.every(section => section.columns.length === 2)).toBeTrue();
+      expect(mini.sections[0].columns[0].isCurrent).toBeTrue();
     });
   });
 });

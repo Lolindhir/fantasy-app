@@ -372,3 +372,75 @@ export function buildPlayoffTeamChips(view: PlayoffBracketView | null | undefine
   }
   return chips;
 }
+
+export interface PlayoffMiniColumn {
+  round: number;
+  title: string;
+  weeksLabel: string;
+  isCurrent: boolean;
+  /** Last round of the winners bracket with a championship series: the round that decides the champion (structure from the product, not from titles). */
+  decidesChampion: boolean;
+  /** Series of this section that are played in this round (may be empty, the grid keeps the column). */
+  series: PlayoffSeriesView[];
+}
+
+export interface PlayoffMiniSection {
+  key: 'championship' | 'consolation';
+  title: string;
+  columns: PlayoffMiniColumn[];
+}
+
+/**
+ * Mini bracket tile (Overview, playoff phase): one compact bracket with two equal sections, championship and
+ * consolation. Columns follow the published rounds; the consolation series stand under the round they are played in.
+ * Display rule only: when a round has many series the tile shows the current and the next round and the rest stays
+ * on the Standings bracket. Nothing about team count, rounds or byes is fixed here.
+ */
+export interface PlayoffMiniView {
+  /** Header text, for example "Semifinals · Leg 1/2". */
+  heading: string;
+  sections: PlayoffMiniSection[];
+  /** Earlier or later rounds are left out of the tile (large formats). */
+  truncated: boolean;
+  champion: PlayoffTeam | null;
+}
+
+/** From this many series in one round on the tile shows only the current and the next round. */
+export const PLAYOFF_MINI_LARGE_ROUND = 4;
+
+export function buildPlayoffMiniView(view: PlayoffBracketView): PlayoffMiniView {
+  const roundNumbers = [...new Set([...view.rounds, ...view.consolation].map(round => round.round))].sort((a, b) => a - b);
+  const seriesCount = (rounds: PlayoffRoundView[], round: number) => rounds.find(candidate => candidate.round === round)?.series.length ?? 0;
+  const large = roundNumbers.some(round => Math.max(seriesCount(view.rounds, round), seriesCount(view.consolation, round)) >= PLAYOFF_MINI_LARGE_ROUND);
+  const currentRound = view.currentRound
+    ?? view.rounds.find(round => !round.isComplete)?.round
+    ?? roundNumbers[roundNumbers.length - 1]
+    ?? null;
+  const visible = large && currentRound !== null
+    ? roundNumbers.filter(round => round === currentRound || round === currentRound + 1)
+    : roundNumbers;
+  const lastMainRound = view.rounds.length > 0 ? Math.max(...view.rounds.map(round => round.round)) : null;
+  const column = (rounds: PlayoffRoundView[], round: number): PlayoffMiniColumn => {
+    const own = rounds.find(candidate => candidate.round === round);
+    const reference = own ?? view.rounds.find(candidate => candidate.round === round) ?? view.consolation.find(candidate => candidate.round === round);
+    return {
+      round,
+      title: reference?.title ?? '',
+      weeksLabel: reference?.weeksLabel ?? '',
+      isCurrent: round === currentRound,
+      decidesChampion: rounds === view.rounds && round === lastMainRound && (own?.series.some(series => series.category === 'championship') ?? false),
+      series: own?.series ?? []
+    };
+  };
+  const currentMain = view.rounds.find(round => round.round === currentRound) ?? null;
+  const lead = currentMain?.series.find(series => series.currentLegIndex !== null) ?? currentMain?.series[0] ?? null;
+  const leg = lead && lead.legCount > 1 && lead.currentLegIndex !== null ? `Leg ${lead.currentLegIndex + 1}/${lead.legCount}` : currentMain?.weeksLabel ?? '';
+  const heading = view.state === 'final'
+    ? 'Final result'
+    : [currentMain?.title, leg].filter(part => !!part).join(' · ');
+  const sections: PlayoffMiniSection[] = [{ key: 'championship', title: 'Championship', columns: visible.map(round => column(view.rounds, round)) }];
+  if (view.consolation.length > 0) {
+    sections.push({ key: 'consolation', title: 'Consolation', columns: visible.map(round => column(view.consolation, round)) });
+  }
+  return { heading, sections, truncated: visible.length < roundNumbers.length, champion: view.champion };
+}

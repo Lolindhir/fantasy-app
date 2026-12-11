@@ -1,4 +1,37 @@
-<ng-container *ngIf="variant === 'compact'; else fullBracket">
+<ng-container *ngIf="variant === 'mini'">
+  <div class="pb-mini" data-playoff-bracket="mini">
+    <header class="pb-mini-head">
+      <span class="pb-mini-title">Playoffs<ng-container *ngIf="mini.heading"> · {{ mini.heading }}</ng-container></span>
+      <a routerLink="/standings" class="pb-mini-link" data-mini-link>Bracket ›</a>
+    </header>
+    <section *ngFor="let section of mini.sections" class="pb-mini-section" [attr.data-mini-section]="section.key">
+      <h3 class="pb-mini-section-title">
+        <img *ngIf="section.key === 'championship'" class="pb-mini-ring" [src]="ringSrc" alt="" />
+        <span>{{ section.title }}</span>
+        <strong *ngIf="section.key === 'championship' && mini.champion as champion" class="pb-mini-champion">{{ champion.TeamAbbr || champion.Team }}</strong>
+      </h3>
+      <div class="pb-mini-grid" [style.--pb-mini-columns]="section.columns.length">
+        <div *ngFor="let column of section.columns" class="pb-mini-column" [class.pb-mini-column--current]="column.isCurrent">
+          <p *ngIf="section.key === 'championship'" class="pb-mini-colhead"><img *ngIf="column.decidesChampion" class="pb-mini-ring pb-mini-ring--column" [src]="ringSrc" alt="" />{{ column.title }}<small>{{ column.weeksLabel }}</small></p>
+          <article *ngFor="let series of column.series; trackBy: trackSeries" class="pb-mini-series" [attr.data-series]="series.id">
+            <p *ngIf="section.key === 'consolation' || series.category !== 'championship'" class="pb-mini-caption">{{ series.title }}<small *ngIf="section.key === 'consolation'">{{ series.weeksLabel }}</small></p>
+            <div class="pb-mini-box">
+              <div *ngFor="let side of series.sides" class="pb-mini-side" [class.pb-mini-side--strong]="isStrong(series, side)" [class.pb-mini-side--weak]="isWeak(series, side)">
+                <span class="pb-seed">{{ side.seed !== null ? side.seed : '' }}</span>
+                <app-team-identity *ngIf="side.team; else miniPlaceholder" class="pb-identity" [team]="side.team" [elements]="logoAbbr" size="small" [interactive]="false"></app-team-identity>
+                <ng-template #miniPlaceholder><span class="pb-placeholder">{{ side.placeholder || 'TBD' }}</span></ng-template>
+                <span class="pb-total">{{ showTotals(series) && side.total !== null ? points(side.total) : '–' }}</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+    <a *ngIf="mini.truncated" routerLink="/standings" class="pb-mini-more" data-mini-more>All rounds ›</a>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="variant === 'compact'">
   <div class="pb-compact" data-playoff-bracket="compact">
     <section *ngFor="let round of compactRounds(view.rounds); trackBy: trackRound" class="pb-compact-round">
       <h3 class="pb-compact-heading">
@@ -23,6 +56,10 @@
       </div>
     </section>
   </div>
+</ng-container>
+
+<ng-container *ngIf="variant === 'full'">
+  <ng-container *ngTemplateOutlet="fullBracket"></ng-container>
 </ng-container>
 
 <ng-template #compactSeries let-series>
@@ -105,7 +142,7 @@
     [attr.data-series]="series.id"
   >
     <header class="pb-series-head">
-      <span class="pb-series-title">{{ series.title }}</span>
+      <span class="pb-series-title">{{ showSeriesTitle(series) ? series.title : '' }}</span>
       <span class="pb-series-weeks">{{ series.weeksLabel }}</span>
     </header>
 

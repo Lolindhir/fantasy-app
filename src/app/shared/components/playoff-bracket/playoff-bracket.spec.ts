@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import type { MatchupsReadModel, PlayoffSeries } from '../../../core/models/matchup.models';
 import { buildPlayoffBracketView, type PlayoffBracketView } from '../../utils/playoff-bracket-view.util';
+import { provideRouter } from '@angular/router';
 import { PlayoffBracketComponent } from './playoff-bracket';
 
 const teams = [1, 2, 3, 4, 5, 6].map(id => ({ TeamID: id, Team: `Team ${id}`, Owner: `Owner ${id}`, Avatar: '', TeamAbbr: `T${id}` }));
@@ -49,7 +50,7 @@ function view(consolation: PlayoffSeries[] = []): PlayoffBracketView {
 describe('PlayoffBracketComponent', () => {
   let fixture: ComponentFixture<PlayoffBracketComponent>;
 
-  function render(bracket: PlayoffBracketView, variant: 'full' | 'compact'): HTMLElement {
+  function render(bracket: PlayoffBracketView, variant: 'full' | 'compact' | 'mini'): HTMLElement {
     fixture = TestBed.createComponent(PlayoffBracketComponent);
     fixture.componentRef.setInput('view', bracket);
     fixture.componentRef.setInput('variant', variant);
@@ -59,7 +60,7 @@ describe('PlayoffBracketComponent', () => {
 
   beforeEach(() => TestBed.configureTestingModule({
     imports: [PlayoffBracketComponent],
-    providers: [provideHttpClient(), provideHttpClientTesting()]
+    providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
   }));
 
   it('shows rounds, placeholders and the chance of the full bracket', () => {
@@ -100,5 +101,22 @@ describe('PlayoffBracketComponent', () => {
     expect(el.querySelectorAll('.pb-compact-round').length).toBe(2);
     expect(el.textContent).toContain('#1');
     expect(el.querySelector('.pb-placeholder')?.textContent).toContain('Winner SF 1');
+  });
+
+  it('renders the mini bracket: two equal sections, no chances, placeholders and a Bracket link', () => {
+    const el = render(view([series(1, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', OverallPlaces: { Winner: 5, Loser: 6 }, Title: '5th place', ShortTitle: '5th place', RoundTitle: 'Consolation' })]), 'mini');
+    expect(el.querySelectorAll('[data-mini-section]').length).toBe(2);
+    expect(el.querySelector('app-win-chance-bar')).toBeNull();
+    expect(el.querySelector('[data-mini-link]')?.textContent).toContain('Bracket');
+    expect(el.querySelector('.pb-mini-ring')).not.toBeNull();
+    expect(el.textContent).toContain('Winner SF 1');
+    expect(el.querySelector('[data-mini-section="consolation"] .pb-mini-box')).not.toBeNull();
+  });
+
+  it('omits the series title when it only repeats the round heading', () => {
+    const el = render(view(), 'full');
+    const heads = Array.from(el.querySelectorAll('.pb-round[data-round="2"] .pb-series-title')).map(node => node.textContent?.trim());
+    expect(heads).toEqual(['']);
+    expect(el.querySelector('.pb-round[data-round="1"] .pb-series-title')?.textContent?.trim()).toBe('Semifinal');
   });
 });
