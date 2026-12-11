@@ -13,6 +13,9 @@ _REASSIGNMENT_KIND = "current-provider-reassignment"
 _OVERRIDE_KIND = "upstream-claim-override"
 _UNOWNED_KIND = "confirmed-unowned-provider-token"
 SUPPRESSION_KIND = "upstream-claim-suppression"
+# Upstream sources whose exact PFR claim a reviewed suppression may drop. A
+# crosswalk (ff-player-ids) row can lag an upstream PFR correction (Issue #1779).
+SUPPRESSION_SOURCES = frozenset({"nflverse.players", "nflverse.ff-player-ids"})
 DOB_KIND = "reviewed-birthdate-correction"
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
 STALE_MAPPING_KIND = "stale-temporal-mapping-retirement"
@@ -871,10 +874,15 @@ def load_current_identity_adjudications(
         if resolution_kind == SUPPRESSION_KIND:
             if len(source_ids) != 1 or not isinstance(suppressed, dict):
                 raise ValueError(f"{context}: suppression requires one actual owner and exact claim")
-            if set(suppressed) != {"Source", "GSIS", "Provider", "ExternalID"}:
+            expected_fields = {"Source", "GSIS", "Provider", "ExternalID"}
+            if suppressed.get("Source") == "nflverse.ff-player-ids":
+                # The crosswalk row may carry no (or a suppressed) GSIS; its MFL ID pins it.
+                expected_fields = expected_fields | {"MFL"}
+                _required_text(suppressed, "MFL", context=context)
+            if set(suppressed) != expected_fields:
                 raise ValueError(f"{context}: invalid suppression fields")
-            if suppressed["Source"] != "nflverse.players" or suppressed["Provider"] != "PFR":
-                raise ValueError(f"{context}: suppression is limited to exact nflverse.players PFR claims")
+            if suppressed["Source"] not in SUPPRESSION_SOURCES or suppressed["Provider"] != "PFR":
+                raise ValueError(f"{context}: suppression is limited to exact nflverse.players or nflverse.ff-player-ids PFR claims")
             _required_text(suppressed, "GSIS", context=context)
             external = _required_text(suppressed, "ExternalID", context=context)
             key = ("PFR", external, season)
@@ -1145,8 +1153,13 @@ def validate_current_identity_adjudications_against_state(
                 raise ValueError(f"{adjudication_id}: reviewed GSIS anchor is conflicted")
             allowed = {target_id} | source_ids
 
-            def check_reviewed_token(token, allowed_owners):
-                if token_owners.get(token, set()) - allowed_owners or not conflict_is_resolvable(token):
+            def check_reviewed_token(token, allowed_owners, tolerate_member_conflict=False):
+                members_ok = (
+                    tolerate_member_conflict
+                    and token in active_conflict_tokens
+                    and active_conflict_members.get(token, set()) <= (allowed_owners | {target_id})
+                )
+                if token_owners.get(token, set()) - allowed_owners or not (conflict_is_resolvable(token) or members_ok):
                     raise ValueError(f"{adjudication_id}: reviewed token has unexpected owner/conflict: {token}")
                 if active_mapping_owners.get(token, set()) - allowed_owners:
                     raise ValueError(f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}")
@@ -1177,9 +1190,19 @@ def validate_current_identity_adjudications_against_state(
                     raise ValueError(f"{adjudication_id}: reviewed provider-only source gained GSIS")
             if suppression:
                 token = ("PFR", str(suppression["ExternalID"]))
-                if target_ids.get("PFR") or target_aliases.get("PFR") or token_owners.get(token) != source_ids:
+                # A crosswalk row may lag an upstream PFR correction: the target still
+                # carries the token the upstream already moved to the actual owner.
+                stale_target = (
+                    suppression["Source"] == "nflverse.ff-player-ids"
+                    and target_ids.get("PFR") == token[1]
+                    and not target_aliases.get("PFR")
+                )
+                if not stale_target and (target_ids.get("PFR") or target_aliases.get("PFR")):
                     raise ValueError(f"{adjudication_id}: suppressed PFR must belong solely to the distinct actual owner")
-                check_reviewed_token(token, source_ids)
+                allowed_owners = source_ids | ({target_id} if stale_target else set())
+                if not token_owners.get(token) or token_owners.get(token) - allowed_owners:
+                    raise ValueError(f"{adjudication_id}: suppressed PFR must belong solely to the distinct actual owner")
+                check_reviewed_token(token, allowed_owners | {target_id}, tolerate_member_conflict=True)
                 statuses.append({"AdjudicationID": adjudication_id, "Status": "active"})
                 continue
             for assignment in adjudication["ProviderAssignments"]:

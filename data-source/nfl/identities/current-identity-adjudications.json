@@ -7911,6 +7911,43 @@
       "ReviewedEmptyShells": [
         "NFLP-9f4f9870178629daa575"
       ]
+    },
+    {
+      "AdjudicationID": "2026-issue1779-00-0031931-pfr-washto00",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-11",
+      "TargetCanonicalPlayerID": "NFLP-0b9621efba7d0d6da87f",
+      "SourceCanonicalPlayerIDs": [
+        "NFLP-773164e7b2879484ceda"
+      ],
+      "SubjectLabel": "Tony Washington (LB, born 1992) vs Tony Washington (WR, born 1990)",
+      "ResolutionKind": "upstream-claim-suppression",
+      "ConflictPolicy": "suppress-exact-upstream-claim",
+      "ProviderAssignments": [],
+      "SuppressedUpstreamClaim": {
+        "Source": "nflverse.ff-player-ids",
+        "GSIS": "00-0031931",
+        "MFL": "12235",
+        "Provider": "PFR",
+        "ExternalID": "WashTo00"
+      },
+      "Rationale": "nflverse moved PFR WashTo00 from the LB (GSIS 00-0031931) to the WR (GSIS 00-0030856) on 2026-12-10. The ff-player-ids row of the LB (MFL 12235) still carries WashTo00, so its Sleeper 2563, CBS, Yahoo and further keys followed the WR and the LB lost his Sleeper identity. Suppress only that crosswalk claim; no replacement PFR is invented.",
+      "Evidence": [
+        {
+          "Source": "data-source/providers/nflverse/weekly-rosters raw diff 2026-12-10",
+          "Summary": "WashTo00 removed from GSIS 00-0031931 (born 1992-06-01, LB, Oregon) and set on GSIS 00-0030856 (born 1990-10-18, WR, Appalachian State)."
+        },
+        {
+          "Source": "data-source/providers/nflverse/ff-player-ids/raw-latest.csv",
+          "Summary": "MFL 12235 row: GSIS 00-0031931, Sleeper 2563, ESPN 2517002, PFR WashTo00 (stale); MFL 12524 row: GSIS 00-0030856."
+        },
+        {
+          "Source": "CI job of sync-nfl-source-data run 48656675779",
+          "Summary": "Audit fails: Canonical Sleeper player identity mismatch for 2563: platform=NFLP-773..., identity=None. Counterfactual: with the 2026-12-09 raw data the audit passes."
+        }
+      ]
     }
   ]
 }
