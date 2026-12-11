@@ -891,6 +891,14 @@ def _apply_current_adjudications(
                 if (len(rows) != 1 or rows[0].ids.get("ESPN") != bridge["ESPN"]
                         or rows[0].ids.get("GSIS") not in (None, bridge["GSIS"])):
                     raise ValueError(f"{provenance}: reviewed FF bridge changed or ambiguous")
+            elif suppression and suppression["Source"] == "nflverse.ff-player-ids":
+                # Pinned by its MFL ID; the row may carry no GSIS or one that is not the target's.
+                rows = [
+                    candidate for candidate in current_candidates
+                    if candidate.source == review["Source"]
+                    and candidate.ids.get("MFL") == review["MFL"]
+                    and candidate.ids.get("GSIS") in (None, review["GSIS"])
+                ]
             else:
                 rows = [
                     candidate for candidate in current_candidates
@@ -920,6 +928,19 @@ def _apply_current_adjudications(
                     })
                 elif observed:
                     raise ValueError(f"{provenance}: reviewed suppressed source claim changed: {observed}")
+                if review["Source"] == "nflverse.ff-player-ids":
+                    # The persisted target still holds the token the upstream moved
+                    # to the actual owner; retire only that exact stale value.
+                    for candidate in existing_candidates:
+                        if (
+                            candidate.existing_internal_id == target_id
+                            and candidate.ids.get(provider) == external
+                        ):
+                            del candidate.ids[provider]
+                    # The reviewed row stays with the target person: its GSIS/MFL
+                    # identify the target and its remaining tokens (for example
+                    # Sleeper) must not become a separate shell.
+                    row.existing_internal_id = target_id
                 # Upstream may have removed the bad claim already.
                 continue
             if row.ids.get(provider) != external:

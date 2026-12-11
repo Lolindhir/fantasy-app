@@ -439,6 +439,39 @@ class ReviewedCurrentIdentityRepairTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.validate([d], players, [], 2026)
 
+    def test_ff_player_ids_suppression_retires_stale_target_token(self):
+        d = self.suppression()
+        d["SuppressedUpstreamClaim"] = {"Source": "nflverse.ff-player-ids", "GSIS": self.gsis,
+                                        "MFL": "12235", "Provider": "PFR", "ExternalID": "WashTo00"}
+        # Persisted state: the upstream already moved WashTo00 to the actual owner, the
+        # target still holds the stale value.
+        players = [{"CanonicalPlayerID": self.target, "IDs": {"GSIS": self.gsis, "PFR": "WashTo00"}},
+                   {"CanonicalPlayerID": self.source, "IDs": {}}]
+        self.assertEqual("active", self.validate([d], players, [], 2026)[0]["Status"])
+        # The same decision still works against a state where only the source owns it.
+        clean = [{"CanonicalPlayerID": self.target, "IDs": {"GSIS": self.gsis}},
+                 {"CanonicalPlayerID": self.source, "IDs": {"PFR": "WashTo00"}}]
+        self.assertEqual("active", self.validate([d], clean, [], 2026)[0]["Status"])
+        # A different PFR value on the target or a third owner stays fail-closed.
+        players[0]["IDs"]["PFR"] = "Other00"
+        with self.assertRaises(ValueError):
+            self.validate([d], players, [], 2026)
+        third = clean + [{"CanonicalPlayerID": "NFLP-third", "IDs": {"PFR": "WashTo00"}}]
+        with self.assertRaises(ValueError):
+            self.validate([d], third, [], 2026)
+        # Builder: the crosswalk row loses only the exact claim, the target's stale token is retired.
+        stale = candidate({"GSIS": self.gsis, "PFR": "WashTo00"}, source="canonical-existing")
+        stale.existing_internal_id = self.target
+        ff = candidate({"PFR": "WashTo00", "MFL": "12235"}, source="nflverse.ff-player-ids")
+        self.apply([d], [stale], [ff])
+        self.assertEqual({"MFL": "12235"}, ff.ids)
+        self.assertEqual({"GSIS": self.gsis}, stale.ids)
+        # Repeat run is stable; a changed upstream claim fails closed.
+        self.apply([d], [stale], [ff])
+        ff.ids["PFR"] = "Changed00"
+        with self.assertRaises(ValueError):
+            self.apply([d], [stale], [ff])
+
     def test_reviewed_loader_rejects_unscoped_or_replacement_suppression(self):
         import json
         import tempfile
@@ -606,6 +639,11 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
         rebuilt, _, source_conflicts, claims, mapping_conflicts = identity.build_identities(
             root, datasets, season, auto_merges=auto_merges)
         redirect = {m["Duplicate"]: m["Target"] for m in auto_merges}
+        # Reviewed duplicate merges redirect their duplicates to the target the same way.
+        for d in decisions:
+            if d.get("ResolutionKind") == "confirmed-canonical-duplicate-merge":
+                for dup in d.get("DuplicateCanonicalPlayerIDs", []):
+                    redirect[dup] = d["TargetCanonicalPlayerID"]
 
         def owners(rows):
             result = defaultdict(set)
