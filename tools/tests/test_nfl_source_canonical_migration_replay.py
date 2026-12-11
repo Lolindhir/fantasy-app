@@ -95,8 +95,16 @@ def scratch_checkout(base: str):
             git(SOURCE, "worktree", "remove", "--force", str(root))
 
 
+# The public entry point wraps _materialize in the convergence loop (Issue #1779) and adds these
+# call-level fields; the routed arm calls _materialize directly. Compare only the shared result.
+_WRAPPER_ONLY_KEYS = ("converged", "convergencePasses")
+
+
 def digest_result(result: dict) -> str:
-    return hashlib.sha256(json.dumps(result, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    if "converged" in result:
+        assert result["converged"] is True, "Identity materialization did not converge"
+    shared = {key: value for key, value in result.items() if key not in _WRAPPER_ONLY_KEYS}
+    return hashlib.sha256(json.dumps(shared, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def logical_inventory(snapshot: tuple) -> dict:
