@@ -118,6 +118,9 @@ export interface PlayoffSeries {
   SeriesWinProbabilityModel?: string | null;
   SeriesWinProbabilityBasis?: string | null;
   ProjectionWeek?: number | null;
+  /** Projected series totals [left, right]: scored legs actual, open legs with the team projection; null when unknown or final. */
+  ProjectedTotals?: [number, number] | null;
+  ProjectedLegs?: Array<{ Week: number; Basis: 'actual' | 'projection' | 'carried-projection'; Points: [number, number] }> | null;
 }
 
 export interface PlayoffsReadModel {

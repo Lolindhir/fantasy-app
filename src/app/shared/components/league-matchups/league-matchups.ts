@@ -461,8 +461,16 @@ export class LeagueMatchupsComponent {
   matchupProjection(
     matchup: LeagueMatchupView,
     context: FantasyGameContextReadModel | null
-  ): { left: string; right: string; leftFallback: boolean; rightFallback: boolean } | null {
+  ): { left: string; right: string; leftFallback: boolean; rightFallback: boolean; series?: boolean } | null {
     if (matchup.completionState === 'final') return null;
+    // Playoff series: the data product publishes the projected series total; no summing here.
+    if (this.seriesView(matchup)) {
+      const left = this.seriesSide(matchup, 'left')?.projectedTotal ?? null;
+      const right = this.seriesSide(matchup, 'right')?.projectedTotal ?? null;
+      if (left !== null && right !== null) {
+        return { left: formatProjectionPoints(left), right: formatProjectionPoints(right), leftFallback: false, rightFallback: false, series: true };
+      }
+    }
     const teams = this.matchupContext(matchup, context)?.Projection?.Teams;
     if (!teams) return null;
 

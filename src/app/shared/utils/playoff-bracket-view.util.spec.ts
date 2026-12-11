@@ -246,6 +246,15 @@ describe('playoff-bracket-view.util', () => {
       expect(semi1.sides[0].team?.Team).toBe('Team 3');
     });
 
+    it('takes the projected series total from the data product and never sums itself', () => {
+      const all = fourTeamLive();
+      const withProjection = JSON.parse(JSON.stringify(all)) as MatchupsReadModel;
+      withProjection.Playoffs!.Series[0].ProjectedTotals = [260.5, 220];
+      const projected = buildPlayoffBracketView(withProjection, teams(6));
+      expect(projected?.rounds[0].series[0].sides.map(side => side.projectedTotal)).toEqual([260.5, 220]);
+      expect(view.rounds[0].series[0].sides.map(side => side.projectedTotal)).toEqual([null, null]);
+    });
+
     it('links matchup ids to their series', () => {
       expect(view.seriesByMatchupId.get('fgm-winners-1-14')?.shortTitle).toBe('SF 1');
       expect(view.seriesByMatchupId.get('fgm-winners-1-15')?.shortTitle).toBe('SF 1');
