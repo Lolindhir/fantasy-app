@@ -26,6 +26,7 @@ from .common import (
     stable_internal_id,
 )
 from .identity_model import (
+    VALID_GSIS_RE,
     ALIAS_MIN_CORROBORATORS,
     ANCHOR_ID_KEYS,
     ATTACH_ID_KEYS,
@@ -50,7 +51,7 @@ from provider_mapping_store import load_provider_mappings
 _CANONICAL_BIRTHDATE_RECONCILIATION_MIN_SHARED_ANCHORS = 3
 _CANONICAL_BIRTHDATE_RECONCILIATION_MIN_MIXED_ANCHORS = 2
 _CANONICAL_BIRTHDATE_RECONCILIATION_MIN_SECONDARY_IDS = 2
-_VALID_GSIS_RE = re.compile(r"^00-\d{7}$")
+_VALID_GSIS_RE = VALID_GSIS_RE
 PLACEHOLDER_GSIS_UPGRADE_PROVENANCE = "auto.placeholder-gsis-upgrade"
 CURRENT_ADJUDICATION_PROVENANCE = "manual.current-identity-adjudication"
 UPSTREAM_CLAIM_OVERRIDDEN_REASON = "upstream_claim_overridden_by_current_adjudication"
@@ -1409,11 +1410,22 @@ def build_identities(
             for key, value in member.ids.items():
                 if member.source == "canonical-existing":
                     current_values = current_values_by_internal_provider.get((internal_id, key))
-                    if current_values and value not in current_values:
+                    if (
+                        current_values
+                        and value not in current_values
+                        and not (
+                            key == "GSIS"
+                            and _VALID_GSIS_RE.fullmatch(value)
+                            and not any(_VALID_GSIS_RE.fullmatch(item) for item in current_values)
+                        )
+                    ):
                         # Canonical output represents the active provider bridge.
                         # Once current evidence for this person supplies a corrected
                         # value for the same provider, a stale persisted snapshot
                         # value is not promoted to a permanent active alias.
+                        # A real GSIS is never replaced by a placeholder-shaped current
+                        # value (Issue #1779, Layne Pryor): _select_primary_provider_id
+                        # prefers the real GSIS, so a second pass must keep it too.
                         continue
                     current_owners = current_claim_owners.get((key, value), set())
                     if key in LINK_ID_KEYS and current_owners and internal_id not in current_owners:
