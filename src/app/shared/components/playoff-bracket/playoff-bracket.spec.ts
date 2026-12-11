@@ -38,7 +38,7 @@ function view(consolation: PlayoffSeries[] = []): PlayoffBracketView {
       Series: [
         series(1, 1, [14, 15], [1, 4], { State: 'in-progress', SeriesWinProbability: [74, 26], SeriesWinProbabilityRaw: [0.74, 0.26], SeriesWinProbabilityIsDeterministic: false }),
         series(2, 1, [14, 15], [2, 3]),
-        series(3, 2, [16, 17], [{ Match: 1, Outcome: 'Winner' }, { Match: 2, Outcome: 'Winner' }], { OverallPlaces: { Winner: 1, Loser: 2 } }),
+        series(3, 2, [16, 17], [{ Match: 1, Outcome: 'Winner' }, { Match: 2, Outcome: 'Winner' }], { OverallPlaces: { Winner: 1, Loser: 2 }, ResultLabels: { Winner: 'Champion', Loser: '2nd place' } }),
         ...consolation
       ]
     }
