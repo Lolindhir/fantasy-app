@@ -28,6 +28,8 @@ export interface PlayoffSideView {
   /** Series total over the scored legs; null until the participant is known or a leg is scored. */
   total: number | null;
   legPoints: Array<number | null>;
+  /** Projected series total from the data product (scored legs plus projection of open legs); null when unknown. */
+  projectedTotal: number | null;
   /** Whole percent chance to advance; null when unknown (never 50 percent). */
   chance: number | null;
   chanceRaw: number | null;
@@ -179,6 +181,7 @@ export function buildPlayoffBracketView(
         bye: participant?.Bye === true,
         total: series.Totals?.[index] ?? null,
         legPoints: series.Legs.map(leg => leg.Points?.[index] ?? null),
+        projectedTotal: series.State !== 'final' && isFiniteNumber(series.ProjectedTotals?.[index]) ? series.ProjectedTotals![index] : null,
         chance: chanceKnown ? probability![index] : null,
         chanceRaw: chanceKnown && Array.isArray(raw) && isFiniteNumber(raw[index]) ? raw[index] : null,
         isWinner: teamId !== null && series.WinnerTeamID === teamId,
