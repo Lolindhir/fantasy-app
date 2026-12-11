@@ -5,7 +5,7 @@
         <span>{{ round.title }}</span><span class="pb-compact-weeks">{{ round.weeksLabel }}</span>
       </h3>
       <div *ngFor="let series of round.series; trackBy: trackSeries" class="pb-compact-series">
-        <p *ngIf="round.series.length > 1" class="pb-compact-series-title">{{ series.title }}</p>
+        <p *ngIf="seriesTitlesDiffer(round)" class="pb-compact-series-title">{{ series.title }}</p>
         <ng-container *ngTemplateOutlet="compactSeries; context: { $implicit: series }"></ng-container>
       </div>
       <p *ngFor="let bye of round.byes" class="pb-compact-bye">

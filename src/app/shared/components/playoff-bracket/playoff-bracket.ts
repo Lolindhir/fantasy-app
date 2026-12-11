@@ -79,6 +79,11 @@ export class PlayoffBracketComponent implements OnChanges {
     return rounds.filter(round => round.round === current || round.round === current + 1);
   }
 
+  /** The per-series title in the compact tile is only useful when the series of a round are not alike. */
+  seriesTitlesDiffer(round: PlayoffRoundView): boolean {
+    return new Set(round.series.map(series => series.title)).size > 1;
+  }
+
   trackRound(_: number, round: PlayoffRoundView): string { return round.key; }
   trackSeries(_: number, series: PlayoffSeriesView): string { return series.id; }
 
@@ -116,8 +121,7 @@ export class PlayoffBracketComponent implements OnChanges {
   seriesStatus(series: PlayoffSeriesView): string {
     if (series.state === 'final') return 'Final';
     if (series.state === 'in-progress') {
-      const favourite = series.sides.filter(side => side.chance !== null).sort((a, b) => b.chance! - a.chance!)[0];
-      return favourite ? `Live · ${this.chanceText(series, favourite)} to ${series.round < series.roundCount && series.category === 'championship' ? 'advance' : 'win'}` : 'Live';
+      return 'Live';
     }
     if (!series.resolved) return 'Waiting for earlier games';
     return 'Upcoming';

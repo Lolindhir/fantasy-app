@@ -67,7 +67,7 @@ describe('PlayoffBracketComponent', () => {
     expect(el.textContent).toContain('Winner SF 1');
     expect(el.textContent).toContain('Semifinals');
     expect(el.querySelector('app-win-chance-bar')).not.toBeNull();
-    expect(el.textContent).toContain('Live · 74% to advance');
+    expect(el.textContent).toContain('Live');
   });
 
   it('preselects the current round for narrow screens and switches by tab', () => {
