@@ -19,13 +19,23 @@
 .pb-tab { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 0.05rem; padding: 0.4rem 0.5rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #fff; color: #475569; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .pb-tab small { font-size: 0.65rem; font-weight: 600; color: #64748b; }
 .pb-tab--selected { border-color: #7c3aed; color: #6d28d9; background: #f5f3ff; }
-.pb-rounds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 1rem; align-items: start; overflow-x: auto; }
-.pb-round { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.pb-rounds { position: relative; display: flex; gap: 1.5rem; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 0.25rem; }
+.pb-round { display: flex; flex-direction: column; gap: 0.6rem; flex: 1 0 15rem; min-width: 0; scroll-snap-align: start; }
+.pb-round-body { display: flex; flex-direction: column; flex: 1 1 auto; }
+.pb-group { position: relative; flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; gap: 0.5rem; padding: 0.3rem 0; }
+.pb-group--pair { justify-content: space-around; }
+.pb-group--pair > .pb-series { flex: 1 1 0; }
+/* bracket connectors: stub to the next round, joined by a vertical bar for pairs (gap between rounds is 1.5rem) */
+.pb-group--next:not(.pb-group--pair)::after { content: ''; position: absolute; right: -1.5rem; top: 50%; width: 1.5rem; border-top: 2px solid #cbd5e1; }
+.pb-group--pair::before { content: ''; position: absolute; right: -0.75rem; top: 25%; bottom: 25%; width: 0.75rem; border-right: 2px solid #cbd5e1; }
+.pb-group--pair::after { content: ''; position: absolute; right: -1.5rem; top: 50%; width: 0.75rem; border-top: 2px solid #cbd5e1; }
+.pb-group--pair > .pb-series::after { content: ''; position: absolute; right: -0.75rem; top: 50%; width: 0.75rem; border-top: 2px solid #cbd5e1; }
+.pb-series { position: relative; }
 .pb-round-heading { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; font-weight: 800; }
 .pb-tab-title, .pb-round-title { display: inline-flex; align-items: center; gap: 0.3rem; }
 .pb-round-ring { width: 0.95rem; height: 0.95rem; object-fit: contain; }
 .pb-round-heading small { font-size: 0.68rem; font-weight: 700; }
-.pb-byes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.5rem 0.65rem; border: 1px dashed #cbd5e1; border-radius: 0.75rem; }
+.pb-byes { margin-bottom: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.5rem 0.65rem; border: 1px dashed #cbd5e1; border-radius: 0.75rem; }
 .pb-byes-title { font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 800; color: #64748b; }
 .pb-bye { display: inline-flex; align-items: center; gap: 0.35rem; }
 .pb-series { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.65rem 0.75rem; border: 1px solid #e2e8f0; border-radius: 0.85rem; background: #fff; }
@@ -43,16 +53,14 @@
 .pb-status--live { color: #1d4ed8; }
 .pb-chance { margin-top: 0.1rem; }
 .pb-consolation { margin-top: 1rem; border-top: 1px solid #e2e8f0; padding-top: 0.5rem; }
-.pb-consolation-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0.4rem 0; border: 0; background: none; font: inherit; font-size: 0.8rem; font-weight: 800; color: #334155; cursor: pointer; }
+.pb-consolation-heading { margin: 0; padding: 0.4rem 0; font-size: 0.8rem; font-weight: 800; color: #334155; }
 .pb-consolation-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem; margin-top: 0.4rem; }
 .pb-consolation-round { display: flex; flex-direction: column; gap: 0.5rem; }
 
 @media (max-width: 760px) {
   .pb-tabs { display: flex; }
-  .pb-rounds { display: block; overflow: visible; }
-  .pb-round--hidden-narrow { display: none; }
+  .pb-round { flex: 0 0 82%; }
   .pb-round-heading { display: none; }
-  .pb-round { gap: 0.6rem; }
 }
 .pb-compact-series-title { margin: 0; font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; font-weight: 800; }
 .pb-stakes { display: flex; flex-wrap: wrap; gap: 0.3rem 0.75rem; margin: 0.4rem 0 0; padding-top: 0.4rem; border-top: 1px solid #e2e8f0; }

@@ -100,38 +100,45 @@
       </button>
     </nav>
 
-    <div class="pb-rounds">
+    <div *ngIf="hasByes" class="pb-byes" data-byes>
+      <span class="pb-byes-title">Byes</span>
+      <ng-container *ngFor="let round of view.rounds">
+        <span *ngFor="let bye of round.byes" class="pb-bye">
+          <span class="pb-seed">#{{ bye.seed }}</span>
+          <app-team-identity *ngIf="bye.team" [team]="bye.team" [elements]="logoAbbr" size="small" [interactive]="interactive"></app-team-identity>
+          <span class="pb-bye-note">→ {{ bye.entersRoundTitle }}</span>
+        </span>
+      </ng-container>
+    </div>
+
+    <div #scroller class="pb-rounds" (scroll)="onScroll()">
       <section
-        *ngFor="let round of view.rounds; trackBy: trackRound"
+        *ngFor="let round of view.rounds; trackBy: trackRound; let roundIndex = index"
         class="pb-round"
-        [class.pb-round--hidden-narrow]="selectedRound !== round.round"
         [attr.data-round]="round.round"
       >
         <h3 class="pb-round-heading">
           <span class="pb-round-title"><img *ngIf="decidesChampion(round)" class="pb-round-ring" [src]="ringSrc" alt="" />{{ round.title }}</span><small>{{ round.weeksLabel }}</small>
         </h3>
 
-        <div *ngIf="round.byes.length > 0" class="pb-byes">
-          <span class="pb-byes-title">Byes</span>
-          <span *ngFor="let bye of round.byes" class="pb-bye">
-            <span class="pb-seed">#{{ bye.seed }}</span>
-            <app-team-identity *ngIf="bye.team" [team]="bye.team" [elements]="logoAbbr" size="small" [interactive]="interactive"></app-team-identity>
-            <span class="pb-bye-note">→ {{ bye.entersRoundTitle }}</span>
-          </span>
+        <div class="pb-round-body">
+          <div
+            *ngFor="let group of groups(roundIndex)"
+            class="pb-group"
+            [class.pb-group--pair]="group.pair"
+            [class.pb-group--next]="connects(roundIndex)"
+          >
+            <ng-container *ngFor="let series of group.series; trackBy: trackSeries">
+              <ng-container *ngTemplateOutlet="fullSeries; context: { $implicit: series }"></ng-container>
+            </ng-container>
+          </div>
         </div>
-
-        <ng-container *ngFor="let series of round.series; trackBy: trackSeries">
-          <ng-container *ngTemplateOutlet="fullSeries; context: { $implicit: series }"></ng-container>
-        </ng-container>
       </section>
     </div>
 
     <section *ngIf="view.consolation.length > 0" class="pb-consolation">
-      <button type="button" class="pb-consolation-toggle" [attr.aria-expanded]="consolationOpen" (click)="toggleConsolation()">
-        <span>Consolation bracket · {{ consolationGames }} {{ consolationGames === 1 ? 'game' : 'games' }}</span>
-        <span class="pb-consolation-chevron" aria-hidden="true">{{ consolationOpen ? '▾' : '▸' }}</span>
-      </button>
-      <div *ngIf="consolationOpen" class="pb-consolation-body">
+      <h3 class="pb-consolation-heading">Consolation bracket · {{ consolationGames }} {{ consolationGames === 1 ? 'game' : 'games' }}</h3>
+      <div class="pb-consolation-body">
         <div *ngFor="let round of view.consolation; trackBy: trackRound" class="pb-consolation-round">
                     <ng-container *ngFor="let series of round.series; trackBy: trackSeries">
             <ng-container *ngTemplateOutlet="fullSeries; context: { $implicit: series }"></ng-container>
@@ -181,7 +188,7 @@
 
     <p class="pb-series-foot">
       <span *ngFor="let leg of legSummary(series)" class="pb-leg">{{ leg }}</span>
-      <span class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
+      <span *ngIf="!(view.state === 'final' && series.state === 'final')" class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
     </p>
 
     <div *ngIf="series.stakes.length > 0 && !stakesPerSide(series)" class="pb-stakes pb-stakes--full" data-stakes>

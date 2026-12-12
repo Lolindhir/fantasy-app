@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, OnChanges, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -31,7 +31,9 @@ export type PlayoffBracketVariant = 'full' | 'compact' | 'mini';
   templateUrl: './playoff-bracket.html',
   styleUrl: './playoff-bracket.scss'
 })
-export class PlayoffBracketComponent implements OnChanges {
+export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
+  private readonly cdr = inject(ChangeDetectorRef);
+  @ViewChild('scroller') private scroller?: ElementRef<HTMLElement>;
   @Input({ required: true }) view!: PlayoffBracketView;
   @Input() variant: PlayoffBracketVariant = 'full';
   /** Team identities open the team dialog; only for the current season (FDS-007). */
@@ -51,8 +53,6 @@ export class PlayoffBracketComponent implements OnChanges {
 
   /** Round shown on narrow screens; defaults to the current round and follows a changed view. */
   selectedRound: number | null = null;
-  /** Null until the user toggles; then the user's choice wins over the default. */
-  private consolationToggle: boolean | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['view']) {
@@ -65,21 +65,61 @@ export class PlayoffBracketComponent implements OnChanges {
 
   selectRound(round: number): void {
     this.selectedRound = round;
+    this.scrollToRound(round, true);
   }
 
-  /**
-   * A consolation bracket that has more games than the first main round starts collapsed so it does not push
-   * the main bracket out of view; a smaller one is shown right away.
-   */
-  get consolationOpen(): boolean {
-    if (this.consolationToggle !== null) return this.consolationToggle;
-    const firstRoundSize = this.view.rounds[0]?.series.length ?? 0;
-    const consolationSize = this.view.consolation.reduce((sum, round) => sum + round.series.length, 0);
-    return consolationSize <= firstRoundSize;
+  ngAfterViewInit(): void {
+    if (this.isNarrow() && this.selectedRound !== null) this.scrollToRound(this.selectedRound, false);
   }
 
-  toggleConsolation(): void {
-    this.consolationToggle = !this.consolationOpen;
+  /** Series of a round, grouped in pairs when two of them feed one series of the next round (connector layout only). */
+  groups(roundIndex: number): Array<{ series: PlayoffSeriesView[]; pair: boolean }> {
+    const rounds = this.view.rounds;
+    const round = rounds[roundIndex];
+    const next = rounds[roundIndex + 1];
+    const pair = !!next && round.series.length > 1 && round.series.length % 2 === 0 && next.series.length * 2 === round.series.length;
+    if (!pair) return round.series.map(series => ({ series: [series], pair: false }));
+    const result: Array<{ series: PlayoffSeriesView[]; pair: boolean }> = [];
+    for (let i = 0; i < round.series.length; i += 2) result.push({ series: round.series.slice(i, i + 2), pair: true });
+    return result;
+  }
+
+  /** Single series get a connector only when the next round is one series fed by it; unequal flows (winner and loser going on) are not drawn. */
+  connects(roundIndex: number): boolean {
+    const round = this.view.rounds[roundIndex];
+    const next = this.view.rounds[roundIndex + 1];
+    return !!next && round.series.length === 1 && next.series.length === 1;
+  }
+
+  get hasByes(): boolean {
+    return this.view.rounds.some(round => round.byes.length > 0);
+  }
+
+  /** Swiping the bracket on a narrow screen keeps the round tabs in sync. */
+  onScroll(): void {
+    const scroller = this.scroller?.nativeElement;
+    if (!scroller || !this.isNarrow()) return;
+    let best: { round: number; distance: number } | null = null;
+    scroller.querySelectorAll<HTMLElement>('.pb-round').forEach(node => {
+      const distance = Math.abs(node.offsetLeft - scroller.scrollLeft);
+      if (!best || distance < best.distance) best = { round: Number(node.dataset['round']), distance };
+    });
+    const found = best as { round: number; distance: number } | null;
+    if (found && found.round !== this.selectedRound) {
+      this.selectedRound = found.round;
+      this.cdr.markForCheck();
+    }
+  }
+
+  private isNarrow(): boolean {
+    return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
+  }
+
+  private scrollToRound(round: number, smooth: boolean): void {
+    const scroller = this.scroller?.nativeElement;
+    const target = scroller?.querySelector<HTMLElement>(`.pb-round[data-round="${round}"]`);
+    if (!scroller || !target || !this.isNarrow()) return;
+    scroller.scrollTo({ left: target.offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
   }
 
   get consolationGames(): number {
