@@ -278,11 +278,11 @@ describe('playoff-bracket-view.util', () => {
         { who: 'L', advance: '3rd place', achievement: null, drafts: [] }
       ]);
       expect(stakes.rounds[1].series[0].stakes).toEqual([
-        { who: 'W', advance: null, achievement: 'Champion', drafts: [{ label: null, position: 6, color: getDraftRoundColor(6, 6) }] },
-        { who: 'L', advance: null, achievement: 'Runner-up', drafts: [{ label: null, position: 5, color: getDraftRoundColor(5, 6) }] }
+        { who: 'W', advance: null, achievement: 'Champion', drafts: [{ label: 'Rookie', position: 6, color: getDraftRoundColor(6, 6) }] },
+        { who: 'L', advance: null, achievement: 'Runner-up', drafts: [{ label: 'Rookie', position: 5, color: getDraftRoundColor(5, 6) }] }
       ]);
       expect(stakes.consolation[0].series[0].stakes).toEqual([
-        { who: 'W', advance: null, achievement: null, drafts: [{ label: null, position: 1, color: getDraftRoundColor(1, 6) }] },
+        { who: 'W', advance: null, achievement: null, drafts: [{ label: 'Rookie', position: 1, color: getDraftRoundColor(1, 6) }] },
         { who: 'L', advance: null, achievement: null, drafts: [{ label: 'Rookie', position: 2, color: getDraftRoundColor(2, 6) }, { label: 'Free Agent', position: 3, color: getDraftRoundColor(3, 6) }] }
       ]);
       expect(view.rounds[0].series[0].stakes).toEqual([]);
