@@ -158,6 +158,102 @@ class ReviewedLedgerMigrationTests(unittest.TestCase):
                 self.assertEqual(self.auto, ir.load_ledger(root))
 
 
+class ReviewedLedgerReaderTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.ident = self.root / DATA_SOURCE_ROOT / "nfl/identities"
+        self.ident.mkdir(parents=True)
+        self.ledger = self.ident / "redirects.json"
+        self.decisions = self.ident / "current-identity-adjudications.json"
+        self.payload = {
+            "SchemaVersion": 2, "Rule": ir.REVIEWED_LEDGER_RULE,
+            "Redirects": [{"Duplicate": "auto", "Target": "T"}],
+            "ReviewedMergeReceipts": [
+                {"AdjudicationID": "done", "Target": "T", "Duplicates": ["retired"]}
+            ],
+        }
+        self.write_ledger(self.payload)
+
+    def write_ledger(self, payload):
+        self.ledger.write_text(json.dumps(payload), encoding="utf-8")
+
+    def declaration(self, decision_id, target, *duplicates):
+        return {"AdjudicationID": decision_id, "ResolutionKind": ir.MERGE_KIND,
+                "TargetCanonicalPlayerID": target, "DuplicateCanonicalPlayerIDs": list(duplicates)}
+
+    def write_decisions(self, *decisions):
+        self.decisions.write_text(json.dumps({"Adjudications": list(decisions)}), encoding="utf-8")
+
+    def test_v2_only_completed_receipts_activate_and_survive_removed_declaration(self):
+        self.write_decisions(self.declaration("done", "T", "retired"),
+                             self.declaration("pending", "T", "pending-id"))
+        expected = {"auto": "T", "retired": "T"}
+        self.assertEqual(expected, ir.load_redirect_map(self.root))
+        self.assertEqual("pending-id", ir.resolve_canonical_id(expected, "pending-id"))
+        self.write_decisions(self.declaration("pending", "T", "pending-id"))
+        self.assertEqual(expected, ir.load_redirect_map(self.root))
+        self.decisions.unlink()
+        self.assertEqual(expected, ir.load_redirect_map(self.root))
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
+            ir.load_ledger(self.root)
+
+    def test_v2_completed_repoint_expansion_and_pending_overlap_fail_closed(self):
+        for declarations in (
+            [self.declaration("done", "U", "retired")],
+            [self.declaration("done", "T", "retired", "extra")],
+            [self.declaration("pending", "T", "retired")],
+            [self.declaration("pending", "T", "auto")],
+            [self.declaration("pending", "retired", "other")],
+        ):
+            with self.subTest(declarations=declarations), self.assertRaises(ir.IdentityRedirectError):
+                self.write_decisions(*declarations)
+                ir.load_redirect_map(self.root)
+
+    def test_v2_malformed_or_ambiguous_persisted_receipts_fail_closed(self):
+        receipt = self.payload["ReviewedMergeReceipts"][0]
+        for invalid in (
+            {**self.payload, "Rule": "auto-pair"},
+            {**self.payload, "SchemaVersion": True},
+            {**self.payload, "SchemaVersion": 3},
+            {**self.payload, "ReviewedMergeReceipts": None},
+            {**self.payload, "ReviewedMergeReceipts": [None]},
+            {**self.payload, "ReviewedMergeReceipts": [receipt, receipt]},
+            {**self.payload, "ReviewedMergeReceipts": [{**receipt, "Duplicates": ["auto"]}]},
+            {**self.payload, "ReviewedMergeReceipts": [{**receipt, "Duplicates": ["T"]}]},
+            {**self.payload, "ReviewedMergeReceipts": [{**receipt, "Duplicates": ["retired", "retired"]}]},
+            {**self.payload, "Redirects": self.payload["Redirects"] * 2},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ir.IdentityRedirectError):
+                self.write_ledger(invalid)
+                ir.load_redirect_map(self.root)
+
+    def test_v2_cache_keeps_linked_logical_namespace_and_pending_unresolved(self):
+        other = self.root / "scratch"
+        ident = other / DATA_SOURCE_ROOT / "nfl/identities"
+        ident.mkdir(parents=True)
+        (ident / "redirects.json").write_text(json.dumps({
+            **self.payload,
+            "ReviewedMergeReceipts": [
+                {"AdjudicationID": "done", "Target": "U", "Duplicates": ["retired"]}
+            ],
+        }))
+        self.write_decisions(self.declaration("pending", "T", "pending-id"))
+        source = self.root / DATA_SOURCE_ROOT / "nfl/weekly-rosters"
+        source.mkdir()
+        (source / "01.json").write_text("{}")
+        linked = other / DATA_SOURCE_ROOT / "nfl/weekly-rosters"
+        linked.symlink_to(source, target_is_directory=True)
+        ir._REDIRECT_CACHE.clear()
+        self.addCleanup(ir._REDIRECT_CACHE.clear)
+        rows = [{"CanonicalPlayerID": "retired"}, {"CanonicalPlayerID": "pending-id"}]
+        self.assertEqual([{"CanonicalPlayerID": "T"}, {"CanonicalPlayerID": "pending-id"}],
+                         ir.resolve_loaded(source / "01.json", rows))
+        self.assertEqual([{"CanonicalPlayerID": "U"}, {"CanonicalPlayerID": "pending-id"}],
+                         ir.resolve_loaded(linked / "01.json", rows))
+
+
 class LedgerTests(unittest.TestCase):
     def test_carry_forward_keeps_unrecognized_and_flags_them(self):
         ledger, missing = ir.carry_forward_ledger({"D1": "T1", "D2": "T2"}, [{"Duplicate": "D1", "Target": "T1"}])

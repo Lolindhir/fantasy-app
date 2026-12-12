@@ -2,8 +2,9 @@
 
 A ``confirmed-canonical-duplicate-merge`` retires the duplicate IDs. Frozen prior-season
 partitions may still carry a retired ID, so readers resolve every ID through this map
-(depth 1: duplicate -> live target). The map is computed at read time from the reviewed
-decisions and never persisted, so adding it changes no stored byte. Pure functions only.
+(depth 1: duplicate -> live target). V1 combines reviewed decisions and the automatic ledger at read time;
+V2 readers instead use the persisted automatic redirects and completed reviewed
+receipts. The writer remains V1 until separately activated.
 """
 from __future__ import annotations
 
@@ -66,23 +67,12 @@ def validate_redirect_map(
             raise IdentityRedirectError(f"redirect target has no GSIS ID: {duplicate} -> {target}")
 
 
-def collect_reviewed_merge_receipts(
+def _reviewed_merge_indexes(
     decisions: Iterable[Mapping[str, Any]],
-    applications: Iterable[Mapping[str, str]],
     previous: Iterable[Mapping[str, Any]],
-    *,
     automatic: Mapping[str, str],
-    live_identities: Mapping[str, Mapping[str, Any]],
-) -> list[dict[str, Any]]:
-    """Construct candidate decision-level receipts; does not activate or write them.
-
-    Inputs are the effective, already validated decisions, the final builder's
-    exact application observations and previously proven completed receipts.
-    A new receipt requires every declared duplicate, not just missing identities
-    or a subset of applications. Previously completed redirects stay permanent.
-    The caller must still check mappings, partitions and publication invariants;
-    partial applications without a receipt are not safe to publish.
-    """
+) -> tuple[dict[str, tuple[str, tuple[str, ...]]], dict[str, tuple[str, tuple[str, ...]]]]:
+    """Shared structural/topology validation; live-state checks belong to publication."""
     def shape(decision_id: Any, target: Any, duplicates: Any) -> tuple[str, str, tuple[str, ...]]:
         if (not isinstance(decision_id, str) or not decision_id.strip()
                 or not isinstance(target, str) or not target.strip()
@@ -101,12 +91,16 @@ def collect_reviewed_merge_receipts(
     declared: dict[str, tuple[str, tuple[str, ...]]] = {}
     completed: dict[str, tuple[str, tuple[str, ...]]] = {}
     for decision in decisions:
+        if not isinstance(decision, Mapping):
+            raise IdentityRedirectError("invalid reviewed merge decision object")
         if decision.get("ResolutionKind") == MERGE_KIND:
             register(declared, shape(
                 decision.get("AdjudicationID"), decision.get("TargetCanonicalPlayerID"),
                 decision.get("DuplicateCanonicalPlayerIDs"),
             ))
     for receipt in previous:
+        if not isinstance(receipt, Mapping) or set(receipt) != {"AdjudicationID", "Target", "Duplicates"}:
+            raise IdentityRedirectError("invalid reviewed merge receipt object")
         register(completed, shape(
             receipt.get("AdjudicationID"), receipt.get("Target"), receipt.get("Duplicates"),
         ))
@@ -125,6 +119,28 @@ def collect_reviewed_merge_receipts(
             owners[duplicate] = decision_id
             combined[duplicate] = target
     validate_redirect_map(combined)
+
+    return declared, completed
+
+
+def collect_reviewed_merge_receipts(
+    decisions: Iterable[Mapping[str, Any]],
+    applications: Iterable[Mapping[str, str]],
+    previous: Iterable[Mapping[str, Any]],
+    *,
+    automatic: Mapping[str, str],
+    live_identities: Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Construct candidate decision-level receipts; does not activate or write them.
+
+    Inputs are the effective, already validated decisions, the final builder's
+    exact application observations and previously proven completed receipts.
+    A new receipt requires every declared duplicate, not just missing identities
+    or a subset of applications. Previously completed redirects stay permanent.
+    The caller must still check mappings, partitions and publication invariants;
+    partial applications without a receipt are not safe to publish.
+    """
+    declared, completed = _reviewed_merge_indexes(decisions, previous, automatic)
 
     seen: dict[str, set[str]] = {}
     for application in applications:
@@ -197,12 +213,36 @@ REVIEWED_LEDGER_SCHEMA_VERSION = 2
 REVIEWED_LEDGER_RULE = "auto-pair-and-reviewed-merge"
 
 
-def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
-    """Redirects of automatically recognized duplicate merges (generated, carried forward)."""
+def _read_ledger_payload(repo_root: Path, data_source_root: str) -> Any:
+    """One exact ledger read boundary for both versions; preserve logical roots."""
     path = Path(repo_root) / data_source_root / LEDGER
     if not path.is_file():
-        return {}
-    payload = json.loads(path.read_text(encoding="utf-8-sig"))
+        return {"Redirects": []}
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def _parse_automatic_ledger(payload: Any, *, strict: bool = False) -> dict[str, str]:
+    entries = payload.get("Redirects") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise IdentityRedirectError("Redirects must be an array")
+    ledger: dict[str, str] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise IdentityRedirectError("redirect ledger entry must be an object")
+        if strict and (set(entry) != {"Duplicate", "Target"}
+                       or any(not isinstance(v, str) or not v.strip() or v != v.strip()
+                              for v in entry.values())):
+            raise IdentityRedirectError("invalid v2 automatic redirect entry")
+        duplicate, target = str(entry.get("Duplicate") or "").strip(), str(entry.get("Target") or "").strip()
+        if not duplicate or not target:
+            raise IdentityRedirectError(f"redirect ledger entry without Duplicate or Target: {entry}")
+        if duplicate in ledger and (strict or ledger[duplicate] != target):
+            raise IdentityRedirectError(f"redirect ledger lists {duplicate} twice")
+        ledger[duplicate] = target
+    return ledger
+
+
+def _parse_v1_ledger(payload: Any) -> dict[str, str]:
     # The current writer can only preserve v1 automatic redirects. Refuse a
     # future ledger rather than silently dropping reviewed receipts on rewrite.
     # Older restore fixtures have neither schema nor rule and are legacy v1.
@@ -212,19 +252,35 @@ def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> di
         or payload.get("Rule", "auto-pair") != "auto-pair"
         or "ReviewedMergeReceipts" in payload
     ):
-        raise IdentityRedirectError(f"unsupported redirect ledger schema or rule: {path}")
-    entries = payload.get("Redirects") if isinstance(payload, dict) else None
-    if not isinstance(entries, list):
-        raise IdentityRedirectError(f"Redirects must be an array: {path}")
-    ledger: dict[str, str] = {}
-    for entry in entries:
-        duplicate, target = str(entry.get("Duplicate") or "").strip(), str(entry.get("Target") or "").strip()
-        if not duplicate or not target:
-            raise IdentityRedirectError(f"redirect ledger entry without Duplicate or Target: {entry}")
-        if ledger.get(duplicate, target) != target:
-            raise IdentityRedirectError(f"redirect ledger lists {duplicate} twice with different targets")
-        ledger[duplicate] = target
-    return ledger
+        raise IdentityRedirectError("unsupported redirect ledger schema or rule")
+    return _parse_automatic_ledger(payload)
+
+
+def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
+    """Writer-facing V1 automatic ledger; reject V2 until the writer is upgraded."""
+    return _parse_v1_ledger(_read_ledger_payload(repo_root, data_source_root))
+
+
+def _parse_v2_redirect_map(payload: Any, decisions: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """Only persisted completed receipts activate explicit redirects in V2.
+
+    Pending decisions are checked structurally but cannot create a redirect.
+    Publication must additionally validate live identities and partitions.
+    """
+    if (not isinstance(payload, dict)
+            or set(payload) != {"SchemaVersion", "Rule", "Redirects", "ReviewedMergeReceipts"}
+            or type(payload.get("SchemaVersion")) is not int
+            or payload["SchemaVersion"] != REVIEWED_LEDGER_SCHEMA_VERSION
+            or payload["Rule"] != REVIEWED_LEDGER_RULE
+            or not isinstance(payload["ReviewedMergeReceipts"], list)):
+        raise IdentityRedirectError("unsupported reviewed redirect ledger schema or rule")
+    automatic = _parse_automatic_ledger(payload, strict=True)
+    _, completed = _reviewed_merge_indexes(decisions, payload["ReviewedMergeReceipts"], automatic)
+    effective = dict(automatic)
+    for target, duplicates in completed.values():
+        effective.update((duplicate, target) for duplicate in duplicates)
+    validate_redirect_map(effective)
+    return effective
 
 
 def carry_forward_ledger(
@@ -299,10 +355,11 @@ def reviewed_ledger_migration_payload(
 
 
 def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
-    """Shared reader entry point: redirect map of every reviewed duplicate merge.
+    """Shared version-aware reader, independent of the still-V1 writer.
 
-    Redirects are permanent (not season-bound), so all merge decisions count. A missing
-    adjudication file yields an empty map; a malformed one fails closed.
+    V1 retains its legacy declaration union. V2 activates only completed
+    persisted receipts, and never derives a redirect from a pending decision.
+    A missing adjudication file does not erase a completed V2 receipt.
     """
     path = Path(repo_root) / data_source_root / _ADJUDICATIONS
     entries: list[Any] = []
@@ -311,8 +368,12 @@ def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT)
         entries = payload.get("Adjudications") if isinstance(payload, dict) else None
         if not isinstance(entries, list):
             raise IdentityRedirectError(f"Adjudications must be an array: {path}")
+    payload = _read_ledger_payload(repo_root, data_source_root)
+    if isinstance(payload, dict) and type(payload.get("SchemaVersion")) is int and (
+            payload["SchemaVersion"] == REVIEWED_LEDGER_SCHEMA_VERSION):
+        return _parse_v2_redirect_map(payload, entries)
     explicit = build_redirect_map(entries)
-    ledger = load_ledger(repo_root, data_source_root)
+    ledger = _parse_v1_ledger(payload)
     for duplicate, target in ledger.items():
         if explicit.get(duplicate, target) != target:
             raise IdentityRedirectError(f"ledger and reviewed decision disagree for {duplicate}")

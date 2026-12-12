@@ -789,10 +789,10 @@
       "id": "identity-redirect-ledger",
       "root": "source",
       "pattern": "nfl/identities/redirects.json",
-      "reader": "tools/nfl_source_data_lib/identity_redirect.py:load_ledger",
+      "reader": "tools/nfl_source_data_lib/identity_redirect.py:_read_ledger_payload",
       "caller": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
       "role": "input",
-      "note": "Issue #1768: the existing shared redirect-map loader also reads the carried-forward automatic redirect ledger; exact file and loader boundary, not a permission for other identity reads."
+      "note": "Issue #1768: the version-aware shared redirect-map loader reads the automatic ledger and completed V2 receipts via one exact file/caller boundary; direct writer reads remain unclassified."
     },
     {
       "id": "outlook-league",
