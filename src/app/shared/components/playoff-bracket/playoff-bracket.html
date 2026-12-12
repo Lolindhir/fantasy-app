@@ -181,7 +181,7 @@
 
     <p class="pb-series-foot">
       <span *ngFor="let leg of legSummary(series)" class="pb-leg">{{ leg }}</span>
-      <span class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
+      <span *ngIf="!(view.state === 'final' && series.state === 'final')" class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
     </p>
 
     <div *ngIf="series.stakes.length > 0 && !stakesPerSide(series)" class="pb-stakes pb-stakes--full" data-stakes>
