@@ -27,7 +27,7 @@
                   <span class="pb-stake-who">{{ stake.who }}</span>
                   <span *ngIf="stake.advance" class="pb-chip pb-chip--next">→ {{ stake.advance }}</span>
                   <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
-                  <span *ngFor="let draft of stake.drafts" class="pb-chip pb-chip--draft" [style.background]="draft.color" [attr.title]="draft.typeName + ' draft position ' + draft.position">{{ draft.label + ' #' + draft.position }}</span>
+                  <span *ngFor="let draft of stake.drafts" class="pb-chip pb-chip--draft" [style.background]="draft.color" [attr.title]="draft.typeName + ' draft position ' + draft.position">{{ draft.typeName + ' #' + draft.position }}</span>
                 </div>
               </div>
             </div>
