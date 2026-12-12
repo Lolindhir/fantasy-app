@@ -66,6 +66,93 @@ def validate_redirect_map(
             raise IdentityRedirectError(f"redirect target has no GSIS ID: {duplicate} -> {target}")
 
 
+def collect_reviewed_merge_receipts(
+    decisions: Iterable[Mapping[str, Any]],
+    applications: Iterable[Mapping[str, str]],
+    previous: Iterable[Mapping[str, Any]],
+    *,
+    automatic: Mapping[str, str],
+    live_identities: Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Construct candidate decision-level receipts; does not activate or write them.
+
+    Inputs are the effective, already validated decisions, the final builder's
+    exact application observations and previously proven completed receipts.
+    A new receipt requires every declared duplicate, not just missing identities
+    or a subset of applications. Previously completed redirects stay permanent.
+    The caller must still check mappings, partitions and publication invariants;
+    partial applications without a receipt are not safe to publish.
+    """
+    def shape(decision_id: Any, target: Any, duplicates: Any) -> tuple[str, str, tuple[str, ...]]:
+        if (not isinstance(decision_id, str) or not decision_id.strip()
+                or not isinstance(target, str) or not target.strip()
+                or not isinstance(duplicates, list) or not duplicates
+                or any(not isinstance(d, str) or not d.strip() for d in duplicates)
+                or len(set(duplicates)) != len(duplicates)):
+            raise IdentityRedirectError("invalid reviewed merge receipt declaration")
+        return decision_id, target, tuple(sorted(duplicates))
+
+    def register(index, item):
+        decision_id, target, duplicates = item
+        if decision_id in index:
+            raise IdentityRedirectError(f"duplicate reviewed merge decision: {decision_id}")
+        index[decision_id] = (target, duplicates)
+
+    declared: dict[str, tuple[str, tuple[str, ...]]] = {}
+    completed: dict[str, tuple[str, tuple[str, ...]]] = {}
+    for decision in decisions:
+        if decision.get("ResolutionKind") == MERGE_KIND:
+            register(declared, shape(
+                decision.get("AdjudicationID"), decision.get("TargetCanonicalPlayerID"),
+                decision.get("DuplicateCanonicalPlayerIDs"),
+            ))
+    for receipt in previous:
+        register(completed, shape(
+            receipt.get("AdjudicationID"), receipt.get("Target"), receipt.get("Duplicates"),
+        ))
+
+    # Even pending declarations may not reassign an already retired ID,
+    # reuse a completed decision ID with different topology, or form chains.
+    combined = dict(automatic)
+    owners = {duplicate: None for duplicate in automatic}
+    for decision_id, (target, duplicates) in sorted(completed.items()):
+        if decision_id in declared and declared[decision_id] != (target, duplicates):
+            raise IdentityRedirectError(f"completed reviewed merge changed: {decision_id}")
+    for decision_id, (target, duplicates) in sorted({**completed, **declared}.items()):
+        for duplicate in duplicates:
+            if duplicate in owners:
+                raise IdentityRedirectError(f"redirect has multiple owners: {duplicate}")
+            owners[duplicate] = decision_id
+            combined[duplicate] = target
+    validate_redirect_map(combined)
+
+    seen: dict[str, set[str]] = {}
+    for application in applications:
+        decision_id = application.get("AdjudicationID")
+        duplicate = application.get("Duplicate")
+        target = application.get("Target")
+        declaration = declared.get(decision_id)
+        if declaration is None or target != declaration[0] or duplicate not in declaration[1]:
+            raise IdentityRedirectError(f"unexpected reviewed merge application: {application}")
+        if duplicate in seen.setdefault(decision_id, set()):
+            raise IdentityRedirectError(f"duplicate reviewed merge application: {application}")
+        seen[decision_id].add(duplicate)
+
+    for decision_id, (target, duplicates) in declared.items():
+        if seen.get(decision_id, set()) == set(duplicates):
+            completed[decision_id] = (target, duplicates)
+    active = dict(automatic)
+    for target, duplicates in completed.values():
+        active.update((duplicate, target) for duplicate in duplicates)
+    validate_redirect_map(active, live_identities)
+    if live_retired := sorted(set(active) & live_identities.keys()):
+        raise IdentityRedirectError(f"retired CanonicalPlayerIDs still live: {live_retired}")
+    return [
+        {"AdjudicationID": decision_id, "Target": target, "Duplicates": list(duplicates)}
+        for decision_id, (target, duplicates) in sorted(completed.items())
+    ]
+
+
 def resolve_canonical_id(redirect: Mapping[str, str], canonical_id: str) -> str:
     """Return the live ID for ``canonical_id`` (identity for IDs that are not retired)."""
     return redirect.get(canonical_id, canonical_id)

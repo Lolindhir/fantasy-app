@@ -14,6 +14,77 @@ from nfl_source_data_lib import identity_redirect as ir  # noqa: E402
 from nfl_source_data_lib.identity import load_pair_vetoes  # noqa: E402
 
 
+class ReviewedMergeReceiptTests(unittest.TestCase):
+    def decision(self, *duplicates, decision_id="reviewed", target="target"):
+        return {
+            "ResolutionKind": ir.MERGE_KIND, "AdjudicationID": decision_id,
+            "TargetCanonicalPlayerID": target, "DuplicateCanonicalPlayerIDs": list(duplicates),
+        }
+
+    def application(self, duplicate, decision_id="reviewed", target="target"):
+        return {"AdjudicationID": decision_id, "Duplicate": duplicate, "Target": target}
+
+    def receipt(self, *duplicates, decision_id="reviewed", target="target"):
+        return {"AdjudicationID": decision_id, "Target": target, "Duplicates": list(duplicates)}
+
+    def collect(self, decisions=(), applications=(), previous=(), *, automatic=None, live=None):
+        return ir.collect_reviewed_merge_receipts(
+            decisions, applications, previous, automatic=automatic or {},
+            live_identities={"target": {"IDs": {"GSIS": "00-0000001"}}} if live is None else live,
+        )
+
+    def test_only_complete_exact_decision_produces_receipt(self):
+        decisions = [self.decision("B", "A")]
+        self.assertEqual([], self.collect(decisions))
+        self.assertEqual([], self.collect(decisions, [self.application("A")]))
+        self.assertEqual([self.receipt("A", "B")], self.collect(
+            decisions, [self.application("B"), self.application("A")],
+        ))
+
+    def test_completed_receipt_is_permanent_without_current_decision(self):
+        previous = [self.receipt("B", "A")]
+        self.assertEqual([self.receipt("A", "B")], self.collect(previous=previous))
+        self.assertEqual([self.receipt("A", "B")], self.collect(
+            [self.decision("A", "B")], previous=previous,
+        ))
+
+    def test_repoint_expansion_or_reuse_of_completed_decision_fails(self):
+        previous = [self.receipt("A")]
+        for decision in (
+            self.decision("A", target="other"),
+            self.decision("A", "B"),
+            self.decision("A", decision_id="other"),
+        ):
+            with self.subTest(decision=decision), self.assertRaises(ir.IdentityRedirectError):
+                self.collect([decision], previous=previous)
+
+    def test_unknown_wrong_or_repeated_observation_fails(self):
+        for applications in (
+            [self.application("B")], [self.application("A", target="wrong")],
+            [self.application("A", decision_id="unknown")],
+            [self.application("A"), self.application("A")],
+        ):
+            with self.subTest(applications=applications), self.assertRaises(ir.IdentityRedirectError):
+                self.collect([self.decision("A")], applications)
+
+    def test_automatic_overlap_and_combined_chain_fail_even_when_pending(self):
+        for automatic in ({"A": "target"}, {"target": "other"}):
+            with self.subTest(automatic=automatic), self.assertRaises(ir.IdentityRedirectError):
+                self.collect([self.decision("A")], automatic=automatic)
+
+    def test_completed_receipt_requires_retired_duplicate_and_gsis_target(self):
+        for live in (
+            {}, {"target": {"IDs": {}}},
+            {"target": {"IDs": {"GSIS": "00-0000001"}}, "A": {"IDs": {}}},
+        ):
+            with self.subTest(live=live), self.assertRaises(ir.IdentityRedirectError):
+                self.collect([self.decision("A")], [self.application("A")], live=live)
+
+    def test_pending_duplicate_can_remain_live_without_redirect(self):
+        live = {"target": {"IDs": {"GSIS": "00-0000001"}}, "A": {"IDs": {}}}
+        self.assertEqual([], self.collect([self.decision("A")], live=live))
+
+
 class LedgerTests(unittest.TestCase):
     def test_carry_forward_keeps_unrecognized_and_flags_them(self):
         ledger, missing = ir.carry_forward_ledger({"D1": "T1", "D2": "T2"}, [{"Duplicate": "D1", "Target": "T1"}])
