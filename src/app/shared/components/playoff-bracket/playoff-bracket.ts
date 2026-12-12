@@ -78,9 +78,9 @@ export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
     const round = rounds[roundIndex];
     const next = rounds[roundIndex + 1];
     const pair = !!next && round.series.length > 1 && round.series.length % 2 === 0 && next.series.length * 2 === round.series.length;
-    if (!pair) return round.series.map(series => ({ series: [series], pair: false }));
     const result: Array<{ series: PlayoffSeriesView[]; pair: boolean }> = [];
-    for (let i = 0; i < round.series.length; i += 2) result.push({ series: round.series.slice(i, i + 2), pair: true });
+    if (!pair) round.series.forEach(series => result.push({ series: [series], pair: false }));
+    else for (let i = 0; i < round.series.length; i += 2) result.push({ series: round.series.slice(i, i + 2), pair: true });
     return result;
   }
 
@@ -89,10 +89,6 @@ export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
     const round = this.view.rounds[roundIndex];
     const next = this.view.rounds[roundIndex + 1];
     return !!next && round.series.length === 1 && next.series.length === 1;
-  }
-
-  get hasByes(): boolean {
-    return this.view.rounds.some(round => round.byes.length > 0);
   }
 
   /** Swiping the bracket on a narrow screen keeps the round tabs in sync. */
@@ -164,20 +160,6 @@ export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
 
   sideName(side: PlayoffSideView): string {
     return side.team?.Team?.trim() || side.team?.Owner?.trim() || (side.teamId !== null ? `Team ${side.teamId}` : 'TBD');
-  }
-
-  /** Per-leg text under a series: finished legs with their score, the running leg as live. */
-  legSummary(series: PlayoffSeriesView): string[] {
-    if (series.legCount < 2 || series.state === 'not-started') return [];
-    return series.legs.map(leg => {
-      const a = series.sides[0].legPoints[leg.index];
-      const b = series.sides[1].legPoints[leg.index];
-      if (leg.state === 'final' && a !== null && b !== null) {
-        return `Leg ${leg.index + 1} ${formatPlayoffPoints(a)}–${formatPlayoffPoints(b)}`;
-      }
-      if (leg.isCurrent && series.state === 'in-progress') return `Leg ${leg.index + 1} live`;
-      return `Leg ${leg.index + 1}`;
-    });
   }
 
   /** A decided series shows what each team got right under that team; an open one keeps the labelled winner/loser block. */

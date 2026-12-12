@@ -101,6 +101,36 @@ describe('PlayoffBracketComponent', () => {
     expect(tabs[1].classList.contains('pb-tab--selected')).toBeTrue();
   });
 
+  it('stacks the byes together at the top of the round column they skip', () => {
+    const model: MatchupsReadModel = {
+      SchemaVersion: 1, Season: '2026', Weeks: [], Summary: { LastCompletedWeek: 13, ActiveOrNextWeek: 14 } as never,
+      Playoffs: {
+        SchemaVersion: 1,
+        Format: { RoundCount: 3, StartWeek: 14, Rounds: [{ Round: 1, Weeks: [14] }, { Round: 2, Weeks: [15] }, { Round: 3, Weeks: [16] }], WinnersBracketTeamCount: 6 },
+        Byes: [
+          { TeamID: 1, Seed: 1, EntersRound: 2, Bracket: 'winners', EntersRoundTitle: 'Semifinal' },
+          { TeamID: 2, Seed: 2, EntersRound: 2, Bracket: 'winners', EntersRoundTitle: 'Semifinal' }
+        ],
+        Series: [
+          series(1, 1, [14], [4, 5], { RoundCount: 3 }),
+          series(2, 1, [14], [3, 6], { RoundCount: 3 }),
+          series(3, 2, [15], [1, { Match: 1, Outcome: 'Winner' }], { RoundCount: 3 }),
+          series(4, 2, [15], [2, { Match: 2, Outcome: 'Winner' }], { RoundCount: 3 }),
+          series(5, 3, [16], [{ Match: 3, Outcome: 'Winner' }, { Match: 4, Outcome: 'Winner' }], { RoundCount: 3 })
+        ]
+      }
+    };
+    const el = render(buildPlayoffBracketView(model, teams)!, 'full');
+    const column = el.querySelector('.pb-round[data-round="1"] [data-byes]');
+    expect(column).not.toBeNull();
+    const cards = Array.from(column!.querySelectorAll('[data-bye-card]'));
+    expect(cards.length).toBe(2);
+    expect(cards[0].textContent).toContain('#1');
+    expect(cards[1].textContent).toContain('#2');
+    expect(el.querySelector('.pb-round[data-round="2"] [data-byes]')).toBeNull();
+    expect(el.textContent).not.toContain('Leg 1');
+  });
+
   it('always shows the consolation bracket expanded, without a toggle', () => {
     const many = [1, 2, 3].map(match => series(match, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', Title: '5th place', ShortTitle: '5th place', RoundTitle: 'Consolation' }));
     const el = render(view(many), 'full');
