@@ -30,6 +30,7 @@ from nfl_source_data_lib.identity import (  # noqa: E402
     _seed_for_component,
 )
 from nfl_source_data_lib.common import stable_internal_id  # noqa: E402
+from nfl_source_data_lib.identity_model import ids_from_ff  # noqa: E402
 from nfl_source_data_lib.provider_mappings import retire_merged_duplicate_mappings  # noqa: E402
 
 SEASON = 2026
@@ -253,6 +254,60 @@ class BuilderTests(unittest.TestCase):
             self.assertEqual(
                 (TARGET, (dup_id,), decision["Provenance"]), transfers[token]
             )
+
+    def test_desrosiers_historical_raw_seed_and_exact_application(self) -> None:
+        # Bounded regression using the actual pre-publication target record and
+        # ff-player-ids provider row at b8d5c23, not a full historical graph replay.
+        # Raw blob d02a9d377933cb41e4606e5fcfa80c0668b9729a; target record
+        # players.json blob 7eebbda1ae6d166ad32354617a5a0c4f47834b5f.
+        # PR #1395 introduced the explicit merge; publication 08843af added
+        # these provider keys (except Sleeper, already present on the target).
+        target_id = "NFLP-b13fe7848e3b3cc094ed"
+        duplicate_id = "NFLP-e6aea0a0c30a32d9f33e"
+        source_id = "NFLP-03e167d31cc790f1d775"
+        decision_id = "2026-sleeper-13603-gregory-desrosiers-merge"
+        raw_ff = {
+            "mfl_id": "17821", "sportradar_id": "03870440-41a7-11f1-8994-b37a3c233d26",
+            "sleeper_id": "13603", "espn_id": "4691889", "rotowire_id": "19655",
+            "fantasy_data_id": "28248", "name": "Gregory Desrosiers",
+            "birthdate": "2001-03-27", "position": "RB", "team": "LAC",
+        }
+        target = candidate(
+            {"GSIS": "00-0041376", "Sleeper": "13603", "Tank01": "4691889",
+             "PFR": "DesrGr00", "PFF": "158759", "OTC": "13601",
+             "NFL": "63641", "ESB": "DES576214"},
+            source="canonical-existing", existing=target_id,
+        )
+        dup = candidate(ids_from_ff(raw_ff), source="nflverse.ff-player-ids",
+                        name=raw_ff["name"], birth=raw_ff["birthdate"], position=raw_ff["position"])
+        self.assertEqual(duplicate_id, duplicate_id_of([dup]))
+        decision = loaded(merge_decision(
+            duplicate_id, AdjudicationID=decision_id, TargetCanonicalPlayerID=target_id,
+            SourceCanonicalPlayerIDs=[source_id],
+            Evidence=[{"Source": "b8d5c23", "Summary": "Pinned raw row and pre-publication target."}],
+        ), {target_id, source_id})
+        cands = [target, dup]
+        uf = _build_components(cands)
+        self.assertEqual(2, len(_component_members(uf, cands)))
+        self.assertIsNone(dup.existing_internal_id)
+        observations = []
+        transfers = _apply_duplicate_merges(uf, cands, [decision], reviewed_applied=observations)
+        self.assertEqual(1, len(_component_members(uf, cands)))
+        self.assertEqual({target_id}, {c.existing_internal_id for c in cands if c.existing_internal_id})
+        self.assertEqual([{"AdjudicationID": decision_id, "Duplicate": duplicate_id,
+                           "Target": target_id}], observations)
+        self.assertEqual(
+            {token: (target_id, tuple(sorted((duplicate_id, source_id))), decision["Provenance"])
+             for token in dup.ids.items()},
+            transfers,
+        )
+        # A later graph without the duplicate is not an independent application.
+        settled = candidate({**target.ids, **dup.ids}, source="canonical-existing", existing=target_id)
+        later_observations = []
+        self.assertEqual({}, _apply_duplicate_merges(
+            _build_components([settled]), [settled], [decision], reviewed_applied=later_observations,
+        ))
+        self.assertEqual([], later_observations)
 
     def test_second_pass_with_persisted_duplicate_yields_the_same_merged_component(self) -> None:
         cands, dup_id = self.pass_one()
