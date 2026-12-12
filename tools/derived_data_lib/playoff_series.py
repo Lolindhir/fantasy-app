@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .league_awards.adapters import PLAYOFF_PLACE_ACHIEVEMENTS
 from .playoff_brackets import CHAMPIONSHIP, CONSOLATION, PLACEMENT, round_windows
 
 NOT_STARTED = "not-started"
@@ -243,6 +244,65 @@ def _add_titles(base: dict[str, Any], series: list[dict[str, Any]], byes: list[d
         bye["EntersRoundTitle"] = _round_name(bye["EntersRound"], round_count)[0]
 
 
+def _type_abbreviation(draft_type: str) -> str:
+    """Initials of the draft type words (Rookie -> R, Free_Agent -> FA); the same rule as the Drafts App delivery (DisplayAbrDraftKey)."""
+    parts = [part for part in draft_type.split("_") if part.strip()]
+    return "".join(part[0].upper() for part in parts) if parts else draft_type.upper()
+
+
+def _draft_positions(place: int | None, draft_types: Any, season: Any) -> list[dict[str, Any]]:
+    """Draft position of every draft type whose order comes from the previous playoffs (data-meta Drafts.Types, OrderSource PreviousPlayoffs).
+
+    The position is the configured OrderMap value of the overall place, not a concrete pick; it belongs to the draft of the following season.
+    A missing configuration, season or OrderMap entry gives no entry (never invented).
+    """
+    season_number = _int(season)
+    if place is None or season_number is None or not isinstance(draft_types, (list, tuple)):
+        return []
+    result: list[dict[str, Any]] = []
+    for config in draft_types:
+        if not isinstance(config, dict) or config.get("OrderSource") != "PreviousPlayoffs":
+            continue
+        order_map = config.get("OrderMap")
+        position = _int(order_map.get(str(place))) if isinstance(order_map, dict) else None
+        draft_type = _text(config.get("DraftType"))
+        if position is None or draft_type is None:
+            continue
+        result.append({
+            "DraftType": draft_type,
+            "DraftTypeAbbr": _type_abbreviation(draft_type),
+            "Season": str(season_number + 1),
+            "Position": position,
+        })
+    return result
+
+
+def _add_stakes(series: list[dict[str, Any]], draft_types: Any, season: Any) -> None:
+    """What the winner and the loser of every series get: an overall place with its achievement and draft positions, or the next series (additive)."""
+    def next_series(entry: dict[str, Any], outcome: str) -> dict[str, Any] | None:
+        for other in series:
+            if other["BracketSide"] != entry["BracketSide"]:
+                continue
+            for participant in other["Participants"]:
+                source = participant.get("Source")
+                if isinstance(source, dict) and source.get("Match") == entry["Match"] and source.get("Outcome") == outcome:
+                    return {"BracketSide": other["BracketSide"], "Match": other["Match"], "Title": other["Title"]}
+        return None
+
+    for entry in series:
+        places = entry.get("OverallPlaces") or {}
+        stakes: dict[str, Any] = {}
+        for key, outcome in (("Winner", "Winner"), ("Loser", "Loser")):
+            place = places.get(key) if isinstance(places.get(key), int) else None
+            stakes[key] = {
+                "Place": place,
+                "Achievement": PLAYOFF_PLACE_ACHIEVEMENTS.get(place) if place is not None else None,
+                "Advances": None if place is not None else next_series(entry, outcome),
+                "DraftPositions": _draft_positions(place, draft_types, season),
+            }
+        entry["Stakes"] = stakes
+
+
 def build_playoff_series(
     *,
     structure: Any,
@@ -253,6 +313,8 @@ def build_playoff_series(
     matchups_model: Any,
     projections: Any = None,
     win_model: Any = None,
+    draft_types: Any = None,
+    season: Any = None,
 ) -> dict[str, Any]:
     """The playoff block of one season: format, byes and one series per bracket game.
 
@@ -374,6 +436,7 @@ def build_playoff_series(
                     entry.update(chance)
             series.append(entry)
     _add_titles(base, series, byes, len(windows))
+    _add_stakes(series, draft_types, season)
     base["Byes"] = byes
     base["Series"] = series
     return base

@@ -890,6 +890,7 @@ def resolve_playoffs(
     block = build_playoff_series(
         structure=structure, winners=optional("winners-bracket.json"), losers=optional("losers-bracket.json"),
         roster_team=roster_team, seeds=seeds, matchups_model=matchups_model, projections=projections, win_model=win_model,
+        draft_types=(metadata.get("Drafts") or {}).get("Types"), season=season,
     )
     return {
         "SchemaVersion": 1, "Product": "matchup-context-playoffs", "CanonicalLeagueID": league_id, "Season": season,
