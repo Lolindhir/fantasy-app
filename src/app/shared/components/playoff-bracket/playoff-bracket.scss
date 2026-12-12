@@ -55,13 +55,18 @@
 .pb-compact-series-title { margin: 0; font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; font-weight: 800; }
 .pb-stakes { display: flex; flex-wrap: wrap; gap: 0.3rem 0.75rem; margin: 0.4rem 0 0; padding-top: 0.4rem; border-top: 1px solid #e2e8f0; }
 .pb-stake { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; min-width: 0; max-width: 100%; }
-.pb-stake-who { width: 1.1rem; height: 1.1rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #e2e8f0; color: #475569; font-size: 0.6rem; font-weight: 800; }
-.pb-stake--win .pb-stake-who { background: #dcfce7; color: #166534; }
+.pb-stake-who { font-size: 0.78rem; font-weight: 800; color: #475569; margin-right: 0.2rem; }
+.pb-stake--win .pb-stake-who { color: #166534; }
+.pb-stakes--full { flex-direction: column; gap: 0.35rem; }
+.pb-stakes--full .pb-stake { gap: 0.3rem; }
+.pb-stakes--full .pb-stake-who { min-width: 3.2rem; }
+.pb-stakes--mini .pb-stake-who { min-width: 0.9rem; display: inline-block; }
+.pb-stakes--full .pb-chip { font-size: 0.72rem; }
 .pb-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.05rem 0.4rem; border-radius: 999px; font-size: 0.66rem; font-weight: 800; line-height: 1.4; white-space: nowrap; }
 .pb-chip small { font-size: 0.56rem; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 800; opacity: 0.75; }
 .pb-chip--next { background: #f1f5f9; color: #475569; }
 .pb-chip--place { background: #ede9fe; color: #5b21b6; }
-.pb-stakes--mini { margin: 0; padding: 0.3rem 0.5rem; border-top: 1px solid #f1f5f9; gap: 0.25rem 0.5rem; }
+.pb-stakes--mini { margin: 0; padding: 0.3rem 0.5rem; border-top: 1px solid #f1f5f9; gap: 0.25rem 0.5rem; flex-direction: column; }
 .pb-draft-pill { color: #1f2937; white-space: nowrap; }
 .pb-chance-label { margin: 0.35rem 0 0.1rem; font-size: 0.62rem; letter-spacing: 0.05em; text-transform: uppercase; color: #64748b; font-weight: 800; }
 
@@ -95,3 +100,7 @@
 .pb-mini-colhead { min-height: 1.1rem; }
 .pb-mini-series + .pb-mini-series { margin-top: 0.35rem; }
 .pb-mini-section + .pb-mini-section { margin-top: 0.3rem; }
+
+.pb-stakes--mini .pb-stake-who { font-size: 0.6rem; margin-right: 0; }
+.pb-stakes--mini .pb-chip { font-size: 0.56rem; padding: 0 0.3rem; }
+.pb-stakes--mini ::ng-deep .round-pill { font-size: 0.56rem !important; padding: 0 0.3rem !important; line-height: 1.4; }
