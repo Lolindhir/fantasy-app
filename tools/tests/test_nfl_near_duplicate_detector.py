@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from nfl_source_data_lib.fantasy_roster_evidence import (  # noqa: E402
+    LeagueRosterEvidence, current_fantasy_roster_evidence,
+)
 from nfl_source_data_lib.near_duplicate_detector import (  # noqa: E402
     detect_near_duplicates, franchise_lookup, name_without_suffix, observed_seasons,
 )
@@ -72,6 +78,75 @@ class DetectorTests(unittest.TestCase):
             {"CanonicalPlayerID": "A", "FirstObservedSeason": 2026, "LastObservedSeason": 2026},
         ])
         self.assertEqual((2024, 2026), spans["A"])
+
+
+class FantasyRosterEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.source = self.root / DATA_SOURCE_ROOT
+
+    def write(self, path, value):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value), encoding="utf-8")
+
+    def league(self, name, provider_id, season, rosters, total=None):
+        season_id = f"{name}-{season}"
+        self.write(self.source / "leagues" / name / "manifest.json", {
+            "CanonicalLeagueID": name, "Provider": "Sleeper",
+            "CurrentCanonicalLeagueSeasonID": season_id,
+            "CurrentProviderLeagueID": provider_id,
+            "Seasons": [{"CanonicalLeagueSeasonID": season_id, "Season": season,
+                         "ProviderMappings": [{"Provider": "Sleeper",
+                                               "ProviderLeagueID": provider_id}]}],
+        })
+        raw = self.source / "providers" / "sleeper" / "leagues" / provider_id
+        self.write(raw / "league.json", {
+            "league_id": provider_id, "season": str(season), "sport": "nfl",
+            "total_rosters": len(rosters) if total is None else total,
+        })
+        self.write(raw / "rosters.json", [
+            {"league_id": provider_id, "roster_id": n, **roster}
+            for n, roster in enumerate(rosters, 1)
+        ])
+        return raw
+
+    def test_all_current_leagues_without_identity_or_derived_data(self):
+        self.league("first", "101", 2028, [
+            {"players": ["1"], "reserve": ["2"], "taxi": ["3"]},
+            {"players": ["4"], "reserve": None, "taxi": None},
+        ])
+        self.league("second", "102", 2029, [{"players": ["1", "5"]}])
+        self.assertEqual((
+            LeagueRosterEvidence("first", 2028, "101", frozenset({"1", "2", "3", "4"})),
+            LeagueRosterEvidence("second", 2029, "102", frozenset({"1", "5"})),
+        ), current_fantasy_roster_evidence(self.root))
+
+    def test_missing_and_partial_are_unknown_not_empty(self):
+        missing = self.league("first", "101", 2028, [{"players": ["1"]}])
+        (missing / "rosters.json").unlink()
+        self.league("second", "102", 2028, [{"players": ["2"]}], total=2)
+        self.assertEqual([None, None], [
+            evidence.sleeper_ids for evidence in current_fantasy_roster_evidence(self.root)
+        ])
+
+    def test_no_manifests_is_distinct_from_known_empty_roster(self):
+        self.assertEqual((), current_fantasy_roster_evidence(self.root))
+        self.league("first", "101", 2028, [{"players": None}])
+        self.assertEqual(frozenset(), current_fantasy_roster_evidence(self.root)[0].sleeper_ids)
+
+    def test_wrong_league_and_duplicate_roster_fail_closed(self):
+        raw = self.league("first", "101", 2028, [{"players": ["1"]}])
+        for rows in (
+            [{"league_id": "102", "roster_id": 1, "players": ["1"]}],
+            [{"league_id": "101", "roster_id": 1, "players": ["1"]}] * 2,
+            [{"league_id": "101", "roster_id": 1, "players": "1"}],
+        ):
+            with self.subTest(rows=rows):
+                self.write(raw / "rosters.json", rows)
+                with self.assertRaises(ValueError):
+                    current_fantasy_roster_evidence(self.root)
 
 
 if __name__ == "__main__":
