@@ -82,15 +82,23 @@ describe('PlayoffBracketComponent', () => {
     expect(tabs[1].querySelector('.pb-round-ring')).not.toBeNull();
   });
 
-  it('preselects the current round for narrow screens and switches by tab', () => {
+  it('renders every round as a column and joins paired series with connector groups', () => {
     const el = render(view(), 'full');
     const rounds = Array.from(el.querySelectorAll('.pb-round'));
-    expect(rounds[0].classList.contains('pb-round--hidden-narrow')).toBeFalse();
-    expect(rounds[1].classList.contains('pb-round--hidden-narrow')).toBeTrue();
-    (el.querySelectorAll('.pb-tab')[1] as HTMLButtonElement).click();
+    expect(rounds.length).toBe(2);
+    expect(rounds[0].querySelectorAll('.pb-group').length).toBe(1);
+    expect(rounds[0].querySelector('.pb-group--pair')).not.toBeNull();
+    expect(rounds[1].querySelector('.pb-group--pair')).toBeNull();
+    expect(rounds[1].querySelector('.pb-group--next')).toBeNull();
+  });
+
+  it('keeps the current round tab selected and switches it by tab click', () => {
+    const el = render(view(), 'full');
+    const tabs = Array.from(el.querySelectorAll('.pb-tab'));
+    expect(tabs[0].classList.contains('pb-tab--selected')).toBeTrue();
+    (tabs[1] as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(rounds[0].classList.contains('pb-round--hidden-narrow')).toBeTrue();
-    expect(rounds[1].classList.contains('pb-round--hidden-narrow')).toBeFalse();
+    expect(tabs[1].classList.contains('pb-tab--selected')).toBeTrue();
   });
 
   it('shows a small consolation bracket and folds a larger one', () => {
