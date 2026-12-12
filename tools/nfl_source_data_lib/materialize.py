@@ -12,6 +12,9 @@ from provider_mapping_store import write_provider_mappings
 from .identity_redirect import (
     IdentityRedirectError,
     carry_forward_ledger,
+    collect_reviewed_merge_receipts,
+    load_redirect_map,
+    reviewed_ledger_migration_payload,
     scan_partition_collisions,
     ledger_payload,
     load_ledger,
@@ -118,9 +121,75 @@ _CONVERGENCE_KEYS = ("identityChanged", "redirectLedgerChanged", "providerMappin
 _CONVERGENCE_EXTRA_PASSES = 3
 
 
+def _reviewed_receipts_for_pass(
+    decisions: list[dict[str, Any]],
+    applications: list[dict[str, str]],
+    previous: list[dict[str, Any]],
+    automatic: Mapping[str, str],
+    live_identities: Mapping[str, Mapping[str, Any]],
+    mappings: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Validate whole-decision receipts before accepting a shadow pass."""
+    receipts = collect_reviewed_merge_receipts(
+        decisions, applications, previous, automatic=automatic, live_identities=live_identities,
+    )
+    complete = {receipt["AdjudicationID"] for receipt in receipts}
+    if incomplete := sorted({row["AdjudicationID"] for row in applications} - complete):
+        raise IdentityRedirectError(f"incomplete reviewed merge application: {incomplete}")
+    retired = set(automatic) | {duplicate for receipt in receipts for duplicate in receipt["Duplicates"]}
+    for row in mappings.get("Mappings", []):
+        if row.get("CanonicalPlayerID") in retired:
+            raise IdentityRedirectError("retired ID remains in provider mappings")
+    for row in mappings.get("Conflicts", []):
+        if (retired.intersection(row.get("CanonicalPlayerIDs") or [])
+                or retired.intersection(row.get("SourcesByCanonicalPlayerID") or {})):
+            raise IdentityRedirectError("retired ID remains in provider conflicts")
+    return receipts
+
+
+def _final_reviewed_candidate(repo_root: Path, receipts: list[dict[str, Any]]) -> dict[str, Any]:
+    """Recheck the converged shadow outputs, including newly written partitions."""
+    players = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {})
+    live = {row["CanonicalPlayerID"]: row for row in players["Players"]}
+    legacy = load_redirect_map(repo_root)
+    candidate = reviewed_ledger_migration_payload(
+        load_ledger(repo_root), receipts, legacy_effective=legacy, live_identities=live,
+    )
+    if collisions := scan_partition_collisions(repo_root, legacy):
+        raise IdentityRedirectError(
+            "reviewed redirect partition collision: " + "; ".join(collisions[:20])
+        )
+    return candidate
+
+
 def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False) -> dict[str, Any]:
-    # The production entry point cannot select the dormant routing path.
-    result = _materialize(repo_root, datasets, force=force)
+    # The production entry point cannot select either dormant shadow path.
+    return _materialize_converged(repo_root, datasets, force=force)
+
+
+def _materialize_converged(
+    repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
+    reviewed_previous: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Internal candidate-only seam; use a disposable checkout, never production.
+
+    None retains the v1 path. An explicit list enables shadow receipt collection;
+    its contents must be independently proven previous receipts. No v2 file is
+    written and no reader or publication workflow can select this seam.
+    """
+    receipts = reviewed_previous
+
+    def run_pass() -> dict[str, Any]:
+        nonlocal receipts
+        if receipts is None:
+            return _materialize(repo_root, datasets, force=force)
+        result = _materialize(repo_root, datasets, force=force, reviewed_previous=receipts)
+        # A pass may report nothing new once the duplicate has disappeared.
+        # Only the validated whole receipts, never absence, carry forward.
+        receipts = result.pop("_reviewedMergeReceipts")
+        return result
+
+    result = run_pass()
     # Identity resolution reads its own persisted state, so a run that changed the identity,
     # provider mappings, redirect ledger or audit can need one more pass before the written
     # state is a fixed point (Issue #1779). Converge inside this call, so the next full run on the
@@ -131,7 +200,7 @@ def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = 
     for _ in range(_CONVERGENCE_EXTRA_PASSES):
         if not any(result.get(key) for key in _CONVERGENCE_KEYS):
             break
-        result = _materialize(repo_root, datasets, force=force)
+        result = run_pass()
         for key in _CONVERGENCE_KEYS:
             aggregated[key] = bool(aggregated.get(key)) or bool(result.get(key))
         for key in ("phase1FilesChanged", "draftFilesChanged", "combineFilesChanged"):
@@ -142,6 +211,8 @@ def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = 
     aggregated["converged"] = not any(result.get(key) for key in _CONVERGENCE_KEYS)
     # Every pass recomputes the warnings from scratch, so the last pass is the current state.
     aggregated["identityWarnings"] = result.get("identityWarnings") or []
+    if receipts is not None and aggregated["converged"]:
+        aggregated["reviewedLedgerCandidate"] = _final_reviewed_candidate(repo_root, receipts)
     return aggregated
 
 
@@ -149,12 +220,15 @@ def _materialize(
     repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
     shadow_commit: str | None = None, shadow_routing: FamilyRouting | None = None,
     approved_new_seasons: frozenset[int] = frozenset(),
+    reviewed_previous: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Full materializer with an internal, test-only shadow seam.
 
     No CLI, workflow or environment setting enables this seam. Use only a
     disposable complete clean Git checkout, never an operational checkout.
     """
+    if reviewed_previous is not None and (shadow_commit is not None or force):
+        raise ValueError("Reviewed receipt shadow cannot combine with force or routing shadow")
     if shadow_commit is None:
         if shadow_routing is not None or approved_new_seasons:
             raise ValueError("Shadow routing requires a pinned commit")
@@ -176,10 +250,12 @@ def _materialize(
     observation_season = _observation_season(repo_root)
     auto_merges: list[dict[str, str]] = []
     identity_warnings: list[dict[str, str]] = []
+    reviewed_applications: list[dict[str, str]] = []
+    reviewed_kwargs = {"reviewed_merges": reviewed_applications} if reviewed_previous is not None else {}
     canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = (
         build_identities(
             repo_root, datasets, observation_season,
-            auto_merges=auto_merges, warnings=identity_warnings,
+            auto_merges=auto_merges, warnings=identity_warnings, **reviewed_kwargs,
         )
     )
     live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
@@ -357,6 +433,20 @@ def _materialize(
         "Players": canonical,
     }
 
+    reviewed_receipts = None
+    if reviewed_previous is not None:
+        reviewed_receipts = _reviewed_receipts_for_pass(
+            decisions, reviewed_applications, reviewed_previous,
+            redirect_ledger, canonical_by_id, provider_mapping_payload,
+        )
+        reviewed_effective = dict(redirect_ledger)
+        for receipt in reviewed_receipts:
+            reviewed_effective.update((duplicate, receipt["Target"]) for duplicate in receipt["Duplicates"])
+        if collisions := scan_partition_collisions(repo_root, reviewed_effective):
+            raise IdentityRedirectError(
+                "reviewed redirect partition collision: " + "; ".join(collisions[:20])
+            )
+
     if combine_plan is not None:
         # Revalidate before the very first write, including non-Combine outputs.
         require_clean_combine_shadow(repo_root, shadow_commit, shadow_routing)
@@ -388,6 +478,7 @@ def _materialize(
     )
 
     return {
+        **({"_reviewedMergeReceipts": reviewed_receipts} if reviewed_receipts is not None else {}),
         "identityCount": len(canonical),
         "identityChanged": identity_changed,
         "redirectLedgerChanged": ledger_changed,
