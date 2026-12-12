@@ -265,12 +265,12 @@ describe('playoff-bracket-view.util', () => {
         Loser: { ...none, Advances: { BracketSide: 'winners', Match: 4, Title: '3rd place' } }
       };
       all[2].Stakes = {
-        Winner: { ...none, Place: 1, Achievement: 'champion', DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 6 }] },
-        Loser: { ...none, Place: 2, Achievement: 'runner-up', DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 5 }] }
+        Winner: { ...none, Place: 1, Achievement: 'champion', DraftPositions: [{ DraftType: 'Rookie', DraftTypeAbbr: 'R', Season: '2027', Position: 6 }] },
+        Loser: { ...none, Place: 2, Achievement: 'runner-up', DraftPositions: [{ DraftType: 'Rookie', DraftTypeAbbr: 'R', Season: '2027', Position: 5 }] }
       };
       all[4].Stakes = {
-        Winner: { ...none, Place: 5, DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 1 }] },
-        Loser: { ...none, Place: 6, DraftPositions: [{ DraftType: 'Rookie', Season: '2027', Position: 2 }, { DraftType: 'Free_Agent', Season: '2027', Position: 3 }] }
+        Winner: { ...none, Place: 5, DraftPositions: [{ DraftType: 'Rookie', DraftTypeAbbr: 'R', Season: '2027', Position: 1 }] },
+        Loser: { ...none, Place: 6, DraftPositions: [{ DraftType: 'Rookie', DraftTypeAbbr: 'R', Season: '2027', Position: 2 }, { DraftType: 'Free_Agent', DraftTypeAbbr: 'FA', Season: '2027', Position: 3 }] }
       };
       const stakes = buildPlayoffBracketView(withStakes, teams(6))!;
       expect(stakes.rounds[0].series[0].stakes).toEqual([
@@ -278,12 +278,12 @@ describe('playoff-bracket-view.util', () => {
         { who: 'L', advance: '3rd place', achievement: null, drafts: [] }
       ]);
       expect(stakes.rounds[1].series[0].stakes).toEqual([
-        { who: 'W', advance: null, achievement: 'Champion', drafts: [{ label: 'Rookie', position: 6, color: getDraftRoundColor(6, 6) }] },
-        { who: 'L', advance: null, achievement: 'Runner-up', drafts: [{ label: 'Rookie', position: 5, color: getDraftRoundColor(5, 6) }] }
+        { who: 'W', advance: null, achievement: 'Champion', drafts: [{ label: 'R', typeName: 'Rookie', position: 6, color: getDraftRoundColor(6, 6) }] },
+        { who: 'L', advance: null, achievement: 'Runner-up', drafts: [{ label: 'R', typeName: 'Rookie', position: 5, color: getDraftRoundColor(5, 6) }] }
       ]);
       expect(stakes.consolation[0].series[0].stakes).toEqual([
-        { who: 'W', advance: null, achievement: null, drafts: [{ label: 'Rookie', position: 1, color: getDraftRoundColor(1, 6) }] },
-        { who: 'L', advance: null, achievement: null, drafts: [{ label: 'Rookie', position: 2, color: getDraftRoundColor(2, 6) }, { label: 'Free Agent', position: 3, color: getDraftRoundColor(3, 6) }] }
+        { who: 'W', advance: null, achievement: null, drafts: [{ label: 'R', typeName: 'Rookie', position: 1, color: getDraftRoundColor(1, 6) }] },
+        { who: 'L', advance: null, achievement: null, drafts: [{ label: 'R', typeName: 'Rookie', position: 2, color: getDraftRoundColor(2, 6) }, { label: 'FA', typeName: 'Free Agent', position: 3, color: getDraftRoundColor(3, 6) }] }
       ]);
       expect(view.rounds[0].series[0].stakes).toEqual([]);
     });

@@ -27,7 +27,7 @@
                   <span class="pb-stake-who">{{ stake.who }}</span>
                   <span *ngIf="stake.advance" class="pb-chip pb-chip--next">→ {{ stake.advance }}</span>
                   <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
-                  <app-draft-pick-pill *ngFor="let draft of stake.drafts" class="pb-draft-pill" variant="round-pill" [label]="draft.label + ' #' + draft.position" [pillStyle]="{ background: draft.color }" [attr.title]="'Draft position ' + draft.position"></app-draft-pick-pill>
+                  <app-draft-pick-pill *ngFor="let draft of stake.drafts" class="pb-draft-pill" variant="round-pill" [label]="draft.label + ' #' + draft.position" [pillStyle]="{ background: draft.color }" [attr.title]="draft.typeName + ' draft position ' + draft.position"></app-draft-pick-pill>
                 </div>
               </div>
             </div>
@@ -183,7 +183,7 @@
         <span class="pb-stake-who">{{ stake.who }}</span>
         <span *ngIf="stake.advance" class="pb-chip pb-chip--next">→ {{ stake.advance }}</span>
         <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
-        <app-draft-pick-pill *ngFor="let draft of stake.drafts" class="pb-draft-pill" variant="round-pill" [label]="draft.label + ' #' + draft.position" [pillStyle]="{ background: draft.color }" [attr.title]="'Draft position ' + draft.position"></app-draft-pick-pill>
+        <app-draft-pick-pill *ngFor="let draft of stake.drafts" class="pb-draft-pill" variant="round-pill" [label]="draft.label + ' #' + draft.position" [pillStyle]="{ background: draft.color }" [attr.title]="draft.typeName + ' draft position ' + draft.position"></app-draft-pick-pill>
       </div>
     </div>
 

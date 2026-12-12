@@ -55,15 +55,16 @@ export interface PlayoffStakeView {
   advance: string | null;
   /** Placement label ("Champion", "Runner-up", "3rd place"); null without an achievement. */
   achievement: string | null;
-  /** Draft positions, always with the draft type ("Rookie #6"). */
-  drafts: { label: string; position: number; color: string }[];
+  /** Draft positions with the published draft type abbreviation ("R #6"); typeName is the full name for the tooltip. */
+  drafts: { label: string; typeName: string; position: number; color: string }[];
 }
 
 function stakeView(who: 'W' | 'L', stake: PlayoffStakeSide, maxPosition: number): PlayoffStakeView | null {
   const advance = stake.Advances?.Title ?? null;
   const achievement = stake.Achievement ? (ACHIEVEMENT_LABELS[stake.Achievement] ?? null) : null;
   const positions = stake.DraftPositions ?? [];
-  const drafts = positions.map(item => ({ label: item.DraftType.replace(/_/g, ' '), position: item.Position, color: getDraftRoundColor(item.Position, maxPosition) }));
+  const drafts = positions.map(item => ({ label: item.DraftTypeAbbr || item.DraftType.replace(/_/g, ' '),
+    typeName: item.DraftType.replace(/_/g, ' '), position: item.Position, color: getDraftRoundColor(item.Position, maxPosition) }));
   if (!advance && !achievement && drafts.length === 0) { return null; }
   return { who, advance, achievement, drafts };
 }

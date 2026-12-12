@@ -396,7 +396,7 @@ class StakesTests(unittest.TestCase):
         stakes = self.four_teams([self.ROOKIE, self.OTHER])
         final = stakes[("winners", 3)]
         self.assertEqual({"Place": 1, "Achievement": "champion", "Advances": None,
-                          "DraftPositions": [{"DraftType": "Rookie", "Season": "2027", "Position": 6}]}, final["Winner"])
+                          "DraftPositions": [{"DraftType": "Rookie", "DraftTypeAbbr": "R", "Season": "2027", "Position": 6}]}, final["Winner"])
         self.assertEqual(("runner-up", 2, 5), (final["Loser"]["Achievement"], final["Loser"]["Place"], final["Loser"]["DraftPositions"][0]["Position"]))
         third = stakes[("winners", 4)]
         self.assertEqual(("third-place", 3, 4), (third["Winner"]["Achievement"], third["Winner"]["Place"], third["Winner"]["DraftPositions"][0]["Position"]))
@@ -428,12 +428,12 @@ class StakesTests(unittest.TestCase):
                    game(2, 5, src_a=src(1, "Loser"), src_b=src(2, "Loser"), placement=5),
                    game(3, 6, src_a=src(3, "Winner"), src_b=src(4, "Winner"), placement=1),
                    game(3, 7, src_a=src(3, "Loser"), src_b=src(4, "Loser"), placement=3)]
-        second = {"DraftType": "Veteran", "OrderSource": "PreviousPlayoffs", "OrderMap": {"1": 1}}
+        second = {"DraftType": "Free_Agent", "OrderSource": "PreviousPlayoffs", "OrderMap": {"1": 1}}
         block = build_playoff_series(structure=structure(15, 3, 0), winners=winners, losers=[], roster_team=ROSTERS, seeds=SEEDS,
                                      matchups_model=model({}), draft_types=[self.ROOKIE, second], season=2024)
         by_match = {s["Match"]: s["Stakes"] for s in block["Series"]}
-        self.assertEqual([("Rookie", "2025", 6), ("Veteran", "2025", 1)],
-                         [(d["DraftType"], d["Season"], d["Position"]) for d in by_match[6]["Winner"]["DraftPositions"]])
+        self.assertEqual([("Rookie", "R", "2025", 6), ("Free_Agent", "FA", "2025", 1)],
+                         [(d["DraftType"], d["DraftTypeAbbr"], d["Season"], d["Position"]) for d in by_match[6]["Winner"]["DraftPositions"]])
         self.assertEqual("Final", by_match[4]["Winner"]["Advances"]["Title"])
         self.assertEqual({"Match": 5, "Title": "5th place"}, {k: by_match[1]["Loser"]["Advances"][k] for k in ("Match", "Title")})
 

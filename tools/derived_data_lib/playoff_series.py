@@ -244,6 +244,12 @@ def _add_titles(base: dict[str, Any], series: list[dict[str, Any]], byes: list[d
         bye["EntersRoundTitle"] = _round_name(bye["EntersRound"], round_count)[0]
 
 
+def _type_abbreviation(draft_type: str) -> str:
+    """Initials of the draft type words (Rookie -> R, Free_Agent -> FA); the same rule as the Drafts App delivery (DisplayAbrDraftKey)."""
+    parts = [part for part in draft_type.split("_") if part.strip()]
+    return "".join(part[0].upper() for part in parts) if parts else draft_type.upper()
+
+
 def _draft_positions(place: int | None, draft_types: Any, season: Any) -> list[dict[str, Any]]:
     """Draft position of every draft type whose order comes from the previous playoffs (data-meta Drafts.Types, OrderSource PreviousPlayoffs).
 
@@ -262,7 +268,12 @@ def _draft_positions(place: int | None, draft_types: Any, season: Any) -> list[d
         draft_type = _text(config.get("DraftType"))
         if position is None or draft_type is None:
             continue
-        result.append({"DraftType": draft_type, "Season": str(season_number + 1), "Position": position})
+        result.append({
+            "DraftType": draft_type,
+            "DraftTypeAbbr": _type_abbreviation(draft_type),
+            "Season": str(season_number + 1),
+            "Position": position,
+        })
     return result
 
 
