@@ -355,6 +355,11 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(set(ci.GROUPS), set(self.choose(
             "tools/nfl_source_data_lib/phase1.py")["selected"]))
 
+    def test_shared_sleeper_slot_semantics_selects_all_families(self):
+        result = self.choose("tools/sleeper_slot_eligibility.py")
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertEqual("shared-sleeper-slot-semantics", result["reasons"][0]["rule"])
+
     def test_scoring_changes_include_identity_and_twp_parity(self):
         groups = self.choose("tools/player_week_fantasy_materialize.py")["selected"]
         self.assertIn("nfl-identity-replay", groups)

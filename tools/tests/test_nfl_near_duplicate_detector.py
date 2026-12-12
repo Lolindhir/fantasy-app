@@ -14,6 +14,9 @@ from data_roots import DATA_SOURCE_ROOT  # noqa: E402
 from nfl_source_data_lib.fantasy_roster_evidence import (  # noqa: E402
     LeagueRosterEvidence, current_fantasy_roster_evidence,
 )
+from nfl_source_data_lib.fantasy_relevance import (  # noqa: E402
+    classify_fantasy_relevance, index_sleeper_catalog,
+)
 from nfl_source_data_lib.near_duplicate_detector import (  # noqa: E402
     detect_near_duplicates, franchise_lookup, name_without_suffix, observed_seasons,
 )
@@ -91,7 +94,7 @@ class FantasyRosterEvidenceTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(value), encoding="utf-8")
 
-    def league(self, name, provider_id, season, rosters, total=None):
+    def league(self, name, provider_id, season, rosters, total=None, positions=None):
         season_id = f"{name}-{season}"
         self.write(self.source / "leagues" / name / "manifest.json", {
             "CanonicalLeagueID": name, "Provider": "Sleeper",
@@ -105,6 +108,7 @@ class FantasyRosterEvidenceTests(unittest.TestCase):
         self.write(raw / "league.json", {
             "league_id": provider_id, "season": str(season), "sport": "nfl",
             "total_rosters": len(rosters) if total is None else total,
+            "roster_positions": positions,
         })
         self.write(raw / "rosters.json", [
             {"league_id": provider_id, "roster_id": n, **roster}
@@ -147,6 +151,78 @@ class FantasyRosterEvidenceTests(unittest.TestCase):
                 self.write(raw / "rosters.json", rows)
                 with self.assertRaises(ValueError):
                     current_fantasy_roster_evidence(self.root)
+
+
+    def test_partial_roster_preserves_positive_evidence_and_slots(self):
+        self.league("first", "101", 2028, [{"players": ["1"], "taxi": ["2"]}],
+                    total=2, positions=["SUPER_FLEX", "BN"])
+        evidence = current_fantasy_roster_evidence(self.root)[0]
+        self.assertIsNone(evidence.sleeper_ids)
+        self.assertEqual(frozenset({"1", "2"}), evidence.partial_sleeper_ids)
+        self.assertEqual(("SUPER_FLEX", "BN"), evidence.roster_positions)
+        self.assertEqual("R1", classify_fantasy_relevance([evidence], {2028: ["2"]}, None).classification)
+
+
+class FantasyRelevanceTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = index_sleeper_catalog({
+            "1": {"player_id": "1", "position": "QB", "fantasy_positions": ["QB"], "team": None},
+            "2": {"player_id": "2", "position": "WR", "fantasy_positions": ["WR", "RB"], "status": "IR"},
+            "3": {"player_id": "3", "position": "K", "fantasy_positions": ["K"]},
+            "4": {"player_id": "4", "position": "QB", "fantasy_positions": None},
+        })
+        self.leagues = [
+            LeagueRosterEvidence("first", 2028, "101", frozenset(), ("WR", "BN")),
+            LeagueRosterEvidence("second", 2029, "102", frozenset({"2"}), ("SUPER_FLEX", "BN")),
+        ]
+
+    def classify(self, ids, leagues=None, catalog=True):
+        return classify_fantasy_relevance(self.leagues if leagues is None else leagues,
+                                          ids, self.catalog if catalog else None)
+
+    def test_second_league_rostered_beats_first_eligibility_without_catalog(self):
+        out = self.classify({2028: ["2"], 2029: ["2"]}, catalog=False)
+        self.assertEqual("R1", out.classification)
+        self.assertEqual((("second", 2029),), out.rostered_leagues)
+
+    def test_eligibility_is_dynamic_and_uses_secondary_positions(self):
+        out = self.classify({2028: ["1"], 2029: ["1"]})
+        self.assertEqual("R2", out.classification)
+        self.assertEqual((("second", 2029),), out.eligible_leagues)
+        rb = LeagueRosterEvidence("third", 2028, "103", frozenset(), ("RB", "BN"))
+        self.assertEqual("R2", self.classify({2028: ["2"]}, [rb]).classification)
+        self.assertEqual("R3", self.classify({2028: ["3"], 2029: ["3"]}).classification)
+        kicker = LeagueRosterEvidence("third", 2028, "103", frozenset(), ("K",))
+        self.assertEqual("R2", self.classify({2028: ["3"], 2029: ["3"]}, self.leagues + [kicker]).classification)
+
+    def test_season_scoped_tokens_are_not_reused_by_accident(self):
+        self.assertEqual("unknown", self.classify({2028: ["2"]}).classification)
+        out = self.classify({2028: ["3"], 2029: ["1"]})
+        self.assertEqual("R2", out.classification)
+        self.assertFalse(out.rostered_leagues)
+
+    def test_missing_roster_cannot_hide_potential_r1(self):
+        missing = LeagueRosterEvidence("third", 2028, "103", None, ("QB",))
+        out = self.classify({2028: ["1"], 2029: ["1"]}, self.leagues + [missing])
+        self.assertEqual("unknown", out.classification)
+        self.assertIn(("second", 2029), out.eligible_leagues)
+        self.assertIn(("third", 2028), out.unknown_leagues)
+
+    def test_missing_catalog_token_slots_and_leagues_are_unknown(self):
+        for ids, leagues, catalog in (
+            ({2028: ["999"], 2029: ["999"]}, self.leagues, True),
+            ({2028: ["3"], 2029: ["3"]}, self.leagues, False),
+            ({2028: ["3"]}, [LeagueRosterEvidence("first", 2028, "101", frozenset())], True),
+            ({2028: ["3"]}, [], True),
+            ({2028: ["4"]}, self.leagues[:1], True),
+            ({2028: ["3"]}, [LeagueRosterEvidence("first", 2028, "101", frozenset(), ("UNKNOWN_FLEX",))], True),
+        ):
+            with self.subTest(ids=ids, leagues=leagues, catalog=catalog):
+                self.assertEqual("unknown", self.classify(ids, leagues, catalog).classification)
+
+    def test_catalog_key_mismatch_fails_closed(self):
+        with self.assertRaises(ValueError):
+            index_sleeper_catalog({"1": {"player_id": "2", "position": "QB"}})
 
 
 if __name__ == "__main__":

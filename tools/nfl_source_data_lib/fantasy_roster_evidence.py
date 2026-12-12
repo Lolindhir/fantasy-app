@@ -20,6 +20,8 @@ class LeagueRosterEvidence:
     provider_league_id: str
     # None means unavailable evidence, not an empty roster.
     sleeper_ids: frozenset[str] | None
+    roster_positions: tuple[str, ...] | None = None
+    partial_sleeper_ids: frozenset[str] = frozenset()
 
 
 def current_fantasy_roster_evidence(repo_root: Path) -> tuple[LeagueRosterEvidence, ...]:
@@ -72,18 +74,19 @@ def current_fantasy_roster_evidence(repo_root: Path) -> tuple[LeagueRosterEviden
             raise ValueError(f"Current Sleeper league mapping mismatch: {path}")
 
         raw = source / "providers" / "sleeper" / "leagues" / provider_id
-        ids = _raw_roster_ids(raw, provider_id, season)
-        result.append(LeagueRosterEvidence(league_id, season, provider_id, ids))
+        ids, positions, partial = _raw_roster_evidence(raw, provider_id, season)
+        result.append(LeagueRosterEvidence(league_id, season, provider_id, ids, positions, partial))
     return tuple(result)
 
 
-def _raw_roster_ids(raw: Path, provider_id: str, season: int) -> frozenset[str] | None:
+def _raw_roster_evidence(
+    raw: Path, provider_id: str, season: int,
+) -> tuple[frozenset[str] | None, tuple[str, ...] | None, frozenset[str]]:
     league_path = raw / "league.json"
     roster_path = raw / "rosters.json"
-    if not league_path.exists() or not roster_path.exists():
-        return None
+    if not league_path.exists():
+        return None, None, frozenset()
     league = load_json(league_path)
-    rosters = load_json(roster_path)
     if (
         not isinstance(league, dict)
         or league.get("league_id") != provider_id
@@ -91,9 +94,19 @@ def _raw_roster_ids(raw: Path, provider_id: str, season: int) -> frozenset[str] 
         or league.get("sport") != "nfl"
         or type(league.get("total_rosters")) is not int
         or league["total_rosters"] < 1
-        or not isinstance(rosters, list)
     ):
         raise ValueError(f"Invalid raw Sleeper league/roster scope: {raw}")
+    raw_positions = league.get("roster_positions")
+    if raw_positions is not None and (not isinstance(raw_positions, list) or any(
+        not isinstance(value, str) or not value.strip() for value in raw_positions
+    )):
+        raise ValueError(f"Invalid raw Sleeper roster_positions: {raw}")
+    positions = tuple(value.strip().upper() for value in raw_positions or []) or None
+    if not roster_path.exists():
+        return None, positions, frozenset()
+    rosters = load_json(roster_path)
+    if not isinstance(rosters, list):
+        raise ValueError(f"Invalid raw Sleeper roster list: {raw}")
     roster_ids = set()
     player_ids = set()
     for roster in rosters:
@@ -119,6 +132,8 @@ def _raw_roster_ids(raw: Path, provider_id: str, season: int) -> frozenset[str] 
             player_ids.update(values)
     # A partial snapshot cannot establish negative membership. Do not silently
     # promote a truncated roster list to a complete empty/partial result.
-    if len(roster_ids) != league["total_rosters"]:
-        return None
-    return frozenset(player_ids)
+    if len(roster_ids) > league["total_rosters"]:
+        return None, positions, frozenset()
+    if len(roster_ids) < league["total_rosters"]:
+        return None, positions, frozenset(player_ids)
+    return frozenset(player_ids), positions, frozenset()
