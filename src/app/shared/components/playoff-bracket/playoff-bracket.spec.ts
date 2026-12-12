@@ -101,7 +101,7 @@ describe('PlayoffBracketComponent', () => {
     expect(tabs[1].classList.contains('pb-tab--selected')).toBeTrue();
   });
 
-  it('draws byes in the first round column at the height of the series they enter', () => {
+  it('stacks the byes together at the top of the round column they skip', () => {
     const model: MatchupsReadModel = {
       SchemaVersion: 1, Season: '2026', Weeks: [], Summary: { LastCompletedWeek: 13, ActiveOrNextWeek: 14 } as never,
       Playoffs: {
@@ -121,11 +121,13 @@ describe('PlayoffBracketComponent', () => {
       }
     };
     const el = render(buildPlayoffBracketView(model, teams)!, 'full');
-    expect(el.querySelector('[data-byes]')).toBeNull();
-    const groups = Array.from(el.querySelectorAll('.pb-round[data-round="1"] .pb-group'));
-    expect(groups.length).toBe(2);
-    expect(groups[0].querySelector('[data-bye-card]')?.textContent).toContain('#1');
-    expect(groups[1].querySelector('[data-bye-card]')?.textContent).toContain('#2');
+    const column = el.querySelector('.pb-round[data-round="1"] [data-byes]');
+    expect(column).not.toBeNull();
+    const cards = Array.from(column!.querySelectorAll('[data-bye-card]'));
+    expect(cards.length).toBe(2);
+    expect(cards[0].textContent).toContain('#1');
+    expect(cards[1].textContent).toContain('#2');
+    expect(el.querySelector('.pb-round[data-round="2"] [data-byes]')).toBeNull();
     expect(el.textContent).not.toContain('Leg 1');
   });
 

@@ -7,7 +7,6 @@ import {
   formatPlayoffChance,
   formatPlayoffPoints,
   type PlayoffBracketView,
-  type PlayoffByeView,
   type PlayoffMiniView,
   type PlayoffRoundView,
   type PlayoffSeriesView,
@@ -74,39 +73,15 @@ export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
   }
 
   /** Series of a round, grouped in pairs when two of them feed one series of the next round (connector layout only). */
-  groups(roundIndex: number): Array<{ series: PlayoffSeriesView[]; pair: boolean; byes: PlayoffByeView[] }> {
+  groups(roundIndex: number): Array<{ series: PlayoffSeriesView[]; pair: boolean }> {
     const rounds = this.view.rounds;
     const round = rounds[roundIndex];
     const next = rounds[roundIndex + 1];
     const pair = !!next && round.series.length > 1 && round.series.length % 2 === 0 && next.series.length * 2 === round.series.length;
-    const result: Array<{ series: PlayoffSeriesView[]; pair: boolean; byes: PlayoffByeView[] }> = [];
-    if (!pair) round.series.forEach(series => result.push({ series: [series], pair: false, byes: [] }));
-    else for (let i = 0; i < round.series.length; i += 2) result.push({ series: round.series.slice(i, i + 2), pair: true, byes: [] });
-    const slots = this.byeSlots(roundIndex, result);
-    if (slots) slots.forEach(({ group, bye }) => result[group].byes.push(bye));
+    const result: Array<{ series: PlayoffSeriesView[]; pair: boolean }> = [];
+    if (!pair) round.series.forEach(series => result.push({ series: [series], pair: false }));
+    else for (let i = 0; i < round.series.length; i += 2) result.push({ series: round.series.slice(i, i + 2), pair: true });
     return result;
-  }
-
-  /**
-   * Byes of a round are drawn in that round's column at the height of the group whose winner meets the bye team in the next
-   * round (bracket wiring from the product). Returns null when a bye cannot be placed unambiguously; the top strip is used then.
-   */
-  private byeSlots(roundIndex: number, groups?: Array<{ series: PlayoffSeriesView[] }>): Array<{ group: number; bye: PlayoffByeView }> | null {
-    const round = this.view.rounds[roundIndex];
-    const next = this.view.rounds[roundIndex + 1];
-    if (!round) return null;
-    if (round.byes.length === 0) return [];
-    if (!next) return null;
-    const layout = groups ?? this.groups(roundIndex);
-    const slots: Array<{ group: number; bye: PlayoffByeView }> = [];
-    for (const bye of round.byes) {
-      const entered = next.series.find(series => series.sides.some(side => side.seed !== null && side.seed === bye.seed));
-      const feeder = entered?.sides.find(side => !(side.seed !== null && side.seed === bye.seed))?.sourceMatch ?? null;
-      const group = feeder === null || !entered ? -1 : layout.findIndex(item => item.series.some(series => series.match === feeder && series.side === entered.side));
-      if (group < 0) return null;
-      slots.push({ group, bye });
-    }
-    return slots;
   }
 
   /** Single series get a connector only when the next round is one series fed by it; unequal flows (winner and loser going on) are not drawn. */
@@ -114,11 +89,6 @@ export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
     const round = this.view.rounds[roundIndex];
     const next = this.view.rounds[roundIndex + 1];
     return !!next && round.series.length === 1 && next.series.length === 1;
-  }
-
-  /** Byes that could not be placed beside their round (top strip fallback). */
-  get stripByes(): PlayoffByeView[] {
-    return this.view.rounds.flatMap((round, index) => (round.byes.length > 0 && this.byeSlots(index) === null ? round.byes : []));
   }
 
   /** Swiping the bracket on a narrow screen keeps the round tabs in sync. */
