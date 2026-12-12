@@ -13,7 +13,6 @@ import {
   type PlayoffSideView
 } from '../../utils/playoff-bracket-view.util';
 import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../utils/championship.util';
-import { DraftPickPillComponent } from '../draft-pick-pill/draft-pick-pill';
 import { TeamIdentityComponent, type TeamIdentityElement } from '../team-identity/team-identity';
 import { WinChanceBarComponent } from '../win-chance-bar/win-chance-bar';
 
@@ -26,7 +25,7 @@ export type PlayoffBracketVariant = 'full' | 'compact' | 'mini';
 @Component({
   selector: 'app-playoff-bracket',
   standalone: true,
-  imports: [CommonModule, RouterLink, TeamIdentityComponent, WinChanceBarComponent, DraftPickPillComponent],
+  imports: [CommonModule, RouterLink, TeamIdentityComponent, WinChanceBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './playoff-bracket.html',
   styleUrl: './playoff-bracket.scss'
