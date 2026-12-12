@@ -193,6 +193,8 @@ def partition_collisions(
 _ADJUDICATIONS = "nfl/identities/current-identity-adjudications.json"
 LEDGER = "nfl/identities/redirects.json"
 LEDGER_SCHEMA_VERSION = 1
+REVIEWED_LEDGER_SCHEMA_VERSION = 2
+REVIEWED_LEDGER_RULE = "auto-pair-and-reviewed-merge"
 
 
 def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
@@ -201,6 +203,16 @@ def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> di
     if not path.is_file():
         return {}
     payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    # The current writer can only preserve v1 automatic redirects. Refuse a
+    # future ledger rather than silently dropping reviewed receipts on rewrite.
+    # Older restore fixtures have neither schema nor rule and are legacy v1.
+    if isinstance(payload, dict) and (
+        type(payload.get("SchemaVersion", 1)) is not int
+        or payload.get("SchemaVersion", 1) != LEDGER_SCHEMA_VERSION
+        or payload.get("Rule", "auto-pair") != "auto-pair"
+        or "ReviewedMergeReceipts" in payload
+    ):
+        raise IdentityRedirectError(f"unsupported redirect ledger schema or rule: {path}")
     entries = payload.get("Redirects") if isinstance(payload, dict) else None
     if not isinstance(entries, list):
         raise IdentityRedirectError(f"Redirects must be an array: {path}")
@@ -245,6 +257,44 @@ def ledger_payload(ledger: Mapping[str, str]) -> dict[str, Any]:
         "SchemaVersion": LEDGER_SCHEMA_VERSION,
         "Rule": "auto-pair",
         "Redirects": [{"Duplicate": d, "Target": t} for d, t in sorted(ledger.items())],
+    }
+
+
+def reviewed_ledger_migration_payload(
+    automatic: Mapping[str, str],
+    proven_receipts: Iterable[Mapping[str, Any]],
+    *,
+    legacy_effective: Mapping[str, str],
+    live_identities: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Prepare a v2 migration candidate without reading or writing any files.
+
+    Receipts must come from independently proven historical applications, not
+    the current declarations or mere absence of duplicate IDs. Require exact
+    parity with the legacy effective map and preserve the distinct automatic
+    ownership class (which alone supports a veto release). No new redirect
+    may be introduced during the compatibility migration.
+    """
+    receipts = collect_reviewed_merge_receipts(
+        (), (), proven_receipts, automatic=automatic, live_identities=live_identities,
+    )
+    effective = dict(automatic)
+    for receipt in receipts:
+        effective.update((duplicate, receipt["Target"]) for duplicate in receipt["Duplicates"])
+    if effective != dict(legacy_effective):
+        missing = sorted(legacy_effective.keys() - effective.keys())
+        extra = sorted(effective.keys() - legacy_effective.keys())
+        changed = sorted(d for d in effective.keys() & legacy_effective.keys()
+                         if effective[d] != legacy_effective[d])
+        raise IdentityRedirectError(
+            f"reviewed ledger migration differs from legacy redirects: "
+            f"missing={missing}, extra={extra}, changed={changed}"
+        )
+    return {
+        "SchemaVersion": REVIEWED_LEDGER_SCHEMA_VERSION,
+        "Rule": REVIEWED_LEDGER_RULE,
+        "Redirects": [{"Duplicate": d, "Target": t} for d, t in sorted(automatic.items())],
+        "ReviewedMergeReceipts": receipts,
     }
 
 
