@@ -224,6 +224,47 @@ assert load_ledger(Path.cwd()) == {'automatic-retired': 'automatic-live'}
         with self.assertRaisesRegex(TraceError, "Expected one read rule"):
             classify_reads(unknown.events, self.rules)
 
+    def test_v2_linked_source_redirects_only_activate_completed_receipts(self):
+        upstream = tempfile.TemporaryDirectory()
+        self.addCleanup(upstream.cleanup)
+        source = Path(upstream.name) / DATA_SOURCE_ROOT
+        identities = source / "nfl/identities"
+        identities.mkdir(parents=True)
+        (identities / "current-identity-adjudications.json").write_text(json.dumps({
+            "Adjudications": [{
+                "AdjudicationID": "pending",
+                "ResolutionKind": "confirmed-canonical-duplicate-merge",
+                "TargetCanonicalPlayerID": "live", "DuplicateCanonicalPlayerIDs": ["pending-id"],
+            }],
+        }))
+        (identities / "redirects.json").write_text(json.dumps({
+            "SchemaVersion": 2, "Rule": "auto-pair-and-reviewed-merge",
+            "Redirects": [{"Duplicate": "auto", "Target": "live"}],
+            "ReviewedMergeReceipts": [
+                {"AdjudicationID": "done", "Target": "live", "Duplicates": ["retired"]},
+            ],
+        }))
+        profiles = source / "nfl/player-profiles"
+        profiles.mkdir()
+        (profiles / "nflverse.json").write_text("{}")
+        (self.root / DATA_SOURCE_ROOT).symlink_to(source, target_is_directory=True)
+        result = self.run_code("""
+from pathlib import Path
+from data_roots import DATA_SOURCE_ROOT
+from nfl_source_data_lib.identity_redirect import resolve_loaded
+path = Path.cwd() / DATA_SOURCE_ROOT / 'nfl/player-profiles/nflverse.json'
+rows = [{'CanonicalPlayerID': 'retired'}, {'CanonicalPlayerID': 'auto'},
+        {'CanonicalPlayerID': 'pending-id'}]
+assert resolve_loaded(path, rows) == [{'CanonicalPlayerID': 'live'},
+                                       {'CanonicalPlayerID': 'live'},
+                                       {'CanonicalPlayerID': 'pending-id'}]
+""")
+        rows = classify_reads(result.events, self.rules, own_product="matchup-context")
+        self.assertEqual({"partition-reader-reviewed-redirects", "identity-redirect-ledger"},
+                         {row["rule"] for row in rows})
+        self.assertEqual(2, len(rows))
+        self.assertFalse(any(event.get("write") for event in result.events))
+
     def test_missing_roster_is_an_attempt_not_a_success(self):
         result = self.run_code("""
 from pathlib import Path
