@@ -29,6 +29,7 @@ SHARD_MODULES = {
         "test_nfl_source_historical_identity_replay.py",
         "test_nfl_source_historical_weekly_roster_identity.py",
     ),
+    "reviewed-merge-replay": ("test_nfl_source_reviewed_merge_replay.py",),
 }
 SHARDS = (*SHARD_MODULES, "builders")
 
