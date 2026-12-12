@@ -241,11 +241,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [canonical-replay, historical-replay, builders]
+        shard: [canonical-replay, historical-replay, reviewed-merge-replay, builders]
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # Only the reviewed-merge replay needs historical fixture trees; do not
+      # unshallow the repository or add network work to the other shards.
+      - name: Fetch pinned reviewed-merge fixture commits
+        if: ${{ matrix.shard == 'reviewed-merge-replay' }}
+        run: git fetch --no-tags --no-recurse-submodules --depth=1 origin b8d5c23e4b3147f3286257a0c1f1bded29ac726d 08843afc64052b85c371ed8b4669238517fa6ca6
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
