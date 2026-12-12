@@ -443,8 +443,20 @@ class CurrentReviewedMigrationPopulation(unittest.TestCase):
             (root / DECISIONS).write_bytes((SOURCE / DECISIONS).read_bytes())
             (root / LEDGER).write_bytes((SOURCE / LEDGER).read_bytes())
             self.assertEqual(legacy, load_redirect_map(root))
-            (root / LEDGER).write_text(json.dumps(candidate), encoding="utf-8")
+            self.assertTrue(write_json_if_changed(root / LEDGER, candidate))
             self.assertEqual(legacy, load_redirect_map(root))
+            persisted_automatic, persisted_receipts = load_reviewed_ledger(root)
+            self.assertEqual(automatic, persisted_automatic)
+            self.assertEqual(receipts, persisted_receipts)
+            before = (root / LEDGER).read_bytes()
+            next_payload = advance_reviewed_ledger(
+                declarations, (), persisted_receipts,
+                automatic=persisted_automatic, live_identities=live,
+            )
+            self.assertEqual(candidate, next_payload)
+            self.assertFalse(write_json_if_changed(root / LEDGER, next_payload))
+            self.assertEqual(before, (root / LEDGER).read_bytes())
+            print("#1768 current V2 writer population round-trip strict byte no-op: PASS", flush=True)
 
         self.assertEqual(base, head(SOURCE))
         self.assertEqual(initial_status, status(SOURCE))

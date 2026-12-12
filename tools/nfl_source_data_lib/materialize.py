@@ -147,6 +147,17 @@ def _reviewed_receipts_for_pass(
     return receipts
 
 
+def _completed_reviewed_retirement_decisions(
+    decisions: list[dict[str, Any]], receipts: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Preserve actual transfer metadata, but never retire from a pending declaration."""
+    completed = {receipt["AdjudicationID"] for receipt in receipts}
+    return [
+        decision for decision in decisions
+        if decision.get("ResolutionKind") != MERGE_KIND or decision["AdjudicationID"] in completed
+    ]
+
+
 def _final_reviewed_candidate(repo_root: Path, receipts: list[dict[str, Any]]) -> dict[str, Any]:
     """Recheck the converged shadow outputs, including newly written partitions."""
     players = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {})
@@ -361,11 +372,9 @@ def _materialize(
             automatic=redirect_ledger, live_identities=canonical_by_id,
         )
         validate_reviewed_ledger_payload(repo_root, reviewed_payload)
-        completed = {receipt["AdjudicationID"] for receipt in reviewed_payload["ReviewedMergeReceipts"]}
-        retirement_decisions = [
-            decision for decision in decisions
-            if decision.get("ResolutionKind") != MERGE_KIND or decision["AdjudicationID"] in completed
-        ]
+        retirement_decisions = _completed_reviewed_retirement_decisions(
+            decisions, reviewed_payload["ReviewedMergeReceipts"],
+        )
 
     def _retire_all(payload: dict[str, Any]) -> dict[str, Any]:
         # Redirect-ledger duplicates (automatic merges) retire their CanonicalPlayerID just

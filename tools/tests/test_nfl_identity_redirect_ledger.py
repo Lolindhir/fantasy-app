@@ -332,6 +332,51 @@ class ReviewedLedgerWriterTests(unittest.TestCase):
         with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
             ir.load_reviewed_ledger(self.root)
 
+    def test_materializer_v2_mode_rejects_mixed_modes_or_unmigrated_input_before_writes(self):
+        from nfl_source_data_lib.materialize import _materialize_converged
+        before = self.ledger.read_bytes()
+        for kwargs in ({"force": True}, {"reviewed_previous": []}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "persisted receipts"):
+                _materialize_converged(self.root, {}, persist_reviewed=True, **kwargs)
+        self.assertEqual(before, self.ledger.read_bytes())
+        self.write_ledger(ir.ledger_payload({"auto": "T"}))
+        before = self.ledger.read_bytes()
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
+            _materialize_converged(self.root, {}, persist_reviewed=True)
+        self.assertEqual(before, self.ledger.read_bytes())
+        self.ledger.unlink()
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
+            _materialize_converged(self.root, {}, persist_reviewed=True)
+        self.assertFalse(self.ledger.exists())
+
+    def test_v2_retirement_requires_receipt_and_preserves_contaminated_token_semantics(self):
+        from nfl_source_data_lib.materialize import _completed_reviewed_retirement_decisions
+        from nfl_source_data_lib.provider_mappings import retire_merged_duplicate_mappings
+        done = {**self.declaration("done", "T", "retired"),
+                "ContaminatedTokens": [{"Provider": "ESPN", "ExternalID": "bad"}]}
+        pending = self.declaration("pending", "U", "new-a")
+        other = {"ResolutionKind": "confirmed-unowned-provider-token", "AdjudicationID": "other"}
+        self.write_decisions(done, pending, other)
+        candidate = self.advance([done, pending, other], live={**self.live, "new-a": {}})
+        selected = _completed_reviewed_retirement_decisions(
+            [done, pending, other], candidate["ReviewedMergeReceipts"],
+        )
+        self.assertEqual([done, other], selected)
+        self.assertIs(done, selected[0])
+
+        def row(owner, token):
+            return {"Provider": "ESPN", "ExternalID": token, "CanonicalPlayerID": owner,
+                    "FirstObservedSeason": 2025, "LastObservedSeason": 2026, "Sources": ["fixture"]}
+
+        result = retire_merged_duplicate_mappings({
+            "Mappings": [row("retired", "good"), row("retired", "bad"),
+                         row("U", "bad"), row("new-a", "pending-token")],
+            "Conflicts": [],
+        }, selected)
+        self.assertEqual({
+            ("T", "good"), ("U", "bad"), ("new-a", "pending-token"),
+        }, {(item["CanonicalPlayerID"], item["ExternalID"]) for item in result["Mappings"]})
+
 
 class LedgerTests(unittest.TestCase):
     def test_carry_forward_keeps_unrecognized_and_flags_them(self):
