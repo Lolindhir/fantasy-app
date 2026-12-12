@@ -85,6 +85,79 @@ class ReviewedMergeReceiptTests(unittest.TestCase):
         self.assertEqual([], self.collect([self.decision("A")], live=live))
 
 
+class ReviewedLedgerMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.live = {"T": {"IDs": {"GSIS": "00-0000001"}},
+                     "U": {"IDs": {"GSIS": "00-0000002"}}}
+        self.auto = {"A": "T"}
+        self.receipts = [{"AdjudicationID": "decision", "Target": "U", "Duplicates": ["C", "B"]}]
+        self.legacy = {"A": "T", "B": "U", "C": "U"}
+
+    def prepare(self, automatic=None, receipts=None, legacy=None):
+        return ir.reviewed_ledger_migration_payload(
+            self.auto if automatic is None else automatic,
+            self.receipts if receipts is None else receipts,
+            legacy_effective=self.legacy if legacy is None else legacy,
+            live_identities=self.live,
+        )
+
+    def test_exact_parity_preserves_separate_ownership_and_stable_order(self):
+        self.assertEqual({
+            "SchemaVersion": 2, "Rule": "auto-pair-and-reviewed-merge",
+            "Redirects": [{"Duplicate": "A", "Target": "T"}],
+            "ReviewedMergeReceipts": [
+                {"AdjudicationID": "decision", "Target": "U", "Duplicates": ["B", "C"]},
+            ],
+        }, self.prepare())
+        self.assertEqual(self.prepare(), self.prepare(receipts=[
+            {"AdjudicationID": "decision", "Target": "U", "Duplicates": ["B", "C"]},
+        ]))
+
+    def test_absence_without_receipts_does_not_authorize_legacy_migration(self):
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "missing="):
+            self.prepare(receipts=[])
+
+    def test_added_removed_or_repointed_redirect_fails_parity(self):
+        for legacy in (
+            {"A": "T", "B": "U"},
+            {**self.legacy, "D": "U"},
+            {**self.legacy, "B": "T"},
+        ):
+            with self.subTest(legacy=legacy), self.assertRaisesRegex(ir.IdentityRedirectError, "differs"):
+                self.prepare(legacy=legacy)
+
+    def test_automatic_overlap_rejected_even_if_effective_map_would_match(self):
+        with self.assertRaises(ir.IdentityRedirectError):
+            self.prepare(automatic={**self.auto, "B": "U"})
+
+    def test_v1_loader_rejects_v2_and_other_incompatible_documents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / DATA_SOURCE_ROOT / ir.LEDGER
+            path.parent.mkdir(parents=True)
+            for payload in (
+                self.prepare(),
+                {**ir.ledger_payload(self.auto), "SchemaVersion": 99},
+                {**ir.ledger_payload(self.auto), "SchemaVersion": True},
+                {**ir.ledger_payload(self.auto), "Rule": "unknown"},
+                {**ir.ledger_payload(self.auto), "ReviewedMergeReceipts": []},
+            ):
+                with self.subTest(payload=payload):
+                    path.write_text(json.dumps(payload))
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
+                        ir.load_ledger(root)
+
+    def test_v1_loader_preserves_unversioned_restore_compatibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / DATA_SOURCE_ROOT / ir.LEDGER
+            path.parent.mkdir(parents=True)
+            versioned = ir.ledger_payload(self.auto)
+            for payload in (versioned, {"Redirects": versioned["Redirects"]}):
+                path.write_text(json.dumps(payload))
+                self.assertEqual(self.auto, ir.load_ledger(root))
+
+
 class LedgerTests(unittest.TestCase):
     def test_carry_forward_keeps_unrecognized_and_flags_them(self):
         ledger, missing = ir.carry_forward_ledger({"D1": "T1", "D2": "T2"}, [{"Duplicate": "D1", "Target": "T1"}])
