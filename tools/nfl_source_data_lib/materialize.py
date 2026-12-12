@@ -8,12 +8,15 @@ from .combine import build_combine_files
 from .common import CANONICAL_SCHEMA_VERSION, Dataset, current_source_season, load_json, write_json_if_changed
 from .current_identity_adjudications import load_current_identity_adjudications
 from .draft import build_draft_files
-from provider_mapping_store import write_provider_mappings
+from provider_mapping_store import load_provider_mappings, write_provider_mappings
 from .identity_redirect import (
     IdentityRedirectError,
-    carry_forward_ledger,
+    MERGE_KIND,
     advance_reviewed_ledger,
+    carry_forward_ledger,
     load_redirect_map,
+    load_reviewed_ledger,
+    validate_reviewed_ledger_payload,
     reviewed_ledger_migration_payload,
     scan_partition_collisions,
     ledger_payload,
@@ -159,6 +162,35 @@ def _final_reviewed_candidate(repo_root: Path, receipts: list[dict[str, Any]]) -
     return candidate
 
 
+def _final_persisted_reviewed_ledger(
+    repo_root: Path, expected_receipts: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Revalidate the converged on-disk V2 shadow, not merely its in-memory candidate."""
+    players = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {})
+    live = {row["CanonicalPlayerID"]: row for row in players["Players"]}
+    automatic, receipts = load_reviewed_ledger(repo_root)
+    if receipts != expected_receipts:
+        raise IdentityRedirectError("persisted reviewed receipts differ from the final pass")
+    _reviewed_receipts_for_pass(
+        [], [], receipts, automatic, live, load_provider_mappings(repo_root),
+    )
+    effective = dict(automatic)
+    for receipt in receipts:
+        effective.update((duplicate, receipt["Target"]) for duplicate in receipt["Duplicates"])
+    if effective != load_redirect_map(repo_root):
+        raise IdentityRedirectError("persisted reviewed reader/writer parity failed")
+    if collisions := scan_partition_collisions(repo_root, effective):
+        raise IdentityRedirectError(
+            "reviewed redirect partition collision: " + "; ".join(collisions[:20])
+        )
+    candidate = advance_reviewed_ledger(
+        (), (), receipts, automatic=automatic, live_identities=live,
+    )
+    if candidate != load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json"):
+        raise IdentityRedirectError("persisted reviewed ledger differs from validated payload")
+    return candidate
+
+
 def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False) -> dict[str, Any]:
     # The production entry point cannot select either dormant shadow path.
     return _materialize_converged(repo_root, datasets, force=force)
@@ -167,17 +199,25 @@ def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = 
 def _materialize_converged(
     repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
     reviewed_previous: list[dict[str, Any]] | None = None,
+    persist_reviewed: bool = False,
 ) -> dict[str, Any]:
-    """Internal candidate-only seam; use a disposable checkout, never production.
+    """Internal shadow seam; use a disposable checkout, never production.
 
-    None retains the v1 path. An explicit list enables shadow receipt collection;
-    its contents must be independently proven previous receipts. No v2 file is
-    written and no reader or publication workflow can select this seam.
+    None retains the V1 path. An explicit list enables V1 shadow receipt
+    collection. The separate persist_reviewed mode requires an existing V2
+    document and re-reads it each pass; it cannot perform migration or accept
+    caller-supplied receipts. No CLI or workflow selects either mode.
     """
+    if persist_reviewed and (reviewed_previous is not None or force):
+        raise ValueError("V2 persistence shadow requires persisted receipts and no force")
     receipts = reviewed_previous
 
     def run_pass() -> dict[str, Any]:
         nonlocal receipts
+        if persist_reviewed:
+            result = _materialize(repo_root, datasets, persist_reviewed=True)
+            receipts = result.pop("_reviewedMergeReceipts")
+            return result
         if receipts is None:
             return _materialize(repo_root, datasets, force=force)
         result = _materialize(repo_root, datasets, force=force, reviewed_previous=receipts)
@@ -209,7 +249,10 @@ def _materialize_converged(
     # Every pass recomputes the warnings from scratch, so the last pass is the current state.
     aggregated["identityWarnings"] = result.get("identityWarnings") or []
     if receipts is not None and aggregated["converged"]:
-        aggregated["reviewedLedgerCandidate"] = _final_reviewed_candidate(repo_root, receipts)
+        aggregated["reviewedLedgerCandidate"] = (
+            _final_persisted_reviewed_ledger(repo_root, receipts) if persist_reviewed
+            else _final_reviewed_candidate(repo_root, receipts)
+        )
     return aggregated
 
 
@@ -218,14 +261,21 @@ def _materialize(
     shadow_commit: str | None = None, shadow_routing: FamilyRouting | None = None,
     approved_new_seasons: frozenset[int] = frozenset(),
     reviewed_previous: list[dict[str, Any]] | None = None,
+    persist_reviewed: bool = False,
 ) -> dict[str, Any]:
     """Full materializer with an internal, test-only shadow seam.
 
     No CLI, workflow or environment setting enables this seam. Use only a
     disposable complete clean Git checkout, never an operational checkout.
     """
+    if persist_reviewed and (reviewed_previous is not None or shadow_commit is not None or force):
+        raise ValueError("V2 persistence shadow cannot combine with supplied receipts, force or routing shadow")
     if reviewed_previous is not None and (shadow_commit is not None or force):
         raise ValueError("Reviewed receipt shadow cannot combine with force or routing shadow")
+    # Require the exact persisted V2 input before starting any graph work.
+    persisted_automatic = None
+    if persist_reviewed:
+        persisted_automatic, reviewed_previous = load_reviewed_ledger(repo_root)
     if shadow_commit is None:
         if shadow_routing is not None or approved_new_seasons:
             raise ValueError("Shadow routing requires a pinned commit")
@@ -256,7 +306,7 @@ def _materialize(
         )
     )
     live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
-    previous_ledger = load_ledger(repo_root)
+    previous_ledger = persisted_automatic if persist_reviewed else load_ledger(repo_root)
     canonical_by_id = {str(item["CanonicalPlayerID"]): item for item in canonical}
     vetoes = load_pair_vetoes(repo_root)
     released = sorted(
@@ -300,13 +350,30 @@ def _materialize(
     decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
     reviewed_history_decisions = list(decisions)
 
+    # In V2 a declaration alone cannot authorize mapping retirement. Keep the
+    # actual reviewed transfer/contamination metadata for completed decisions;
+    # never synthesize an automatic transfer for a previously reviewed receipt.
+    retirement_decisions = decisions
+    reviewed_payload = None
+    if persist_reviewed:
+        reviewed_payload = advance_reviewed_ledger(
+            decisions, reviewed_applications, reviewed_previous,
+            automatic=redirect_ledger, live_identities=canonical_by_id,
+        )
+        validate_reviewed_ledger_payload(repo_root, reviewed_payload)
+        completed = {receipt["AdjudicationID"] for receipt in reviewed_payload["ReviewedMergeReceipts"]}
+        retirement_decisions = [
+            decision for decision in decisions
+            if decision.get("ResolutionKind") != MERGE_KIND or decision["AdjudicationID"] in completed
+        ]
+
     def _retire_all(payload: dict[str, Any]) -> dict[str, Any]:
         # Redirect-ledger duplicates (automatic merges) retire their CanonicalPlayerID just
         # like an explicit merge decision, so their mappings and conflicts move to the target.
         explicit_duplicates = {
             str(dup)
-            for decision in decisions
-            if decision.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
+            for decision in retirement_decisions
+            if decision.get("ResolutionKind") == MERGE_KIND
             for dup in decision["DuplicateCanonicalPlayerIDs"]
         }
         ledger_merge_decisions = [
@@ -319,7 +386,7 @@ def _materialize(
             for duplicate, target in sorted(redirect_ledger.items())
             if duplicate not in explicit_duplicates
         ]
-        return retire_merged_duplicate_mappings(payload, [*decisions, *ledger_merge_decisions])
+        return retire_merged_duplicate_mappings(payload, [*retirement_decisions, *ledger_merge_decisions])
 
     recorded_seasons = {
         int(row["ObservedSeason"])
@@ -436,6 +503,8 @@ def _materialize(
             decisions, reviewed_applications, reviewed_previous,
             redirect_ledger, canonical_by_id, provider_mapping_payload,
         )
+        if persist_reviewed and reviewed_receipts != reviewed_payload["ReviewedMergeReceipts"]:
+            raise IdentityRedirectError("reviewed receipts changed during provider mapping validation")
         reviewed_effective = dict(redirect_ledger)
         for receipt in reviewed_receipts:
             reviewed_effective.update((duplicate, receipt["Target"]) for duplicate in receipt["Duplicates"])
@@ -453,7 +522,8 @@ def _materialize(
         repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", identity_payload
     )
     ledger_changed = write_json_if_changed(
-        repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json", ledger_payload(redirect_ledger)
+        repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json",
+        reviewed_payload if persist_reviewed else ledger_payload(redirect_ledger),
     )
     provider_mappings_changed = write_provider_mappings(repo_root, provider_mapping_payload)
     draft_changed = 0

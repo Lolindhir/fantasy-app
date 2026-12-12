@@ -291,6 +291,13 @@ def _parse_v2_redirect_map(payload: Any, decisions: Iterable[Mapping[str, Any]])
     return effective
 
 
+def validate_reviewed_ledger_payload(
+    repo_root: Path, payload: Any, data_source_root: str = DATA_SOURCE_ROOT,
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Check a V2 document against all persisted declarations before a write."""
+    return _parse_v2_ledger(payload, _read_adjudications(repo_root, data_source_root))
+
+
 def load_reviewed_ledger(
     repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT,
 ) -> tuple[dict[str, str], list[dict[str, Any]]]:
@@ -299,9 +306,8 @@ def load_reviewed_ledger(
     Not wired into the production writer. Keep ownership classes distinct:
     only the automatic entries are eligible for the existing pair-veto release.
     """
-    return _parse_v2_ledger(
-        _read_ledger_payload(repo_root, data_source_root),
-        _read_adjudications(repo_root, data_source_root),
+    return validate_reviewed_ledger_payload(
+        repo_root, _read_ledger_payload(repo_root, data_source_root), data_source_root,
     )
 
 
