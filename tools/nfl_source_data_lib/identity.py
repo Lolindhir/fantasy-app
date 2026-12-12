@@ -1096,6 +1096,7 @@ def _apply_duplicate_merges(
     candidates: list[IdentityCandidate],
     decisions: list[dict[str, Any]],
     applied: list[dict[str, str]] | None = None,
+    reviewed_applied: list[dict[str, str]] | None = None,
 ) -> dict[tuple[str, str], tuple[str, tuple[str, ...], str]]:
     """Merge the components of declared canonical duplicates into their target.
 
@@ -1105,8 +1106,14 @@ def _apply_duplicate_merges(
     materialization would differ from the first. Every merged pair is verified
     against the real candidate evidence (``verify_duplicate_pair``) and a failure
     stops the build. Returns the token transfers of the merged duplicates.
+
+    The optional reviewed_applied sink records exact declared duplicate applications,
+    not completion receipts. A rediscovered seed or absent duplicate is not proof
+    that the declared ID was retired. Publish observations only after this entire
+    invocation succeeds; the caller must still validate the final graph and mappings.
     """
     transfers: dict[tuple[str, str], tuple[str, tuple[str, ...], str]] = {}
+    reviewed_attempt: list[dict[str, str]] = []
     for decision in decisions:
         if decision.get("ResolutionKind") != MERGE_KIND:
             continue
@@ -1157,7 +1164,8 @@ def _apply_duplicate_merges(
         for root in duplicate_roots:
             indexes = components[root]
             members = [candidates[idx] for idx in indexes]
-            duplicate_id = sorted(provisional_ids(indexes) & duplicate_ids or provisional_ids(indexes))[0]
+            observed_ids = provisional_ids(indexes)
+            duplicate_id = sorted(observed_ids & duplicate_ids or observed_ids)[0]
             verify_duplicate_pair(
                 decision,
                 _view_from_candidates(target_members),
@@ -1196,6 +1204,17 @@ def _apply_duplicate_merges(
                         transfers[(key, value)] = (target_id, sources, provenance)
             for idx in indexes:
                 uf.union(idx, components[target_roots[0]][0])
+            if (reviewed_applied is not None
+                    and root not in target_roots
+                    and observed_ids == {duplicate_id}
+                    and duplicate_id in duplicate_ids):
+                reviewed_attempt.append({
+                    "AdjudicationID": str(decision["AdjudicationID"]),
+                    "Duplicate": duplicate_id,
+                    "Target": target_id,
+                })
+    if reviewed_applied is not None:
+        reviewed_applied.extend(reviewed_attempt)
     return transfers
 
 
@@ -1206,6 +1225,7 @@ def build_identities(
     _held_sleeper_ids: frozenset[str] = frozenset(),
     auto_merges: list[dict[str, str]] | None = None,
     warnings: list[dict[str, str]] | None = None,
+    reviewed_merges: list[dict[str, str]] | None = None,
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, str]],
@@ -1278,7 +1298,11 @@ def build_identities(
     candidate_index = {id(candidate): idx for idx, candidate in enumerate(candidates)}
     uf = _build_components(candidates)
     upgraded_candidates = _apply_placeholder_gsis_upgrades(uf, candidates)
-    adjudicated_transfers.update(_apply_duplicate_merges(uf, candidates, adjudications))
+    reviewed_attempt: list[dict[str, str]] = []
+    adjudicated_transfers.update(_apply_duplicate_merges(
+        uf, candidates, adjudications,
+        reviewed_applied=reviewed_attempt if reviewed_merges is not None else None,
+    ))
     adjudicated_transfers.update(
         _apply_duplicate_merges(
             uf,
@@ -1566,7 +1590,12 @@ def build_identities(
             _held_sleeper_ids=held_sleeper_ids,
             auto_merges=auto_merges,
             warnings=warnings,
+            reviewed_merges=reviewed_merges,
         )
+    # Only the final successful graph attempt may expose reviewed applications.
+    # This is intentionally not a persisted redirect activation decision.
+    if reviewed_merges is not None:
+        reviewed_merges.extend(reviewed_attempt)
     return canonical, resolved_ff_rows, source_conflicts, provider_claims, mapping_conflicts
 
 

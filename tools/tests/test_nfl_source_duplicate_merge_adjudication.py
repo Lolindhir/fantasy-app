@@ -16,6 +16,7 @@ sys.path.insert(0, str(TOOLS))
 
 from nfl_source_data_lib.current_identity_adjudications import (  # noqa: E402
     MERGE_KIND,
+    PAIR_RULE,
     load_current_identity_adjudications,
     validate_current_identity_adjudications_against_state,
 )
@@ -299,6 +300,81 @@ class BuilderTests(unittest.TestCase):
         transfers, overridden = _apply_current_adjudications([decision], cands, [])
         self.assertEqual(({}, []), (transfers, overridden))
         self.assertEqual({"Sleeper": "13603", "ESPN": "4691889", "MFL": "17821"}, cands[1].ids)
+
+
+
+class ReviewedMergeApplicationEvidenceTests(unittest.TestCase):
+    """Synthetic graph observations; never infer completion from an absent ID."""
+
+    def make_candidate(self, canonical_id, ids, *, birth="2000-01-01"):
+        return IdentityCandidate(
+            ids=ids, name="Synthetic Person", first_name=None, last_name=None,
+            birth_date=birth, position="QB", latest_team=None,
+            source="canonical-existing" if canonical_id else "test-fixture",
+            priority=10, existing_internal_id=canonical_id,
+        )
+
+    def decision(self, *duplicates, **fields):
+        return {
+            "AdjudicationID": "synthetic-reviewed-merge",
+            "ResolutionKind": MERGE_KIND,
+            "PairRule": PAIR_RULE,
+            "TargetCanonicalPlayerID": "synthetic-target",
+            "DuplicateCanonicalPlayerIDs": list(duplicates),
+            "SourceCanonicalPlayerIDs": [],
+            "Provenance": "synthetic-reviewed",
+            **fields,
+        }
+
+    def run_observed(self, candidates, decision, observed):
+        uf = _build_components(candidates)
+        _apply_duplicate_merges(uf, candidates, [decision], reviewed_applied=observed)
+        return uf
+
+    def target(self):
+        return self.make_candidate("synthetic-target", {"GSIS": "00-0000001"})
+
+    def test_exact_application_records_decision_duplicate_and_target(self):
+        observed = []
+        cands = [self.target(), self.make_candidate("synthetic-dup", {"PFR": "fixture-pfr"})]
+        uf = self.run_observed(cands, self.decision("synthetic-dup"), observed)
+        self.assertEqual(1, len(_component_members(uf, cands)))
+        self.assertEqual([{
+            "AdjudicationID": "synthetic-reviewed-merge",
+            "Duplicate": "synthetic-dup", "Target": "synthetic-target",
+        }], observed)
+
+    def test_absence_does_not_produce_an_application(self):
+        observed = []
+        self.run_observed([self.target()], self.decision("synthetic-absent"), observed)
+        self.assertEqual([], observed)
+
+    def test_rediscovered_seed_is_not_proof_of_declared_id_retirement(self):
+        observed = []
+        cands = [self.target(), self.make_candidate(None, {"PFR": "fixture-pfr"})]
+        uf = self.run_observed(cands, self.decision(
+            "synthetic-old-seed",
+            DuplicateTokens=[{"Provider": "PFR", "ExternalID": "fixture-pfr"}],
+        ), observed)
+        self.assertEqual(1, len(_component_members(uf, cands)))
+        self.assertEqual([], observed)
+
+    def test_partial_application_only_reports_exactly_observed_id(self):
+        observed = []
+        cands = [self.target(), self.make_candidate("synthetic-dup", {"PFR": "fixture-pfr"})]
+        self.run_observed(cands, self.decision("synthetic-dup", "synthetic-absent"), observed)
+        self.assertEqual(["synthetic-dup"], [row["Duplicate"] for row in observed])
+
+    def test_failed_later_pair_does_not_expose_earlier_observations(self):
+        observed = []
+        cands = [
+            self.target(),
+            self.make_candidate("synthetic-dup", {"PFR": "fixture-pfr"}),
+            self.make_candidate("synthetic-other", {"ESPN": "999"}, birth="2001-01-01"),
+        ]
+        with self.assertRaises(ValueError):
+            self.run_observed(cands, self.decision("synthetic-dup", "synthetic-other"), observed)
+        self.assertEqual([], observed)
 
 
 SHARED_ANCHOR = {"Kind": "shared-provider-token", "Provider": "GSIS", "ExternalID": "00-0041376",
