@@ -154,8 +154,8 @@
       <span class="pb-series-weeks">{{ series.weeksLabel }}</span>
     </header>
 
+    <ng-container *ngFor="let side of series.sides">
     <div
-      *ngFor="let side of series.sides"
       class="pb-side"
       [class.pb-side--winner]="side.isWinner"
       [class.pb-side--leader]="series.state === 'in-progress' && side.isLeader"
@@ -172,13 +172,19 @@
       <ng-template #fullPlaceholder><span class="pb-placeholder">{{ side.placeholder }}</span></ng-template>
       <strong *ngIf="showTotals(series) && side.total !== null" class="pb-total">{{ points(side.total) }}</strong>
     </div>
+    <div *ngIf="stakeFor(series, side) as stake" class="pb-stake pb-stake--side" [class.pb-stake--win]="side.isWinner" [attr.data-stake]="stake.who">
+      <span *ngIf="stake.advance" class="pb-chip pb-chip--next">Advances to {{ stake.advance }}</span>
+      <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
+      <span *ngFor="let draft of stake.drafts" class="pb-chip pb-chip--draft" [style.background]="draft.color" [attr.title]="draft.typeName + ' draft position ' + draft.position">{{ draft.typeName + ' #' + draft.position }}</span>
+    </div>
+    </ng-container>
 
     <p class="pb-series-foot">
       <span *ngFor="let leg of legSummary(series)" class="pb-leg">{{ leg }}</span>
       <span class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
     </p>
 
-    <div *ngIf="series.stakes.length > 0" class="pb-stakes pb-stakes--full" data-stakes>
+    <div *ngIf="series.stakes.length > 0 && !stakesPerSide(series)" class="pb-stakes pb-stakes--full" data-stakes>
       <div *ngFor="let stake of series.stakes" class="pb-stake" [class.pb-stake--win]="stake.who === 'W'" [attr.data-stake]="stake.who">
         <span class="pb-stake-who">{{ stake.who === 'W' ? 'Winner' : 'Loser' }}</span>
         <span *ngIf="stake.advance" class="pb-chip pb-chip--next">Advances to {{ stake.advance }}</span>

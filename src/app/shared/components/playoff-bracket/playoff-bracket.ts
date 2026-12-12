@@ -10,6 +10,7 @@ import {
   type PlayoffMiniView,
   type PlayoffRoundView,
   type PlayoffSeriesView,
+  type PlayoffStakeView,
   type PlayoffSideView
 } from '../../utils/playoff-bracket-view.util';
 import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../utils/championship.util';
@@ -137,6 +138,16 @@ export class PlayoffBracketComponent implements OnChanges {
       if (leg.isCurrent && series.state === 'in-progress') return `Leg ${leg.index + 1} live`;
       return `Leg ${leg.index + 1}`;
     });
+  }
+
+  /** A decided series shows what each team got right under that team; an open one keeps the labelled winner/loser block. */
+  stakesPerSide(series: PlayoffSeriesView): boolean {
+    return series.state === 'final' && series.sides.some(side => side.isWinner);
+  }
+
+  stakeFor(series: PlayoffSeriesView, side: PlayoffSideView): PlayoffStakeView | null {
+    if (!this.stakesPerSide(series)) return null;
+    return series.stakes.find(stake => stake.who === (side.isWinner ? 'W' : 'L')) ?? null;
   }
 
   showTotals(series: PlayoffSeriesView): boolean {

@@ -26,12 +26,12 @@
         [bannerSeason]="season.season"
       ></app-season-results>
 
+      <app-season-awards [awards]="season.awards"></app-season-awards>
+
       <section *ngIf="bracketOf(season.season) as bracket" class="season-block season-bracket-block" data-archive-bracket>
-        <h3>Playoff Bracket</h3>
+        <div class="season-block-heading"><h2>Playoff Bracket</h2></div>
         <app-playoff-bracket [view]="bracket" variant="full" [interactive]="false"></app-playoff-bracket>
       </section>
-
-      <app-season-awards [awards]="season.awards"></app-season-awards>
 
       <section class="season-block regular-season-block">
         <app-season-standings-table
