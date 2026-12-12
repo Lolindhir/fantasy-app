@@ -12,7 +12,7 @@ from provider_mapping_store import write_provider_mappings
 from .identity_redirect import (
     IdentityRedirectError,
     carry_forward_ledger,
-    collect_reviewed_merge_receipts,
+    advance_reviewed_ledger,
     load_redirect_map,
     reviewed_ledger_migration_payload,
     scan_partition_collisions,
@@ -130,12 +130,9 @@ def _reviewed_receipts_for_pass(
     mappings: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
     """Validate whole-decision receipts before accepting a shadow pass."""
-    receipts = collect_reviewed_merge_receipts(
+    receipts = advance_reviewed_ledger(
         decisions, applications, previous, automatic=automatic, live_identities=live_identities,
-    )
-    complete = {receipt["AdjudicationID"] for receipt in receipts}
-    if incomplete := sorted({row["AdjudicationID"] for row in applications} - complete):
-        raise IdentityRedirectError(f"incomplete reviewed merge application: {incomplete}")
+    )["ReviewedMergeReceipts"]
     retired = set(automatic) | {duplicate for receipt in receipts for duplicate in receipt["Duplicates"]}
     for row in mappings.get("Mappings", []):
         if row.get("CanonicalPlayerID") in retired:

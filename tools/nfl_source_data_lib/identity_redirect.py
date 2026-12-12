@@ -261,12 +261,10 @@ def load_ledger(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> di
     return _parse_v1_ledger(_read_ledger_payload(repo_root, data_source_root))
 
 
-def _parse_v2_redirect_map(payload: Any, decisions: Iterable[Mapping[str, Any]]) -> dict[str, str]:
-    """Only persisted completed receipts activate explicit redirects in V2.
-
-    Pending decisions are checked structurally but cannot create a redirect.
-    Publication must additionally validate live identities and partitions.
-    """
+def _parse_v2_ledger(
+    payload: Any, decisions: Iterable[Mapping[str, Any]],
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """One strict V2 decoder for the reader and the inactive writer boundary."""
     if (not isinstance(payload, dict)
             or set(payload) != {"SchemaVersion", "Rule", "Redirects", "ReviewedMergeReceipts"}
             or type(payload.get("SchemaVersion")) is not int
@@ -276,11 +274,35 @@ def _parse_v2_redirect_map(payload: Any, decisions: Iterable[Mapping[str, Any]])
         raise IdentityRedirectError("unsupported reviewed redirect ledger schema or rule")
     automatic = _parse_automatic_ledger(payload, strict=True)
     _, completed = _reviewed_merge_indexes(decisions, payload["ReviewedMergeReceipts"], automatic)
+    receipts = [
+        {"AdjudicationID": decision_id, "Target": target, "Duplicates": list(duplicates)}
+        for decision_id, (target, duplicates) in sorted(completed.items())
+    ]
+    return automatic, receipts
+
+
+def _parse_v2_redirect_map(payload: Any, decisions: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """Pending declarations cannot activate a redirect; only persisted receipts can."""
+    automatic, receipts = _parse_v2_ledger(payload, decisions)
     effective = dict(automatic)
-    for target, duplicates in completed.values():
-        effective.update((duplicate, target) for duplicate in duplicates)
+    for receipt in receipts:
+        effective.update((duplicate, receipt["Target"]) for duplicate in receipt["Duplicates"])
     validate_redirect_map(effective)
     return effective
+
+
+def load_reviewed_ledger(
+    repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT,
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Read an already migrated V2 ledger without falling back to V1 or absence.
+
+    Not wired into the production writer. Keep ownership classes distinct:
+    only the automatic entries are eligible for the existing pair-veto release.
+    """
+    return _parse_v2_ledger(
+        _read_ledger_payload(repo_root, data_source_root),
+        _read_adjudications(repo_root, data_source_root),
+    )
 
 
 def carry_forward_ledger(
@@ -316,6 +338,42 @@ def ledger_payload(ledger: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _format_reviewed_ledger(
+    automatic: Mapping[str, str], receipts: list[dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        "SchemaVersion": REVIEWED_LEDGER_SCHEMA_VERSION,
+        "Rule": REVIEWED_LEDGER_RULE,
+        "Redirects": [{"Duplicate": d, "Target": t} for d, t in sorted(automatic.items())],
+        "ReviewedMergeReceipts": receipts,
+    }
+
+
+def advance_reviewed_ledger(
+    decisions: Iterable[Mapping[str, Any]],
+    applications: Iterable[Mapping[str, str]],
+    previous: Iterable[Mapping[str, Any]],
+    *,
+    automatic: Mapping[str, str],
+    live_identities: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Build the next V2 document from exact observations and carried receipts.
+
+    The caller advances automatic entries via carry_forward_ledger and checks
+    provider mappings, partitions and publication safety before writing.
+    Unlike the lower-level collector, this writer boundary refuses a partial
+    application: no document may represent only part of a reviewed decision.
+    """
+    observed = list(applications)
+    receipts = collect_reviewed_merge_receipts(
+        decisions, observed, previous, automatic=automatic, live_identities=live_identities,
+    )
+    complete = {receipt["AdjudicationID"] for receipt in receipts}
+    if incomplete := sorted({row["AdjudicationID"] for row in observed} - complete):
+        raise IdentityRedirectError(f"incomplete reviewed merge application: {incomplete}")
+    return _format_reviewed_ledger(automatic, receipts)
+
+
 def reviewed_ledger_migration_payload(
     automatic: Mapping[str, str],
     proven_receipts: Iterable[Mapping[str, Any]],
@@ -346,12 +404,18 @@ def reviewed_ledger_migration_payload(
             f"reviewed ledger migration differs from legacy redirects: "
             f"missing={missing}, extra={extra}, changed={changed}"
         )
-    return {
-        "SchemaVersion": REVIEWED_LEDGER_SCHEMA_VERSION,
-        "Rule": REVIEWED_LEDGER_RULE,
-        "Redirects": [{"Duplicate": d, "Target": t} for d, t in sorted(automatic.items())],
-        "ReviewedMergeReceipts": receipts,
-    }
+    return _format_reviewed_ledger(automatic, receipts)
+
+
+def _read_adjudications(repo_root: Path, data_source_root: str) -> list[Any]:
+    path = Path(repo_root) / data_source_root / _ADJUDICATIONS
+    entries: list[Any] = []
+    if path.is_file():
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+        entries = payload.get("Adjudications") if isinstance(payload, dict) else None
+        if not isinstance(entries, list):
+            raise IdentityRedirectError(f"Adjudications must be an array: {path}")
+    return entries
 
 
 def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
@@ -361,13 +425,7 @@ def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT)
     persisted receipts, and never derives a redirect from a pending decision.
     A missing adjudication file does not erase a completed V2 receipt.
     """
-    path = Path(repo_root) / data_source_root / _ADJUDICATIONS
-    entries: list[Any] = []
-    if path.is_file():
-        payload = json.loads(path.read_text(encoding="utf-8-sig"))
-        entries = payload.get("Adjudications") if isinstance(payload, dict) else None
-        if not isinstance(entries, list):
-            raise IdentityRedirectError(f"Adjudications must be an array: {path}")
+    entries = _read_adjudications(repo_root, data_source_root)
     payload = _read_ledger_payload(repo_root, data_source_root)
     if isinstance(payload, dict) and type(payload.get("SchemaVersion")) is int and (
             payload["SchemaVersion"] == REVIEWED_LEDGER_SCHEMA_VERSION):
