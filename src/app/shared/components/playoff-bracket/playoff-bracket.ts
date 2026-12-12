@@ -53,8 +53,6 @@ export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
 
   /** Round shown on narrow screens; defaults to the current round and follows a changed view. */
   selectedRound: number | null = null;
-  /** Null until the user toggles; then the user's choice wins over the default. */
-  private consolationToggle: boolean | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['view']) {
@@ -122,21 +120,6 @@ export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
     const target = scroller?.querySelector<HTMLElement>(`.pb-round[data-round="${round}"]`);
     if (!scroller || !target || !this.isNarrow()) return;
     scroller.scrollTo({ left: target.offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
-  }
-
-  /**
-   * A consolation bracket that has more games than the first main round starts collapsed so it does not push
-   * the main bracket out of view; a smaller one is shown right away.
-   */
-  get consolationOpen(): boolean {
-    if (this.consolationToggle !== null) return this.consolationToggle;
-    const firstRoundSize = this.view.rounds[0]?.series.length ?? 0;
-    const consolationSize = this.view.consolation.reduce((sum, round) => sum + round.series.length, 0);
-    return consolationSize <= firstRoundSize;
-  }
-
-  toggleConsolation(): void {
-    this.consolationToggle = !this.consolationOpen;
   }
 
   get consolationGames(): number {

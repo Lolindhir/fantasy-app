@@ -101,17 +101,13 @@ describe('PlayoffBracketComponent', () => {
     expect(tabs[1].classList.contains('pb-tab--selected')).toBeTrue();
   });
 
-  it('shows a small consolation bracket and folds a larger one', () => {
-    const small = render(view([series(1, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', OverallPlaces: { Winner: 5, Loser: 6 }, Title: '5th place', ShortTitle: '5th place', RoundTitle: 'Consolation' })]), 'full');
-    expect(small.querySelector('.pb-consolation-body')).not.toBeNull();
-    expect(small.textContent).toContain('5th place');
-
-    const many = [1, 2, 3].map(match => series(match, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation' }));
-    const big = render(view(many), 'full');
-    expect(big.querySelector('.pb-consolation-body')).toBeNull();
-    (big.querySelector('.pb-consolation-toggle') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(big.querySelector('.pb-consolation-body')).not.toBeNull();
+  it('always shows the consolation bracket expanded, without a toggle', () => {
+    const many = [1, 2, 3].map(match => series(match, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', Title: '5th place', ShortTitle: '5th place', RoundTitle: 'Consolation' }));
+    const el = render(view(many), 'full');
+    expect(el.querySelector('.pb-consolation-body')).not.toBeNull();
+    expect(el.querySelector('.pb-consolation-toggle')).toBeNull();
+    expect(el.querySelectorAll('.pb-consolation-body .pb-series').length).toBe(3);
+    expect(el.textContent).toContain('Consolation bracket · 3 games');
   });
 
   it('renders the compact list with seeds and italic placeholders', () => {

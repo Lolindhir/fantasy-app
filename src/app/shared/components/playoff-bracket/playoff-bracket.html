@@ -137,11 +137,8 @@
     </div>
 
     <section *ngIf="view.consolation.length > 0" class="pb-consolation">
-      <button type="button" class="pb-consolation-toggle" [attr.aria-expanded]="consolationOpen" (click)="toggleConsolation()">
-        <span>Consolation bracket · {{ consolationGames }} {{ consolationGames === 1 ? 'game' : 'games' }}</span>
-        <span class="pb-consolation-chevron" aria-hidden="true">{{ consolationOpen ? '▾' : '▸' }}</span>
-      </button>
-      <div *ngIf="consolationOpen" class="pb-consolation-body">
+      <h3 class="pb-consolation-heading">Consolation bracket · {{ consolationGames }} {{ consolationGames === 1 ? 'game' : 'games' }}</h3>
+      <div class="pb-consolation-body">
         <div *ngFor="let round of view.consolation; trackBy: trackRound" class="pb-consolation-round">
                     <ng-container *ngFor="let series of round.series; trackBy: trackSeries">
             <ng-container *ngTemplateOutlet="fullSeries; context: { $implicit: series }"></ng-container>
