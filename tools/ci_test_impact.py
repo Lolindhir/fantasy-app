@@ -267,6 +267,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return ALL.copy(), "shared-state-or-model"
     if path in {"tools/nfl_identity_preflight.py", "tools/nfl_identity_conflict_shadow.py"}:
         return {"nfl-identity-replay"}, "read-only-identity-preflight"
+    if path == "tools/sleeper_slot_eligibility.py":
+        return ALL.copy(), "shared-sleeper-slot-semantics"
     if path == "tools/provider_mapping_store.py":
         return ALL.copy(), "cross-provider-identity-store"
     if path.startswith((f"{DATA_SOURCE_ROOT}/nfl/identities/", f"{DATA_SOURCE_ROOT}/nfl/providers/",
