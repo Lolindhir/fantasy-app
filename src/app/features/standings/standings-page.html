@@ -10,18 +10,8 @@
 
   <ng-container *ngIf="!vm.archivedCurrent">
     <ng-container *ngIf="vm.playoffMode !== 'none'; else plainStandings">
-      <button
-        type="button"
-        class="standings-regular-toggle"
-        data-regular-season-toggle
-        [attr.aria-expanded]="regularSeasonOpen"
-        (click)="regularSeasonOpen = !regularSeasonOpen"
-      >
-        <span>Regular Season · Final</span>
-        <span aria-hidden="true">{{ regularSeasonOpen ? '▾' : '▸' }}</span>
-      </button>
+      <h2 class="standings-regular-title" data-regular-season-title>Regular Season · Final</h2>
       <app-current-standings
-        *ngIf="regularSeasonOpen"
         variant="detailed"
         title=""
         [playoffTeams]="vm.playoffTeams"

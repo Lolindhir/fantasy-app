@@ -38,7 +38,6 @@ export class StandingsPageComponent {
   private dataService = inject(DataService);
 
   /** The regular-season table stays reachable while the bracket leads; the user can fold it away. */
-  regularSeasonOpen = true;
 
   vm$ = forkJoin({ league: this.dataService.getLeagueSummary(), outlook: this.dataService.getScheduleOutlook().pipe(catchError(() => of(null))), stats: this.dataService.getSeasonStatistics().pipe(catchError(() => of(null))), injury: this.dataService.getInjuryImpact(), matchups: this.dataService.getMatchups().pipe(catchError(() => of(null))) }).pipe(
     map(({ league, outlook, stats, injury, matchups }) => {
