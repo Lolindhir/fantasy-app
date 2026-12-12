@@ -101,6 +101,34 @@ describe('PlayoffBracketComponent', () => {
     expect(tabs[1].classList.contains('pb-tab--selected')).toBeTrue();
   });
 
+  it('draws byes in the first round column at the height of the series they enter', () => {
+    const model: MatchupsReadModel = {
+      SchemaVersion: 1, Season: '2026', Weeks: [], Summary: { LastCompletedWeek: 13, ActiveOrNextWeek: 14 } as never,
+      Playoffs: {
+        SchemaVersion: 1,
+        Format: { RoundCount: 3, StartWeek: 14, Rounds: [{ Round: 1, Weeks: [14] }, { Round: 2, Weeks: [15] }, { Round: 3, Weeks: [16] }], WinnersBracketTeamCount: 6 },
+        Byes: [
+          { TeamID: 1, Seed: 1, EntersRound: 2, Bracket: 'winners', EntersRoundTitle: 'Semifinal' },
+          { TeamID: 2, Seed: 2, EntersRound: 2, Bracket: 'winners', EntersRoundTitle: 'Semifinal' }
+        ],
+        Series: [
+          series(1, 1, [14], [4, 5], { RoundCount: 3 }),
+          series(2, 1, [14], [3, 6], { RoundCount: 3 }),
+          series(3, 2, [15], [1, { Match: 1, Outcome: 'Winner' }], { RoundCount: 3 }),
+          series(4, 2, [15], [2, { Match: 2, Outcome: 'Winner' }], { RoundCount: 3 }),
+          series(5, 3, [16], [{ Match: 3, Outcome: 'Winner' }, { Match: 4, Outcome: 'Winner' }], { RoundCount: 3 })
+        ]
+      }
+    };
+    const el = render(buildPlayoffBracketView(model, teams)!, 'full');
+    expect(el.querySelector('[data-byes]')).toBeNull();
+    const groups = Array.from(el.querySelectorAll('.pb-round[data-round="1"] .pb-group'));
+    expect(groups.length).toBe(2);
+    expect(groups[0].querySelector('[data-bye-card]')?.textContent).toContain('#1');
+    expect(groups[1].querySelector('[data-bye-card]')?.textContent).toContain('#2');
+    expect(el.textContent).not.toContain('Leg 1');
+  });
+
   it('always shows the consolation bracket expanded, without a toggle', () => {
     const many = [1, 2, 3].map(match => series(match, 1, [14, 15], [5, 6], { BracketSide: 'losers', Category: 'consolation', Title: '5th place', ShortTitle: '5th place', RoundTitle: 'Consolation' }));
     const el = render(view(many), 'full');

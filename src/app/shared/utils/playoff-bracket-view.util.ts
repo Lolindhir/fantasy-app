@@ -38,6 +38,8 @@ export interface PlayoffSideView {
   isWinner: boolean;
   isLoser: boolean;
   isLeader: boolean;
+  /** Match whose outcome fills this slot (bracket wiring as published); null for a seeded entry. */
+  sourceMatch: number | null;
 }
 
 export interface PlayoffLegView {
@@ -213,6 +215,7 @@ export function buildPlayoffBracketView(
         seed: participant?.Seed ?? null,
         placeholder: participant ? placeholderFor(participant, series.BracketSide) : 'TBD',
         bye: participant?.Bye === true,
+        sourceMatch: participant?.Source?.Match ?? null,
         total: series.Totals?.[index] ?? null,
         legPoints: series.Legs.map(leg => leg.Points?.[index] ?? null),
         projectedTotal: series.State !== 'final' && isFiniteNumber(series.ProjectedTotals?.[index]) ? series.ProjectedTotals![index] : null,

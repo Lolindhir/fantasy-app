@@ -100,15 +100,13 @@
       </button>
     </nav>
 
-    <div *ngIf="hasByes" class="pb-byes" data-byes>
+    <div *ngIf="stripByes.length > 0" class="pb-byes" data-byes>
       <span class="pb-byes-title">Byes</span>
-      <ng-container *ngFor="let round of view.rounds">
-        <span *ngFor="let bye of round.byes" class="pb-bye">
-          <span class="pb-seed">#{{ bye.seed }}</span>
-          <app-team-identity *ngIf="bye.team" [team]="bye.team" [elements]="logoAbbr" size="small" [interactive]="interactive"></app-team-identity>
-          <span class="pb-bye-note">→ {{ bye.entersRoundTitle }}</span>
-        </span>
-      </ng-container>
+      <span *ngFor="let bye of stripByes" class="pb-bye">
+        <span class="pb-seed">#{{ bye.seed }}</span>
+        <app-team-identity *ngIf="bye.team" [team]="bye.team" [elements]="logoAbbr" size="small" [interactive]="interactive"></app-team-identity>
+        <span class="pb-bye-note">→ {{ bye.entersRoundTitle }}</span>
+      </span>
     </div>
 
     <div #scroller class="pb-rounds" (scroll)="onScroll()">
@@ -128,6 +126,11 @@
             [class.pb-group--pair]="group.pair"
             [class.pb-group--next]="connects(roundIndex)"
           >
+            <div *ngFor="let bye of group.byes" class="pb-bye-card" data-bye-card>
+              <span class="pb-seed">#{{ bye.seed }}</span>
+              <app-team-identity *ngIf="bye.team" class="pb-identity" [team]="bye.team" [elements]="logoName" size="small" [interactive]="interactive"></app-team-identity>
+              <span class="pb-bye-note">Bye</span>
+            </div>
             <ng-container *ngFor="let series of group.series; trackBy: trackSeries">
               <ng-container *ngTemplateOutlet="fullSeries; context: { $implicit: series }"></ng-container>
             </ng-container>
@@ -186,9 +189,8 @@
     </div>
     </ng-container>
 
-    <p class="pb-series-foot">
-      <span *ngFor="let leg of legSummary(series)" class="pb-leg">{{ leg }}</span>
-      <span *ngIf="!(view.state === 'final' && series.state === 'final')" class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
+    <p *ngIf="!(view.state === 'final' && series.state === 'final')" class="pb-series-foot">
+      <span class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
     </p>
 
     <div *ngIf="series.stakes.length > 0 && !stakesPerSide(series)" class="pb-stakes pb-stakes--full" data-stakes>
