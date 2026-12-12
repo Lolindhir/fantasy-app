@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,6 +15,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import nfl_source_data  # noqa: E402
 from nfl_source_data_lib import materialize as materialize_module  # noqa: E402
+from nfl_source_data_lib import identity_redirect as ir  # noqa: E402
+from data_roots import DATA_SOURCE_ROOT  # noqa: E402
 
 CHANGED = {
     "identityChanged": True, "redirectLedgerChanged": False,
@@ -66,6 +70,108 @@ class ConvergenceVisibilityTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/sync-nfl-source-data.yml").read_text(encoding="utf-8")
         for needle in ("Identity convergence passes", "identityWarnings", "Reviewed identity token vanished"):
             self.assertIn(needle, workflow)
+
+
+class ReviewedReceiptConvergenceTests(unittest.TestCase):
+    decision = {
+        "ResolutionKind": ir.MERGE_KIND, "AdjudicationID": "decision",
+        "TargetCanonicalPlayerID": "T", "DuplicateCanonicalPlayerIDs": ["A", "B"],
+    }
+    receipt = {"AdjudicationID": "decision", "Target": "T", "Duplicates": ["A", "B"]}
+    live = {"T": {"IDs": {"GSIS": "00-0000001"}}}
+    applications = [
+        {"AdjudicationID": "decision", "Duplicate": duplicate, "Target": "T"}
+        for duplicate in ("A", "B")
+    ]
+
+    def collect(self, applications=(), previous=(), mappings=None, automatic=None):
+        return materialize_module._reviewed_receipts_for_pass(
+            [self.decision], list(applications), list(previous), automatic or {},
+            self.live, mappings or {},
+        )
+
+    def test_exact_receipt_survives_later_pass_without_observations(self):
+        def pass_result(root, datasets, *, force, reviewed_previous):
+            first = not reviewed_previous
+            receipts = self.collect(self.applications if first else [], reviewed_previous)
+            return dict(CHANGED if first else SETTLED, _reviewedMergeReceipts=receipts)
+
+        with mock.patch.object(materialize_module, "_materialize", side_effect=pass_result) as passes, \
+                mock.patch.object(materialize_module, "_final_reviewed_candidate", return_value={"candidate": True}) as final:
+            result = materialize_module._materialize_converged(ROOT, {}, reviewed_previous=[])
+        self.assertEqual(2, passes.call_count)
+        self.assertEqual([self.receipt], passes.call_args.kwargs["reviewed_previous"])
+        final.assert_called_once_with(ROOT, [self.receipt])
+        self.assertEqual({"candidate": True}, result["reviewedLedgerCandidate"])
+        self.assertNotIn("_reviewedMergeReceipts", result)
+
+    def test_nonconverged_run_never_returns_candidate(self):
+        with mock.patch.object(materialize_module, "_materialize",
+                               side_effect=lambda *a, **k: dict(CHANGED, _reviewedMergeReceipts=[self.receipt])), \
+                mock.patch.object(materialize_module, "_final_reviewed_candidate") as final:
+            result = materialize_module._materialize_converged(ROOT, {}, reviewed_previous=[])
+        self.assertFalse(result["converged"])
+        self.assertNotIn("reviewedLedgerCandidate", result)
+        self.assertNotIn("_reviewedMergeReceipts", result)
+        final.assert_not_called()
+
+    def test_failed_later_pass_does_not_finalize_or_mutate_seed(self):
+        seed = []
+        with mock.patch.object(materialize_module, "_materialize", side_effect=[
+            dict(CHANGED, _reviewedMergeReceipts=[self.receipt]), ValueError("failed pass"),
+        ]), mock.patch.object(materialize_module, "_final_reviewed_candidate") as final:
+            with self.assertRaisesRegex(ValueError, "failed pass"):
+                materialize_module._materialize_converged(ROOT, {}, reviewed_previous=seed)
+        self.assertEqual([], seed)
+        final.assert_not_called()
+
+    def test_absence_is_not_proof_and_partial_application_fails(self):
+        self.assertEqual([], self.collect())
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "incomplete"):
+            self.collect(self.applications[:1])
+
+    def test_automatic_overlap_and_retired_mapping_or_conflict_fail(self):
+        with self.assertRaises(ir.IdentityRedirectError):
+            self.collect(self.applications, automatic={"A": "T"})
+        for mappings in (
+            {"Mappings": [{"CanonicalPlayerID": "A"}]},
+            {"Conflicts": [{"CanonicalPlayerIDs": ["A", "T"]}]},
+            {"Conflicts": [{"SourcesByCanonicalPlayerID": {"A": ["fixture"]}}]},
+        ):
+            with self.subTest(mappings=mappings), self.assertRaises(ir.IdentityRedirectError):
+                self.collect(self.applications, mappings=mappings)
+
+    def test_final_candidate_requires_parity_and_keeps_v1_reader(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+            ident.mkdir(parents=True)
+            ledger = ident / "redirects.json"
+            original = json.dumps(ir.ledger_payload({}))
+            ledger.write_text(original)
+            (ident / "players.json").write_text(json.dumps({
+                "Players": [{"CanonicalPlayerID": "T", **self.live["T"]}],
+            }))
+            (ident / "current-identity-adjudications.json").write_text(json.dumps({
+                "Adjudications": [self.decision],
+            }))
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "missing="):
+                materialize_module._final_reviewed_candidate(root, [])
+            candidate = materialize_module._final_reviewed_candidate(root, [self.receipt])
+            self.assertEqual([self.receipt], candidate["ReviewedMergeReceipts"])
+            self.assertEqual(original, ledger.read_text())
+            self.assertEqual({"A": "T", "B": "T"}, ir.load_redirect_map(root))
+            with mock.patch.object(materialize_module, "scan_partition_collisions", return_value=["collision"]):
+                with self.assertRaisesRegex(ir.IdentityRedirectError, "partition collision"):
+                    materialize_module._final_reviewed_candidate(root, [self.receipt])
+
+    def test_production_entry_does_not_enable_shadow(self):
+        with mock.patch.object(materialize_module, "_materialize", return_value=dict(SETTLED)) as run_pass, \
+                mock.patch.object(materialize_module, "_final_reviewed_candidate") as final:
+            result = materialize_module.materialize(ROOT, {})
+        run_pass.assert_called_once_with(ROOT, {}, force=False)
+        self.assertNotIn("reviewedLedgerCandidate", result)
+        final.assert_not_called()
 
 
 if __name__ == "__main__":
