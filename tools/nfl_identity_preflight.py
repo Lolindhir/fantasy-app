@@ -131,69 +131,123 @@ def _graph_record_diff(before, after):
     }
 
 
-def build_nflverse_players_graph_diff(repo_root: Path, candidate_raw: Path, *,
-                                     baseline_sha256: str, candidate_sha256: str,
-                                     observation_season: int) -> dict[str, Any]:
-    """Bounded, read-only V1 graph comparison of one proposed raw CSV.
+def build_provider_graph_diff(repo_root: Path,
+                              proposed_raw: dict[str, tuple[Path, str, str]], *,
+                              observation_season: int, identity_mode: str) -> dict[str, Any]:
+    """Read-only graph comparison, with explicit fixed identity-source overlays.
 
-    Both attempts use the same accepted root, declarations, registry and
-    other datasets. The two CSV digests must be supplied by the caller.
-    This is not a full-tree admission, V2 migration, materialization,
-    downstream replay, or proof of a safe automatic resolution.
+    Each entry is (proposed raw path, expected baseline SHA-256, expected
+    proposed SHA-256). Both attempts use the same accepted root and registry.
+    The caller must provide an immutable accepted root and proposed inputs;
+    digest checks do not certify all other graph dependencies or prevent races.
+    V2 requires an already persisted validated V2 ledger, not inferred receipts.
+    Neither mode runs the materializer, publishes, or certifies automation.
     """
     from dataclasses import replace
-    from nfl_source_data_lib.common import inspect_csv, load_registry, sha256_file
-    from nfl_source_data_lib.identity import IdentityComponentCollision, build_identities
-    from nfl_source_data_lib.identity_redirect import load_ledger
+    from nfl_source_data_lib.common import inspect_source_file, load_registry, sha256_file
+    from nfl_source_data_lib.identity import (
+        IdentityComponentCollision, build_identities, build_identities_with_reviewed_isolation,
+    )
+    from nfl_source_data_lib.identity_redirect import load_ledger, load_reviewed_ledger
 
     root = Path(repo_root).resolve()
-    # Do not silently run the legacy graph against an already migrated ledger.
-    load_ledger(root)
-    candidate_raw = Path(candidate_raw).resolve()
+    if identity_mode == "V1":
+        load_ledger(root)
+        completed = frozenset()
+    elif identity_mode == "V2-isolated":
+        _, receipts = load_reviewed_ledger(root)
+        completed = frozenset(row["AdjudicationID"] for row in receipts)
+    else:
+        raise ValueError("provider graph diff requires an explicit V1 or V2-isolated mode")
+    allowed = {"nflverse.players", "nflverse.ff-player-ids", "sleeper.players"}
+    if not proposed_raw or set(proposed_raw) - allowed:
+        raise ValueError("provider graph diff requires supported fixed identity-source overlays")
     datasets = {d.id: d for d in load_registry(root) if d.materialize}
-    dataset = datasets["nflverse.players"]
-    baseline_raw = dataset.raw_path
-    inputs = ((baseline_raw, baseline_sha256), (candidate_raw, candidate_sha256))
+    proposed = dict(datasets)
+    inputs = []
+    provenance = {}
+    for key, (path, baseline_digest, candidate_digest) in sorted(proposed_raw.items()):
+        dataset = datasets.get(key)
+        if dataset is None or dataset.is_season_partitioned:
+            raise ValueError(f"provider graph diff dataset is not a registered fixed source: {key}")
+        path = Path(path).resolve()
+        inputs.extend((dataset, raw, digest) for raw, digest in (
+            (dataset.raw_path, baseline_digest), (path, candidate_digest)))
+        proposed[key] = replace(dataset, raw_path=path)
+        provenance[key] = {
+            "BaselineSHA256": baseline_digest, "CandidateSHA256": candidate_digest,
+            "SourceFormat": dataset.source_format,
+        }
 
     def verify():
-        for path, digest in inputs:
+        for _, path, digest in inputs:
             if sha256_file(path) != digest:
                 raise ValueError(f"provider graph diff input digest mismatch: {path}")
 
     def attempt(active):
-        auto_merges, warnings = [], []
+        auto_merges, warnings, reviewed_merges = [], [], []
+        suspended = {}
         try:
-            canonical, _, source, claims, conflicts = build_identities(
-                root, active, observation_season, auto_merges=auto_merges,
-                warnings=warnings,
-            )
+            if identity_mode == "V2-isolated":
+                graph, effective, declared = build_identities_with_reviewed_isolation(
+                    root, active, observation_season, completed_decision_ids=completed,
+                    suspended=suspended, auto_merges=auto_merges,
+                    warnings=warnings, reviewed_merges=reviewed_merges,
+                )
+            else:
+                graph = build_identities(
+                    root, active, observation_season, auto_merges=auto_merges,
+                    warnings=warnings,
+                )
+                effective = declared = None
         except IdentityComponentCollision as exc:
             return {"Status": "hard-component-rejection", "Components": exc.components}, None
-        return {"Status": "graph-built", "CanonicalCount": len(canonical),
-                "ExistingAutomaticMergeCandidates": auto_merges,
-                "Warnings": warnings}, {
-                    "CanonicalIdentities": canonical, "ProviderClaims": claims,
-                    "GraphMappingConflicts": conflicts, "SourceConflicts": source,
-                }
+        canonical, _, source, claims, conflicts = graph
+        result = {
+            "Status": "graph-built", "CanonicalCount": len(canonical),
+            "ExistingAutomaticMergeCandidates": auto_merges, "Warnings": warnings,
+            "ReviewedMergeObservations": reviewed_merges,
+        }
+        if effective is not None:
+            result.update({
+                "DeclaredDecisionIDs": sorted(row["AdjudicationID"] for row in declared),
+                "EffectiveDecisionIDs": sorted(row["AdjudicationID"] for row in effective),
+                "SuspendedDecisionIDs": sorted(suspended),
+            })
+        return result, {
+            "CanonicalIdentities": canonical, "ProviderClaims": claims,
+            "GraphMappingConflicts": conflicts, "SourceConflicts": source,
+        }
 
     verify()
-    for path, _ in inputs:
-        inspect_csv(path, dataset.required_columns, dataset.minimum_rows)
+    for dataset, path, _ in inputs:
+        inspect_source_file(path, dataset.source_format, dataset.required_columns, dataset.minimum_rows)
     before, before_rows = attempt(datasets)
-    proposed = dict(datasets)
-    proposed[dataset.id] = replace(dataset, raw_path=candidate_raw)
     after, after_rows = attempt(proposed)
     verify()
     return {
-        "ReadOnly": True, "Scope": "nflverse.players-graph-only", "IdentityMode": "V1",
-        "ObservationSeason": observation_season, "BaselineSHA256": baseline_sha256,
-        "CandidateSHA256": candidate_sha256, "Baseline": before, "Candidate": after,
+        "ReadOnly": True, "Scope": "fixed-identity-sources-graph-only",
+        "IdentityMode": identity_mode, "ObservationSeason": observation_season,
+        "InputDigests": provenance, "Baseline": before, "Candidate": after,
         "GraphDelta": ({field: _graph_record_diff(before_rows[field], after_rows[field])
                         for field in before_rows}
                        if before_rows is not None and after_rows is not None else None),
         "FullInputPinVerified": False, "DownstreamReplayVerified": False,
         "AutomationRate": None,
     }
+
+
+def build_nflverse_players_graph_diff(repo_root: Path, candidate_raw: Path, *,
+                                     baseline_sha256: str, candidate_sha256: str,
+                                     observation_season: int) -> dict[str, Any]:
+    """Compatibility entry for the original single-source V1 diagnostic."""
+    report = build_provider_graph_diff(
+        repo_root, {"nflverse.players": (candidate_raw, baseline_sha256, candidate_sha256)},
+        observation_season=observation_season, identity_mode="V1",
+    )
+    report.update({"Scope": "nflverse.players-graph-only",
+                   "BaselineSHA256": baseline_sha256, "CandidateSHA256": candidate_sha256})
+    return report
 
 
 def build_report(repo_root: Path) -> dict[str, Any]:

@@ -675,6 +675,24 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             # A different observed target ESPN now invalidates the exact
             # bridge. The reviewed decision must suspend, not undo the
             # proven older season or reassign the historical Sleeper owner.
+            # Exercise the graph-only proposal before writing even raw bytes.
+            from nfl_identity_preflight import build_provider_graph_diff
+            with tempfile.TemporaryDirectory() as proposed_dir:
+                proposed = Path(proposed_dir) / "players.csv"
+                proposed.write_text(nfl.read_text().replace(",2,", ",3,"), encoding="utf-8")
+                report = build_provider_graph_diff(
+                    root, {"nflverse.players": (proposed, common_mod.sha256_file(nfl),
+                                               common_mod.sha256_file(proposed))},
+                    observation_season=2026, identity_mode="V2-isolated",
+                )
+                self.assertEqual("graph-built", report["Baseline"]["Status"])
+                self.assertEqual("graph-built", report["Candidate"]["Status"])
+                self.assertEqual([], report["Baseline"]["SuspendedDecisionIDs"])
+                self.assertEqual([decision["AdjudicationID"]],
+                                 report["Candidate"]["SuspendedDecisionIDs"])
+                self.assertNotIn(decision["AdjudicationID"], report["Candidate"]["EffectiveDecisionIDs"])
+                self.assertIsNone(report["AutomationRate"])
+                self.assertEqual(before, snapshot())
             nfl.write_text(nfl.read_text().replace(",2,", ",3,"), encoding="utf-8")
             self.assertIn(",3,", nfl.read_text())
             suspended = run()

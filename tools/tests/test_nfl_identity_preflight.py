@@ -265,6 +265,66 @@ class ProviderGraphDiffTests(unittest.TestCase):
                 )
 
 
+    def test_multi_source_v2_graph_diff_uses_actual_migrated_baseline(self):
+        import csv
+        from nfl_source_data_lib.common import load_registry, sha256_file
+        from nfl_source_data_lib.identity_redirect import IdentityRedirectError
+        from nfl_source_data_lib.materialize import materialize, _materialize_converged
+        from test_nfl_source_identity_birthdate_corrections import (
+            write_registry, write_players, write_supporting_sources, write_csv,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "baseline"
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            datasets = {d.id: d for d in load_registry(root)}
+            materialize(root, datasets)
+            overlays = {}
+            for key, extra in [
+                ("nflverse.players", {"gsis_id": "00-0099999", "espn_id": "9999999",
+                                     "pff_id": "9999999", "display_name": "New Fixture Player",
+                                     "birth_date": "1998-01-01", "position": "WR"}),
+                ("nflverse.ff-player-ids", {"gsis_id": "00-0099999", "espn_id": "9999999",
+                                           "pff_id": "9999999", "name": "New Fixture Player",
+                                           "birthdate": "1998-01-01", "mfl_id": "9999",
+                                           "sleeper_id": "9999", "pfr_id": "NewFi00"}),
+            ]:
+                raw = datasets[key].raw_path
+                with raw.open(encoding="utf-8", newline="") as handle:
+                    reader = csv.DictReader(handle)
+                    fields, rows = reader.fieldnames, list(reader)
+                rows.append(dict(rows[0], **extra))
+                proposed = Path(tmp) / (key + ".csv")
+                write_csv(proposed, rows, fields)
+                overlays[key] = (proposed, sha256_file(raw), sha256_file(proposed))
+            with self.assertRaises(IdentityRedirectError):
+                pf.build_provider_graph_diff(root, overlays, observation_season=2026,
+                                             identity_mode="V2-isolated")
+            self.assertTrue(_materialize_converged(
+                root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
+                migration_receipts=[],
+            )["converged"])
+            before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            report = pf.build_provider_graph_diff(root, overlays, observation_season=2026,
+                                                 identity_mode="V2-isolated")
+            self.assertEqual("V2-isolated", report["IdentityMode"])
+            self.assertEqual(set(overlays), set(report["InputDigests"]))
+            self.assertEqual("graph-built", report["Baseline"]["Status"])
+            self.assertEqual("graph-built", report["Candidate"]["Status"])
+            self.assertEqual([], report["Candidate"]["SuspendedDecisionIDs"])
+            new = next(row for row in report["GraphDelta"]["CanonicalIdentities"]["Added"]
+                       if row["IDs"].get("GSIS") == "00-0099999")
+            self.assertEqual("9999", new["IDs"]["MFL"])
+            self.assertIsNone(report["AutomationRate"])
+            self.assertFalse(report["FullInputPinVerified"])
+            self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
+            with self.assertRaisesRegex(ValueError, "supported fixed identity-source"):
+                pf.build_provider_graph_diff(root, {"nflverse.draft-picks": next(iter(overlays.values()))},
+                                             observation_season=2026, identity_mode="V2-isolated")
+
+
 class ReviewQueueTests(unittest.TestCase):
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
