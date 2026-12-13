@@ -249,5 +249,110 @@ class NflSourceIdentityBirthdateCorrectionTests(unittest.TestCase):
             self.assertTrue(first["identityChanged"])
 
 
+class ReviewedIsolationMaterializerTests(unittest.TestCase):
+    def test_suspended_reassignment_preserves_mapping_ledger_and_second_noop(self):
+        """Actual small Source builder, persisted V2, no mock or real-data replay."""
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity_redirect import (
+            load_ledger, load_redirect_map, load_reviewed_ledger, reviewed_ledger_migration_payload,
+        )
+        from nfl_source_data_lib.materialize import _materialize_converged
+        from provider_mapping_store import load_provider_mappings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            # Complete a small valid upstream league scope for positive R1
+            # evidence; no scoring, consumer cache or Derived dependency.
+            manifest = root / "data-source/leagues/test-league/manifest.json"
+            manifest.write_text(json.dumps({
+                "CanonicalLeagueID": "test-league",
+                "Provider": "Sleeper", "CurrentProviderLeagueID": "101",
+                "CurrentCanonicalLeagueSeasonID": "test-league-2026",
+                "Seasons": [{"CanonicalLeagueSeasonID": "test-league-2026", "Season": 2026,
+                             "ProviderMappings": [{"Provider": "Sleeper", "ProviderLeagueID": "101"}]}],
+            }))
+            raw_league = root / "data-source/providers/sleeper/leagues/101"
+            raw_league.mkdir(parents=True)
+            (raw_league / "league.json").write_text(json.dumps({
+                "league_id": "101", "season": "2026", "sport": "nfl", "total_rosters": 1,
+                "roster_positions": ["WR", "BN"],
+            }))
+            (raw_league / "rosters.json").write_text(json.dumps([{
+                "league_id": "101", "roster_id": 1, "players": [],
+                "reserve": [], "taxi": ["2000"],
+            }]))
+            datasets = {dataset.id: dataset for dataset in common_mod.load_registry(root)}
+            initial = materialize(root, datasets)
+            self.assertTrue(initial["converged"])
+            identities = root / "data-source/nfl/identities"
+            player_path = identities / "players.json"
+            ledger_path = identities / "redirects.json"
+            players = json.loads(player_path.read_text())["Players"]
+            live = {row["CanonicalPlayerID"]: row for row in players}
+            target = next(row["CanonicalPlayerID"] for row in players if row["IDs"].get("GSIS") == "00-0041330")
+            source = next(row["CanonicalPlayerID"] for row in players if row["IDs"].get("Sleeper") == "2000")
+            self.assertNotEqual(target, source)
+            mappings = load_provider_mappings(root)
+            player_bytes = player_path.read_bytes()
+            payload = reviewed_ledger_migration_payload(
+                load_ledger(root), [], legacy_effective=load_redirect_map(root), live_identities=live,
+            )
+            common_mod.write_json_if_changed(ledger_path, payload)
+            before_ledger = ledger_path.read_bytes()
+
+            # A confirmed decision with a stale target ESPN value. It must not
+            # transfer either of its two tokens, including the rostered Sleeper.
+            decision = {
+                "AdjudicationID": "synthetic-stale-reassignment", "Season": 2026,
+                "Status": "confirmed", "ResolutionKind": "current-provider-reassignment",
+                "ConflictPolicy": "reject-active-conflict", "TargetCanonicalPlayerID": target,
+                "SourceCanonicalPlayerIDs": [source],
+                "ProviderAssignments": [{"Provider": "ESPN", "ExternalID": "2"},
+                                        {"Provider": "Sleeper", "ExternalID": "2000"}],
+                "SubjectLabel": "Synthetic stale decision", "Rationale": "Synthetic fixture",
+                "DecisionAuthority": "test-fixture", "DecisionDate": "2026-01-01",
+                "Evidence": [{"Source": "test-fixture", "Summary": "Formerly reviewed assignment"}],
+            }
+            (identities / "current-identity-adjudications.json").write_text(json.dumps({
+                "SchemaVersion": 1, "Adjudications": [decision],
+            }))
+
+            def snapshot():
+                return {p.relative_to(root).as_posix(): p.read_bytes()
+                        for p in (root / "data-source").rglob("*") if p.is_file()}
+
+            before = snapshot()
+            with self.assertRaises(ReviewedDecisionDrift):
+                _materialize_converged(root, datasets, persist_reviewed=True)
+            self.assertEqual(before, snapshot())
+            result = _materialize_converged(root, datasets, persist_reviewed=True,
+                                            isolate_reviewed_drift=True)
+            self.assertTrue(result["converged"])
+            self.assertEqual(player_bytes, player_path.read_bytes())
+            self.assertEqual(mappings, load_provider_mappings(root))
+            self.assertEqual(before_ledger, ledger_path.read_bytes())
+            self.assertEqual([], load_reviewed_ledger(root)[1])
+            self.assertEqual(payload, result["reviewedLedgerCandidate"])
+            self.assertEqual(1, len(result["identityWarnings"]))
+            warning = result["identityWarnings"][0]
+            self.assertEqual(decision["AdjudicationID"], warning["AdjudicationID"])
+            self.assertEqual("reviewed-target-provider-value", warning["Reason"])
+            self.assertEqual("R1", warning["ReviewRelevance"]["Classification"])
+            self.assertEqual([{"CanonicalLeagueID": "test-league", "Season": 2026}],
+                             warning["ReviewRelevance"]["RosteredLeagues"])
+            self.assertFalse((root / "data-derived").exists())
+
+            once = snapshot()
+            second = _materialize_converged(root, datasets, persist_reviewed=True,
+                                            isolate_reviewed_drift=True)
+            self.assertTrue(second["converged"])
+            self.assertEqual(1, second["convergencePasses"])
+            self.assertEqual(result["identityWarnings"], second["identityWarnings"])
+            self.assertEqual(once, snapshot())
+
+
 if __name__ == "__main__":
     unittest.main()
