@@ -1159,7 +1159,7 @@ def validate_current_identity_adjudications_against_state(
     # Index once; a reviewed batch may contain hundreds of provider tokens.
     active_mapping_owners: dict[tuple[str, str], set[str]] = {}
     if any(d.get("ReviewedSourceBridge") or d.get("SuppressedUpstreamClaim") or d.get("ReviewedBirthDateCorrection")
-           or (_isolate_reviewed_drift and d.get("ResolutionKind") == _UNOWNED_KIND)
+           or (_isolate_reviewed_drift and d.get("ResolutionKind") in {_UNOWNED_KIND, _OVERRIDE_KIND})
            for d in adjudications):
         for claim in mapping_claims or []:
             first = int(claim.get("FirstObservedSeason") or observation_season)
@@ -1417,6 +1417,7 @@ def validate_current_identity_adjudications_against_state(
                         token_owners=token_owners,
                         active_conflict_tokens=active_conflict_tokens,
                         active_conflict_members=active_conflict_members,
+                        active_mapping_owners=active_mapping_owners,
                         observation_season=observation_season,
                         isolate_drift=_isolate_reviewed_drift,
                     ),
@@ -1663,6 +1664,7 @@ def _validate_override_against_state(
     token_owners: dict[tuple[str, str], set[str]],
     active_conflict_tokens: set[tuple[str, str]],
     active_conflict_members: dict[tuple[str, str], set[str]],
+    active_mapping_owners: dict[tuple[str, str], set[str]],
     observation_season: int,
     isolate_drift: bool = False,
 ) -> str:
@@ -1705,8 +1707,26 @@ def _validate_override_against_state(
                 if anchor_provider == "GSIS" and (
                     anchor_token not in carried or not token_owners.get(anchor_token)
                     or token_owners[anchor_token] - parties or anchor_token in active_conflict_tokens
+                    or active_mapping_owners.get(anchor_token, set()) - parties
                 ):
                     raise ValueError(f"{adjudication_id}: override GSIS anchor/owner changed: {anchor_token}")
+        # A reviewed cross-provider anchor can link the declared pair, but
+        # must not silently transfer an anchor belonging to a third person.
+        # Check both sides, including season-active persisted mappings, even
+        # when the actual replacement token has no conflict of its own.
+        allowed = {target_id} | source_ids
+        for anchor in adjudication["IndependentAnchors"]:
+            for key in ("Provider", "SourceProvider"):
+                anchor_token = (str(anchor[key]), str(anchor["ExternalID"]))
+                outsiders = (token_owners.get(anchor_token, set())
+                             | active_mapping_owners.get(anchor_token, set())
+                             | active_conflict_members.get(anchor_token, set())) - allowed
+                if outsiders:
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-override-anchor-owner-changed",
+                        f"{adjudication_id}: override anchor has undeclared owner: {anchor_token}",
+                        token=anchor_token, outsiders=outsiders,
+                    )
     replacement_token = (provider, replacement_id)
     if replacement_token in active_conflict_tokens:
         raise non_gsis_decision_drift(
