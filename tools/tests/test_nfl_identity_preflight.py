@@ -124,6 +124,49 @@ class ReviewQueueTests(unittest.TestCase):
             self.assertEqual({"new", "wrong", "obsolete"},
                              {row["CanonicalLeagueID"] for row in diagnostics})
 
+    def test_real_post_source_queue_preserves_files_and_flags_missing_configured_league(self):
+        import json
+        from unittest.mock import patch
+        from test_nfl_source_identity_birthdate_corrections import write_registry, write_players, write_supporting_sources
+        from nfl_source_data_lib.common import load_registry
+        from nfl_source_data_lib.materialize import materialize
+        from provider_mapping_store import load_provider_mappings, write_provider_mappings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            datasets = {d.id: d for d in load_registry(root)}
+            result = materialize(root, datasets)
+            self.assertTrue(result["converged"])
+            players = json.loads((root / "data-source/nfl/identities/players.json").read_text())["Players"]
+            self.assertGreaterEqual(len(players), 2)
+            parties = sorted(row["CanonicalPlayerID"] for row in players[:2])
+            payload = load_provider_mappings(root)
+            payload["Conflicts"].append({
+                "Provider": "ESPN", "ExternalID": "fixture",
+                "CanonicalPlayerIDs": parties, "FirstObservedSeason": 2025, "LastObservedSeason": 2026,
+            })
+            write_provider_mappings(root, payload)
+            # No teams dataset in this small fixture; keep the actual detector
+            # usable without pretending a near-duplicate observation exists.
+            (root / "data-source/nfl/teams.json").write_text(json.dumps({"Teams": []}))
+            before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            with patch("league_metadata.list_league_ids", return_value=["new-league"]), \
+                 patch("league_metadata.load_league_metadata", return_value={"CurrentProviderLeagueID": "987"}):
+                report = pf.build_review_queue(root, result)
+            self.assertEqual({"new-league": "987"}, report["ConfiguredLeagues"])
+            self.assertEqual([], report["ObservedConfiguredLeagues"])
+            self.assertFalse(report["FreshnessVerified"])
+            self.assertFalse(report["CoverageVerified"])
+            self.assertTrue(any(row["Kind"] == "configured-league-scope-missing-or-mismatched"
+                                for row in report["EvidenceIssues"]))
+            case = next(row for row in report["Cases"] if row["ExternalID"] == "fixture")
+            self.assertEqual(parties, case["AffectedCanonicalPlayerIDs"])
+            self.assertEqual("unknown", case["ReviewRelevance"]["Classification"])
+            self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
+
     def test_review_summary_bounds_output_and_identifies_uncertified_coverage(self):
         report = {"Cases": [], "ByRelevance": {}, "EvidenceIssues": [
             {"Kind": "missing", "Path": "test.json"}],

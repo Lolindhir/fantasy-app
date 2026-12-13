@@ -823,7 +823,8 @@ jobs:
             assert_source_data_only
             assert_scoped_canonical_write_set
 
-            python - "$materialize_log" "$materialization_scope" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+            emit_accepted_materialization_summary() {
+              python - "$materialize_log" "$materialization_scope" >> "$GITHUB_STEP_SUMMARY" <<'PY'
           import json
           import sys
           from pathlib import Path
@@ -890,6 +891,7 @@ jobs:
               for line in annotations:
                   print(line, file=sys.stderr)
           PY
+            }
 
             # The exact same persisted/raw state must be a semantic no-op on pass two.
             noop_log="$(mktemp)"
@@ -938,15 +940,20 @@ jobs:
               fi
             fi
 
-            # Issue #1768: report-only near-duplicate detector (never merges, never fails the run).
-            if [[ "$materialization_scope" == "full" ]]; then
-              python3 tools/nfl_near_duplicate_report.py --repo-root . || echo "::warning::Identity near-duplicate report failed (report only)"
-            fi
+            # Issue #1768: report only the accepted candidate, after all
+            # mandatory checks and successful publication/no-op. Never feed
+            # review diagnostics back into the Source graph or gate.
+            report_accepted_identity_review() {
+              emit_accepted_materialization_summary || echo "::warning::Accepted materialization summary unavailable"
+              if [[ "$materialization_scope" == "full" ]]; then
+                python3 tools/nfl_identity_preflight.py --repo-root . --review-result "$noop_log" || echo "::warning::Identity review queue failed (report only)"
+              fi
+            }
 
             # The complete NFL audit belongs only to the full materializer. Scoped
             # scoped diagnostics remain execution output and never overwrite it.
             if [[ "$materialization_scope" == "full" ]]; then
-              python tools/nfl_source_data.py audit | tee -a "$materialize_log"
+              python tools/nfl_source_data.py audit
             fi
 
             # Issue #1612 (CP4): compact nflverse pbp_participation Source projection
@@ -974,6 +981,7 @@ jobs:
             mapfile -t changed < <(git status --porcelain=v1 | sed -E 's/^.. //')
             if (( ${#changed[@]} == 0 )); then
               echo "No canonical NFL data-source changes detected."
+              report_accepted_identity_review
               echo "- No-op reason: canonical write-set unchanged after validated second pass" >> "$GITHUB_STEP_SUMMARY"
               echo "- Publication (attempt $attempt): ${publication_seconds}s" >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -985,6 +993,7 @@ jobs:
             git add -- data-source
             if git diff --cached --quiet; then
               echo "No canonical data-source changes to commit."
+              report_accepted_identity_review
               echo "- No-op reason: no staged semantic data-source changes" >> "$GITHUB_STEP_SUMMARY"
               echo "- Publication (attempt $attempt): ${publication_seconds}s" >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -997,6 +1006,7 @@ jobs:
               publication_seconds=$(( publication_seconds + $(date +%s) - publish_start ))
               echo "NFL data-source publish succeeded."
               echo "- Publication (attempt $attempt): ${publication_seconds}s" >> "$GITHUB_STEP_SUMMARY"
+              report_accepted_identity_review
               echo "- No-op reason: n/a — validated canonical changes published" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
