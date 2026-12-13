@@ -686,6 +686,20 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual([], again["identityWarnings"])
             self.assertEqual(before, snapshot())
 
+            # A removed declaration must not erase the reader redirect or
+            # let the writer infer its missing retirement metadata.
+            from nfl_source_data_lib.identity_redirect import IdentityRedirectError
+            declaration_bytes = declaration_path.read_bytes()
+            declaration_path.write_text(json.dumps({"SchemaVersion": 1, "Adjudications": []}))
+            removed = snapshot()
+            self.assertEqual({**legacy, duplicate: target}, load_redirect_map(root))
+            with self.assertRaises(IdentityRedirectError):
+                run()
+            self.assertEqual(removed, snapshot())
+            declaration_path.write_bytes(declaration_bytes)
+            self.assertTrue(run()["converged"])
+            self.assertEqual(before, snapshot())
+
 
 if __name__ == "__main__":
     unittest.main()

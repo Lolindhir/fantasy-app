@@ -152,8 +152,20 @@ def _reviewed_receipts_for_pass(
 def _completed_reviewed_retirement_decisions(
     decisions: list[dict[str, Any]], receipts: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Preserve actual transfer metadata, but never retire from a pending declaration."""
+    """Keep actual reviewed retirement semantics; never infer missing metadata.
+
+    A completed receipt remains readable even when its declaration disappears.
+    The writer must fail closed instead of reconstructing transfer rules from
+    the receipt alone: contamination exclusions and historical reconciliation
+    evidence are not encoded in that receipt.
+    """
     completed = {receipt["AdjudicationID"] for receipt in receipts}
+    declared = {decision["AdjudicationID"] for decision in decisions
+                if decision.get("ResolutionKind") == MERGE_KIND}
+    if missing := sorted(completed - declared):
+        raise IdentityRedirectError(
+            "completed reviewed merge missing effective retirement declaration: " + ", ".join(missing)
+        )
     return [
         decision for decision in decisions
         if decision.get("ResolutionKind") != MERGE_KIND or decision["AdjudicationID"] in completed

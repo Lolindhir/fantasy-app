@@ -385,6 +385,16 @@ class ReviewedLedgerWriterTests(unittest.TestCase):
         )
         self.assertEqual([done, other], selected)
         self.assertIs(done, selected[0])
+        # Permanent reader redirects do not grant the writer permission to
+        # reconstruct retirement/contamination metadata from a bare receipt.
+        self.write_decisions(pending, other)
+        self.assertEqual({"auto": "T", "retired": "T"}, ir.load_redirect_map(self.root))
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "missing effective retirement declaration: done"):
+            _completed_reviewed_retirement_decisions([pending, other], candidate["ReviewedMergeReceipts"])
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "missing effective retirement declaration: done"):
+            _completed_reviewed_retirement_decisions(
+                [dict(other, AdjudicationID="done")], candidate["ReviewedMergeReceipts"])
+        self.write_decisions(done, pending, other)
 
         def row(owner, token):
             return {"Provider": "ESPN", "ExternalID": token, "CanonicalPlayerID": owner,
