@@ -254,6 +254,130 @@ class ReviewedLedgerReaderTests(unittest.TestCase):
                          ir.resolve_loaded(linked / "01.json", rows))
 
 
+class ReviewedLedgerWriterTests(unittest.TestCase):
+    """Fast proof of the V2 read/advance/write boundary in a disposable root."""
+
+    write_ledger = ReviewedLedgerReaderTests.write_ledger
+    declaration = ReviewedLedgerReaderTests.declaration
+    write_decisions = ReviewedLedgerReaderTests.write_decisions
+
+    def setUp(self):
+        ReviewedLedgerReaderTests.setUp(self)
+        self.live = {"T": {"IDs": {"GSIS": "00-0000001"}},
+                     "U": {"IDs": {"GSIS": "00-0000002"}}}
+
+    def advance(self, decisions=(), applications=(), *, applied=(), released=(), live=None):
+        automatic, previous = ir.load_reviewed_ledger(self.root)
+        automatic, _ = ir.carry_forward_ledger(automatic, applied, released)
+        return ir.advance_reviewed_ledger(
+            decisions, applications, previous, automatic=automatic,
+            live_identities=self.live if live is None else live,
+        )
+
+    def test_writer_round_trip_preserves_receipts_and_second_byte_noop(self):
+        from nfl_source_data_lib.common import write_json_if_changed
+        pending = self.declaration("pending", "U", "new-a", "new-b")
+        self.write_decisions(pending)
+        first = self.advance([pending], live={
+            **self.live, "new-a": {}, "new-b": {},
+        })
+        self.assertEqual(self.payload, first)
+        self.assertTrue(write_json_if_changed(self.ledger, first))
+        before = self.ledger.read_bytes()
+        self.assertFalse(write_json_if_changed(self.ledger, self.advance(
+            [pending], live={**self.live, "new-a": {}, "new-b": {}},
+        )))
+        self.assertEqual(before, self.ledger.read_bytes())
+        self.assertEqual({"auto": "T", "retired": "T"}, ir.load_redirect_map(self.root))
+
+    def test_writer_advances_only_complete_observed_decisions_and_keeps_old_receipts(self):
+        from nfl_source_data_lib.common import write_json_if_changed
+        pending = self.declaration("pending", "U", "new-a", "new-b")
+        self.write_decisions(pending)
+        applications = [
+            {"AdjudicationID": "pending", "Duplicate": duplicate, "Target": "U"}
+            for duplicate in ("new-b", "new-a")
+        ]
+        before = self.ledger.read_bytes()
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "incomplete"):
+            self.advance([pending], applications[:1])
+        self.assertEqual(before, self.ledger.read_bytes())
+        candidate = self.advance([pending], applications)
+        self.assertEqual([
+            self.payload["ReviewedMergeReceipts"][0],
+            {"AdjudicationID": "pending", "Target": "U", "Duplicates": ["new-a", "new-b"]},
+        ], candidate["ReviewedMergeReceipts"])
+        self.assertTrue(write_json_if_changed(self.ledger, candidate))
+        self.assertEqual({"auto": "T", "retired": "T", "new-a": "U", "new-b": "U"},
+                         ir.load_redirect_map(self.root))
+        self.decisions.unlink()
+        self.assertFalse(write_json_if_changed(self.ledger, self.advance()))
+
+    def test_writer_veto_release_does_not_remove_reviewed_receipts(self):
+        candidate = self.advance(released=["auto"], live={**self.live, "auto": {}})
+        self.assertEqual([], candidate["Redirects"])
+        self.assertEqual(self.payload["ReviewedMergeReceipts"], candidate["ReviewedMergeReceipts"])
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "still live"):
+            self.advance(released=["retired"], live={**self.live, "retired": {}})
+
+    def test_writer_rejects_v1_missing_ledger_and_changed_completed_topology(self):
+        self.write_decisions(self.declaration("done", "U", "retired"))
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "completed reviewed merge changed"):
+            ir.load_reviewed_ledger(self.root)
+        self.decisions.unlink()
+        self.write_ledger(ir.ledger_payload({"auto": "T"}))
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
+            ir.load_reviewed_ledger(self.root)
+        self.ledger.unlink()
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
+            ir.load_reviewed_ledger(self.root)
+
+    def test_materializer_v2_mode_rejects_mixed_modes_or_unmigrated_input_before_writes(self):
+        from nfl_source_data_lib.materialize import _materialize_converged
+        before = self.ledger.read_bytes()
+        for kwargs in ({"force": True}, {"reviewed_previous": []}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "persisted receipts"):
+                _materialize_converged(self.root, {}, persist_reviewed=True, **kwargs)
+        self.assertEqual(before, self.ledger.read_bytes())
+        self.write_ledger(ir.ledger_payload({"auto": "T"}))
+        before = self.ledger.read_bytes()
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
+            _materialize_converged(self.root, {}, persist_reviewed=True)
+        self.assertEqual(before, self.ledger.read_bytes())
+        self.ledger.unlink()
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported"):
+            _materialize_converged(self.root, {}, persist_reviewed=True)
+        self.assertFalse(self.ledger.exists())
+
+    def test_v2_retirement_requires_receipt_and_preserves_contaminated_token_semantics(self):
+        from nfl_source_data_lib.materialize import _completed_reviewed_retirement_decisions
+        from nfl_source_data_lib.provider_mappings import retire_merged_duplicate_mappings
+        done = {**self.declaration("done", "T", "retired"),
+                "ContaminatedTokens": [{"Provider": "ESPN", "ExternalID": "bad"}]}
+        pending = self.declaration("pending", "U", "new-a")
+        other = {"ResolutionKind": "confirmed-unowned-provider-token", "AdjudicationID": "other"}
+        self.write_decisions(done, pending, other)
+        candidate = self.advance([done, pending, other], live={**self.live, "new-a": {}})
+        selected = _completed_reviewed_retirement_decisions(
+            [done, pending, other], candidate["ReviewedMergeReceipts"],
+        )
+        self.assertEqual([done, other], selected)
+        self.assertIs(done, selected[0])
+
+        def row(owner, token):
+            return {"Provider": "ESPN", "ExternalID": token, "CanonicalPlayerID": owner,
+                    "FirstObservedSeason": 2025, "LastObservedSeason": 2026, "Sources": ["fixture"]}
+
+        result = retire_merged_duplicate_mappings({
+            "Mappings": [row("retired", "good"), row("retired", "bad"),
+                         row("U", "bad"), row("new-a", "pending-token")],
+            "Conflicts": [],
+        }, selected)
+        self.assertEqual({
+            ("T", "good"), ("U", "bad"), ("new-a", "pending-token"),
+        }, {(item["CanonicalPlayerID"], item["ExternalID"]) for item in result["Mappings"]})
+
+
 class LedgerTests(unittest.TestCase):
     def test_carry_forward_keeps_unrecognized_and_flags_them(self):
         ledger, missing = ir.carry_forward_ledger({"D1": "T1", "D2": "T2"}, [{"Duplicate": "D1", "Target": "T1"}])

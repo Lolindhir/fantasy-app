@@ -21,9 +21,10 @@ from test_nfl_source_canonical_migration_replay import (
 )
 from ci_tier import deep_only
 from data_roots import DATA_SOURCE_ROOT
-from nfl_source_data_lib.common import current_source_season, load_json, load_registry
+from nfl_source_data_lib.common import current_source_season, load_json, load_registry, write_json_if_changed
 from nfl_source_data_lib.identity_redirect import (
-    MERGE_KIND, build_redirect_map, load_ledger, load_redirect_map, scan_partition_collisions,
+    MERGE_KIND, advance_reviewed_ledger, build_redirect_map, load_ledger, load_redirect_map,
+    load_reviewed_ledger, scan_partition_collisions,
 )
 from nfl_source_data_lib.materialize import (
     _final_reviewed_candidate, _materialize_converged, _reviewed_receipts_for_pass,
@@ -180,6 +181,80 @@ class HistoricalReviewedMergeReplay(unittest.TestCase):
         self.assertEqual(base, head(SOURCE))
         self.assertEqual(initial_status, status(SOURCE))
         print(f"#1768 reviewed merge replay total={time.monotonic()-started:.1f}s", flush=True)
+
+    def test_historical_v2_writer_real_application_and_second_noop(self):
+        # Keep the existing V1 shadow proof above. The additional real V2 case
+        # begins with the same exact historical source tree and no reviewed
+        # receipts. Its pending declaration is not a migration seed.
+        base, initial_status = head(SOURCE), status(SOURCE)
+        self.assertFalse(initial_status, "Requires a clean full working tree")
+        started = time.monotonic()
+        for commit, path, expected in (
+            (PRE_COMMIT, FF_RAW, FF_BLOB), (POST_COMMIT, FF_RAW, FF_BLOB),
+            (PRE_COMMIT, PLAYERS, PRE_PLAYERS_BLOB),
+            (POST_COMMIT, PLAYERS, POST_PLAYERS_BLOB),
+        ):
+            self.assertEqual(expected, git(
+                SOURCE, "rev-parse", f"{commit}:{path.as_posix()}").decode().strip())
+        published = players_by_id(json.loads(git(
+            SOURCE, "show", f"{POST_COMMIT}:{PLAYERS.as_posix()}")))
+        with scratch_checkout(PRE_COMMIT) as root:
+            self.assertEqual(SEASON, current_source_season(root))
+            original = players_by_id(load_json(root / PLAYERS))
+            self.assertNotIn(DUPLICATE, original)
+            declarations = load_json(root / DECISIONS)["Adjudications"]
+            self.assertEqual({DUPLICATE: TARGET}, build_redirect_map(declarations))
+            automatic = load_ledger(root)
+            seed = advance_reviewed_ledger(
+                declarations, (), (), automatic=automatic, live_identities=original,
+            )
+            self.assertTrue(write_json_if_changed(root / LEDGER, seed))
+            self.assertEqual((automatic, []), load_reviewed_ledger(root))
+            self.assertNotIn(DUPLICATE, load_redirect_map(root))
+            datasets = {item.id: item for item in load_registry(root) if item.materialize}
+            self.assertIn("nflverse.ff-player-ids", datasets)
+            first = _materialize_converged(root, datasets, persist_reviewed=True)
+            self.assertIs(first["converged"], True)
+            self.assertIs(first["redirectLedgerChanged"], True)
+            candidate = first["reviewedLedgerCandidate"]
+            self.assertEqual(candidate, load_json(root / LEDGER))
+            self.assertEqual(EXPECTED_RECEIPTS, candidate["ReviewedMergeReceipts"])
+            auto_after, receipts = load_reviewed_ledger(root)
+            self.assertEqual(EXPECTED_RECEIPTS, receipts)
+            self.assertNotIn(DUPLICATE, auto_after)
+            self.assertEqual({**auto_after, DUPLICATE: TARGET}, load_redirect_map(root))
+            self.assertEqual([], scan_partition_collisions(root, load_redirect_map(root)))
+            current = players_by_id(load_json(root / PLAYERS))
+            self.assertNotIn(DUPLICATE, current)
+            for provider, external in published[TARGET]["IDs"].items():
+                self.assertEqual(external, current[TARGET]["IDs"].get(provider), provider)
+            self.assertIn("nflverse.ff-player-ids", current[TARGET]["Sources"])
+            mappings = load_provider_mappings(root)["Mappings"]
+            for provider, external in TRANSFERRED.items():
+                owners = {
+                    row["CanonicalPlayerID"] for row in mappings
+                    if row["Provider"] == provider and row["ExternalID"] == external
+                    and int(row.get("FirstObservedSeason") or SEASON) <= SEASON
+                    <= int(row.get("LastObservedSeason") or SEASON)
+                }
+                self.assertEqual({TARGET}, owners, (provider, external))
+            self.assert_scoped_changes(changed_paths(root))
+            once = shadow_snapshot(root)
+            print(f"#1768 V2 historical actual application/persistence/transfer/parity: PASS "
+                  f"first={time.monotonic()-started:.1f}s", flush=True)
+
+            second_start = time.monotonic()
+            # No receipts or payload are handed in: the writer must re-read
+            # its own persisted V2 document, including the completed receipt.
+            second = _materialize_converged(root, datasets, persist_reviewed=True)
+            self.assertIs(second["converged"], True)
+            self.assertEqual(candidate, second["reviewedLedgerCandidate"])
+            self.assertEqual(candidate, load_json(root / LEDGER))
+            assert_shadow_noop(second, once, shadow_snapshot(root))
+            print(f"#1768 V2 historical persisted writer second strict no-op: PASS "
+                  f"second={time.monotonic()-second_start:.1f}s", flush=True)
+        self.assertEqual(base, head(SOURCE))
+        self.assertEqual(initial_status, status(SOURCE))
 
 
 
@@ -368,8 +443,20 @@ class CurrentReviewedMigrationPopulation(unittest.TestCase):
             (root / DECISIONS).write_bytes((SOURCE / DECISIONS).read_bytes())
             (root / LEDGER).write_bytes((SOURCE / LEDGER).read_bytes())
             self.assertEqual(legacy, load_redirect_map(root))
-            (root / LEDGER).write_text(json.dumps(candidate), encoding="utf-8")
+            self.assertTrue(write_json_if_changed(root / LEDGER, candidate))
             self.assertEqual(legacy, load_redirect_map(root))
+            persisted_automatic, persisted_receipts = load_reviewed_ledger(root)
+            self.assertEqual(automatic, persisted_automatic)
+            self.assertEqual(receipts, persisted_receipts)
+            before = (root / LEDGER).read_bytes()
+            next_payload = advance_reviewed_ledger(
+                declarations, (), persisted_receipts,
+                automatic=persisted_automatic, live_identities=live,
+            )
+            self.assertEqual(candidate, next_payload)
+            self.assertFalse(write_json_if_changed(root / LEDGER, next_payload))
+            self.assertEqual(before, (root / LEDGER).read_bytes())
+            print("#1768 current V2 writer population round-trip strict byte no-op: PASS", flush=True)
 
         self.assertEqual(base, head(SOURCE))
         self.assertEqual(initial_status, status(SOURCE))
