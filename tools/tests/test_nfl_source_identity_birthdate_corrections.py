@@ -360,5 +360,121 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(once, snapshot())
 
 
+    def test_pending_merge_partial_suspension_then_complete_application(self):
+        """Real Source materializer: no partial receipt, then exact reviewed retirement."""
+        from nfl_source_data_lib.current_identity_adjudications import MERGE_KIND, PAIR_RULE
+        from nfl_source_data_lib.identity_redirect import (
+            load_ledger, load_redirect_map, load_reviewed_ledger, reviewed_ledger_migration_payload,
+        )
+        from nfl_source_data_lib.materialize import _materialize_converged
+        from provider_mapping_store import load_provider_mappings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            manifest = root / "data-source/leagues/test-league/manifest.json"
+            manifest.write_text(json.dumps({
+                "CanonicalLeagueID": "test-league", "Provider": "Sleeper",
+                "CurrentProviderLeagueID": "101",
+                "CurrentCanonicalLeagueSeasonID": "test-league-2026",
+                "Seasons": [{"CanonicalLeagueSeasonID": "test-league-2026", "Season": 2026,
+                             "ProviderMappings": [{"Provider": "Sleeper", "ProviderLeagueID": "101"}]}],
+            }))
+            # Keep the otherwise safe duplicate out of the automatic pair
+            # rule: a manual decision must retire it, not an automatic merge.
+            identities = root / "data-source/nfl/identities"
+            identities.mkdir(parents=True)
+            (identities / "duplicate-pair-vetoes.json").write_text(json.dumps({"Vetoes": [{
+                "Name": "Alan Herron", "BirthDate": "2003-03-10", "Reason": "fixture",
+            }]}))
+            raw = root / "data-source/providers/nflverse/ff-player-ids/raw-latest.csv"
+            with raw.open(encoding="utf-8", newline="") as handle:
+                reader = csv.DictReader(handle)
+                fields = reader.fieldnames
+                rows = list(reader)
+            rows.append({"mfl_id": "shell", "gsis_id": "", "sleeper_id": "3000",
+                         "pfr_id": "Shell00", "name": "Alan Herron",
+                         "birthdate": "2003-03-10", "position": "OT"})
+            write_csv(raw, rows, fields)
+            datasets = {dataset.id: dataset for dataset in common_mod.load_registry(root)}
+            self.assertTrue(materialize(root, datasets)["converged"])
+            player_path = identities / "players.json"
+            ledger_path = identities / "redirects.json"
+            live = {r["CanonicalPlayerID"]: r for r in json.loads(player_path.read_text())["Players"]}
+            target = next(cid for cid, r in live.items() if r["IDs"].get("GSIS") == "00-0041330")
+            duplicate = next(cid for cid, r in live.items() if r["IDs"].get("Sleeper") == "3000")
+            self.assertNotEqual(target, duplicate)
+            legacy = load_redirect_map(root)
+            payload = reviewed_ledger_migration_payload(
+                load_ledger(root), [], legacy_effective=legacy, live_identities=live,
+            )
+            common_mod.write_json_if_changed(ledger_path, payload)
+            before_ledger = ledger_path.read_bytes()
+            before_players = player_path.read_bytes()
+            before_mapping = load_provider_mappings(root)
+            missing = "NFLP-" + "0" * 20
+            self.assertNotIn(missing, live)
+            decision = {
+                "AdjudicationID": "fixture-pending-merge", "Season": 2026,
+                "Status": "confirmed", "ResolutionKind": MERGE_KIND,
+                "ConflictPolicy": "reject-conflict-outside-declared-pair",
+                "TargetCanonicalPlayerID": target, "SourceCanonicalPlayerIDs": [],
+                "DuplicateCanonicalPlayerIDs": [duplicate, missing],
+                "ProviderAssignments": [], "PairRule": PAIR_RULE,
+                "DuplicateTokens": [{"Provider": "Sleeper", "ExternalID": "3000"}],
+                "IndependentAnchors": [{"Kind": "attribute-agreement",
+                    "Fields": ["BirthDate", "NormalizedName"], "Summary": "fixture"}],
+                "SubjectLabel": "Fixture", "Rationale": "Fixture",
+                "DecisionAuthority": "test-fixture", "DecisionDate": "2026-01-01",
+                "Evidence": [{"Source": "test-fixture", "Summary": "fixture"}],
+            }
+            declaration_path = identities / "current-identity-adjudications.json"
+            def write_decision():
+                declaration_path.write_text(json.dumps({"SchemaVersion": 1, "Adjudications": [decision]}))
+            def run():
+                return _materialize_converged(root, datasets, persist_reviewed=True,
+                                              isolate_reviewed_drift=True)
+            def snapshot():
+                return {p.relative_to(root).as_posix(): p.read_bytes()
+                        for p in (root / "data-source").rglob("*") if p.is_file()}
+            write_decision()
+            partial = run()
+            self.assertTrue(partial["converged"])
+            self.assertEqual(["pending-merge-incomplete-evidence"],
+                             [w["Reason"] for w in partial["identityWarnings"]])
+            self.assertEqual(before_players, player_path.read_bytes())
+            self.assertEqual(before_mapping, load_provider_mappings(root))
+            self.assertEqual(before_ledger, ledger_path.read_bytes())
+            self.assertEqual(legacy, load_redirect_map(root))
+            self.assertEqual([], load_reviewed_ledger(root)[1])
+            before = snapshot()
+            self.assertEqual(partial["identityWarnings"], run()["identityWarnings"])
+            self.assertEqual(before, snapshot())
+
+            # A separate, corrected fixture declaration now has complete
+            # evidence; only the real application may create the receipt.
+            decision["DuplicateCanonicalPlayerIDs"] = [duplicate]
+            write_decision()
+            complete = run()
+            self.assertTrue(complete["converged"])
+            self.assertEqual([], complete["identityWarnings"])
+            self.assertEqual([{"AdjudicationID": decision["AdjudicationID"],
+                               "Target": target, "Duplicates": [duplicate]}],
+                             load_reviewed_ledger(root)[1])
+            self.assertEqual({**legacy, duplicate: target}, load_redirect_map(root))
+            accepted = {r["CanonicalPlayerID"]: r for r in json.loads(player_path.read_text())["Players"]}
+            self.assertNotIn(duplicate, accepted)
+            self.assertEqual("3000", accepted[target]["IDs"]["Sleeper"])
+            for cid in live.keys() - {target, duplicate}:
+                self.assertEqual(live[cid], accepted[cid])
+            before = snapshot()
+            again = run()
+            self.assertTrue(again["converged"])
+            self.assertEqual([], again["identityWarnings"])
+            self.assertEqual(before, snapshot())
+
+
 if __name__ == "__main__":
     unittest.main()
