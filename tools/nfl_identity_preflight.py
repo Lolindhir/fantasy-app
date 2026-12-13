@@ -144,8 +144,11 @@ def build_nflverse_players_graph_diff(repo_root: Path, candidate_raw: Path, *,
     from dataclasses import replace
     from nfl_source_data_lib.common import inspect_csv, load_registry, sha256_file
     from nfl_source_data_lib.identity import IdentityComponentCollision, build_identities
+    from nfl_source_data_lib.identity_redirect import load_ledger
 
     root = Path(repo_root).resolve()
+    # Do not silently run the legacy graph against an already migrated ledger.
+    load_ledger(root)
     candidate_raw = Path(candidate_raw).resolve()
     datasets = {d.id: d for d in load_registry(root) if d.materialize}
     dataset = datasets["nflverse.players"]

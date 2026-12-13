@@ -192,6 +192,79 @@ class ProviderGraphDiffTests(unittest.TestCase):
                 )
 
 
+    def test_candidate_hard_collision_reports_every_component_without_partial_delta(self):
+        import csv
+        import json
+        from nfl_source_data_lib.common import load_registry, sha256_file
+        from nfl_source_data_lib.materialize import materialize
+        from test_nfl_source_identity_birthdate_corrections import (
+            write_registry, write_players, write_supporting_sources, write_csv,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "baseline"
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            datasets = {d.id: d for d in load_registry(root)}
+            materialize(root, datasets)
+            raw = datasets["nflverse.players"].raw_path
+            players = root / "data-source/nfl/identities/players.json"
+            payload = json.loads(players.read_text())
+            groups = []
+            with raw.open(encoding="utf-8", newline="") as handle:
+                reader = csv.DictReader(handle)
+                fields = reader.fieldnames
+                rows = list(reader)
+            for i in (1, 2):
+                gsis = f"00-009900{i}"
+                espn = f"9900{i}"
+                first = f"NFLP-{i * 2:020d}"
+                second = f"NFLP-{i * 2 + 1:020d}"
+                groups.append([first, second])
+                # Distinct incomplete persisted candidates; no same-name/DOB
+                # pair-recognizer shortcut. Only the proposed row links them.
+                payload["Players"].extend([
+                    rec(first, f"GSIS Seed {i}", None, "OT", GSIS=gsis),
+                    rec(second, f"Platform Seed {i}", None, "OT", ESPN=espn),
+                ])
+                rows.append(dict(rows[0], gsis_id=gsis, display_name=f"Bridge {i}",
+                                 espn_id=espn, pff_id=f"9800{i}", birth_date="1998-01-01"))
+            players.write_text(json.dumps(payload), encoding="utf-8")
+            proposed = Path(tmp) / "proposed.csv"
+            write_csv(proposed, rows, fields)
+            before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            report = pf.build_nflverse_players_graph_diff(
+                root, proposed, baseline_sha256=sha256_file(raw),
+                candidate_sha256=sha256_file(proposed), observation_season=2026,
+            )
+            self.assertEqual("graph-built", report["Baseline"]["Status"])
+            self.assertEqual("hard-component-rejection", report["Candidate"]["Status"])
+            self.assertEqual(groups, [row["CanonicalPlayerIDs"]
+                                     for row in report["Candidate"]["Components"]])
+            self.assertTrue(all(any(member["Source"] == "nflverse.players"
+                                    for member in row["Members"])
+                                for row in report["Candidate"]["Components"]))
+            self.assertIsNone(report["GraphDelta"])
+            self.assertIsNone(report["AutomationRate"])
+            self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
+
+    def test_graph_diff_rejects_v2_ledger_before_reading_candidate(self):
+        import json
+        from nfl_source_data_lib.identity_redirect import IdentityRedirectError
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = root / "data-source/nfl/identities/redirects.json"
+            ledger.parent.mkdir(parents=True)
+            ledger.write_text(json.dumps({"SchemaVersion": 2, "Redirects": []}))
+            with self.assertRaisesRegex(IdentityRedirectError, "unsupported redirect ledger"):
+                pf.build_nflverse_players_graph_diff(
+                    root, root / "absent.csv", baseline_sha256="0" * 64,
+                    candidate_sha256="0" * 64, observation_season=2026,
+                )
+
+
 class ReviewQueueTests(unittest.TestCase):
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
