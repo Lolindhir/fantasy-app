@@ -1350,28 +1350,44 @@ def _apply_duplicate_merges(
     return transfers
 
 
-def _verify_generic_reassignment_owners(
+def _verify_reviewed_final_owners(
     decisions: list[dict[str, Any]],
     canonical: list[dict[str, Any]],
     current_claim_owners: dict[tuple[str, str], set[str]],
 ) -> None:
-    """Check final active ownership, not merely attempt-local transfer intent.
+    """Check final canonical and observed ownership for selected reviewed families.
 
-    For a generic assignment the reviewed evidence may be persisted-only;
-    do not invent a current raw claim. Any present raw owner and the actual
-    final canonical primary/alias ownership must agree with the exact target.
-    Validate every GSIS assignment before classifying a localized token drift.
+    Persisted-only anchors need not have a new raw claim. A present raw claim
+    and the final primary/alias ownership must agree with the exact target.
+    The active override must also leave its superseded token off the target.
+    Validate GSIS ownership before classifying a localized non-GSIS drift.
     """
-    assignments = [
-        (decision, (str(assignment["Provider"]), str(assignment["ExternalID"])))
-        for decision in decisions
-        if decision.get("ResolutionKind") == "current-provider-reassignment"
-        and not decision.get("ReviewedSourceBridge")
-        for assignment in decision["ProviderAssignments"]
-    ]
-    if not assignments:
+    checks = []
+    removed = []
+    for decision in decisions:
+        kind = decision.get("ResolutionKind")
+        if kind == "current-provider-reassignment" and not decision.get("ReviewedSourceBridge"):
+            reason = "reviewed-generic-final-owner-changed"
+            tokens = {(str(a["Provider"]), str(a["ExternalID"])) for a in decision["ProviderAssignments"]}
+        elif kind == "upstream-claim-override":
+            reason = "reviewed-override-final-owner-changed"
+            tokens = _adjudicated_tokens(decision) | {
+                (str(a["Provider"]), str(a["ExternalID"])) for a in decision["IndependentAnchors"]
+            }
+            claim = decision["OverriddenUpstreamClaim"]
+            removed.append((decision, (str(claim["Provider"]), str(claim["ExternalID"]))))
+        elif kind == "confirmed-unowned-provider-token":
+            reason = "reviewed-unowned-final-owner-changed"
+            tokens = {
+                (str(a["Provider"]), str(a["ExternalID"]))
+                for a in (*decision["ProviderAssignments"], *decision["IndependentAnchors"])
+            }
+        else:
+            continue
+        checks.extend((decision, token, reason) for token in sorted(tokens))
+    if not checks and not removed:
         return
-    relevant = {token for _, token in assignments}
+    relevant = {token for _, token, _ in checks} | {token for _, token in removed}
     owners: dict[tuple[str, str], set[str]] = defaultdict(set)
     for row in canonical:
         cid = str(row[CANONICAL_PLAYER_ID_FIELD])
@@ -1382,15 +1398,23 @@ def _verify_generic_reassignment_owners(
             for external in values:
                 if (provider, external) in relevant:
                     owners[(provider, external)].add(cid)
-    for decision, token in sorted(assignments, key=lambda row: (row[1][0] != "GSIS", row[1])):
+    for decision, token, reason in sorted(checks, key=lambda row: (row[1][0] != "GSIS", row[1])):
         target = str(decision["TargetCanonicalPlayerID"])
         observed = current_claim_owners.get(token, set())
         final = owners.get(token, set())
         if final != {target} or (observed and observed != {target}):
             raise non_gsis_decision_drift(
-                decision, "reviewed-generic-final-owner-changed",
-                f"{decision['AdjudicationID']}: reassignment did not resolve exactly to target: {token}",
+                decision, reason,
+                f"{decision['AdjudicationID']}: reviewed token did not resolve exactly to target: {token}",
                 token=token, outsiders=(observed | final) - {target},
+            )
+    for decision, token in removed:
+        target = str(decision["TargetCanonicalPlayerID"])
+        if target in owners.get(token, set()) or target in current_claim_owners.get(token, set()):
+            raise non_gsis_decision_drift(
+                decision, "reviewed-override-old-token-retained",
+                f"{decision['AdjudicationID']}: overridden token remains on target: {token}",
+                token=token,
             )
 
 
@@ -1807,7 +1831,7 @@ def build_identities(
 
     identity_lookup(canonical)
     if _isolate_reviewed_drift:
-        _verify_generic_reassignment_owners(adjudications, canonical, current_claim_owners)
+        _verify_reviewed_final_owners(adjudications, canonical, current_claim_owners)
     # Convergence: a Sleeper ID held by this run's result counts as persisted for the
     # team-less Sleeper population gate. Without this the first materialization
     # would differ from the second (the ID only becomes persisted after the first
