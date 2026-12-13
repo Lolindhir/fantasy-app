@@ -168,6 +168,39 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
                 [decision], [aliased], [], 2026, _isolate_reviewed_drift=True)
         self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
+    def test_unowned_pfr_gsis_mapping_guard_precedes_local_drift(self) -> None:
+        decision = load_one(self._unowned())
+        target = {"CanonicalPlayerID": "NFLP-target",
+                  "IDs": {"GSIS": "00-0035891", "PFF": "61448"}}
+        third = {"CanonicalPlayerID": "third", "IDs": {"PFR": "WhitCo05"}}
+        mapping = {"Provider": "GSIS", "ExternalID": "00-0035891",
+                   "CanonicalPlayerID": "third",
+                   "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+        # A local PFR conflict must not hide a contradictory active GSIS
+        # interval, even when the canonical primary owner is still correct.
+        for players in ([target], [target, third]):
+            with self.subTest(players=players), self.assertRaisesRegex(
+                    ValueError, "missing verified target anchor GSIS") as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], players, [], 2026, mapping_claims=[mapping],
+                    _isolate_reviewed_drift=True)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        # Neither an earlier-only interval nor an exact target interval is
+        # an active contradictory GSIS claim in the observation season.
+        for valid in ({**mapping, "LastObservedSeason": 2025},
+                      {**mapping, "CanonicalPlayerID": "NFLP-target"}):
+            self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                [decision], [target], [], 2026, mapping_claims=[valid],
+                _isolate_reviewed_drift=True)[0]["Status"])
+            with self.assertRaises(ReviewedDecisionDrift) as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], [target, third], [], 2026, mapping_claims=[valid],
+                    _isolate_reviewed_drift=True)
+            self.assertEqual("reviewed-unowned-token-owner", caught.exception.reason)
+        # The inactive guard must not change the legacy contract.
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], [target], [], 2026, mapping_claims=[mapping])[0]["Status"])
+
     def test_confirmed_decision_is_bounded_to_exact_observation_season(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
