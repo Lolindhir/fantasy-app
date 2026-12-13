@@ -810,6 +810,77 @@ class ReviewedDecisionIsolationTests(unittest.TestCase):
             self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
             self.assertEqual(({}, [], [], []), (suspended, auto, warnings, reviewed))
 
+    def test_raw_crosswalk_gsis_guards_precede_state_suspension_and_ff_quarantine(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity import build_identities, build_identities_with_reviewed_isolation
+        from nfl_source_data_lib.identity_sources import validate_reviewed_source_gsis_anchors
+        import tempfile
+
+        bridge = self.decision("bridge")
+        bridge.update({"Provenance": "fixture-bridge",
+                       "ReviewedSourceBridge": {"Source": "nflverse.ff-player-ids",
+                                               "GSIS": "00-0000001", "Provider": "MFL",
+                                               "ExternalID": "456", "ESPN": "123"}})
+        suppression = self.decision("suppression", kind="upstream-claim-suppression")
+        suppression.update({"Provenance": "fixture-suppression", "ProviderAssignments": [],
+                            "SuppressedUpstreamClaim": {"Source": "nflverse.ff-player-ids",
+                                "GSIS": "00-0000001", "MFL": "456", "Provider": "PFR",
+                                "ExternalID": "Example00"}})
+        fallback = self.decision("fallback")
+        fallback.update({"Provenance": "fixture-fallback",
+                         "ReviewedSourceBridge": {"Source": "nflverse.players",
+                             "GSIS": "00-0000001", "Provider": "ESPN", "ExternalID": "123",
+                             "MissingESPNEvidence": {"MFL": "456"}}})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            players = root / "players.csv"
+            ff = root / "ff.csv"
+            datasets = {"nflverse.players": SimpleNamespace(raw_path=players),
+                        "nflverse.ff-player-ids": SimpleNamespace(raw_path=ff)}
+            header = "gsis_id,espn_id,mfl_id\n"
+            for decision in (bridge, suppression, fallback):
+                with self.subTest(decision=decision["AdjudicationID"]):
+                    espn = "" if decision is fallback else "123"
+                    players.write_text("gsis_id,espn_id\n00-0000001," + espn + "\n")
+                    ff.write_text(header + "00-0000001,123,456\n")
+                    validate_reviewed_source_gsis_anchors(datasets, [decision])
+                    ff.write_text(header + ",123,456\n")
+                    validate_reviewed_source_gsis_anchors(datasets, [decision])
+                    # The second row could otherwise disappear during FF
+                    # quarantine or filtering of incompatible GSIS rows.
+                    ff.write_text(header + "00-0000001,123,456\n00-0000002,999,456\n")
+                    with patch("nfl_source_data_lib.identity.current_identity_adjudication_state",
+                               return_value=([decision], [])), \\
+                         patch("nfl_source_data_lib.identity.raw_identity_candidates") as raw:
+                        with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
+                            build_identities(root, datasets, 2026, _isolate_reviewed_drift=True,
+                                             _completed_reviewed_decisions=frozenset())
+                        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+                        raw.assert_not_called()
+
+                    def state_drift(*args, **kwargs):
+                        kwargs["_declared_decisions"][:] = [decision]
+                        raise ReviewedDecisionDrift(decision, "ordinary-drift", "state drift")
+
+                    suspended, auto, warnings, reviewed = {}, [], [], []
+                    with patch("nfl_source_data_lib.identity.current_identity_adjudication_state",
+                               side_effect=state_drift):
+                        with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
+                            build_identities_with_reviewed_isolation(
+                                root, datasets, 2026, completed_decision_ids=frozenset(),
+                                suspended=suspended, auto_merges=auto, warnings=warnings,
+                                reviewed_merges=reviewed)
+                    self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+                    self.assertEqual(({}, [], [], []), (suspended, auto, warnings, reviewed))
+            # Existing hard cardinality for the FF bridge remains hard,
+            # even if no ordinary crosswalk claim is present.
+            players.write_text("gsis_id,espn_id\n")
+            ff.write_text(header)
+            with self.assertRaisesRegex(ValueError, "NFL GSIS anchor changed or ambiguous"):
+                validate_reviewed_source_gsis_anchors(datasets, [bridge])
+
     def test_isolation_cannot_select_legacy_writer(self):
         from nfl_source_data_lib.materialize import _materialize, _materialize_converged
         with self.assertRaisesRegex(ValueError, "persisted V2"):
