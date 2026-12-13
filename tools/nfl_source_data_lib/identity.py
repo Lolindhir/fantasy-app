@@ -906,12 +906,6 @@ def _apply_current_adjudications(
                 ]
                 if len(nfl_rows) != 1:
                     raise ValueError(f"{provenance}: reviewed FF bridge NFL anchor changed")
-                if nfl_rows[0].ids.get("ESPN") != bridge["ESPN"]:
-                    raise non_gsis_decision_drift(
-                        decision, "reviewed-ff-bridge-nfl-espn-changed",
-                        f"{provenance}: reviewed FF bridge NFL anchor changed",
-                        token=("ESPN", bridge["ESPN"]),
-                    )
                 rows = [
                     c for c in current_candidates
                     if c.source == bridge["Source"]
@@ -920,6 +914,12 @@ def _apply_current_adjudications(
                 ]
                 if any(c.ids.get("GSIS") not in (None, bridge["GSIS"]) for c in rows):
                     raise ValueError(f"{provenance}: reviewed FF bridge changed or ambiguous")
+                if nfl_rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-ff-bridge-nfl-espn-changed",
+                        f"{provenance}: reviewed FF bridge NFL anchor changed",
+                        token=("ESPN", bridge["ESPN"]),
+                    )
                 if len(rows) != 1 or rows[0].ids.get("ESPN") != bridge["ESPN"]:
                     raise non_gsis_decision_drift(
                         decision, "reviewed-ff-bridge-token-changed",

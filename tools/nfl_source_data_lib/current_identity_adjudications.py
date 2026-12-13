@@ -1552,7 +1552,6 @@ def _validate_stale_mapping_against_state(
         # overlapping historical retirement remains a hard failure.
         if token_owners.get(("GSIS", source_gsis)) != {source_id}:
             raise ValueError(f"{adjudication_id}: stale owner GSIS is not unique")
-        check_local_owner()
     if not conflicts:
         covered = any(
             str(item.get("CanonicalPlayerID")) == target_id
@@ -1561,7 +1560,11 @@ def _validate_stale_mapping_against_state(
         )
         if not covered:
             raise ValueError(f"{adjudication_id}: retired state lacks the target mapping for {token}")
+        if isolate_drift:
+            check_local_owner()
         return "superseded-by-upstream"
+    if isolate_drift:
+        check_local_owner()
     return "active"
 
 
