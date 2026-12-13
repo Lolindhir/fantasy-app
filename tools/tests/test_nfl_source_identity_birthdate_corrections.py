@@ -618,6 +618,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             duplicate = next(cid for cid, r in live.items() if r["IDs"].get("Sleeper") == "3000")
             self.assertNotEqual(target, duplicate)
             legacy = load_redirect_map(root)
+            original_v1_bytes = ledger_path.read_bytes()
             payload = reviewed_ledger_migration_payload(
                 load_ledger(root), [], legacy_effective=legacy, live_identities=live,
             )
@@ -699,6 +700,32 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             declaration_path.write_bytes(declaration_bytes)
             self.assertTrue(run()["converged"])
             self.assertEqual(before, snapshot())
+
+            # Execute the real legacy producer after a compatible paired
+            # rollback, not only a reader/map comparison. Use actual V1 bytes
+            # from before migration and the exact still-present declaration.
+            # This is a fixed-input fixture, not permission for live rollback.
+            from nfl_source_data_lib.identity_redirect import validate_legacy_rollback
+            v2_payload = json.loads(ledger_path.read_text())
+            validate_legacy_rollback(
+                v2_payload, json.loads(original_v1_bytes), [decision], live_identities=accepted,
+            )
+            ledger_path.write_bytes(original_v1_bytes)
+            rolled_back = snapshot()
+            self.assertEqual({**legacy, duplicate: target}, load_redirect_map(root))
+            self.assertEqual({ledger_path.relative_to(root).as_posix()}, {
+                name for name in before.keys() | rolled_back.keys()
+                if before.get(name) != rolled_back.get(name)
+            })
+            legacy_run = materialize(root, datasets)
+            self.assertTrue(legacy_run["converged"])
+            self.assertFalse(legacy_run["identityChanged"])
+            self.assertFalse(legacy_run["providerMappingsChanged"])
+            self.assertFalse(legacy_run["redirectLedgerChanged"])
+            self.assertEqual(0, legacy_run["draftFilesChanged"])
+            self.assertEqual(0, legacy_run["combineFilesChanged"])
+            self.assertEqual(0, legacy_run["phase1FilesChanged"])
+            self.assertEqual(rolled_back, snapshot())
 
 
 if __name__ == "__main__":
