@@ -1235,7 +1235,10 @@ def _apply_duplicate_merges(
             if provisional_ids(idx) & duplicate_ids
             or (r not in target_roots and carries_shared_token(idx))
         ]
-        if not duplicate_roots:
+        pending = decision["AdjudicationID"] in pending_reviewed_ids
+        # A pending declaration with zero observations is not completed.
+        # Still check the target/component integrity before classifying it.
+        if not duplicate_roots and not pending:
             continue
         if len(target_roots) != 1:
             raise ValueError(
@@ -1243,7 +1246,7 @@ def _apply_duplicate_merges(
                 f"target {target_id}, found {len(target_roots)}"
             )
         target_members = [candidates[idx] for idx in components[target_roots[0]]]
-        if decision["AdjudicationID"] in pending_reviewed_ids:
+        if pending:
             # Preflight the entire pending decision before mutating any
             # component. Only exact, disjoint declared retirement witnesses
             # can authorize a new receipt. A rediscovered seed is not proof.

@@ -432,6 +432,27 @@ class ReviewedMergeApplicationEvidenceTests(unittest.TestCase):
             self.run_observed(cands, self.decision("synthetic-dup", "synthetic-other"), observed)
         self.assertEqual([], observed)
 
+    def test_pending_merge_zero_observations_is_visible_but_invalid_target_is_hard(self):
+        decision = self.decision("synthetic-absent")
+        pending = frozenset({decision["AdjudicationID"]})
+        for candidates, typed in (
+            ([self.target()], True),
+            ([], False),
+            ([self.make_candidate("synthetic-target", {"PFR": "no-gsis"})], False),
+        ):
+            with self.subTest(candidates=candidates):
+                uf = _build_components(candidates)
+                before = copy.deepcopy(candidates)
+                observed = []
+                with self.assertRaises(ValueError) as caught:
+                    _apply_duplicate_merges(uf, candidates, [decision], reviewed_applied=observed,
+                                            pending_reviewed_ids=pending)
+                self.assertEqual(typed, isinstance(caught.exception, PendingReviewedMergeDrift))
+                if typed:
+                    self.assertEqual("pending-merge-incomplete-evidence", caught.exception.reason)
+                self.assertEqual(before, candidates)
+                self.assertEqual([], observed)
+
     def test_pending_merge_preflight_rejects_partial_without_mutating_any_pair(self):
         cands = [self.target(), self.make_candidate("synthetic-dup", {"PFR": "fixture-pfr"})]
         decision = self.decision("synthetic-dup", "synthetic-absent")

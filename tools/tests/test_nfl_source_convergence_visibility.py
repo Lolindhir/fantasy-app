@@ -143,6 +143,58 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
         self.assertEqual([], seed)
         final.assert_not_called()
 
+    def test_late_suspension_aborts_entire_candidate_in_all_isolated_modes(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+
+        decision = {"AdjudicationID": "late", "TargetCanonicalPlayerID": "T",
+                    "SourceCanonicalPlayerIDs": ["S"], "ResolutionKind": "current-provider-reassignment"}
+        for mode in ({}, {"force": True}, {"migration_receipts": []}):
+            with self.subTest(mode=mode):
+                calls = []
+                def pass_result(root, datasets, **kwargs):
+                    calls.append(kwargs)
+                    suspended = kwargs["_reviewed_suspensions"]
+                    if len(calls) == 1:
+                        return dict(CHANGED, _reviewedMergeReceipts=[])
+                    suspended["late"] = ReviewedDecisionDrift(decision, "changed", "late evidence")
+                    # Simulate the real pre-write guard, which must reject
+                    # before a second pass can emit further candidate bytes.
+                    materialize_module._require_stable_reviewed_suspensions(
+                        suspended, kwargs["_first_pass_suspensions"])
+                    self.fail("late pass must not reach its write phase")
+                with mock.patch.object(materialize_module, "_materialize", side_effect=pass_result), \
+                     mock.patch.object(materialize_module, "_final_persisted_reviewed_ledger") as finalize:
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "discard candidate and restart"):
+                        materialize_module._materialize_converged(
+                            ROOT, {}, persist_reviewed=True, isolate_reviewed_drift=True, **mode)
+                    finalize.assert_not_called()
+                self.assertEqual(2, len(calls))
+                self.assertEqual(frozenset(), calls[1]["_first_pass_suspensions"])
+                self.assertNotIn("_migration_receipts", calls[1])
+
+    def test_first_pass_suspension_can_converge_without_new_exclusions(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        decision = {"AdjudicationID": "first", "TargetCanonicalPlayerID": "T",
+                    "SourceCanonicalPlayerIDs": ["S"], "ResolutionKind": "current-provider-reassignment"}
+        calls = []
+        def pass_result(root, datasets, **kwargs):
+            calls.append(kwargs)
+            suspended = kwargs["_reviewed_suspensions"]
+            if len(calls) == 1:
+                suspended["first"] = ReviewedDecisionDrift(decision, "changed", "first evidence")
+                return dict(CHANGED, _reviewedMergeReceipts=[])
+            materialize_module._require_stable_reviewed_suspensions(
+                suspended, kwargs["_first_pass_suspensions"])
+            return dict(SETTLED, _reviewedMergeReceipts=[], identityWarnings=[suspended["first"].warning()])
+        with mock.patch.object(materialize_module, "_materialize", side_effect=pass_result), \
+             mock.patch.object(materialize_module, "_final_persisted_reviewed_ledger", return_value={"candidate": True}):
+            result = materialize_module._materialize_converged(
+                ROOT, {}, persist_reviewed=True, isolate_reviewed_drift=True)
+        self.assertTrue(result["converged"])
+        self.assertEqual(2, len(calls))
+        self.assertEqual(frozenset({"first"}), calls[1]["_first_pass_suspensions"])
+        self.assertEqual("first", result["identityWarnings"][0]["AdjudicationID"])
+
     def test_absence_is_not_proof_and_partial_application_fails(self):
         self.assertEqual([], self.collect())
         with self.assertRaisesRegex(ir.IdentityRedirectError, "incomplete"):

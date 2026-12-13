@@ -237,6 +237,26 @@ def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = 
     return _materialize_converged(repo_root, datasets, force=force)
 
 
+def _require_stable_reviewed_suspensions(
+    suspended: Mapping[str, ReviewedDecisionDrift] | None,
+    first_pass_suspensions: frozenset[str] | None,
+) -> None:
+    """A later pass cannot undo already written effects of an earlier pass.
+
+    Reject the candidate transaction, not just the decision. The caller must
+    discard the disposable worktree and restart from accepted inputs; never
+    retry the partially changed checkout or publish its bytes.
+    """
+    if first_pass_suspensions is None:
+        return
+    new = set(suspended or {}) - first_pass_suspensions
+    if new:
+        raise IdentityRedirectError(
+            "late reviewed suspension; discard candidate and restart from accepted inputs: "
+            + ", ".join(sorted(new))
+        )
+
+
 def _materialize_converged(
     repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
     reviewed_previous: list[dict[str, Any]] | None = None,
@@ -266,9 +286,10 @@ def _materialize_converged(
     # Monotonic within this invocation, including all convergence passes.
     # A separate invocation re-evaluates every declaration from source.
     suspended: dict[str, ReviewedDecisionDrift] | None = {} if isolate_reviewed_drift else None
+    first_pass_suspensions: frozenset[str] | None = None
 
     def run_pass() -> dict[str, Any]:
-        nonlocal receipts, initial_migration
+        nonlocal receipts, initial_migration, first_pass_suspensions
         if persist_reviewed:
             if initial_migration is not None:
                 result = _materialize(repo_root, datasets, persist_reviewed=True,
@@ -279,7 +300,13 @@ def _materialize_converged(
                 result = _materialize(repo_root, datasets, persist_reviewed=True)
             else:
                 result = _materialize(repo_root, datasets, persist_reviewed=True,
-                                      _reviewed_suspensions=suspended, force=force)
+                                      _reviewed_suspensions=suspended, force=force,
+                                      _first_pass_suspensions=first_pass_suspensions)
+            # Defend the invocation boundary as well as the pre-write check.
+            if suspended is not None:
+                _require_stable_reviewed_suspensions(suspended, first_pass_suspensions)
+                if first_pass_suspensions is None:
+                    first_pass_suspensions = frozenset(suspended)
             receipts = result.pop("_reviewedMergeReceipts")
             return result
         if receipts is None:
@@ -328,6 +355,7 @@ def _materialize(
     persist_reviewed: bool = False,
     _reviewed_suspensions: dict[str, ReviewedDecisionDrift] | None = None,
     _migration_receipts: list[dict[str, Any]] | None = None,
+    _first_pass_suspensions: frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Full materializer with an internal, test-only shadow seam.
 
@@ -390,6 +418,7 @@ def _materialize(
             repo_root, datasets, observation_season,
             auto_merges=auto_merges, warnings=identity_warnings, **reviewed_kwargs,
         )
+    _require_stable_reviewed_suspensions(_reviewed_suspensions, _first_pass_suspensions)
     if _reviewed_suspensions:
         if _migration_receipts is not None:
             raise IdentityRedirectError("reviewed migration has suspended decisions; resolve migration discrepancy before writing")
