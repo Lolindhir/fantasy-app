@@ -262,5 +262,41 @@ class FantasyRelevanceTests(unittest.TestCase):
             index_sleeper_catalog({"1": {"player_id": "2", "position": "QB"}})
 
 
+class IdentityReviewSummaryTests(unittest.TestCase):
+    def test_decision_cases_are_sorted_and_warn_only_when_relevant_or_unknown(self):
+        from nfl_source_data_lib.identity_review_summary import identity_review_summary
+
+        def row(key, relevance, certified=False):
+            return {"Kind": "reviewed-decision-suspended", "AdjudicationID": key,
+                    "Reason": "changed", "AffectedCanonicalPlayerIDs": ["Z", "A"],
+                    "ReviewRelevance": {"Classification": relevance, "CoverageVerified": certified}}
+        r1 = row("rostered", "R1")
+        lines, annotations = identity_review_summary([
+            row("irrelevant", "R3", True), row("eligible", "R2"), r1,
+            row("uncertain", "R3"), r1,
+        ])
+        self.assertIn("R1=1, unknown=1, R2=1, R3=1", lines[0])
+        self.assertEqual(["rostered", "uncertain", "eligible", "irrelevant"],
+                         [line.split(": ", 1)[1].split(":", 1)[0] for line in lines[1:]])
+        self.assertTrue(all("affected IDs=A, Z" in line for line in lines[1:]))
+        self.assertEqual(2, len(annotations))
+        self.assertIn("rostered", annotations[0])
+        self.assertIn("uncertain", annotations[1])
+        self.assertTrue(all("vanished" not in line for line in annotations))
+
+    def test_legacy_warning_and_untrusted_text_do_not_create_actions_commands(self):
+        from nfl_source_data_lib.identity_review_summary import identity_review_summary
+        lines, annotations = identity_review_summary([
+            {"Kind": "reviewed-token-vanished-upstream", "AdjudicationID": "legacy",
+             "Provider": "Yahoo", "ExternalID": "123"},
+            {"Kind": "reviewed-decision-suspended", "AdjudicationID": "case\n::error::injected",
+             "Reason": "changed%0A", "AffectedCanonicalPlayerIDs": ["A"]},
+        ])
+        self.assertEqual("- Identity warning: legacy: reviewed token Yahoo 123 no longer reported upstream", lines[0])
+        self.assertEqual("::warning title=Reviewed identity token vanished::legacy: reviewed token Yahoo 123 no longer reported upstream", annotations[0])
+        self.assertTrue(all("\n" not in line and "\r" not in line for line in annotations))
+        self.assertIn("changed%250A", annotations[1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -874,13 +874,13 @@ jobs:
                       f"{passes} passes to reach a fixed point; one pass is expected (Issue #1768).",
                       file=sys.stderr,
                   )
-              for item in result.get("identityWarnings") or []:
-                  line = (
-                      f"{item.get('AdjudicationID')}: reviewed token "
-                      f"{item.get('Provider')} {item.get('ExternalID')} no longer reported upstream"
-                  )
-                  print(f"- Identity warning: {line}")
-                  print(f"::warning title=Reviewed identity token vanished::{line}", file=sys.stderr)
+              from tools.nfl_source_data_lib.identity_review_summary import identity_review_summary
+
+              summary, annotations = identity_review_summary(result.get("identityWarnings") or [])
+              for line in summary:
+                  print(line)
+              for line in annotations:
+                  print(line, file=sys.stderr)
           PY
 
             # The exact same persisted/raw state must be a semantic no-op on pass two.
