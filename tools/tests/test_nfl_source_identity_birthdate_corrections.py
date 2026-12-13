@@ -570,7 +570,12 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertTrue(suspended["converged"])
             self.assertEqual([decision["AdjudicationID"]],
                              [row["AdjudicationID"] for row in suspended["identityWarnings"]])
-            self.assertEqual("reviewed-source-bridge-changed", suspended["identityWarnings"][0]["Reason"])
+            # The first graph attempt detects raw bridge drift. Once safe
+            # current data has settled, the same suspended decision also
+            # fails its persisted target-value guard. Report the settled
+            # diagnostic, as the independent next invocation will see it.
+            self.assertEqual("reviewed-stale-target-value-changed", suspended["identityWarnings"][0]["Reason"])
+            self.assertGreaterEqual(suspended["convergencePasses"], 2)
             after = load_provider_mappings(root)
             self.assertEqual(expected_prior, [row for row in token_intervals(after)
                                               if row["LastObservedSeason"] < 2026])

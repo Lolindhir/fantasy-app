@@ -180,9 +180,12 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
         def pass_result(root, datasets, **kwargs):
             calls.append(kwargs)
             suspended = kwargs["_reviewed_suspensions"]
+            self.assertEqual({}, suspended, "each pass must start without stale exceptions")
             if len(calls) == 1:
                 suspended["first"] = ReviewedDecisionDrift(decision, "changed", "first evidence")
                 return dict(CHANGED, _reviewedMergeReceipts=[])
+            suspended["first"] = ReviewedDecisionDrift(
+                decision, "settled", "settled evidence", outsiders=["third"])
             materialize_module._require_stable_reviewed_suspensions(
                 suspended, kwargs["_first_pass_suspensions"])
             return dict(SETTLED, _reviewedMergeReceipts=[], identityWarnings=[suspended["first"].warning()])
@@ -194,6 +197,31 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
         self.assertEqual(2, len(calls))
         self.assertEqual(frozenset({"first"}), calls[1]["_first_pass_suspensions"])
         self.assertEqual("first", result["identityWarnings"][0]["AdjudicationID"])
+        self.assertEqual("settled", result["identityWarnings"][0]["Reason"])
+        self.assertEqual(["S", "T", "third"], result["identityWarnings"][0]["AffectedCanonicalPlayerIDs"])
+
+    def test_recovered_suspension_also_aborts_entire_candidate(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        decision = {"AdjudicationID": "first", "TargetCanonicalPlayerID": "T",
+                    "SourceCanonicalPlayerIDs": ["S"], "ResolutionKind": "current-provider-reassignment"}
+        calls = []
+        def pass_result(root, datasets, **kwargs):
+            calls.append(kwargs)
+            suspended = kwargs["_reviewed_suspensions"]
+            self.assertEqual({}, suspended)
+            if len(calls) == 1:
+                suspended["first"] = ReviewedDecisionDrift(decision, "changed", "first evidence")
+                return dict(CHANGED, _reviewedMergeReceipts=[])
+            materialize_module._require_stable_reviewed_suspensions(
+                suspended, kwargs["_first_pass_suspensions"])
+            self.fail("recovered decision must not be written within the candidate")
+        with mock.patch.object(materialize_module, "_materialize", side_effect=pass_result), \
+             mock.patch.object(materialize_module, "_final_persisted_reviewed_ledger") as finalize:
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "discard candidate and restart"):
+                materialize_module._materialize_converged(
+                    ROOT, {}, persist_reviewed=True, isolate_reviewed_drift=True)
+            finalize.assert_not_called()
+        self.assertEqual(2, len(calls))
 
     def test_absence_is_not_proof_and_partial_application_fails(self):
         self.assertEqual([], self.collect())

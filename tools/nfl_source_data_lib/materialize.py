@@ -254,19 +254,23 @@ def _require_stable_reviewed_suspensions(
     suspended: Mapping[str, ReviewedDecisionDrift] | None,
     first_pass_suspensions: frozenset[str] | None,
 ) -> None:
-    """A later pass cannot undo already written effects of an earlier pass.
+    """A later pass cannot undo or add reviewed effects from an earlier pass.
 
-    Reject the candidate transaction, not just the decision. The caller must
-    discard the disposable worktree and restart from accepted inputs; never
-    retry the partially changed checkout or publish its bytes.
+    Each pass independently re-evaluates the complete declaration set, so
+    the current reason/affected parties can reflect the settled state. The
+    exclusion set must remain identical: neither a new suspension nor an
+    unexpectedly recovered decision is allowed to change this transaction.
+    Reject before writes; discard the entire unpublished candidate.
     """
     if first_pass_suspensions is None:
         return
-    new = set(suspended or {}) - first_pass_suspensions
-    if new:
+    current = set(suspended or {})
+    new = current - first_pass_suspensions
+    recovered = first_pass_suspensions - current
+    if new or recovered:
         raise IdentityRedirectError(
-            "late reviewed suspension; discard candidate and restart from accepted inputs: "
-            + ", ".join(sorted(new))
+            "reviewed suspension set changed; discard candidate and restart from accepted inputs: "
+            f"late={sorted(new)}, recovered={sorted(recovered)}"
         )
 
 
@@ -296,13 +300,14 @@ def _materialize_converged(
         raise ValueError("reviewed migration requires isolated V2 shadow")
     receipts = reviewed_previous
     initial_migration = migration_receipts
-    # Monotonic within this invocation, including all convergence passes.
-    # A separate invocation re-evaluates every declaration from source.
-    suspended: dict[str, ReviewedDecisionDrift] | None = {} if isolate_reviewed_drift else None
+    # Freeze membership, not attempt-local exception details. Every pass
+    # starts with fresh declarations/evidence, just like an independent
+    # second materialization. A changed exclusion set fails before writes.
     first_pass_suspensions: frozenset[str] | None = None
 
     def run_pass() -> dict[str, Any]:
         nonlocal receipts, initial_migration, first_pass_suspensions
+        suspended: dict[str, ReviewedDecisionDrift] | None = {} if isolate_reviewed_drift else None
         if persist_reviewed:
             if initial_migration is not None:
                 result = _materialize(repo_root, datasets, persist_reviewed=True,
