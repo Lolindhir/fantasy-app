@@ -100,6 +100,70 @@ NFLP-dc048e54d07c26d89bf3 NFLP-ffbac03341b6f2b763d6
 NFLP-e85934571a587b93b9de NFLP-fb509ac4397db8cd0426
 NFLP-ea69b1ebe473f9130d22 NFLP-f5843deeca137c764beb
 """.strip().splitlines())
+# Exact manual reference from #1756's accepted declaration commit b2a97f0eb2e3e013b68ab9dc036db95d65b7fc2e,
+# blob a1ce687c53cbd6e6ceaacbad5f314551ad7b256f. Compared against the original
+# prior declaration blob 51a9fe6e186e996664978ce28c28a6b694a94238 by connector.
+# This is a transcribed test fixture, not runtime Git provenance verification.
+# Columns: decision, kind, target, source, number of assigned tokens.
+HISTORICAL_MANUAL_ACTIONS = tuple(line.split() for line in """
+2026-issue1756-00-0040114 current-provider-reassignment NFLP-65a7f6474dbb3edfa943 NFLP-01155845c3989323561a 6
+2026-issue1756-00-0032490 current-provider-reassignment NFLP-3271669b7d543908b018 NFLP-012eae8533d09aff9c30 8
+2026-issue1756-00-0035980 current-provider-reassignment NFLP-fe32963663dfd1c944b6 NFLP-018c1509f42b2f48d1f5 7
+2026-issue1756-00-0032639 current-provider-reassignment NFLP-019a7b24c0392fd86d37 NFLP-e26111011c18b7465c15 8
+2026-issue1756-00-0040356 current-provider-reassignment NFLP-02e9973f833354502552 NFLP-cd08df902af28401dc0d 7
+2026-issue1756-00-0033429 current-provider-reassignment NFLP-02ee27372193d676f476 NFLP-f86919cd80b2b61775a3 8
+2026-issue1756-00-0030797 current-provider-reassignment NFLP-032b26d1bf34d3d9e9a2 NFLP-7f33d54563027c4049e5 8
+2026-issue1756-00-0040426 current-provider-reassignment NFLP-66090e00d65d4bf18a38 NFLP-043bb57848c086d27e2e 6
+2026-issue1756-00-0038631 current-provider-reassignment NFLP-05b0b858d12826317176 NFLP-d4d60b6ea74bdca8d499 8
+2026-issue1756-00-0034044 current-provider-reassignment NFLP-06f6c5d1e5f24d6fd5fa NFLP-6786b49fbf5cd072b1a0 8
+2026-issue1756-00-0037065 current-provider-reassignment NFLP-07dafb8db09ea708ae1b NFLP-13f4f6ceaceb6d5018f2 8
+2026-issue1756-00-0031789 current-provider-reassignment NFLP-46ddcbcde3afd446c098 NFLP-07e93984b779d4e1d396 9
+2026-issue1756-00-0031913 current-provider-reassignment NFLP-0816406f847bb41550b4 NFLP-9ad1d5bde4460d02c91d 9
+2026-issue1756-00-0040368 current-provider-reassignment NFLP-0c305e755155acb02a33 NFLP-37d1327457e5ecfdd68d 7
+2026-issue1756-00-0041161 current-provider-reassignment NFLP-11951ce48e1a30439a85 NFLP-3afd81de5f59430f77d5 6
+2026-issue1756-00-0032612 current-provider-reassignment NFLP-12d60a79b394515d74cb NFLP-7c400dc7fd6849a074c6 8
+2026-issue1756-00-0018036 current-provider-reassignment NFLP-9e4afa57b79771342d67 NFLP-1935ae33f0cfd9b33a86 3
+2026-issue1756-00-0032333 current-provider-reassignment NFLP-f2305ed6300606f2c0d9 NFLP-1e291c7750fd0acba9be 9
+2026-issue1756-00-0033264 current-provider-reassignment NFLP-1f0fdd29016e3050619f NFLP-965b6c2884e7789fecac 8
+2026-issue1756-00-0033593 current-provider-reassignment NFLP-d968f6fd67f5da30a7a8 NFLP-22dfa35f3e53e72e7289 10
+2026-issue1756-00-0033015 current-provider-reassignment NFLP-232432ea10de853bb87f NFLP-ca9a72dd1cbeeb3f71cb 7
+2026-issue1756-00-0028863 current-provider-reassignment NFLP-248f6c1a5e60c4ff9f24 NFLP-2812e4d9ad2dedd07eed 10
+2026-issue1756-00-0037398 current-provider-reassignment NFLP-8bde9d720c9d8fec2ac9 NFLP-24edfe6fad52d8a634bd 8
+2026-issue1756-00-0031756 current-provider-reassignment NFLP-2a53aba3acb7c1103e85 NFLP-25356e113972167a0848 8
+2026-issue1756-00-0040469 current-provider-reassignment NFLP-2a634f9df493ebc67a53 NFLP-5c5d5cb8dfe90786d0de 6
+2026-issue1756-00-0040032 current-provider-reassignment NFLP-acc92015b01a97edfe64 NFLP-2ad48014836acaea1671 7
+2026-issue1756-00-0040306 current-provider-reassignment NFLP-2b6045a39ed9a2c0b688 NFLP-fd572e5dd08eb359374a 7
+2026-issue1756-00-0032513 current-provider-reassignment NFLP-2cf2b71904f473501312 NFLP-8079fa4c4301fd6c054d 8
+2026-issue1756-00-0032554 current-provider-reassignment NFLP-383fd8d81544997311f3 NFLP-8f7cee49f6cce3f0cb36 7
+2026-issue1756-00-0040340 current-provider-reassignment NFLP-3b1f3d1a1561b16d1c41 NFLP-d712f076a5f4de2a7044 6
+2026-issue1756-00-0011276 current-provider-reassignment NFLP-467862c6dcf82517d31c NFLP-4146aea72ab893bd55d8 4
+2026-issue1756-00-0032357 current-provider-reassignment NFLP-735e32427f33da4f7085 NFLP-4510d900821ebd4839bb 8
+2026-issue1756-00-0041265 current-provider-reassignment NFLP-d54f7dbbffe3eab97aff NFLP-4c89d172c2eca3458eaa 7
+2026-issue1756-00-0036098 current-provider-reassignment NFLP-514de9d9457e3b72bf4c NFLP-5bf780e88bec77f2bc25 9
+2026-issue1756-00-0040080 current-provider-reassignment NFLP-55a2c310cde287ac1014 NFLP-e4124a5074a9bb3f87f6 7
+2026-issue1756-00-0006209 upstream-claim-suppression NFLP-c4e94374e843807b9c35 NFLP-5a9f92fae351053f79a4 0
+2026-issue1756-00-0040030 current-provider-reassignment NFLP-ed389e1846529ef06744 NFLP-5bbf848d37d7a8daf5f7 6
+2026-issue1756-00-0033472 current-provider-reassignment NFLP-d12ad8ac894e59d35764 NFLP-6038aa6da1e0f54e7310 8
+2026-issue1756-00-0033451 current-provider-reassignment NFLP-ba5004bb7331bd746443 NFLP-6275ee9f8396a1bfe4b2 8
+2026-issue1756-00-0014489 current-provider-reassignment NFLP-660d74553cc5c7b25830 NFLP-a11b8de6318f72d166b7 3
+2026-issue1756-00-0034032 current-provider-reassignment NFLP-c22399b70b897225c6cd NFLP-69b16d8d80dc46d4fdad 7
+2026-issue1756-00-0037567 current-provider-reassignment NFLP-ededbc368e5a4b9df03a NFLP-70c75594259d7e0c6761 8
+2026-issue1756-00-0040281 current-provider-reassignment NFLP-71389c905ae91b08ac88 NFLP-a6fdd2f1e8b7e64d5cfc 7
+2026-issue1756-00-0036146 current-provider-reassignment NFLP-7672f61e314b1b5c293d NFLP-b296aaa183fbf601ffed 7
+2026-issue1756-00-0035931 current-provider-reassignment NFLP-7939813e71ce2b15bb2d NFLP-8386e50b7b00efc289d4 7
+2026-issue1756-00-0040285 current-provider-reassignment NFLP-878d87cded86de05aa19 NFLP-fd20b159711ca3c729de 7
+2026-issue1756-00-0036179 current-provider-reassignment NFLP-c9bf008b59582fd3afab NFLP-8f559d71cd2f56f1c131 9
+2026-issue1756-00-0038808 current-provider-reassignment NFLP-8fde85bde7ae73ddc8e3 NFLP-da4a785dc7e04d2d8847 8
+2026-issue1756-00-0036108 current-provider-reassignment NFLP-9e549ff4a6ab4d91f4e6 NFLP-91c2e59159e86e4aaa98 7
+2026-issue1756-00-0034004 current-provider-reassignment NFLP-994151d9424fe478870d NFLP-d96a1c02fe7e23cb9115 8
+2026-issue1756-00-0030982 current-provider-reassignment NFLP-dfc6ed304c891e24db0c NFLP-9d3f0de1113a707f523a 8
+2026-issue1756-00-0028492 current-provider-reassignment NFLP-d2f41daedf37967073ea NFLP-b3e971d12b417cea4b72 10
+2026-issue1756-00-0034293 current-provider-reassignment NFLP-bde8b6d359d73e053778 NFLP-c5fc2620696791f0f8e8 7
+2026-issue1756-00-0032695 current-provider-reassignment NFLP-f4232f5c3aca252f844e NFLP-d6d93cfe7c404c167101 8
+2026-issue1756-00-0040569 current-provider-reassignment NFLP-ffbac03341b6f2b763d6 NFLP-dc048e54d07c26d89bf3 6
+2026-issue1756-00-0040544 current-provider-reassignment NFLP-fb509ac4397db8cd0426 NFLP-e85934571a587b93b9de 7
+2026-issue1756-00-0033349 current-provider-reassignment NFLP-ea69b1ebe473f9130d22 NFLP-f5843deeca137c764beb 7
+""".strip().splitlines())
 PROVIDER_RAW_PINS = {
     "nflverse.players": (
         "providers/nflverse/players/raw-latest.csv",
@@ -584,31 +648,18 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def historical_pair_observations(summary):
-    """Classify observations, not admitted resolutions, against exact old pairs."""
-    hard = {tuple(sorted(row["CanonicalPlayerIDs"])) for row in summary.get("Components", [])}
-    auto = {tuple(sorted((row["Duplicate"], row["Target"])))
-            for row in summary.get("ExistingAutomaticMergeCandidates", [])}
-    cases = []
-    for pair in HISTORICAL_COLLISION_PAIRS:
-        if pair in hard:
-            disposition = "exact-hard-rejection"
-        elif any(set(pair) & set(group) for group in hard):
-            disposition = "overlapping-hard-rejection"
-        elif summary["Status"] != "graph-built":
-            disposition = "not-evaluated-rejected-graph"
-        elif pair in auto:
-            disposition = "automatic-merge-observation-only"
-        else:
-            disposition = "no-exact-automatic-merge-observation"
-        cases.append({"CanonicalPlayerIDs": list(pair), "Disposition": disposition})
-    return cases
+def historical_manual_cases():
+    return [
+        {"CanonicalPlayerIDs": sorted((target, source)), "ManualDecisionID": decision,
+         "ManualResolutionKind": kind, "ManualTarget": target, "ManualSource": source,
+         "ManualAssignmentCount": int(count)}
+        for decision, kind, target, source, count in HISTORICAL_MANUAL_ACTIONS
+    ]
 
 
 @deep_only("historical provider input graph replay; no PR-time full source work")
 class HistoricalProviderGraphReplay(unittest.TestCase):
     def test_pinned_provider_update_1756_graph_comparison(self):
-        from collections import Counter
         from hashlib import sha256
         from nfl_identity_preflight import build_pinned_provider_graph_diff, _verify_graph_input_tree
         from nfl_source_data_lib.common import sha256_file
@@ -637,16 +688,21 @@ class HistoricalProviderGraphReplay(unittest.TestCase):
                                            f"{commit}:{DATA_SOURCE_ROOT}/{path}").decode().strip())
 
         def emit(label, result):
-            cases = historical_pair_observations(result)
-            counts = dict(sorted(Counter(row["Disposition"] for row in cases).items()))
-            self.assertEqual(57, sum(counts.values()))
+            from nfl_identity_preflight import benchmark_historical_pair_observations
+            manual_cases = historical_manual_cases()
+            self.assertEqual(set(HISTORICAL_COLLISION_PAIRS),
+                             {tuple(row["CanonicalPlayerIDs"]) for row in manual_cases})
+            benchmark = benchmark_historical_pair_observations(manual_cases, result)
+            self.assertEqual(57, sum(benchmark["HistoricalPairDispositions"].values()))
+            self.assertEqual({"current-provider-reassignment": 56, "upstream-claim-suppression": 1},
+                             benchmark["ManualActionsByKind"])
+            self.assertEqual(413, benchmark["ManualReferenceAssignmentCount"])
             print("PROVIDER_REPLAY_BENCHMARK " + json.dumps({
                 "Arm": label, "ExecutionCommit": execution_commit,
                 "GraphStatus": result["Status"], "CanonicalCount": result.get("CanonicalCount"),
                 "AllHardComponents": [row["CanonicalPlayerIDs"]
                                       for row in result.get("Components", [])],
-                "HistoricalPairDispositions": counts, "Cases": cases,
-                "AutomationRate": None, "DownstreamReplayVerified": False,
+                **benchmark,
             }, sort_keys=True), flush=True)
 
         # Only one full historical checkout exists at a time. Proposals are
@@ -691,14 +747,15 @@ class HistoricalProviderGraphReplay(unittest.TestCase):
                     self.assertEqual(path, path.resolve())
             auto, warnings = [], []
             try:
-                canonical, _, _, _, _ = build_identities(
+                canonical, _, _, _, conflicts = build_identities(
                     root, datasets, SEASON, auto_merges=auto, warnings=warnings,
                 )
             except IdentityComponentCollision as exc:
                 result = {"Status": "hard-component-rejection", "Components": exc.components}
             else:
                 result = {"Status": "graph-built", "CanonicalCount": len(canonical),
-                          "ExistingAutomaticMergeCandidates": auto}
+                          "ExistingAutomaticMergeCandidates": auto,
+                          "GraphMappingConflicts": conflicts}
             emit("complete-historical-candidate", result)
             # Existing historical references, not candidate-published output.
             # Scope includes tracked Derived/App/League/Market/Meta files;

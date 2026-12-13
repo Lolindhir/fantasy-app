@@ -329,6 +329,68 @@ def capture_tracked_reference_evidence(repo_root: Path, affected_ids: set[str], 
     }
 
 
+def benchmark_historical_pair_observations(manual_cases, graph_summary):
+    """Align historical reviewed actions with current graph observations.
+
+    A pair is a benchmark case, not a provider-token denominator. An automatic
+    graph merge is not equivalent to a reviewed reassignment or suppression:
+    the old action may deliberately preserve both canonical identities.
+    Never turn missing conflicts or an observed merge into a safe admission.
+    """
+    status = graph_summary["Status"]
+    if status not in {"graph-built", "hard-component-rejection"}:
+        raise ValueError("unsupported benchmark graph status")
+    hard = {tuple(sorted(row["CanonicalPlayerIDs"])) for row in graph_summary.get("Components", [])}
+    auto = {(row["Duplicate"], row["Target"])
+            for row in graph_summary.get("ExistingAutomaticMergeCandidates", [])}
+    conflicts = graph_summary.get("GraphMappingConflicts", [])
+    pairs, decisions = set(), set()
+    cases = []
+    for row in manual_cases:
+        pair = tuple(sorted(row["CanonicalPlayerIDs"]))
+        decision = row["ManualDecisionID"]
+        if (len(pair) != 2 or pair[0] == pair[1] or pair in pairs or decision in decisions
+                or tuple(sorted((row["ManualTarget"], row["ManualSource"]))) != pair):
+            raise ValueError("invalid or duplicate historical benchmark case")
+        pairs.add(pair)
+        decisions.add(decision)
+        if pair in hard:
+            disposition = "exact-hard-rejection"
+        elif any(set(pair) & set(group) for group in hard):
+            disposition = "overlapping-hard-rejection"
+        elif status != "graph-built":
+            disposition = "not-evaluated-rejected-graph"
+        else:
+            touching_auto = sorted(edge for edge in auto if set(edge) & set(pair))
+            touching_conflicts = [item for item in conflicts if
+                                  set(item["CanonicalPlayerIDs"]) & set(pair)]
+            if touching_conflicts:
+                disposition = "graph-provider-conflict-observed"
+            elif len(touching_auto) == 1 and tuple(sorted(touching_auto[0])) == pair:
+                disposition = "automatic-merge-observation-only"
+            elif touching_auto:
+                disposition = "overlapping-automatic-merge-observation"
+            else:
+                disposition = "no-exact-automatic-merge-observation"
+        # No partial-success diagnostics from a structurally rejected graph.
+        observed = ([{"Duplicate": duplicate, "Target": target}
+                     for duplicate, target in sorted(auto) if set((duplicate, target)) & set(pair)]
+                    if status == "graph-built" else [])
+        mapped = ([item for item in conflicts if set(item["CanonicalPlayerIDs"]) & set(pair)]
+                  if status == "graph-built" else [])
+        cases.append({**row, "CanonicalPlayerIDs": list(pair), "Disposition": disposition,
+                      "AutomaticMergeObservations": observed, "GraphProviderConflicts": mapped,
+                      "SafeAutomaticResolutionVerified": False})
+    return {
+        "ManualReferenceCases": len(cases),
+        "ManualReferenceAssignmentCount": sum(row["ManualAssignmentCount"] for row in cases),
+        "ManualActionsByKind": dict(sorted(Counter(row["ManualResolutionKind"] for row in cases).items())),
+        "HistoricalPairDispositions": dict(sorted(Counter(row["Disposition"] for row in cases).items())),
+        "Cases": cases, "SafeAutomaticResolutionCount": None, "AutomationRate": None,
+        "DownstreamReplayVerified": False,
+    }
+
+
 def build_provider_graph_diff(repo_root: Path,
                               proposed_raw: dict[str, tuple[Path, str, str]], *,
                               observation_season: int, identity_mode: str) -> dict[str, Any]:
@@ -405,6 +467,7 @@ def build_provider_graph_diff(repo_root: Path,
             "Status": "graph-built", "CanonicalCount": len(canonical),
             "ExistingAutomaticMergeCandidates": auto_merges, "Warnings": warnings,
             "ReviewedMergeObservations": reviewed_merges,
+            "GraphMappingConflicts": conflicts,
         }
         if effective is not None:
             result.update({

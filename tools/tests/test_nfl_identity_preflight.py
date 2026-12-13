@@ -490,6 +490,52 @@ class TrackedReferenceEvidenceTests(unittest.TestCase):
             self.assertIsNone(report["AutomationRate"])
 
 
+class HistoricalBenchmarkTests(unittest.TestCase):
+    def cases(self):
+        return [
+            {"CanonicalPlayerIDs": ["A", "B"], "ManualDecisionID": "decision-a",
+             "ManualResolutionKind": "current-provider-reassignment", "ManualTarget": "A",
+             "ManualSource": "B", "ManualAssignmentCount": 2},
+            {"CanonicalPlayerIDs": ["C", "D"], "ManualDecisionID": "decision-c",
+             "ManualResolutionKind": "upstream-claim-suppression", "ManualTarget": "C",
+             "ManualSource": "D", "ManualAssignmentCount": 0},
+        ]
+
+    def test_graph_merge_is_not_a_proven_manual_reassignment_replacement(self):
+        report = pf.benchmark_historical_pair_observations(self.cases(), {
+            "Status": "graph-built", "ExistingAutomaticMergeCandidates": [
+                {"Duplicate": "B", "Target": "A"}, {"Duplicate": "D", "Target": "E"}],
+        })
+        self.assertEqual({"automatic-merge-observation-only": 1,
+                          "overlapping-automatic-merge-observation": 1},
+                         report["HistoricalPairDispositions"])
+        self.assertEqual(2, report["ManualReferenceCases"])
+        self.assertEqual(2, report["ManualReferenceAssignmentCount"])
+        self.assertIsNone(report["SafeAutomaticResolutionCount"])
+        self.assertIsNone(report["AutomationRate"])
+        self.assertTrue(all(not row["SafeAutomaticResolutionVerified"] for row in report["Cases"]))
+        conflict = {"Provider": "ESPN", "ExternalID": "42", "CanonicalPlayerIDs": ["A", "E"]}
+        report = pf.benchmark_historical_pair_observations(self.cases(), {
+            "Status": "graph-built", "GraphMappingConflicts": [conflict],
+            "ExistingAutomaticMergeCandidates": [{"Duplicate": "B", "Target": "A"}],
+        })
+        self.assertEqual("graph-provider-conflict-observed", report["Cases"][0]["Disposition"])
+        self.assertEqual([conflict], report["Cases"][0]["GraphProviderConflicts"])
+        self.assertEqual("no-exact-automatic-merge-observation", report["Cases"][1]["Disposition"])
+
+    def test_rejected_graph_never_converts_unreported_pair_to_resolution(self):
+        report = pf.benchmark_historical_pair_observations(self.cases(), {
+            "Status": "hard-component-rejection", "Components": [{"CanonicalPlayerIDs": ["A", "B"]}],
+            "ExistingAutomaticMergeCandidates": [{"Duplicate": "D", "Target": "C"}],
+        })
+        self.assertEqual({"exact-hard-rejection": 1, "not-evaluated-rejected-graph": 1},
+                         report["HistoricalPairDispositions"])
+        self.assertEqual([], report["Cases"][1]["AutomaticMergeObservations"])
+        self.assertIsNone(report["AutomationRate"])
+        with self.assertRaisesRegex(ValueError, "duplicate historical benchmark"):
+            pf.benchmark_historical_pair_observations(self.cases() * 2, {"Status": "graph-built"})
+
+
 class ReviewQueueTests(unittest.TestCase):
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
