@@ -114,6 +114,29 @@ class LegacyPublicationTests(unittest.TestCase):
         for path in (raw, meta, diagnostic, other):
             path.unlink()
 
+    def test_full_scope_roster_and_league_races_require_rebuild(self):
+        workflow = (TOOLS.parent / ".github/workflows/sync-nfl-source-data.yml").read_text()
+        start = workflow.index("          materialize_input_pathspecs=(")
+        end = workflow.index("          # Returns 0 after a successful push.", start)
+        setup = workflow[start:end]
+        paths = {
+            "data-source/providers/sleeper/leagues/123/league.json": True,
+            "data-source/providers/sleeper/leagues/123/rosters.json": True,
+            "data-source/providers/sleeper/leagues/123/matchups/01.json": False,
+        }
+        for path, is_input in paths.items():
+            previous = self.git("rev-parse", "HEAD").strip()
+            self.put(path)
+            self.git("add", "-A")
+            self.git("commit", "-qm", "concurrent fixture")
+            for scope in ("full", "game-finality", "schedule-odds", "injuries"):
+                with self.subTest(path=path, scope=scope):
+                    self.assert_status(
+                        int(scope == "full" and is_input),
+                        self.run_helper(setup + '\ngit diff --quiet "$1" HEAD -- "${materialize_input_pathspecs[@]}"',
+                                        scope, previous),
+                    )
+
     def test_legacy_second_pass_counters_and_exit_codes(self):
         expected = {
             "full": {"identityChanged": False, "providerMappingsChanged": False,
@@ -142,6 +165,27 @@ class LegacyPublicationTests(unittest.TestCase):
         # H3 counter expansion is deliberately NOT active in M2b.
         log.write_text(json.dumps(dict(expected["full"], combineFilesChanged=1, phase1FilesChanged=1)))
         self.assert_status(0, self.run_helper('assert_semantic_noop "$1" "$materialization_scope"', "full", str(log)))
+
+    def test_v2_second_pass_requires_ledger_and_all_partition_noop(self):
+        counters = {"identityChanged": False, "providerMappingsChanged": False,
+                    "draftFilesChanged": 0, "auditChanged": False,
+                    "redirectLedgerChanged": False, "combineFilesChanged": 0,
+                    "phase1FilesChanged": 0, "converged": True,
+                    "reviewedLedgerCandidate": {"SchemaVersion": 2}}
+        log = self.put("result.json", json.dumps(counters))
+        command = 'assert_semantic_noop "$1" "$materialization_scope"'
+        self.assert_status(0, self.run_helper(command, "full", str(log)))
+        for key in ("redirectLedgerChanged", "combineFilesChanged", "phase1FilesChanged", "converged"):
+            for absent in (False, True):
+                changed = dict(counters)
+                if absent:
+                    del changed[key]
+                else:
+                    changed[key] = not counters[key] if type(counters[key]) is bool else 1
+                log.write_text(json.dumps(changed))
+                result = self.run_helper(command, "full", str(log))
+                self.assert_status(1, result)
+                self.assertIn(key, result.stderr)
 
 
 class ShadowPublicationTests(unittest.TestCase):

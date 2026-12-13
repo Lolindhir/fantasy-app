@@ -107,6 +107,14 @@ else:
         "draftFilesChanged": 0,
         "auditChanged": False,
     }
+# The V1 legacy contract remains unchanged. The inactive V2 writer
+# returns a validated candidate only after convergence; require every
+# materializer change counter for that schema, including the ledger.
+if scope == "full" and "reviewedLedgerCandidate" in result:
+    expected.update(
+        redirectLedgerChanged=False, combineFilesChanged=0,
+        phase1FilesChanged=0, converged=True,
+    )
 actual = {key: result.get(key) for key in expected}
 if actual != expected:
     raise SystemExit(

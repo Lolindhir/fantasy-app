@@ -464,9 +464,10 @@ jobs:
             clean_source_worktree
           }
 
-          # Materialization reads only these inputs. Pushes by other writers to any
-          # other path (league source incl. data-source/providers/sleeper/leagues,
-          # fantasy operations, matchups) cannot change the canonical result, so the validated commit may be rebased instead of rebuilt.
+          # Materialization reads only these inputs. Pushes to other paths
+          # (fantasy operations, matchups) can be safely rebased. Protect the
+          # exact raw league/roster inputs for the pending V2 full identity
+          # review path as well; other scopes remain unchanged.
           materialize_input_pathspecs=(
             data-source/registry.json
             data-source/providers/dynastyprocess
@@ -481,6 +482,13 @@ jobs:
             tools
             .github/workflows/sync-nfl-source-data.yml
           )
+
+          if [[ "$materialization_scope" == "full" ]]; then
+            materialize_input_pathspecs+=(
+              'data-source/providers/sleeper/leagues/*/league.json'
+              'data-source/providers/sleeper/leagues/*/rosters.json'
+            )
+          fi
 
           # Odds-only materialization does not read player/roster/identity data.
           # Keep producer tools as a conservative race input.

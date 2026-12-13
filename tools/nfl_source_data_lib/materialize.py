@@ -253,8 +253,10 @@ def _materialize_converged(
     historical proof; the existing materializer writes the ledger with all
     other outputs. No CLI or workflow selects any of these modes.
     """
-    if persist_reviewed and (reviewed_previous is not None or force):
-        raise ValueError("V2 persistence shadow requires persisted receipts and no force")
+    if persist_reviewed and (reviewed_previous is not None or (force and not isolate_reviewed_drift)):
+        raise ValueError("V2 persistence shadow requires persisted receipts and no force outside isolation")
+    if migration_receipts is not None and force:
+        raise ValueError("reviewed migration cannot combine with force")
     if isolate_reviewed_drift and not persist_reviewed:
         raise ValueError("reviewed isolation requires persisted V2 shadow")
     if migration_receipts is not None and not (persist_reviewed and isolate_reviewed_drift):
@@ -277,7 +279,7 @@ def _materialize_converged(
                 result = _materialize(repo_root, datasets, persist_reviewed=True)
             else:
                 result = _materialize(repo_root, datasets, persist_reviewed=True,
-                                      _reviewed_suspensions=suspended)
+                                      _reviewed_suspensions=suspended, force=force)
             receipts = result.pop("_reviewedMergeReceipts")
             return result
         if receipts is None:
@@ -332,8 +334,11 @@ def _materialize(
     No CLI, workflow or environment setting enables this seam. Use only a
     disposable complete clean Git checkout, never an operational checkout.
     """
-    if persist_reviewed and (reviewed_previous is not None or shadow_commit is not None or force):
-        raise ValueError("V2 persistence shadow cannot combine with supplied receipts, force or routing shadow")
+    if persist_reviewed and (reviewed_previous is not None or shadow_commit is not None
+                             or (force and _reviewed_suspensions is None)):
+        raise ValueError("V2 persistence shadow cannot combine with supplied receipts, unisolated force or routing shadow")
+    if _migration_receipts is not None and force:
+        raise ValueError("reviewed migration cannot combine with force")
     if reviewed_previous is not None and (shadow_commit is not None or force):
         raise ValueError("Reviewed receipt shadow cannot combine with force or routing shadow")
     if _reviewed_suspensions is not None and not persist_reviewed:
@@ -385,8 +390,14 @@ def _materialize(
             repo_root, datasets, observation_season,
             auto_merges=auto_merges, warnings=identity_warnings, **reviewed_kwargs,
         )
-    if _migration_receipts is not None and _reviewed_suspensions:
-        raise IdentityRedirectError("reviewed migration has suspended decisions; resolve migration discrepancy before writing")
+    if _reviewed_suspensions:
+        if _migration_receipts is not None:
+            raise IdentityRedirectError("reviewed migration has suspended decisions; resolve migration discrepancy before writing")
+        # A forced repair can reopen historical partitions. Never combine it
+        # with a degraded identity decision, even if ordinary V2 isolation
+        # would safely continue. Keep the existing force path otherwise.
+        if force:
+            raise IdentityRedirectError("forced repair has suspended reviewed decisions; resolve before writing")
     canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = graph
     live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
     previous_ledger = persisted_automatic if persist_reviewed else load_ledger(repo_root)

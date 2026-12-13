@@ -346,6 +346,11 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertFalse((root / "data-derived").exists())
 
             once = snapshot()
+            from nfl_source_data_lib.identity_redirect import IdentityRedirectError
+            with self.assertRaisesRegex(IdentityRedirectError, "forced repair has suspended"):
+                _materialize_converged(root, datasets, persist_reviewed=True,
+                                       isolate_reviewed_drift=True, force=True)
+            self.assertEqual(once, snapshot())
             second = _materialize_converged(root, datasets, persist_reviewed=True,
                                             isolate_reviewed_drift=True)
             self.assertTrue(second["converged"])
@@ -414,6 +419,56 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertTrue(second["converged"])
             self.assertFalse(second["redirectLedgerChanged"])
             self.assertEqual(after, snapshot())
+
+    def test_isolated_v2_force_preserves_existing_frozen_partition_repair_semantics(self):
+        from dataclasses import replace
+        from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
+        from nfl_source_data_lib.materialize import _materialize_converged
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            datasets = {dataset.id: dataset for dataset in common_mod.load_registry(root)}
+            datasets["nflverse.draft-picks"] = replace(
+                datasets["nflverse.draft-picks"], finalization_policy="freeze-prior-seasons",
+            )
+            self.assertTrue(materialize(root, datasets)["converged"])
+            draft = root / "data-source/nfl/draft/2025.json"
+            ledger = root / "data-source/nfl/identities/redirects.json"
+            old_draft = draft.read_bytes()
+            effective = load_redirect_map(root)
+            with self.assertRaisesRegex(ValueError, "migration cannot combine with force"):
+                _materialize_converged(root, datasets, persist_reviewed=True,
+                                       isolate_reviewed_drift=True, migration_receipts=[], force=True)
+            self.assertEqual(1, common_mod.load_json(ledger)["SchemaVersion"])
+            self.assertTrue(_materialize_converged(
+                root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
+                migration_receipts=[],
+            )["converged"])
+            accepted_ledger = ledger.read_bytes()
+            raw = datasets["nflverse.draft-picks"].raw_path
+            raw.write_text(raw.read_text().replace(",ABC,", ",XYZ,"), encoding="utf-8")
+            self.assertIn(",XYZ,", raw.read_text())
+
+            def run(force=False):
+                return _materialize_converged(root, datasets, persist_reviewed=True,
+                                              isolate_reviewed_drift=True, force=force)
+            self.assertTrue(run()["converged"])
+            self.assertEqual(old_draft, draft.read_bytes())
+            repaired = run(force=True)
+            self.assertTrue(repaired["converged"])
+            self.assertEqual("XYZ", common_mod.load_json(draft)["Picks"][0]["Team"])
+            self.assertEqual(accepted_ledger, ledger.read_bytes())
+            self.assertEqual(effective, load_redirect_map(root))
+            self.assertEqual([], load_reviewed_ledger(root)[1])
+            before = {p: p.read_bytes() for p in (root / "data-source").rglob("*") if p.is_file()}
+            second = run(force=True)
+            self.assertTrue(second["converged"])
+            self.assertFalse(second["redirectLedgerChanged"])
+            self.assertEqual(0, second["draftFilesChanged"])
+            self.assertEqual(before, {p: p.read_bytes() for p in (root / "data-source").rglob("*") if p.is_file()})
 
     def test_pending_merge_partial_suspension_then_complete_application(self):
         """Real Source materializer: no partial receipt, then exact reviewed retirement."""
