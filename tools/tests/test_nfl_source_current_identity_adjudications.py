@@ -14,6 +14,7 @@ sys.path.insert(0, str(TOOLS))
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 from nfl_source_data_lib.current_identity_adjudications import (
     CARRY_FORWARD_KINDS,  # noqa: E402
+    ReviewedDecisionDrift,
     load_current_identity_adjudications,
     validate_current_identity_adjudications_against_state,
 )
@@ -141,6 +142,20 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         validate_current_identity_adjudications_against_state(
             [decision], [{**target, "IDs": {**target["IDs"], "PFR": "WhitCo05"}}], [], 2026
         )
+
+    def test_unowned_pfr_drift_reports_outsider_but_gsis_guard_precedes_it(self) -> None:
+        decision = load_one(self._unowned())
+        target = {"CanonicalPlayerID": "NFLP-target",
+                  "IDs": {"GSIS": "00-0035891", "PFF": "61448"}}
+        third = {"CanonicalPlayerID": "third", "IDs": {"PFR": "WhitCo05"}}
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state([decision], [target, third], [], 2026)
+        self.assertEqual("reviewed-unowned-token-owner", caught.exception.reason)
+        self.assertEqual(["NFLP-target", "third"], caught.exception.affected_ids)
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], [{**target, "IDs": {"GSIS": "00-9999999"}}, third], [], 2026)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
     def test_confirmed_decision_is_bounded_to_exact_observation_season(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -599,6 +614,32 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             validate_current_identity_adjudications_against_state(
                 decisions, wrong_position, [], 2026
             )
+
+    def test_override_local_drift_reports_both_sleeper_tokens_and_outsider(self) -> None:
+        decision = load_one(self._override_entry())
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {"Sleeper": "11558"}}
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], self._override_state() + [third], [], 2026)
+        self.assertEqual("reviewed-override-replacement-owner", caught.exception.reason)
+        self.assertEqual(["11376", "11558"], caught.exception.sleeper_tokens)
+        self.assertEqual(["NFLP-provisional", "NFLP-target", "NFLP-third"],
+                         caught.exception.affected_ids)
+
+        state = self._override_state()
+        state[1]["IDs"]["Tank01"] = "changed"
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state([decision], state, [], 2026)
+        self.assertEqual("reviewed-override-source-anchor-changed", caught.exception.reason)
+
+        # A SourceProvider GSIS is itself a transfer token, never a
+        # suspendable override. Missing GSIS evidence must remain hard.
+        gsis_decision = {**decision, "IndependentAnchors": [
+            {"Provider": "ESPN", "SourceProvider": "GSIS", "ExternalID": "4361994"}]}
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [gsis_decision], self._override_state() + [third], [], 2026)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
     # --- Issue #1779: stale-temporal-mapping-retirement (mapping-only) ---------
     @classmethod

@@ -63,6 +63,7 @@ class ReviewedDecisionDrift(ValueError):
                 *(decision.get("ProviderAssignments") or []),
                 *(decision.get("DuplicateTokens") or []),
                 *(decision.get("ContaminatedTokens") or []),
+                decision.get("OverriddenUpstreamClaim") or {},
             ]
             if assignment.get("Provider") == "Sleeper" and assignment.get("ExternalID")
         } | ({token[1]} if token is not None and token[0] == "Sleeper" else set()))
@@ -97,8 +98,10 @@ class PendingReviewedMergeDrift(ReviewedDecisionDrift):
 def non_gsis_decision_drift(decision: dict[str, Any], reason: str, message: str, *,
                             token: tuple[str, str], outsiders=()) -> ValueError:
     """Keep GSIS and mixed GSIS-assignment evidence errors hard."""
-    if token[0] == "GSIS" or any(a.get("Provider") == "GSIS"
-                                for a in decision.get("ProviderAssignments") or []):
+    if (token[0] == "GSIS"
+            or any(a.get("Provider") == "GSIS" for a in decision.get("ProviderAssignments") or [])
+            or any(a.get("SourceProvider") == "GSIS" for a in decision.get("IndependentAnchors") or [])
+            or (decision.get("OverriddenUpstreamClaim") or {}).get("Provider") == "GSIS"):
         return ValueError(message)
     return ReviewedDecisionDrift(decision, reason, message, token=token, outsiders=outsiders)
 
@@ -1187,21 +1190,35 @@ def validate_current_identity_adjudications_against_state(
 
         dob = adjudication.get("ReviewedBirthDateCorrection")
         if dob:
-            if (target.get("BirthDate") not in {dob["OldBirthDate"], dob["CorrectedBirthDate"]}
-                    or normalize_person_name(target.get("Name")) != normalize_person_name(dob["Name"])
-                    or target.get("Position") != dob["Position"]):
-                raise ValueError(f"{adjudication_id}: reviewed persisted birthdate/person changed")
+            # First validate the actual GSIS ownership and anchor, even when
+            # descriptive evidence has also drifted.
             for provider in ("GSIS", "ESPN", "MFL"):
                 token = (provider, dob[provider])
                 allowed = {target_id} if provider == "GSIS" else {target_id} | source_ids
                 owners = token_owners.get(token, set())
                 if (not owners or owners - allowed or token in active_conflict_tokens
                         or active_mapping_owners.get(token, set()) - allowed):
-                    raise ValueError(f"{adjudication_id}: reviewed DOB anchor owner/conflict changed: {token}")
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-dob-anchor-owner-changed",
+                        f"{adjudication_id}: reviewed DOB anchor owner/conflict changed: {token}",
+                        token=token, outsiders=(owners | active_mapping_owners.get(token, set())
+                                                | active_conflict_members.get(token, set())) - allowed,
+                    )
                 if provider == "GSIS" and target_ids.get(provider) != dob[provider]:
                     raise ValueError(f"{adjudication_id}: reviewed DOB GSIS target changed")
                 if target_aliases.get(provider) or (target_ids.get(provider) and target_ids[provider] != dob[provider]):
-                    raise ValueError(f"{adjudication_id}: reviewed DOB target anchor differs: {provider}")
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-dob-target-anchor-changed",
+                        f"{adjudication_id}: reviewed DOB target anchor differs: {provider}", token=token,
+                    )
+            if (target.get("BirthDate") not in {dob["OldBirthDate"], dob["CorrectedBirthDate"]}
+                    or normalize_person_name(target.get("Name")) != normalize_person_name(dob["Name"])
+                    or target.get("Position") != dob["Position"]):
+                raise non_gsis_decision_drift(
+                    adjudication, "reviewed-persisted-dob-person-changed",
+                    f"{adjudication_id}: reviewed persisted birthdate/person changed",
+                    token=("ESPN", dob["ESPN"]),
+                )
             if adjudication.get("ResolutionKind") == DOB_KIND:
                 statuses.append({"AdjudicationID": adjudication_id, "Status": "active"})
                 continue
@@ -1319,16 +1336,32 @@ def validate_current_identity_adjudications_against_state(
         if adjudication.get("ResolutionKind") == _UNOWNED_KIND:
             assignment = adjudication["ProviderAssignments"][0]
             token = (str(assignment["Provider"]), str(assignment["ExternalID"]))
+            # A GSIS anchor is an identity-integrity guard, not a local
+            # conflict: do not let an earlier PFR ownership error hide it.
+            for anchor in adjudication["IndependentAnchors"]:
+                if anchor["Provider"] == "GSIS":
+                    external = str(anchor["ExternalID"])
+                    gsis_token = ("GSIS", external)
+                    if (target_ids.get("GSIS") != external or target_aliases.get("GSIS")
+                            or token_owners.get(gsis_token) != {target_id}
+                            or gsis_token in active_conflict_tokens):
+                        raise ValueError(
+                            f"Current identity adjudication {adjudication_id} missing verified "
+                            f"target anchor GSIS/{external} or conflicting GSIS ownership"
+                        )
             if token in active_conflict_tokens:
-                raise ValueError(
+                raise non_gsis_decision_drift(
+                    adjudication, "reviewed-unowned-token-conflict",
                     f"Current identity adjudication {adjudication_id} cannot assign conflicted "
-                    f"previously unowned token: {token}"
+                    f"previously unowned token: {token}", token=token,
+                    outsiders=active_conflict_members.get(token, set()) - {target_id},
                 )
             owners = token_owners.get(token, set())
             if owners - {target_id}:
-                raise ValueError(
+                raise non_gsis_decision_drift(
+                    adjudication, "reviewed-unowned-token-owner",
                     f"Current identity adjudication {adjudication_id} token is not unowned: "
-                    f"{sorted(owners - {target_id})}"
+                    f"{sorted(owners - {target_id})}", token=token, outsiders=owners - {target_id},
                 )
             for claim in mapping_claims or []:
                 if (str(claim.get("Provider")), str(claim.get("ExternalID"))) != token:
@@ -1336,17 +1369,20 @@ def validate_current_identity_adjudications_against_state(
                 first = int(claim.get("FirstObservedSeason") or observation_season)
                 last = int(claim.get("LastObservedSeason") or first)
                 if first <= observation_season <= last and str(claim.get("CanonicalPlayerID")) != target_id:
-                    raise ValueError(
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-unowned-token-mapping-owner",
                         f"Current identity adjudication {adjudication_id} conflicts with "
-                        f"historical mapping owner: {claim.get('CanonicalPlayerID')}"
+                        f"historical mapping owner: {claim.get('CanonicalPlayerID')}",
+                        token=token, outsiders=[str(claim["CanonicalPlayerID"])],
                     )
             for anchor in adjudication["IndependentAnchors"]:
                 provider = str(anchor["Provider"])
                 external = str(anchor["ExternalID"])
                 if external not in ({target_ids.get(provider)} | target_aliases.get(provider, set())):
-                    raise ValueError(
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-unowned-anchor-changed",
                         f"Current identity adjudication {adjudication_id} missing verified "
-                        f"target anchor {provider}/{external}"
+                        f"target anchor {provider}/{external}", token=(provider, external),
                     )
             statuses.append({"AdjudicationID": adjudication_id, "Status": "active"})
             # The general target-values and undeclared-owner checks run below.
@@ -1362,6 +1398,7 @@ def validate_current_identity_adjudications_against_state(
                         by_id=by_id,
                         token_owners=token_owners,
                         active_conflict_tokens=active_conflict_tokens,
+                        active_conflict_members=active_conflict_members,
                         observation_season=observation_season,
                     ),
                 }
@@ -1583,6 +1620,7 @@ def _validate_override_against_state(
     by_id: dict[str, dict[str, Any]],
     token_owners: dict[tuple[str, str], set[str]],
     active_conflict_tokens: set[tuple[str, str]],
+    active_conflict_members: dict[tuple[str, str], set[str]],
     observation_season: int,
 ) -> str:
     adjudication_id = str(adjudication["AdjudicationID"])
@@ -1606,50 +1644,76 @@ def _validate_override_against_state(
     if target_values - {overridden_id}:
         return "obsolete"
 
-    replacement_token = (provider, replacement_id)
-    if replacement_token in active_conflict_tokens:
-        raise ValueError(
-            f"Current identity adjudication {adjudication_id} cannot override active provider "
-            f"conflict on the replacement token: {provider}/{replacement_id}/{observation_season}"
-        )
-    unexpected = token_owners.get(replacement_token, set()) - source_ids - {target_id}
-    if unexpected:
-        raise ValueError(
-            f"Current identity adjudication {adjudication_id} replacement token "
-            f"{provider}/{replacement_id} has undeclared current owners: {sorted(unexpected)}"
-        )
-    if not any(
-        replacement_token in _record_tokens(by_id[source_id]) for source_id in source_ids
-    ):
-        raise ValueError(
-            f"Current identity adjudication {adjudication_id} replacement token "
-            f"{provider}/{replacement_id} is not carried by any declared source record"
-        )
-
-    target_position = str(target.get("Position") or "").strip()
-    declared_position = str(adjudication.get("ReplacementPosition") or "").strip()
-    if target_position and declared_position and target_position != declared_position:
-        raise ValueError(
-            f"Current identity adjudication {adjudication_id} declares replacement position "
-            f"{declared_position} but target {target_id} has position {target_position}"
-        )
-
+    # A missing source record or GSIS anchor/owner is not a local token
+    # conflict. Check these before classifying a replaceable provider claim.
+    if source_ids - by_id.keys():
+        raise ValueError(f"{adjudication_id}: override source identity missing")
     target_tokens = _record_tokens(target)
     source_tokens: set[tuple[str, str]] = set()
     for source_id in source_ids:
         source_tokens |= _record_tokens(by_id[source_id])
     for anchor in adjudication["IndependentAnchors"]:
+        for anchor_provider, parties, carried in (
+            (str(anchor["Provider"]), {target_id}, target_tokens),
+            (str(anchor["SourceProvider"]), source_ids, source_tokens),
+        ):
+            anchor_token = (anchor_provider, str(anchor["ExternalID"]))
+            if anchor_provider == "GSIS" and (
+                anchor_token not in carried or not token_owners.get(anchor_token)
+                or token_owners[anchor_token] - parties or anchor_token in active_conflict_tokens
+            ):
+                raise ValueError(f"{adjudication_id}: override GSIS anchor/owner changed: {anchor_token}")
+    replacement_token = (provider, replacement_id)
+    if replacement_token in active_conflict_tokens:
+        raise non_gsis_decision_drift(
+            adjudication, "reviewed-override-replacement-conflict",
+            f"Current identity adjudication {adjudication_id} cannot override active provider "
+            f"conflict on the replacement token: {provider}/{replacement_id}/{observation_season}",
+            token=replacement_token,
+            outsiders=active_conflict_members.get(replacement_token, set()) - source_ids - {target_id},
+        )
+    unexpected = token_owners.get(replacement_token, set()) - source_ids - {target_id}
+    if unexpected:
+        raise non_gsis_decision_drift(
+            adjudication, "reviewed-override-replacement-owner",
+            f"Current identity adjudication {adjudication_id} replacement token "
+            f"{provider}/{replacement_id} has undeclared current owners: {sorted(unexpected)}",
+            token=replacement_token, outsiders=unexpected,
+        )
+    if not any(
+        replacement_token in _record_tokens(by_id[source_id]) for source_id in source_ids
+    ):
+        raise non_gsis_decision_drift(
+            adjudication, "reviewed-override-replacement-vanished",
+            f"Current identity adjudication {adjudication_id} replacement token "
+            f"{provider}/{replacement_id} is not carried by any declared source record",
+            token=replacement_token,
+        )
+
+    target_position = str(target.get("Position") or "").strip()
+    declared_position = str(adjudication.get("ReplacementPosition") or "").strip()
+    if target_position and declared_position and target_position != declared_position:
+        raise non_gsis_decision_drift(
+            adjudication, "reviewed-override-position-changed",
+            f"Current identity adjudication {adjudication_id} declares replacement position "
+            f"{declared_position} but target {target_id} has position {target_position}",
+            token=replacement_token,
+        )
+    for anchor in adjudication["IndependentAnchors"]:
         anchor_id = str(anchor["ExternalID"])
         if (str(anchor["Provider"]), anchor_id) not in target_tokens:
-            raise ValueError(
+            raise non_gsis_decision_drift(
+                adjudication, "reviewed-override-target-anchor-changed",
                 f"Current identity adjudication {adjudication_id} anchor "
-                f"{anchor['Provider']}/{anchor_id} is not carried by target {target_id}"
+                f"{anchor['Provider']}/{anchor_id} is not carried by target {target_id}",
+                token=(str(anchor["Provider"]), anchor_id),
             )
         if (str(anchor["SourceProvider"]), anchor_id) not in source_tokens:
-            raise ValueError(
+            raise non_gsis_decision_drift(
+                adjudication, "reviewed-override-source-anchor-changed",
                 f"Current identity adjudication {adjudication_id} anchor value {anchor_id} "
                 f"is not carried by any declared source record under "
-                f"{anchor['SourceProvider']}"
+                f"{anchor['SourceProvider']}", token=(str(anchor["SourceProvider"]), anchor_id),
             )
     return "active"
 

@@ -1465,9 +1465,15 @@ def build_identities(
             # Reviewed PFR token had no provider owner. The source is the
             # explicit decision itself, even without an upstream ID candidate.
             if owners - {target_id}:
-                raise ValueError(
-                    f"Unowned-token adjudication {key}/{value} conflicts with current "
-                    f"provider owners: {sorted(owners - {target_id})}"
+                message = (f"Unowned-token adjudication {key}/{value} conflicts with current "
+                           f"provider owners: {sorted(owners - {target_id})}")
+                matched = [d for d in adjudications if d.get("Provenance") == provenance
+                           and d.get("ResolutionKind") == "confirmed-unowned-provider-token"]
+                if len(matched) != 1:
+                    raise ValueError(message)
+                raise non_gsis_decision_drift(
+                    matched[0], "reviewed-unowned-raw-owner", message,
+                    token=(key, value), outsiders=owners - {target_id},
                 )
             current_claim_owners[(key, value)].add(target_id)
         elif owners != {target_id}:
@@ -1484,7 +1490,11 @@ def build_identities(
             for provider in ("GSIS", "ESPN", "MFL"):
                 token = (provider, dob[provider])
                 if current_claim_owners.get(token, set()) != {target}:
-                    raise ValueError(f"{decision['Provenance']}: reviewed DOB claim owner changed: {token}")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-dob-final-owner-changed",
+                        f"{decision['Provenance']}: reviewed DOB claim owner changed: {token}",
+                        token=token, outsiders=current_claim_owners.get(token, set()) - {target},
+                    )
                 current_claim_sources[(provider, dob[provider], target)].add(decision["Provenance"])
         if decision.get("ReviewedSourceBridge"):
             target = decision["TargetCanonicalPlayerID"]
@@ -1742,7 +1752,7 @@ def build_identities_with_reviewed_isolation(
     eligible = {
         "current-provider-reassignment", "reviewed-birthdate-correction",
         "upstream-claim-suppression", "confirmed-unowned-provider-token",
-        "stale-temporal-mapping-retirement",
+        "upstream-claim-override", "stale-temporal-mapping-retirement",
     }
     while True:
         attempt_auto: list[dict[str, str]] = []
