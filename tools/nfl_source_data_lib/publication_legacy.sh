@@ -114,7 +114,17 @@ else:
 if scope == "full":
     ledger_path = Path("data-source/nfl/identities/redirects.json")
     ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else None
-    v2 = isinstance(ledger, dict) and ledger.get("SchemaVersion") == 2
+    v2 = isinstance(ledger, dict) and type(ledger.get("SchemaVersion")) is int and ledger["SchemaVersion"] == 2
+    # The future activated caller must explicitly require its expected
+    # version, independently of the returned and persisted documents.
+    # No public mode selects version 2 yet. Preserve legacy call semantics.
+    expected_schema = sys.argv[4] if len(sys.argv) >= 5 else None
+    if expected_schema not in (None, "1", "2"):
+        raise SystemExit("Semantic no-op verification failed: unsupported expected ledger schema")
+    if expected_schema == "2" and not v2:
+        raise SystemExit("Semantic no-op verification failed: expected V2 ledger schema")
+    if expected_schema == "1" and (v2 or "reviewedLedgerCandidate" in result):
+        raise SystemExit("Semantic no-op verification failed: expected V1 ledger schema")
     if v2 or "reviewedLedgerCandidate" in result:
         if not v2 or result.get("reviewedLedgerCandidate") != ledger:
             raise SystemExit("Semantic no-op verification failed: missing or mismatched V2 ledger candidate")

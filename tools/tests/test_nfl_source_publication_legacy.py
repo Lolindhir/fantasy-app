@@ -166,6 +166,34 @@ class LegacyPublicationTests(unittest.TestCase):
         log.write_text(json.dumps(dict(expected["full"], combineFilesChanged=1, phase1FilesChanged=1)))
         self.assert_status(0, self.run_helper('assert_semantic_noop "$1" "$materialization_scope"', "full", str(log)))
 
+    def test_explicit_v2_contract_never_falls_back_to_legacy_noop(self):
+        counters = {"identityChanged": False, "providerMappingsChanged": False,
+                    "draftFilesChanged": 0, "auditChanged": False,
+                    "redirectLedgerChanged": False, "combineFilesChanged": 0,
+                    "phase1FilesChanged": 0, "converged": True, "identityWarnings": []}
+        log = self.put("result.json", json.dumps(counters))
+        first = self.put("first.json", json.dumps(counters))
+        command = 'assert_semantic_noop "$1" "$materialization_scope" "$2" "$3"'
+        def verify(version):
+            return self.run_helper(command, "full", str(log), str(first), version)
+        # Both candidate and disk ledger absent must not satisfy expected V2.
+        result = verify("2")
+        self.assert_status(1, result)
+        self.assertIn("expected V2 ledger schema", result.stderr)
+        ledger = self.put("data-source/nfl/identities/redirects.json",
+                          json.dumps({"SchemaVersion": 1, "Redirects": []}))
+        for invalid in ({"SchemaVersion": 1}, {"SchemaVersion": True}, {"SchemaVersion": 2.0}):
+            ledger.write_text(json.dumps(invalid))
+            self.assert_status(1, verify("2"))
+        payload = {"SchemaVersion": 2, "Rule": "auto-pair-and-reviewed-merge",
+                   "Redirects": [], "ReviewedMergeReceipts": []}
+        ledger.write_text(json.dumps(payload))
+        self.assert_status(1, verify("2"))  # missing candidate
+        log.write_text(json.dumps(dict(counters, reviewedLedgerCandidate=payload)))
+        self.assert_status(0, verify("2"))
+        self.assert_status(1, verify("1"))
+        self.assert_status(1, verify("unknown"))
+
     def test_v2_second_pass_requires_ledger_and_all_partition_noop(self):
         counters = {"identityChanged": False, "providerMappingsChanged": False,
                     "draftFilesChanged": 0, "auditChanged": False,
