@@ -881,6 +881,57 @@ class ReviewedDecisionIsolationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "NFL GSIS anchor changed or ambiguous"):
                 validate_reviewed_source_gsis_anchors(datasets, [bridge])
 
+    def test_raw_override_gsis_counterevidence_cannot_be_suspended(self):
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity import (
+            build_identities_with_reviewed_isolation, existing_identity_candidates,
+        )
+        from nfl_source_data_lib.identity_sources import validate_reviewed_override_source_gsis_anchors
+
+        decision = self.decision("override", provider="Sleeper", kind="upstream-claim-override")
+        decision.update({"Provenance": "fixture-override",
+                         "OverriddenUpstreamClaim": {"Source": "nflverse.ff-player-ids",
+                             "Provider": "Sleeper", "ExternalID": "111"}})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "data-source/nfl/identities/players.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"Players": [{"CanonicalPlayerID": "target-override",
+                "IDs": {"GSIS": "00-0000001", "Sleeper": "111"}}]}))
+            before = path.read_bytes()
+            ff = root / "ff.csv"
+            datasets = {"nflverse.ff-player-ids": SimpleNamespace(raw_path=ff)}
+            header = "gsis_id,sleeper_id\n"
+            for rows in ("", "00-0000001,111\n", ",111\n", "00-0000002,999\n"):
+                ff.write_text(header + rows)
+                validate_reviewed_override_source_gsis_anchors(
+                    datasets, [decision], existing_identity_candidates(root))
+            ff.write_text(header + "00-0000001,111\n00-0000002,111\n")
+            with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
+                validate_reviewed_override_source_gsis_anchors(
+                    datasets, [decision], existing_identity_candidates(root))
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
+            def state_drift(*args, **kwargs):
+                kwargs["_declared_decisions"][:] = [decision]
+                raise ReviewedDecisionDrift(decision, "ordinary-drift", "state drift")
+
+            suspended, auto, warnings, reviewed = {}, [], [], []
+            with patch("nfl_source_data_lib.identity.current_identity_adjudication_state",
+                       side_effect=state_drift):
+                with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
+                    build_identities_with_reviewed_isolation(
+                        root, datasets, 2026, completed_decision_ids=frozenset(),
+                        suspended=suspended, auto_merges=auto, warnings=warnings,
+                        reviewed_merges=reviewed)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+            self.assertEqual(({}, [], [], []), (suspended, auto, warnings, reviewed))
+            self.assertEqual(before, path.read_bytes())
+
     def test_isolation_cannot_select_legacy_writer(self):
         from nfl_source_data_lib.materialize import _materialize, _materialize_converged
         with self.assertRaisesRegex(ValueError, "persisted V2"):
