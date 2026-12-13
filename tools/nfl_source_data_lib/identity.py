@@ -10,6 +10,8 @@ from .pair_recognizer import recognize_pairs
 from .current_identity_adjudications import (
     MERGE_KIND,
     PAIR_RULE,
+    ReviewedDecisionDrift,
+    non_gsis_decision_drift,
     load_current_identity_adjudications,
     normalize_person_name,
     validate_current_identity_adjudications_against_state,
@@ -709,6 +711,9 @@ def _seed_for_component(members: list[IdentityCandidate]) -> str:
 def current_identity_adjudication_state(
     repo_root: Path,
     observation_season: int,
+    *,
+    _excluded_reviewed_decisions: frozenset[str] = frozenset(),
+    _declared_decisions: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Load and validate the confirmed current adjudications against persisted state.
 
@@ -734,6 +739,13 @@ def current_identity_adjudication_state(
         if clean(row.get(CANONICAL_PLAYER_ID_FIELD))
     }
     decisions = load_current_identity_adjudications(repo_root, known_ids, observation_season)
+    # Full declaration loading/shape/topology validation always precedes
+    # exclusion. Recompute the state validator's dependency indexes after it.
+    if _declared_decisions is not None:
+        _declared_decisions[:] = decisions
+    if _excluded_reviewed_decisions - {d["AdjudicationID"] for d in decisions}:
+        raise ValueError("reviewed isolation exclusions no longer match declarations")
+    decisions = [d for d in decisions if d["AdjudicationID"] not in _excluded_reviewed_decisions]
     if not decisions:
         return [], []
     mappings = load_provider_mappings(repo_root, {}) or {}
@@ -928,7 +940,11 @@ def _apply_current_adjudications(
                         "Provenance": provenance,
                     })
                 elif observed:
-                    raise ValueError(f"{provenance}: reviewed suppressed source claim changed: {observed}")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-suppressed-claim-changed",
+                        f"{provenance}: reviewed suppressed source claim changed: {observed}",
+                        token=(provider, external),
+                    )
                 if review["Source"] == "nflverse.ff-player-ids":
                     # The persisted target still holds the token the upstream moved
                     # to the actual owner; retire only that exact stale value.
@@ -950,7 +966,11 @@ def _apply_current_adjudications(
                 # exact two-source bridge may corroborate this missing value.
                 fallback = bridge.get("MissingESPNEvidence")
                 if not fallback or provider != "ESPN" or row.ids.get("ESPN"):
-                    raise ValueError(f"{provenance}: reviewed source bridge changed")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-source-bridge-changed",
+                        f"{provenance}: reviewed source bridge changed",
+                        token=(provider, external),
+                    )
                 def matches_reviewed_person(c):
                     return (normalize_person_name(c.name) == normalize_person_name(fallback["Name"])
                             and c.birth_date == fallback["BirthDate"]
@@ -996,7 +1016,11 @@ def _apply_current_adjudications(
             stale = decision.get("StaleTargetESPN")
             if stale:
                 if any(c.ids.get("ESPN") == stale for c in current_candidates):
-                    raise ValueError(f"{provenance}: stale target ESPN still appears in current evidence")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-stale-token-returned",
+                        f"{provenance}: stale target ESPN still appears in current evidence",
+                        token=("ESPN", stale),
+                    )
                 for candidate in existing_candidates:
                     if candidate.existing_internal_id == target_id and candidate.ids.get("ESPN") == stale:
                         del candidate.ids["ESPN"]
@@ -1224,8 +1248,13 @@ def build_identities(
     observation_season: int | None = None,
     _held_sleeper_ids: frozenset[str] = frozenset(),
     auto_merges: list[dict[str, str]] | None = None,
-    warnings: list[dict[str, str]] | None = None,
+    warnings: list[dict[str, Any]] | None = None,
     reviewed_merges: list[dict[str, str]] | None = None,
+    *,
+    _isolate_reviewed_drift: bool = False,
+    _excluded_reviewed_decisions: frozenset[str] = frozenset(),
+    _declared_decisions: list[dict[str, Any]] | None = None,
+    _effective_decisions: list[dict[str, Any]] | None = None,
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, str]],
@@ -1237,7 +1266,16 @@ def build_identities(
         from .materialize import _observation_season
 
         observation_season = _observation_season(repo_root)
-    adjudications, _ = current_identity_adjudication_state(repo_root, observation_season)
+    if _isolate_reviewed_drift:
+        adjudications, _ = current_identity_adjudication_state(
+            repo_root, observation_season,
+            _excluded_reviewed_decisions=_excluded_reviewed_decisions,
+            _declared_decisions=_declared_decisions,
+        )
+    else:
+        if _excluded_reviewed_decisions or _declared_decisions is not None or _effective_decisions is not None:
+            raise ValueError("reviewed exclusion requires the isolation attempt")
+        adjudications, _ = current_identity_adjudication_state(repo_root, observation_season)
     reviewed_dob = [d for d in adjudications if d.get("ReviewedBirthDateCorrection")]
     if reviewed_dob:
         raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(
@@ -1254,7 +1292,10 @@ def build_identities(
             raise ValueError(f"{decision['Provenance']}: missing reviewed persisted DOB candidate")
         for candidate in matches:
             if candidate.birth_date not in {dob["OldBirthDate"], dob["CorrectedBirthDate"]}:
-                raise ValueError(f"{decision['Provenance']}: persisted candidate DOB changed")
+                raise ReviewedDecisionDrift(
+                    decision, "reviewed-persisted-dob-changed",
+                    f"{decision['Provenance']}: persisted candidate DOB changed",
+                )
             candidate.birth_date = dob["CorrectedBirthDate"]
     raw_candidates.extend(historical_weekly_roster_identity_candidates(
         repo_root, datasets, [*existing_candidates, *raw_candidates],
@@ -1392,6 +1433,12 @@ def build_identities(
                     # transfer, so a vanished claim must not stop the whole materialization;
                     # the persisted mapping keeps its history. Another owner still raises.
                     # The skip is reported (Job Summary) so dead decisions do not pile up silently.
+                    if _isolate_reviewed_drift:
+                        raise non_gsis_decision_drift(
+                            decision, "reviewed-token-vanished-upstream",
+                            f"{decision['AdjudicationID']}: reviewed transfer token vanished: {token}",
+                            token=token,
+                        )
                     if warnings is not None:
                         warnings.append({
                             "Kind": "reviewed-token-vanished-upstream",
@@ -1401,16 +1448,19 @@ def build_identities(
                         })
                     continue
                 if owners != {target}:
-                    raise ValueError(
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-transfer-owner-changed",
                         f"{decision['AdjudicationID']}: reviewed transfer did not resolve "
-                        f"to its target: {token}"
+                        f"to its target: {token}", token=token, outsiders=owners - {target},
                     )
         suppression = decision.get("SuppressedUpstreamClaim")
         if suppression:
             token = (suppression["Provider"], suppression["ExternalID"])
             if current_claim_owners.get(token, set()) != set(decision["SourceCanonicalPlayerIDs"]):
-                raise ValueError(
-                    f"{decision['AdjudicationID']}: suppressed token did not retain its actual owner: {token}"
+                raise non_gsis_decision_drift(
+                    decision, "reviewed-suppression-owner-changed",
+                    f"{decision['AdjudicationID']}: suppressed token did not retain its actual owner: {token}",
+                    token=token, outsiders=current_claim_owners.get(token, set()) - set(decision["SourceCanonicalPlayerIDs"]),
                 )
 
     lookup_conflicts: list[dict[str, Any]] = []
@@ -1591,12 +1641,78 @@ def build_identities(
             auto_merges=auto_merges,
             warnings=warnings,
             reviewed_merges=reviewed_merges,
+            _isolate_reviewed_drift=_isolate_reviewed_drift,
+            _excluded_reviewed_decisions=_excluded_reviewed_decisions,
+            _declared_decisions=_declared_decisions,
+            _effective_decisions=_effective_decisions,
         )
+    if _effective_decisions is not None:
+        _effective_decisions[:] = adjudications
     # Only the final successful graph attempt may expose reviewed applications.
     # This is intentionally not a persisted redirect activation decision.
     if reviewed_merges is not None:
         reviewed_merges.extend(reviewed_attempt)
     return canonical, resolved_ff_rows, source_conflicts, provider_claims, mapping_conflicts
+
+
+def build_identities_with_reviewed_isolation(
+    repo_root: Path,
+    datasets: dict[str, Dataset],
+    observation_season: int,
+    *,
+    completed_decision_ids: frozenset[str],
+    suspended: dict[str, ReviewedDecisionDrift],
+    auto_merges: list[dict[str, str]],
+    warnings: list[dict[str, Any]],
+    reviewed_merges: list[dict[str, str]],
+):
+    """Private V2-only attempt coordinator; discard every rejected graph.
+
+    A retry reloads untouched raw/persisted candidates and all declarations,
+    with one additional whole decision excluded from state validation and
+    application. No attempt-local transfer, warning or merge receipt escapes.
+    Structural failures and completed merges remain hard failures. Initial
+    classification covers selected non-GSIS evidence changes only.
+    """
+    eligible = {
+        "current-provider-reassignment", "reviewed-birthdate-correction",
+        "upstream-claim-suppression", "confirmed-unowned-provider-token",
+        "stale-temporal-mapping-retirement",
+    }
+    while True:
+        attempt_auto: list[dict[str, str]] = []
+        attempt_warnings: list[dict[str, Any]] = []
+        attempt_reviewed: list[dict[str, str]] = []
+        declared: list[dict[str, Any]] = []
+        effective: list[dict[str, Any]] = []
+        try:
+            result = build_identities(
+                repo_root, datasets, observation_season,
+                auto_merges=attempt_auto, warnings=attempt_warnings,
+                reviewed_merges=attempt_reviewed,
+                _isolate_reviewed_drift=True,
+                _excluded_reviewed_decisions=frozenset(suspended),
+                _declared_decisions=declared,
+                _effective_decisions=effective,
+            )
+        except ReviewedDecisionDrift as drift:
+            decision_id = drift.adjudication_id
+            decision = next((d for d in declared if d["AdjudicationID"] == decision_id), None)
+            if (decision is None or decision_id in suspended
+                    or decision_id in completed_decision_ids
+                    or decision.get("ResolutionKind") not in eligible
+                    or any(a.get("Provider") == "GSIS"
+                           for a in decision.get("ProviderAssignments") or [])):
+                raise
+            suspended[decision_id] = drift
+            continue
+        if set(suspended) & {d["AdjudicationID"] for d in effective}:
+            raise ValueError("suspended reviewed decision leaked into effective graph")
+        auto_merges.extend(attempt_auto)
+        warnings.extend(attempt_warnings)
+        warnings.extend(suspended[key].warning() for key in sorted(suspended))
+        reviewed_merges.extend(attempt_reviewed)
+        return result, effective, declared
 
 
 def _group(rows: list[dict[str, Any]], key: str) -> dict[str, list[dict[str, Any]]]:

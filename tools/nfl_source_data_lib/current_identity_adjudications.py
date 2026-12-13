@@ -43,6 +43,51 @@ _DISAGREEMENT_FIELDS = frozenset({"TargetBirthDate", "DuplicateBirthDate", "Targ
 _DISAGREEMENT_SHARED_PROVIDERS = _MERGE_SHARED_PROVIDERS | {"MFL"}
 
 
+class ReviewedDecisionDrift(ValueError):
+    """Localized evidence drift, not a structural identity integrity error.
+
+    The legacy caller still fails closed. Only the private V2 isolation
+    attempt may catch this type and restart with the entire decision excluded.
+    """
+
+    def __init__(self, decision: dict[str, Any], reason: str, message: str, *,
+                 token: tuple[str, str] | None = None,
+                 outsiders=()):
+        super().__init__(message)
+        self.adjudication_id = str(decision["AdjudicationID"])
+        self.reason = reason
+        self.token = token
+        self.affected_ids = sorted({
+            str(value) for value in [
+                decision["TargetCanonicalPlayerID"],
+                *(decision.get("SourceCanonicalPlayerIDs") or []),
+                *(decision.get("DuplicateCanonicalPlayerIDs") or []),
+                *outsiders,
+            ] if value
+        })
+
+    def warning(self) -> dict[str, Any]:
+        row = {
+            "Kind": "reviewed-decision-suspended",
+            "AdjudicationID": self.adjudication_id,
+            "Reason": self.reason,
+            "Detail": str(self),
+            "AffectedCanonicalPlayerIDs": self.affected_ids,
+        }
+        if self.token is not None:
+            row.update(Provider=self.token[0], ExternalID=self.token[1])
+        return row
+
+
+def non_gsis_decision_drift(decision: dict[str, Any], reason: str, message: str, *,
+                            token: tuple[str, str], outsiders=()) -> ValueError:
+    """Keep GSIS and mixed GSIS-assignment evidence errors hard."""
+    if token[0] == "GSIS" or any(a.get("Provider") == "GSIS"
+                                for a in decision.get("ProviderAssignments") or []):
+        return ValueError(message)
+    return ReviewedDecisionDrift(decision, reason, message, token=token, outsiders=outsiders)
+
+
 _KEY_DISAGREEMENT_FIELDS = frozenset({"Provider", "TargetExternalID", "DuplicateExternalID", "Basis"})
 
 
@@ -1160,9 +1205,18 @@ def validate_current_identity_adjudications_against_state(
                     and active_conflict_members.get(token, set()) <= (allowed_owners | {target_id})
                 )
                 if token_owners.get(token, set()) - allowed_owners or not (conflict_is_resolvable(token) or members_ok):
-                    raise ValueError(f"{adjudication_id}: reviewed token has unexpected owner/conflict: {token}")
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-token-owner-conflict",
+                        f"{adjudication_id}: reviewed token has unexpected owner/conflict: {token}",
+                        token=token, outsiders=(token_owners.get(token, set())
+                                                | active_conflict_members.get(token, set())) - allowed_owners,
+                    )
                 if active_mapping_owners.get(token, set()) - allowed_owners:
-                    raise ValueError(f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}")
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-token-mapping-owner",
+                        f"{adjudication_id}: reviewed token has unexpected mapping owner: {token}",
+                        token=token, outsiders=active_mapping_owners[token] - allowed_owners,
+                    )
 
             check_reviewed_token(anchor, {target_id} | (source_ids if split else set()))
             if adjudication.get("ResolutionKind") == STALE_MAPPING_KIND:
@@ -1299,9 +1353,11 @@ def validate_current_identity_adjudications_against_state(
             if token in active_conflict_tokens and (
                 not conflict_members or not conflict_members <= source_ids | {target_id} | extra_ids
             ):
-                raise ValueError(
+                raise non_gsis_decision_drift(
+                    adjudication, "reviewed-token-owner-conflict",
                     f"Current identity adjudication {adjudication_id} cannot override active "
-                    f"provider conflict: {provider}/{external_id}/{observation_season}"
+                    f"provider conflict: {provider}/{external_id}/{observation_season}",
+                    token=token, outsiders=conflict_members - source_ids - {target_id} - extra_ids,
                 )
 
             target_values = set(target_aliases.get(provider, set()))
@@ -1309,18 +1365,22 @@ def validate_current_identity_adjudications_against_state(
                 target_values.add(target_ids[provider])
             incompatible_target_values = target_values - {external_id}
             if incompatible_target_values:
-                raise ValueError(
+                raise non_gsis_decision_drift(
+                    adjudication, "reviewed-target-provider-value",
                     f"Current identity adjudication {adjudication_id} cannot assign "
                     f"{provider}/{external_id} because target {target_id} already has a different "
-                    f"active {provider} value: {sorted(incompatible_target_values)}"
+                    f"active {provider} value: {sorted(incompatible_target_values)}",
+                    token=token,
                 )
 
             owners = token_owners.get(token, set())
             unexpected = owners - source_ids - {target_id} - extra_ids
             if unexpected:
-                raise ValueError(
+                raise non_gsis_decision_drift(
+                    adjudication, "reviewed-token-unexpected-owner",
                     f"Current identity adjudication {adjudication_id} provider token "
-                    f"{provider}/{external_id} has undeclared current owners: {sorted(unexpected)}"
+                    f"{provider}/{external_id} has undeclared current owners: {sorted(unexpected)}",
+                    token=token, outsiders=unexpected,
                 )
 
     return statuses

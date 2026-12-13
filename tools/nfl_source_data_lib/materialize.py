@@ -6,7 +6,7 @@ from typing import Any, Mapping, TYPE_CHECKING
 from .audit import build_audit
 from .combine import build_combine_files
 from .common import CANONICAL_SCHEMA_VERSION, Dataset, current_source_season, load_json, write_json_if_changed
-from .current_identity_adjudications import load_current_identity_adjudications
+from .current_identity_adjudications import ReviewedDecisionDrift, load_current_identity_adjudications
 from .draft import build_draft_files
 from provider_mapping_store import load_provider_mappings, write_provider_mappings
 from .identity_redirect import (
@@ -23,7 +23,8 @@ from .identity_redirect import (
     load_ledger,
     validate_redirect_map,
 )
-from .identity import build_identities, current_identity_adjudication_state, load_pair_vetoes, normalize_person_name
+from .identity import (build_identities, build_identities_with_reviewed_isolation,
+                       current_identity_adjudication_state, load_pair_vetoes, normalize_person_name)
 from .lifecycle import effective_partition_payload
 from .mapping_history import build_historical_app_mapping_claims, extend_provider_mapping_payload
 from .phase1 import build_phase1_outputs
@@ -211,6 +212,7 @@ def _materialize_converged(
     repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
     reviewed_previous: list[dict[str, Any]] | None = None,
     persist_reviewed: bool = False,
+    isolate_reviewed_drift: bool = False,
 ) -> dict[str, Any]:
     """Internal shadow seam; use a disposable checkout, never production.
 
@@ -221,12 +223,21 @@ def _materialize_converged(
     """
     if persist_reviewed and (reviewed_previous is not None or force):
         raise ValueError("V2 persistence shadow requires persisted receipts and no force")
+    if isolate_reviewed_drift and not persist_reviewed:
+        raise ValueError("reviewed isolation requires persisted V2 shadow")
     receipts = reviewed_previous
+    # Monotonic within this invocation, including all convergence passes.
+    # A separate invocation re-evaluates every declaration from source.
+    suspended: dict[str, ReviewedDecisionDrift] | None = {} if isolate_reviewed_drift else None
 
     def run_pass() -> dict[str, Any]:
         nonlocal receipts
         if persist_reviewed:
-            result = _materialize(repo_root, datasets, persist_reviewed=True)
+            if suspended is None:
+                result = _materialize(repo_root, datasets, persist_reviewed=True)
+            else:
+                result = _materialize(repo_root, datasets, persist_reviewed=True,
+                                      _reviewed_suspensions=suspended)
             receipts = result.pop("_reviewedMergeReceipts")
             return result
         if receipts is None:
@@ -273,6 +284,7 @@ def _materialize(
     approved_new_seasons: frozenset[int] = frozenset(),
     reviewed_previous: list[dict[str, Any]] | None = None,
     persist_reviewed: bool = False,
+    _reviewed_suspensions: dict[str, ReviewedDecisionDrift] | None = None,
 ) -> dict[str, Any]:
     """Full materializer with an internal, test-only shadow seam.
 
@@ -283,6 +295,8 @@ def _materialize(
         raise ValueError("V2 persistence shadow cannot combine with supplied receipts, force or routing shadow")
     if reviewed_previous is not None and (shadow_commit is not None or force):
         raise ValueError("Reviewed receipt shadow cannot combine with force or routing shadow")
+    if _reviewed_suspensions is not None and not persist_reviewed:
+        raise ValueError("reviewed isolation requires persisted V2 shadow")
     # Require the exact persisted V2 input before starting any graph work.
     persisted_automatic = None
     if persist_reviewed:
@@ -307,15 +321,24 @@ def _materialize(
 
     observation_season = _observation_season(repo_root)
     auto_merges: list[dict[str, str]] = []
-    identity_warnings: list[dict[str, str]] = []
+    identity_warnings: list[dict[str, Any]] = []
     reviewed_applications: list[dict[str, str]] = []
-    reviewed_kwargs = {"reviewed_merges": reviewed_applications} if reviewed_previous is not None else {}
-    canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = (
-        build_identities(
+    declared_decisions = None
+    effective_decisions = None
+    if _reviewed_suspensions is not None:
+        graph, effective_decisions, declared_decisions = build_identities_with_reviewed_isolation(
+            repo_root, datasets, observation_season,
+            completed_decision_ids=frozenset(row["AdjudicationID"] for row in reviewed_previous),
+            suspended=_reviewed_suspensions, auto_merges=auto_merges,
+            warnings=identity_warnings, reviewed_merges=reviewed_applications,
+        )
+    else:
+        reviewed_kwargs = {"reviewed_merges": reviewed_applications} if reviewed_previous is not None else {}
+        graph = build_identities(
             repo_root, datasets, observation_season,
             auto_merges=auto_merges, warnings=identity_warnings, **reviewed_kwargs,
         )
-    )
+    canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = graph
     live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
     previous_ledger = persisted_automatic if persist_reviewed else load_ledger(repo_root)
     canonical_by_id = {str(item["CanonicalPlayerID"]): item for item in canonical}
@@ -358,8 +381,18 @@ def _materialize(
     # Reuse the confirmed source decisions for recorded transfers, including
     # after their current-season authorization expires. Only historical lookup
     # evidence is reused; no prior decision is applied to the current graph.
-    decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
+    if effective_decisions is None:
+        decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
+    else:
+        # Never reload suspended current decisions for mapping retirement or
+        # frozen repairs. The final successful graph owns this effective set.
+        decisions = effective_decisions
     reviewed_history_decisions = list(decisions)
+    if _reviewed_suspensions:
+        # Historical overlays still require an exact recorded reconciliation.
+        # Suspension does not revoke already witnessed past transfer evidence.
+        reviewed_history_decisions.extend(d for d in declared_decisions
+                                          if d["AdjudicationID"] in _reviewed_suspensions)
 
     # In V2 a declaration alone cannot authorize mapping retirement. Keep the
     # actual reviewed transfer/contamination metadata for completed decisions;

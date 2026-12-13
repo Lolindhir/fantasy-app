@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import Dataset, canonical_player_id, clean, iter_csv, load_json
+from .current_identity_adjudications import ReviewedDecisionDrift
 from .identity_model import (
     ANCHOR_ID_KEYS,
     ATTACH_ID_KEYS,
@@ -380,10 +381,16 @@ def _reviewed_birthdate_rows(
             observed = clean(rows[index].get(field))
             if source != dob["Source"]:
                 if observed != corrected:
-                    raise ValueError(f"{provenance}: corroborating birthdate changed")
+                    raise ReviewedDecisionDrift(
+                        decision, "reviewed-corroborating-dob-changed",
+                        f"{provenance}: corroborating birthdate changed",
+                    )
                 continue
             if observed not in {old, corrected}:
-                raise ValueError(f"{provenance}: reviewed birthdate changed: {observed}")
+                raise ReviewedDecisionDrift(
+                    decision, "reviewed-raw-dob-changed",
+                    f"{provenance}: reviewed birthdate changed: {observed}",
+                )
             if observed == old:
                 rows[index] = dict(rows[index], **{field: corrected})
                 diagnostics.append({
