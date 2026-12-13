@@ -202,6 +202,43 @@ class ApplyCurrentAdjudicationTests(unittest.TestCase):
         self.assertEqual({("Sleeper", "900"), ("Tank01", "700")}, set(transfers))
         self.assertEqual({}, existing[1].ids)
 
+    def test_isolated_override_revalidates_exact_raw_claim_before_removal(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        for ids, error, typed in (
+            ({"ESPN": "700", "Sleeper": "111"}, None, False),
+            ({"ESPN": "other", "Sleeper": "111"}, ReviewedDecisionDrift, True),
+            ({"GSIS": "00-0099999", "ESPN": "700", "Sleeper": "111"}, ValueError, False),
+        ):
+            with self.subTest(ids=ids):
+                existing = self.persisted()
+                existing[0].ids["Sleeper"] = "111"
+                existing[1].ids["Tank01"] = "700"
+                named = candidate(ids, source="nflverse.ff-player-ids")
+                before = [dict(c.ids) for c in existing]
+                if error is None:
+                    _apply_current_adjudications([override()], existing, [named],
+                                                 isolate_reviewed_drift=True)
+                    self.assertNotIn("Sleeper", named.ids)
+                    self.assertEqual("900", existing[0].ids["Sleeper"])
+                else:
+                    with self.assertRaises(error) as caught:
+                        _apply_current_adjudications([override()], existing, [named],
+                                                     isolate_reviewed_drift=True)
+                    self.assertEqual(typed, isinstance(caught.exception, ReviewedDecisionDrift))
+                    self.assertEqual(ids, named.ids)
+                    self.assertEqual(before, [c.ids for c in existing])
+
+    def test_isolated_override_does_not_remove_duplicate_unanchored_claims(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        existing = self.persisted()
+        existing[0].ids["Sleeper"] = "111"
+        raw = [candidate({"ESPN": "700", "Sleeper": "111"}, source="nflverse.ff-player-ids"),
+               candidate({"ESPN": "other", "Sleeper": "111"}, source="nflverse.ff-player-ids")]
+        before = [dict(c.ids) for c in [*existing, *raw]]
+        with self.assertRaises(ReviewedDecisionDrift):
+            _apply_current_adjudications([override()], existing, raw, isolate_reviewed_drift=True)
+        self.assertEqual(before, [c.ids for c in [*existing, *raw]])
+
     def test_adjudicated_tokens_are_assignments_plus_anchor_source_link(self):
         self.assertEqual({("Sleeper", "900"), ("Tank01", "700")}, _adjudicated_tokens(override()))
         self.assertEqual(

@@ -869,6 +869,8 @@ def _apply_current_adjudications(
     decisions: list[dict[str, Any]],
     existing_candidates: list[IdentityCandidate],
     current_candidates: list[IdentityCandidate],
+    *,
+    isolate_reviewed_drift: bool = False,
 ) -> tuple[dict[tuple[str, str], tuple[str, tuple[str, ...], str]], list[dict[str, Any]]]:
     """Apply confirmed current adjudications to the candidate evidence.
 
@@ -1038,6 +1040,33 @@ def _apply_current_adjudications(
             provider = str(claim["Provider"])
             external_id = str(claim["ExternalID"])
             upstream = str(claim["Source"])
+            if isolate_reviewed_drift:
+                # The review names a provider claim, not every future row
+                # carrying the same token. Reprove the target-side anchor
+                # before removing it; keep an already vanished old claim
+                # compatible with a completed upstream correction.
+                named = [c for c in current_candidates
+                         if c.source == upstream and c.ids.get(provider) == external_id]
+                targets = [c for c in existing_candidates if c.existing_internal_id == target_id]
+                if not targets:
+                    raise ValueError(f"{provenance}: override target candidate missing")
+                gsis = {c.ids["GSIS"] for c in targets if c.ids.get("GSIS")}
+                anchors = {(str(anchor["Provider"]), str(anchor["ExternalID"]))
+                           for anchor in decision["IndependentAnchors"]}
+                if len(gsis) > 1 or any(c.ids.get("GSIS") and c.ids["GSIS"] not in gsis
+                                        for c in named):
+                    raise ValueError(f"{provenance}: overridden source claim has contradictory GSIS")
+                if any(c.existing_internal_id and c.existing_internal_id != target_id for c in named):
+                    raise ValueError(f"{provenance}: overridden source claim belongs to another persisted identity")
+                if len(named) > 1 or any(not (
+                    (c.ids.get("GSIS") in gsis and c.ids.get("GSIS") is not None)
+                    or any(c.ids.get(key) == value for key, value in anchors)
+                ) for c in named):
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-override-raw-claim-changed",
+                        f"{provenance}: overridden source claim no longer identifies its reviewed target",
+                        token=(provider, external_id),
+                    )
             for candidate in existing_candidates:
                 if (
                     candidate.existing_internal_id == target_id
@@ -1371,6 +1400,7 @@ def build_identities(
                 ]
             }.values()
         ),
+        isolate_reviewed_drift=_isolate_reviewed_drift,
     )
     source_conflicts.extend(overridden_claims)
     persisted_sleeper_ids = {
@@ -1485,6 +1515,20 @@ def build_identities(
     # #1756 reviewed decisions may not silently lose a token or claim it
     # for another component. The ordinary graph remains authoritative.
     for decision in adjudications:
+        if _isolate_reviewed_drift and decision.get("OverriddenUpstreamClaim"):
+            target = decision["TargetCanonicalPlayerID"]
+            assigned = {(a["Provider"], a["ExternalID"]) for a in decision["ProviderAssignments"]}
+            for token in sorted(_adjudicated_tokens(decision)):
+                owners = current_claim_owners.get(token, set())
+                # A replacement must have current evidence. A link token
+                # carried only by persisted identities need not have a
+                # current raw claim, but any observed owner must be exact.
+                if (token in assigned or owners) and owners != {target}:
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-override-final-owner-changed",
+                        f"{decision['Provenance']}: override token owner changed: {token}",
+                        token=token, outsiders=owners - {target},
+                    )
         dob = decision.get("ReviewedBirthDateCorrection")
         if dob:
             target = decision["TargetCanonicalPlayerID"]
