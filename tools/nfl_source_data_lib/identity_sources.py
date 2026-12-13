@@ -389,6 +389,53 @@ def validate_reviewed_birthdate_source_anchors(
         _reviewed_birthdate_source_rows(player_rows, ff_rows, decision)
 
 
+def validate_reviewed_source_gsis_anchors(
+    datasets: dict[str, Dataset], decisions: list[dict[str, Any]],
+) -> None:
+    """Hard raw crosswalk anchor guards, before FF quarantine or decision exclusion.
+
+    Narrowly check exact reviewed FF bridge/suppression selectors and the
+    missing-ESPN fallback. Do not repair rows or require optional ordinary
+    provider claims to exist. Other source and final graph guards stay in
+    the existing builder.
+    """
+    relevant = []
+    for decision in decisions:
+        bridge = decision.get("ReviewedSourceBridge")
+        suppression = decision.get("SuppressedUpstreamClaim")
+        if bridge and (bridge["Source"] == "nflverse.ff-player-ids"
+                       or bridge.get("MissingESPNEvidence")):
+            relevant.append((decision, bridge, False))
+        elif suppression and suppression["Source"] == "nflverse.ff-player-ids":
+            relevant.append((decision, suppression, True))
+    if not relevant:
+        return
+    ff_rows = list(iter_csv(datasets["nflverse.ff-player-ids"].raw_path))
+    player_rows = (list(iter_csv(datasets["nflverse.players"].raw_path))
+                   if any(not suppression for _, _, suppression in relevant) else [])
+    for decision, review, suppression in relevant:
+        gsis = review["GSIS"]
+        provenance = decision["Provenance"]
+        if suppression:
+            # Do not filter by GSIS first: a same-MFL row naming another
+            # NFL person is counterevidence even if the correct row exists.
+            rows = [r for r in ff_rows if clean(r.get("mfl_id")) == review["MFL"]]
+        else:
+            nfl_rows = [r for r in player_rows if clean(r.get("gsis_id")) == gsis]
+            if len(nfl_rows) != 1:
+                raise ValueError(f"{provenance}: reviewed crosswalk NFL GSIS anchor changed or ambiguous")
+            if review["Source"] == "nflverse.ff-player-ids":
+                espn, mfl = review["ESPN"], review["ExternalID"]
+            else:
+                if clean(nfl_rows[0].get("espn_id")):
+                    continue  # the missing-only fallback is not in use
+                espn, mfl = review["ExternalID"], review["MissingESPNEvidence"]["MFL"]
+            rows = [r for r in ff_rows if clean(r.get("espn_id")) == espn
+                    or clean(r.get("mfl_id")) == mfl]
+        if any(clean(r.get("gsis_id")) not in (None, gsis) for r in rows):
+            raise ValueError(f"{provenance}: reviewed crosswalk has contradictory raw GSIS")
+
+
 def _reviewed_birthdate_rows(
     player_rows: list[dict[str, str]],
     ff_rows: list[dict[str, str]],
