@@ -255,7 +255,7 @@ def _verify_graph_input_tree(root: Path, commit: str, tree: str) -> dict[str, An
             or _git(root, "rev-parse", "HEAD^{tree}").decode().strip() != tree):
         raise ValueError("provider graph replay input commit/tree mismatch")
     if any(entry and not entry.startswith(b"H ")
-           for entry in _git(root, "ls-files", "-v", "-z").split(b"\\0")):
+           for entry in _git(root, "ls-files", "-v", "-z").split(b"\0")):
         raise ValueError("provider graph replay requires a complete ordinary index")
     if _git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z",
             "--untracked-files=all"):
@@ -266,10 +266,10 @@ def _verify_graph_input_tree(root: Path, commit: str, tree: str) -> dict[str, An
     for scope in scopes:
         _real_route(root, Path(scope))
     entries = []
-    for entry in _git(root, "ls-tree", "-r", "-z", commit, "--", *scopes).split(b"\\0"):
+    for entry in _git(root, "ls-tree", "-r", "-z", commit, "--", *scopes).split(b"\0"):
         if not entry:
             continue
-        header, name = entry.split(b"\\t", 1)
+        header, name = entry.split(b"\t", 1)
         mode, kind, oid = header.decode("ascii").split()
         relative = Path(name.decode("utf-8"))
         path = _real_route(root, relative)

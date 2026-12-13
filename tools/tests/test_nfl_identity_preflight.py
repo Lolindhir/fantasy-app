@@ -359,7 +359,7 @@ class ProviderGraphDiffTests(unittest.TestCase):
                 "2000": row, "9900": dict(row, player_id="9900", full_name="New Sleeper",
                                           birth_date="2000-01-01"),
             }), encoding="utf-8")
-            (root / ".gitignore").write_text("*.ignored\\n", encoding="utf-8")
+            (root / ".gitignore").write_text("*.ignored\n", encoding="utf-8")
 
             def git(*args):
                 return subprocess.check_output(["git", "-C", str(root), *args]).decode().strip()
