@@ -1277,6 +1277,7 @@ def validate_current_identity_adjudications_against_state(
                             mapping_conflicts=mapping_conflicts,
                             mapping_claims=mapping_claims or [],
                             observation_season=observation_season,
+                            isolate_drift=_isolate_reviewed_drift,
                         ),
                     }
                 )
@@ -1297,10 +1298,18 @@ def validate_current_identity_adjudications_against_state(
                     and not target_aliases.get("PFR")
                 )
                 if not stale_target and (target_ids.get("PFR") or target_aliases.get("PFR")):
-                    raise ValueError(f"{adjudication_id}: suppressed PFR must belong solely to the distinct actual owner")
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-suppression-target-value-changed",
+                        f"{adjudication_id}: suppressed PFR must belong solely to the distinct actual owner",
+                        token=token,
+                    )
                 allowed_owners = source_ids | ({target_id} if stale_target else set())
                 if not token_owners.get(token) or token_owners.get(token) - allowed_owners:
-                    raise ValueError(f"{adjudication_id}: suppressed PFR must belong solely to the distinct actual owner")
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-suppression-owner-changed",
+                        f"{adjudication_id}: suppressed PFR must belong solely to the distinct actual owner",
+                        token=token, outsiders=token_owners.get(token, set()) - allowed_owners,
+                    )
                 check_reviewed_token(token, allowed_owners | {target_id}, tolerate_member_conflict=True)
                 statuses.append({"AdjudicationID": adjudication_id, "Status": "active"})
                 continue
@@ -1310,7 +1319,11 @@ def validate_current_identity_adjudications_against_state(
             if stale:
                 new = bridge["ExternalID"]
                 if target_ids.get("ESPN") not in {stale, new} or target_aliases.get("ESPN"):
-                    raise ValueError(f"{adjudication_id}: target ESPN is neither reviewed old nor new value")
+                    raise non_gsis_decision_drift(
+                        adjudication, "reviewed-stale-target-value-changed",
+                        f"{adjudication_id}: target ESPN is neither reviewed old nor new value",
+                        token=("ESPN", new),
+                    )
                 check_reviewed_token(("ESPN", stale), {target_id})
                 # Only the exact stale target value is exempt from the general
                 # incompatible-target check below. All other providers stay strict.
@@ -1464,6 +1477,7 @@ def _validate_stale_mapping_against_state(
     mapping_conflicts: list[dict[str, Any]],
     mapping_claims: list[dict[str, Any]],
     observation_season: int,
+    isolate_drift: bool = False,
 ) -> str:
     """Prove a mapping-only correction of one stale single-season temporal owner.
 
@@ -1487,10 +1501,22 @@ def _validate_stale_mapping_against_state(
     source = by_id.get(source_id)
     if source is None:
         raise ValueError(f"{adjudication_id}: stale temporal owner is missing: {source_id}")
-    if target_ids.get(provider) != external or target_aliases.get(provider):
-        raise ValueError(f"{adjudication_id}: target must carry exactly the reviewed {provider} token")
-    if token_owners.get(token) != {target_id}:
-        raise ValueError(f"{adjudication_id}: token must be owned solely by the target: {token}")
+    def check_local_owner() -> None:
+        if target_ids.get(provider) != external or target_aliases.get(provider):
+            raise non_gsis_decision_drift(
+                adjudication, "reviewed-stale-mapping-target-changed",
+                f"{adjudication_id}: target must carry exactly the reviewed {provider} token",
+                token=token,
+            )
+        if token_owners.get(token) != {target_id}:
+            raise non_gsis_decision_drift(
+                adjudication, "reviewed-stale-mapping-owner-changed",
+                f"{adjudication_id}: token must be owned solely by the target: {token}",
+                token=token, outsiders=token_owners.get(token, set()) - {target_id},
+            )
+
+    if not isolate_drift:
+        check_local_owner()
     source_gsis = str((source.get("IDs") or {}).get("GSIS") or "").strip()
     if not source_gsis or source_gsis == target_ids.get("GSIS") or (source.get("IDAliases") or {}).get("GSIS"):
         raise ValueError(f"{adjudication_id}: stale owner must be a different GSIS person")
@@ -1520,6 +1546,13 @@ def _validate_stale_mapping_against_state(
         raise ValueError(f"{adjudication_id}: ambiguous stale state for {token}")
     if conflicts and not stale_mappings or stale_mappings and not conflicts:
         raise ValueError(f"{adjudication_id}: stale mapping and conflict must occur together for {token}")
+    if isolate_drift:
+        # Only localized current-token drift is suspendable, after the exact
+        # GSIS and historical interval/pair checks above. A malformed or
+        # overlapping historical retirement remains a hard failure.
+        if token_owners.get(("GSIS", source_gsis)) != {source_id}:
+            raise ValueError(f"{adjudication_id}: stale owner GSIS is not unique")
+        check_local_owner()
     if not conflicts:
         covered = any(
             str(item.get("CanonicalPlayerID")) == target_id

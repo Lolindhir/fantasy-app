@@ -760,6 +760,26 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             with self.subTest(label), self.assertRaises(ValueError):
                 run(mutate)
 
+    def test_isolated_stale_mapping_local_drift_preserves_structural_guards(self) -> None:
+        decision = self._stale_decision()
+        players, conflicts, claims = self._stale_state()
+        players[0]["IDs"]["ESPN"] = "556"
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims,
+                _isolate_reviewed_drift=True,
+            )
+        self.assertEqual("reviewed-stale-mapping-target-changed", caught.exception.reason)
+        # Simultaneous historical interval drift may not be hidden by that
+        # local conflict. The materializer must fail rather than retire it.
+        claims[0]["FirstObservedSeason"] = 2025
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims,
+                _isolate_reviewed_drift=True,
+            )
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
     def test_stale_mapping_builder_keeps_graph_and_retires_only_the_stale_interval(self) -> None:
         from nfl_source_data_lib.identity import _apply_current_adjudications
         from nfl_source_data_lib.provider_mappings import _retire_transferred_claims

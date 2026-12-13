@@ -904,17 +904,28 @@ def _apply_current_adjudications(
                     c for c in current_candidates
                     if c.source == "nflverse.players" and c.ids.get("GSIS") == bridge["GSIS"]
                 ]
-                if len(nfl_rows) != 1 or nfl_rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                if len(nfl_rows) != 1:
                     raise ValueError(f"{provenance}: reviewed FF bridge NFL anchor changed")
+                if nfl_rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-ff-bridge-nfl-espn-changed",
+                        f"{provenance}: reviewed FF bridge NFL anchor changed",
+                        token=("ESPN", bridge["ESPN"]),
+                    )
                 rows = [
                     c for c in current_candidates
                     if c.source == bridge["Source"]
                     and (c.ids.get("ESPN") == bridge["ESPN"]
                          or c.ids.get("MFL") == bridge["ExternalID"])
                 ]
-                if (len(rows) != 1 or rows[0].ids.get("ESPN") != bridge["ESPN"]
-                        or rows[0].ids.get("GSIS") not in (None, bridge["GSIS"])):
+                if any(c.ids.get("GSIS") not in (None, bridge["GSIS"]) for c in rows):
                     raise ValueError(f"{provenance}: reviewed FF bridge changed or ambiguous")
+                if len(rows) != 1 or rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-ff-bridge-token-changed",
+                        f"{provenance}: reviewed FF bridge changed or ambiguous",
+                        token=("MFL", bridge["ExternalID"]),
+                    )
             elif suppression and suppression["Source"] == "nflverse.ff-player-ids":
                 # Pinned by its MFL ID; the row may carry no GSIS or one that is not the target's.
                 rows = [
@@ -1018,12 +1029,20 @@ def _apply_current_adjudications(
                     if not any(c.ids.get(a["Provider"]) == a["ExternalID"] for c in person_rows)
                 )
                 if missing:
-                    raise ValueError(f"{provenance}: reviewed split token evidence changed: {missing}")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-split-token-evidence-changed",
+                        f"{provenance}: reviewed split token evidence changed: {missing}",
+                        token=(provider, external),
+                    )
             elif provider == "ESB" and any(
                 row.ids.get(a["Provider"]) != a["ExternalID"]
                 for a in decision["ProviderAssignments"]
             ):
-                raise ValueError(f"{provenance}: reviewed ESB/NFL/OTC evidence changed")
+                raise non_gsis_decision_drift(
+                    decision, "reviewed-esb-bridge-evidence-changed",
+                    f"{provenance}: reviewed ESB/NFL/OTC evidence changed",
+                    token=(provider, external),
+                )
             stale = decision.get("StaleTargetESPN")
             if stale:
                 if any(c.ids.get("ESPN") == stale for c in current_candidates):
