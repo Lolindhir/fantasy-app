@@ -466,6 +466,128 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(settled, snapshot(candidate))
             self.assertEqual(v1, snapshot(accepted))
 
+    def test_real_reviewed_transfer_history_survives_later_suspension(self):
+        """Actual raw CSV/archived App replay, not an injected mapping reconciliation."""
+        from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
+        from nfl_source_data_lib.materialize import _materialize_converged
+        from provider_mapping_store import load_provider_mappings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            _write_league_manifest(root, 2025)
+            archive = root / "public/data/past_seasons"
+            archive.mkdir()
+            (archive / "Players_2025.json").write_text(json.dumps([
+                {"ID": "2000", "ESPNID": "2", "Name": "Player B", "Position": "WR"},
+            ]))
+            datasets = {d.id: d for d in common_mod.load_registry(root)}
+            identities = root / "data-source/nfl/identities"
+            player_path = identities / "players.json"
+            ledger_path = identities / "redirects.json"
+
+            def players():
+                return {row["CanonicalPlayerID"]: row for row in common_mod.load_json(player_path)["Players"]}
+
+            def token_intervals(payload, field="Mappings"):
+                return [row for row in payload.get(field, [])
+                        if row["Provider"] == "ESPN" and row["ExternalID"] == "2"]
+
+            def snapshot():
+                return {p.relative_to(root).as_posix(): p.read_bytes()
+                        for p in (root / "data-source").rglob("*") if p.is_file()}
+
+            def run(**kwargs):
+                return _materialize_converged(root, datasets, persist_reviewed=True,
+                                              isolate_reviewed_drift=True, **kwargs)
+
+            self.assertTrue(materialize(root, datasets)["converged"])
+            initial = players()
+            target = next(cid for cid, row in initial.items() if row["IDs"].get("GSIS") == "00-0041330")
+            source = next(cid for cid, row in initial.items() if row["IDs"].get("Sleeper") == "2000")
+            self.assertNotEqual(target, source)
+            self.assertTrue(run(migration_receipts=[])["converged"])
+            _write_league_manifest(root, 2026)
+            self.assertTrue(run()["converged"])
+            before_transfer = load_provider_mappings(root)
+            self.assertTrue(any(row["CanonicalPlayerID"] == source and
+                                row["FirstObservedSeason"] == 2025 and row["LastObservedSeason"] == 2026
+                                for row in token_intervals(before_transfer)))
+
+            # The upstream ESPN claim now belongs to the reviewed GSIS target.
+            # Remove the old FF crosswalk claim; leave the old Sleeper owner,
+            # historical archive and draft identity untouched.
+            nfl = datasets["nflverse.players"].raw_path
+            ff = datasets["nflverse.ff-player-ids"].raw_path
+            nfl.write_text(nfl.read_text().replace(",5164879,", ",2,"), encoding="utf-8")
+            ff.write_text(ff.read_text().replace(",2000,2,", ",2000,,"), encoding="utf-8")
+            decision = {
+                "AdjudicationID": "fixture-reviewed-espn-transfer", "Season": 2026,
+                "Status": "confirmed", "ResolutionKind": "current-provider-reassignment",
+                "ConflictPolicy": "reject-active-conflict", "TargetCanonicalPlayerID": target,
+                "SourceCanonicalPlayerIDs": [source],
+                "ProviderAssignments": [{"Provider": "ESPN", "ExternalID": "2"}],
+                "ReviewedSourceBridge": {"Source": "nflverse.players", "GSIS": "00-0041330",
+                                         "Provider": "ESPN", "ExternalID": "2"},
+                "StaleTargetESPN": "5164879",
+                "SubjectLabel": "Fixture", "Rationale": "Exact source transfer",
+                "DecisionAuthority": "test-fixture", "DecisionDate": "2026-01-01",
+                "Evidence": [{"Source": "test-fixture", "Summary": "Reviewed source row"}],
+            }
+            (identities / "current-identity-adjudications.json").write_text(json.dumps({
+                "SchemaVersion": 1, "Adjudications": [decision],
+            }))
+            transferred = run()
+            self.assertTrue(transferred["converged"])
+            self.assertEqual([], transferred["identityWarnings"])
+            self.assertEqual("2", players()[target]["IDs"]["ESPN"])
+            self.assertEqual("2000", players()[source]["IDs"]["Sleeper"])
+            payload = load_provider_mappings(root)
+            expected_prior = [row for row in token_intervals(payload) if row["LastObservedSeason"] < 2026]
+            self.assertEqual([(source, 2025, 2025)], [
+                (row["CanonicalPlayerID"], row["FirstObservedSeason"], row["LastObservedSeason"])
+                for row in expected_prior])
+            self.assertEqual({target}, {row["CanonicalPlayerID"] for row in token_intervals(payload)
+                                       if row["FirstObservedSeason"] <= 2026 <= row["LastObservedSeason"]})
+            reconciliations = token_intervals(payload, "HistoricalMappingReconciliations")
+            self.assertTrue(any(row["Reason"] == "current_identity_adjudication_transfers_current_claim"
+                                and row["CanonicalPlayerID"] == target
+                                and row["RetiredCanonicalPlayerIDs"] == [source]
+                                and row["ObservedSeason"] == 2026 for row in reconciliations))
+            self.assertEqual([], token_intervals(payload, "Conflicts"))
+            before = snapshot()
+            self.assertTrue(run()["converged"])
+            self.assertEqual(before, snapshot())
+
+            # A different observed target ESPN now invalidates the exact
+            # bridge. The reviewed decision must suspend, not undo the
+            # proven older season or reassign the historical Sleeper owner.
+            nfl.write_text(nfl.read_text().replace(",2,", ",3,"), encoding="utf-8")
+            self.assertIn(",3,", nfl.read_text())
+            suspended = run()
+            self.assertTrue(suspended["converged"])
+            self.assertEqual([decision["AdjudicationID"]],
+                             [row["AdjudicationID"] for row in suspended["identityWarnings"]])
+            self.assertEqual("reviewed-source-bridge-changed", suspended["identityWarnings"][0]["Reason"])
+            after = load_provider_mappings(root)
+            self.assertEqual(expected_prior, [row for row in token_intervals(after)
+                                              if row["LastObservedSeason"] < 2026])
+            self.assertEqual(reconciliations, token_intervals(after, "HistoricalMappingReconciliations"))
+            self.assertEqual([], token_intervals(after, "Conflicts"))
+            self.assertEqual(set(initial), set(players()))
+            self.assertEqual("2000", players()[source]["IDs"]["Sleeper"])
+            self.assertNotEqual("2", players()[source]["IDs"].get("ESPN"))
+            self.assertEqual("00-0041330", players()[target]["IDs"]["GSIS"])
+            self.assertEqual({}, load_redirect_map(root))
+            self.assertEqual([], load_reviewed_ledger(root)[1])
+            before = snapshot()
+            again = run()
+            self.assertTrue(again["converged"])
+            self.assertEqual(suspended["identityWarnings"], again["identityWarnings"])
+            self.assertEqual(before, snapshot())
+
     def test_existing_writer_admits_v1_migration_once_without_separate_seed(self):
         from nfl_source_data_lib.identity_redirect import (
             IdentityRedirectError, load_redirect_map, load_reviewed_ledger,
