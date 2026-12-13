@@ -72,6 +72,16 @@ def live_holders(records: list[dict[str, Any]], provider: str, external_id: str)
     return count
 
 
+def _identity_token_owners(records):
+    """Index current primary/alias holders, not historical interval ownership."""
+    owners = defaultdict(set)
+    for row in records:
+        for provider, values in _ids(row).items():
+            for value in values:
+                owners[(provider, value)].add(row["CanonicalPlayerID"])
+    return owners
+
+
 def classify(records: list[dict[str, Any]], conflict_provider: str) -> tuple[str, list[str]]:
     """Return (class, reasons) for the identity records competing for one token."""
 
@@ -115,7 +125,10 @@ def build_report(repo_root: Path) -> dict[str, Any]:
         (Path(repo_root) / DATA_SOURCE_ROOT / "nfl/identities/players.json").read_text(encoding="utf-8")
     )
     by_id = {r["CanonicalPlayerID"]: r for r in identities.get("Players", [])}
+    return _mapping_conflict_report(payload, by_id, _identity_token_owners(by_id.values()))
 
+
+def _mapping_conflict_report(payload, by_id, identity_owners):
     items: list[dict[str, Any]] = []
     for conflict in payload.get("Conflicts", []):
         cids = list(conflict.get("CanonicalPlayerIDs") or [])
@@ -124,10 +137,21 @@ def build_report(repo_root: Path) -> dict[str, Any]:
             cls, reasons = "insufficient-evidence", ["fewer than two resolvable identity records"]
         else:
             cls, reasons = classify(records, str(conflict.get("Provider")))
-        live = live_holders(records, str(conflict.get("Provider")), str(conflict.get("ExternalID")))
+        provider, external = str(conflict.get("Provider")), str(conflict.get("ExternalID"))
+        holders = set(identity_owners.get((provider, external), ()))
+        outside = holders - set(cids)
+        party_class = cls
+        if outside:
+            if cls == "same-person-split-proposal":
+                cls = "insufficient-evidence"
+            reasons = [*reasons, "additional current primary/alias holder outside declared parties; review required"]
+        live = len(holders.intersection(cids))
         items.append(
             {
                 "LiveHolders": live,
+                "CurrentTokenHolderCanonicalPlayerIDs": sorted(holders),
+                "OutsideCurrentHolderCanonicalPlayerIDs": sorted(outside),
+                "PartyClass": party_class,
                 "Provider": conflict.get("Provider"),
                 "ExternalID": conflict.get("ExternalID"),
                 "CanonicalPlayerIDs": cids,
@@ -137,7 +161,9 @@ def build_report(repo_root: Path) -> dict[str, Any]:
             }
         )
     classes = Counter(i["Class"] for i in items)
-    liveness = Counter("live-ambiguity" if i["LiveHolders"] >= 2 else "rederive-candidate" for i in items)
+    liveness = Counter("outside-owner-review" if i["OutsideCurrentHolderCanonicalPlayerIDs"]
+                       else "live-ambiguity" if i["LiveHolders"] >= 2 else "rederive-candidate"
+                       for i in items)
     by_provider = Counter((str(i["Provider"]), i["Class"]) for i in items)
     total = len(items)
     return {
@@ -217,8 +243,12 @@ def review_cases(conflicts, warnings, pairs, season, *, source_conflicts=(), ide
     for row in conflicts:
         parties = sorted(set(row.get("CanonicalPlayerIDs") or []))
         interval = row.get("Seasons") or [None, None]
+        affected = set(parties)
+        # Current holders are not proof of historical interval ownership.
+        if all(type(year) is int for year in interval) and interval[0] <= season <= interval[-1]:
+            affected.update(row.get("OutsideCurrentHolderCanonicalPlayerIDs") or [])
         add(("mapping", row.get("Provider"), row.get("ExternalID"), tuple(interval), tuple(parties)),
-            "mapping-conflict", parties, row, provider=row.get("Provider"),
+            "mapping-conflict", affected, row, provider=row.get("Provider"),
             external=row.get("ExternalID"), seasons=interval)
     for row in warnings:
         parties = row.get("AffectedCanonicalPlayerIDs") or []
@@ -235,6 +265,7 @@ def review_cases(conflicts, warnings, pairs, season, *, source_conflicts=(), ide
         parties = set(row.get("CanonicalPlayerIDs") or [])
         if row.get("CanonicalPlayerID"):
             parties.add(row["CanonicalPlayerID"])
+        declared_parties = set(parties)
         tokens = {(str(key), str(value)) for key, value in (row.get("SuppressedIDs") or {}).items() if value}
         if provider and external:
             tokens.add((str(provider), str(external)))
@@ -262,11 +293,12 @@ def review_cases(conflicts, warnings, pairs, season, *, source_conflicts=(), ide
                 interval = case["Seasons"]
                 if (case["Kind"] == "mapping-conflict" and case["Provider"] == provider
                         and case["ExternalID"] == external
-                        and set(case["AffectedCanonicalPlayerIDs"]) == parties
+                        and set(case["Evidence"][0].get("CanonicalPlayerIDs") or []) == declared_parties
                         and interval and all(type(year) is int for year in interval)
                         and interval[0] <= season <= interval[-1]):
                     if evidence not in case["Evidence"]:
                         case["Evidence"].append(evidence)
+                    case["AffectedCanonicalPlayerIDs"] = sorted(set(case["AffectedCanonicalPlayerIDs"]) | parties)
                     matched = True
         if not matched:
             if provider is None:
@@ -331,13 +363,10 @@ def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) 
     identities = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
     live = {row["CanonicalPlayerID"]: row for row in identities["Players"]}
     redirect = load_redirect_map(repo_root)
-    identity_owners = defaultdict(set)
-    for cid, row in live.items():
-        for provider, values in _ids(row).items():
-            for value in values:
-                identity_owners[(provider, str(value))].add(cid)
+    identity_owners = _identity_token_owners(live.values())
     audit = materialization_result.get("audit") or {}
-    cases = review_cases(build_report(repo_root)["Items"], materialization_result.get("identityWarnings") or [],
+    cases = review_cases(_mapping_conflict_report(payload, live, identity_owners)["Items"],
+                         materialization_result.get("identityWarnings") or [],
                          near_report(repo_root, all_candidates=True)["Pairs"], season,
                          source_conflicts=audit.get("identitySourceMappingConflicts") or [],
                          identity_owners=identity_owners)

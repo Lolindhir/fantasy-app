@@ -94,6 +94,37 @@ class ReportTests(unittest.TestCase):
             self.assertEqual({"same-person-split-proposal": 1}, report["ByClass"])
 
 
+    def test_outside_current_alias_holder_blocks_pairwise_split_proposal(self):
+        import json
+        from provider_mapping_store import write_provider_mappings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ids = root / "data-source/nfl/identities"
+            ids.mkdir(parents=True)
+            a = rec("A", "Same Name", "1990-01-01", "WR", GSIS="00-1", MFL="9")
+            b = rec("B", "Same Name", "1990-01-01", "WR", ESPN="1", MFL="9")
+            c = rec("C", "Other Name", "1995-01-01", "CB", GSIS="00-2", MFL="10")
+            c["IDAliases"] = {"MFL": ["9"]}
+            (ids / "players.json").write_text(json.dumps({"Players": [a, b, c]}), encoding="utf-8")
+            conflict = {"Provider": "MFL", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
+                        "FirstObservedSeason": 2026, "LastObservedSeason": 2026}
+            write_provider_mappings(root, {"SchemaVersion": 2, "TemporalResolution": "season",
+                                          "Mappings": [], "Conflicts": [conflict]})
+            before = {p: p.read_bytes() for p in root.rglob("*.json")}
+            report = pf.build_report(root)
+            item = report["Items"][0]
+            self.assertEqual("same-person-split-proposal", item["PartyClass"])
+            self.assertEqual("insufficient-evidence", item["Class"])
+            self.assertEqual(0.0, report["ProposalShare"])
+            self.assertEqual({"outside-owner-review": 1}, report["ByLiveness"])
+            self.assertEqual(2, item["LiveHolders"])
+            self.assertEqual(["A", "B", "C"], item["CurrentTokenHolderCanonicalPlayerIDs"])
+            self.assertEqual(["C"], item["OutsideCurrentHolderCanonicalPlayerIDs"])
+            self.assertEqual(["A", "B"], item["CanonicalPlayerIDs"])
+            self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*.json")})
+
+
 class ReviewQueueTests(unittest.TestCase):
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
@@ -128,6 +159,25 @@ class ReviewQueueTests(unittest.TestCase):
         self.assertEqual(["A", "B", "C"], quarantined["AffectedCanonicalPlayerIDs"])
         self.assertEqual(["100"], quarantined["Evidence"][0]["AffectedSleeperIDs"])
         self.assertEqual("row", quarantined["Evidence"][0]["QuarantineScope"])
+
+    def test_outside_owners_do_not_collapse_distinct_pair_or_season_cases(self):
+        ab = {"Provider": "MFL", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
+              "Seasons": [2026, 2026], "OutsideCurrentHolderCanonicalPlayerIDs": ["C"]}
+        ac = dict(ab, CanonicalPlayerIDs=["A", "C"], OutsideCurrentHolderCanonicalPlayerIDs=["B"])
+        historical = dict(ab, Seasons=[2025, 2025])
+        source = {"Source": "identity-resolution", "Reason": "provider_id_maps_to_multiple_people",
+                  "Provider": "MFL", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"]}
+        cases = pf.review_cases([ab, ac, historical], [], [], 2026,
+                                source_conflicts=[source], identity_owners={("MFL", "9"): {"A", "B", "C"}})
+        self.assertEqual(3, len(cases))
+        first = next(c for c in cases if c["Evidence"][0] == ab)
+        second = next(c for c in cases if c["Evidence"][0] == ac)
+        old = next(c for c in cases if c["Evidence"][0] == historical)
+        self.assertEqual([ab, source], first["Evidence"])
+        self.assertEqual([ac], second["Evidence"])
+        self.assertEqual(["A", "B", "C"], first["AffectedCanonicalPlayerIDs"])
+        self.assertEqual(["A", "B", "C"], second["AffectedCanonicalPlayerIDs"])
+        self.assertEqual(["A", "B"], old["AffectedCanonicalPlayerIDs"])
 
     def test_configured_inventory_detects_new_missing_and_wrong_provider_scope(self):
         from unittest.mock import patch
