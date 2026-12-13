@@ -3,7 +3,10 @@
 Same accepted Git tree, complete registered materializer scope, no provider
 download, production flag, network publication or persistent checkout writes.
 Both reference and migrated arms use the real materializer. The V2 seed comes
-only from the separately verified current historical receipt population.
+only from the separately verified current historical receipt population. The
+migrated arm exercises the intended private isolation mode, not a second
+compatibility-only replay. This is a fixed-input migration parity gate, not a
+general assertion that all future upstream updates are conflict-free.
 """
 from __future__ import annotations
 
@@ -106,8 +109,16 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             datasets = {item.id: item for item in load_registry(root) if item.materialize}
             self.assertEqual(dataset_ids, set(datasets))
             first_start = time.monotonic()
-            first = _materialize_converged(root, datasets, persist_reviewed=True)
+            first = _materialize_converged(root, datasets, persist_reviewed=True,
+                                            isolate_reviewed_drift=True)
             self.assertIs(first["converged"], True)
+            # A migration on accepted inputs must not silently change existing
+            # outcomes. Any suspension is an explicit discrepancy to review
+            # before cutover, not a permanent ban on safe source conflicts.
+            suspended = [row for row in first.get("identityWarnings", [])
+                         if row.get("Kind") == "reviewed-decision-suspended"]
+            print(f"#1768 current isolation migration suspended={len(suspended)}", flush=True)
+            self.assertFalse(suspended, f"Current migration requires review: {suspended[:10]}")
             persisted = load_json(root / LEDGER)
             self.assertEqual(persisted, first["reviewedLedgerCandidate"])
             self.assertEqual((reference_automatic, expected_receipts), load_reviewed_ledger(root))
@@ -122,8 +133,10 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
                   f"files={len(once[0])} changed={len(changed_paths(root))}", flush=True)
 
             second_start = time.monotonic()
-            second = _materialize_converged(root, datasets, persist_reviewed=True)
+            second = _materialize_converged(root, datasets, persist_reviewed=True,
+                                            isolate_reviewed_drift=True)
             self.assertIs(second["converged"], True)
+            self.assertEqual(first["identityWarnings"], second["identityWarnings"])
             self.assertIs(second["redirectLedgerChanged"], False)
             self.assertEqual(persisted, second["reviewedLedgerCandidate"])
             assert_shadow_noop(second, once, shadow_snapshot(root))
