@@ -1,0 +1,150 @@
+"""CP5j: full current-source V1/V2 migration replay and rollback probe (#1768).
+
+Same accepted Git tree, complete registered materializer scope, no provider
+download, production flag, network publication or persistent checkout writes.
+Both reference and migrated arms use the real materializer. The V2 seed comes
+only from the separately verified current historical receipt population.
+"""
+from __future__ import annotations
+
+import time
+import unittest
+
+from test_nfl_source_canonical_migration_replay import (
+    SOURCE, changed_paths, head, scratch_checkout, status,
+)
+from test_nfl_source_reviewed_merge_replay import (
+    IDENTITIES, LEDGER, PLAYERS, verified_current_migration_candidate,
+)
+from ci_tier import deep_only
+from data_roots import DATA_SOURCE_ROOT
+from nfl_source_data_lib.common import load_json, load_registry, write_json_if_changed
+from nfl_source_data_lib.identity_redirect import (
+    IdentityRedirectError, load_ledger, load_redirect_map, load_reviewed_ledger,
+)
+from nfl_source_data_lib.materialize import _materialize_converged, materialize
+from nfl_source_data_lib.publication_shadow import assert_shadow_noop, shadow_snapshot
+
+
+@deep_only("full current-source V1/V2 migration parity and rollback; no PR-time replay")
+class CurrentReviewedMigrationReplay(unittest.TestCase):
+    def assert_scoped_changes(self, root, before, after):
+        paths = changed_paths(root)
+        self.assertEqual(paths, {name for name in before[0].keys() | after[0].keys()
+                                 if before[0].get(name) != after[0].get(name)})
+        identity_prefix = IDENTITIES.as_posix() + "/"
+        allowed_identity = {PLAYERS.as_posix(), LEDGER.as_posix(),
+                            (IDENTITIES / "provider-mappings.json").as_posix()}
+        for name in sorted(paths):
+            allowed = (name.startswith(f"{DATA_SOURCE_ROOT}/nfl/")
+                       or name == f"{DATA_SOURCE_ROOT}/audits/nfl-source-data-audit.json")
+            if name.startswith(identity_prefix):
+                allowed = (name in allowed_identity or name.startswith(
+                    (IDENTITIES / "provider-mappings").as_posix() + "/"))
+            self.assertTrue(allowed, f"Unexpected migration shadow write: {name}")
+
+    def assert_output_parity(self, reference, migrated):
+        ledger = LEDGER.as_posix()
+        self.assertIn(ledger, reference)
+        self.assertIn(ledger, migrated)
+        # Only the single intentional schema/receipt change is exempt from
+        # byte parity. Its mode, automatic entries and effective map are
+        # independently checked; all other source/canonical files are exact.
+        self.assertEqual(reference[ledger][0], migrated[ledger][0])
+        differences = sorted(name for name in reference.keys() | migrated.keys()
+                             if name != ledger and reference.get(name) != migrated.get(name))
+        self.assertFalse(differences, f"V1/V2 output differences: {len(differences)}: {differences[:25]}")
+
+    def test_current_full_materializer_v2_migration_and_rollback(self):
+        started = time.monotonic()
+        base, initial_status = head(SOURCE), status(SOURCE)
+        self.assertFalse(initial_status, "Requires a clean full working tree")
+        candidate = verified_current_migration_candidate(self, SOURCE)
+        original_effective = load_redirect_map(SOURCE)
+        original = shadow_snapshot(SOURCE)
+        expected_receipts = candidate["ReviewedMergeReceipts"]
+        self.assertEqual(45, len(expected_receipts))
+        self.assertEqual(65, sum(len(row["Duplicates"]) for row in expected_receipts))
+        print(f"#1768 current full migration base={base} "
+              f"decisions={len(expected_receipts)} effective={len(original_effective)}", flush=True)
+
+        # Sequential worktrees avoid a second full writable checkout at once.
+        # Run the existing public V1 producer on the same exact raw inputs.
+        with scratch_checkout(base) as root:
+            initial = shadow_snapshot(root)
+            self.assertEqual(original, initial)
+            datasets = {item.id: item for item in load_registry(root) if item.materialize}
+            dataset_ids = set(datasets)
+            self.assertIn("nflverse.ff-player-ids", datasets)
+            self.assertIn("nflverse.combine", datasets)
+            first_start = time.monotonic()
+            reference_result = materialize(root, datasets, force=False)
+            self.assertIs(reference_result["converged"], True)
+            reference = shadow_snapshot(root)
+            self.assert_scoped_changes(root, initial, reference)
+            self.assertEqual(1, load_json(root / LEDGER)["SchemaVersion"])
+            reference_automatic = load_ledger(root)
+            reference_effective = load_redirect_map(root)
+            reference_ledger_bytes = (root / LEDGER).read_bytes()
+            print(f"#1768 current V1 full reference: PASS "
+                  f"elapsed={time.monotonic()-first_start:.1f}s "
+                  f"changed={len(changed_paths(root))}", flush=True)
+
+        with scratch_checkout(base) as root:
+            initial = shadow_snapshot(root)
+            self.assertEqual(original, initial)
+            # Migrate exactly one ledger in the detached scratch tree, before
+            # invoking the dormant writer. Never infer receipts from absence.
+            self.assertTrue(write_json_if_changed(root / LEDGER, candidate))
+            self.assertEqual({LEDGER.as_posix()}, changed_paths(root))
+            seeded = shadow_snapshot(root)
+            self.assert_output_parity(initial[0], seeded[0])
+            self.assertEqual(original_effective, load_redirect_map(root))
+            self.assertEqual(expected_receipts, load_reviewed_ledger(root)[1])
+            datasets = {item.id: item for item in load_registry(root) if item.materialize}
+            self.assertEqual(dataset_ids, set(datasets))
+            first_start = time.monotonic()
+            first = _materialize_converged(root, datasets, persist_reviewed=True)
+            self.assertIs(first["converged"], True)
+            persisted = load_json(root / LEDGER)
+            self.assertEqual(persisted, first["reviewedLedgerCandidate"])
+            self.assertEqual((reference_automatic, expected_receipts), load_reviewed_ledger(root))
+            self.assertEqual(reference_effective, load_redirect_map(root))
+            once = shadow_snapshot(root)
+            self.assert_scoped_changes(root, initial, once)
+            self.assert_output_parity(reference[0], once[0])
+            self.assertEqual(reference_result, {key: value for key, value in first.items()
+                                              if key != "reviewedLedgerCandidate"})
+            print(f"#1768 current full V1/V2 output/reader/mapping/partition parity: PASS "
+                  f"elapsed={time.monotonic()-first_start:.1f}s "
+                  f"files={len(once[0])} changed={len(changed_paths(root))}", flush=True)
+
+            second_start = time.monotonic()
+            second = _materialize_converged(root, datasets, persist_reviewed=True)
+            self.assertIs(second["converged"], True)
+            self.assertIs(second["redirectLedgerChanged"], False)
+            self.assertEqual(persisted, second["reviewedLedgerCandidate"])
+            assert_shadow_noop(second, once, shadow_snapshot(root))
+            print(f"#1768 current full V2 persisted second strict no-op: PASS "
+                  f"elapsed={time.monotonic()-second_start:.1f}s", flush=True)
+
+            # Rollback rehearsal on the same fixed input state: restore the
+            # actual V1 reference ledger bytes, not a guessed reverse payload.
+            # V1 code is still available; no V2-only output besides the ledger
+            # may survive. This is not a live rollback authorization.
+            (root / LEDGER).write_bytes(reference_ledger_bytes)
+            self.assertEqual(reference, shadow_snapshot(root))
+            self.assertEqual(reference_automatic, load_ledger(root))
+            self.assertEqual(reference_effective, load_redirect_map(root))
+            with self.assertRaises(IdentityRedirectError):
+                load_reviewed_ledger(root)
+            print("#1768 current exact V1 rollback inventory/reader parity: PASS", flush=True)
+
+        self.assertEqual(base, head(SOURCE))
+        self.assertEqual(initial_status, status(SOURCE))
+        self.assertEqual(original, shadow_snapshot(SOURCE))
+        print(f"#1768 current full migration/replay total={time.monotonic()-started:.1f}s", flush=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

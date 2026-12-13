@@ -338,102 +338,119 @@ layne-pryor ca6176f260ec963f238e 00-0040792 1db59d598591fe5d7c2b 9f4f9870178629d
 )
 
 
+def verified_current_migration_candidate(case: unittest.TestCase, root: Path) -> dict:
+    """One historical-evidence gate for population and full scratch replay.
+
+    This is test-only evidence, never a production migration producer.
+    Require a complete V1 source tree and exact current declaration coverage.
+    """
+    live = players_by_id(load_json(root / PLAYERS))
+    declarations = load_json(root / DECISIONS)["Adjudications"]
+    automatic = load_ledger(root)
+    case.assertEqual(1, load_json(root / LEDGER)["SchemaVersion"],
+                     "Replace this temporary V1 migration test at coordinated cutover")
+    # Group only independently proven historical IDs into complete receipts.
+    # Smith spans two separate historical publications.
+    proven = {}
+    witnessed = set()
+
+    def add(decision, target, gsis, duplicate):
+        case.assertNotIn(duplicate, witnessed)
+        witnessed.add(duplicate)
+        case.assertNotIn(duplicate, live)
+        case.assertEqual(gsis, live[target]["IDs"]["GSIS"])
+        receipt = proven.setdefault(decision, {
+            "AdjudicationID": decision, "Target": target, "Duplicates": [],
+        })
+        case.assertEqual(target, receipt["Target"])
+        receipt["Duplicates"].append(duplicate)
+
+    for pre, post, rows in HISTORICAL_PUBLICATIONS:
+        for row in rows.strip().splitlines():
+            decision, target, gsis, *duplicates = row.split()
+            if not decision.startswith("2026-"):
+                decision = "2026-pair-merge-" + decision
+            with case.subTest(pre=pre, post=post, decision=decision):
+                for duplicate in duplicates:
+                    add(decision, "NFLP-" + target, gsis, "NFLP-" + duplicate)
+    case.assertEqual(64, len(witnessed))
+    # Desrosiers is proven by the exact historical replay in this Deep shard,
+    # not a persisted-live-to-absent transition.
+    add(DECISION, TARGET, GSIS, DUPLICATE)
+    case.assertEqual(65, len(witnessed))
+    case.assertEqual(45, len(proven))
+    receipts = sorted(proven.values(), key=lambda row: row["AdjudicationID"])
+    for receipt in receipts:
+        receipt["Duplicates"].sort()
+
+    current = [row for row in declarations if row.get("ResolutionKind") == MERGE_KIND]
+    case.assertEqual(len(receipts), len(current))
+    case.assertTrue(all(row["Status"] == "confirmed" for row in current))
+    case.assertEqual(receipts, sorted([
+        {"AdjudicationID": row["AdjudicationID"],
+         "Target": row["TargetCanonicalPlayerID"],
+         "Duplicates": sorted(row["DuplicateCanonicalPlayerIDs"])}
+        for row in current
+    ], key=lambda row: row["AdjudicationID"]))
+    case.assertFalse(witnessed.intersection(automatic))
+
+    mappings = load_provider_mappings(root)
+    case.assertIsNotNone(mappings)
+    # No fabricated builder applications: the independently inspected
+    # historical evidence is supplied as previous completed receipts.
+    verified = _reviewed_receipts_for_pass(
+        declarations, [], receipts, automatic, live, mappings,
+    )
+    case.assertEqual(receipts, verified)
+
+    smith = "NFLP-10f761166d419572f3e3"
+    davis = "NFLP-63b55e435b64ec80c9b6"
+    case.assertEqual("00-0028913", live[davis]["IDs"]["GSIS"])
+    for provider, external in (("ESPN", "15256"), ("PFR", "DaviBr01"), ("PFF", "7281")):
+        with case.subTest(provider=provider, external=external):
+            rows = [row for row in mappings["Mappings"]
+                    if row["Provider"] == provider and row["ExternalID"] == external]
+            case.assertEqual(external, live[davis]["IDs"][provider])
+            case.assertNotEqual(external, live[smith]["IDs"].get(provider))
+            owners = {row["CanonicalPlayerID"] for row in rows
+                      if int(row.get("FirstObservedSeason") or SEASON) <= SEASON
+                      <= int(row.get("LastObservedSeason") or SEASON)}
+            case.assertEqual({davis}, owners)
+            case.assertFalse(any(row["Provider"] == provider and row["ExternalID"] == external
+                                 for row in mappings.get("Conflicts", [])))
+            if provider == "ESPN":
+                case.assertIn((smith, 2021, 2025), {
+                    (row["CanonicalPlayerID"], row["FirstObservedSeason"], row["LastObservedSeason"])
+                    for row in rows
+                })
+    pryor = live["NFLP-ca6176f260ec963f238e"]["IDs"]
+    case.assertEqual("00-0040792", pryor["GSIS"])
+    case.assertEqual("PRY456541", pryor["ESB"])
+
+    candidate = _final_reviewed_candidate(root, verified)
+    case.assertEqual(2, candidate["SchemaVersion"])
+    case.assertEqual(receipts, candidate["ReviewedMergeReceipts"])
+    case.assertEqual(automatic, {row["Duplicate"]: row["Target"]
+                                 for row in candidate["Redirects"]})
+    legacy = load_redirect_map(root)
+    case.assertEqual(len(automatic) + len(witnessed), len(legacy))
+
+    return candidate
+
+
 @deep_only("current V1 migration population proof; full mapping and partition validation")
 class CurrentReviewedMigrationPopulation(unittest.TestCase):
     def test_migration_candidate_from_independent_historical_evidence(self):
         started = time.monotonic()
         base, initial_status = head(SOURCE), status(SOURCE)
         self.assertFalse(initial_status, "Requires a clean full working tree")
+        candidate = verified_current_migration_candidate(self, SOURCE)
         live = players_by_id(load_json(SOURCE / PLAYERS))
         declarations = load_json(SOURCE / DECISIONS)["Adjudications"]
         automatic = load_ledger(SOURCE)
-        self.assertEqual(1, load_json(SOURCE / LEDGER)["SchemaVersion"],
-                         "Replace this temporary V1 migration test at coordinated cutover")
-        # Group only independently proven historical IDs into complete receipts.
-        # Smith spans two separate historical publications.
-        proven = {}
-        witnessed = set()
-
-        def add(decision, target, gsis, duplicate):
-            self.assertNotIn(duplicate, witnessed)
-            witnessed.add(duplicate)
-            self.assertNotIn(duplicate, live)
-            self.assertEqual(gsis, live[target]["IDs"]["GSIS"])
-            receipt = proven.setdefault(decision, {
-                "AdjudicationID": decision, "Target": target, "Duplicates": [],
-            })
-            self.assertEqual(target, receipt["Target"])
-            receipt["Duplicates"].append(duplicate)
-
-        for pre, post, rows in HISTORICAL_PUBLICATIONS:
-            for row in rows.strip().splitlines():
-                decision, target, gsis, *duplicates = row.split()
-                if not decision.startswith("2026-"):
-                    decision = "2026-pair-merge-" + decision
-                with self.subTest(pre=pre, post=post, decision=decision):
-                    for duplicate in duplicates:
-                        add(decision, "NFLP-" + target, gsis, "NFLP-" + duplicate)
-        self.assertEqual(64, len(witnessed))
-        # Desrosiers is proven by the exact historical replay in this Deep shard,
-        # not a persisted-live-to-absent transition.
-        add(DECISION, TARGET, GSIS, DUPLICATE)
-        self.assertEqual(65, len(witnessed))
-        self.assertEqual(45, len(proven))
-        receipts = sorted(proven.values(), key=lambda row: row["AdjudicationID"])
-        for receipt in receipts:
-            receipt["Duplicates"].sort()
-
-        current = [row for row in declarations if row.get("ResolutionKind") == MERGE_KIND]
-        self.assertEqual(len(receipts), len(current))
-        self.assertTrue(all(row["Status"] == "confirmed" for row in current))
-        self.assertEqual(receipts, sorted([
-            {"AdjudicationID": row["AdjudicationID"],
-             "Target": row["TargetCanonicalPlayerID"],
-             "Duplicates": sorted(row["DuplicateCanonicalPlayerIDs"])}
-            for row in current
-        ], key=lambda row: row["AdjudicationID"]))
-        self.assertFalse(witnessed.intersection(automatic))
-
-        mappings = load_provider_mappings(SOURCE)
-        self.assertIsNotNone(mappings)
-        # No fabricated builder applications: the independently inspected
-        # historical evidence is supplied as previous completed receipts.
-        verified = _reviewed_receipts_for_pass(
-            declarations, [], receipts, automatic, live, mappings,
-        )
-        self.assertEqual(receipts, verified)
-
-        smith = "NFLP-10f761166d419572f3e3"
-        davis = "NFLP-63b55e435b64ec80c9b6"
-        self.assertEqual("00-0028913", live[davis]["IDs"]["GSIS"])
-        for provider, external in (("ESPN", "15256"), ("PFR", "DaviBr01"), ("PFF", "7281")):
-            with self.subTest(provider=provider, external=external):
-                rows = [row for row in mappings["Mappings"]
-                        if row["Provider"] == provider and row["ExternalID"] == external]
-                self.assertEqual(external, live[davis]["IDs"][provider])
-                self.assertNotEqual(external, live[smith]["IDs"].get(provider))
-                owners = {row["CanonicalPlayerID"] for row in rows
-                          if int(row.get("FirstObservedSeason") or SEASON) <= SEASON
-                          <= int(row.get("LastObservedSeason") or SEASON)}
-                self.assertEqual({davis}, owners)
-                self.assertFalse(any(row["Provider"] == provider and row["ExternalID"] == external
-                                     for row in mappings.get("Conflicts", [])))
-                if provider == "ESPN":
-                    self.assertIn((smith, 2021, 2025), {
-                        (row["CanonicalPlayerID"], row["FirstObservedSeason"], row["LastObservedSeason"])
-                        for row in rows
-                    })
-        pryor = live["NFLP-ca6176f260ec963f238e"]["IDs"]
-        self.assertEqual("00-0040792", pryor["GSIS"])
-        self.assertEqual("PRY456541", pryor["ESB"])
-
-        candidate = _final_reviewed_candidate(SOURCE, verified)
-        self.assertEqual(2, candidate["SchemaVersion"])
-        self.assertEqual(receipts, candidate["ReviewedMergeReceipts"])
-        self.assertEqual(automatic, {row["Duplicate"]: row["Target"]
-                                     for row in candidate["Redirects"]})
+        receipts = candidate["ReviewedMergeReceipts"]
+        witnessed = {duplicate for receipt in receipts for duplicate in receipt["Duplicates"]}
         legacy = load_redirect_map(SOURCE)
-        self.assertEqual(len(automatic) + len(witnessed), len(legacy))
 
         # Only a tiny disposable reader root is written. The real registry,
         # mapping store, partitions and V1 ledger remain untouched.
