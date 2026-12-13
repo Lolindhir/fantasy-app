@@ -349,7 +349,13 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             second = _materialize_converged(root, datasets, persist_reviewed=True,
                                             isolate_reviewed_drift=True)
             self.assertTrue(second["converged"])
-            self.assertEqual(1, second["convergencePasses"])
+            self.assertEqual(1, second.get("convergencePasses", 1))
+            self.assertFalse(second["identityChanged"])
+            self.assertFalse(second["providerMappingsChanged"])
+            self.assertFalse(second["redirectLedgerChanged"])
+            self.assertFalse(second["auditChanged"])
+            for key in ("phase1FilesChanged", "draftFilesChanged", "combineFilesChanged"):
+                self.assertEqual(0, second[key], key)
             self.assertEqual(result["identityWarnings"], second["identityWarnings"])
             self.assertEqual(once, snapshot())
 

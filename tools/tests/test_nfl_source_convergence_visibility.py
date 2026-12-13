@@ -6,6 +6,7 @@ import io
 import json
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -68,8 +69,25 @@ class ConvergenceVisibilityTests(unittest.TestCase):
 
     def test_workflow_summary_reports_passes_and_vanished_tokens(self):
         workflow = (ROOT / ".github/workflows/sync-nfl-source-data.yml").read_text(encoding="utf-8")
-        for needle in ("Identity convergence passes", "identityWarnings", "Reviewed identity token vanished"):
-            self.assertIn(needle, workflow)
+        # Execute the actual workflow summary's Python body with a miniature
+        # materializer result. The warning renderer now lives in a shared helper;
+        # checking only a literal in YAML would no longer prove its behavior.
+        start = 'python - "$materialize_log" "$materialization_scope" >> "$GITHUB_STEP_SUMMARY" <<\'PY\'\n'
+        self.assertEqual(1, workflow.count(start))
+        body = textwrap.dedent(workflow.split(start, 1)[1].split("\n          PY", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "materialize.json"
+            log.write_text(json.dumps(dict(SETTLED, convergencePasses=2, converged=True,
+                                           identityWarnings=[WARNING])), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with mock.patch.object(sys, "argv", ["-", str(log), "full"]), \
+                    mock.patch.object(sys, "path", [str(ROOT), *sys.path]), \
+                    contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                exec(compile(body, "workflow-summary", "exec"), {})
+            self.assertIn("Identity convergence passes: 2 (converged=True)", stdout.getvalue())
+            self.assertIn("adj-1: reviewed token Yahoo 28833 no longer reported upstream", stdout.getvalue())
+            self.assertIn("::warning title=Reviewed identity token vanished::adj-1:", stderr.getvalue())
+            self.assertIn("::warning title=Identity needed 2 passes::", stderr.getvalue())
 
 
 class ReviewedReceiptConvergenceTests(unittest.TestCase):
