@@ -686,6 +686,58 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
                 _isolate_reviewed_drift=True)
         self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
+    def test_isolated_override_rejects_third_party_anchor_ownership(self) -> None:
+        decision = load_one(self._override_entry())
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {}}
+        for provider in ("ESPN", "Tank01"):
+            mapping = {"Provider": provider, "ExternalID": "4361994",
+                       "CanonicalPlayerID": "NFLP-third",
+                       "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+            for players, conflicts, claims in (
+                (self._override_state() + [{**third, "IDs": {provider: "4361994"}}], [], []),
+                (self._override_state() + [third], [], [mapping]),
+                (self._override_state() + [third], [
+                    {**mapping, "CanonicalPlayerIDs": ["NFLP-third", "NFLP-target"]}
+                ], []),
+            ):
+                with self.subTest(provider=provider, claims=claims, conflicts=conflicts):
+                    with self.assertRaises(ReviewedDecisionDrift) as caught:
+                        validate_current_identity_adjudications_against_state(
+                            [decision], players, conflicts, 2026, mapping_claims=claims,
+                            _isolate_reviewed_drift=True)
+                    self.assertEqual("reviewed-override-anchor-owner-changed", caught.exception.reason)
+                    self.assertIn("NFLP-third", caught.exception.affected_ids)
+            # A prior-season mapping is not current counterevidence.
+            for valid in ({**mapping, "LastObservedSeason": 2025},
+                          {**mapping, "CanonicalPlayerID": "NFLP-provisional"}):
+                self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                    [decision], self._override_state(), [], 2026, mapping_claims=[valid],
+                    _isolate_reviewed_drift=True)[0]["Status"])
+            # Preserve the current V1 behavior until separate activation.
+            self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                [decision], self._override_state(), [], 2026, mapping_claims=[mapping])[0]["Status"])
+
+    def test_isolated_override_gsis_mapping_precedes_local_replacement_drift(self) -> None:
+        decision = load_one(self._override_entry())
+        decision["IndependentAnchors"] = [
+            {"Provider": "GSIS", "SourceProvider": "Tank01", "ExternalID": "00-0039677"}
+        ]
+        state = self._override_state()
+        state[1]["IDs"]["Tank01"] = "00-0039677"
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {"Sleeper": "11558"}}
+        mapping = {"Provider": "GSIS", "ExternalID": "00-0039677",
+                   "CanonicalPlayerID": "NFLP-third",
+                   "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+        for players in (state, state + [third]):
+            with self.assertRaisesRegex(ValueError, "override GSIS anchor/owner changed") as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], players, [], 2026, mapping_claims=[mapping],
+                    _isolate_reviewed_drift=True)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], state, [], 2026, mapping_claims=[{**mapping, "LastObservedSeason": 2025}],
+            _isolate_reviewed_drift=True)[0]["Status"])
+
     # --- Issue #1779: stale-temporal-mapping-retirement (mapping-only) ---------
     @classmethod
     def _stale(cls, provider: str = "ESPN") -> dict[str, Any]:
