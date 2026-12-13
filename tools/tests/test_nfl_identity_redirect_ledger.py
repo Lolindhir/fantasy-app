@@ -130,6 +130,28 @@ class ReviewedLedgerMigrationTests(unittest.TestCase):
         with self.assertRaises(ir.IdentityRedirectError):
             self.prepare(automatic={**self.auto, "B": "U"})
 
+    def test_legacy_rollback_requires_exact_automatic_and_effective_parity(self):
+        declarations = [{"ResolutionKind": ir.MERGE_KIND,
+                         "AdjudicationID": "decision", "TargetCanonicalPlayerID": "U",
+                         "DuplicateCanonicalPlayerIDs": ["B", "C"]}]
+        candidate = self.prepare()
+        legacy = ir.ledger_payload(self.auto)
+        ir.validate_legacy_rollback(candidate, legacy, declarations,
+                                    live_identities=self.live)
+        pending = {"ResolutionKind": ir.MERGE_KIND, "AdjudicationID": "pending",
+                   "TargetCanonicalPlayerID": "U", "DuplicateCanonicalPlayerIDs": ["P"]}
+        for decisions in ([], [*declarations, pending]):
+            with self.subTest(decisions=decisions), self.assertRaisesRegex(
+                    ir.IdentityRedirectError, "effective redirects"):
+                ir.validate_legacy_rollback(candidate, legacy, decisions,
+                                            live_identities=self.live)
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "automatic redirects"):
+            ir.validate_legacy_rollback(candidate, ir.ledger_payload({}), declarations,
+                                        live_identities=self.live)
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "still live"):
+            ir.validate_legacy_rollback(candidate, legacy, declarations,
+                                        live_identities={**self.live, "B": {}})
+
     def test_v1_loader_rejects_v2_and_other_incompatible_documents(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

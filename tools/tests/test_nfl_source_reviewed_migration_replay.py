@@ -7,6 +7,7 @@ only from the separately verified current historical receipt population.
 """
 from __future__ import annotations
 
+import json
 import time
 import unittest
 
@@ -14,13 +15,14 @@ from test_nfl_source_canonical_migration_replay import (
     SOURCE, changed_paths, head, scratch_checkout, status,
 )
 from test_nfl_source_reviewed_merge_replay import (
-    IDENTITIES, LEDGER, PLAYERS, verified_current_migration_candidate,
+    DECISIONS, IDENTITIES, LEDGER, PLAYERS, verified_current_migration_candidate,
 )
 from ci_tier import deep_only
 from data_roots import DATA_SOURCE_ROOT
 from nfl_source_data_lib.common import load_json, load_registry, write_json_if_changed
 from nfl_source_data_lib.identity_redirect import (
     IdentityRedirectError, load_ledger, load_redirect_map, load_reviewed_ledger,
+    validate_legacy_rollback,
 )
 from nfl_source_data_lib.materialize import _materialize_converged, materialize
 from nfl_source_data_lib.publication_shadow import assert_shadow_noop, shadow_snapshot
@@ -132,6 +134,12 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             # actual V1 reference ledger bytes, not a guessed reverse payload.
             # V1 code is still available; no V2-only output besides the ledger
             # may survive. This is not a live rollback authorization.
+            validate_legacy_rollback(
+                persisted, json.loads(reference_ledger_bytes),
+                load_json(root / DECISIONS)["Adjudications"],
+                live_identities={row["CanonicalPlayerID"]: row
+                                 for row in load_json(root / PLAYERS)["Players"]},
+            )
             (root / LEDGER).write_bytes(reference_ledger_bytes)
             self.assertEqual(reference, shadow_snapshot(root))
             self.assertEqual(reference_automatic, load_ledger(root))

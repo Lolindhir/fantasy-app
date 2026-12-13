@@ -772,6 +772,37 @@ print('AC6A_WRITES=' + json.dumps(summaries))
         from league_metadata import list_league_ids
 
         checkout = TOOLS.parent
+        # Exercise the existing real consumer restore against a genuine
+        # migrated input, not a second duplicate expensive replay. Before
+        # cutover seed only the independently proven ledger in a detached
+        # copy; after cutover the actual accepted V2 inputs serve directly.
+        from test_nfl_source_canonical_migration_replay import (
+            changed_paths, head, scratch_checkout, status,
+        )
+        from test_nfl_source_reviewed_merge_replay import (
+            LEDGER, verified_current_migration_candidate,
+        )
+        from nfl_source_data_lib.common import load_json, write_json_if_changed
+        from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
+
+        if load_json(checkout / LEDGER)["SchemaVersion"] == 1:
+            candidate = verified_current_migration_candidate(self, checkout)
+            original = checkout
+            base, before = head(original), status(original)
+            self.assertFalse(before)
+            def assert_original_unchanged():
+                self.assertEqual(base, head(original))
+                self.assertEqual(before, status(original))
+            self.addCleanup(assert_original_unchanged)
+            checkout = self.enterContext(scratch_checkout(base))
+            legacy = load_redirect_map(original)
+            self.assertTrue(write_json_if_changed(checkout / LEDGER, candidate))
+            self.assertEqual({LEDGER.as_posix()}, changed_paths(checkout))
+            self.assertEqual(legacy, load_redirect_map(checkout))
+            self.assertEqual(candidate["ReviewedMergeReceipts"], load_reviewed_ledger(checkout)[1])
+        else:
+            load_reviewed_ledger(checkout)
+        print("#1768 consumer restore uses validated V2 ledger input", flush=True)
         targets = discover_scored_weeks(checkout)
         by_season = {}
         for league, year, week in targets:

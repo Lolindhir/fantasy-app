@@ -413,6 +413,38 @@ def reviewed_ledger_migration_payload(
     return _format_reviewed_ledger(automatic, receipts)
 
 
+def validate_legacy_rollback(
+    reviewed_payload: Any,
+    legacy_payload: Any,
+    decisions: Iterable[Mapping[str, Any]],
+    *,
+    live_identities: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Read-only precondition for a paired rollback; never construct or write V1.
+
+    A V1 reader activates all declared merges, including pending ones, and
+    cannot retain a completed receipt whose declaration has been removed.
+    Restoring old bytes is safe only when both the automatic ownership class
+    and the entire effective map still agree. This is necessary, not sufficient:
+    operational rollback also needs the pinned source/mapping/partition state,
+    writer compatibility, publication guards and authorization.
+    """
+    entries = list(decisions)
+    automatic, receipts = _parse_v2_ledger(reviewed_payload, entries)
+    collect_reviewed_merge_receipts(
+        entries, (), receipts, automatic=automatic, live_identities=live_identities,
+    )
+    if _parse_v1_ledger(legacy_payload) != automatic:
+        raise IdentityRedirectError("legacy rollback changes automatic redirects")
+    expected = dict(automatic)
+    for receipt in receipts:
+        expected.update((duplicate, receipt["Target"]) for duplicate in receipt["Duplicates"])
+    legacy = {**automatic, **build_redirect_map(entries)}
+    if legacy != expected:
+        raise IdentityRedirectError("legacy rollback changes effective redirects")
+    validate_redirect_map(legacy, live_identities)
+
+
 def _parse_adjudications(payload: Any, path: Path) -> list[Any]:
     entries = payload.get("Adjudications") if isinstance(payload, dict) else None
     if not isinstance(entries, list):
