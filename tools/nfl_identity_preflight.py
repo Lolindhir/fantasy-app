@@ -240,6 +240,95 @@ def compare_persisted_mapping_evidence(before, after, *, observation_season: int
     }
 
 
+def capture_tracked_reference_evidence(repo_root: Path, affected_ids: set[str], *,
+                                       effective_redirects: dict[str, str],
+                                       live_ids: set[str]) -> dict[str, Any]:
+    """Inventory existing tracked references, not semantic consumer joins.
+
+    This is a read-only diagnostic on an immutable caller-owned checkout.
+    Lexical occurrences are deliberately distinguished from actual JSON
+    CanonicalPlayerID fields. Only legacy canonical NFL partitions have
+    the existing resolve_loaded contract; other layers are lexical only.
+    No absence of hits, live redirect target, or unchanged count is an
+    admission decision or a proof of a downstream restore.
+    """
+    from canonical_routing import _git, _real_route
+    from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT
+    from nfl_source_data_lib.identity_redirect import resolve_canonical_id
+
+    root = Path(repo_root).absolute()
+    if any(not isinstance(cid, str) or not re.fullmatch(r"NFLP-[0-9a-f]{20}", cid)
+           for cid in affected_ids):
+        raise ValueError("reference evidence requires exact canonical NFL player IDs")
+    scopes = (f"{DATA_SOURCE_ROOT}/nfl", f"{DATA_SOURCE_ROOT}/leagues",
+              f"{DATA_SOURCE_ROOT}/market", DATA_CANONICAL_ROOT,
+              DATA_DERIVED_ROOT, DATA_META_ROOT, "public/data")
+    pattern = re.compile(rb"(?<![A-Za-z0-9_-])NFLP-[0-9a-f]{20}(?![A-Za-z0-9_-])")
+    wanted = {cid.encode("ascii") for cid in affected_ids}
+    files = []
+    scanned = 0
+
+    def field_counts(value, counts):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key == "CanonicalPlayerID" and isinstance(child, str) and child in affected_ids:
+                    counts[child] += 1
+                else:
+                    field_counts(child, counts)
+        elif isinstance(value, list):
+            for child in value:
+                field_counts(child, counts)
+
+    if wanted:
+        tracked = _git(root, "ls-files", "-z", "--", *scopes).split(b"\0")
+        for raw_name in sorted(set(tracked) - {b""}):
+            name = raw_name.decode("utf-8")
+            relative = Path(name)
+            if relative.suffix.lower() not in {".json", ".csv"}:
+                continue
+            if relative.parts[:3] == (DATA_SOURCE_ROOT, "nfl", "identities"):
+                continue
+            path = _real_route(root, relative)
+            if not path.is_file():
+                raise ValueError(f"missing tracked reference evidence file: {relative}")
+            scanned += 1
+            content = path.read_bytes()
+            counts = Counter(match.group().decode("ascii") for match in pattern.finditer(content)
+                             if match.group() in wanted)
+            if not counts:
+                continue
+            layer = next(scope for scope in scopes if name.startswith(scope + "/"))
+            # Match the existing resolve_loaded path scope, not an imagined
+            # generic redirect policy for App, League, Derived or platform.
+            reader_scope = (relative.suffix == ".json"
+                            and relative.parts[:2] == (DATA_SOURCE_ROOT, "nfl")
+                            and relative.parts[2] not in {"identities", "platform"})
+            fields = Counter()
+            if reader_scope:
+                field_counts(json.loads(content), fields)
+            rows = []
+            for cid in sorted(counts.keys() | fields.keys()):
+                row = {"CanonicalPlayerID": cid, "LexicalOccurrences": counts[cid]}
+                if reader_scope:
+                    resolved = resolve_canonical_id(effective_redirects, cid)
+                    row.update({"CanonicalFieldOccurrences": fields[cid],
+                                "OtherLexicalOccurrences": max(0, counts[cid] - fields[cid]),
+                                "ResolvedCanonicalPlayerID": resolved if fields[cid] else None,
+                                "ResolvedOwnerIsLive": resolved in live_ids if fields[cid] else None})
+                rows.append(row)
+            files.append({"Path": name, "Layer": layer, "CanonicalNFLReaderScope": reader_scope,
+                          "References": rows})
+
+    observed = {row["CanonicalPlayerID"] for file in files for row in file["References"]}
+    return {
+        "ReadOnly": True, "Scope": "tracked-json-csv-reference-inventory",
+        "InputScopes": list(scopes), "ScannedFiles": scanned, "AffectedIDCount": len(affected_ids),
+        "Files": files, "IDsWithoutObservedReferences": sorted(affected_ids - observed),
+        "LexicalOccurrences": sum(row["LexicalOccurrences"] for file in files for row in file["References"]),
+        "DownstreamReplayVerified": False, "AutomationRate": None,
+    }
+
+
 def build_provider_graph_diff(repo_root: Path,
                               proposed_raw: dict[str, tuple[Path, str, str]], *,
                               observation_season: int, identity_mode: str) -> dict[str, Any]:

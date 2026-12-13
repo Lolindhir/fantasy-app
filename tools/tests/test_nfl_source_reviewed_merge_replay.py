@@ -700,6 +700,20 @@ class HistoricalProviderGraphReplay(unittest.TestCase):
                 result = {"Status": "graph-built", "CanonicalCount": len(canonical),
                           "ExistingAutomaticMergeCandidates": auto}
             emit("complete-historical-candidate", result)
+            # Existing historical references, not candidate-published output.
+            # Scope includes tracked Derived/App/League/Market/Meta files;
+            # only NFL canonical fields use the modeled redirect reader.
+            from nfl_identity_preflight import capture_tracked_reference_evidence
+            reference = capture_tracked_reference_evidence(
+                root, {cid for pair in HISTORICAL_COLLISION_PAIRS for cid in pair},
+                effective_redirects=load_redirect_map(root),
+                live_ids=set(players_by_id(load_json(root / PLAYERS))),
+            )
+            print("PROVIDER_REPLAY_REFERENCE_SUMMARY " + json.dumps(
+                {key: value for key, value in reference.items() if key != "Files"},
+                sort_keys=True), flush=True)
+            for file in reference["Files"]:
+                print("PROVIDER_REPLAY_REFERENCE_FILE " + json.dumps(file, sort_keys=True), flush=True)
             self.assertEqual(pin, _verify_graph_input_tree(root, PROVIDER_POST_COMMIT, PROVIDER_POST_TREE))
             self.assertFalse(status(root))
         self.assertEqual(execution_commit, head(SOURCE))

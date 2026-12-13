@@ -441,6 +441,55 @@ class PersistedMappingImpactTests(unittest.TestCase):
             pf.compare_persisted_mapping_evidence(bad, bad, observation_season=2026)
 
 
+class TrackedReferenceEvidenceTests(unittest.TestCase):
+    def test_reference_inventory_distinguishes_reader_fields_and_other_layers(self):
+        import json
+        import subprocess
+
+        a, b, c = ("NFLP-" + x * 20 for x in ("a", "b", "c"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = {
+                "data-source/nfl/weekly-rosters/2025/01.json": [
+                    {"CanonicalPlayerID": a, "OtherID": a},
+                    {"CanonicalPlayerID": c},
+                ],
+                "data-source/nfl/platform/sleeper/players.json": [{"CanonicalPlayerID": a}],
+                "data-source/nfl/identities/players.json": [{"CanonicalPlayerID": a}],
+                "data-derived/example.json": [{"CanonicalPlayerID": a}],
+                "public/data/example.json": [{"CanonicalPlayerID": a, "Text": a + "extra"}],
+            }
+            for name, payload in paths.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(payload), encoding="utf-8")
+            subprocess.check_call(["git", "-C", str(root), "init", "-q"])
+            subprocess.check_call(["git", "-C", str(root), "add", "."])
+            before = {name: (root / name).read_bytes() for name in paths}
+            report = pf.capture_tracked_reference_evidence(
+                root, {a, b, c}, effective_redirects={a: b}, live_ids={b},
+            )
+            self.assertEqual(4, report["ScannedFiles"])
+            self.assertEqual([b], report["IDsWithoutObservedReferences"])
+            self.assertEqual(6, report["LexicalOccurrences"])
+            by_path = {row["Path"]: row for row in report["Files"]}
+            source = by_path["data-source/nfl/weekly-rosters/2025/01.json"]
+            self.assertTrue(source["CanonicalNFLReaderScope"])
+            refs = {row["CanonicalPlayerID"]: row for row in source["References"]}
+            self.assertEqual(1, refs[a]["CanonicalFieldOccurrences"])
+            self.assertEqual(1, refs[a]["OtherLexicalOccurrences"])
+            self.assertEqual(b, refs[a]["ResolvedCanonicalPlayerID"])
+            self.assertTrue(refs[a]["ResolvedOwnerIsLive"])
+            self.assertFalse(refs[c]["ResolvedOwnerIsLive"])
+            for name in ("data-source/nfl/platform/sleeper/players.json",
+                         "data-derived/example.json", "public/data/example.json"):
+                self.assertFalse(by_path[name]["CanonicalNFLReaderScope"])
+                self.assertNotIn("ResolvedCanonicalPlayerID", by_path[name]["References"][0])
+            self.assertEqual(before, {name: (root / name).read_bytes() for name in paths})
+            self.assertFalse(report["DownstreamReplayVerified"])
+            self.assertIsNone(report["AutomationRate"])
+
+
 class ReviewQueueTests(unittest.TestCase):
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
