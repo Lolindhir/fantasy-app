@@ -48,6 +48,7 @@ from .identity_sources import (
     sleeper_player_candidates,
     validate_reviewed_birthdate_source_anchors,
     validate_reviewed_source_gsis_anchors,
+    validate_reviewed_override_source_gsis_anchors,
 )
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
@@ -1466,6 +1467,8 @@ def build_identities(
     else:
         raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(repo_root, datasets)
     existing_candidates = existing_identity_candidates(repo_root)
+    if _isolate_reviewed_drift:
+        validate_reviewed_override_source_gsis_anchors(datasets, adjudications, existing_candidates)
     for decision in reviewed_dob:
         dob = decision["ReviewedBirthDateCorrection"]
         target = decision["TargetCanonicalPlayerID"]
@@ -1931,6 +1934,13 @@ def build_identities_with_reviewed_isolation(
                 validate_reviewed_birthdate_source_anchors(datasets, declared)
                 validate_reviewed_source_gsis_anchors(datasets, declared)
                 checked_raw_anchors = True
+            if decision.get("OverriddenUpstreamClaim"):
+                # Obsolete overrides are not applied, so only check the
+                # override actually being excluded here; other applicable
+                # overrides will be checked by the next graph attempt.
+                validate_reviewed_override_source_gsis_anchors(
+                    datasets, [decision], existing_identity_candidates(repo_root),
+                )
             suspended[decision_id] = drift
             continue
         if set(suspended) & {d["AdjudicationID"] for d in effective}:
