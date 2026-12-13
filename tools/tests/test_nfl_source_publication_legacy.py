@@ -172,9 +172,25 @@ class LegacyPublicationTests(unittest.TestCase):
                     "redirectLedgerChanged": False, "combineFilesChanged": 0,
                     "phase1FilesChanged": 0, "converged": True,
                     "reviewedLedgerCandidate": {"SchemaVersion": 2}}
+        ledger = self.put("data-source/nfl/identities/redirects.json",
+                          json.dumps(counters["reviewedLedgerCandidate"]))
         log = self.put("result.json", json.dumps(counters))
         command = 'assert_semantic_noop "$1" "$materialization_scope"'
         self.assert_status(0, self.run_helper(command, "full", str(log)))
+        for candidate in (None, {"SchemaVersion": 2, "unexpected": True}):
+            changed = dict(counters)
+            if candidate is None:
+                del changed["reviewedLedgerCandidate"]
+            else:
+                changed["reviewedLedgerCandidate"] = candidate
+            log.write_text(json.dumps(changed))
+            result = self.run_helper(command, "full", str(log))
+            self.assert_status(1, result)
+            self.assertIn("V2 ledger candidate", result.stderr)
+        ledger.unlink()
+        log.write_text(json.dumps(counters))
+        self.assert_status(1, self.run_helper(command, "full", str(log)))
+        ledger.write_text(json.dumps(counters["reviewedLedgerCandidate"]))
         for key in ("redirectLedgerChanged", "combineFilesChanged", "phase1FilesChanged", "converged"):
             for absent in (False, True):
                 changed = dict(counters)

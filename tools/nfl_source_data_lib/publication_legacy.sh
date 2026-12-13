@@ -107,14 +107,21 @@ else:
         "draftFilesChanged": 0,
         "auditChanged": False,
     }
-# The V1 legacy contract remains unchanged. The inactive V2 writer
-# returns a validated candidate only after convergence; require every
-# materializer change counter for that schema, including the ledger.
-if scope == "full" and "reviewedLedgerCandidate" in result:
-    expected.update(
-        redirectLedgerChanged=False, combineFilesChanged=0,
-        phase1FilesChanged=0, converged=True,
-    )
+# Detect V2 from the actual written ledger as well as the result, so
+# omission of the candidate cannot silently fall back to the V1 guard.
+# Preserve the legacy counter contract for V1; the V2 writer returns a
+# validated candidate only after convergence.
+if scope == "full":
+    ledger_path = Path("data-source/nfl/identities/redirects.json")
+    ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else None
+    v2 = isinstance(ledger, dict) and ledger.get("SchemaVersion") == 2
+    if v2 or "reviewedLedgerCandidate" in result:
+        if not v2 or result.get("reviewedLedgerCandidate") != ledger:
+            raise SystemExit("Semantic no-op verification failed: missing or mismatched V2 ledger candidate")
+        expected.update(
+            redirectLedgerChanged=False, combineFilesChanged=0,
+            phase1FilesChanged=0, converged=True,
+        )
 actual = {key: result.get(key) for key in expected}
 if actual != expected:
     raise SystemExit(
