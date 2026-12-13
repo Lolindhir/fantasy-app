@@ -373,6 +373,12 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                              relevance["UnknownLeagues"])
             self.assertEqual(1, len(relevance["EvidenceIssues"]))
             self.assertEqual(once, snapshot())
+            # Exercise the actual runtime post-audit's read-only graph entry,
+            # including suspension, rather than calling the legacy builder.
+            from tools.tests.test_nfl_source_app_espn_identity_bridge_repository import rebuild_for_population_audit
+            rebuilt, _, _, _, _ = rebuild_for_population_audit(root, datasets)
+            self.assertEqual(common_mod.load_json(player_path)["Players"], rebuilt)
+            self.assertEqual(once, snapshot())
             from nfl_source_data_lib.identity_redirect import IdentityRedirectError
             with self.assertRaisesRegex(IdentityRedirectError, "forced repair has suspended"):
                 _materialize_converged(root, datasets, persist_reviewed=True,

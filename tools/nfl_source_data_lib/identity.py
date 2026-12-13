@@ -46,6 +46,7 @@ from .identity_sources import (
     historical_weekly_roster_identity_candidates,
     raw_identity_candidates,
     sleeper_player_candidates,
+    validate_reviewed_birthdate_source_anchors,
 )
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
@@ -1821,6 +1822,7 @@ def build_identities_with_reviewed_isolation(
         "upstream-claim-suppression", "confirmed-unowned-provider-token",
         "upstream-claim-override", "stale-temporal-mapping-retirement",
     }
+    checked_dob_anchors = False
     while True:
         attempt_auto: list[dict[str, str]] = []
         attempt_warnings: list[dict[str, Any]] = []
@@ -1849,6 +1851,12 @@ def build_identities_with_reviewed_isolation(
                     or any(a.get("Provider") == "GSIS"
                            for a in decision.get("ProviderAssignments") or [])):
                 raise
+            # Persisted value drift can precede raw anchor validation.
+            # Recheck the hard DOB guards for the full declaration set before
+            # any exclusion, including decisions rejected in earlier attempts.
+            if not checked_dob_anchors:
+                validate_reviewed_birthdate_source_anchors(datasets, declared)
+                checked_dob_anchors = True
             suspended[decision_id] = drift
             continue
         if set(suspended) & {d["AdjudicationID"] for d in effective}:

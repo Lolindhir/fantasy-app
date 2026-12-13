@@ -772,6 +772,44 @@ class ReviewedDecisionIsolationTests(unittest.TestCase):
             self.assertEqual([], reviewed)
             self.assertEqual(before, players.read_bytes())
 
+    def test_state_drift_cannot_hide_hard_raw_dob_anchor_failure(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity import build_identities_with_reviewed_isolation
+        import tempfile
+
+        decision = self.decision("dob", kind="reviewed-birthdate-correction")
+        decision["Provenance"] = "fixture"
+        decision["ReviewedBirthDateCorrection"] = {
+            "GSIS": "00-0000001", "ESPN": "123", "MFL": "456",
+            "Name": "Fixture Person", "Position": "WR",
+            "Source": "nflverse.players", "CorrectedBirthDate": "2000-01-01",
+            "OldBirthDate": "2000-01-02",
+        }
+        def attempt(*args, **kwargs):
+            kwargs["_declared_decisions"][:] = [decision]
+            raise ReviewedDecisionDrift(decision, "persisted-dob", "state drift")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            players = root / "players.csv"
+            players.write_text("gsis_id,espn_id,display_name,position,birth_date\n"
+                               "00-0000001,123,Fixture Person,WR,2000-01-03\n")
+            ff = root / "ff.csv"
+            ff.write_text("gsis_id,espn_id,mfl_id,name,position,birthdate\n"
+                          "00-0000002,123,456,Fixture Person,WR,2000-01-01\n")
+            datasets = {"nflverse.players": SimpleNamespace(raw_path=players),
+                        "nflverse.ff-player-ids": SimpleNamespace(raw_path=ff)}
+            suspended, auto, warnings, reviewed = {}, [], [], []
+            with patch("nfl_source_data_lib.identity.build_identities", side_effect=attempt):
+                with self.assertRaisesRegex(ValueError, "source anchors/person changed") as caught:
+                    build_identities_with_reviewed_isolation(
+                        root, datasets, 2026, completed_decision_ids=frozenset(),
+                        suspended=suspended, auto_merges=auto, warnings=warnings,
+                        reviewed_merges=reviewed)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+            self.assertEqual(({}, [], [], []), (suspended, auto, warnings, reviewed))
+
     def test_isolation_cannot_select_legacy_writer(self):
         from nfl_source_data_lib.materialize import _materialize, _materialize_converged
         with self.assertRaisesRegex(ValueError, "persisted V2"):

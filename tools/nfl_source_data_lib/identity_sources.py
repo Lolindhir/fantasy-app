@@ -339,6 +339,56 @@ def historical_weekly_roster_identity_candidates(
     return candidates
 
 
+def _reviewed_birthdate_source_rows(
+    player_rows: list[dict[str, str]],
+    ff_rows: list[dict[str, str]],
+    decision: dict[str, Any],
+) -> tuple[int, int]:
+    """Hard raw anchor/person guard, independent of DOB value correction."""
+    dob = decision["ReviewedBirthDateCorrection"]
+    provenance = decision["Provenance"]
+    nfl = [i for i, row in enumerate(player_rows)
+           if clean(row.get("gsis_id")) == dob["GSIS"]
+           or clean(row.get("espn_id")) == dob["ESPN"]]
+    ff = [i for i, row in enumerate(ff_rows)
+          if clean(row.get("gsis_id")) == dob["GSIS"]
+          or clean(row.get("espn_id")) == dob["ESPN"]
+          or clean(row.get("mfl_id")) == dob["MFL"]]
+    if len(nfl) != 1 or len(ff) != 1:
+        raise ValueError(f"{provenance}: ambiguous or missing reviewed birthdate source rows")
+    n, f = player_rows[nfl[0]], ff_rows[ff[0]]
+    if (clean(n.get("gsis_id")) != dob["GSIS"]
+            or clean(n.get("espn_id")) != dob["ESPN"]
+            or clean(f.get("espn_id")) != dob["ESPN"]
+            or clean(f.get("mfl_id")) != dob["MFL"]
+            or clean(f.get("gsis_id")) not in (None, dob["GSIS"])
+            or (dob["Source"] == "nflverse.ff-player-ids"
+                and clean(f.get("gsis_id")) != dob["GSIS"])
+            or clean(n.get("display_name")) != dob["Name"]
+            or clean(f.get("name")) != dob["Name"]
+            or clean(n.get("position")) != dob["Position"]
+            or clean(f.get("position")) != dob["Position"]):
+        raise ValueError(f"{provenance}: reviewed birthdate source anchors/person changed")
+    return nfl[0], ff[0]
+
+
+def validate_reviewed_birthdate_source_anchors(
+    datasets: dict[str, Dataset], decisions: list[dict[str, Any]],
+) -> None:
+    """Check hard DOB raw anchor guards even if state drift precedes raw building.
+
+    Only used before accepting a suspension. Do not normalize the inputs or
+    classify missing/ambiguous raw anchors as a harmless DOB discrepancy.
+    """
+    reviewed = [decision for decision in decisions if decision.get("ReviewedBirthDateCorrection")]
+    if not reviewed:
+        return
+    player_rows = list(iter_csv(datasets["nflverse.players"].raw_path))
+    ff_rows = list(iter_csv(datasets["nflverse.ff-player-ids"].raw_path))
+    for decision in reviewed:
+        _reviewed_birthdate_source_rows(player_rows, ff_rows, decision)
+
+
 def _reviewed_birthdate_rows(
     player_rows: list[dict[str, str]],
     ff_rows: list[dict[str, str]],
@@ -351,32 +401,11 @@ def _reviewed_birthdate_rows(
         if not dob:
             continue
         provenance = decision["Provenance"]
-        nfl = [i for i, row in enumerate(player_rows)
-               if clean(row.get("gsis_id")) == dob["GSIS"]
-               or clean(row.get("espn_id")) == dob["ESPN"]]
-        ff = [i for i, row in enumerate(ff_rows)
-              if clean(row.get("gsis_id")) == dob["GSIS"]
-              or clean(row.get("espn_id")) == dob["ESPN"]
-              or clean(row.get("mfl_id")) == dob["MFL"]]
-        if len(nfl) != 1 or len(ff) != 1:
-            raise ValueError(f"{provenance}: ambiguous or missing reviewed birthdate source rows")
-        n, f = player_rows[nfl[0]], ff_rows[ff[0]]
-        if (clean(n.get("gsis_id")) != dob["GSIS"]
-                or clean(n.get("espn_id")) != dob["ESPN"]
-                or clean(f.get("espn_id")) != dob["ESPN"]
-                or clean(f.get("mfl_id")) != dob["MFL"]
-                or clean(f.get("gsis_id")) not in (None, dob["GSIS"])
-                or (dob["Source"] == "nflverse.ff-player-ids"
-                    and clean(f.get("gsis_id")) != dob["GSIS"])
-                or clean(n.get("display_name")) != dob["Name"]
-                or clean(f.get("name")) != dob["Name"]
-                or clean(n.get("position")) != dob["Position"]
-                or clean(f.get("position")) != dob["Position"]):
-            raise ValueError(f"{provenance}: reviewed birthdate source anchors/person changed")
+        nfl_index, ff_index = _reviewed_birthdate_source_rows(player_rows, ff_rows, decision)
         corrected, old = dob["CorrectedBirthDate"], dob["OldBirthDate"]
         for source, rows, index, field in (
-            ("nflverse.players", player_rows, nfl[0], "birth_date"),
-            ("nflverse.ff-player-ids", ff_rows, ff[0], "birthdate"),
+            ("nflverse.players", player_rows, nfl_index, "birth_date"),
+            ("nflverse.ff-player-ids", ff_rows, ff_index, "birthdate"),
         ):
             observed = clean(rows[index].get(field))
             if source != dob["Source"]:

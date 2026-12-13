@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.nfl_source_data_lib.common import load_registry
-from tools.nfl_source_data_lib.identity import build_identities
+from tools.nfl_source_data_lib.common import load_json, load_registry
+from tools.nfl_source_data_lib.identity import build_identities, build_identities_with_reviewed_isolation
+from tools.nfl_source_data_lib.identity_redirect import load_reviewed_ledger, load_ledger, IdentityRedirectError
+from tools.nfl_source_data_lib.materialize import _observation_season
 from tools.ci_tier import deep_only
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,6 +18,60 @@ if str(FM_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(FM_SCRIPTS))
 
 import audit_player_signal_population_policy as population_policy  # noqa: E402
+
+
+def rebuild_for_population_audit(root, datasets):
+    """Reuse the accepted ledger's builder mode; never fall back from invalid V2."""
+    ledger = load_json(root / "data-source/nfl/identities/redirects.json")
+    if isinstance(ledger, dict) and type(ledger.get("SchemaVersion")) is int and ledger["SchemaVersion"] == 2:
+        _, receipts = load_reviewed_ledger(root)
+        graph, _, _ = build_identities_with_reviewed_isolation(
+            root, datasets, _observation_season(root),
+            completed_decision_ids=frozenset(row["AdjudicationID"] for row in receipts),
+            suspended={}, auto_merges=[], warnings=[], reviewed_merges=[],
+        )
+        # The production audit runs after the second materialization. A
+        # fresh read-only isolated rebuild must match that accepted identity
+        # state, not merely improve the App population gap.
+        persisted = load_json(root / "data-source/nfl/identities/players.json")
+        if graph[0] != persisted["Players"]:
+            raise IdentityRedirectError("V2 population audit rebuilt identities differ from persisted state")
+        return graph
+    load_ledger(root)
+    return build_identities(root, datasets)
+
+
+class PopulationAuditModeTests(unittest.TestCase):
+    def test_audit_dispatches_by_validated_persisted_ledger_without_fallback(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            identities = root / "data-source/nfl/identities"
+            identities.mkdir(parents=True)
+            ledger = identities / "redirects.json"
+            players = [{"CanonicalPlayerID": "fixture"}]
+            graph = (players, [], [], [], [])
+            (identities / "players.json").write_text(json.dumps({"Players": players}))
+            with patch(__name__ + ".build_identities", return_value=graph) as legacy, \
+                 patch(__name__ + ".build_identities_with_reviewed_isolation",
+                       return_value=(graph, [], [])) as isolated, \
+                 patch(__name__ + "._observation_season", return_value=2026):
+                ledger.write_text(json.dumps({"SchemaVersion": 1, "Redirects": {}}))
+                rebuild_for_population_audit(root, {})
+                legacy.assert_called_once_with(root, {})
+                isolated.assert_not_called()
+                with patch(__name__ + ".load_reviewed_ledger",
+                           return_value=({}, [{"AdjudicationID": "completed"}])):
+                    ledger.write_text(json.dumps({"SchemaVersion": 2}))
+                    self.assertEqual(graph, rebuild_for_population_audit(root, {}))
+                    self.assertEqual(frozenset({"completed"}), isolated.call_args.kwargs["completed_decision_ids"])
+                    isolated.return_value = (([], [], [], [], []), [], [])
+                    with self.assertRaisesRegex(IdentityRedirectError, "differ from persisted"):
+                        rebuild_for_population_audit(root, {})
+                legacy.assert_called_once()
+                with self.assertRaises(IdentityRedirectError):
+                    rebuild_for_population_audit(root, {})
+                legacy.assert_called_once()
 
 
 # This test audits live repository state (Players.json, canonical identities,
@@ -36,7 +92,7 @@ class AppEspnIdentityBridgeRepositoryTests(unittest.TestCase):
         baseline_gap = int(baseline["current_identity_gap_candidates"]["count"])
 
         datasets = {dataset.id: dataset for dataset in load_registry(ROOT)}
-        rebuilt_players, _, _, _, _ = build_identities(ROOT, datasets)
+        rebuilt_players, _, _, _, _ = rebuild_for_population_audit(ROOT, datasets)
         rebuilt_identity_document = {
             "SchemaVersion": 2,
             "Players": rebuilt_players,
