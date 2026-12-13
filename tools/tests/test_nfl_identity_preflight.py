@@ -89,5 +89,50 @@ class ReportTests(unittest.TestCase):
             self.assertEqual({"same-person-split-proposal": 1}, report["ByClass"])
 
 
+class ReviewQueueTests(unittest.TestCase):
+    def test_exact_case_deduplication_does_not_merge_different_intervals(self):
+        conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
+                    "Seasons": [2025, 2025], "Class": "token-reuse-candidate"}
+        warning = {"Kind": "reviewed-decision-suspended", "AdjudicationID": "d",
+                   "AffectedCanonicalPlayerIDs": ["A"], "Reason": "changed"}
+        pair = {"Records": [{"CanonicalPlayerID": "A"}, {"CanonicalPlayerID": "B"}]}
+        cases = pf.review_cases([conflict, conflict, dict(conflict, Seasons=[2026, 2026])],
+                                [warning, warning, dict(warning, AffectedCanonicalPlayerIDs=["B"])],
+                                [pair, pair], 2026)
+        self.assertEqual(4, len(cases))
+        decision = next(c for c in cases if c["Kind"] == "reviewed-decision-suspended")
+        self.assertEqual(["A", "B"], decision["AffectedCanonicalPlayerIDs"])
+        self.assertEqual(2, len(decision["Evidence"]))
+        self.assertEqual(4, len({c["CaseID"] for c in cases}))
+
+    def test_configured_inventory_detects_new_missing_and_wrong_provider_scope(self):
+        from unittest.mock import patch
+        from nfl_source_data_lib.fantasy_roster_evidence import LeagueRosterEvidence
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            observed = [LeagueRosterEvidence("valid", 2026, "101", frozenset({"9"})),
+                        LeagueRosterEvidence("wrong", 2026, "102", frozenset({"9"})),
+                        LeagueRosterEvidence("obsolete", 2025, "105", frozenset({"9"}))]
+            configs = {"valid": "101", "wrong": "103", "new": "104"}
+            diagnostics = []
+            with patch("league_metadata.list_league_ids", return_value=list(configs)), \
+                 patch("league_metadata.load_league_metadata",
+                       side_effect=lambda lid, root: {"CurrentProviderLeagueID": configs[lid]}):
+                valid, configured = pf.configured_review_scope(root, observed, diagnostics)
+            self.assertEqual(configs, configured)
+            self.assertEqual(["valid"], [row.league_id for row in valid])
+            self.assertEqual({"new", "wrong", "obsolete"},
+                             {row["CanonicalLeagueID"] for row in diagnostics})
+
+    def test_review_summary_bounds_output_and_identifies_uncertified_coverage(self):
+        report = {"Cases": [], "ByRelevance": {}, "EvidenceIssues": [
+            {"Kind": "missing", "Path": "test.json"}],
+            "ConfiguredLeagues": {"new": "101"}, "ObservedConfiguredLeagues": []}
+        text = "\n".join(pf.review_queue_summary(report))
+        self.assertIn("0/1", text)
+        self.assertIn("freshness not certified", text)
+        self.assertIn("test.json", text)
+
+
 if __name__ == "__main__":
     unittest.main()

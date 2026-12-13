@@ -22,16 +22,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import unicodedata
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_SOURCE_ROOT, data_meta_dir  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 
 REPORT_VERSION = 1
@@ -151,11 +152,194 @@ def build_report(repo_root: Path) -> dict[str, Any]:
     }
 
 
+def configured_review_scope(repo_root: Path, leagues, diagnostics):
+    """Post-source presentation only: reconcile the actual configured inventory.
+
+    No dependency from the NFL materializer to manual metadata. A missing
+    manifest, mismatched provider league ID or invalid config is an explicit
+    gap. Content integrity does not certify observation freshness.
+    """
+    from league_metadata import LeagueMetadataError, list_league_ids, load_league_metadata
+
+    meta_root = data_meta_dir(repo_root)
+    configured = {}
+    observed = {row.league_id: row for row in leagues}
+    try:
+        ids = list_league_ids(meta_root)
+    except (LeagueMetadataError, OSError) as exc:
+        ids = []
+        diagnostics.append({"Kind": "configured-inventory-unavailable",
+                            "Path": meta_root.relative_to(repo_root).as_posix(), "Detail": str(exc)})
+    for league_id in ids:
+        path = meta_root / league_id / "metadata.json"
+        try:
+            meta = load_league_metadata(league_id, meta_root)
+        except (LeagueMetadataError, OSError, UnicodeDecodeError) as exc:
+            diagnostics.append({"Kind": "invalid-configured-league",
+                                "Path": path.relative_to(repo_root).as_posix(), "Detail": str(exc)})
+            continue
+        configured[league_id] = meta["CurrentProviderLeagueID"]
+    valid = []
+    for league_id, provider_id in sorted(configured.items()):
+        row = observed.get(league_id)
+        if row is None or row.provider_league_id != provider_id:
+            diagnostics.append({"Kind": "configured-league-scope-missing-or-mismatched",
+                                "Path": (meta_root / league_id / "metadata.json").relative_to(repo_root).as_posix(),
+                                "CanonicalLeagueID": league_id, "ProviderLeagueID": provider_id})
+        else:
+            valid.append(row)
+    for league_id in sorted(set(observed) - set(configured)):
+        diagnostics.append({"Kind": "unverified-manifest-scope", "CanonicalLeagueID": league_id,
+                            "Path": f"{DATA_SOURCE_ROOT}/leagues/{league_id}/manifest.json"})
+    return tuple(valid), configured
+
+
+def review_cases(conflicts, warnings, pairs, season):
+    """Stable typed case IDs; never collapse different historical intervals or decisions.
+
+    Exact repeated evidence deduplicates. Different evidence for one key is
+    retained, not silently replaced. No case is an authorization to join IDs.
+    """
+    cases = {}
+
+    def add(key, kind, parties, evidence, *, provider=None, external=None, seasons=None):
+        item = cases.setdefault(key, {
+            "CaseID": json.dumps(key, ensure_ascii=False, separators=(",", ":")),
+            "Kind": kind, "AffectedCanonicalPlayerIDs": sorted(set(parties)),
+            "Provider": provider, "ExternalID": external, "Seasons": seasons,
+            "Evidence": [],
+        })
+        if evidence not in item["Evidence"]:
+            item["Evidence"].append(evidence)
+        item["AffectedCanonicalPlayerIDs"] = sorted(set(item["AffectedCanonicalPlayerIDs"]) | set(parties))
+
+    for row in conflicts:
+        parties = sorted(set(row.get("CanonicalPlayerIDs") or []))
+        interval = row.get("Seasons") or [None, None]
+        add(("mapping", row.get("Provider"), row.get("ExternalID"), tuple(interval), tuple(parties)),
+            "mapping-conflict", parties, row, provider=row.get("Provider"),
+            external=row.get("ExternalID"), seasons=interval)
+    for row in warnings:
+        parties = row.get("AffectedCanonicalPlayerIDs") or []
+        # Keep distinct legacy vanished-token observations; suspensions have
+        # whole-decision identity and may name more than one affected token.
+        kind = row.get("Kind") or "unrecognized-warning"
+        decision = row.get("AdjudicationID")
+        token = (row.get("Provider"), row.get("ExternalID"))
+        key = (kind, decision, season) if kind == "reviewed-decision-suspended" else (kind, decision, season, token)
+        add(key, kind, parties, row, provider=token[0], external=token[1], seasons=[season, season])
+    for pair in pairs:
+        parties = sorted(row["CanonicalPlayerID"] for row in pair["Records"])
+        add(("near-duplicate", tuple(parties), season), "near-duplicate-proposal",
+            parties, pair, seasons=[season, season])
+    return sorted(cases.values(), key=lambda row: row["CaseID"])
+
+
+def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) -> dict[str, Any]:
+    """Read-only review of the accepted Source attempt, not a new canonical product."""
+    from nfl_near_duplicate_report import build_report as near_report
+    from nfl_source_data_lib.common import current_source_season, load_json, load_registry
+    from nfl_source_data_lib.fantasy_roster_evidence import current_fantasy_roster_evidence
+    from nfl_source_data_lib.fantasy_relevance import (ReviewCatalogEvidenceError,
+                                                      index_sleeper_catalog, suspended_decision_relevance)
+    from nfl_source_data_lib.identity_redirect import load_redirect_map
+
+    if materialization_result.get("converged") is not True:
+        raise ValueError("identity review requires a converged materialization result")
+    season = current_source_season(repo_root)
+    diagnostics = []
+    observed = current_fantasy_roster_evidence(repo_root, diagnostics=diagnostics)
+    leagues, configured = configured_review_scope(repo_root, observed, diagnostics)
+    catalog = None
+    dataset = next((d for d in load_registry(repo_root) if d.id == "sleeper.players"), None)
+    if dataset is not None:
+        try:
+            raw = load_json(dataset.raw_path)
+            if raw is not None:
+                catalog = index_sleeper_catalog(raw)
+        except (ReviewCatalogEvidenceError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+            diagnostics.append({"Kind": "invalid-review-catalog-evidence",
+                                "Path": dataset.raw_path.relative_to(repo_root).as_posix(), "Detail": str(exc)})
+    payload = load_provider_mappings(repo_root) or {}
+    identities = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+    live = {row["CanonicalPlayerID"]: row for row in identities["Players"]}
+    redirect = load_redirect_map(repo_root)
+    cases = review_cases(build_report(repo_root)["Items"], materialization_result.get("identityWarnings") or [],
+                         near_report(repo_root, all_candidates=True)["Pairs"], season)
+    # Index once, not once per case over the full historical mapping population.
+    index = {field: defaultdict(list) for field in ("Mappings", "Conflicts")}
+    for field in index:
+        for row in payload.get(field) or []:
+            if row.get("Provider") != "Sleeper":
+                continue
+            parties = [row.get("CanonicalPlayerID")] if field == "Mappings" else row.get("CanonicalPlayerIDs") or []
+            for cid in set(redirect.get(cid, cid) for cid in parties):
+                index[field][cid].append(row)
+    for case in cases:
+        affected = {redirect.get(cid, cid) for cid in case["AffectedCanonicalPlayerIDs"]}
+        direct = {token for evidence in case["Evidence"] for token in evidence.get("AffectedSleeperIDs") or []}
+        # A historical collision's external token is not automatically a
+        # current token. Only direct current decision evidence is used here.
+        if (case["Kind"] == "reviewed-decision-suspended" and case["Provider"] == "Sleeper"
+                and case["ExternalID"]):
+            direct.add(case["ExternalID"])
+        subset = {field: [row for cid in sorted(affected) for row in rows.get(cid, [])]
+                  for field, rows in index.items()}
+        case["ReviewRelevance"] = suspended_decision_relevance(
+            {"AffectedCanonicalPlayerIDs": sorted(affected), "AffectedSleeperIDs": sorted(direct)},
+            leagues, catalog, observation_season=season, live_identities=live,
+            mapping_payload=subset, redirect=redirect,
+        )
+    priority = {"R1": 0, "unknown": 1, "R2": 2, "R3": 3}
+    cases.sort(key=lambda case: (priority[case["ReviewRelevance"]["Classification"]], case["CaseID"]))
+    return {"ReportVersion": 1, "ReadOnly": True, "Season": season,
+            "ConfiguredLeagues": configured, "ObservedConfiguredLeagues": [row.league_id for row in leagues],
+            "CoverageVerified": False, "FreshnessVerified": False, "EvidenceIssues": diagnostics,
+            "ByRelevance": dict(Counter(case["ReviewRelevance"]["Classification"] for case in cases)),
+            "Cases": cases}
+
+
+def review_queue_summary(report: dict[str, Any]) -> list[str]:
+    from nfl_source_data_lib.identity_review_summary import _plain, _markdown
+    lines = ["### Identity review queue (read-only)",
+             f"- Cases: {len(report['Cases'])}; observed R1={report['ByRelevance'].get('R1', 0)}, "
+             f"unknown={report['ByRelevance'].get('unknown', 0)}",
+             "- Snapshot freshness not certified; no case is automatically dismissed or merged.",
+             f"- Configured leagues observed: {len(report['ObservedConfiguredLeagues'])}/{len(report['ConfiguredLeagues'])}"]
+    for issue in report["EvidenceIssues"]:
+        lines.append("- Evidence gap: " + _markdown(_plain(issue.get("Kind"))) + " — "
+                     + _markdown(_plain(issue.get("Path") or issue.get("CanonicalLeagueID") or "unknown")))
+    # Full machine-readable cases remain in the job log; keep the summary bounded.
+    for case in report["Cases"][:40]:
+        line = (f"{case['ReviewRelevance']['Classification']}: {case['Kind']}; "
+                f"{case['Provider'] or '-'} / {case['ExternalID'] or '-'}; "
+                f"owners={', '.join(case['AffectedCanonicalPlayerIDs']) or 'unknown'}; "
+                f"seasons={case['Seasons']}; {case['Evidence'][0].get('Reason') or case['Evidence'][0].get('Class') or 'review proposal'}")
+        lines.append("- " + _markdown(_plain(line)))
+    if len(report["Cases"]) > 40:
+        lines.append("- Remaining cases: see complete machine-readable report in job log.")
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--output")
+    parser.add_argument("--review-result", help="Converged materializer JSON from accepted Source attempt")
+    parser.add_argument("--summary-file", default=os.environ.get("GITHUB_STEP_SUMMARY"))
     args = parser.parse_args(argv)
+    if args.review_result:
+        report = build_review_queue(Path(args.repo_root), json.loads(Path(args.review_result).read_text(encoding="utf-8")))
+        text = json.dumps(report, ensure_ascii=False, sort_keys=True)
+        if args.output:
+            Path(args.output).write_text(text + "\n", encoding="utf-8")
+        print(text)
+        if args.summary_file:
+            with open(args.summary_file, "a", encoding="utf-8") as handle:
+                handle.write("\n".join(review_queue_summary(report)) + "\n")
+        if report["Cases"] or report["EvidenceIssues"]:
+            print("::warning title=Identity review queue::Unresolved identity review cases or coverage gaps; see Job Summary and report.", file=sys.stderr)
+        return 0
     report = build_report(Path(args.repo_root))
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if args.output:

@@ -39,7 +39,7 @@ def relevant_ids(repo_root: Path, season: int, redirect: dict[str, str]) -> set[
     return {redirect.get(i, i) for i in found}
 
 
-def build_report(repo_root: Path) -> dict:
+def build_report(repo_root: Path, *, all_candidates: bool = False) -> dict:
     root = repo_root / DATA_SOURCE_ROOT
     season = current_source_season(repo_root)
     redirect = load_redirect_map(repo_root)
@@ -48,7 +48,8 @@ def build_report(repo_root: Path) -> dict:
     pairs = detect_near_duplicates(
         records,
         seasons=observed_seasons(mappings),
-        relevant_ids=relevant_ids(repo_root, season, redirect),
+        relevant_ids=({str(row["CanonicalPlayerID"]) for row in records}
+                      if all_candidates else relevant_ids(repo_root, season, redirect)),
         franchises=franchise_lookup(_json(root / "nfl/teams.json")["Teams"]),
         decided_ids=set(redirect),
     )
