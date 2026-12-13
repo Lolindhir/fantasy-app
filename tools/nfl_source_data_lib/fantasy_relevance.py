@@ -37,6 +37,10 @@ class FantasyRelevance:
     unknown_leagues: tuple[tuple[str, int], ...]
 
 
+class ReviewCatalogEvidenceError(ValueError):
+    """Malformed catalog evidence at the optional relevance boundary."""
+
+
 def index_sleeper_catalog(raw: object) -> SleeperCatalog:
     """Index the existing Sleeper raw object once; no NFL or derived inputs.
 
@@ -44,17 +48,17 @@ def index_sleeper_catalog(raw: object) -> SleeperCatalog:
     prove ineligibility. A conflicting object key/player_id is a source error.
     """
     if not isinstance(raw, dict):
-        raise ValueError("Sleeper players source must be an object keyed by player_id")
+        raise ReviewCatalogEvidenceError("Sleeper players source must be an object keyed by player_id")
     players = {}
     codes = set()
     for key, row in raw.items():
         if not isinstance(key, str) or not key or key != key.strip():
-            raise ValueError("Invalid Sleeper catalog key")
+            raise ReviewCatalogEvidenceError("Invalid Sleeper catalog key")
         if not isinstance(row, dict):
             continue
         player_id = row.get("player_id")
         if player_id is not None and player_id != key:
-            raise ValueError(f"Sleeper catalog player_id mismatch: {key}")
+            raise ReviewCatalogEvidenceError(f"Sleeper catalog player_id mismatch: {key}")
         primary = row.get("position")
         positions = {primary.strip().upper()} if isinstance(primary, str) and primary.strip() else set()
         fantasy = row.get("fantasy_positions")

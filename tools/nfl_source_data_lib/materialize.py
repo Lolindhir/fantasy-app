@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Mapping, TYPE_CHECKING
 
@@ -649,13 +650,27 @@ def _materialize(
         # input. Reuse the current raw roster/catalog evidence, including
         # historical mapping intervals for leagues in different seasons.
         from .fantasy_roster_evidence import current_fantasy_roster_evidence
-        from .fantasy_relevance import index_sleeper_catalog, suspended_decision_relevance
+        from .fantasy_relevance import (ReviewCatalogEvidenceError, index_sleeper_catalog,
+                                        suspended_decision_relevance)
 
         relevance_diagnostics: list[dict[str, str]] = []
         leagues = current_fantasy_roster_evidence(repo_root, diagnostics=relevance_diagnostics)
         sleeper_dataset = datasets.get("sleeper.players")
-        catalog_raw = load_json(sleeper_dataset.raw_path) if sleeper_dataset is not None else None
-        catalog = index_sleeper_catalog(catalog_raw) if catalog_raw is not None else None
+        catalog = None
+        if sleeper_dataset is not None:
+            try:
+                catalog_raw = load_json(sleeper_dataset.raw_path)
+                if catalog_raw is not None:
+                    catalog = index_sleeper_catalog(catalog_raw)
+            except (ReviewCatalogEvidenceError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+                # The actual identity reader has already passed its own
+                # integrity checks. Only the optional diagnostic index may
+                # degrade here; never catch errors from the graph builder.
+                relevance_diagnostics.append({
+                    "Path": sleeper_dataset.raw_path.relative_to(repo_root).as_posix(),
+                    "Kind": "invalid-review-catalog-evidence",
+                    "Detail": str(exc).replace(str(repo_root), "."),
+                })
         for warning in identity_warnings:
             if warning.get("Kind") == "reviewed-decision-suspended":
                 warning["ReviewRelevance"] = suspended_decision_relevance(

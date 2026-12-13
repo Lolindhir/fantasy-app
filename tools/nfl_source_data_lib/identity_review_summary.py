@@ -75,8 +75,15 @@ def identity_review_summary(
             reason = _plain(item.get("Reason") or "unspecified")
             ids = ", ".join(sorted({_plain(cid) for cid in item.get("AffectedCanonicalPlayerIDs") or []}))
             line = f"{decision}: {reason}; relevance={relevance}; affected IDs={ids or 'unknown'}"
+            observed = evidence.get("ObservedClassification")
+            if observed and observed != relevance:
+                line += f"; observed={_plain(observed)}"
             if evidence.get("CoverageVerified") is not True:
                 line += "; league coverage/freshness not certified"
+            issues = evidence.get("EvidenceIssues") or []
+            if issues:
+                paths = sorted({_plain(issue.get("Path") or "unknown") for issue in issues})
+                line += "; incomplete review evidence=" + ", ".join(paths)
             summary.append(f"- Identity review: {_markdown(line)}")
             if relevance in ("R1", "unknown"):
                 annotations.append("::warning title=Reviewed identity decision suspended::" + _annotation(line))

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from tools.nfl_source_data_lib.common import load_json, load_registry
 from tools.nfl_source_data_lib.identity import build_identities, build_identities_with_reviewed_isolation
-from tools.nfl_source_data_lib.identity_redirect import load_reviewed_ledger, load_ledger, IdentityRedirectError
+from tools.nfl_source_data_lib.identity_redirect import ledger_payload, load_reviewed_ledger, load_ledger, IdentityRedirectError
 from tools.nfl_source_data_lib.materialize import _observation_season
 from tools.ci_tier import deep_only
 
@@ -56,7 +56,7 @@ class PopulationAuditModeTests(unittest.TestCase):
                  patch(__name__ + ".build_identities_with_reviewed_isolation",
                        return_value=(graph, [], [])) as isolated, \
                  patch(__name__ + "._observation_season", return_value=2026):
-                ledger.write_text(json.dumps({"SchemaVersion": 1, "Redirects": {}}))
+                ledger.write_text(json.dumps(ledger_payload({})))
                 rebuild_for_population_audit(root, {})
                 legacy.assert_called_once_with(root, {})
                 isolated.assert_not_called()

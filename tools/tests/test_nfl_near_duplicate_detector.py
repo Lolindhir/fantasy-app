@@ -319,6 +319,19 @@ class IdentityReviewSummaryTests(unittest.TestCase):
         self.assertIn("uncertain", annotations[1])
         self.assertTrue(all("vanished" not in line for line in annotations))
 
+    def test_unknown_observed_eligibility_and_invalid_inputs_are_visible(self):
+        from nfl_source_data_lib.identity_review_summary import identity_review_summary
+        lines, annotations = identity_review_summary([{
+            "Kind": "reviewed-decision-suspended", "AdjudicationID": "fixture",
+            "Reason": "changed", "AffectedCanonicalPlayerIDs": ["A"],
+            "ReviewRelevance": {"Classification": "unknown", "ObservedClassification": "R2",
+                                "CoverageVerified": False, "EvidenceIssues": [
+                                    {"Path": "bad-rosters.json", "Kind": "invalid-review-roster-evidence"}]},
+        }])
+        self.assertIn("observed=R2", lines[-1])
+        self.assertIn("bad-rosters.json", lines[-1])
+        self.assertIn("bad-rosters.json", annotations[0])
+
     def test_legacy_warning_and_untrusted_text_do_not_create_actions_commands(self):
         from nfl_source_data_lib.identity_review_summary import identity_review_summary
         lines, annotations = identity_review_summary([
