@@ -119,6 +119,80 @@ def classify(records: list[dict[str, Any]], conflict_provider: str) -> tuple[str
     return "insufficient-evidence", ["birth date, name or position evidence does not align"]
 
 
+def _graph_record_diff(before, after):
+    """Multiset difference: keep separate exact records, including duplicates."""
+    def counts(rows):
+        return Counter(json.dumps(row, sort_keys=True, ensure_ascii=False) for row in rows)
+    left, right = counts(before), counts(after)
+    removed, added = left - right, right - left
+    return {
+        "Removed": [json.loads(row) for row in sorted(removed) for _ in range(removed[row])],
+        "Added": [json.loads(row) for row in sorted(added) for _ in range(added[row])],
+    }
+
+
+def build_nflverse_players_graph_diff(repo_root: Path, candidate_raw: Path, *,
+                                     baseline_sha256: str, candidate_sha256: str,
+                                     observation_season: int) -> dict[str, Any]:
+    """Bounded, read-only V1 graph comparison of one proposed raw CSV.
+
+    Both attempts use the same accepted root, declarations, registry and
+    other datasets. The two CSV digests must be supplied by the caller.
+    This is not a full-tree admission, V2 migration, materialization,
+    downstream replay, or proof of a safe automatic resolution.
+    """
+    from dataclasses import replace
+    from nfl_source_data_lib.common import inspect_csv, load_registry, sha256_file
+    from nfl_source_data_lib.identity import IdentityComponentCollision, build_identities
+
+    root = Path(repo_root).resolve()
+    candidate_raw = Path(candidate_raw).resolve()
+    datasets = {d.id: d for d in load_registry(root) if d.materialize}
+    dataset = datasets["nflverse.players"]
+    baseline_raw = dataset.raw_path
+    inputs = ((baseline_raw, baseline_sha256), (candidate_raw, candidate_sha256))
+
+    def verify():
+        for path, digest in inputs:
+            if sha256_file(path) != digest:
+                raise ValueError(f"provider graph diff input digest mismatch: {path}")
+
+    def attempt(active):
+        auto_merges, warnings = [], []
+        try:
+            canonical, _, source, claims, conflicts = build_identities(
+                root, active, observation_season, auto_merges=auto_merges,
+                warnings=warnings,
+            )
+        except IdentityComponentCollision as exc:
+            return {"Status": "hard-component-rejection", "Components": exc.components}, None
+        return {"Status": "graph-built", "CanonicalCount": len(canonical),
+                "ExistingAutomaticMergeCandidates": auto_merges,
+                "Warnings": warnings}, {
+                    "CanonicalIdentities": canonical, "ProviderClaims": claims,
+                    "GraphMappingConflicts": conflicts, "SourceConflicts": source,
+                }
+
+    verify()
+    for path, _ in inputs:
+        inspect_csv(path, dataset.required_columns, dataset.minimum_rows)
+    before, before_rows = attempt(datasets)
+    proposed = dict(datasets)
+    proposed[dataset.id] = replace(dataset, raw_path=candidate_raw)
+    after, after_rows = attempt(proposed)
+    verify()
+    return {
+        "ReadOnly": True, "Scope": "nflverse.players-graph-only", "IdentityMode": "V1",
+        "ObservationSeason": observation_season, "BaselineSHA256": baseline_sha256,
+        "CandidateSHA256": candidate_sha256, "Baseline": before, "Candidate": after,
+        "GraphDelta": ({field: _graph_record_diff(before_rows[field], after_rows[field])
+                        for field in before_rows}
+                       if before_rows is not None and after_rows is not None else None),
+        "FullInputPinVerified": False, "DownstreamReplayVerified": False,
+        "AutomationRate": None,
+    }
+
+
 def build_report(repo_root: Path) -> dict[str, Any]:
     payload = load_provider_mappings(repo_root) or {}
     identities = json.loads(

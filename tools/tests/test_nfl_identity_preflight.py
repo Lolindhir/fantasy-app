@@ -125,6 +125,73 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*.json")})
 
 
+class ProviderGraphDiffTests(unittest.TestCase):
+    def test_hard_component_evidence_keeps_all_distinct_groups(self):
+        from nfl_source_data_lib.identity import _component_collision_evidence, IdentityComponentCollision
+        from test_nfl_source_identity_rules import candidate
+
+        rows = [candidate({"ESPN": str(i)}) for i in range(5)]
+        for row, owner in zip(rows, ["B", "A", "D", "C", "E"]):
+            row.existing_internal_id = owner
+        evidence = _component_collision_evidence({1: [0, 1], 2: [2, 3], 3: [4]}, rows)
+        self.assertEqual([["A", "B"], ["C", "D"]],
+                         [item["CanonicalPlayerIDs"] for item in evidence])
+        self.assertEqual({"ESPN": "0"}, evidence[0]["Members"][0]["IDs"])
+        error = IdentityComponentCollision(["A", "B"], evidence)
+        self.assertIsInstance(error, ValueError)
+        self.assertEqual(evidence, error.components)
+
+    def test_graph_record_diff_retains_exact_owner_and_interval_evidence(self):
+        a = {"Provider": "ESPN", "ExternalID": "1", "CanonicalPlayerIDs": ["A", "B"],
+             "FirstObservedSeason": 2025, "LastObservedSeason": 2025}
+        b = dict(a, CanonicalPlayerIDs=["A", "C"], LastObservedSeason=2026)
+        self.assertEqual({"Removed": [a], "Added": [b]},
+                         pf._graph_record_diff([a, a], [a, b]))
+
+    def test_actual_single_raw_graph_diff_is_read_only(self):
+        import csv
+        from nfl_source_data_lib.common import load_registry, sha256_file
+        from nfl_source_data_lib.materialize import materialize
+        from test_nfl_source_identity_birthdate_corrections import (
+            write_registry, write_players, write_supporting_sources, write_csv,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "baseline"
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            datasets = {d.id: d for d in load_registry(root)}
+            materialize(root, datasets)
+            raw = datasets["nflverse.players"].raw_path
+            with raw.open(encoding="utf-8", newline="") as handle:
+                reader = csv.DictReader(handle)
+                fields = reader.fieldnames
+                rows = list(reader)
+            rows.append(dict(rows[0], gsis_id="00-0099999", display_name="New Fixture Player",
+                             espn_id="9999999", pff_id="9999999", birth_date="1998-01-01"))
+            proposed = Path(tmp) / "proposed.csv"
+            write_csv(proposed, rows, fields)
+            before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            report = pf.build_nflverse_players_graph_diff(
+                root, proposed, baseline_sha256=sha256_file(raw),
+                candidate_sha256=sha256_file(proposed), observation_season=2026,
+            )
+            self.assertEqual("graph-built", report["Baseline"]["Status"])
+            self.assertEqual("graph-built", report["Candidate"]["Status"])
+            self.assertTrue(any(row["IDs"].get("GSIS") == "00-0099999"
+                                for row in report["GraphDelta"]["CanonicalIdentities"]["Added"]))
+            self.assertIsNone(report["AutomationRate"])
+            self.assertFalse(report["DownstreamReplayVerified"])
+            self.assertFalse(report["FullInputPinVerified"])
+            self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
+            with self.assertRaisesRegex(ValueError, "input digest mismatch"):
+                pf.build_nflverse_players_graph_diff(
+                    root, proposed, baseline_sha256=sha256_file(raw),
+                    candidate_sha256="0" * 64, observation_season=2026,
+                )
+
+
 class ReviewQueueTests(unittest.TestCase):
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],

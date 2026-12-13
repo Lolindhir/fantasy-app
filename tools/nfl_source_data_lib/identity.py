@@ -1420,6 +1420,39 @@ def _verify_reviewed_final_owners(
             )
 
 
+class IdentityComponentCollision(ValueError):
+    """Hard graph rejection with all conflicting components from this attempt."""
+
+    def __init__(self, first_ids: list[str], components: list[dict[str, Any]]):
+        super().__init__(
+            f"Identity component merges multiple existing CanonicalPlayerIDs: {first_ids}"
+        )
+        self.components = components
+
+
+def _component_collision_evidence(components, candidates):
+    # Diagnostic only. Do not select an owner, split a component or continue
+    # the rejected graph. Preserve the actual post-adjudication members.
+    evidence = []
+    for indexes in components.values():
+        members = [candidates[idx] for idx in indexes]
+        owners = sorted({m.existing_internal_id for m in members if m.existing_internal_id})
+        if len(owners) < 2:
+            continue
+        evidence.append({
+            "CanonicalPlayerIDs": owners,
+            "Members": [
+                {"CanonicalPlayerID": m.existing_internal_id, "Source": m.source,
+                 "IDs": dict(sorted(m.ids.items())), "Name": m.name,
+                 "BirthDate": m.birth_date, "Position": m.position,
+                 "DescriptiveBirthDate": m.descriptive_birth_date,
+                 "BridgeGSIS": m.bridge_gsis, "BridgeApplied": m.bridge_applied}
+                for m in members
+            ],
+        })
+    return sorted(evidence, key=lambda row: row["CanonicalPlayerIDs"])
+
+
 def build_identities(
     repo_root: Path,
     datasets: dict[str, Dataset],
@@ -1554,8 +1587,8 @@ def build_identities(
         members = [candidates[idx] for idx in indexes]
         existing_ids = {member.existing_internal_id for member in members if member.existing_internal_id}
         if len(existing_ids) > 1:
-            raise ValueError(
-                f"Identity component merges multiple existing CanonicalPlayerIDs: {sorted(existing_ids)}"
+            raise IdentityComponentCollision(
+                sorted(existing_ids), _component_collision_evidence(components, candidates)
             )
         root_internal[root] = (
             next(iter(existing_ids))
