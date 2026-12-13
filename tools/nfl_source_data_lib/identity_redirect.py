@@ -413,15 +413,19 @@ def reviewed_ledger_migration_payload(
     return _format_reviewed_ledger(automatic, receipts)
 
 
-def _read_adjudications(repo_root: Path, data_source_root: str) -> list[Any]:
-    path = Path(repo_root) / data_source_root / _ADJUDICATIONS
-    entries: list[Any] = []
-    if path.is_file():
-        payload = json.loads(path.read_text(encoding="utf-8-sig"))
-        entries = payload.get("Adjudications") if isinstance(payload, dict) else None
-        if not isinstance(entries, list):
-            raise IdentityRedirectError(f"Adjudications must be an array: {path}")
+def _parse_adjudications(payload: Any, path: Path) -> list[Any]:
+    entries = payload.get("Adjudications") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise IdentityRedirectError(f"Adjudications must be an array: {path}")
     return entries
+
+
+def _read_adjudications(repo_root: Path, data_source_root: str) -> list[Any]:
+    """Writer-only declaration read; not an approved consumer trace boundary."""
+    path = Path(repo_root) / data_source_root / _ADJUDICATIONS
+    if not path.is_file():
+        return []
+    return _parse_adjudications(json.loads(path.read_text(encoding="utf-8-sig")), path)
 
 
 def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT) -> dict[str, str]:
@@ -431,7 +435,12 @@ def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT)
     persisted receipts, and never derives a redirect from a pending decision.
     A missing adjudication file does not erase a completed V2 receipt.
     """
-    entries = _read_adjudications(repo_root, data_source_root)
+    # Keep the exact approved consumer read site and immediate caller visible
+    # to the dependency trace. The writer has a distinct, unclassified read site.
+    path = Path(repo_root) / data_source_root / _ADJUDICATIONS
+    entries: list[Any] = []
+    if path.is_file():
+        entries = _parse_adjudications(json.loads(path.read_text(encoding="utf-8-sig")), path)
     payload = _read_ledger_payload(repo_root, data_source_root)
     if isinstance(payload, dict) and type(payload.get("SchemaVersion")) is int and (
             payload["SchemaVersion"] == REVIEWED_LEDGER_SCHEMA_VERSION):
