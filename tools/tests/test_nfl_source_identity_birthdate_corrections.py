@@ -623,6 +623,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             _write_league_manifest(root, 2026)
             self.assertTrue(run()["converged"])
             before_transfer = load_provider_mappings(root)
+            from nfl_identity_preflight import capture_persisted_mapping_evidence, compare_persisted_mapping_evidence
+            before_evidence = capture_persisted_mapping_evidence(root)
             self.assertTrue(any(row["CanonicalPlayerID"] == source and
                                 row["FirstObservedSeason"] == 2025 and row["LastObservedSeason"] == 2026
                                 for row in token_intervals(before_transfer)))
@@ -656,6 +658,16 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual("2", players()[target]["IDs"]["ESPN"])
             self.assertEqual("2000", players()[source]["IDs"]["Sleeper"])
             payload = load_provider_mappings(root)
+            transferred_evidence = capture_persisted_mapping_evidence(root)
+            impact = compare_persisted_mapping_evidence(before_evidence, transferred_evidence,
+                                                        observation_season=2026)
+            token_changes = [row for row in impact["ChangedTokenIntervals"]
+                             if row["Provider"] == "ESPN" and row["ExternalID"] == "2"]
+            self.assertEqual(1, len(token_changes))
+            self.assertEqual("current", token_changes[0]["Scope"])
+            self.assertEqual(source, token_changes[0]["Before"]["ReaderOwner"])
+            self.assertEqual(target, token_changes[0]["After"]["ResolvedOwner"])
+            self.assertIsNone(impact["AutomationRate"])
             expected_prior = [row for row in token_intervals(payload) if row["LastObservedSeason"] < 2026]
             self.assertEqual([(source, 2025, 2025)], [
                 (row["CanonicalPlayerID"], row["FirstObservedSeason"], row["LastObservedSeason"])
@@ -706,6 +718,12 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual("reviewed-stale-target-value-changed", suspended["identityWarnings"][0]["Reason"])
             self.assertGreaterEqual(suspended["convergencePasses"], 2)
             after = load_provider_mappings(root)
+            suspended_impact = compare_persisted_mapping_evidence(
+                transferred_evidence, capture_persisted_mapping_evidence(root), observation_season=2026,
+            )
+            self.assertFalse(any(row["Scope"] == "historical" and row["Provider"] == "ESPN"
+                                 and row["ExternalID"] == "2"
+                                 for row in suspended_impact["ChangedTokenIntervals"]))
             self.assertEqual(expected_prior, [row for row in token_intervals(after)
                                               if row["LastObservedSeason"] < 2026])
             self.assertEqual(reconciliations, token_intervals(after, "HistoricalMappingReconciliations"))

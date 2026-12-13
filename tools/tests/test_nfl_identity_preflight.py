@@ -396,6 +396,51 @@ class ProviderGraphDiffTests(unittest.TestCase):
                 pf.build_pinned_provider_graph_diff(root, overlays, **kwargs)
 
 
+class PersistedMappingImpactTests(unittest.TestCase):
+    def test_exact_intervals_detect_historical_drift_and_current_quarantine(self):
+        def mapping(owner, first, last):
+            return {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerID": owner,
+                    "FirstObservedSeason": first, "LastObservedSeason": last}
+
+        def evidence(mappings, conflicts=(), redirects=None, live=("A", "B", "C")):
+            return {"LiveCanonicalPlayerIDs": list(live), "EffectiveRedirects": redirects or {},
+                    "MappingPayload": {"Mappings": mappings, "Conflicts": list(conflicts)}}
+
+        conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B", "C"],
+                    "FirstObservedSeason": 2026, "LastObservedSeason": 2026}
+        old = evidence([mapping("A", 2024, 2026)])
+        new = evidence([mapping("B", 2024, 2024), mapping("A", 2025, 2026)], [conflict])
+        report = pf.compare_persisted_mapping_evidence(old, new, observation_season=2026)
+        self.assertEqual({"historical": 1, "current": 1}, report["ChangedIntervalsByScope"])
+        history, current = report["ChangedTokenIntervals"]
+        self.assertEqual((2024, 2024, "A", "B"),
+                         (history["FirstObservedSeason"], history["LastObservedSeason"],
+                          history["Before"]["ReaderOwner"], history["After"]["ReaderOwner"]))
+        self.assertIsNone(current["After"]["ReaderOwner"])
+        self.assertEqual([["A", "B", "C"]], current["After"]["ConflictPartySets"])
+        self.assertEqual([conflict], report["RecordDelta"]["Conflicts"]["Added"])
+        self.assertIsNone(report["AutomationRate"])
+        self.assertFalse(report["DownstreamReplayVerified"])
+
+        # A redirect change can alter the effective lookup with identical
+        # mapping records. Do not equate raw-record equality with reader parity.
+        redirected = evidence(old["MappingPayload"]["Mappings"], redirects={"A": "B"}, live=("B", "C"))
+        report = pf.compare_persisted_mapping_evidence(old, redirected, observation_season=2026)
+        self.assertEqual([], report["RecordDelta"]["Mappings"]["Added"])
+        self.assertEqual(["A"], report["RemovedLiveCanonicalPlayerIDs"])
+        self.assertEqual({"historical": 1, "current": 1}, report["ChangedIntervalsByScope"])
+        self.assertTrue(all(row["After"]["ReaderOwner"] == "A" and
+                            row["After"]["ResolvedOwner"] == "B" and
+                            row["After"]["ResolvedOwnerIsLive"] for row in report["ChangedTokenIntervals"]))
+
+    def test_mapping_impact_rejects_missing_interval(self):
+        bad = {"LiveCanonicalPlayerIDs": ["A"], "EffectiveRedirects": {},
+               "MappingPayload": {"Mappings": [{"Provider": "ESPN", "ExternalID": "9",
+                                                "CanonicalPlayerID": "A"}]}}
+        with self.assertRaisesRegex(ValueError, "explicit valid season intervals"):
+            pf.compare_persisted_mapping_evidence(bad, bad, observation_season=2026)
+
+
 class ReviewQueueTests(unittest.TestCase):
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],

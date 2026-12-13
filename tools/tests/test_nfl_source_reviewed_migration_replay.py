@@ -118,6 +118,10 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             reference_automatic = load_ledger(root)
             reference_effective = load_redirect_map(root)
             reference_ledger_bytes = (root / LEDGER).read_bytes()
+            from nfl_identity_preflight import capture_persisted_mapping_evidence, compare_persisted_mapping_evidence
+            from nfl_source_data_lib.common import current_source_season
+            reference_mapping_evidence = capture_persisted_mapping_evidence(root)
+            observation_season = current_source_season(root)
             print(f"#1768 current V1 full reference: PASS "
                   f"elapsed={time.monotonic()-first_start:.1f}s "
                   f"changed={len(changed_paths(root))}", flush=True)
@@ -150,6 +154,17 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             once = shadow_snapshot(root)
             self.assert_scoped_changes(root, initial, once)
             self.assert_output_parity(reference[0], once[0])
+            impact = compare_persisted_mapping_evidence(
+                reference_mapping_evidence, capture_persisted_mapping_evidence(root),
+                observation_season=observation_season,
+            )
+            self.assertFalse(impact["ChangedTokenIntervals"])
+            self.assertFalse(impact["RemovedLiveCanonicalPlayerIDs"])
+            self.assertFalse(impact["AddedLiveCanonicalPlayerIDs"])
+            self.assertTrue(all(not delta["Added"] and not delta["Removed"]
+                                for delta in impact["RecordDelta"].values()))
+            self.assertFalse(impact["RedirectDelta"]["Added"])
+            self.assertFalse(impact["RedirectDelta"]["Removed"])
             # The migration itself changes the ledger schema and therefore
             # may require one additional convergence pass. Only these actual
             # execution flags differ, not semantic counters or output bytes.

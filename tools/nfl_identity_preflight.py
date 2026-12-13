@@ -131,6 +131,115 @@ def _graph_record_diff(before, after):
     }
 
 
+def capture_persisted_mapping_evidence(repo_root: Path) -> dict[str, Any]:
+    """Capture actual persisted reader inputs, never a graph-only proposal."""
+    from nfl_source_data_lib.common import load_json, normalize_legacy_canonical_player_fields
+    from nfl_source_data_lib.identity_redirect import load_redirect_map, validate_redirect_map
+
+    root = Path(repo_root)
+    players = normalize_legacy_canonical_player_fields(
+        load_json(root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+    )["Players"]
+    live = {row["CanonicalPlayerID"]: row for row in players}
+    if len(live) != len(players):
+        raise ValueError("duplicate persisted CanonicalPlayerID in mapping impact input")
+    redirects = load_redirect_map(root)
+    validate_redirect_map(redirects, live)
+    if set(redirects) & set(live):
+        raise ValueError("retired CanonicalPlayerID is live in mapping impact input")
+    payload = load_provider_mappings(root)
+    if not isinstance(payload, dict) or not isinstance(payload.get("Mappings"), list):
+        raise ValueError("mapping impact requires actual persisted mappings")
+    return {"LiveCanonicalPlayerIDs": sorted(live), "EffectiveRedirects": redirects,
+            "MappingPayload": normalize_legacy_canonical_player_fields(payload)}
+
+
+def compare_persisted_mapping_evidence(before, after, *, observation_season: int):
+    """Report exact record deltas and season-aware reader outcome changes.
+
+    Use two accepted materialized snapshots (or explicitly disposable shadow
+    outputs). This is not a materializer, source freshness check, downstream
+    restore or authority to admit changed owners. Intervals are inclusive.
+    """
+    from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
+    from nfl_source_data_lib.identity_redirect import resolve_canonical_id
+
+    if type(observation_season) is not int or not 1000 <= observation_season <= 9999:
+        raise ValueError("invalid mapping impact observation season")
+    fields = ("Mappings", "Conflicts", "HistoricalResolutionConflicts",
+              "HistoricalMappingReconciliations")
+
+    def index(evidence):
+        result = defaultdict(lambda: {"Mappings": [], "Conflicts": []})
+        payload = evidence["MappingPayload"]
+        for field in ("Mappings", "Conflicts"):
+            for row in payload.get(field, []):
+                first, last = row.get("FirstObservedSeason"), row.get("LastObservedSeason")
+                if (type(first) is not int or type(last) is not int
+                        or not 1000 <= first <= last <= 9999):
+                    raise ValueError("mapping impact requires explicit valid season intervals")
+                result[(row["Provider"], str(row["ExternalID"]))][field].append(row)
+        return result
+
+    left, right = index(before), index(after)
+    live_before, live_after = set(before["LiveCanonicalPlayerIDs"]), set(after["LiveCanonicalPlayerIDs"])
+
+    def state(rows, evidence, live, token, year):
+        active = {field: [row for row in rows[field]
+                          if row["FirstObservedSeason"] <= year <= row["LastObservedSeason"]]
+                  for field in ("Mappings", "Conflicts")}
+        owner = provider_mapping_lookup(active, *token, year)
+        effective = resolve_canonical_id(evidence["EffectiveRedirects"], owner) if owner else None
+        return {
+            "MappingOwners": sorted({row["CanonicalPlayerID"] for row in active["Mappings"]}),
+            "ConflictPartySets": [list(group) for group in sorted({
+                tuple(sorted(row["CanonicalPlayerIDs"])) for row in active["Conflicts"]
+            })],
+            "ReaderOwner": owner, "ResolvedOwner": effective,
+            "ResolvedOwnerIsLive": effective in live if effective is not None else None,
+        }
+
+    changes = []
+    for token in sorted(left.keys() | right.keys()):
+        l, r = left[token], right[token]
+        # Boundaries partition the timeline into intervals where both sets of
+        # active records are constant. Split historical/current/future scope.
+        bounds = {observation_season, observation_season + 1}
+        for rows in (l, r):
+            for field in ("Mappings", "Conflicts"):
+                for row in rows[field]:
+                    bounds.update((row["FirstObservedSeason"], row["LastObservedSeason"] + 1))
+        points = sorted(bounds)
+        for start, end in zip(points, points[1:]):
+            old = state(l, before, live_before, token, start)
+            new = state(r, after, live_after, token, start)
+            if old != new:
+                changes.append({
+                    "Provider": token[0], "ExternalID": token[1],
+                    "FirstObservedSeason": start, "LastObservedSeason": end - 1,
+                    "Scope": ("historical" if start < observation_season else
+                              "current" if start == observation_season else "future"),
+                    "Before": old, "After": new,
+                })
+
+    return {
+        "ReadOnly": True,
+        "ObservationSeason": observation_season,
+        "RecordDelta": {field: _graph_record_diff(before["MappingPayload"].get(field, []),
+                                                  after["MappingPayload"].get(field, []))
+                        for field in fields},
+        "RemovedLiveCanonicalPlayerIDs": sorted(live_before - live_after),
+        "AddedLiveCanonicalPlayerIDs": sorted(live_after - live_before),
+        "RedirectDelta": _graph_record_diff(
+            [{"Duplicate": key, "Target": value} for key, value in before["EffectiveRedirects"].items()],
+            [{"Duplicate": key, "Target": value} for key, value in after["EffectiveRedirects"].items()],
+        ),
+        "ChangedTokenIntervals": changes,
+        "ChangedIntervalsByScope": dict(sorted(Counter(row["Scope"] for row in changes).items())),
+        "DownstreamReplayVerified": False, "AutomationRate": None,
+    }
+
+
 def build_provider_graph_diff(repo_root: Path,
                               proposed_raw: dict[str, tuple[Path, str, str]], *,
                               observation_season: int, identity_mode: str) -> dict[str, Any]:
