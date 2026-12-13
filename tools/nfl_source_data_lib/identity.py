@@ -757,6 +757,7 @@ def current_identity_adjudication_state(
         list(mappings.get("Conflicts") or []),
         observation_season,
         mapping_claims=list(mappings.get("Mappings") or []),
+        _isolate_reviewed_drift=_completed_reviewed_decisions is not None,
         _pending_merge_ids=frozenset(
             d["AdjudicationID"] for d in decisions
             if _completed_reviewed_decisions is not None

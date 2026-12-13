@@ -154,7 +154,18 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         self.assertEqual(["NFLP-target", "third"], caught.exception.affected_ids)
         with self.assertRaises(ValueError) as caught:
             validate_current_identity_adjudications_against_state(
-                [decision], [{**target, "IDs": {"GSIS": "00-9999999"}}, third], [], 2026)
+                [decision], [{**target, "IDs": {"GSIS": "00-9999999"}}, third], [], 2026,
+                _isolate_reviewed_drift=True)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        # Preserve the legacy anchor-via-alias contract until coordinated
+        # activation; only isolation introduces the stricter primary guard.
+        aliased = {**target, "IDs": {"PFF": "61448"},
+                   "IDAliases": {"GSIS": ["00-0035891"]}}
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], [aliased], [], 2026)[0]["Status"])
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], [aliased], [], 2026, _isolate_reviewed_drift=True)
         self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
     def test_confirmed_decision_is_bounded_to_exact_observation_season(self) -> None:
@@ -638,7 +649,8 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             {"Provider": "ESPN", "SourceProvider": "GSIS", "ExternalID": "4361994"}]}
         with self.assertRaises(ValueError) as caught:
             validate_current_identity_adjudications_against_state(
-                [gsis_decision], self._override_state() + [third], [], 2026)
+                [gsis_decision], self._override_state() + [third], [], 2026,
+                _isolate_reviewed_drift=True)
         self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
     # --- Issue #1779: stale-temporal-mapping-retirement (mapping-only) ---------

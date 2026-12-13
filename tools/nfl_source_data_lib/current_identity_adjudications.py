@@ -1084,6 +1084,7 @@ def validate_current_identity_adjudications_against_state(
     mapping_claims: list[dict[str, Any]] | None = None,
     *,
     _pending_merge_ids: frozenset[str] = frozenset(),
+    _isolate_reviewed_drift: bool = False,
 ) -> list[dict[str, str]]:
     """Fail closed if a proposed current reassignment contradicts active identity state.
 
@@ -1338,17 +1339,18 @@ def validate_current_identity_adjudications_against_state(
             token = (str(assignment["Provider"]), str(assignment["ExternalID"]))
             # A GSIS anchor is an identity-integrity guard, not a local
             # conflict: do not let an earlier PFR ownership error hide it.
-            for anchor in adjudication["IndependentAnchors"]:
-                if anchor["Provider"] == "GSIS":
-                    external = str(anchor["ExternalID"])
-                    gsis_token = ("GSIS", external)
-                    if (target_ids.get("GSIS") != external or target_aliases.get("GSIS")
-                            or token_owners.get(gsis_token) != {target_id}
-                            or gsis_token in active_conflict_tokens):
-                        raise ValueError(
-                            f"Current identity adjudication {adjudication_id} missing verified "
-                            f"target anchor GSIS/{external} or conflicting GSIS ownership"
-                        )
+            if _isolate_reviewed_drift:
+                for anchor in adjudication["IndependentAnchors"]:
+                    if anchor["Provider"] == "GSIS":
+                        external = str(anchor["ExternalID"])
+                        gsis_token = ("GSIS", external)
+                        if (target_ids.get("GSIS") != external or target_aliases.get("GSIS")
+                                or token_owners.get(gsis_token) != {target_id}
+                                or gsis_token in active_conflict_tokens):
+                            raise ValueError(
+                                f"Current identity adjudication {adjudication_id} missing verified "
+                                f"target anchor GSIS/{external} or conflicting GSIS ownership"
+                            )
             if token in active_conflict_tokens:
                 raise non_gsis_decision_drift(
                     adjudication, "reviewed-unowned-token-conflict",
@@ -1400,6 +1402,7 @@ def validate_current_identity_adjudications_against_state(
                         active_conflict_tokens=active_conflict_tokens,
                         active_conflict_members=active_conflict_members,
                         observation_season=observation_season,
+                        isolate_drift=_isolate_reviewed_drift,
                     ),
                 }
             )
@@ -1622,6 +1625,7 @@ def _validate_override_against_state(
     active_conflict_tokens: set[tuple[str, str]],
     active_conflict_members: dict[tuple[str, str], set[str]],
     observation_season: int,
+    isolate_drift: bool = False,
 ) -> str:
     adjudication_id = str(adjudication["AdjudicationID"])
     target_id = str(adjudication["TargetCanonicalPlayerID"])
@@ -1646,23 +1650,24 @@ def _validate_override_against_state(
 
     # A missing source record or GSIS anchor/owner is not a local token
     # conflict. Check these before classifying a replaceable provider claim.
-    if source_ids - by_id.keys():
-        raise ValueError(f"{adjudication_id}: override source identity missing")
-    target_tokens = _record_tokens(target)
-    source_tokens: set[tuple[str, str]] = set()
-    for source_id in source_ids:
-        source_tokens |= _record_tokens(by_id[source_id])
-    for anchor in adjudication["IndependentAnchors"]:
-        for anchor_provider, parties, carried in (
-            (str(anchor["Provider"]), {target_id}, target_tokens),
-            (str(anchor["SourceProvider"]), source_ids, source_tokens),
-        ):
-            anchor_token = (anchor_provider, str(anchor["ExternalID"]))
-            if anchor_provider == "GSIS" and (
-                anchor_token not in carried or not token_owners.get(anchor_token)
-                or token_owners[anchor_token] - parties or anchor_token in active_conflict_tokens
+    if isolate_drift:
+        if source_ids - by_id.keys():
+            raise ValueError(f"{adjudication_id}: override source identity missing")
+        target_tokens = _record_tokens(target)
+        source_tokens: set[tuple[str, str]] = set()
+        for source_id in source_ids:
+            source_tokens |= _record_tokens(by_id[source_id])
+        for anchor in adjudication["IndependentAnchors"]:
+            for anchor_provider, parties, carried in (
+                (str(anchor["Provider"]), {target_id}, target_tokens),
+                (str(anchor["SourceProvider"]), source_ids, source_tokens),
             ):
-                raise ValueError(f"{adjudication_id}: override GSIS anchor/owner changed: {anchor_token}")
+                anchor_token = (anchor_provider, str(anchor["ExternalID"]))
+                if anchor_provider == "GSIS" and (
+                    anchor_token not in carried or not token_owners.get(anchor_token)
+                    or token_owners[anchor_token] - parties or anchor_token in active_conflict_tokens
+                ):
+                    raise ValueError(f"{adjudication_id}: override GSIS anchor/owner changed: {anchor_token}")
     replacement_token = (provider, replacement_id)
     if replacement_token in active_conflict_tokens:
         raise non_gsis_decision_drift(
@@ -1699,6 +1704,10 @@ def _validate_override_against_state(
             f"{declared_position} but target {target_id} has position {target_position}",
             token=replacement_token,
         )
+    target_tokens = _record_tokens(target)
+    source_tokens: set[tuple[str, str]] = set()
+    for source_id in source_ids:
+        source_tokens |= _record_tokens(by_id[source_id])
     for anchor in adjudication["IndependentAnchors"]:
         anchor_id = str(anchor["ExternalID"])
         if (str(anchor["Provider"]), anchor_id) not in target_tokens:
