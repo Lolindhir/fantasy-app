@@ -36,6 +36,11 @@ class ClassifyTests(unittest.TestCase):
         cls = pf.classify([a, b], "MFL")[0]
         self.assertNotEqual("same-person-split-proposal", cls)
 
+    def test_missing_dob_is_not_equal_dob_even_for_non_shell(self):
+        a = rec("A", "Same Name", "1990-01-01", "WR", GSIS="00-1", ESPN="9")
+        b = rec("B", "Same Name", None, "WR", PFR="x", CBS="2")
+        self.assertEqual("insufficient-evidence", pf.classify([a, b], "MFL")[0])
+
     def test_shell_record_needs_review(self):
         a = rec("A", "Phil Bates", "1990-01-01", "WR", GSIS="00-1", ESPN="1")
         b = rec("B", "Phil Bates", None, "WR", Sleeper="9")
@@ -167,6 +172,13 @@ class ReviewQueueTests(unittest.TestCase):
                 "Provider": "ESPN", "ExternalID": "fixture",
                 "CanonicalPlayerIDs": parties, "FirstObservedSeason": 2025, "LastObservedSeason": 2026,
             })
+            crosswalk = {"Reason": "historical_crosswalk_provider_disagreement",
+                         "Season": 2025, "SleeperID": "historical-fixture",
+                         "ProviderIDs": {"ESPN": "9", "GSIS": "00-1"},
+                         "ResolvedByProvider": {"ESPN": parties[0], "GSIS": parties[1]},
+                         "EvidenceSource": "fixture.history.2025"}
+            current_crosswalk = dict(crosswalk, Season=2026, EvidenceSource="fixture.history.2026")
+            payload["HistoricalResolutionConflicts"] = [current_crosswalk, crosswalk]
             write_provider_mappings(root, payload)
             # No teams dataset in this small fixture; keep the actual detector
             # usable without pretending a near-duplicate observation exists.
@@ -184,6 +196,13 @@ class ReviewQueueTests(unittest.TestCase):
             case = next(row for row in report["Cases"] if row["ExternalID"] == "fixture")
             self.assertEqual(parties, case["AffectedCanonicalPlayerIDs"])
             self.assertEqual("unknown", case["ReviewRelevance"]["Classification"])
+            historical = report["HistoricalCrosswalkEvidence"]
+            self.assertEqual(2, historical["RecordCount"])
+            self.assertEqual({"2025": 1, "2026": 1}, historical["BySeason"])
+            self.assertCountEqual([crosswalk, current_crosswalk], historical["Records"])
+            self.assertTrue(all("ReviewRelevance" not in row for row in historical["Records"]))
+            self.assertFalse(any(row["ExternalID"] == "historical-fixture" for row in report["Cases"]))
+            self.assertIn("Historical crosswalk evidence: 2 records", "\n".join(pf.review_queue_summary(report)))
             self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
 
     def test_review_summary_bounds_output_and_identifies_uncertified_coverage(self):

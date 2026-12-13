@@ -100,7 +100,8 @@ def classify(records: list[dict[str, Any]], conflict_provider: str) -> tuple[str
     positions = {r.get("Position") for r in records if r.get("Position")}
     if shell:
         return "shell-involved", [f"{len(shell)} record(s) without birth date and at most one provider ID"]
-    if len(dobs) == 1 and len(names) == 1 and "" not in names and len(positions) <= 1:
+    if (len(dobs) == 1 and all(r.get("BirthDate") for r in records)
+            and len(names) == 1 and "" not in names and len(positions) <= 1):
         return (
             "same-person-split-proposal",
             ["equal birth date, equal normalized name, compatible position, no clashing provider IDs"],
@@ -287,6 +288,20 @@ def review_cases(conflicts, warnings, pairs, season, *, source_conflicts=(), ide
     return sorted(cases.values(), key=lambda row: row["CaseID"])
 
 
+def historical_crosswalk_evidence(payload: dict[str, Any]) -> dict[str, Any]:
+    """Preserve historical crosswalk observations without claiming live roster relevance.
+
+    The source season and exact evidence reference are part of each record.
+    Do not merge these with current mapping collisions or infer current owners
+    from historical Sleeper tokens. This section is evidence, not join authority.
+    """
+    rows = sorted(payload.get("HistoricalResolutionConflicts") or [],
+                  key=lambda row: json.dumps(row, sort_keys=True, ensure_ascii=False))
+    return {"RecordCount": len(rows),
+            "BySeason": dict(sorted(Counter(str(row.get("Season")) for row in rows).items())),
+            "Records": rows}
+
+
 def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) -> dict[str, Any]:
     """Read-only review of the accepted Source attempt, not a new canonical product."""
     from nfl_near_duplicate_report import build_report as near_report
@@ -356,6 +371,7 @@ def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) 
             "ConfiguredLeagues": configured, "ObservedConfiguredLeagues": [row.league_id for row in leagues],
             "CoverageVerified": False, "FreshnessVerified": False, "EvidenceIssues": diagnostics,
             "ByRelevance": dict(Counter(case["ReviewRelevance"]["Classification"] for case in cases)),
+            "HistoricalCrosswalkEvidence": historical_crosswalk_evidence(payload),
             "Cases": cases}
 
 
@@ -366,6 +382,11 @@ def review_queue_summary(report: dict[str, Any]) -> list[str]:
              f"unknown={report['ByRelevance'].get('unknown', 0)}",
              "- Snapshot freshness not certified; no case is automatically dismissed or merged.",
              f"- Configured leagues observed: {len(report['ObservedConfiguredLeagues'])}/{len(report['ConfiguredLeagues'])}"]
+    historical = report.get("HistoricalCrosswalkEvidence")
+    if historical is not None:
+        lines.append(f"- Historical crosswalk evidence: {historical['RecordCount']} records; "
+                     f"observation season={historical['BySeason'].get(str(report['Season']), 0)}. "
+                     "Separate historical evidence, not current roster classification; see report.")
     for issue in report["EvidenceIssues"]:
         lines.append("- Evidence gap: " + _markdown(_plain(issue.get("Kind"))) + " — "
                      + _markdown(_plain(issue.get("Path") or issue.get("CanonicalLeagueID") or "unknown")))
