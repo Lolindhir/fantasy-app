@@ -11,6 +11,7 @@ from .current_identity_adjudications import (
     MERGE_KIND,
     PAIR_RULE,
     ReviewedDecisionDrift,
+    PendingReviewedMergeDrift,
     non_gsis_decision_drift,
     load_current_identity_adjudications,
     normalize_person_name,
@@ -714,6 +715,7 @@ def current_identity_adjudication_state(
     *,
     _excluded_reviewed_decisions: frozenset[str] = frozenset(),
     _declared_decisions: list[dict[str, Any]] | None = None,
+    _completed_reviewed_decisions: frozenset[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Load and validate the confirmed current adjudications against persisted state.
 
@@ -755,6 +757,12 @@ def current_identity_adjudication_state(
         list(mappings.get("Conflicts") or []),
         observation_season,
         mapping_claims=list(mappings.get("Mappings") or []),
+        _pending_merge_ids=frozenset(
+            d["AdjudicationID"] for d in decisions
+            if _completed_reviewed_decisions is not None
+            and d["ResolutionKind"] == MERGE_KIND
+            and d["AdjudicationID"] not in _completed_reviewed_decisions
+        ),
     )
     status_by_id = {item["AdjudicationID"]: item["Status"] for item in statuses}
     applicable = [
@@ -1121,6 +1129,7 @@ def _apply_duplicate_merges(
     decisions: list[dict[str, Any]],
     applied: list[dict[str, str]] | None = None,
     reviewed_applied: list[dict[str, str]] | None = None,
+    pending_reviewed_ids: frozenset[str] = frozenset(),
 ) -> dict[tuple[str, str], tuple[str, tuple[str, ...], str]]:
     """Merge the components of declared canonical duplicates into their target.
 
@@ -1185,6 +1194,52 @@ def _apply_duplicate_merges(
                 f"target {target_id}, found {len(target_roots)}"
             )
         target_members = [candidates[idx] for idx in components[target_roots[0]]]
+        if decision["AdjudicationID"] in pending_reviewed_ids:
+            # Preflight the entire pending decision before mutating any
+            # component. Only exact, disjoint declared retirement witnesses
+            # can authorize a new receipt. A rediscovered seed is not proof.
+            target_view = _view_from_candidates(target_members)
+            views = []
+            exact = set()
+            local_drift_safe = (
+                len(target_view["IDs"].get("GSIS", set())) == 1
+                and not any(t.get("Provider") == "GSIS"
+                            for t in decision.get("ContaminatedTokens") or [])
+            )
+            if len(provisional_ids(components[target_roots[0]])) != 1:
+                raise ValueError("pending merge target component contains multiple canonical identities")
+            if not local_drift_safe:
+                raise ValueError("pending merge has no unambiguous GSIS target or has GSIS contamination")
+            for root in duplicate_roots:
+                observed = provisional_ids(components[root])
+                if root in target_roots or len(observed) != 1:
+                    raise ValueError("pending merge component contains overlapping canonical identities")
+                observed_id = next(iter(observed))
+                members = [candidates[idx] for idx in components[root]]
+                view = _view_from_candidates(members)
+                if view["IDs"].get("GSIS"):
+                    local_drift_safe = False
+                if observed_id not in duplicate_ids and any(m.existing_internal_id for m in members):
+                    raise ValueError("pending merge discovered an undeclared persisted canonical identity")
+                if observed_id in duplicate_ids:
+                    if observed_id in exact:
+                        raise ValueError("pending merge duplicate has multiple components")
+                    exact.add(observed_id)
+                views.append((observed_id, view))
+            # All structural checks run before local drift classification.
+            for observed_id, view in views:
+                verify_duplicate_pair(
+                    decision, target_view, view, duplicate_id=observed_id,
+                    allow_pending_drift=local_drift_safe,
+                )
+            if exact != duplicate_ids or len(views) != len(exact):
+                message = f"pending merge {decision['AdjudicationID']} lacks exact whole-decision application evidence"
+                if not local_drift_safe:
+                    raise ValueError(message)
+                raise PendingReviewedMergeDrift(
+                    decision, "pending-merge-incomplete-evidence", message,
+                    outsiders=[cid for cid, _ in views if cid not in duplicate_ids],
+                )
         for root in duplicate_roots:
             indexes = components[root]
             members = [candidates[idx] for idx in indexes]
@@ -1255,6 +1310,7 @@ def build_identities(
     _excluded_reviewed_decisions: frozenset[str] = frozenset(),
     _declared_decisions: list[dict[str, Any]] | None = None,
     _effective_decisions: list[dict[str, Any]] | None = None,
+    _completed_reviewed_decisions: frozenset[str] | None = None,
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, str]],
@@ -1271,9 +1327,11 @@ def build_identities(
             repo_root, observation_season,
             _excluded_reviewed_decisions=_excluded_reviewed_decisions,
             _declared_decisions=_declared_decisions,
+            _completed_reviewed_decisions=_completed_reviewed_decisions,
         )
     else:
-        if _excluded_reviewed_decisions or _declared_decisions is not None or _effective_decisions is not None:
+        if (_excluded_reviewed_decisions or _declared_decisions is not None
+                or _effective_decisions is not None or _completed_reviewed_decisions is not None):
             raise ValueError("reviewed exclusion requires the isolation attempt")
         adjudications, _ = current_identity_adjudication_state(repo_root, observation_season)
     reviewed_dob = [d for d in adjudications if d.get("ReviewedBirthDateCorrection")]
@@ -1343,6 +1401,12 @@ def build_identities(
     adjudicated_transfers.update(_apply_duplicate_merges(
         uf, candidates, adjudications,
         reviewed_applied=reviewed_attempt if reviewed_merges is not None else None,
+        pending_reviewed_ids=frozenset(
+            d["AdjudicationID"] for d in adjudications
+            if _isolate_reviewed_drift and _completed_reviewed_decisions is not None
+            and d["ResolutionKind"] == MERGE_KIND
+            and d["AdjudicationID"] not in _completed_reviewed_decisions
+        ),
     ))
     adjudicated_transfers.update(
         _apply_duplicate_merges(
@@ -1645,6 +1709,7 @@ def build_identities(
             _excluded_reviewed_decisions=_excluded_reviewed_decisions,
             _declared_decisions=_declared_decisions,
             _effective_decisions=_effective_decisions,
+            _completed_reviewed_decisions=_completed_reviewed_decisions,
         )
     if _effective_decisions is not None:
         _effective_decisions[:] = adjudications
@@ -1694,13 +1759,16 @@ def build_identities_with_reviewed_isolation(
                 _excluded_reviewed_decisions=frozenset(suspended),
                 _declared_decisions=declared,
                 _effective_decisions=effective,
+                _completed_reviewed_decisions=completed_decision_ids,
             )
         except ReviewedDecisionDrift as drift:
             decision_id = drift.adjudication_id
             decision = next((d for d in declared if d["AdjudicationID"] == decision_id), None)
             if (decision is None or decision_id in suspended
                     or decision_id in completed_decision_ids
-                    or decision.get("ResolutionKind") not in eligible
+                    or (decision.get("ResolutionKind") not in eligible
+                        and not (decision.get("ResolutionKind") == MERGE_KIND
+                                 and isinstance(drift, PendingReviewedMergeDrift)))
                     or any(a.get("Provider") == "GSIS"
                            for a in decision.get("ProviderAssignments") or [])):
                 raise

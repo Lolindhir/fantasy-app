@@ -17,6 +17,7 @@ sys.path.insert(0, str(TOOLS))
 from nfl_source_data_lib.current_identity_adjudications import (  # noqa: E402
     MERGE_KIND,
     PAIR_RULE,
+    PendingReviewedMergeDrift,
     load_current_identity_adjudications,
     validate_current_identity_adjudications_against_state,
 )
@@ -430,6 +431,77 @@ class ReviewedMergeApplicationEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_observed(cands, self.decision("synthetic-dup", "synthetic-other"), observed)
         self.assertEqual([], observed)
+
+    def test_pending_merge_preflight_rejects_partial_without_mutating_any_pair(self):
+        cands = [self.target(), self.make_candidate("synthetic-dup", {"PFR": "fixture-pfr"})]
+        decision = self.decision("synthetic-dup", "synthetic-absent")
+        uf = _build_components(cands)
+        before = copy.deepcopy(cands)
+        observed = []
+        with self.assertRaises(PendingReviewedMergeDrift) as caught:
+            _apply_duplicate_merges(uf, cands, [decision], reviewed_applied=observed,
+                                    pending_reviewed_ids=frozenset({decision["AdjudicationID"]}))
+        self.assertEqual("pending-merge-incomplete-evidence", caught.exception.reason)
+        self.assertEqual(before, cands)
+        self.assertEqual(2, len(_component_members(uf, cands)))
+        self.assertEqual([], observed)
+
+    def test_pending_merge_preflight_rejects_later_pair_drift_before_first_mutation(self):
+        cands = [self.target(), self.make_candidate("synthetic-dup", {"PFR": "fixture-pfr"}),
+                 self.make_candidate("synthetic-other", {"ESPN": "999"}, birth="2001-01-01")]
+        decision = self.decision("synthetic-dup", "synthetic-other")
+        uf = _build_components(cands)
+        before = copy.deepcopy(cands)
+        with self.assertRaises(PendingReviewedMergeDrift):
+            _apply_duplicate_merges(uf, cands, [decision],
+                                    pending_reviewed_ids=frozenset({decision["AdjudicationID"]}))
+        self.assertEqual(before, cands)
+        self.assertEqual(3, len(_component_members(uf, cands)))
+
+    def test_pending_merge_complete_application_and_gsis_failure(self):
+        decision = self.decision("synthetic-dup", "synthetic-other")
+        pending = frozenset({decision["AdjudicationID"]})
+        for gsis in (None, "00-0000002"):
+            cands = [self.target(), self.make_candidate("synthetic-dup", {"PFR": "fixture-pfr"}),
+                     self.make_candidate("synthetic-other", {"ESPN": "999",
+                                                           **({"GSIS": gsis} if gsis else {})})]
+            uf = _build_components(cands)
+            observed = []
+            if gsis:
+                before = copy.deepcopy(cands)
+                with self.assertRaises(ValueError) as caught:
+                    _apply_duplicate_merges(uf, cands, [decision], reviewed_applied=observed,
+                                            pending_reviewed_ids=pending)
+                self.assertNotIsInstance(caught.exception, PendingReviewedMergeDrift)
+                self.assertEqual(before, cands)
+                self.assertEqual([], observed)
+            else:
+                _apply_duplicate_merges(uf, cands, [decision], reviewed_applied=observed,
+                                        pending_reviewed_ids=pending)
+                self.assertEqual({"synthetic-dup", "synthetic-other"},
+                                 {row["Duplicate"] for row in observed})
+                self.assertEqual(1, len(_component_members(uf, cands)))
+
+    def test_pending_state_drift_does_not_mask_gsis_or_owner_guards(self):
+        decision = self.decision("synthetic-dup")
+        target = {"CanonicalPlayerID": "synthetic-target", "IDs": {"GSIS": "00-0000001"},
+                  "Name": "Synthetic Person", "BirthDate": "2000-01-01", "Position": "QB"}
+        duplicate = {"CanonicalPlayerID": "synthetic-dup", "IDs": {"PFR": "fixture-pfr"},
+                     "Name": "Synthetic Person", "BirthDate": "2001-01-01", "Position": "QB"}
+        pending = frozenset({decision["AdjudicationID"]})
+        with self.assertRaises(PendingReviewedMergeDrift):
+            validate_current_identity_adjudications_against_state(
+                [decision], [target, duplicate], [], SEASON, _pending_merge_ids=pending,
+            )
+        for players in (
+            [target, dict(duplicate, IDs={"GSIS": "00-0000002", "PFR": "fixture-pfr"})],
+            [target, duplicate, {"CanonicalPlayerID": "third", "IDs": {"GSIS": "00-0000001"}}],
+        ):
+            with self.assertRaises(ValueError) as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], players, [], SEASON, _pending_merge_ids=pending,
+                )
+            self.assertNotIsInstance(caught.exception, PendingReviewedMergeDrift)
 
 
 SHARED_ANCHOR = {"Kind": "shared-provider-token", "Provider": "GSIS", "ExternalID": "00-0041376",

@@ -90,6 +90,10 @@ class ReviewedDecisionDrift(ValueError):
         return row
 
 
+class PendingReviewedMergeDrift(ReviewedDecisionDrift):
+    """Only an unapplied reviewed merge with a proven non-GSIS isolation boundary."""
+
+
 def non_gsis_decision_drift(decision: dict[str, Any], reason: str, message: str, *,
                             token: tuple[str, str], outsiders=()) -> ValueError:
     """Keep GSIS and mixed GSIS-assignment evidence errors hard."""
@@ -558,6 +562,7 @@ def verify_duplicate_pair(
     duplicate_view: dict[str, Any],
     *,
     duplicate_id: str,
+    allow_pending_drift: bool = False,
 ) -> None:
     """Fail closed unless two identity views are provably the same person.
 
@@ -568,11 +573,19 @@ def verify_duplicate_pair(
     """
     adjudication_id = str(adjudication["AdjudicationID"])
 
-    def reject(reason: str) -> None:
-        raise ValueError(
+    def reject(reason: str, *, structural: bool = False) -> None:
+        message = (
             f"Current identity adjudication {adjudication_id} cannot merge {duplicate_id} into "
             f"{adjudication['TargetCanonicalPlayerID']}: {reason}"
         )
+        if (allow_pending_drift and not structural
+                and len((target_view.get("IDs") or {}).get("GSIS", set())) == 1
+                and not (duplicate_view.get("IDs") or {}).get("GSIS")):
+            raise PendingReviewedMergeDrift(
+                adjudication, "pending-merge-evidence-changed", message,
+                outsiders=[duplicate_id],
+            )
+        raise ValueError(message)
 
     if duplicate_id in (adjudication.get("ReviewedEmptyShells") or []):
         # An app-era shell (name, position and team id only, no provider ID, no birth date) can
@@ -647,9 +660,9 @@ def verify_duplicate_pair(
             reject("no declared cross-provider or shared-token anchor is carried by both records")
         # The pair rule also needs a strong target and a duplicate without its own GSIS ID.
         if not target_ids.get("GSIS"):
-            reject("the target must carry a GSIS ID")
+            reject("the target must carry a GSIS ID", structural=True)
         if duplicate_ids.get("GSIS"):
-            reject("the duplicate carries a GSIS ID of its own")
+            reject("the duplicate carries a GSIS ID of its own", structural=True)
         listed = {(t["Provider"], t["ExternalID"]) for t in adjudication.get("DuplicateTokens") or []}
         carried = {(p, v) for p, values in duplicate_ids.items() for v in values}
         if not listed <= carried:
@@ -665,7 +678,8 @@ def verify_duplicate_pair(
                 continue
             reject(
                 f"provider {provider} contradicts (target {sorted(target_ids[provider])}, "
-                f"duplicate {sorted(duplicate_ids[provider])})"
+                f"duplicate {sorted(duplicate_ids[provider])})",
+                structural=provider == "GSIS",
             )
 
 
@@ -1065,6 +1079,8 @@ def validate_current_identity_adjudications_against_state(
     mapping_conflicts: list[dict[str, Any]],
     observation_season: int,
     mapping_claims: list[dict[str, Any]] | None = None,
+    *,
+    _pending_merge_ids: frozenset[str] = frozenset(),
 ) -> list[dict[str, str]]:
     """Fail closed if a proposed current reassignment contradicts active identity state.
 
@@ -1294,6 +1310,7 @@ def validate_current_identity_adjudications_against_state(
                         active_conflict_members=active_conflict_members,
                         mapping_claims=mapping_claims or [],
                         observation_season=observation_season,
+                        isolate_pending=adjudication_id in _pending_merge_ids,
                     ),
                 }
             )
@@ -1483,6 +1500,7 @@ def _validate_merge_against_state(
     active_conflict_members: dict[tuple[str, str], set[str]],
     mapping_claims: list[dict[str, Any]],
     observation_season: int,
+    isolate_pending: bool = False,
 ) -> str:
     """Verify a duplicate merge against the persisted records that already exist.
 
@@ -1500,13 +1518,21 @@ def _validate_merge_against_state(
         return "superseded-by-upstream"
     pair = {target_id, *present}
     allowed = pair | source_ids
-    for duplicate_id in present:
-        verify_duplicate_pair(
-            adjudication,
-            view_from_record(by_id[target_id]),
-            view_from_record(by_id[duplicate_id]),
-            duplicate_id=duplicate_id,
-        )
+    target_view = view_from_record(by_id[target_id])
+    duplicate_views = {cid: view_from_record(by_id[cid]) for cid in present}
+    # Only GSIS-free pending duplicates are eligible for localized evidence
+    # drift. Validate all owner/conflict/interval guards before any typed
+    # attribute rejection so an earlier pair cannot mask structural failure.
+    isolate_pair_evidence = (
+        isolate_pending and len(target_view["IDs"].get("GSIS", set())) == 1
+        and not any(view["IDs"].get("GSIS") for view in duplicate_views.values())
+        and not any(t.get("Provider") == "GSIS" for t in adjudication.get("ContaminatedTokens") or [])
+    )
+    if not isolate_pair_evidence:
+        for duplicate_id in present:
+            verify_duplicate_pair(
+                adjudication, target_view, duplicate_views[duplicate_id], duplicate_id=duplicate_id,
+            )
     contaminated = {
         (str(t["Provider"]), str(t["ExternalID"]))
         for t in adjudication.get("ContaminatedTokens") or []
@@ -1539,6 +1565,12 @@ def _validate_merge_against_state(
                         f"{token[0]}/{token[1]} has a historical mapping owner outside the "
                         f"declared pair: {owner}"
                     )
+    if isolate_pair_evidence:
+        for duplicate_id in present:
+            verify_duplicate_pair(
+                adjudication, target_view, duplicate_views[duplicate_id],
+                duplicate_id=duplicate_id, allow_pending_drift=True,
+            )
     return "active"
 
 

@@ -666,6 +666,24 @@ class ReviewedDecisionIsolationTests(unittest.TestCase):
             self.assertEqual([1], calls)
             self.assertEqual({}, suspended)
 
+    def test_only_typed_pending_merge_can_be_suspended(self):
+        from nfl_source_data_lib.current_identity_adjudications import PendingReviewedMergeDrift
+        merge = self.decision("merge", kind="confirmed-canonical-duplicate-merge")
+        merge["ProviderAssignments"] = []
+        merge["DuplicateCanonicalPlayerIDs"] = ["dup"]
+        def attempt(*args, **kwargs):
+            kwargs["_declared_decisions"][:] = [merge]
+            if not kwargs["_excluded_reviewed_decisions"]:
+                raise PendingReviewedMergeDrift(merge, "pending-merge-incomplete-evidence", "partial")
+            return ("final-graph",)
+        _, effective, _, _, warnings, reviewed, suspended = self.run_isolation(attempt)
+        self.assertEqual([], effective)
+        self.assertEqual([], reviewed)
+        self.assertEqual(["merge"], sorted(suspended))
+        self.assertEqual("pending-merge-incomplete-evidence", warnings[0]["Reason"])
+        with self.assertRaises(PendingReviewedMergeDrift):
+            self.run_isolation(attempt, completed=("merge",))
+
     def test_typed_non_gsis_evidence_and_hard_gsis_guard(self):
         from nfl_source_data_lib.current_identity_adjudications import (
             ReviewedDecisionDrift, non_gsis_decision_drift,
