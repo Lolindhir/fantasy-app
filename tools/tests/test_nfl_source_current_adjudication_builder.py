@@ -20,6 +20,7 @@ from nfl_source_data_lib.identity import (  # noqa: E402
     IdentityCandidate,
     _adjudicated_tokens,
     _apply_current_adjudications,
+    _verify_generic_reassignment_owners,
     existing_identity_candidates,
     build_identities,
     current_identity_adjudication_state,
@@ -158,6 +159,24 @@ class ApplyCurrentAdjudicationTests(unittest.TestCase):
         existing[0].ids["Sleeper"] = "123"
         _apply_current_adjudications([reassignment()], existing, [])
         self.assertEqual("123", existing[0].ids["Sleeper"])
+
+    def test_generic_reassignment_checks_final_canonical_and_current_owners(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        decision = reassignment(tokens=(("Sleeper", "900"), ("Tank01", "800")))
+        canonical = [{"CanonicalPlayerID": "NFLP-target", "IDs": {"Sleeper": "900"},
+                      "IDAliases": {"Tank01": ["800"]}}]
+        _verify_generic_reassignment_owners([decision], canonical, {})
+        for graph, claims in (
+            (canonical, {("Sleeper", "900"): {"NFLP-bystander"}}),
+            ([{"CanonicalPlayerID": "NFLP-target", "IDs": {"Sleeper": "900"}}], {}),
+            (canonical + [{"CanonicalPlayerID": "NFLP-bystander", "IDs": {"Sleeper": "900"}}], {}),
+        ):
+            with self.subTest(graph=graph, claims=claims), self.assertRaises(ReviewedDecisionDrift):
+                _verify_generic_reassignment_owners([decision], graph, claims)
+        mixed = reassignment(tokens=(("Sleeper", "900"), ("GSIS", "00-0000001")))
+        with self.assertRaises(ValueError) as caught:
+            _verify_generic_reassignment_owners([mixed], canonical, {})
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
     def test_application_is_idempotent(self):
         existing = self.persisted()

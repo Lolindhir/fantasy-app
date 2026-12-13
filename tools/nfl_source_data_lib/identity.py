@@ -1350,6 +1350,50 @@ def _apply_duplicate_merges(
     return transfers
 
 
+def _verify_generic_reassignment_owners(
+    decisions: list[dict[str, Any]],
+    canonical: list[dict[str, Any]],
+    current_claim_owners: dict[tuple[str, str], set[str]],
+) -> None:
+    """Check final active ownership, not merely attempt-local transfer intent.
+
+    For a generic assignment the reviewed evidence may be persisted-only;
+    do not invent a current raw claim. Any present raw owner and the actual
+    final canonical primary/alias ownership must agree with the exact target.
+    Validate every GSIS assignment before classifying a localized token drift.
+    """
+    assignments = [
+        (decision, (str(assignment["Provider"]), str(assignment["ExternalID"])))
+        for decision in decisions
+        if decision.get("ResolutionKind") == "current-provider-reassignment"
+        and not decision.get("ReviewedSourceBridge")
+        for assignment in decision["ProviderAssignments"]
+    ]
+    if not assignments:
+        return
+    relevant = {token for _, token in assignments}
+    owners: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for row in canonical:
+        cid = str(row[CANONICAL_PLAYER_ID_FIELD])
+        for provider, external in (row.get("IDs") or {}).items():
+            if (provider, external) in relevant:
+                owners[(provider, external)].add(cid)
+        for provider, values in (row.get("IDAliases") or {}).items():
+            for external in values:
+                if (provider, external) in relevant:
+                    owners[(provider, external)].add(cid)
+    for decision, token in sorted(assignments, key=lambda row: (row[1][0] != "GSIS", row[1])):
+        target = str(decision["TargetCanonicalPlayerID"])
+        observed = current_claim_owners.get(token, set())
+        final = owners.get(token, set())
+        if final != {target} or (observed and observed != {target}):
+            raise non_gsis_decision_drift(
+                decision, "reviewed-generic-final-owner-changed",
+                f"{decision['AdjudicationID']}: reassignment did not resolve exactly to target: {token}",
+                token=token, outsiders=(observed | final) - {target},
+            )
+
+
 def build_identities(
     repo_root: Path,
     datasets: dict[str, Dataset],
@@ -1762,6 +1806,8 @@ def build_identities(
         resolved_ff_rows.append(resolved)
 
     identity_lookup(canonical)
+    if _isolate_reviewed_drift:
+        _verify_generic_reassignment_owners(adjudications, canonical, current_claim_owners)
     # Convergence: a Sleeper ID held by this run's result counts as persisted for the
     # team-less Sleeper population gate. Without this the first materialization
     # would differ from the second (the ID only becomes persisted after the first

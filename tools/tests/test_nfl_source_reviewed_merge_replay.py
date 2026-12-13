@@ -213,8 +213,11 @@ class HistoricalReviewedMergeReplay(unittest.TestCase):
             self.assertNotIn(DUPLICATE, load_redirect_map(root))
             datasets = {item.id: item for item in load_registry(root) if item.materialize}
             self.assertIn("nflverse.ff-player-ids", datasets)
-            first = _materialize_converged(root, datasets, persist_reviewed=True)
+            first = _materialize_converged(root, datasets, persist_reviewed=True,
+                                            isolate_reviewed_drift=True)
             self.assertIs(first["converged"], True)
+            self.assertFalse([w for w in first["identityWarnings"]
+                              if w["Kind"] == "reviewed-decision-suspended"])
             self.assertIs(first["redirectLedgerChanged"], True)
             candidate = first["reviewedLedgerCandidate"]
             self.assertEqual(candidate, load_json(root / LEDGER))
@@ -246,8 +249,10 @@ class HistoricalReviewedMergeReplay(unittest.TestCase):
             second_start = time.monotonic()
             # No receipts or payload are handed in: the writer must re-read
             # its own persisted V2 document, including the completed receipt.
-            second = _materialize_converged(root, datasets, persist_reviewed=True)
+            second = _materialize_converged(root, datasets, persist_reviewed=True,
+                                             isolate_reviewed_drift=True)
             self.assertIs(second["converged"], True)
+            self.assertEqual(first["identityWarnings"], second["identityWarnings"])
             self.assertEqual(candidate, second["reviewedLedgerCandidate"])
             self.assertEqual(candidate, load_json(root / LEDGER))
             assert_shadow_noop(second, once, shadow_snapshot(root))
