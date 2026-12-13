@@ -469,6 +469,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
     def test_sleeper_only_identity_remains_usable_with_quarantined_external_claim(self):
         from nfl_source_data_lib.canonical_identity import identity_lookup
         from nfl_source_data_lib.materialize import _materialize_converged
+        from provider_mapping_store import load_provider_mappings
         from sleeper_identity_resolver import SleeperIdentityResolver
 
         with tempfile.TemporaryDirectory() as tmp:
