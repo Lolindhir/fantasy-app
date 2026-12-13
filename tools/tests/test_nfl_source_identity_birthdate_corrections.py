@@ -398,6 +398,74 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(once, snapshot())
 
 
+    def test_late_suspension_rejects_real_written_candidate_and_clean_retry(self):
+        """Fault injection only at late decision discovery; real first-pass writes."""
+        import shutil
+        from unittest.mock import patch
+        from nfl_source_data_lib import materialize as materialize_mod
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity_redirect import IdentityRedirectError
+
+        def snapshot(root):
+            return {p.relative_to(root).as_posix(): p.read_bytes()
+                    for p in (root / "data-source").rglob("*") if p.is_file()}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp)
+            accepted = workspace / "accepted"
+            accepted.mkdir()
+            write_registry(accepted)
+            write_players(accepted, "2003-03-10")
+            write_supporting_sources(accepted)
+
+            def datasets(root):
+                return {d.id: d for d in common_mod.load_registry(root)}
+
+            self.assertTrue(materialize(accepted, datasets(accepted))["converged"])
+            v1 = snapshot(accepted)
+            candidate = workspace / "candidate"
+            shutil.copytree(accepted, candidate)
+            after_first = []
+            calls = []
+            real_builder = materialize_mod.build_identities_with_reviewed_isolation
+
+            def late(*args, **kwargs):
+                calls.append(1)
+                result = real_builder(*args, **kwargs)
+                if len(calls) == 2:
+                    after_first.append(snapshot(candidate))
+                    decision = {"AdjudicationID": "late-fixture", "ResolutionKind": "current-provider-reassignment",
+                                "TargetCanonicalPlayerID": "target", "SourceCanonicalPlayerIDs": ["source"]}
+                    kwargs["suspended"]["late-fixture"] = ReviewedDecisionDrift(
+                        decision, "late-fixture", "injected late discovery")
+                return result
+
+            with patch.object(materialize_mod, "build_identities_with_reviewed_isolation", side_effect=late):
+                with self.assertRaisesRegex(IdentityRedirectError, "discard candidate and restart"):
+                    materialize_mod._materialize_converged(
+                        candidate, datasets(candidate), persist_reviewed=True,
+                        isolate_reviewed_drift=True, migration_receipts=[])
+            self.assertEqual(2, len(calls))
+            self.assertEqual(v1, snapshot(accepted))
+            self.assertNotEqual(v1, after_first[0], "must exercise actual first-pass writes")
+            self.assertEqual(after_first[0], snapshot(candidate), "rejected pass must not write")
+            shutil.rmtree(candidate)
+
+            # The existing publication transaction must discard the entire
+            # failed candidate, not re-enter it as if it were accepted V2.
+            shutil.copytree(accepted, candidate)
+            fresh = materialize_mod._materialize_converged(
+                candidate, datasets(candidate), persist_reviewed=True,
+                isolate_reviewed_drift=True, migration_receipts=[])
+            self.assertTrue(fresh["converged"])
+            self.assertEqual(after_first[0], snapshot(candidate))
+            settled = snapshot(candidate)
+            self.assertTrue(materialize_mod._materialize_converged(
+                candidate, datasets(candidate), persist_reviewed=True,
+                isolate_reviewed_drift=True)["converged"])
+            self.assertEqual(settled, snapshot(candidate))
+            self.assertEqual(v1, snapshot(accepted))
+
     def test_existing_writer_admits_v1_migration_once_without_separate_seed(self):
         from nfl_source_data_lib.identity_redirect import (
             IdentityRedirectError, load_redirect_map, load_reviewed_ledger,

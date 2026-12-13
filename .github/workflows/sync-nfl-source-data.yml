@@ -898,7 +898,7 @@ jobs:
             python tools/nfl_source_data.py "${materialize_args[@]}" 2>&1 | tee "$noop_log"
             noop_status=${PIPESTATUS[0]}
             if (( noop_status == 0 )); then
-              assert_semantic_noop "$noop_log" "$materialization_scope"
+              assert_semantic_noop "$noop_log" "$materialization_scope" "$materialize_log"
               noop_status=$?
             fi
             if (( noop_status == 0 )) && [[ "${INJURY_HISTORY_DUE:-false}" == "true" ]]; then

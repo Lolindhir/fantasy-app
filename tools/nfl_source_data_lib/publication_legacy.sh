@@ -122,6 +122,11 @@ if scope == "full":
             redirectLedgerChanged=False, combineFilesChanged=0,
             phase1FilesChanged=0, converged=True,
         )
+        if len(sys.argv) >= 4:
+            first = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
+            if (not isinstance(first.get("identityWarnings"), list)
+                    or first["identityWarnings"] != result.get("identityWarnings")):
+                raise SystemExit("Semantic no-op verification failed: V2 identity warning parity")
 actual = {key: result.get(key) for key in expected}
 if actual != expected:
     raise SystemExit(

@@ -191,6 +191,14 @@ class LegacyPublicationTests(unittest.TestCase):
         log.write_text(json.dumps(counters))
         self.assert_status(1, self.run_helper(command, "full", str(log)))
         ledger.write_text(json.dumps(counters["reviewedLedgerCandidate"]))
+        first = self.put("first.json", json.dumps(dict(counters, identityWarnings=[{"Kind": "fixture"}])))
+        log.write_text(json.dumps(dict(counters, identityWarnings=[{"Kind": "fixture"}])))
+        command_with_first = command + ' "$2"'
+        self.assert_status(0, self.run_helper(command_with_first, "full", str(log), str(first)))
+        log.write_text(json.dumps(dict(counters, identityWarnings=[])))
+        result = self.run_helper(command_with_first, "full", str(log), str(first))
+        self.assert_status(1, result)
+        self.assertIn("V2 identity warning parity", result.stderr)
         for key in ("redirectLedgerChanged", "combineFilesChanged", "phase1FilesChanged", "converged"):
             for absent in (False, True):
                 changed = dict(counters)
