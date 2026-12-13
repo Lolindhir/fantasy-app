@@ -436,6 +436,36 @@ def validate_reviewed_source_gsis_anchors(
             raise ValueError(f"{provenance}: reviewed crosswalk has contradictory raw GSIS")
 
 
+def validate_reviewed_override_source_gsis_anchors(
+    datasets: dict[str, Dataset], decisions: list[dict[str, Any]],
+    existing_candidates: list[IdentityCandidate],
+) -> None:
+    """Check original NFL/FF override claims before any quarantine or suspension.
+
+    Only applicable or being-isolated overrides are passed here. A vanished
+    claim is not a contradictory claim. Other upstream candidate sources
+    remain subject to the existing builder guard.
+    """
+    readers = {"nflverse.players": ids_from_players, "nflverse.ff-player-ids": ids_from_ff}
+    raw_by_source: dict[str, list[dict[str, str]]] = {}
+    for decision in decisions:
+        claim = decision.get("OverriddenUpstreamClaim")
+        if not claim or claim["Source"] not in readers:
+            continue
+        target_id = decision["TargetCanonicalPlayerID"]
+        targets = [c for c in existing_candidates if c.existing_internal_id == target_id]
+        if not targets:
+            raise ValueError(f"{decision['Provenance']}: override target candidate missing")
+        gsis = {c.ids["GSIS"] for c in targets if c.ids.get("GSIS")}
+        source = claim["Source"]
+        if source not in raw_by_source:
+            raw_by_source[source] = [readers[source](r) for r in iter_csv(datasets[source].raw_path)]
+        named = [ids for ids in raw_by_source[source]
+                 if ids.get(claim["Provider"]) == claim["ExternalID"]]
+        if len(gsis) > 1 or any(ids.get("GSIS") and ids["GSIS"] not in gsis for ids in named):
+            raise ValueError(f"{decision['Provenance']}: overridden source claim has contradictory raw GSIS")
+
+
 def _reviewed_birthdate_rows(
     player_rows: list[dict[str, str]],
     ff_rows: list[dict[str, str]],
