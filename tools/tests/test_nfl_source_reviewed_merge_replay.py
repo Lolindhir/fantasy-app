@@ -34,6 +34,98 @@ from provider_mapping_store import load_provider_mappings
 
 PRE_COMMIT = "b8d5c23e4b3147f3286257a0c1f1bded29ac726d"
 POST_COMMIT = "08843afc64052b85c371ed8b4669238517fa6ca6"
+# #1756: prior successful tree and failed historical candidate, independent of
+# the Desrosiers migration fixture above. Pair inventory transcribed from
+# IDENTITY_COLLISION_COMPONENT in run 46491738351/job 142106525198, both phases.
+PROVIDER_PRE_COMMIT = "f38d30dae1c91d6357e0b31a470e8ac15ff12314"
+PROVIDER_POST_COMMIT = "6d15457a0d3dedce6a995315aa4c6f2d23350646"
+PROVIDER_PRE_TREE = "e2991c231369e0d818480ce0d998ebc03d25ea94"
+PROVIDER_POST_TREE = "04439e57af4956b6ac9e620133ef295bdc147adf"
+HISTORICAL_COLLISION_PAIRS = tuple(tuple(line.split()) for line in """
+NFLP-01155845c3989323561a NFLP-65a7f6474dbb3edfa943
+NFLP-012eae8533d09aff9c30 NFLP-3271669b7d543908b018
+NFLP-018c1509f42b2f48d1f5 NFLP-fe32963663dfd1c944b6
+NFLP-019a7b24c0392fd86d37 NFLP-e26111011c18b7465c15
+NFLP-02e9973f833354502552 NFLP-cd08df902af28401dc0d
+NFLP-02ee27372193d676f476 NFLP-f86919cd80b2b61775a3
+NFLP-032b26d1bf34d3d9e9a2 NFLP-7f33d54563027c4049e5
+NFLP-043bb57848c086d27e2e NFLP-66090e00d65d4bf18a38
+NFLP-05b0b858d12826317176 NFLP-d4d60b6ea74bdca8d499
+NFLP-06f6c5d1e5f24d6fd5fa NFLP-6786b49fbf5cd072b1a0
+NFLP-07dafb8db09ea708ae1b NFLP-13f4f6ceaceb6d5018f2
+NFLP-07e93984b779d4e1d396 NFLP-46ddcbcde3afd446c098
+NFLP-0816406f847bb41550b4 NFLP-9ad1d5bde4460d02c91d
+NFLP-0c305e755155acb02a33 NFLP-37d1327457e5ecfdd68d
+NFLP-11951ce48e1a30439a85 NFLP-3afd81de5f59430f77d5
+NFLP-12d60a79b394515d74cb NFLP-7c400dc7fd6849a074c6
+NFLP-1935ae33f0cfd9b33a86 NFLP-9e4afa57b79771342d67
+NFLP-1e291c7750fd0acba9be NFLP-f2305ed6300606f2c0d9
+NFLP-1f0fdd29016e3050619f NFLP-965b6c2884e7789fecac
+NFLP-22dfa35f3e53e72e7289 NFLP-d968f6fd67f5da30a7a8
+NFLP-232432ea10de853bb87f NFLP-ca9a72dd1cbeeb3f71cb
+NFLP-248f6c1a5e60c4ff9f24 NFLP-2812e4d9ad2dedd07eed
+NFLP-24edfe6fad52d8a634bd NFLP-8bde9d720c9d8fec2ac9
+NFLP-25356e113972167a0848 NFLP-2a53aba3acb7c1103e85
+NFLP-2a634f9df493ebc67a53 NFLP-5c5d5cb8dfe90786d0de
+NFLP-2ad48014836acaea1671 NFLP-acc92015b01a97edfe64
+NFLP-2b6045a39ed9a2c0b688 NFLP-fd572e5dd08eb359374a
+NFLP-2cf2b71904f473501312 NFLP-8079fa4c4301fd6c054d
+NFLP-383fd8d81544997311f3 NFLP-8f7cee49f6cce3f0cb36
+NFLP-3b1f3d1a1561b16d1c41 NFLP-d712f076a5f4de2a7044
+NFLP-4146aea72ab893bd55d8 NFLP-467862c6dcf82517d31c
+NFLP-4510d900821ebd4839bb NFLP-735e32427f33da4f7085
+NFLP-4c89d172c2eca3458eaa NFLP-d54f7dbbffe3eab97aff
+NFLP-514de9d9457e3b72bf4c NFLP-5bf780e88bec77f2bc25
+NFLP-55a2c310cde287ac1014 NFLP-e4124a5074a9bb3f87f6
+NFLP-5a9f92fae351053f79a4 NFLP-c4e94374e843807b9c35
+NFLP-5bbf848d37d7a8daf5f7 NFLP-ed389e1846529ef06744
+NFLP-6038aa6da1e0f54e7310 NFLP-d12ad8ac894e59d35764
+NFLP-6275ee9f8396a1bfe4b2 NFLP-ba5004bb7331bd746443
+NFLP-660d74553cc5c7b25830 NFLP-a11b8de6318f72d166b7
+NFLP-69b16d8d80dc46d4fdad NFLP-c22399b70b897225c6cd
+NFLP-70c75594259d7e0c6761 NFLP-ededbc368e5a4b9df03a
+NFLP-71389c905ae91b08ac88 NFLP-a6fdd2f1e8b7e64d5cfc
+NFLP-7672f61e314b1b5c293d NFLP-b296aaa183fbf601ffed
+NFLP-7939813e71ce2b15bb2d NFLP-8386e50b7b00efc289d4
+NFLP-878d87cded86de05aa19 NFLP-fd20b159711ca3c729de
+NFLP-8f559d71cd2f56f1c131 NFLP-c9bf008b59582fd3afab
+NFLP-8fde85bde7ae73ddc8e3 NFLP-da4a785dc7e04d2d8847
+NFLP-91c2e59159e86e4aaa98 NFLP-9e549ff4a6ab4d91f4e6
+NFLP-994151d9424fe478870d NFLP-d96a1c02fe7e23cb9115
+NFLP-9d3f0de1113a707f523a NFLP-dfc6ed304c891e24db0c
+NFLP-b3e971d12b417cea4b72 NFLP-d2f41daedf37967073ea
+NFLP-bde8b6d359d73e053778 NFLP-c5fc2620696791f0f8e8
+NFLP-d6d93cfe7c404c167101 NFLP-f4232f5c3aca252f844e
+NFLP-dc048e54d07c26d89bf3 NFLP-ffbac03341b6f2b763d6
+NFLP-e85934571a587b93b9de NFLP-fb509ac4397db8cd0426
+NFLP-ea69b1ebe473f9130d22 NFLP-f5843deeca137c764beb
+""".strip().splitlines())
+PROVIDER_RAW_PINS = {
+    "nflverse.players": (
+        "providers/nflverse/players/raw-latest.csv",
+        "58c49ff3de542e52ebddf13bb2dcb05e505e2f3e",
+        "62d2ff55faa0eb7931207d54f890cd09fa93f06c",
+    ),
+    "sleeper.players": (
+        "providers/sleeper/players/raw-latest.json",
+        "2817d59ecec0c61c9fa2db3d5ea09608e138721c",
+        "0073ecc6e7c69f4e9fd33cc61b2d0da616c5953d",
+    ),
+}
+OTHER_HISTORICAL_RAW_PINS = {
+    "providers/nflverse/ff-player-ids/raw-latest.csv": (
+        "2ad09669fc90bac3ac170111feb00421d2f3c257", "2ad09669fc90bac3ac170111feb00421d2f3c257",
+    ),
+    "providers/nflverse/weekly-rosters/raw-2026.csv": (
+        "a1c75ebb6be32d034a8e03c65ec71edf527f36cf", "a61ade4edf70b8dabffa8818dbccb8e842fa3f85",
+    ),
+    "providers/nflverse/player-stats/raw-2026.csv": (
+        "5a60e1e2706b656e914ce33ccc7ba85a6b7765cc", "4e16ceb6d3254370f1378f93e93875649c9378c5",
+    ),
+    "providers/nflverse/rosters/raw-2026.csv": (
+        "82c649d49fdaf950acb949d10ebba332242cdf37", "8f1e67300feb486098c6f2d5e1ba4a641ba96d9d",
+    ),
+}
 SEASON = 2026
 DECISION = "2026-sleeper-13603-gregory-desrosiers-merge"
 DUPLICATE = "NFLP-e6aea0a0c30a32d9f33e"
@@ -490,3 +582,126 @@ class CurrentReviewedMigrationPopulation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def historical_pair_observations(summary):
+    """Classify observations, not admitted resolutions, against exact old pairs."""
+    hard = {tuple(sorted(row["CanonicalPlayerIDs"])) for row in summary.get("Components", [])}
+    auto = {tuple(sorted((row["Duplicate"], row["Target"])))
+            for row in summary.get("ExistingAutomaticMergeCandidates", [])}
+    cases = []
+    for pair in HISTORICAL_COLLISION_PAIRS:
+        if pair in hard:
+            disposition = "exact-hard-rejection"
+        elif any(set(pair) & set(group) for group in hard):
+            disposition = "overlapping-hard-rejection"
+        elif summary["Status"] != "graph-built":
+            disposition = "not-evaluated-rejected-graph"
+        elif pair in auto:
+            disposition = "automatic-merge-observation-only"
+        else:
+            disposition = "no-exact-automatic-merge-observation"
+        cases.append({"CanonicalPlayerIDs": list(pair), "Disposition": disposition})
+    return cases
+
+
+@deep_only("historical provider input graph replay; no PR-time full source work")
+class HistoricalProviderGraphReplay(unittest.TestCase):
+    def test_pinned_provider_update_1756_graph_comparison(self):
+        from collections import Counter
+        from hashlib import sha256
+        from nfl_identity_preflight import build_pinned_provider_graph_diff, _verify_graph_input_tree
+        from nfl_source_data_lib.common import sha256_file
+        from nfl_source_data_lib.identity import build_identities, IdentityComponentCollision
+
+        execution_commit = head(SOURCE)
+        initial_status = status(SOURCE)
+        self.assertFalse(initial_status, "Requires clean executing checkout")
+        self.assertEqual(57, len(HISTORICAL_COLLISION_PAIRS))
+        self.assertEqual(57, len(set(HISTORICAL_COLLISION_PAIRS)))
+        self.assertEqual(114, len({cid for pair in HISTORICAL_COLLISION_PAIRS for cid in pair}))
+        started = time.monotonic()
+        for commit, tree in ((PROVIDER_PRE_COMMIT, PROVIDER_PRE_TREE),
+                             (PROVIDER_POST_COMMIT, PROVIDER_POST_TREE)):
+            self.assertEqual(tree, git(SOURCE, "rev-parse", commit + "^{tree}").decode().strip())
+        # All original persisted IDs and declarations are unchanged. The
+        # exact historical comparison is not just two changed fixed files.
+        for path in (PLAYERS, DECISIONS):
+            self.assertEqual(git(SOURCE, "rev-parse", f"{PROVIDER_PRE_COMMIT}:{path}"),
+                             git(SOURCE, "rev-parse", f"{PROVIDER_POST_COMMIT}:{path}"))
+        raw_pins = dict(OTHER_HISTORICAL_RAW_PINS)
+        raw_pins.update({path: (left, right) for path, left, right in PROVIDER_RAW_PINS.values()})
+        for path, (left, right) in raw_pins.items():
+            for commit, oid in ((PROVIDER_PRE_COMMIT, left), (PROVIDER_POST_COMMIT, right)):
+                self.assertEqual(oid, git(SOURCE, "rev-parse",
+                                           f"{commit}:{DATA_SOURCE_ROOT}/{path}").decode().strip())
+
+        def emit(label, result):
+            cases = historical_pair_observations(result)
+            counts = dict(sorted(Counter(row["Disposition"] for row in cases).items()))
+            self.assertEqual(57, sum(counts.values()))
+            print("PROVIDER_REPLAY_BENCHMARK " + json.dumps({
+                "Arm": label, "ExecutionCommit": execution_commit,
+                "GraphStatus": result["Status"], "CanonicalCount": result.get("CanonicalCount"),
+                "AllHardComponents": [row["CanonicalPlayerIDs"]
+                                      for row in result.get("Components", [])],
+                "HistoricalPairDispositions": counts, "Cases": cases,
+                "AutomationRate": None, "DownstreamReplayVerified": False,
+            }, sort_keys=True), flush=True)
+
+        # Only one full historical checkout exists at a time. Proposals are
+        # copied directly from their actual Git blobs outside the checkout.
+        with TemporaryDirectory(prefix="provider-1756-raw-") as tmp:
+            with scratch_checkout(PROVIDER_PRE_COMMIT) as root:
+                self.assertEqual(SEASON, current_source_season(root))
+                live = players_by_id(load_json(root / PLAYERS))
+                self.assertTrue(all(cid in live for pair in HISTORICAL_COLLISION_PAIRS for cid in pair))
+                overlays = {}
+                for key, (relative, _, _) in PROVIDER_RAW_PINS.items():
+                    path = Path(tmp) / (key + ".raw")
+                    content = git(SOURCE, "show", f"{PROVIDER_POST_COMMIT}:{DATA_SOURCE_ROOT}/{relative}")
+                    path.write_bytes(content)
+                    overlays[key] = (path, sha256_file(root / DATA_SOURCE_ROOT / relative),
+                                     sha256(content).hexdigest())
+                report = build_pinned_provider_graph_diff(
+                    root, overlays, observation_season=SEASON, identity_mode="V1",
+                    input_commit=PROVIDER_PRE_COMMIT, input_tree=PROVIDER_PRE_TREE,
+                )
+                self.assertTrue(report["FullInputPinVerified"])
+                self.assertIsNone(report["AutomationRate"])
+                emit("prior-baseline", report["Baseline"])
+                emit("fixed-player-raw-overlay", report["Candidate"])
+                self.assertEqual("graph-built", report["Baseline"]["Status"],
+                                 "Current builder cannot replay previously accepted baseline")
+                if report["Candidate"]["Status"] != "graph-built":
+                    self.assertIsNone(report["GraphDelta"])
+                self.assertFalse(status(root))
+
+        # Second arm uses the full original failed candidate tree, including
+        # the changed season-partitioned roster and stats inputs. It does not
+        # infer causality by treating the two fixed raw files as the entire diff.
+        with scratch_checkout(PROVIDER_POST_COMMIT) as root:
+            self.assertEqual(SEASON, current_source_season(root))
+            pin = _verify_graph_input_tree(root, PROVIDER_POST_COMMIT, PROVIDER_POST_TREE)
+            load_ledger(root)  # historical V1 mode, no manufactured V2 receipts
+            datasets = {d.id: d for d in load_registry(root) if d.materialize}
+            for dataset in datasets.values():
+                for path in (dataset.raw_path, dataset.metadata_path):
+                    self.assertTrue(path.is_relative_to(root / DATA_SOURCE_ROOT))
+                    self.assertEqual(path, path.resolve())
+            auto, warnings = [], []
+            try:
+                canonical, _, _, _, _ = build_identities(
+                    root, datasets, SEASON, auto_merges=auto, warnings=warnings,
+                )
+            except IdentityComponentCollision as exc:
+                result = {"Status": "hard-component-rejection", "Components": exc.components}
+            else:
+                result = {"Status": "graph-built", "CanonicalCount": len(canonical),
+                          "ExistingAutomaticMergeCandidates": auto}
+            emit("complete-historical-candidate", result)
+            self.assertEqual(pin, _verify_graph_input_tree(root, PROVIDER_POST_COMMIT, PROVIDER_POST_TREE))
+            self.assertFalse(status(root))
+        self.assertEqual(execution_commit, head(SOURCE))
+        self.assertEqual(initial_status, status(SOURCE))
+        print(f"#1768 provider #1756 graph replay total={time.monotonic()-started:.1f}s", flush=True)
