@@ -22,7 +22,7 @@ from test_nfl_source_reviewed_merge_replay import (
 )
 from ci_tier import deep_only
 from data_roots import DATA_SOURCE_ROOT
-from nfl_source_data_lib.common import load_json, load_registry, write_json_if_changed
+from nfl_source_data_lib.common import load_json, load_registry
 from nfl_source_data_lib.identity_redirect import (
     IdentityRedirectError, load_ledger, load_redirect_map, load_reviewed_ledger,
     validate_legacy_rollback,
@@ -98,19 +98,18 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
         with scratch_checkout(base) as root:
             initial = shadow_snapshot(root)
             self.assertEqual(original, initial)
-            # Migrate exactly one ledger in the detached scratch tree, before
-            # invoking the dormant writer. Never infer receipts from absence.
-            self.assertTrue(write_json_if_changed(root / LEDGER, candidate))
-            self.assertEqual({LEDGER.as_posix()}, changed_paths(root))
-            seeded = shadow_snapshot(root)
-            self.assert_output_parity(initial[0], seeded[0])
+            # Start on real V1, with no separately written seed. The first
+            # isolated pass checks the evidence and migrates via the existing
+            # canonical ledger write, followed by persisted V2 convergence.
+            self.assertEqual(1, load_json(root / LEDGER)["SchemaVersion"])
             self.assertEqual(original_effective, load_redirect_map(root))
-            self.assertEqual(expected_receipts, load_reviewed_ledger(root)[1])
+            self.assertFalse(changed_paths(root))
             datasets = {item.id: item for item in load_registry(root) if item.materialize}
             self.assertEqual(dataset_ids, set(datasets))
             first_start = time.monotonic()
             first = _materialize_converged(root, datasets, persist_reviewed=True,
-                                            isolate_reviewed_drift=True)
+                                            isolate_reviewed_drift=True,
+                                            migration_receipts=expected_receipts)
             self.assertIs(first["converged"], True)
             # A migration on accepted inputs must not silently change existing
             # outcomes. Any suspension is an explicit discrepancy to review
@@ -126,8 +125,17 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             once = shadow_snapshot(root)
             self.assert_scoped_changes(root, initial, once)
             self.assert_output_parity(reference[0], once[0])
-            self.assertEqual(reference_result, {key: value for key, value in first.items()
-                                              if key != "reviewedLedgerCandidate"})
+            # The migration itself changes the ledger schema and therefore
+            # may require one additional convergence pass. Only these actual
+            # execution flags differ, not semantic counters or output bytes.
+            self.assertIs(first["redirectLedgerChanged"], True)
+            self.assertEqual(max(2, reference_result.get("convergencePasses", 1)),
+                             first.get("convergencePasses", 1))
+            migration_only = {"reviewedLedgerCandidate", "redirectLedgerChanged", "convergencePasses"}
+            self.assertEqual(
+                {key: value for key, value in reference_result.items() if key not in migration_only},
+                {key: value for key, value in first.items() if key not in migration_only},
+            )
             print(f"#1768 current full V1/V2 output/reader/mapping/partition parity: PASS "
                   f"elapsed={time.monotonic()-first_start:.1f}s "
                   f"files={len(once[0])} changed={len(changed_paths(root))}", flush=True)

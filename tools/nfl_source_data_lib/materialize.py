@@ -174,6 +174,35 @@ def _final_reviewed_candidate(repo_root: Path, receipts: list[dict[str, Any]]) -
     return candidate
 
 
+def _prepare_reviewed_migration(
+    repo_root: Path, proven_receipts: list[dict[str, Any]],
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Read-only V1 admission for the existing ledger writer's shadow migration.
+
+    Caller evidence must independently prove completed historical applications.
+    This checks compatibility, not the provenance of that evidence. No
+    inferred receipt, seed write, second producer, CLI or production switch.
+    """
+    ledger = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json")
+    if not isinstance(ledger, dict) or type(ledger.get("SchemaVersion")) is not int or ledger["SchemaVersion"] != 1:
+        raise IdentityRedirectError("reviewed migration requires an explicit V1 ledger")
+    automatic = load_ledger(repo_root)
+    if ledger != ledger_payload(automatic):
+        raise IdentityRedirectError("reviewed migration requires the exact canonical V1 ledger shape")
+    candidate = _final_reviewed_candidate(repo_root, proven_receipts)
+    checked_automatic, receipts = validate_reviewed_ledger_payload(repo_root, candidate)
+    if checked_automatic != automatic:
+        raise IdentityRedirectError("reviewed migration changes automatic redirects")
+    players = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+    live = {row["CanonicalPlayerID"]: row for row in players["Players"]}
+    mappings = load_provider_mappings(repo_root)
+    if mappings is None:
+        raise IdentityRedirectError("reviewed migration requires existing provider mappings")
+    if _reviewed_receipts_for_pass([], [], receipts, automatic, live, mappings) != receipts:
+        raise IdentityRedirectError("reviewed migration receipt/mapping parity failed")
+    return automatic, receipts
+
+
 def _final_persisted_reviewed_ledger(
     repo_root: Path, expected_receipts: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -213,27 +242,38 @@ def _materialize_converged(
     reviewed_previous: list[dict[str, Any]] | None = None,
     persist_reviewed: bool = False,
     isolate_reviewed_drift: bool = False,
+    migration_receipts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Internal shadow seam; use a disposable checkout, never production.
 
     None retains the V1 path. An explicit list enables V1 shadow receipt
     collection. The separate persist_reviewed mode requires an existing V2
-    document and re-reads it each pass; it cannot perform migration or accept
-    caller-supplied receipts. No CLI or workflow selects either mode.
+    document and re-reads it each pass. Explicit migration_receipts may be
+    supplied only for the first isolated V1-to-V2 shadow pass, after separate
+    historical proof; the existing materializer writes the ledger with all
+    other outputs. No CLI or workflow selects any of these modes.
     """
     if persist_reviewed and (reviewed_previous is not None or force):
         raise ValueError("V2 persistence shadow requires persisted receipts and no force")
     if isolate_reviewed_drift and not persist_reviewed:
         raise ValueError("reviewed isolation requires persisted V2 shadow")
+    if migration_receipts is not None and not (persist_reviewed and isolate_reviewed_drift):
+        raise ValueError("reviewed migration requires isolated V2 shadow")
     receipts = reviewed_previous
+    initial_migration = migration_receipts
     # Monotonic within this invocation, including all convergence passes.
     # A separate invocation re-evaluates every declaration from source.
     suspended: dict[str, ReviewedDecisionDrift] | None = {} if isolate_reviewed_drift else None
 
     def run_pass() -> dict[str, Any]:
-        nonlocal receipts
+        nonlocal receipts, initial_migration
         if persist_reviewed:
-            if suspended is None:
+            if initial_migration is not None:
+                result = _materialize(repo_root, datasets, persist_reviewed=True,
+                                      _reviewed_suspensions=suspended,
+                                      _migration_receipts=initial_migration)
+                initial_migration = None
+            elif suspended is None:
                 result = _materialize(repo_root, datasets, persist_reviewed=True)
             else:
                 result = _materialize(repo_root, datasets, persist_reviewed=True,
@@ -285,6 +325,7 @@ def _materialize(
     reviewed_previous: list[dict[str, Any]] | None = None,
     persist_reviewed: bool = False,
     _reviewed_suspensions: dict[str, ReviewedDecisionDrift] | None = None,
+    _migration_receipts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Full materializer with an internal, test-only shadow seam.
 
@@ -297,9 +338,15 @@ def _materialize(
         raise ValueError("Reviewed receipt shadow cannot combine with force or routing shadow")
     if _reviewed_suspensions is not None and not persist_reviewed:
         raise ValueError("reviewed isolation requires persisted V2 shadow")
-    # Require the exact persisted V2 input before starting any graph work.
+    if _migration_receipts is not None and not (persist_reviewed and _reviewed_suspensions is not None):
+        raise ValueError("reviewed migration requires isolated V2 shadow")
+    # Require exact persisted input before any graph work. Initial V1
+    # admission is read-only; the existing ledger write below performs
+    # migration only after the whole materialization has validated.
     persisted_automatic = None
-    if persist_reviewed:
+    if _migration_receipts is not None:
+        persisted_automatic, reviewed_previous = _prepare_reviewed_migration(repo_root, _migration_receipts)
+    elif persist_reviewed:
         persisted_automatic, reviewed_previous = load_reviewed_ledger(repo_root)
     if shadow_commit is None:
         if shadow_routing is not None or approved_new_seasons:
@@ -338,6 +385,8 @@ def _materialize(
             repo_root, datasets, observation_season,
             auto_merges=auto_merges, warnings=identity_warnings, **reviewed_kwargs,
         )
+    if _migration_receipts is not None and _reviewed_suspensions:
+        raise IdentityRedirectError("reviewed migration has suspended decisions; resolve migration discrepancy before writing")
     canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = graph
     live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
     previous_ledger = persisted_automatic if persist_reviewed else load_ledger(repo_root)

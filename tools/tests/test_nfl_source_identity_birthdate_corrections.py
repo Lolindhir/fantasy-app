@@ -360,6 +360,61 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(once, snapshot())
 
 
+    def test_existing_writer_admits_v1_migration_once_without_separate_seed(self):
+        from nfl_source_data_lib.identity_redirect import (
+            IdentityRedirectError, load_redirect_map, load_reviewed_ledger,
+        )
+        from nfl_source_data_lib.materialize import _materialize_converged
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            datasets = {dataset.id: dataset for dataset in common_mod.load_registry(root)}
+            self.assertTrue(materialize(root, datasets)["converged"])
+            ledger = root / "data-source/nfl/identities/redirects.json"
+            original = load_redirect_map(root)
+
+            def snapshot():
+                return {p.relative_to(root).as_posix(): p.read_bytes()
+                        for p in (root / "data-source").rglob("*") if p.is_file()}
+
+            before = snapshot()
+            with self.assertRaisesRegex(ValueError, "isolated V2 shadow"):
+                _materialize_converged(root, datasets, migration_receipts=[])
+            with self.assertRaises(IdentityRedirectError):
+                _materialize_converged(
+                    root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
+                    migration_receipts=[{"AdjudicationID": "unproven", "Target": "missing",
+                                         "Duplicates": ["retired"]}],
+                )
+            self.assertEqual(before, snapshot())
+            result = _materialize_converged(
+                root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
+                migration_receipts=[],
+            )
+            self.assertTrue(result["converged"])
+            self.assertTrue(result["redirectLedgerChanged"])
+            self.assertEqual(2, result["convergencePasses"])
+            after = snapshot()
+            changed = {key for key in before.keys() | after.keys()
+                       if before.get(key) != after.get(key)}
+            self.assertEqual({ledger.relative_to(root).as_posix()}, changed)
+            self.assertEqual(original, load_redirect_map(root))
+            self.assertEqual([], load_reviewed_ledger(root)[1])
+            with self.assertRaisesRegex(IdentityRedirectError, "explicit V1 ledger"):
+                _materialize_converged(
+                    root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
+                    migration_receipts=[],
+                )
+            second = _materialize_converged(
+                root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
+            )
+            self.assertTrue(second["converged"])
+            self.assertFalse(second["redirectLedgerChanged"])
+            self.assertEqual(after, snapshot())
+
     def test_pending_merge_partial_suspension_then_complete_application(self):
         """Real Source materializer: no partial receipt, then exact reviewed retirement."""
         from nfl_source_data_lib.current_identity_adjudications import MERGE_KIND, PAIR_RULE
