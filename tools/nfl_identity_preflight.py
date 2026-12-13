@@ -194,7 +194,7 @@ def configured_review_scope(repo_root: Path, leagues, diagnostics):
     return tuple(valid), configured
 
 
-def review_cases(conflicts, warnings, pairs, season):
+def review_cases(conflicts, warnings, pairs, season, *, source_conflicts=(), identity_owners=None):
     """Stable typed case IDs; never collapse different historical intervals or decisions.
 
     Exact repeated evidence deduplicates. Different evidence for one key is
@@ -228,6 +228,58 @@ def review_cases(conflicts, warnings, pairs, season):
         token = (row.get("Provider"), row.get("ExternalID"))
         key = (kind, decision, season) if kind == "reviewed-decision-suspended" else (kind, decision, season, token)
         add(key, kind, parties, row, provider=token[0], external=token[1], seasons=[season, season])
+    for row in source_conflicts:
+        reason = row.get("Reason") or "unknown"
+        provider, external = row.get("Provider"), row.get("ExternalID")
+        parties = set(row.get("CanonicalPlayerIDs") or [])
+        if row.get("CanonicalPlayerID"):
+            parties.add(row["CanonicalPlayerID"])
+        tokens = {(str(key), str(value)) for key, value in (row.get("SuppressedIDs") or {}).items() if value}
+        if provider and external:
+            tokens.add((str(provider), str(external)))
+        for anchor in (row.get("ConflictingAnchors") or []) + (row.get("MatchingAnchors") or []):
+            if anchor.get("Provider") and anchor.get("ID"):
+                tokens.add((str(anchor["Provider"]), str(anchor["ID"])))
+        for key, field in (("MFL", "MFLID"), ("GSIS", "GSIS"), ("ESPN", "ESPN")):
+            if row.get(field):
+                tokens.add((key, str(row[field])))
+        tokens.update(("Sleeper", str(value)) for value in row.get("SleeperIDs") or [])
+        tokens.update(("GSIS", str(value)) for value in row.get("RosterGSISIDs") or [])
+        # These are affected parties, NOT proven co-owners or candidate
+        # transfers. Only use actual accepted IDs; never infer from a name.
+        for token in tokens:
+            parties.update((identity_owners or {}).get(token, ()))
+        evidence = dict(row)
+        sleeper = sorted({value for key, value in tokens if key == "Sleeper"})
+        if sleeper:
+            evidence["AffectedSleeperIDs"] = sleeper
+        # Existing active mapping conflict already represents this exact
+        # collision. Retain the Source witness on it, not another queue row.
+        matched = False
+        if reason == "provider_id_maps_to_multiple_people":
+            for case in cases.values():
+                interval = case["Seasons"]
+                if (case["Kind"] == "mapping-conflict" and case["Provider"] == provider
+                        and case["ExternalID"] == external
+                        and set(case["AffectedCanonicalPlayerIDs"]) == parties
+                        and interval and all(type(year) is int for year in interval)
+                        and interval[0] <= season <= interval[-1]):
+                    if evidence not in case["Evidence"]:
+                        case["Evidence"].append(evidence)
+                    matched = True
+        if not matched:
+            if provider is None:
+                suppressed = sorted((row.get("SuppressedIDs") or {}).items())
+                external_tokens = [(k, v) for k, v in suppressed if k != "Sleeper"]
+                if len(external_tokens) == 1:
+                    provider, external = external_tokens[0]
+            key = ("source-evidence", reason, row.get("Source"), season, tuple(sorted(tokens)), tuple(sorted(parties)))
+            # Preserve unkeyed observations separately rather than pretending
+            # that an identical reason identifies a single person.
+            if not tokens and not parties:
+                key += (json.dumps(row, sort_keys=True, ensure_ascii=False),)
+            add(key, "source-evidence", parties, evidence, provider=provider,
+                external=external, seasons=[season, season])
     for pair in pairs:
         parties = sorted(row["CanonicalPlayerID"] for row in pair["Records"])
         add(("near-duplicate", tuple(parties), season), "near-duplicate-proposal",
@@ -264,8 +316,16 @@ def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) 
     identities = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
     live = {row["CanonicalPlayerID"]: row for row in identities["Players"]}
     redirect = load_redirect_map(repo_root)
+    identity_owners = defaultdict(set)
+    for cid, row in live.items():
+        for provider, values in _ids(row).items():
+            for value in values:
+                identity_owners[(provider, str(value))].add(cid)
+    audit = materialization_result.get("audit") or {}
     cases = review_cases(build_report(repo_root)["Items"], materialization_result.get("identityWarnings") or [],
-                         near_report(repo_root, all_candidates=True)["Pairs"], season)
+                         near_report(repo_root, all_candidates=True)["Pairs"], season,
+                         source_conflicts=audit.get("identitySourceMappingConflicts") or [],
+                         identity_owners=identity_owners)
     # Index once, not once per case over the full historical mapping population.
     index = {field: defaultdict(list) for field in ("Mappings", "Conflicts")}
     for field in index:

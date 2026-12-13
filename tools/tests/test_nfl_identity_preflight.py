@@ -105,6 +105,25 @@ class ReviewQueueTests(unittest.TestCase):
         self.assertEqual(2, len(decision["Evidence"]))
         self.assertEqual(4, len({c["CaseID"] for c in cases}))
 
+    def test_source_audit_witnesses_are_grouped_without_inventing_join(self):
+        conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
+                    "Seasons": [2026, 2026]}
+        duplicate = {"Source": "identity-resolution", "Reason": "provider_id_maps_to_multiple_people",
+                     "Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"]}
+        held = {"Source": "nflverse.ff-player-ids", "Reason": "birthdate_conflict_with_nflverse_players",
+                "QuarantineScope": "row", "MFLID": "shell", "SuppressedIDs": {"Sleeper": "100", "ESPN": "9"},
+                "ConflictingAnchors": [{"Provider": "ESPN", "ID": "9"}], "MatchingAnchors": []}
+        cases = pf.review_cases([conflict], [], [], 2026,
+                                source_conflicts=[duplicate, duplicate, held, held],
+                                identity_owners={("Sleeper", "100"): {"C"}, ("ESPN", "9"): {"A", "B"}})
+        self.assertEqual(2, len(cases))
+        mapped = next(c for c in cases if c["Kind"] == "mapping-conflict")
+        self.assertEqual([conflict, duplicate], mapped["Evidence"])
+        quarantined = next(c for c in cases if c["Kind"] == "source-evidence")
+        self.assertEqual(["A", "B", "C"], quarantined["AffectedCanonicalPlayerIDs"])
+        self.assertEqual(["100"], quarantined["Evidence"][0]["AffectedSleeperIDs"])
+        self.assertEqual("row", quarantined["Evidence"][0]["QuarantineScope"])
+
     def test_configured_inventory_detects_new_missing_and_wrong_provider_scope(self):
         from unittest.mock import patch
         from nfl_source_data_lib.fantasy_roster_evidence import LeagueRosterEvidence

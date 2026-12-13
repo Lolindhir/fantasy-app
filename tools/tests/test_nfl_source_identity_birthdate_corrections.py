@@ -466,6 +466,116 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(settled, snapshot(candidate))
             self.assertEqual(v1, snapshot(accepted))
 
+    def test_sleeper_only_identity_remains_usable_with_quarantined_external_claim(self):
+        from nfl_source_data_lib.canonical_identity import identity_lookup
+        from nfl_source_data_lib.materialize import _materialize_converged
+        from sleeper_identity_resolver import SleeperIdentityResolver
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            _write_league_manifest(root, 2025)
+            # Independently corroborate the existing historical external owner.
+            nfl = root / "data-source/providers/nflverse/players/raw-latest.csv"
+            with nfl.open(newline="") as handle:
+                reader = csv.DictReader(handle)
+                fields, rows = reader.fieldnames, list(reader)
+            rows.append({"gsis_id": "00-B", "display_name": "Player B", "position": "WR",
+                         "pfr_id": "PlayerB00", "espn_id": "2", "pff_id": "22",
+                         "birth_date": "1990-01-01"})
+            write_csv(nfl, rows, fields)
+            registry_path = root / "data-source/registry.json"
+            registry = common_mod.load_json(registry_path)
+            registry["datasets"].append({
+                **registry["datasets"][0], "id": "sleeper.players", "provider": "sleeper",
+                "sourceFormat": "json", "requiredColumns": [],
+                "rawPath": "providers/sleeper/players/raw-latest.json",
+                "metadataPath": "providers/sleeper/players/metadata.json",
+            })
+            registry_path.write_text(json.dumps(registry))
+            catalog = root / "data-source/providers/sleeper/players/raw-latest.json"
+            catalog.parent.mkdir(parents=True)
+            catalog.write_text(json.dumps({"2000": {"player_id": "2000", "full_name": "Player B",
+                "birth_date": "1990-01-01", "position": "WR", "fantasy_positions": ["WR"],
+                "team": "GB", "espn_id": "2"}}))
+            datasets = {d.id: d for d in common_mod.load_registry(root)}
+            path = root / "data-source/nfl/identities/players.json"
+            def read_players():
+                return common_mod.load_json(path)["Players"]
+            def run(**kwargs):
+                return _materialize_converged(root, datasets, persist_reviewed=True,
+                                              isolate_reviewed_drift=True, **kwargs)
+            def snapshot():
+                return {p.relative_to(root).as_posix(): p.read_bytes()
+                        for p in (root / "data-source").rglob("*") if p.is_file()}
+            self.assertTrue(materialize(root, datasets)["converged"])
+            original = {r["CanonicalPlayerID"]: r for r in read_players()}
+            original_lookup = identity_lookup(list(original.values()))
+            owner = original_lookup[("Sleeper", "2000")]
+            self.assertEqual(owner, original_lookup[("ESPN", "2")])
+            self.assertTrue(run(migration_receipts=[])["converged"])
+            _write_league_manifest(root, 2026)
+            # New independent fantasy player with a contradicted FF ESPN
+            # claim. The actual row-level quarantine drops the claim; the
+            # known other Sleeper owner prevents a new ESPN bridge.
+            ff = datasets["nflverse.ff-player-ids"].raw_path
+            with ff.open(newline="") as handle:
+                reader = csv.DictReader(handle)
+                fields, rows = reader.fieldnames, list(reader)
+            rows.append({"mfl_id": "new-shell", "sleeper_id": "3000", "espn_id": "2",
+                         "name": "New Fantasy Player", "birthdate": "2003-06-12", "position": "WR"})
+            write_csv(ff, rows, fields)
+            raw = common_mod.load_json(catalog)
+            raw["3000"] = {"player_id": "3000", "full_name": "New Fantasy Player",
+                           "birth_date": "2003-06-12", "position": "WR", "fantasy_positions": ["WR"],
+                           "team": "GB", "espn_id": "2"}
+            catalog.write_text(json.dumps(raw))
+            result = run()
+            self.assertTrue(result["converged"])
+            current = {r["CanonicalPlayerID"]: r for r in read_players()}
+            lookup = identity_lookup(list(current.values()))
+            fantasy = lookup[("Sleeper", "3000")]
+            self.assertNotEqual(owner, fantasy)
+            self.assertEqual({"Sleeper": "3000"}, current[fantasy]["IDs"])
+            self.assertEqual(owner, lookup[("ESPN", "2")])
+            self.assertEqual(owner, lookup[("Sleeper", "2000")])
+            for cid in original:
+                self.assertEqual(original[cid]["IDs"], current[cid]["IDs"])
+            resolver = SleeperIdentityResolver.from_repo(root)
+            self.assertEqual((fantasy, resolver.RESOLVED), resolver.resolve("3000", 2026))
+            self.assertEqual((owner, resolver.RESOLVED), resolver.resolve("2000", 2026))
+            self.assertEqual((owner, resolver.RESOLVED), resolver.resolve("2000", 2025))
+            held = next(row for row in result["audit"]["identitySourceMappingConflicts"]
+                        if row.get("MFLID") == "new-shell")
+            self.assertEqual("row", held["QuarantineScope"])
+            self.assertEqual("2", held["SuppressedIDs"]["ESPN"])
+            self.assertEqual("3000", held["SuppressedIDs"]["Sleeper"])
+            mappings = load_provider_mappings(root)
+            self.assertFalse(any(row["Provider"] == "ESPN" and row["CanonicalPlayerID"] == fantasy
+                                 for row in mappings["Mappings"]))
+            self.assertTrue(any(row["Provider"] == "ESPN" and row["ExternalID"] == "2"
+                                and row["CanonicalPlayerID"] == owner
+                                and row["FirstObservedSeason"] <= 2025 <= row["LastObservedSeason"]
+                                for row in mappings["Mappings"]))
+            # Actual accepted result feeds the read-only queue, including the
+            # original suppressed raw tokens, not only mapping conflicts.
+            from nfl_identity_preflight import build_review_queue
+            (root / "data-source/nfl/teams.json").write_text(json.dumps({"Teams": []}))
+            before = snapshot()
+            report = build_review_queue(root, result)
+            case = next(row for row in report["Cases"] if row["Kind"] == "source-evidence"
+                        and any(e.get("MFLID") == "new-shell" for e in row["Evidence"]))
+            self.assertTrue({fantasy, owner} <= set(case["AffectedCanonicalPlayerIDs"]))
+            self.assertIn("3000", case["Evidence"][0]["AffectedSleeperIDs"])
+            self.assertEqual("unknown", case["ReviewRelevance"]["Classification"])
+            self.assertEqual(before, snapshot())
+            again = run()
+            self.assertTrue(again["converged"])
+            self.assertEqual(result["audit"], again["audit"])
+            self.assertEqual(before, snapshot())
+
     def test_real_reviewed_transfer_history_survives_later_suspension(self):
         """Actual raw CSV/archived App replay, not an injected mapping reconciliation."""
         from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
