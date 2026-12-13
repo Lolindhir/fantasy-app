@@ -851,9 +851,9 @@ class ReviewedDecisionIsolationTests(unittest.TestCase):
                     # The second row could otherwise disappear during FF
                     # quarantine or filtering of incompatible GSIS rows.
                     ff.write_text(header + "00-0000001,123,456\n00-0000002,999,456\n")
-                    with patch("nfl_source_data_lib.identity.current_identity_adjudication_state",
-                               return_value=([decision], [])), \\
-                         patch("nfl_source_data_lib.identity.raw_identity_candidates") as raw:
+                    with (patch("nfl_source_data_lib.identity.current_identity_adjudication_state",
+                               return_value=([decision], [])),
+                         patch("nfl_source_data_lib.identity.raw_identity_candidates") as raw):
                         with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
                             build_identities(root, datasets, 2026, _isolate_reviewed_drift=True,
                                              _completed_reviewed_decisions=frozenset())
