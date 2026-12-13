@@ -325,6 +325,77 @@ class ProviderGraphDiffTests(unittest.TestCase):
                                              observation_season=2026, identity_mode="V2-isolated")
 
 
+    def test_pinned_sleeper_json_overlay_and_input_tree_guard(self):
+        import json
+        import subprocess
+        from nfl_source_data_lib.common import load_registry, sha256_file
+        from nfl_source_data_lib.materialize import materialize
+        from test_nfl_source_identity_birthdate_corrections import (
+            write_registry, write_players, write_supporting_sources,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "baseline"
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            registry = root / "data-source/registry.json"
+            payload = json.loads(registry.read_text())
+            sleeper = dict(payload["datasets"][0], id="sleeper.players", provider="sleeper",
+                           sourceFormat="json", rawPath="providers/sleeper/players/raw-latest.json",
+                           metadataPath="providers/sleeper/players/metadata.json",
+                           requiredColumns=["player_id", "position", "birth_date"])
+            payload["datasets"].append(sleeper)
+            registry.write_text(json.dumps(payload), encoding="utf-8")
+            datasets = {d.id: d for d in load_registry(root)}
+            raw = datasets["sleeper.players"].raw_path
+            raw.parent.mkdir(parents=True)
+            row = {"player_id": "2000", "position": "WR", "birth_date": "1990-01-01",
+                   "full_name": "Player B", "team": "BUF"}
+            raw.write_text(json.dumps({"2000": row}), encoding="utf-8")
+            self.assertTrue(materialize(root, datasets)["converged"])
+            proposed = Path(tmp) / "sleeper-proposed.json"
+            proposed.write_text(json.dumps({
+                "2000": row, "9900": dict(row, player_id="9900", full_name="New Sleeper",
+                                          birth_date="2000-01-01"),
+            }), encoding="utf-8")
+            (root / ".gitignore").write_text("*.ignored\\n", encoding="utf-8")
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(root), *args]).decode().strip()
+
+            git("init", "-q")
+            git("add", ".")
+            git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                "commit", "-qm", "accepted fixture")
+            commit, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
+            overlays = {"sleeper.players": (proposed, sha256_file(raw), sha256_file(proposed))}
+            kwargs = dict(observation_season=2026, identity_mode="V1",
+                          input_commit=commit, input_tree=tree)
+            report = pf.build_pinned_provider_graph_diff(root, overlays, **kwargs)
+            self.assertTrue(report["FullInputPinVerified"])
+            self.assertFalse(report["ExecutionEnvironmentPinVerified"])
+            self.assertEqual(tree, report["AcceptedInputPin"]["InputTree"])
+            self.assertTrue(any(row["IDs"].get("Sleeper") == "9900"
+                                for row in report["GraphDelta"]["CanonicalIdentities"]["Added"]))
+            self.assertEqual("", git("status", "--porcelain"))
+            with self.assertRaisesRegex(ValueError, "commit/tree mismatch"):
+                pf.build_pinned_provider_graph_diff(root, overlays,
+                                                     **dict(kwargs, input_tree="0" * 40))
+            ignored = raw.parent / "extra.ignored"
+            ignored.write_text("hidden input", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unexpected ignored"):
+                pf.build_pinned_provider_graph_diff(root, overlays, **kwargs)
+            ignored.unlink()
+            git("update-index", "--skip-worktree", registry.relative_to(root).as_posix())
+            with self.assertRaisesRegex(ValueError, "complete ordinary index"):
+                pf.build_pinned_provider_graph_diff(root, overlays, **kwargs)
+            git("update-index", "--no-skip-worktree", registry.relative_to(root).as_posix())
+            registry.write_text(registry.read_text() + " ", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "clean accepted inputs"):
+                pf.build_pinned_provider_graph_diff(root, overlays, **kwargs)
+
+
 class ReviewQueueTests(unittest.TestCase):
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],

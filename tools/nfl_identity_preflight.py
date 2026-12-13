@@ -237,6 +237,92 @@ def build_provider_graph_diff(repo_root: Path,
     }
 
 
+def _verify_graph_input_tree(root: Path, commit: str, tree: str) -> dict[str, Any]:
+    """Verify accepted input bytes, not just Git's cached status.
+
+    Only used in a disposable, complete checkout. This does not pin the
+    running Python environment or prove that a concurrent writer is absent.
+    """
+    from canonical_routing import _git, _real_route
+    from data_roots import DATA_CANONICAL_ROOT
+
+    if not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value)
+               for value in (commit, tree)):
+        raise ValueError("provider graph replay requires full commit and tree IDs")
+    if (root.resolve() != root
+            or Path(_git(root, "rev-parse", "--show-toplevel").decode().strip()) != root
+            or _git(root, "rev-parse", "--verify", "HEAD").decode().strip() != commit
+            or _git(root, "rev-parse", "HEAD^{tree}").decode().strip() != tree):
+        raise ValueError("provider graph replay input commit/tree mismatch")
+    if any(entry and not entry.startswith(b"H ")
+           for entry in _git(root, "ls-files", "-v", "-z").split(b"\\0")):
+        raise ValueError("provider graph replay requires a complete ordinary index")
+    if _git(root, "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z",
+            "--untracked-files=all"):
+        raise ValueError("provider graph replay requires clean accepted inputs")
+    scopes = (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT, "public/data")
+    if _git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", *scopes):
+        raise ValueError("unexpected ignored provider graph replay input")
+    for scope in scopes:
+        _real_route(root, Path(scope))
+    entries = []
+    for entry in _git(root, "ls-tree", "-r", "-z", commit, "--", *scopes).split(b"\\0"):
+        if not entry:
+            continue
+        header, name = entry.split(b"\\t", 1)
+        mode, kind, oid = header.decode("ascii").split()
+        relative = Path(name.decode("utf-8"))
+        path = _real_route(root, relative)
+        if mode not in {"100644", "100755"} or kind != "blob" or not path.is_file():
+            raise ValueError(f"invalid accepted provider graph input: {relative}")
+        entries.append((relative.as_posix(), oid))
+    # Batch Git hashing avoids loading entire historical partitions into RAM.
+    # --no-filters compares the actual bytes read by the Python graph.
+    for offset in range(0, len(entries), 128):
+        batch = entries[offset:offset + 128]
+        actual = _git(root, "hash-object", "--no-filters", "--",
+                      *(name for name, _ in batch)).decode().splitlines()
+        if actual != [oid for _, oid in batch]:
+            raise ValueError("provider graph replay input bytes differ from pinned tree")
+    return {"InputCommit": commit, "InputTree": tree,
+            "VerifiedTrackedInputFiles": len(entries), "InputScopes": list(scopes)}
+
+
+def build_pinned_provider_graph_diff(repo_root: Path,
+                                     proposed_raw: dict[str, tuple[Path, str, str]], *,
+                                     observation_season: int, identity_mode: str,
+                                     input_commit: str, input_tree: str) -> dict[str, Any]:
+    """Read-only graph replay in an immutable disposable accepted checkout.
+
+    Verify the actual accepted Source/Canonical/App input bytes before and
+    after the comparison. The caller separately controls the executing code,
+    immutable proposal bytes and process isolation; no publication is admitted.
+    """
+    from nfl_source_data_lib.common import load_registry
+
+    root = Path(repo_root).absolute()
+    pin = _verify_graph_input_tree(root, input_commit, input_tree)
+    # Reject registry paths that would escape the verified Source inventory,
+    # including a symlink through an untracked or external directory.
+    source = root / DATA_SOURCE_ROOT
+    for dataset in load_registry(root):
+        for path in (dataset.raw_path, dataset.metadata_path):
+            if (not path.is_relative_to(source) or ".." in path.parts
+                    or path.resolve() != path):
+                raise ValueError(f"provider graph replay registry path outside pinned Source: {path}")
+    for path, _, _ in proposed_raw.values():
+        if Path(path).resolve().is_relative_to(root):
+            raise ValueError("proposed provider graph inputs must be outside accepted checkout")
+    report = build_provider_graph_diff(
+        root, proposed_raw, observation_season=observation_season, identity_mode=identity_mode,
+    )
+    if _verify_graph_input_tree(root, input_commit, input_tree) != pin:
+        raise ValueError("provider graph replay accepted input inventory changed")
+    report.update({"AcceptedInputPin": pin, "FullInputPinVerified": True,
+                   "ExecutionEnvironmentPinVerified": False})
+    return report
+
+
 def build_nflverse_players_graph_diff(repo_root: Path, candidate_raw: Path, *,
                                      baseline_sha256: str, candidate_sha256: str,
                                      observation_season: int) -> dict[str, Any]:
