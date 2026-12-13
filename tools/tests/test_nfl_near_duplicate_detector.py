@@ -15,7 +15,7 @@ from nfl_source_data_lib.fantasy_roster_evidence import (  # noqa: E402
     LeagueRosterEvidence, current_fantasy_roster_evidence,
 )
 from nfl_source_data_lib.fantasy_relevance import (  # noqa: E402
-    classify_fantasy_relevance, index_sleeper_catalog,
+    classify_fantasy_relevance, index_sleeper_catalog, suspended_decision_relevance,
 )
 from nfl_source_data_lib.near_duplicate_detector import (  # noqa: E402
     detect_near_duplicates, franchise_lookup, name_without_suffix, observed_seasons,
@@ -219,6 +219,43 @@ class FantasyRelevanceTests(unittest.TestCase):
         ):
             with self.subTest(ids=ids, leagues=leagues, catalog=catalog):
                 self.assertEqual("unknown", self.classify(ids, leagues, catalog).classification)
+
+    def test_review_case_collects_affected_and_unexpected_owners_across_seasons(self):
+        warning = {"AffectedCanonicalPlayerIDs": ["retired", "unexpected"],
+                   "AffectedSleeperIDs": ["1"]}
+        result = suspended_decision_relevance(
+            warning, self.leagues, self.catalog, observation_season=2028,
+            live_identities={"target": {"IDs": {"Sleeper": "3"}}},
+            mapping_payload={"Mappings": [
+                {"Provider": "Sleeper", "ExternalID": "3", "CanonicalPlayerID": "target",
+                 "FirstObservedSeason": 2028, "LastObservedSeason": 2028},
+                {"Provider": "Sleeper", "ExternalID": "999", "CanonicalPlayerID": "unrelated",
+                 "FirstObservedSeason": 2028, "LastObservedSeason": 2029},
+            ], "Conflicts": [
+                {"Provider": "Sleeper", "ExternalID": "2",
+                 "CanonicalPlayerIDs": ["unexpected", "other"],
+                 "FirstObservedSeason": 2029, "LastObservedSeason": 2029},
+            ]}, redirect={"retired": "target"},
+        )
+        self.assertEqual("R1", result["Classification"])
+        self.assertEqual([{"CanonicalLeagueID": "second", "Season": 2029}], result["RosteredLeagues"])
+        self.assertEqual({"2028": ["1", "3"], "2029": ["2"]}, result["SleeperIDsBySeason"])
+        self.assertFalse(result["CoverageVerified"])
+
+    def test_review_case_never_suppresses_on_uncertified_negative_coverage(self):
+        result = suspended_decision_relevance(
+            {"AffectedCanonicalPlayerIDs": ["target"], "AffectedSleeperIDs": ["3"]},
+            self.leagues[:1], self.catalog, observation_season=2028,
+            live_identities={}, mapping_payload={}, redirect={},
+        )
+        self.assertEqual("R3", result["ObservedClassification"])
+        self.assertEqual("unknown", result["Classification"])
+        self.assertFalse(result["CoverageVerified"])
+        missing = suspended_decision_relevance(
+            {"AffectedCanonicalPlayerIDs": ["target"]}, [], None,
+            observation_season=2028, live_identities={}, mapping_payload={}, redirect={},
+        )
+        self.assertEqual("unknown", missing["Classification"])
 
     def test_catalog_key_mismatch_fails_closed(self):
         with self.assertRaises(ValueError):

@@ -555,6 +555,25 @@ def _materialize(
                 "reviewed redirect partition collision: " + "; ".join(collisions[:20])
             )
 
+    if _reviewed_suspensions:
+        # Review attention is a Source-only annotation, never a resolution
+        # input. Reuse the current raw roster/catalog evidence, including
+        # historical mapping intervals for leagues in different seasons.
+        from .fantasy_roster_evidence import current_fantasy_roster_evidence
+        from .fantasy_relevance import index_sleeper_catalog, suspended_decision_relevance
+
+        leagues = current_fantasy_roster_evidence(repo_root)
+        sleeper_dataset = datasets.get("sleeper.players")
+        catalog_raw = load_json(sleeper_dataset.raw_path) if sleeper_dataset is not None else None
+        catalog = index_sleeper_catalog(catalog_raw) if catalog_raw is not None else None
+        for warning in identity_warnings:
+            if warning.get("Kind") == "reviewed-decision-suspended":
+                warning["ReviewRelevance"] = suspended_decision_relevance(
+                    warning, leagues, catalog, observation_season=observation_season,
+                    live_identities=canonical_by_id, mapping_payload=provider_mapping_payload,
+                    redirect=reviewed_effective,
+                )
+
     if combine_plan is not None:
         # Revalidate before the very first write, including non-Combine outputs.
         require_clean_combine_shadow(repo_root, shadow_commit, shadow_routing)

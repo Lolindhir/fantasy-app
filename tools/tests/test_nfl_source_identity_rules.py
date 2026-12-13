@@ -685,6 +685,75 @@ class ReviewedDecisionIsolationTests(unittest.TestCase):
         self.assertIs(type(non_gsis_decision_drift(
             mixed, "changed", "hard", token=("ESPN", "espn"))), ValueError)
 
+    def test_real_graph_attempt_restarts_on_changed_bridge_without_false_transfer(self):
+        import json
+        import tempfile
+        from unittest.mock import patch
+        from nfl_source_data_lib import identity
+
+        target, source = "NFLP-target", "NFLP-source"
+        gsis_t, gsis_s = "00-0001234", "00-0005678"
+        d = {
+            "AdjudicationID": "reviewed-bridge", "Season": 2026,
+            "ResolutionKind": "current-provider-reassignment",
+            "TargetCanonicalPlayerID": target, "SourceCanonicalPlayerIDs": [source],
+            "ProviderAssignments": [{"Provider": "ESPN", "ExternalID": "222"},
+                                    {"Provider": "Sleeper", "ExternalID": "333"}],
+            "ReviewedSourceBridge": {"Source": "nflverse.players", "GSIS": gsis_t,
+                                     "Provider": "ESPN", "ExternalID": "222"},
+            "StaleTargetESPN": "111",
+            "Provenance": "manual.current-identity-adjudication:reviewed-bridge",
+        }
+        def player(cid, name, gsis, espn, sleeper=None):
+            return {"CanonicalPlayerID": cid, "Name": name, "BirthDate": "2000-01-01",
+                    "Position": "WR", "IDs": {"GSIS": gsis, "ESPN": espn,
+                                             **({"Sleeper": sleeper} if sleeper else {})}}
+        calls = []
+        def raw(*args):
+            calls.append(1)
+            return ([
+                candidate({"GSIS": gsis_t, "ESPN": "999"}, name="Target Person", source="nflverse.players"),
+                candidate({"GSIS": gsis_s, "ESPN": "222", "Sleeper": "333"},
+                          name="Source Person", source="nflverse.players"),
+            ], [], [], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            players = root / "data-source/nfl/identities/players.json"
+            players.parent.mkdir(parents=True)
+            players.write_text(json.dumps({"Players": [
+                player(target, "Target Person", gsis_t, "111"),
+                player(source, "Source Person", gsis_s, "222", "333"),
+            ]}))
+            before = players.read_bytes()
+            auto, warnings, reviewed, suspended = [], [], [], {}
+            with patch.object(identity, "load_current_identity_adjudications", return_value=[d]), \
+                 patch.object(identity, "load_provider_mappings", return_value={}), \
+                 patch.object(identity, "raw_identity_candidates", side_effect=raw), \
+                 patch.object(identity, "historical_weekly_roster_identity_candidates", return_value=[]), \
+                 patch.object(identity, "sleeper_player_candidates", return_value=([], [])), \
+                 patch.object(identity, "load_decision_ids_any_season", return_value={target, source}):
+                graph, effective, declared = identity.build_identities_with_reviewed_isolation(
+                    root, {}, 2026, completed_decision_ids=frozenset(), suspended=suspended,
+                    auto_merges=auto, warnings=warnings, reviewed_merges=reviewed,
+                )
+            self.assertEqual(2, len(calls))
+            self.assertEqual([], effective)
+            self.assertEqual([d], declared)
+            self.assertEqual(["reviewed-bridge"], sorted(suspended))
+            self.assertEqual(["333"], warnings[0]["AffectedSleeperIDs"])
+            self.assertEqual("reviewed-source-bridge-changed", warnings[0]["Reason"])
+            canonical, _, _, claims, _ = graph
+            by_id = {row["CanonicalPlayerID"]: row for row in canonical}
+            self.assertEqual({target, source}, set(by_id))
+            self.assertEqual(gsis_t, by_id[target]["IDs"]["GSIS"])
+            self.assertEqual(gsis_s, by_id[source]["IDs"]["GSIS"])
+            self.assertNotIn("Sleeper", by_id[target]["IDs"])
+            self.assertEqual("333", by_id[source]["IDs"]["Sleeper"])
+            self.assertFalse(any(d["Provenance"] in row["Sources"] for row in claims))
+            self.assertEqual([], auto)
+            self.assertEqual([], reviewed)
+            self.assertEqual(before, players.read_bytes())
+
     def test_isolation_cannot_select_legacy_writer(self):
         from nfl_source_data_lib.materialize import _materialize, _materialize_converged
         with self.assertRaisesRegex(ValueError, "persisted V2"):

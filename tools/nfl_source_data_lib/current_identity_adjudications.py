@@ -57,6 +57,15 @@ class ReviewedDecisionDrift(ValueError):
         self.adjudication_id = str(decision["AdjudicationID"])
         self.reason = reason
         self.token = token
+        self.sleeper_tokens = sorted({
+            str(assignment["ExternalID"])
+            for assignment in [
+                *(decision.get("ProviderAssignments") or []),
+                *(decision.get("DuplicateTokens") or []),
+                *(decision.get("ContaminatedTokens") or []),
+            ]
+            if assignment.get("Provider") == "Sleeper" and assignment.get("ExternalID")
+        } | ({token[1]} if token is not None and token[0] == "Sleeper" else set()))
         self.affected_ids = sorted({
             str(value) for value in [
                 decision["TargetCanonicalPlayerID"],
@@ -76,6 +85,8 @@ class ReviewedDecisionDrift(ValueError):
         }
         if self.token is not None:
             row.update(Provider=self.token[0], ExternalID=self.token[1])
+        if self.sleeper_tokens:
+            row["AffectedSleeperIDs"] = self.sleeper_tokens
         return row
 
 

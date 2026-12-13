@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from sleeper_slot_eligibility import known_slot_type, slot_eligible
 from .fantasy_roster_evidence import LeagueRosterEvidence
@@ -127,3 +128,70 @@ def classify_fantasy_relevance(
     else:
         classification = "R3"
     return FantasyRelevance(classification, tuple(sorted(rostered)), tuple(sorted(eligible)), tuple(sorted(unknown)))
+
+
+def suspended_decision_relevance(
+    warning: Mapping[str, Any],
+    leagues: Iterable[LeagueRosterEvidence],
+    catalog: SleeperCatalog | None,
+    *,
+    observation_season: int,
+    live_identities: Mapping[str, Mapping[str, Any]],
+    mapping_payload: Mapping[str, Any],
+    redirect: Mapping[str, str],
+) -> dict[str, Any]:
+    """Classify a review case from accepted identity evidence, never join evidence.
+
+    Direct Sleeper tokens and current live primary/alias IDs witness only the
+    observation season. Earlier/later league seasons require their own mapping
+    intervals. Conflict parties are included as affected witnesses, not resolved
+    owners. No name, NFL roster, scoring, Derived or App input is consulted.
+    The current Source manifest inventory/freshness is not yet certified for
+    every configured league, so negative R3 cannot suppress review at this seam.
+    """
+    leagues = tuple(leagues)
+    affected = {redirect.get(cid, cid) for cid in warning["AffectedCanonicalPlayerIDs"]}
+    tokens = {league.season: set() for league in leagues}
+    current = tokens.get(observation_season)
+    if current is not None:
+        current.update(warning.get("AffectedSleeperIDs") or [])
+        for cid in affected:
+            row = live_identities.get(cid, {})
+            primary = (row.get("IDs") or {}).get("Sleeper")
+            if primary:
+                current.add(str(primary))
+            current.update(str(value) for value in (row.get("IDAliases") or {}).get("Sleeper", []) if value)
+    for field in ("Mappings", "Conflicts"):
+        for row in mapping_payload.get(field) or []:
+            if row.get("Provider") != "Sleeper":
+                continue
+            parties = ([row.get("CanonicalPlayerID")] if field == "Mappings"
+                       else row.get("CanonicalPlayerIDs") or [])
+            if not affected.intersection(redirect.get(cid, cid) for cid in parties):
+                continue
+            external = row.get("ExternalID")
+            first, last = row.get("FirstObservedSeason"), row.get("LastObservedSeason")
+            # Missing/invalid intervals cannot prove relevance in another year.
+            if not external or type(first) is not int or type(last) is not int or first > last:
+                continue
+            for season, values in tokens.items():
+                if first <= season <= last:
+                    values.add(str(external))
+    result = classify_fantasy_relevance(leagues, tokens, catalog)
+    # A missing configured league or stale source can never justify R3.
+    # Preserve positive observed R1/R2 and make their scope explicit.
+    classification = result.classification if result.classification != "R3" else "unknown"
+
+    def witnesses(values):
+        return [{"CanonicalLeagueID": league, "Season": season} for league, season in values]
+
+    return {
+        "Classification": classification,
+        "ObservedClassification": result.classification,
+        "CoverageVerified": False,
+        "EvidenceScope": "current-source-manifests-not-completeness-or-freshness-certified",
+        "SleeperIDsBySeason": {str(season): sorted(values) for season, values in sorted(tokens.items())},
+        "RosteredLeagues": witnesses(result.rostered_leagues),
+        "EligibleLeagues": witnesses(result.eligible_leagues),
+        "UnknownLeagues": witnesses(result.unknown_leagues),
+    }
