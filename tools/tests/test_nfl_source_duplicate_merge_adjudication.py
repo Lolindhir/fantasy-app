@@ -227,6 +227,57 @@ class StateTests(unittest.TestCase):
         )
         self.assertEqual("active", statuses[0]["Status"])
 
+    def test_suspended_merge_removes_dependent_reassignment_owner_allowance(self) -> None:
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity import current_identity_adjudication_state
+
+        merge = merge_decision("NFLP-dup")
+        reassignment = {
+            "AdjudicationID": "dependent-reassignment", "Season": SEASON,
+            "Status": "confirmed", "ResolutionKind": "current-provider-reassignment",
+            "ConflictPolicy": "reject-active-conflict",
+            "TargetCanonicalPlayerID": TARGET, "SourceCanonicalPlayerIDs": [PHANTOM],
+            "ProviderAssignments": [{"Provider": "MFL", "ExternalID": "17821"}],
+            "SubjectLabel": "fixture", "Rationale": "fixture", "DecisionAuthority": "fixture",
+            "DecisionDate": "2026-01-01", "Evidence": [{"Source": "fixture", "Summary": "fixture"}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            identities = root / "data-source/nfl/identities"
+            identities.mkdir(parents=True)
+            declarations = identities / "current-identity-adjudications.json"
+            declarations.write_text(json.dumps({"SchemaVersion": 1,
+                "Adjudications": [merge, reassignment]}))
+            players = self.players() + [{"CanonicalPlayerID": PHANTOM, "IDs": {}}]
+            (identities / "players.json").write_text(json.dumps({"Players": players}))
+            before = {p.name: p.read_bytes() for p in identities.iterdir()}
+            declared = []
+            effective, _ = current_identity_adjudication_state(
+                root, SEASON, _declared_decisions=declared,
+                _completed_reviewed_decisions=frozenset())
+            self.assertEqual({"test-merge", "dependent-reassignment"},
+                             {d["AdjudicationID"] for d in effective})
+            self.assertEqual(2, len(declared))
+            # The duplicate owner is only allowed because the effective
+            # merge would retire it. Revalidate from original state when
+            # the merge is suspended; the dependent assignment may not
+            # silently retain the removed decision's permission.
+            with self.assertRaises(ReviewedDecisionDrift) as caught:
+                current_identity_adjudication_state(
+                    root, SEASON, _declared_decisions=declared,
+                    _excluded_reviewed_decisions=frozenset({"test-merge"}),
+                    _completed_reviewed_decisions=frozenset())
+            self.assertEqual("dependent-reassignment", caught.exception.adjudication_id)
+            self.assertEqual("reviewed-token-unexpected-owner", caught.exception.reason)
+            self.assertIn("NFLP-dup", caught.exception.affected_ids)
+            self.assertEqual(2, len(declared))
+            effective, _ = current_identity_adjudication_state(
+                root, SEASON, _declared_decisions=declared,
+                _excluded_reviewed_decisions=frozenset({"test-merge", "dependent-reassignment"}),
+                _completed_reviewed_decisions=frozenset())
+            self.assertEqual([], effective)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in identities.iterdir()})
+
 
 class BuilderTests(unittest.TestCase):
     def pass_one(self):
