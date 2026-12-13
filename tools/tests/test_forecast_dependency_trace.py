@@ -31,6 +31,55 @@ class ForecastTraceTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.rules = load_rules(MANIFEST)
 
+    def migrated_consumer_checkout(self):
+        """Share one read-only migrated input across the existing Deep witnesses.
+
+        Only the existing ledger is seeded in a disposable detached checkout.
+        The full migration Deep proof must independently establish non-ledger
+        parity on this same input tree. This is consumer compatibility evidence,
+        not an alternative production migration route.
+        """
+        cls = type(self)
+        if getattr(cls, "_migrated_checkout", None) is not None:
+            return cls._migrated_checkout
+        from test_nfl_source_canonical_migration_replay import (
+            changed_paths, head, scratch_checkout, status,
+        )
+        from test_nfl_source_reviewed_merge_replay import (
+            LEDGER, verified_current_migration_candidate,
+        )
+        from nfl_source_data_lib.common import load_json, write_json_if_changed
+        from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
+
+        original = TOOLS.parent
+        base, before = head(original), status(original)
+        self.assertFalse(before)
+        def assert_original_unchanged():
+            self.assertEqual(base, head(original))
+            self.assertEqual(before, status(original))
+        cls.addClassCleanup(assert_original_unchanged)
+        if load_json(original / LEDGER)["SchemaVersion"] == 1:
+            candidate = verified_current_migration_candidate(self, original)
+            checkout = cls.enterClassContext(scratch_checkout(base))
+            legacy = load_redirect_map(original)
+            self.assertTrue(write_json_if_changed(checkout / LEDGER, candidate))
+            self.assertEqual({LEDGER.as_posix()}, changed_paths(checkout))
+            self.assertEqual(legacy, load_redirect_map(checkout))
+            self.assertEqual(candidate["ReviewedMergeReceipts"], load_reviewed_ledger(checkout)[1])
+            ledger_bytes = (checkout / LEDGER).read_bytes()
+            def assert_migrated_input_unchanged():
+                self.assertEqual(base, head(checkout))
+                self.assertEqual({LEDGER.as_posix()}, changed_paths(checkout))
+                self.assertEqual(ledger_bytes, (checkout / LEDGER).read_bytes())
+            cls.addClassCleanup(assert_migrated_input_unchanged)
+        else:
+            load_reviewed_ledger(original)
+            checkout = original
+        cls._migrated_checkout = checkout
+        cls.addClassCleanup(setattr, cls, "_migrated_checkout", None)
+        print(f"#1768 consumer restore uses validated V2 ledger input base={base}", flush=True)
+        return checkout
+
     def put(self, path, value):
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -500,7 +549,7 @@ with patch.object(m.source, 'load_season_inputs', side_effect=lambda *a: f.input
         from league_metadata import list_league_ids
         from league_standings_sources import manifest, manifest_seasons, current_season
 
-        checkout = TOOLS.parent
+        checkout = self.migrated_consumer_checkout()
         leagues = list_league_ids(checkout / ROOTS["meta"])
         self.assertTrue(leagues)
         seasons = {}
@@ -627,7 +676,7 @@ print('AC6A_WRITES=' + json.dumps(summaries))
         from league_metadata import list_league_ids
         from league_standings_sources import manifest, manifest_seasons, current_season
 
-        checkout = TOOLS.parent
+        checkout = self.migrated_consumer_checkout()
         leagues = list_league_ids(checkout / ROOTS["meta"])
         self.assertTrue(leagues)
         seasons = {}
@@ -771,38 +820,7 @@ print('AC6A_WRITES=' + json.dumps(summaries))
         from historical_pwf_batch import discover_scored_weeks
         from league_metadata import list_league_ids
 
-        checkout = TOOLS.parent
-        # Exercise the existing real consumer restore against a genuine
-        # migrated input, not a second duplicate expensive replay. Before
-        # cutover seed only the independently proven ledger in a detached
-        # copy; after cutover the actual accepted V2 inputs serve directly.
-        from test_nfl_source_canonical_migration_replay import (
-            changed_paths, head, scratch_checkout, status,
-        )
-        from test_nfl_source_reviewed_merge_replay import (
-            LEDGER, verified_current_migration_candidate,
-        )
-        from nfl_source_data_lib.common import load_json, write_json_if_changed
-        from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
-
-        if load_json(checkout / LEDGER)["SchemaVersion"] == 1:
-            candidate = verified_current_migration_candidate(self, checkout)
-            original = checkout
-            base, before = head(original), status(original)
-            self.assertFalse(before)
-            def assert_original_unchanged():
-                self.assertEqual(base, head(original))
-                self.assertEqual(before, status(original))
-            self.addCleanup(assert_original_unchanged)
-            checkout = self.enterContext(scratch_checkout(base))
-            legacy = load_redirect_map(original)
-            self.assertTrue(write_json_if_changed(checkout / LEDGER, candidate))
-            self.assertEqual({LEDGER.as_posix()}, changed_paths(checkout))
-            self.assertEqual(legacy, load_redirect_map(checkout))
-            self.assertEqual(candidate["ReviewedMergeReceipts"], load_reviewed_ledger(checkout)[1])
-        else:
-            load_reviewed_ledger(checkout)
-        print("#1768 consumer restore uses validated V2 ledger input", flush=True)
+        checkout = self.migrated_consumer_checkout()
         targets = discover_scored_weeks(checkout)
         by_season = {}
         for league, year, week in targets:
@@ -919,7 +937,7 @@ print('AC6A_WRITES=' + json.dumps([r['ChangedCount'] for r in reports]))
         from league_metadata import list_league_ids
         from league_standings_sources import manifest, manifest_seasons, current_season
 
-        checkout = TOOLS.parent
+        checkout = self.migrated_consumer_checkout()
         leagues = list_league_ids(checkout / ROOTS["meta"])
         self.assertTrue(leagues)
         for league in leagues:
