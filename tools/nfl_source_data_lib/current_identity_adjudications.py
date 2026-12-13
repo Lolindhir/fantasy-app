@@ -1158,7 +1158,9 @@ def validate_current_identity_adjudications_against_state(
 
     # Index once; a reviewed batch may contain hundreds of provider tokens.
     active_mapping_owners: dict[tuple[str, str], set[str]] = {}
-    if any(d.get("ReviewedSourceBridge") or d.get("SuppressedUpstreamClaim") or d.get("ReviewedBirthDateCorrection") for d in adjudications):
+    if any(d.get("ReviewedSourceBridge") or d.get("SuppressedUpstreamClaim") or d.get("ReviewedBirthDateCorrection")
+           or (_isolate_reviewed_drift and d.get("ResolutionKind") == _UNOWNED_KIND)
+           for d in adjudications):
         for claim in mapping_claims or []:
             first = int(claim.get("FirstObservedSeason") or observation_season)
             last = int(claim.get("LastObservedSeason") or first)
@@ -1359,7 +1361,8 @@ def validate_current_identity_adjudications_against_state(
                         gsis_token = ("GSIS", external)
                         if (target_ids.get("GSIS") != external or target_aliases.get("GSIS")
                                 or token_owners.get(gsis_token) != {target_id}
-                                or gsis_token in active_conflict_tokens):
+                                or gsis_token in active_conflict_tokens
+                                or active_mapping_owners.get(gsis_token, set()) - {target_id}):
                             raise ValueError(
                                 f"Current identity adjudication {adjudication_id} missing verified "
                                 f"target anchor GSIS/{external} or conflicting GSIS ownership"
