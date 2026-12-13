@@ -651,7 +651,8 @@ def _materialize(
         from .fantasy_roster_evidence import current_fantasy_roster_evidence
         from .fantasy_relevance import index_sleeper_catalog, suspended_decision_relevance
 
-        leagues = current_fantasy_roster_evidence(repo_root)
+        relevance_diagnostics: list[dict[str, str]] = []
+        leagues = current_fantasy_roster_evidence(repo_root, diagnostics=relevance_diagnostics)
         sleeper_dataset = datasets.get("sleeper.players")
         catalog_raw = load_json(sleeper_dataset.raw_path) if sleeper_dataset is not None else None
         catalog = index_sleeper_catalog(catalog_raw) if catalog_raw is not None else None
@@ -660,7 +661,7 @@ def _materialize(
                 warning["ReviewRelevance"] = suspended_decision_relevance(
                     warning, leagues, catalog, observation_season=observation_season,
                     live_identities=canonical_by_id, mapping_payload=provider_mapping_payload,
-                    redirect=reviewed_effective,
+                    redirect=reviewed_effective, evidence_issues=relevance_diagnostics,
                 )
 
     if combine_plan is not None:

@@ -345,7 +345,34 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                              warning["ReviewRelevance"]["RosteredLeagues"])
             self.assertFalse((root / "data-derived").exists())
 
+            # Invalid unrelated league review evidence must not block the
+            # already safe Source graph; preserve the first league's R1 witness.
+            other_manifest = root / "data-source/leagues/other-league/manifest.json"
+            other_manifest.parent.mkdir(parents=True)
+            other_manifest.write_text(json.dumps({
+                "CanonicalLeagueID": "other-league", "Provider": "Sleeper",
+                "CurrentProviderLeagueID": "102",
+                "CurrentCanonicalLeagueSeasonID": "other-league-2026",
+                "Seasons": [{"CanonicalLeagueSeasonID": "other-league-2026", "Season": 2026,
+                             "ProviderMappings": [{"Provider": "Sleeper", "ProviderLeagueID": "102"}]}],
+            }))
+            other_raw = root / "data-source/providers/sleeper/leagues/102"
+            other_raw.mkdir(parents=True)
+            (other_raw / "league.json").write_text(json.dumps({
+                "league_id": "102", "season": "2026", "sport": "nfl", "total_rosters": 1,
+                "roster_positions": ["WR"],
+            }))
+            (other_raw / "rosters.json").write_text("{invalid")
             once = snapshot()
+            result = _materialize_converged(root, datasets, persist_reviewed=True,
+                                            isolate_reviewed_drift=True)
+            self.assertTrue(result["converged"])
+            relevance = result["identityWarnings"][0]["ReviewRelevance"]
+            self.assertEqual("R1", relevance["Classification"])
+            self.assertEqual([{"CanonicalLeagueID": "other-league", "Season": 2026}],
+                             relevance["UnknownLeagues"])
+            self.assertEqual(1, len(relevance["EvidenceIssues"]))
+            self.assertEqual(once, snapshot())
             from nfl_source_data_lib.identity_redirect import IdentityRedirectError
             with self.assertRaisesRegex(IdentityRedirectError, "forced repair has suspended"):
                 _materialize_converged(root, datasets, persist_reviewed=True,

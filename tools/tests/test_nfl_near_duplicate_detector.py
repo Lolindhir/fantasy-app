@@ -153,6 +153,29 @@ class FantasyRosterEvidenceTests(unittest.TestCase):
                     current_fantasy_roster_evidence(self.root)
 
 
+    def test_optional_bad_roster_keeps_valid_other_league_and_reports_unknown(self):
+        bad = self.league("first", "101", 2028, [{"players": ["1"]}])
+        self.league("second", "102", 2028, [{"players": [], "taxi": ["2"]}])
+        (bad / "rosters.json").write_text("{invalid", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            current_fantasy_roster_evidence(self.root)
+        diagnostics = []
+        evidence = current_fantasy_roster_evidence(self.root, diagnostics=diagnostics)
+        self.assertEqual(1, len(diagnostics))
+        self.assertIn("101", diagnostics[0]["Path"])
+        self.assertEqual([None, frozenset({"2"})], [row.sleeper_ids for row in evidence])
+        self.assertEqual("R1", classify_fantasy_relevance(evidence, {2028: ["2"]}, None).classification)
+        self.assertEqual("unknown", classify_fantasy_relevance(evidence, {2028: ["1"]}, None).classification)
+
+    def test_duplicate_provider_manifest_invalidates_both_scopes_only(self):
+        self.league("first", "101", 2028, [{"players": ["1"]}])
+        self.league("second", "101", 2028, [{"players": ["2"]}])
+        self.league("third", "103", 2028, [{"players": ["3"]}])
+        diagnostics = []
+        evidence = current_fantasy_roster_evidence(self.root, diagnostics=diagnostics)
+        self.assertEqual(2, len(diagnostics))
+        self.assertEqual([None, None, frozenset({"3"})], [row.sleeper_ids for row in evidence])
+
     def test_partial_roster_preserves_positive_evidence_and_slots(self):
         self.league("first", "101", 2028, [{"players": ["1"], "taxi": ["2"]}],
                     total=2, positions=["SUPER_FLEX", "BN"])
@@ -256,6 +279,18 @@ class FantasyRelevanceTests(unittest.TestCase):
             observation_season=2028, live_identities={}, mapping_payload={}, redirect={},
         )
         self.assertEqual("unknown", missing["Classification"])
+
+    def test_observed_r2_with_uncertified_inventory_remains_actionable_unknown(self):
+        result = suspended_decision_relevance(
+            {"AffectedCanonicalPlayerIDs": ["target"], "AffectedSleeperIDs": ["1"]},
+            [LeagueRosterEvidence("valid", 2028, "101", frozenset(), ("QB",))],
+            self.catalog, observation_season=2028, live_identities={}, mapping_payload={},
+            redirect={}, evidence_issues=[{"Path": "invalid", "Kind": "invalid-review-roster-evidence"}],
+        )
+        self.assertEqual("R2", result["ObservedClassification"])
+        self.assertEqual("unknown", result["Classification"])
+        self.assertEqual("invalid", result["EvidenceIssues"][0]["Path"])
+        self.assertFalse(result["CoverageVerified"])
 
     def test_catalog_key_mismatch_fails_closed(self):
         with self.assertRaises(ValueError):

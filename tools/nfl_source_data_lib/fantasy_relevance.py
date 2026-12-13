@@ -139,6 +139,7 @@ def suspended_decision_relevance(
     live_identities: Mapping[str, Mapping[str, Any]],
     mapping_payload: Mapping[str, Any],
     redirect: Mapping[str, str],
+    evidence_issues: Iterable[Mapping[str, str]] = (),
 ) -> dict[str, Any]:
     """Classify a review case from accepted identity evidence, never join evidence.
 
@@ -180,7 +181,10 @@ def suspended_decision_relevance(
     result = classify_fantasy_relevance(leagues, tokens, catalog)
     # A missing configured league or stale source can never justify R3.
     # Preserve positive observed R1/R2 and make their scope explicit.
-    classification = result.classification if result.classification != "R3" else "unknown"
+    issues = [dict(issue) for issue in evidence_issues]
+    # Observed positive membership remains useful even with invalid evidence
+    # elsewhere. An observed R2 cannot rule out R1 when any league is unknown.
+    classification = result.classification if result.classification == "R1" else "unknown"
 
     def witnesses(values):
         return [{"CanonicalLeagueID": league, "Season": season} for league, season in values]
@@ -189,6 +193,7 @@ def suspended_decision_relevance(
         "Classification": classification,
         "ObservedClassification": result.classification,
         "CoverageVerified": False,
+        "EvidenceIssues": issues,
         "EvidenceScope": "current-source-manifests-not-completeness-or-freshness-certified",
         "SleeperIDsBySeason": {str(season): sorted(values) for season, values in sorted(tokens.items())},
         "RosteredLeagues": witnesses(result.rostered_leagues),
