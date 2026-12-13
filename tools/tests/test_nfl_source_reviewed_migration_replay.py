@@ -10,15 +10,17 @@ general assertion that all future upstream updates are conflict-free.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 import unittest
 
 from test_nfl_source_canonical_migration_replay import (
-    SOURCE, changed_paths, head, scratch_checkout, status,
+    SOURCE, changed_paths, git, head, scratch_checkout, status,
 )
 from test_nfl_source_reviewed_merge_replay import (
     DECISIONS, IDENTITIES, LEDGER, PLAYERS, verified_current_migration_candidate,
+    HISTORICAL_PUBLICATIONS, DECISION, TARGET, DUPLICATE, PRE_COMMIT, POST_COMMIT,
 )
 from ci_tier import deep_only
 from data_roots import DATA_SOURCE_ROOT
@@ -29,6 +31,7 @@ from nfl_source_data_lib.identity_redirect import (
 )
 from nfl_source_data_lib.materialize import _materialize_converged, materialize
 from nfl_source_data_lib.publication_shadow import assert_shadow_noop, shadow_snapshot
+from nfl_source_data_lib.reviewed_migration_admission import materialize_pinned_reviewed_migration_shadow
 
 
 @deep_only("full current-source V1/V2 migration parity and rollback; no PR-time replay")
@@ -70,6 +73,30 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
         expected_receipts = candidate["ReviewedMergeReceipts"]
         self.assertEqual(45, len(expected_receipts))
         self.assertEqual(65, sum(len(row["Duplicates"]) for row in expected_receipts))
+        # Test-only assembly of the evidence envelope. These are historical
+        # publication witnesses, not 65 independent materializer observations.
+        witnesses = []
+        for pre, post, rows in HISTORICAL_PUBLICATIONS:
+            for row in rows.strip().splitlines():
+                decision, target, gsis, *duplicates = row.split()
+                if not decision.startswith("2026-"):
+                    decision = "2026-pair-merge-" + decision
+                for duplicate in duplicates:
+                    witnesses.append({"Duplicate": "NFLP-" + duplicate, "AdjudicationID": decision,
+                                      "Target": "NFLP-" + target, "Kind": "historical-publication",
+                                      "Reference": f"#1768 CP5h {pre}..{post}"})
+        witnesses.append({"Duplicate": DUPLICATE, "AdjudicationID": DECISION, "Target": TARGET,
+                          "Kind": "historical-materializer-replay",
+                          "Reference": f"#1768 Desrosiers {PRE_COMMIT}..{POST_COMMIT}"})
+        evidence = json.dumps({
+            "SchemaVersion": 1, "InputCommit": base,
+            "InputTree": git(SOURCE, "rev-parse", "HEAD^{tree}").decode().strip(),
+            "Receipts": expected_receipts, "Witnesses": witnesses,
+        }, sort_keys=True).encode()
+        # This digest models an externally reviewed exact package in the
+        # rehearsal only; a real activation must obtain independent approval.
+        digest = hashlib.sha256(evidence).hexdigest()
+        print(f"#1768 migration evidence sha256={digest}", flush=True)
         print(f"#1768 current full migration base={base} "
               f"decisions={len(expected_receipts)} effective={len(original_effective)}", flush=True)
 
@@ -107,9 +134,7 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             datasets = {item.id: item for item in load_registry(root) if item.materialize}
             self.assertEqual(dataset_ids, set(datasets))
             first_start = time.monotonic()
-            first = _materialize_converged(root, datasets, persist_reviewed=True,
-                                            isolate_reviewed_drift=True,
-                                            migration_receipts=expected_receipts)
+            first = materialize_pinned_reviewed_migration_shadow(root, evidence, approved_sha256=digest)
             self.assertIs(first["converged"], True)
             # A migration on accepted inputs must not silently change existing
             # outcomes. Any suspension is an explicit discrepancy to review
