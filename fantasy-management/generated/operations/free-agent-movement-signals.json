@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
   "dataset_id": "free-agent-movement-signals",
-  "generated_at": "2026-12-13T04:34:21.719133Z",
-  "input_fingerprint": "e542145b92ca18e1fd476b593fbfed8704e667c293d94a16e9ce164ea94142f7",
+  "generated_at": "2026-12-13T04:55:42.075739Z",
+  "input_fingerprint": "255d7cada67c9604857e5e0d9afe2fafa4e4bc8ad18253422fdb925032d2d115",
   "source": {
     "free_agent_signals": {
       "path": "fantasy-management/generated/operations/free-agent-signals.json",
       "dataset_id": "free-agent-signals",
-      "input_fingerprint": "2767f54bd3bf27b0970596ac0d7718f3681b9d03c34e5c2882dc0e4f8d0bfbf1"
+      "input_fingerprint": "7834cbbbfc70b1825472a63089530ed11f2ac4c7ec7bded3ea3a6835b718206c"
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
       "dataset_id": "player-signals",
-      "input_fingerprint": "fd5f04d7a612e061ba7236748db003823840e71fbc6401d0f36e0667f53ac69c"
+      "input_fingerprint": "10ab6b59218a51e0ffd0e2086e86d0e07cc30a42dc8134260b87be7aa20fad8a"
     },
     "canonical_league_scoring": {
       "canonical_league_id": "nfl-reise",
@@ -34,7 +34,7 @@
     "comparison_anchor_policy": "calendar windows are anchored to the evaluation date; each source uses the last available snapshot at or before the cutoff",
     "previous_free_agent_signals": {
       "status": "available",
-      "input_fingerprint": "8efca8035e75035d3c5815ca42ad38714427188dac4c70619e72a9661461c7de"
+      "input_fingerprint": "2767f54bd3bf27b0970596ac0d7718f3681b9d03c34e5c2882dc0e4f8d0bfbf1"
     },
     "ranking_histories": {
       "cbs-sports-redraft-kicker-preseason": {
@@ -890,15 +890,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 77,
+              "to": 76
+            },
+            {
+              "field": "drop_count",
+              "from": 8324,
+              "to": 8196
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 77,
-        "drop_count": 8324,
+        "drop_rank": 76,
+        "drop_count": 8196,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -1162,7 +1173,7 @@
               "current_overall_rank": 132,
               "current_position_rank": 29,
               "current_percentile": 68.96,
-              "current_tier": "23",
+              "current_tier": "26",
               "current_value": 1619,
               "windows": {
                 "1": {
@@ -1199,7 +1210,7 @@
                   "delta_percentile": 0.15,
                   "delta_value": -46.0,
                   "value_percent_change": -2.76,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -1664,7 +1675,7 @@
               "current_overall_rank": 219,
               "current_position_rank": 40,
               "current_percentile": 48.34,
-              "current_tier": "28",
+              "current_tier": "31",
               "current_value": 948,
               "windows": {
                 "1": {
@@ -1689,7 +1700,7 @@
                   "delta_percentile": -8.22,
                   "delta_value": -200.0,
                   "value_percent_change": -17.42,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -1713,7 +1724,7 @@
                   "delta_percentile": -10.99,
                   "delta_value": -315.0,
                   "value_percent_change": -24.94,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -2165,7 +2176,7 @@
               "current_overall_rank": 190,
               "current_position_rank": 36,
               "current_percentile": 55.21,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1110,
               "windows": {
                 "1": {
@@ -2178,7 +2189,7 @@
                   "delta_percentile": 0.71,
                   "delta_value": 20.0,
                   "value_percent_change": 1.83,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -2202,7 +2213,7 @@
                   "delta_percentile": -0.27,
                   "delta_value": -49.0,
                   "value_percent_change": -4.23,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -2226,7 +2237,7 @@
                   "delta_percentile": -9.71,
                   "delta_value": -352.0,
                   "value_percent_change": -24.08,
-                  "tier_changed": false
+                  "tier_changed": true
                 }
               }
             }
@@ -2616,7 +2627,7 @@
               "current_overall_rank": 226,
               "current_position_rank": 42,
               "current_percentile": 46.68,
-              "current_tier": "28",
+              "current_tier": "31",
               "current_value": 904,
               "windows": {
                 "1": {
@@ -2629,7 +2640,7 @@
                   "delta_percentile": 1.18,
                   "delta_value": 22.0,
                   "value_percent_change": 2.49,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -2653,7 +2664,7 @@
                   "delta_percentile": -3.08,
                   "delta_value": -127.0,
                   "value_percent_change": -12.32,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -2827,7 +2838,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 8528,
+              "to": 8376
+            }
+          ]
         }
       },
       "activity": {
@@ -2835,7 +2852,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 75,
-        "drop_count": 8528,
+        "drop_count": 8376,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -3078,7 +3095,7 @@
               "current_overall_rank": 254,
               "current_position_rank": 46,
               "current_percentile": 40.05,
-              "current_tier": "30",
+              "current_tier": "32",
               "current_value": 728,
               "windows": {
                 "1": {
@@ -3091,7 +3108,7 @@
                   "delta_percentile": -0.71,
                   "delta_value": -31.0,
                   "value_percent_change": -4.08,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -3139,7 +3156,7 @@
                   "delta_percentile": -10.79,
                   "delta_value": -342.0,
                   "value_percent_change": -31.96,
-                  "tier_changed": false
+                  "tier_changed": true
                 }
               }
             }
@@ -3568,7 +3585,7 @@
               "current_overall_rank": 158,
               "current_position_rank": 33,
               "current_percentile": 62.8,
-              "current_tier": "25",
+              "current_tier": "28",
               "current_value": 1378,
               "windows": {
                 "1": {
@@ -3581,7 +3598,7 @@
                   "delta_percentile": 0.0,
                   "delta_value": -7.0,
                   "value_percent_change": -0.51,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -3593,7 +3610,7 @@
                   "delta_percentile": -2.12,
                   "delta_value": -86.0,
                   "value_percent_change": -5.87,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -3605,7 +3622,7 @@
                   "delta_percentile": -2.91,
                   "delta_value": -99.0,
                   "value_percent_change": -6.7,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -3782,8 +3799,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 4944,
-              "to": 4992
+              "from": 4992,
+              "to": 4892
             }
           ]
         }
@@ -3791,7 +3808,7 @@
       "activity": {
         "listed": true,
         "add_rank": 70,
-        "add_count": 4992,
+        "add_count": 4892,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -3995,7 +4012,7 @@
               "current_overall_rank": 112,
               "current_position_rank": 25,
               "current_percentile": 73.7,
-              "current_tier": "22",
+              "current_tier": "24",
               "current_value": 1918,
               "windows": {
                 "1": {
@@ -4032,7 +4049,7 @@
                   "delta_percentile": 1.32,
                   "delta_value": 49.0,
                   "value_percent_change": 2.62,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -4044,7 +4061,7 @@
                   "delta_percentile": -1.42,
                   "delta_value": -107.0,
                   "value_percent_change": -5.28,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -4413,7 +4430,7 @@
               "current_overall_rank": 264,
               "current_position_rank": 48,
               "current_percentile": 37.68,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 628,
               "windows": {
                 "1": {
@@ -4426,7 +4443,7 @@
                   "delta_percentile": 0.24,
                   "delta_value": 37.0,
                   "value_percent_change": 6.26,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -4438,7 +4455,7 @@
                   "delta_percentile": 3.31,
                   "delta_value": 93.0,
                   "value_percent_change": 17.38,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -4450,7 +4467,7 @@
                   "delta_percentile": 1.25,
                   "delta_value": 91.0,
                   "value_percent_change": 16.95,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -4462,7 +4479,7 @@
                   "delta_percentile": -2.99,
                   "delta_value": -127.0,
                   "value_percent_change": -16.82,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -5315,7 +5332,7 @@
               "current_overall_rank": 227,
               "current_position_rank": 43,
               "current_percentile": 46.45,
-              "current_tier": "28",
+              "current_tier": "31",
               "current_value": 904,
               "windows": {
                 "1": {
@@ -5328,7 +5345,7 @@
                   "delta_percentile": 0.0,
                   "delta_value": 6.0,
                   "value_percent_change": 0.67,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -5340,7 +5357,7 @@
                   "delta_percentile": -7.01,
                   "delta_value": -184.0,
                   "value_percent_change": -16.91,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -5807,7 +5824,7 @@
               "current_overall_rank": 169,
               "current_position_rank": 34,
               "current_percentile": 60.19,
-              "current_tier": "25",
+              "current_tier": "28",
               "current_value": 1279,
               "windows": {
                 "1": {
@@ -6304,7 +6321,7 @@
               "current_overall_rank": 146,
               "current_position_rank": 31,
               "current_percentile": 65.64,
-              "current_tier": "24",
+              "current_tier": "27",
               "current_value": 1466,
               "windows": {
                 "1": {
@@ -6317,7 +6334,7 @@
                   "delta_percentile": 0.24,
                   "delta_value": -11.0,
                   "value_percent_change": -0.74,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -6329,7 +6346,7 @@
                   "delta_percentile": -0.95,
                   "delta_value": -110.0,
                   "value_percent_change": -6.98,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -6515,15 +6532,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 98,
+              "to": 97
+            },
+            {
+              "field": "drop_count",
+              "from": 6501,
+              "to": 6402
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 98,
-        "drop_count": 6501,
+        "drop_rank": 97,
+        "drop_count": 6402,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -6779,7 +6807,7 @@
               "current_overall_rank": 106,
               "current_position_rank": 23,
               "current_percentile": 75.12,
-              "current_tier": "22",
+              "current_tier": "24",
               "current_value": 1980,
               "windows": {
                 "1": {
@@ -6828,7 +6856,7 @@
                   "delta_percentile": -1.91,
                   "delta_value": -162.0,
                   "value_percent_change": -7.56,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -6840,7 +6868,7 @@
                   "delta_percentile": -2.21,
                   "delta_value": -196.0,
                   "value_percent_change": -9.01,
-                  "tier_changed": false
+                  "tier_changed": true
                 }
               }
             }
@@ -6990,15 +7018,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 49,
+              "to": 51
+            },
+            {
+              "field": "drop_count",
+              "from": 12003,
+              "to": 11664
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 49,
-        "drop_count": 12003,
+        "drop_rank": 51,
+        "drop_count": 11664,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -7190,7 +7229,7 @@
               "current_overall_rank": 110,
               "current_position_rank": 24,
               "current_percentile": 74.17,
-              "current_tier": "22",
+              "current_tier": "24",
               "current_value": 1950,
               "windows": {
                 "1": {
@@ -7215,7 +7254,7 @@
                   "delta_percentile": -1.25,
                   "delta_value": -45.0,
                   "value_percent_change": -2.26,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -7227,7 +7266,7 @@
                   "delta_percentile": 6.79,
                   "delta_value": 378.0,
                   "value_percent_change": 24.05,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -7404,8 +7443,13 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 36080,
-              "to": 36464
+              "from": 36464,
+              "to": 35544
+            },
+            {
+              "field": "drop_count",
+              "from": 15024,
+              "to": 14744
             }
           ]
         }
@@ -7413,9 +7457,9 @@
       "activity": {
         "listed": true,
         "add_rank": 12,
-        "add_count": 36464,
+        "add_count": 35544,
         "drop_rank": 38,
-        "drop_count": 15024,
+        "drop_count": 14744,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -7699,7 +7743,7 @@
               "current_overall_rank": 210,
               "current_position_rank": 38,
               "current_percentile": 50.47,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1014,
               "windows": {
                 "1": {
@@ -7712,7 +7756,7 @@
                   "delta_percentile": -0.24,
                   "delta_value": -8.0,
                   "value_percent_change": -0.78,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -8129,7 +8173,7 @@
               "current_overall_rank": 274,
               "current_position_rank": 65,
               "current_percentile": 35.31,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 561,
               "windows": {
                 "1": {
@@ -8142,7 +8186,7 @@
                   "delta_percentile": 0.48,
                   "delta_value": 40.0,
                   "value_percent_change": 7.68,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -8154,7 +8198,7 @@
                   "delta_percentile": -0.73,
                   "delta_value": -40.0,
                   "value_percent_change": -6.66,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -8166,7 +8210,7 @@
                   "delta_percentile": -0.4,
                   "delta_value": 42.0,
                   "value_percent_change": 8.09,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -8596,7 +8640,7 @@
               "current_overall_rank": 275,
               "current_position_rank": 66,
               "current_percentile": 35.07,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 561,
               "windows": {
                 "1": {
@@ -8609,7 +8653,7 @@
                   "delta_percentile": -1.66,
                   "delta_value": -18.0,
                   "value_percent_change": -3.11,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -8621,7 +8665,7 @@
                   "delta_percentile": -0.25,
                   "delta_value": -5.0,
                   "value_percent_change": -0.88,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -8820,7 +8864,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 24688,
+              "to": 24448
+            }
+          ]
         }
       },
       "activity": {
@@ -8828,7 +8878,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 17,
-        "drop_count": 24688,
+        "drop_count": 24448,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -9094,7 +9144,7 @@
               "current_overall_rank": 241,
               "current_position_rank": 59,
               "current_percentile": 43.13,
-              "current_tier": "29",
+              "current_tier": "31",
               "current_value": 818,
               "windows": {
                 "1": {
@@ -9107,7 +9157,7 @@
                   "delta_percentile": 0.24,
                   "delta_value": 10.0,
                   "value_percent_change": 1.24,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -9119,7 +9169,7 @@
                   "delta_percentile": 5.66,
                   "delta_value": 137.0,
                   "value_percent_change": 20.12,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -9155,7 +9205,7 @@
                   "delta_percentile": -1.02,
                   "delta_value": -67.0,
                   "value_percent_change": -7.57,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -9308,8 +9358,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 20337,
-              "to": 20529
+              "from": 20529,
+              "to": 20202
             }
           ]
         }
@@ -9317,7 +9367,7 @@
       "activity": {
         "listed": true,
         "add_rank": 25,
-        "add_count": 20529,
+        "add_count": 20202,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -9593,7 +9643,7 @@
               "current_overall_rank": 278,
               "current_position_rank": 68,
               "current_percentile": 34.36,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 549,
               "windows": {
                 "1": {
@@ -9606,7 +9656,7 @@
                   "delta_percentile": -1.42,
                   "delta_value": 12.0,
                   "value_percent_change": 2.23,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -9618,7 +9668,7 @@
                   "delta_percentile": 0.23,
                   "delta_value": 14.0,
                   "value_percent_change": 2.62,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -9630,7 +9680,7 @@
                   "delta_percentile": -3.5,
                   "delta_value": -69.0,
                   "value_percent_change": -11.17,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -9654,7 +9704,7 @@
                   "delta_percentile": -9.32,
                   "delta_value": -323.0,
                   "value_percent_change": -37.04,
-                  "tier_changed": false
+                  "tier_changed": true
                 }
               }
             }
@@ -10706,7 +10756,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 12384,
+              "to": 12030
+            }
+          ]
         }
       },
       "activity": {
@@ -10714,7 +10770,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 48,
-        "drop_count": 12384,
+        "drop_count": 12030,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -12289,7 +12345,7 @@
               "current_overall_rank": 218,
               "current_position_rank": 54,
               "current_percentile": 48.58,
-              "current_tier": "28",
+              "current_tier": "30",
               "current_value": 976,
               "windows": {
                 "1": {
@@ -12302,7 +12358,7 @@
                   "delta_percentile": -0.47,
                   "delta_value": 0.0,
                   "value_percent_change": 0.0,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -12518,8 +12574,13 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 14913,
-              "to": 15012
+              "from": 15012,
+              "to": 14562
+            },
+            {
+              "field": "drop_count",
+              "from": 23688,
+              "to": 23202
             }
           ]
         }
@@ -12527,9 +12588,9 @@
       "activity": {
         "listed": true,
         "add_rank": 30,
-        "add_count": 15012,
+        "add_count": 14562,
         "drop_rank": 19,
-        "drop_count": 23688,
+        "drop_count": 23202,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -12755,7 +12816,7 @@
               "current_overall_rank": 281,
               "current_position_rank": 69,
               "current_percentile": 33.65,
-              "current_tier": "33",
+              "current_tier": "34",
               "current_value": 480,
               "windows": {
                 "1": {
@@ -12768,7 +12829,7 @@
                   "delta_percentile": 0.47,
                   "delta_value": 3.0,
                   "value_percent_change": 0.63,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -13224,7 +13285,7 @@
               "current_overall_rank": 273,
               "current_position_rank": 64,
               "current_percentile": 35.55,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 569,
               "windows": {
                 "1": {
@@ -13237,7 +13298,7 @@
                   "delta_percentile": 0.95,
                   "delta_value": 48.0,
                   "value_percent_change": 9.21,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -13249,7 +13310,7 @@
                   "delta_percentile": -0.01,
                   "delta_value": -14.0,
                   "value_percent_change": -2.4,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -13261,7 +13322,7 @@
                   "delta_percentile": -1.12,
                   "delta_value": 30.0,
                   "value_percent_change": 5.57,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -13285,7 +13346,7 @@
                   "delta_percentile": -6.93,
                   "delta_value": -261.0,
                   "value_percent_change": -31.45,
-                  "tier_changed": false
+                  "tier_changed": true
                 }
               }
             }
@@ -13438,8 +13499,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 11115,
-              "to": 11187
+              "from": 11187,
+              "to": 10962
+            },
+            {
+              "field": "drop_rank",
+              "from": 94,
+              "to": 96
+            },
+            {
+              "field": "drop_count",
+              "from": 6561,
+              "to": 6417
             }
           ]
         }
@@ -13447,9 +13518,9 @@
       "activity": {
         "listed": true,
         "add_rank": 40,
-        "add_count": 11187,
-        "drop_rank": 94,
-        "drop_count": 6561,
+        "add_count": 10962,
+        "drop_rank": 96,
+        "drop_count": 6417,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -14790,7 +14861,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 16308,
+              "to": 16002
+            }
+          ]
         }
       },
       "activity": {
@@ -14798,7 +14875,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 29,
-        "drop_count": 16308,
+        "drop_count": 16002,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -15040,7 +15117,7 @@
               "current_overall_rank": 161,
               "current_position_rank": 44,
               "current_percentile": 62.09,
-              "current_tier": "25",
+              "current_tier": "28",
               "current_value": 1359,
               "windows": {
                 "1": {
@@ -15053,7 +15130,7 @@
                   "delta_percentile": -0.47,
                   "delta_value": -18.0,
                   "value_percent_change": -1.31,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -15077,7 +15154,7 @@
                   "delta_percentile": -2.2,
                   "delta_value": -31.0,
                   "value_percent_change": -2.23,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -15917,7 +15994,7 @@
               "current_overall_rank": 285,
               "current_position_rank": 71,
               "current_percentile": 32.7,
-              "current_tier": "33",
+              "current_tier": "34",
               "current_value": 455,
               "windows": {
                 "1": {
@@ -15930,7 +16007,7 @@
                   "delta_percentile": -1.42,
                   "delta_value": -61.0,
                   "value_percent_change": -11.82,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -16141,15 +16218,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 59,
+              "to": 60
+            },
+            {
+              "field": "drop_count",
+              "from": 10863,
+              "to": 10617
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 59,
-        "drop_count": 10863,
+        "drop_rank": 60,
+        "drop_count": 10617,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -16414,7 +16502,7 @@
               "current_overall_rank": 233,
               "current_position_rank": 57,
               "current_percentile": 45.02,
-              "current_tier": "29",
+              "current_tier": "31",
               "current_value": 881,
               "windows": {
                 "1": {
@@ -16427,7 +16515,7 @@
                   "delta_percentile": 0.23,
                   "delta_value": 9.0,
                   "value_percent_change": 1.03,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -16451,7 +16539,7 @@
                   "delta_percentile": -2.12,
                   "delta_value": -56.0,
                   "value_percent_change": -5.98,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -16628,8 +16716,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 4996,
-              "to": 5024
+              "from": 5024,
+              "to": 4976
+            },
+            {
+              "field": "drop_rank",
+              "from": 54,
+              "to": 53
+            },
+            {
+              "field": "drop_count",
+              "from": 11348,
+              "to": 11108
             }
           ]
         }
@@ -16637,9 +16735,9 @@
       "activity": {
         "listed": true,
         "add_rank": 68,
-        "add_count": 5024,
-        "drop_rank": 54,
-        "drop_count": 11348,
+        "add_count": 4976,
+        "drop_rank": 53,
+        "drop_count": 11108,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -16926,7 +17024,7 @@
               "current_overall_rank": 202,
               "current_position_rank": 51,
               "current_percentile": 52.37,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1047,
               "windows": {
                 "1": {
@@ -16939,7 +17037,7 @@
                   "delta_percentile": -0.71,
                   "delta_value": -16.0,
                   "value_percent_change": -1.51,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -17137,7 +17235,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 19048,
+              "to": 18720
+            }
+          ]
         }
       },
       "activity": {
@@ -17145,7 +17249,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 25,
-        "drop_count": 19048,
+        "drop_count": 18720,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -17356,7 +17460,7 @@
               "current_overall_rank": 224,
               "current_position_rank": 55,
               "current_percentile": 47.16,
-              "current_tier": "28",
+              "current_tier": "31",
               "current_value": 930,
               "windows": {
                 "1": {
@@ -17369,7 +17473,7 @@
                   "delta_percentile": -0.47,
                   "delta_value": -1.0,
                   "value_percent_change": -0.11,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -17570,8 +17674,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 5187,
-              "to": 5222
+              "from": 5222,
+              "to": 5194
+            },
+            {
+              "field": "drop_rank",
+              "from": 13,
+              "to": 12
+            },
+            {
+              "field": "drop_count",
+              "from": 28756,
+              "to": 29316
             }
           ]
         }
@@ -17579,9 +17693,9 @@
       "activity": {
         "listed": true,
         "add_rank": 65,
-        "add_count": 5222,
-        "drop_rank": 13,
-        "drop_count": 28756,
+        "add_count": 5194,
+        "drop_rank": 12,
+        "drop_count": 29316,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -18275,7 +18389,7 @@
               "current_overall_rank": 277,
               "current_position_rank": 67,
               "current_percentile": 34.6,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 552,
               "windows": {
                 "1": {
@@ -18288,7 +18402,7 @@
                   "delta_percentile": -3.31,
                   "delta_value": -59.0,
                   "value_percent_change": -9.66,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -18300,7 +18414,7 @@
                   "delta_percentile": -1.92,
                   "delta_value": -56.0,
                   "value_percent_change": -9.21,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -18312,7 +18426,7 @@
                   "delta_percentile": -3.5,
                   "delta_value": -68.0,
                   "value_percent_change": -10.97,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -18741,7 +18855,7 @@
               "current_overall_rank": 247,
               "current_position_rank": 61,
               "current_percentile": 41.71,
-              "current_tier": "30",
+              "current_tier": "32",
               "current_value": 789,
               "windows": {
                 "1": {
@@ -18754,7 +18868,7 @@
                   "delta_percentile": 1.66,
                   "delta_value": 72.0,
                   "value_percent_change": 10.04,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -18766,7 +18880,7 @@
                   "delta_percentile": -0.29,
                   "delta_value": -31.0,
                   "value_percent_change": -3.78,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -18952,15 +19066,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 51,
+              "to": 49
+            },
+            {
+              "field": "drop_count",
+              "from": 11584,
+              "to": 11842
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 51,
-        "drop_count": 11584,
+        "drop_rank": 49,
+        "drop_count": 11842,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -19188,7 +19313,7 @@
               "current_overall_rank": 167,
               "current_position_rank": 21,
               "current_percentile": 60.66,
-              "current_tier": "25",
+              "current_tier": "28",
               "current_value": 1288,
               "windows": {
                 "1": {
@@ -19201,7 +19326,7 @@
                   "delta_percentile": -0.71,
                   "delta_value": -21.0,
                   "value_percent_change": -1.6,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -19402,8 +19527,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 12348,
-              "to": 12456
+              "from": 12456,
+              "to": 12198
+            },
+            {
+              "field": "drop_rank",
+              "from": 22,
+              "to": 23
+            },
+            {
+              "field": "drop_count",
+              "from": 21894,
+              "to": 21264
             }
           ]
         }
@@ -19411,9 +19546,9 @@
       "activity": {
         "listed": true,
         "add_rank": 38,
-        "add_count": 12456,
-        "drop_rank": 22,
-        "drop_count": 21894,
+        "add_count": 12198,
+        "drop_rank": 23,
+        "drop_count": 21264,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -19606,7 +19741,7 @@
               "current_overall_rank": 249,
               "current_position_rank": 34,
               "current_percentile": 41.23,
-              "current_tier": "30",
+              "current_tier": "32",
               "current_value": 784,
               "windows": {
                 "1": {
@@ -19643,7 +19778,7 @@
                   "delta_percentile": -2.58,
                   "delta_value": -39.0,
                   "value_percent_change": -4.74,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -19820,8 +19955,13 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 32994,
-              "to": 33324
+              "from": 33324,
+              "to": 33294
+            },
+            {
+              "field": "drop_count",
+              "from": 6594,
+              "to": 6564
             }
           ]
         }
@@ -19829,9 +19969,9 @@
       "activity": {
         "listed": true,
         "add_rank": 15,
-        "add_count": 33324,
+        "add_count": 33294,
         "drop_rank": 93,
-        "drop_count": 6594,
+        "drop_count": 6564,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -21528,8 +21668,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 7616,
-              "to": 7668
+              "from": 7668,
+              "to": 7516
             }
           ]
         }
@@ -21537,7 +21677,7 @@
       "activity": {
         "listed": true,
         "add_rank": 56,
-        "add_count": 7668,
+        "add_count": 7516,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -22638,7 +22778,7 @@
               "current_overall_rank": 225,
               "current_position_rank": 29,
               "current_percentile": 46.92,
-              "current_tier": "28",
+              "current_tier": "31",
               "current_value": 908,
               "windows": {
                 "1": {
@@ -22651,7 +22791,7 @@
                   "delta_percentile": 0.24,
                   "delta_value": -7.0,
                   "value_percent_change": -0.77,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -22687,7 +22827,7 @@
                   "delta_percentile": 0.27,
                   "delta_value": -39.0,
                   "value_percent_change": -4.12,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -22699,7 +22839,7 @@
                   "delta_percentile": 2.05,
                   "delta_value": 13.0,
                   "value_percent_change": 1.45,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -22851,14 +22991,9 @@
           "changes": [],
           "activity_changes": [
             {
-              "field": "add_rank",
-              "from": 62,
-              "to": 61
-            },
-            {
               "field": "add_count",
-              "from": 5579,
-              "to": 5635
+              "from": 5635,
+              "to": 5600
             }
           ]
         }
@@ -22866,7 +23001,7 @@
       "activity": {
         "listed": true,
         "add_rank": 61,
-        "add_count": 5635,
+        "add_count": 5600,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -23061,7 +23196,7 @@
               "current_overall_rank": 171,
               "current_position_rank": 22,
               "current_percentile": 59.72,
-              "current_tier": "26",
+              "current_tier": "29",
               "current_value": 1255,
               "windows": {
                 "1": {
@@ -23074,7 +23209,7 @@
                   "delta_percentile": 1.19,
                   "delta_value": 57.0,
                   "value_percent_change": 4.76,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -23098,7 +23233,7 @@
                   "delta_percentile": -0.04,
                   "delta_value": -23.0,
                   "value_percent_change": -1.8,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -23110,7 +23245,7 @@
                   "delta_percentile": 5.41,
                   "delta_value": 84.0,
                   "value_percent_change": 7.17,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -23122,7 +23257,7 @@
                   "delta_percentile": 4.59,
                   "delta_value": 47.0,
                   "value_percent_change": 3.89,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -23939,7 +24074,7 @@
               "current_overall_rank": 222,
               "current_position_rank": 27,
               "current_percentile": 47.63,
-              "current_tier": "28",
+              "current_tier": "31",
               "current_value": 933,
               "windows": {
                 "1": {
@@ -23952,7 +24087,7 @@
                   "delta_percentile": 3.32,
                   "delta_value": 69.0,
                   "value_percent_change": 7.99,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -24394,7 +24529,7 @@
               "current_overall_rank": 257,
               "current_position_rank": 36,
               "current_percentile": 39.34,
-              "current_tier": "31",
+              "current_tier": "32",
               "current_value": 705,
               "windows": {
                 "1": {
@@ -24407,7 +24542,7 @@
                   "delta_percentile": 0.24,
                   "delta_value": 35.0,
                   "value_percent_change": 5.22,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -24419,7 +24554,7 @@
                   "delta_percentile": 4.5,
                   "delta_value": 159.0,
                   "value_percent_change": 29.12,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -24845,7 +24980,7 @@
               "current_overall_rank": 155,
               "current_position_rank": 20,
               "current_percentile": 63.51,
-              "current_tier": "25",
+              "current_tier": "28",
               "current_value": 1387,
               "windows": {
                 "1": {
@@ -24858,7 +24993,7 @@
                   "delta_percentile": 0.0,
                   "delta_value": -11.0,
                   "value_percent_change": -0.79,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -24870,7 +25005,7 @@
                   "delta_percentile": -0.21,
                   "delta_value": -55.0,
                   "value_percent_change": -3.81,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -24894,7 +25029,7 @@
                   "delta_percentile": 4.9,
                   "delta_value": 129.0,
                   "value_percent_change": 10.25,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -25059,8 +25194,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 22167,
-              "to": 22302
+              "from": 22302,
+              "to": 22068
+            },
+            {
+              "field": "drop_rank",
+              "from": 23,
+              "to": 22
+            },
+            {
+              "field": "drop_count",
+              "from": 21645,
+              "to": 21492
             }
           ]
         }
@@ -25068,9 +25213,9 @@
       "activity": {
         "listed": true,
         "add_rank": 22,
-        "add_count": 22302,
-        "drop_rank": 23,
-        "drop_count": 21645,
+        "add_count": 22068,
+        "drop_rank": 22,
+        "drop_count": 21492,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -26166,7 +26311,7 @@
               "current_overall_rank": 283,
               "current_position_rank": 40,
               "current_percentile": 33.18,
-              "current_tier": "33",
+              "current_tier": "34",
               "current_value": 471,
               "windows": {
                 "1": {
@@ -26179,7 +26324,7 @@
                   "delta_percentile": 0.48,
                   "delta_value": 4.0,
                   "value_percent_change": 0.86,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -26191,7 +26336,7 @@
                   "delta_percentile": 1.2,
                   "delta_value": 34.0,
                   "value_percent_change": 7.78,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -27248,8 +27393,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 20556,
-              "to": 20700
+              "from": 20700,
+              "to": 20214
+            },
+            {
+              "field": "drop_rank",
+              "from": 33,
+              "to": 32
+            },
+            {
+              "field": "drop_count",
+              "from": 15831,
+              "to": 15687
             }
           ]
         }
@@ -27257,9 +27412,9 @@
       "activity": {
         "listed": true,
         "add_rank": 24,
-        "add_count": 20700,
-        "drop_rank": 33,
-        "drop_count": 15831,
+        "add_count": 20214,
+        "drop_rank": 32,
+        "drop_count": 15687,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -27451,7 +27606,7 @@
               "current_overall_rank": 349,
               "current_position_rank": 128,
               "current_percentile": 17.54,
-              "current_tier": "36",
+              "current_tier": "37",
               "current_value": 151,
               "windows": {
                 "1": {
@@ -27464,7 +27619,7 @@
                   "delta_percentile": -3.55,
                   "delta_value": -16.0,
                   "value_percent_change": -9.58,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -27476,7 +27631,7 @@
                   "delta_percentile": -3.7,
                   "delta_value": -43.0,
                   "value_percent_change": -22.16,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -27677,15 +27832,31 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "add_rank",
+              "from": null,
+              "to": 99
+            },
+            {
+              "field": "add_count",
+              "from": null,
+              "to": 2916
+            },
+            {
+              "field": "drop_count",
+              "from": 7470,
+              "to": 7344
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": null,
-        "add_count": null,
+        "add_rank": 99,
+        "add_count": 2916,
         "drop_rank": 85,
-        "drop_count": 7470,
+        "drop_count": 7344,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -28333,7 +28504,7 @@
               "current_overall_rank": 244,
               "current_position_rank": 86,
               "current_percentile": 42.42,
-              "current_tier": "29",
+              "current_tier": "31",
               "current_value": 813,
               "windows": {
                 "1": {
@@ -28346,7 +28517,7 @@
                   "delta_percentile": -3.79,
                   "delta_value": -83.0,
                   "value_percent_change": -9.26,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -28382,7 +28553,7 @@
                   "delta_percentile": -6.86,
                   "delta_value": -197.0,
                   "value_percent_change": -19.5,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -28544,7 +28715,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 27792,
+              "to": 27378
+            }
+          ]
         }
       },
       "activity": {
@@ -28552,7 +28729,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 15,
-        "drop_count": 27792,
+        "drop_count": 27378,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -28826,7 +29003,7 @@
               "current_overall_rank": 228,
               "current_position_rank": 82,
               "current_percentile": 46.21,
-              "current_tier": "28",
+              "current_tier": "31",
               "current_value": 895,
               "windows": {
                 "1": {
@@ -28839,7 +29016,7 @@
                   "delta_percentile": -0.71,
                   "delta_value": -24.0,
                   "value_percent_change": -2.61,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -28875,7 +29052,7 @@
                   "delta_percentile": -2.83,
                   "delta_value": -110.0,
                   "value_percent_change": -10.95,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -29451,8 +29628,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 2933,
-              "to": 2947
+              "from": 2947,
+              "to": 2926
             }
           ]
         }
@@ -29460,7 +29637,7 @@
       "activity": {
         "listed": true,
         "add_rank": 98,
-        "add_count": 2947,
+        "add_count": 2926,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -30121,7 +30298,7 @@
               "current_overall_rank": 246,
               "current_position_rank": 87,
               "current_percentile": 41.94,
-              "current_tier": "30",
+              "current_tier": "32",
               "current_value": 796,
               "windows": {
                 "1": {
@@ -30146,7 +30323,7 @@
                   "delta_percentile": -1.74,
                   "delta_value": -63.0,
                   "value_percent_change": -7.33,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -30170,7 +30347,7 @@
                   "delta_percentile": -3.99,
                   "delta_value": -124.0,
                   "value_percent_change": -13.48,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -30564,7 +30741,7 @@
               "current_overall_rank": 265,
               "current_position_rank": 94,
               "current_percentile": 37.44,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 627,
               "windows": {
                 "1": {
@@ -30577,7 +30754,7 @@
                   "delta_percentile": 0.24,
                   "delta_value": 37.0,
                   "value_percent_change": 6.27,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -30613,7 +30790,7 @@
                   "delta_percentile": -3.47,
                   "delta_value": -156.0,
                   "value_percent_change": -19.92,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -31026,7 +31203,7 @@
               "current_overall_rank": 259,
               "current_position_rank": 92,
               "current_percentile": 38.86,
-              "current_tier": "31",
+              "current_tier": "32",
               "current_value": 696,
               "windows": {
                 "1": {
@@ -31039,7 +31216,7 @@
                   "delta_percentile": 0.23,
                   "delta_value": 51.0,
                   "value_percent_change": 7.91,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -31051,7 +31228,7 @@
                   "delta_percentile": 0.2,
                   "delta_value": -18.0,
                   "value_percent_change": -2.52,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -31063,7 +31240,7 @@
                   "delta_percentile": 1.72,
                   "delta_value": 105.0,
                   "value_percent_change": 17.77,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -32575,7 +32752,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 7350,
+              "to": 7273
+            }
+          ]
         }
       },
       "activity": {
@@ -32583,7 +32766,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 86,
-        "drop_count": 7350,
+        "drop_count": 7273,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -32850,7 +33033,7 @@
               "current_overall_rank": 252,
               "current_position_rank": 88,
               "current_percentile": 40.52,
-              "current_tier": "30",
+              "current_tier": "32",
               "current_value": 734,
               "windows": {
                 "1": {
@@ -32863,7 +33046,7 @@
                   "delta_percentile": 0.71,
                   "delta_value": 35.0,
                   "value_percent_change": 5.01,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -32875,7 +33058,7 @@
                   "delta_percentile": -4.11,
                   "delta_value": -139.0,
                   "value_percent_change": -15.92,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -33061,7 +33244,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 20034,
+              "to": 19683
+            }
+          ]
         }
       },
       "activity": {
@@ -33069,7 +33258,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 24,
-        "drop_count": 20034,
+        "drop_count": 19683,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -33782,7 +33971,7 @@
               "current_overall_rank": 206,
               "current_position_rank": 75,
               "current_percentile": 51.42,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1024,
               "windows": {
                 "1": {
@@ -33795,7 +33984,7 @@
                   "delta_percentile": 0.24,
                   "delta_value": -8.0,
                   "value_percent_change": -0.78,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -33819,7 +34008,7 @@
                   "delta_percentile": -3.34,
                   "delta_value": -121.0,
                   "value_percent_change": -10.57,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -34008,19 +34197,34 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 36,
+              "to": 31
+            },
+            {
               "field": "add_count",
-              "from": 13300,
-              "to": 13508
+              "from": 13508,
+              "to": 13994
+            },
+            {
+              "field": "drop_rank",
+              "from": 32,
+              "to": 33
+            },
+            {
+              "field": "drop_count",
+              "from": 15904,
+              "to": 15394
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 36,
-        "add_count": 13508,
-        "drop_rank": 32,
-        "drop_count": 15904,
+        "add_rank": 31,
+        "add_count": 13994,
+        "drop_rank": 33,
+        "drop_count": 15394,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -34726,7 +34930,7 @@
               "current_overall_rank": 347,
               "current_position_rank": 126,
               "current_percentile": 18.01,
-              "current_tier": "36",
+              "current_tier": "37",
               "current_value": 159,
               "windows": {
                 "1": {
@@ -36141,7 +36345,7 @@
               "current_overall_rank": 215,
               "current_position_rank": 80,
               "current_percentile": 49.29,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 993,
               "windows": {
                 "1": {
@@ -36154,7 +36358,7 @@
                   "delta_percentile": -4.26,
                   "delta_value": -81.0,
                   "value_percent_change": -7.54,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -36190,7 +36394,7 @@
                   "delta_percentile": -3.34,
                   "delta_value": -112.0,
                   "value_percent_change": -10.14,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -36354,17 +36558,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 82,
+              "to": 83
+            },
+            {
               "field": "add_count",
-              "from": 4025,
-              "to": 4039
+              "from": 4039,
+              "to": 3969
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 82,
-        "add_count": 4039,
+        "add_rank": 83,
+        "add_count": 3969,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -36577,7 +36786,7 @@
               "current_overall_rank": 269,
               "current_position_rank": 97,
               "current_percentile": 36.49,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 598,
               "windows": {
                 "1": {
@@ -36590,7 +36799,7 @@
                   "delta_percentile": -0.48,
                   "delta_value": 15.0,
                   "value_percent_change": 2.57,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -36602,7 +36811,7 @@
                   "delta_percentile": 1.41,
                   "delta_value": 39.0,
                   "value_percent_change": 6.98,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -36614,7 +36823,7 @@
                   "delta_percentile": 1.49,
                   "delta_value": 108.0,
                   "value_percent_change": 22.04,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -36638,7 +36847,7 @@
                   "delta_percentile": -3.61,
                   "delta_value": -127.0,
                   "value_percent_change": -17.52,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -38458,7 +38667,7 @@
               "current_overall_rank": 231,
               "current_position_rank": 84,
               "current_percentile": 45.5,
-              "current_tier": "29",
+              "current_tier": "31",
               "current_value": 882,
               "windows": {
                 "1": {
@@ -38471,7 +38680,7 @@
                   "delta_percentile": 3.08,
                   "delta_value": 83.0,
                   "value_percent_change": 10.39,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -38870,7 +39079,7 @@
               "current_overall_rank": 198,
               "current_position_rank": 71,
               "current_percentile": 53.32,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1060,
               "windows": {
                 "1": {
@@ -38883,7 +39092,7 @@
                   "delta_percentile": -0.71,
                   "delta_value": -18.0,
                   "value_percent_change": -1.67,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -38919,7 +39128,7 @@
                   "delta_percentile": 2.12,
                   "delta_value": -5.0,
                   "value_percent_change": -0.47,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -39505,8 +39714,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 19516,
-              "to": 19642
+              "from": 19642,
+              "to": 19733
+            },
+            {
+              "field": "drop_rank",
+              "from": 58,
+              "to": 57
+            },
+            {
+              "field": "drop_count",
+              "from": 10885,
+              "to": 10654
             }
           ]
         }
@@ -39514,9 +39733,9 @@
       "activity": {
         "listed": true,
         "add_rank": 27,
-        "add_count": 19642,
-        "drop_rank": 58,
-        "drop_count": 10885,
+        "add_count": 19733,
+        "drop_rank": 57,
+        "drop_count": 10654,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -40656,7 +40875,7 @@
               "current_overall_rank": 348,
               "current_position_rank": 127,
               "current_percentile": 17.77,
-              "current_tier": "36",
+              "current_tier": "37",
               "current_value": 154,
               "windows": {
                 "1": {
@@ -40669,7 +40888,7 @@
                   "delta_percentile": -1.9,
                   "delta_value": -2.0,
                   "value_percent_change": -1.28,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -40681,7 +40900,7 @@
                   "delta_percentile": -0.61,
                   "delta_value": -9.0,
                   "value_percent_change": -5.52,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -40717,7 +40936,7 @@
                   "delta_percentile": -3.47,
                   "delta_value": -47.0,
                   "value_percent_change": -23.38,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -41114,7 +41333,7 @@
               "current_overall_rank": 193,
               "current_position_rank": 67,
               "current_percentile": 54.5,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1088,
               "windows": {
                 "1": {
@@ -41151,7 +41370,7 @@
                   "delta_percentile": -0.5,
                   "delta_value": -69.0,
                   "value_percent_change": -5.96,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -41325,7 +41544,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 9684,
+              "to": 9531
+            }
+          ]
         }
       },
       "activity": {
@@ -41333,7 +41558,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 69,
-        "drop_count": 9684,
+        "drop_count": 9531,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -41553,7 +41778,7 @@
               "current_overall_rank": 267,
               "current_position_rank": 96,
               "current_percentile": 36.97,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 599,
               "windows": {
                 "1": {
@@ -41566,7 +41791,7 @@
                   "delta_percentile": -1.89,
                   "delta_value": -54.0,
                   "value_percent_change": -8.27,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -41578,7 +41803,7 @@
                   "delta_percentile": 1.17,
                   "delta_value": 7.0,
                   "value_percent_change": 1.18,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -41590,7 +41815,7 @@
                   "delta_percentile": 1.02,
                   "delta_value": 66.0,
                   "value_percent_change": 12.38,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -41614,7 +41839,7 @@
                   "delta_percentile": -3.6,
                   "delta_value": -151.0,
                   "value_percent_change": -20.13,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -41980,8 +42205,13 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 23086,
-              "to": 23282
+              "from": 23282,
+              "to": 23009
+            },
+            {
+              "field": "drop_count",
+              "from": 7126,
+              "to": 6930
             }
           ]
         }
@@ -41989,9 +42219,9 @@
       "activity": {
         "listed": true,
         "add_rank": 20,
-        "add_count": 23282,
+        "add_count": 23009,
         "drop_rank": 89,
-        "drop_count": 7126,
+        "drop_count": 6930,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -42402,8 +42632,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 40775,
-              "to": 41150
+              "from": 41150,
+              "to": 40380
             }
           ]
         }
@@ -42411,7 +42641,7 @@
       "activity": {
         "listed": true,
         "add_rank": 9,
-        "add_count": 41150,
+        "add_count": 40380,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -42609,8 +42839,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 9116,
-              "to": 9194
+              "from": 9194,
+              "to": 9002
             }
           ]
         }
@@ -42618,7 +42848,7 @@
       "activity": {
         "listed": true,
         "add_rank": 48,
-        "add_count": 9194,
+        "add_count": 9002,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -42810,7 +43040,7 @@
               "current_overall_rank": 262,
               "current_position_rank": 47,
               "current_percentile": 38.15,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 636,
               "windows": {
                 "1": {
@@ -42823,7 +43053,7 @@
                   "delta_percentile": 0.0,
                   "delta_value": 15.0,
                   "value_percent_change": 2.42,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -42835,7 +43065,7 @@
                   "delta_percentile": 5.45,
                   "delta_value": 173.0,
                   "value_percent_change": 37.37,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -43024,8 +43254,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 4758,
-              "to": 4790
+              "from": 4790,
+              "to": 4686
             }
           ]
         }
@@ -43033,7 +43263,7 @@
       "activity": {
         "listed": true,
         "add_rank": 73,
-        "add_count": 4790,
+        "add_count": 4686,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -45418,7 +45648,7 @@
               "current_overall_rank": 201,
               "current_position_rank": 37,
               "current_percentile": 52.61,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1048,
               "windows": {
                 "1": {
@@ -45431,7 +45661,7 @@
                   "delta_percentile": 0.48,
                   "delta_value": -2.0,
                   "value_percent_change": -0.19,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -45855,7 +46085,7 @@
               "current_overall_rank": 270,
               "current_position_rank": 49,
               "current_percentile": 36.26,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 594,
               "windows": {
                 "1": {
@@ -45868,7 +46098,7 @@
                   "delta_percentile": -1.42,
                   "delta_value": -5.0,
                   "value_percent_change": -0.83,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -45904,7 +46134,7 @@
                   "delta_percentile": -8.0,
                   "delta_value": -281.0,
                   "value_percent_change": -32.11,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -46066,15 +46296,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 78,
+              "to": 79
+            },
+            {
+              "field": "drop_count",
+              "from": 8208,
+              "to": 7952
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 78,
-        "drop_count": 8208,
+        "drop_rank": 79,
+        "drop_count": 7952,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -46307,7 +46548,7 @@
               "current_overall_rank": 137,
               "current_position_rank": 30,
               "current_percentile": 67.77,
-              "current_tier": "24",
+              "current_tier": "27",
               "current_value": 1564,
               "windows": {
                 "1": {
@@ -46320,7 +46561,7 @@
                   "delta_percentile": 0.23,
                   "delta_value": 7.0,
                   "value_percent_change": 0.45,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -46356,7 +46597,7 @@
                   "delta_percentile": 2.94,
                   "delta_value": 126.0,
                   "value_percent_change": 8.76,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -46520,17 +46761,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 77,
+              "to": 80
+            },
+            {
               "field": "add_count",
-              "from": 4319,
-              "to": 4326
+              "from": 4326,
+              "to": 4137
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 77,
-        "add_count": 4326,
+        "add_rank": 80,
+        "add_count": 4137,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -46722,7 +46968,7 @@
               "current_overall_rank": 253,
               "current_position_rank": 45,
               "current_percentile": 40.28,
-              "current_tier": "30",
+              "current_tier": "32",
               "current_value": 732,
               "windows": {
                 "1": {
@@ -46747,7 +46993,7 @@
                   "delta_percentile": -4.83,
                   "delta_value": -144.0,
                   "value_percent_change": -16.44,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -48085,7 +48331,7 @@
               "current_overall_rank": 213,
               "current_position_rank": 39,
               "current_percentile": 49.76,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1000,
               "windows": {
                 "1": {
@@ -48098,7 +48344,7 @@
                   "delta_percentile": -0.24,
                   "delta_value": 2.0,
                   "value_percent_change": 0.2,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -48299,8 +48545,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 9896,
-              "to": 9984
+              "from": 9984,
+              "to": 9688
             }
           ]
         }
@@ -48308,7 +48554,7 @@
       "activity": {
         "listed": true,
         "add_rank": 44,
-        "add_count": 9984,
+        "add_count": 9688,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -50043,19 +50289,34 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 64,
+              "to": 63
+            },
+            {
               "field": "add_count",
-              "from": 5514,
-              "to": 5553
+              "from": 5553,
+              "to": 5469
+            },
+            {
+              "field": "drop_rank",
+              "from": 96,
+              "to": 94
+            },
+            {
+              "field": "drop_count",
+              "from": 6513,
+              "to": 6432
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 64,
-        "add_count": 5553,
-        "drop_rank": 96,
-        "drop_count": 6513,
+        "add_rank": 63,
+        "add_count": 5469,
+        "drop_rank": 94,
+        "drop_count": 6432,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -56942,7 +57203,7 @@
               "current_overall_rank": 260,
               "current_position_rank": 62,
               "current_percentile": 38.63,
-              "current_tier": "31",
+              "current_tier": "32",
               "current_value": 667,
               "windows": {
                 "1": {
@@ -57156,8 +57417,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 36564,
-              "to": 36786
+              "from": 36786,
+              "to": 35732
             }
           ]
         }
@@ -57165,7 +57426,7 @@
       "activity": {
         "listed": true,
         "add_rank": 11,
-        "add_count": 36786,
+        "add_count": 35732,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -59028,17 +59289,22 @@
           "changes": [],
           "activity_changes": [
             {
+              "field": "add_rank",
+              "from": 96,
+              "to": 95
+            },
+            {
               "field": "add_count",
-              "from": 3230,
-              "to": 3260
+              "from": 3260,
+              "to": 3240
             }
           ]
         }
       },
       "activity": {
         "listed": true,
-        "add_rank": 96,
-        "add_count": 3260,
+        "add_rank": 95,
+        "add_count": 3240,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -60167,7 +60433,7 @@
               "current_overall_rank": 350,
               "current_position_rank": 88,
               "current_percentile": 17.3,
-              "current_tier": "36",
+              "current_tier": "37",
               "current_value": 150,
               "windows": {
                 "1": {
@@ -60192,7 +60458,7 @@
                   "delta_percentile": 1.55,
                   "delta_value": 31.0,
                   "value_percent_change": 26.05,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -60228,7 +60494,7 @@
                   "delta_percentile": 0.59,
                   "delta_value": -2.0,
                   "value_percent_change": -1.32,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -61272,8 +61538,13 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 524032,
-              "to": 527456
+              "from": 527456,
+              "to": 512504
+            },
+            {
+              "field": "drop_count",
+              "from": 16040,
+              "to": 15712
             }
           ]
         }
@@ -61281,9 +61552,9 @@
       "activity": {
         "listed": true,
         "add_rank": 1,
-        "add_count": 527456,
+        "add_count": 512504,
         "drop_rank": 31,
-        "drop_count": 16040,
+        "drop_count": 15712,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -61963,7 +62234,7 @@
               "current_overall_rank": 301,
               "current_position_rank": 77,
               "current_percentile": 28.91,
-              "current_tier": "34",
+              "current_tier": "35",
               "current_value": 355,
               "windows": {
                 "1": {
@@ -61976,7 +62247,7 @@
                   "delta_percentile": 1.66,
                   "delta_value": 49.0,
                   "value_percent_change": 16.01,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -61988,7 +62259,7 @@
                   "delta_percentile": 0.03,
                   "delta_value": -1.0,
                   "value_percent_change": -0.28,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -62000,7 +62271,7 @@
                   "delta_percentile": -0.14,
                   "delta_value": 55.0,
                   "value_percent_change": 18.33,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -63251,7 +63522,7 @@
               "current_overall_rank": 369,
               "current_position_rank": 91,
               "current_percentile": 12.8,
-              "current_tier": "37",
+              "current_tier": "38",
               "current_value": 95,
               "windows": {
                 "1": {
@@ -63264,7 +63535,7 @@
                   "delta_percentile": 7.35,
                   "delta_value": 44.0,
                   "value_percent_change": 86.27,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -63276,7 +63547,7 @@
                   "delta_percentile": -3.19,
                   "delta_value": -25.0,
                   "value_percent_change": -20.83,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -63288,7 +63559,7 @@
                   "delta_percentile": 2.56,
                   "delta_value": 16.0,
                   "value_percent_change": 20.25,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -63312,7 +63583,7 @@
                   "delta_percentile": -9.16,
                   "delta_value": -121.0,
                   "value_percent_change": -56.02,
-                  "tier_changed": false
+                  "tier_changed": true
                 }
               }
             }
@@ -64110,7 +64381,7 @@
               "current_overall_rank": 268,
               "current_position_rank": 63,
               "current_percentile": 36.73,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 598,
               "windows": {
                 "1": {
@@ -64123,7 +64394,7 @@
                   "delta_percentile": 1.42,
                   "delta_value": 66.0,
                   "value_percent_change": 12.41,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -64135,7 +64406,7 @@
                   "delta_percentile": 2.12,
                   "delta_value": 57.0,
                   "value_percent_change": 10.54,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -64321,7 +64592,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 35640,
+              "to": 34749
+            }
+          ]
         }
       },
       "activity": {
@@ -64329,7 +64606,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 8,
-        "drop_count": 35640,
+        "drop_count": 34749,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -67017,15 +67294,26 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_rank",
+              "from": 97,
+              "to": 98
+            },
+            {
+              "field": "drop_count",
+              "from": 6502,
+              "to": 6398
+            }
+          ]
         }
       },
       "activity": {
         "listed": true,
         "add_rank": null,
         "add_count": null,
-        "drop_rank": 97,
-        "drop_count": 6502,
+        "drop_rank": 98,
+        "drop_count": 6398,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -71961,7 +72249,7 @@
               "current_overall_rank": 372,
               "current_position_rank": 58,
               "current_percentile": 12.09,
-              "current_tier": "37",
+              "current_tier": "38",
               "current_value": 94,
               "windows": {
                 "1": {
@@ -71974,7 +72262,7 @@
                   "delta_percentile": 1.19,
                   "delta_value": 10.0,
                   "value_percent_change": 11.9,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -71986,7 +72274,7 @@
                   "delta_percentile": -4.14,
                   "delta_value": -29.0,
                   "value_percent_change": -23.58,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -71998,7 +72286,7 @@
                   "delta_percentile": -0.53,
                   "delta_value": -2.0,
                   "value_percent_change": -2.08,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -72010,7 +72298,7 @@
                   "delta_percentile": 2.52,
                   "delta_value": 23.0,
                   "value_percent_change": 32.39,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -72022,7 +72310,7 @@
                   "delta_percentile": 3.5,
                   "delta_value": 23.0,
                   "value_percent_change": 32.39,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -82192,7 +82480,7 @@
               "current_overall_rank": 370,
               "current_position_rank": 56,
               "current_percentile": 12.56,
-              "current_tier": "37",
+              "current_tier": "38",
               "current_value": 95,
               "windows": {
                 "1": {
@@ -82205,7 +82493,7 @@
                   "delta_percentile": 3.08,
                   "delta_value": 21.0,
                   "value_percent_change": 28.38,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -82217,7 +82505,7 @@
                   "delta_percentile": 4.21,
                   "delta_value": 18.0,
                   "value_percent_change": 23.38,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -82229,7 +82517,7 @@
                   "delta_percentile": 5.66,
                   "delta_value": 45.0,
                   "value_percent_change": 90.0,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -85171,7 +85459,7 @@
               "current_overall_rank": 346,
               "current_position_rank": 52,
               "current_percentile": 18.25,
-              "current_tier": "36",
+              "current_tier": "37",
               "current_value": 160,
               "windows": {
                 "1": {
@@ -85184,7 +85472,7 @@
                   "delta_percentile": 1.19,
                   "delta_value": 32.0,
                   "value_percent_change": 25.0,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -85196,7 +85484,7 @@
                   "delta_percentile": 6.56,
                   "delta_value": 71.0,
                   "value_percent_change": 79.78,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -86908,7 +87196,7 @@
               "current_overall_rank": 371,
               "current_position_rank": 57,
               "current_percentile": 12.32,
-              "current_tier": "37",
+              "current_tier": "38",
               "current_value": 95,
               "windows": {
                 "1": {
@@ -86921,7 +87209,7 @@
                   "delta_percentile": 3.08,
                   "delta_value": 21.0,
                   "value_percent_change": 28.38,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -86957,7 +87245,7 @@
                   "delta_percentile": 1.08,
                   "delta_value": 13.0,
                   "value_percent_change": 15.85,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -93550,7 +93838,7 @@
               "current_overall_rank": 373,
               "current_position_rank": 137,
               "current_percentile": 11.85,
-              "current_tier": "37",
+              "current_tier": "38",
               "current_value": 93,
               "windows": {
                 "1": {
@@ -93563,7 +93851,7 @@
                   "delta_percentile": -4.03,
                   "delta_value": -27.0,
                   "value_percent_change": -22.5,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -93575,7 +93863,7 @@
                   "delta_percentile": 8.27,
                   "delta_value": 35.0,
                   "value_percent_change": 60.34,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -93611,7 +93899,7 @@
                   "delta_percentile": -5.1,
                   "delta_value": -61.0,
                   "value_percent_change": -39.61,
-                  "tier_changed": false
+                  "tier_changed": true
                 }
               }
             }
@@ -95340,7 +95628,7 @@
               "current_overall_rank": 192,
               "current_position_rank": 66,
               "current_percentile": 54.74,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 1097,
               "windows": {
                 "1": {
@@ -95353,7 +95641,7 @@
                   "delta_percentile": 2.84,
                   "delta_value": 50.0,
                   "value_percent_change": 4.78,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -99785,7 +100073,7 @@
               "current_overall_rank": 214,
               "current_position_rank": 79,
               "current_percentile": 49.53,
-              "current_tier": "27",
+              "current_tier": "30",
               "current_value": 996,
               "windows": {
                 "1": {
@@ -99798,7 +100086,7 @@
                   "delta_percentile": 0.95,
                   "delta_value": 44.0,
                   "value_percent_change": 4.62,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -99810,7 +100098,7 @@
                   "delta_percentile": 5.62,
                   "delta_value": 131.0,
                   "value_percent_change": 15.14,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -99834,7 +100122,7 @@
                   "delta_percentile": -1.43,
                   "delta_value": -66.0,
                   "value_percent_change": -6.21,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -99846,7 +100134,7 @@
                   "delta_percentile": -0.83,
                   "delta_value": -51.0,
                   "value_percent_change": -4.87,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -105435,7 +105723,7 @@
               "current_overall_rank": 266,
               "current_position_rank": 95,
               "current_percentile": 37.2,
-              "current_tier": "32",
+              "current_tier": "33",
               "current_value": 601,
               "windows": {
                 "1": {
@@ -105448,7 +105736,7 @@
                   "delta_percentile": 0.94,
                   "delta_value": 47.0,
                   "value_percent_change": 8.48,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -105460,7 +105748,7 @@
                   "delta_percentile": 3.79,
                   "delta_value": 84.0,
                   "value_percent_change": 16.25,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -105484,7 +105772,7 @@
                   "delta_percentile": -8.49,
                   "delta_value": -314.0,
                   "value_percent_change": -34.32,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "30": {
                   "baseline_snapshot_date": "2026-11-13",
@@ -105646,7 +105934,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 10665,
+              "to": 10548
+            }
+          ]
         }
       },
       "activity": {
@@ -105654,7 +105948,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 61,
-        "drop_count": 10665,
+        "drop_count": 10548,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -106355,7 +106649,7 @@
               "current_overall_rank": 302,
               "current_position_rank": 108,
               "current_percentile": 28.67,
-              "current_tier": "34",
+              "current_tier": "35",
               "current_value": 349,
               "windows": {
                 "1": {
@@ -106368,7 +106662,7 @@
                   "delta_percentile": -0.24,
                   "delta_value": -2.0,
                   "value_percent_change": -0.57,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -106380,7 +106674,7 @@
                   "delta_percentile": 1.46,
                   "delta_value": 36.0,
                   "value_percent_change": 11.5,
-                  "tier_changed": false
+                  "tier_changed": true
                 },
                 "7": {
                   "baseline_snapshot_date": "2026-12-06",
@@ -106392,7 +106686,7 @@
                   "delta_percentile": -1.33,
                   "delta_value": 26.0,
                   "value_percent_change": 8.05,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "14": {
                   "baseline_snapshot_date": "2026-11-29",
@@ -106416,7 +106710,7 @@
                   "delta_percentile": -6.17,
                   "delta_value": -139.0,
                   "value_percent_change": -28.48,
-                  "tier_changed": true
+                  "tier_changed": false
                 }
               }
             }
@@ -107456,7 +107750,13 @@
           "previous_nfl_team_source": "canonical_sleeper_team",
           "current_nfl_team_source": "canonical_sleeper_team",
           "changes": [],
-          "activity_changes": []
+          "activity_changes": [
+            {
+              "field": "drop_count",
+              "from": 7602,
+              "to": 7511
+            }
+          ]
         }
       },
       "activity": {
@@ -107464,7 +107764,7 @@
         "add_rank": null,
         "add_count": null,
         "drop_rank": 83,
-        "drop_count": 7602,
+        "drop_count": 7511,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -108095,7 +108395,7 @@
               "current_overall_rank": 232,
               "current_position_rank": 85,
               "current_percentile": 45.26,
-              "current_tier": "29",
+              "current_tier": "31",
               "current_value": 881,
               "windows": {
                 "1": {
@@ -108108,7 +108408,7 @@
                   "delta_percentile": 0.0,
                   "delta_value": 6.0,
                   "value_percent_change": 0.69,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -108324,8 +108624,18 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 26453,
-              "to": 26621
+              "from": 26621,
+              "to": 26586
+            },
+            {
+              "field": "drop_rank",
+              "from": 79,
+              "to": 78
+            },
+            {
+              "field": "drop_count",
+              "from": 8113,
+              "to": 8015
             }
           ]
         }
@@ -108333,9 +108643,9 @@
       "activity": {
         "listed": true,
         "add_rank": 18,
-        "add_count": 26621,
-        "drop_rank": 79,
-        "drop_count": 8113,
+        "add_count": 26586,
+        "drop_rank": 78,
+        "drop_count": 8015,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
       },
       "materiality": {
@@ -108784,8 +109094,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 22790,
-              "to": 22958
+              "from": 22958,
+              "to": 22676
             }
           ]
         }
@@ -108793,7 +109103,7 @@
       "activity": {
         "listed": true,
         "add_rank": 21,
-        "add_count": 22958,
+        "add_count": 22676,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -109010,7 +109320,7 @@
               "current_overall_rank": 255,
               "current_position_rank": 89,
               "current_percentile": 39.81,
-              "current_tier": "30",
+              "current_tier": "32",
               "current_value": 725,
               "windows": {
                 "1": {
@@ -109023,7 +109333,7 @@
                   "delta_percentile": -0.47,
                   "delta_value": -7.0,
                   "value_percent_change": -0.96,
-                  "tier_changed": true
+                  "tier_changed": false
                 },
                 "3": {
                   "baseline_snapshot_date": "2026-12-10",
@@ -109224,8 +109534,8 @@
           "activity_changes": [
             {
               "field": "add_count",
-              "from": 4086,
-              "to": 4113
+              "from": 4113,
+              "to": 4005
             }
           ]
         }
@@ -109233,7 +109543,7 @@
       "activity": {
         "listed": true,
         "add_rank": 81,
-        "add_count": 4113,
+        "add_count": 4005,
         "drop_rank": null,
         "drop_count": null,
         "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
@@ -109339,6 +109649,6 @@
     "fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db"
   },
   "evidence": {
-    "input_fingerprint": "5e51a3f963b68fac20a868ac00ba2544e94455329de51a60719624d28cc2e5d1"
+    "input_fingerprint": "ba66bcb7c8509931d20e82fa37bf07b50242bf7fd6d0b0f22b7f9ba3921acea5"
   }
 }
