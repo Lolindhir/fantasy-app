@@ -20,7 +20,7 @@ from nfl_source_data_lib.identity import (  # noqa: E402
     IdentityCandidate,
     _adjudicated_tokens,
     _apply_current_adjudications,
-    _verify_generic_reassignment_owners,
+    _verify_reviewed_final_owners,
     existing_identity_candidates,
     build_identities,
     current_identity_adjudication_state,
@@ -165,17 +165,56 @@ class ApplyCurrentAdjudicationTests(unittest.TestCase):
         decision = reassignment(tokens=(("Sleeper", "900"), ("Tank01", "800")))
         canonical = [{"CanonicalPlayerID": "NFLP-target", "IDs": {"Sleeper": "900"},
                       "IDAliases": {"Tank01": ["800"]}}]
-        _verify_generic_reassignment_owners([decision], canonical, {})
+        _verify_reviewed_final_owners([decision], canonical, {})
         for graph, claims in (
             (canonical, {("Sleeper", "900"): {"NFLP-bystander"}}),
             ([{"CanonicalPlayerID": "NFLP-target", "IDs": {"Sleeper": "900"}}], {}),
             (canonical + [{"CanonicalPlayerID": "NFLP-bystander", "IDs": {"Sleeper": "900"}}], {}),
         ):
             with self.subTest(graph=graph, claims=claims), self.assertRaises(ReviewedDecisionDrift):
-                _verify_generic_reassignment_owners([decision], graph, claims)
+                _verify_reviewed_final_owners([decision], graph, claims)
         mixed = reassignment(tokens=(("Sleeper", "900"), ("GSIS", "00-0000001")))
         with self.assertRaises(ValueError) as caught:
-            _verify_generic_reassignment_owners([mixed], canonical, {})
+            _verify_reviewed_final_owners([mixed], canonical, {})
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
+    def test_override_final_owners_and_removed_token(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        decision = override()
+        target = {"CanonicalPlayerID": "NFLP-target", "IDs": {"Sleeper": "900", "ESPN": "700"},
+                  "IDAliases": {"Tank01": ["700"]}}
+        other = {"CanonicalPlayerID": "NFLP-other", "IDs": {"Sleeper": "111"}}
+        _verify_reviewed_final_owners([decision], [target, other], {("Sleeper", "111"): {"NFLP-other"}})
+        for graph, claims, reason in (
+            ([{**target, "IDAliases": {}}, other], {}, "reviewed-override-final-owner-changed"),
+            ([target, other], {("ESPN", "700"): {"NFLP-other"}}, "reviewed-override-final-owner-changed"),
+            ([{**target, "IDAliases": {"Tank01": ["700"], "Sleeper": ["111"]}}, other],
+             {}, "reviewed-override-old-token-retained"),
+            ([target, other], {("Sleeper", "111"): {"NFLP-target"}}, "reviewed-override-old-token-retained"),
+        ):
+            with self.subTest(reason=reason, graph=graph, claims=claims):
+                with self.assertRaises(ReviewedDecisionDrift) as caught:
+                    _verify_reviewed_final_owners([decision], graph, claims)
+                self.assertEqual(reason, caught.exception.reason)
+
+    def test_unowned_final_anchors_and_gsis_precedence(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        decision = {**reassignment(tokens=(("PFR", "Example00"),)),
+                    "ResolutionKind": "confirmed-unowned-provider-token",
+                    "SourceCanonicalPlayerIDs": [],
+                    "IndependentAnchors": [
+                        {"Provider": "GSIS", "ExternalID": "00-0000001"},
+                        {"Provider": "PFF", "ExternalID": "555"},
+                    ]}
+        target = {"CanonicalPlayerID": "NFLP-target",
+                  "IDs": {"GSIS": "00-0000001", "PFF": "555", "PFR": "Example00"}}
+        _verify_reviewed_final_owners([decision], [target], {})
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            _verify_reviewed_final_owners([decision], [target], {("PFF", "555"): {"NFLP-other"}})
+        self.assertEqual("reviewed-unowned-final-owner-changed", caught.exception.reason)
+        # Even with a missing PFR token, a missing GSIS must remain hard.
+        with self.assertRaisesRegex(ValueError, "GSIS") as caught:
+            _verify_reviewed_final_owners([decision], [{**target, "IDs": {"PFF": "555"}}], {})
         self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
     def test_application_is_idempotent(self):
