@@ -208,6 +208,33 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
                   f"elapsed={time.monotonic()-first_start:.1f}s "
                   f"files={len(once[0])} changed={len(changed_paths(root))}", flush=True)
 
+            # Inventory the actual impacted tracked data references for
+            # every retained missing-observation decision. Reuse the existing
+            # read-only diagnostic; this is not consumer semantic parity.
+            vanished = [row for row in first.get("identityWarnings", [])
+                        if row.get("Kind") == "reviewed-token-vanished-upstream"]
+            if vanished:
+                from nfl_identity_preflight import capture_tracked_reference_evidence
+                decisions = {row["AdjudicationID"]: row
+                             for row in load_json(root / DECISIONS)["Adjudications"]}
+                affected_ids = set()
+                for warning in vanished:
+                    self.assertIn(warning["AdjudicationID"], decisions)
+                    decision = decisions[warning["AdjudicationID"]]
+                    affected_ids.add(decision["TargetCanonicalPlayerID"])
+                    affected_ids.update(decision["SourceCanonicalPlayerIDs"])
+                inventory = capture_tracked_reference_evidence(
+                    root, affected_ids, effective_redirects=load_redirect_map(root),
+                    live_ids={row["CanonicalPlayerID"]
+                              for row in load_json(root / PLAYERS)["Players"]},
+                )
+                print("MIGRATION_RETAINED_REFERENCE_SUMMARY " + json.dumps({
+                    "InputCommit": base, "Warnings": vanished, "AffectedIDs": sorted(affected_ids),
+                    **{key: value for key, value in inventory.items() if key != "Files"},
+                }, sort_keys=True), flush=True)
+                for file in inventory["Files"]:
+                    print("MIGRATION_RETAINED_REFERENCE_FILE " + json.dumps(file, sort_keys=True), flush=True)
+
             second_start = time.monotonic()
             second = _materialize_converged(root, datasets, persist_reviewed=True,
                                             isolate_reviewed_drift=True)
