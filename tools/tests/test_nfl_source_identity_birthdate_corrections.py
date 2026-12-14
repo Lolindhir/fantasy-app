@@ -740,6 +740,136 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(suspended["identityWarnings"], again["identityWarnings"])
             self.assertEqual(before, snapshot())
 
+    def test_real_secondary_transfer_survives_absence_and_reappearance(self):
+        """Kevin White pattern: actual prior transfer, then an optional ID vanishes."""
+        from nfl_source_data_lib.identity import build_identities_with_reviewed_isolation
+        from nfl_source_data_lib.materialize import _materialize_converged
+        from provider_mapping_store import load_provider_mappings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            _write_league_manifest(root, 2025)
+            datasets = {d.id: d for d in common_mod.load_registry(root)}
+            identities = root / "data-source/nfl/identities"
+            player_path = identities / "players.json"
+            nfl = datasets["nflverse.players"].raw_path
+            ff = datasets["nflverse.ff-player-ids"].raw_path
+            original = list(common_mod.iter_csv(ff))[0]
+            original["yahoo_id"] = "900"
+            fields = list(original)
+            write_csv(ff, [original], fields)
+
+            def players():
+                return {row["CanonicalPlayerID"]: row
+                        for row in common_mod.load_json(player_path)["Players"]}
+
+            def token_evidence():
+                payload = load_provider_mappings(root)
+                return {key: [row for row in payload.get(key, [])
+                              if row.get("Provider") == "Yahoo" and row.get("ExternalID") == "900"]
+                        for key in ("Mappings", "Conflicts", "HistoricalMappingReconciliations")}
+
+            def snapshot():
+                return {p.relative_to(root).as_posix(): p.read_bytes()
+                        for p in (root / "data-source").rglob("*") if p.is_file()}
+
+            def run(**kwargs):
+                return _materialize_converged(root, datasets, persist_reviewed=True,
+                                              isolate_reviewed_drift=True, **kwargs)
+
+            def graph():
+                suspended, warnings = {}, []
+                result, effective, _ = build_identities_with_reviewed_isolation(
+                    root, datasets, 2026, completed_decision_ids=frozenset(),
+                    suspended=suspended, auto_merges=[], warnings=warnings, reviewed_merges=[],
+                )
+                return result, effective, suspended, warnings
+
+            self.assertTrue(materialize(root, datasets)["converged"])
+            initial = players()
+            target = next(cid for cid, row in initial.items() if row["IDs"].get("GSIS") == "00-0041330")
+            source = next(cid for cid, row in initial.items() if row["IDs"].get("Sleeper") == "2000")
+            self.assertNotEqual(target, source)
+            self.assertTrue(run(migration_receipts=[])["converged"])
+            _write_league_manifest(root, 2026)
+            self.assertTrue(run()["converged"])
+            self.assertTrue(any(row["CanonicalPlayerID"] == source and
+                                row["FirstObservedSeason"] == 2025 and row["LastObservedSeason"] == 2026
+                                for row in token_evidence()["Mappings"]))
+
+            nfl.write_text(nfl.read_text().replace(",5164879,", ",2,"), encoding="utf-8")
+            old = dict(original, espn_id="", yahoo_id="")
+            new = dict.fromkeys(fields, "")
+            new.update(mfl_id="T", gsis_id="00-0041330", espn_id="2", name="Alan Herron",
+                       birthdate="2003-03-10", position="OT", yahoo_id="900")
+            write_csv(ff, [old, new], fields)
+            decision = {
+                "AdjudicationID": "fixture-kevin-white-pattern", "Season": 2026,
+                "Status": "confirmed", "ResolutionKind": "current-provider-reassignment",
+                "ConflictPolicy": "reject-active-conflict", "TargetCanonicalPlayerID": target,
+                "SourceCanonicalPlayerIDs": [source],
+                "ProviderAssignments": [{"Provider": "ESPN", "ExternalID": "2"},
+                                        {"Provider": "Yahoo", "ExternalID": "900"}],
+                "ReviewedSourceBridge": {"Source": "nflverse.players", "GSIS": "00-0041330",
+                                         "Provider": "ESPN", "ExternalID": "2"},
+                "StaleTargetESPN": "5164879",
+                "SubjectLabel": "Fixture", "Rationale": "Exact source transfer",
+                "DecisionAuthority": "test-fixture", "DecisionDate": "2026-01-01",
+                "Evidence": [{"Source": "test-fixture", "Summary": "Reviewed source row"}],
+            }
+            (identities / "current-identity-adjudications.json").write_text(json.dumps({
+                "SchemaVersion": 1, "Adjudications": [decision],
+            }))
+            self.assertEqual([], run()["identityWarnings"])
+            self.assertEqual("900", players()[target]["IDs"]["Yahoo"])
+            self.assertNotIn("Yahoo", players()[source]["IDs"])
+            evidence = token_evidence()
+            self.assertEqual([], evidence["Conflicts"])
+            self.assertEqual({(source, 2025, 2025), (target, 2026, 2026)},
+                             {(row["CanonicalPlayerID"], row["FirstObservedSeason"], row["LastObservedSeason"])
+                              for row in evidence["Mappings"]})
+            self.assertEqual(1, len(evidence["HistoricalMappingReconciliations"]))
+            self.assertEqual([source], evidence["HistoricalMappingReconciliations"][0]["RetiredCanonicalPlayerIDs"])
+
+            # Only the optional observation disappears. The original decision
+            # stays effective; the graph must not fabricate a current claim.
+            write_csv(ff, [old, dict(new, yahoo_id="")], fields)
+            before_graph = snapshot()
+            result, effective, suspended, warnings = graph()
+            self.assertEqual({}, suspended)
+            self.assertIn(decision["AdjudicationID"], {d["AdjudicationID"] for d in effective})
+            self.assertFalse(any(c["Provider"] == "Yahoo" and c["ExternalID"] == "900"
+                                 for c in result[3]))
+            expected = [{"Kind": "reviewed-token-vanished-upstream",
+                         "AdjudicationID": decision["AdjudicationID"],
+                         "Provider": "Yahoo", "ExternalID": "900"}]
+            self.assertEqual(expected, warnings)
+            self.assertEqual(before_graph, snapshot())
+            absent = run()
+            self.assertTrue(absent["converged"])
+            self.assertEqual(expected, absent["identityWarnings"])
+            self.assertEqual(evidence, token_evidence())
+            self.assertEqual("900", players()[target]["IDs"]["Yahoo"])
+            once = snapshot()
+            self.assertEqual(expected, run()["identityWarnings"])
+            self.assertEqual(once, snapshot())
+
+            # A real renewed claim is not an absence warning. A claim on
+            # another person instead suspends the entire reviewed decision.
+            write_csv(ff, [old, new], fields)
+            self.assertEqual([], run()["identityWarnings"])
+            self.assertEqual(evidence, token_evidence())
+            write_csv(ff, [dict(old, yahoo_id="900"), dict(new, yahoo_id="")], fields)
+            before_graph = snapshot()
+            _, effective, suspended, warnings = graph()
+            self.assertEqual({decision["AdjudicationID"]}, set(suspended))
+            self.assertNotIn(decision["AdjudicationID"], {d["AdjudicationID"] for d in effective})
+            self.assertEqual("reviewed-decision-suspended", warnings[0]["Kind"])
+            self.assertEqual(before_graph, snapshot())
+
     def test_existing_writer_admits_v1_migration_once_without_separate_seed(self):
         from nfl_source_data_lib.identity_redirect import (
             IdentityRedirectError, load_redirect_map, load_reviewed_ledger,
