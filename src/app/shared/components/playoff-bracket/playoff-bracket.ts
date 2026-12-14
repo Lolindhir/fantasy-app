@@ -177,7 +177,9 @@ export class PlayoffBracketComponent implements OnChanges, AfterViewInit {
   }
 
   chanceLabel(series: PlayoffSeriesView): string {
-    return series.category === 'championship' && series.round < series.roundCount ? 'Chance to advance' : 'Chance to win';
+    return series.stakes.some(stake => stake.who === 'W' && stake.advance)
+      ? 'Chance to advance'
+      : series.legCount > 1 ? 'Chance to win series' : 'Chance to win';
   }
 
   chanceText(series: PlayoffSeriesView, side: PlayoffSideView): string | null {

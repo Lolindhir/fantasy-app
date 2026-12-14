@@ -279,7 +279,9 @@ export class LeagueMatchupsComponent {
       leftRaw: left.chanceRaw,
       rightRaw: right.chanceRaw,
       deterministic: series.chanceDeterministic,
-      label: series.category === 'championship' && series.round < series.roundCount ? 'Chance to advance' : 'Chance to win'
+      label: series.stakes.some(stake => stake.who === 'W' && stake.advance)
+        ? 'Chance to advance'
+        : series.legCount > 1 ? 'Chance to win series' : 'Chance to win'
     };
   }
 
@@ -448,16 +450,9 @@ export class LeagueMatchupsComponent {
   matchupProjection(
     matchup: LeagueMatchupView,
     context: FantasyGameContextReadModel | null
-  ): { left: string; right: string; leftFallback: boolean; rightFallback: boolean; series?: boolean } | null {
+  ): { left: string; right: string; leftFallback: boolean; rightFallback: boolean } | null {
     if (matchup.completionState === 'final') return null;
-    // Playoff series: the data product publishes the projected series total; no summing here.
-    if (this.seriesView(matchup)) {
-      const left = this.seriesSide(matchup, 'left')?.projectedTotal ?? null;
-      const right = this.seriesSide(matchup, 'right')?.projectedTotal ?? null;
-      if (left !== null && right !== null) {
-        return { left: formatProjectionPoints(left), right: formatProjectionPoints(right), leftFallback: false, rightFallback: false, series: true };
-      }
-    }
+    // Score, status and projection of a card all describe the displayed leg; only the chance below it is a series value.
     const teams = this.matchupContext(matchup, context)?.Projection?.Teams;
     if (!teams) return null;
 
