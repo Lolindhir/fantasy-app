@@ -14,6 +14,7 @@ import hashlib
 import json
 import time
 import unittest
+from unittest.mock import patch
 
 from test_nfl_source_canonical_migration_replay import (
     SOURCE, changed_paths, git, head, scratch_checkout, status,
@@ -138,7 +139,34 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             datasets = {item.id: item for item in load_registry(root) if item.materialize}
             self.assertEqual(dataset_ids, set(datasets))
             first_start = time.monotonic()
-            first = materialize_pinned_reviewed_migration_shadow(root, evidence, approved_sha256=digest)
+            # Observe the real isolation call without replacing its result or
+            # running another graph. On rejection the materializer cannot
+            # return its identityWarnings; keep the typed evidence visible
+            # while preserving the original exception and pre-write guard.
+            from nfl_source_data_lib.identity import build_identities_with_reviewed_isolation
+            with patch("nfl_source_data_lib.materialize.build_identities_with_reviewed_isolation",
+                       wraps=build_identities_with_reviewed_isolation) as isolation:
+                try:
+                    first = materialize_pinned_reviewed_migration_shadow(
+                        root, evidence, approved_sha256=digest)
+                except IdentityRedirectError:
+                    for pass_index, call in enumerate(isolation.call_args_list, 1):
+                        suspended_evidence = call.kwargs["suspended"]
+                        ids = set(suspended_evidence)
+                        print("MIGRATION_REJECTION_EVIDENCE " + json.dumps({
+                            "InputCommit": base,
+                            "Pass": pass_index,
+                            "SuspendedCount": len(ids),
+                            "Suspensions": [suspended_evidence[key].warning()
+                                            for key in sorted(ids)],
+                            "V1ReferenceWarnings": [
+                                row for row in reference_result.get("identityWarnings", [])
+                                if row.get("AdjudicationID") in ids
+                            ],
+                        }, sort_keys=True), flush=True)
+                    print("MIGRATION_REJECTION_CHANGED_PATHS " + json.dumps(
+                        sorted(changed_paths(root))), flush=True)
+                    raise
             self.assertIs(first["converged"], True)
             # A migration on accepted inputs must not silently change existing
             # outcomes. Any suspension is an explicit discrepancy to review
