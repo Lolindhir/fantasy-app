@@ -125,9 +125,9 @@
                 [ngClass]="'matchup-score-plate--' + scoreboardState(matchup)"
                 [attr.data-scoreboard-state]="scoreboardState(matchup)"
               >
-                <strong class="matchup-score-value matchup-score-value--left">{{ matchup.left.pointsDisplay }}</strong>
+                <strong class="matchup-score-value matchup-score-value--left">{{ scoreDisplay(matchup, 'left') }}</strong>
                 <span class="matchup-vs" aria-hidden="true">VS</span>
-                <strong class="matchup-score-value matchup-score-value--right">{{ matchup.right.pointsDisplay }}</strong>
+                <strong class="matchup-score-value matchup-score-value--right">{{ scoreDisplay(matchup, 'right') }}</strong>
                 <ng-container *ngIf="fantasyContextState$ | async as projectionState">
                   <ng-container *ngIf="matchupProjection(matchup, projectionState.context) as projection">
                     <span
@@ -175,7 +175,6 @@
 
             <div *ngIf="seriesRunningLine(matchup) as running" class="matchup-series-line" data-series-line>
               <span>{{ running.legs }}</span>
-              <strong>{{ running.total }}</strong>
               <span *ngIf="running.lead">{{ running.lead }}</span>
             </div>
             <ng-container *ngIf="seriesChance(matchup) as seriesChance">
@@ -195,7 +194,7 @@
             </ng-container>
 
             <ng-container *ngIf="fantasyContextState$ | async as chanceState">
-              <p *ngIf="interactiveWeekReady && matchup.completionState !== 'final' && !matchupProjection(matchup, chanceState.context)"
+              <p *ngIf="interactiveWeekReady && (seriesView(matchup) ? seriesView(matchup)?.state !== 'final' : matchup.completionState !== 'final') && !matchupProjection(matchup, chanceState.context)"
                  data-projection-unavailable>Projection unavailable</p>
               <app-win-chance-bar
                 *ngIf="winChance(matchup, chanceState.context) as chance"

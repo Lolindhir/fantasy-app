@@ -51,7 +51,9 @@ def model(weeks: dict) -> dict:
 
 def projections(week: int, teams: dict) -> dict:
     return {"Week": week, "Matchups": [{"FantasyMatchupID": "x", "Teams": [
-        {"FantasyTeamID": str(t), "State": "available", "ProjectedFinalScore": mean, "StandardDeviation": sd} for t, (mean, sd) in teams.items()]}]}
+        {"FantasyTeamID": str(t), "State": "available", "ProjectedFinalScore": mean, "StandardDeviation": sd,
+         # season estimate used for a leg after the projection week: derived from the arguments, never a fixed league value
+         "BestBallEfficiencyFallback": {"Points": mean - 10.0, "ScoreStandardDeviation": sd + 5.0}} for t, (mean, sd) in teams.items()]}]}
 
 
 ROSTERS = {roster(n): n for n in range(1, 30)}
@@ -128,8 +130,10 @@ class FourTeamTwoWeekRoundTests(unittest.TestCase):
         self.assertEqual("not-started", first["State"])
         self.assertEqual([1, 4], [p["TeamID"] for p in first["Participants"]])
         self.assertEqual([1, 4], [p["Seed"] for p in first["Participants"]])
-        expected = NormalDist().cdf(40.0 / math.sqrt(4 * 25.0 ** 2))
+        # leg 1 uses the current projection, leg 2 the season estimate (mean - 10, sd + 5): the 2nd leg is not a copy of the 1st
+        expected = NormalDist().cdf(40.0 / math.sqrt(2 * 25.0 ** 2 + 2 * 30.0 ** 2))
         self.assertAlmostEqual(expected, first["SeriesWinProbabilityRaw"][0])
+        self.assertEqual("current-team-projection-and-season-estimate", first["SeriesWinProbabilityBasis"])
         self.assertAlmostEqual(1.0, sum(first["SeriesWinProbabilityRaw"]))
         self.assertEqual(100, sum(first["SeriesWinProbability"]))
         self.assertEqual("win-prob-v2", first["SeriesWinProbabilityModel"])
@@ -149,6 +153,26 @@ class FourTeamTwoWeekRoundTests(unittest.TestCase):
         self.assertAlmostEqual(expected, series["SeriesWinProbabilityRaw"][0])
         self.assertIsNone(series["WinnerTeamID"])  # the winner comes only from the bracket after the round
 
+    def test_finished_first_leg_does_not_decide_the_series(self):
+        # The projection week is the first leg and already final: its projection equals the actual score with zero variance.
+        # That must not be repeated for the second leg (regression: a 89-point lead after one leg showed 100 percent).
+        weeks = {14: [(1, 264.0, 4, 175.0, "final")], 15: [(1, 0.0, 4, 0.0, "open")]}
+        proj = projections(14, {1: (264.0, 0.0), 4: (175.0, 0.0)})
+        for team in proj["Matchups"][0]["Teams"]:
+            team["BestBallEfficiencyFallback"] = {"Points": 170.0, "ScoreStandardDeviation": 30.0}
+        series = next(s for s in self.build(weeks, proj)["Series"] if s["Match"] == 1 and s["BracketSide"] == "winners")
+        raw = series["SeriesWinProbabilityRaw"][0]
+        self.assertLess(raw, 1.0)
+        self.assertGreater(raw, 0.5)
+        self.assertFalse(series["SeriesWinProbabilityIsDeterministic"])
+        self.assertEqual("season-estimate", series["ProjectedLegs"][1]["Basis"])
+        # without a season estimate the chance stays unknown instead of being carried over
+        for team in proj["Matchups"][0]["Teams"]:
+            del team["BestBallEfficiencyFallback"]
+        series = next(s for s in self.build(weeks, proj)["Series"] if s["Match"] == 1 and s["BracketSide"] == "winners")
+        self.assertIsNone(series["SeriesWinProbability"])
+        self.assertIsNone(series["ProjectedTotals"])
+
     def test_chance_is_unknown_without_projection_or_model_or_for_a_wrong_week(self):
         weeks = {14: [(1, 0.0, 4, 0.0, "open")], 15: [(1, 0.0, 4, 0.0, "open")]}
         pick = lambda block: next(s for s in block["Series"] if s["Match"] == 1 and s["BracketSide"] == "winners")  # noqa: E731
@@ -161,13 +185,13 @@ class FourTeamTwoWeekRoundTests(unittest.TestCase):
         unavailable["Matchups"][0]["Teams"][1]["State"] = "unavailable"
         self.assertIsNone(pick(self.build(weeks, unavailable))["SeriesWinProbability"])
 
-    def test_projected_totals_combine_actual_projected_and_carried_legs(self):
+    def test_projected_totals_combine_actual_projected_and_season_estimate_legs(self):
         pick = lambda block: next(x for x in block["Series"] if x["Match"] == 1 and x["BracketSide"] == "winners")  # noqa: E731
-        # first leg running, second leg not started: projection of the running leg plus the carried projection
+        # first leg running, second leg not started: projection of the running leg plus the season estimate
         weeks = {14: [(1, 40.0, 4, 30.0, "open")], 15: [(1, 0.0, 4, 0.0, "open")]}
         series = pick(self.build(weeks, projections(14, {1: (130.0, 25.0), 4: (110.0, 25.0)})))
-        self.assertEqual([260.0, 220.0], series["ProjectedTotals"])
-        self.assertEqual(["projection", "carried-projection"], [r["Basis"] for r in series["ProjectedLegs"]])
+        self.assertEqual([250.0, 210.0], series["ProjectedTotals"])
+        self.assertEqual(["projection", "season-estimate"], [r["Basis"] for r in series["ProjectedLegs"]])
         self.assertEqual([14, 15], [r["Week"] for r in series["ProjectedLegs"]])
         # first leg final: actual points plus the projection of the open leg
         weeks = {14: [(1, 160.0, 4, 100.0, "final")], 15: [(1, 40.0, 4, 70.0, "open")]}
@@ -195,7 +219,7 @@ class FourTeamTwoWeekRoundTests(unittest.TestCase):
         weeks = {14: [(1, 0.0, 4, 0.0, "open")], 15: [(1, 0.0, 4, 0.0, "open")]}
         series = next(x for x in self.build(weeks, projections(14, {1: (130.0, 25.0), 4: (110.0, 25.0)}), win_model=None)["Series"]
                       if x["Match"] == 1 and x["BracketSide"] == "winners")
-        self.assertEqual([260.0, 220.0], series["ProjectedTotals"])
+        self.assertEqual([250.0, 210.0], series["ProjectedTotals"])
         self.assertIsNone(series["SeriesWinProbability"])
 
     def test_unscored_earlier_leg_gives_no_chance(self):

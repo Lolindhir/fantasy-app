@@ -90,6 +90,23 @@ def _projection_index(projections: Any) -> tuple[int | None, dict[str, dict[str,
     return projections["Week"], teams
 
 
+def _later_leg_estimate(team: dict[str, Any] | None) -> tuple[float, float] | None:
+    """Mean and standard deviation of a leg that has no projection of its own yet (a leg after the projection week).
+
+    The current team projection describes the projection week only: once that leg is final it equals the actual score with zero variance, and
+    a live leg carries the partial score. Carrying it into the next leg would repeat a known result without any uncertainty. The estimate
+    therefore comes from the season Best Ball x manager efficiency estimate and the team's own season score spread
+    (BestBallEfficiencyFallback of the same projection document, both computed from data); unknown stays None.
+    """
+    fallback = team.get("BestBallEfficiencyFallback") if isinstance(team, dict) else None
+    if not isinstance(fallback, dict):
+        return None
+    mean, sd = _finite(fallback.get("Points")), _finite(fallback.get("ScoreStandardDeviation"))
+    if mean is None or sd is None or sd <= 0:
+        return None
+    return mean, sd
+
+
 def _series_chance(
     legs: list[dict[str, Any]], team_ids: tuple[Any, Any], projection_week: int | None,
     projection_teams: dict[str, dict[str, Any]], win_model: Any,
@@ -111,9 +128,15 @@ def _series_chance(
             estimates = []
             for team_id in team_ids:
                 team = projection_teams.get(str(team_id))
-                mean, sd = (_finite(team.get("ProjectedFinalScore")), _finite(team.get("StandardDeviation"))) if team else (None, None)
-                if team is None or team.get("State") != "available" or mean is None or sd is None:
-                    return None
+                if leg["Week"] == projection_week:
+                    mean, sd = (_finite(team.get("ProjectedFinalScore")), _finite(team.get("StandardDeviation"))) if team else (None, None)
+                    if team is None or team.get("State") != "available" or mean is None or sd is None:
+                        return None
+                else:
+                    later = _later_leg_estimate(team)
+                    if later is None:
+                        return None
+                    mean, sd = later
                 estimates.append({"Mean": mean, "StandardDeviation": sd})
             open_estimates.append((estimates[0], estimates[1]))
         else:
@@ -133,7 +156,9 @@ def _series_chance(
         "SeriesWinProbabilityRaw": [probability, raw_b],
         "SeriesWinProbabilityIsDeterministic": deterministic,
         "SeriesWinProbabilityModel": win_model.MODEL_ID,
-        "SeriesWinProbabilityBasis": "current-team-projection",
+        "SeriesWinProbabilityBasis": "current-team-projection" if all(
+            leg["Week"] <= projection_week for leg in legs if leg["CompletionState"] != "final"
+        ) else "current-team-projection-and-season-estimate",
         "ProjectionWeek": projection_week,
     }
 
@@ -143,8 +168,8 @@ def _projected_totals(
 ) -> dict[str, Any] | None:
     """Projected series total of both teams: final legs count with their real points, every open leg with the current team projection.
 
-    The current projection exists only for the matchup week of MatchupProjections. A later open leg therefore reuses it as a carried
-    assumption (the same basis as the series chance) and is marked as such; without a projection or with an earlier leg that is not final
+    The current projection exists only for the matchup week of MatchupProjections. A later open leg uses the season estimate of
+    ``_later_leg_estimate`` (same basis as the series chance) and is marked as such; without a projection or with an earlier leg that is not final
     yet the result is None (never a guessed zero).
     """
     if projection_week is None or any(team_id is None for team_id in team_ids) or not legs or projection_week < legs[0]["Week"]:
@@ -159,11 +184,17 @@ def _projected_totals(
             means = []
             for team_id in team_ids:
                 team = projection_teams.get(str(team_id))
-                mean = _finite(team.get("ProjectedFinalScore")) if team else None
-                if team is None or team.get("State") != "available" or mean is None:
-                    return None
+                if leg["Week"] == projection_week:
+                    mean = _finite(team.get("ProjectedFinalScore")) if team else None
+                    if team is None or team.get("State") != "available" or mean is None:
+                        return None
+                else:
+                    later = _later_leg_estimate(team)
+                    if later is None:
+                        return None
+                    mean = later[0]
                 means.append(round(mean, 2))
-            rows.append({"Week": leg["Week"], "Basis": "projection" if leg["Week"] == projection_week else "carried-projection", "Points": means})
+            rows.append({"Week": leg["Week"], "Basis": "projection" if leg["Week"] == projection_week else "season-estimate", "Points": means})
         else:
             return None
     return {
