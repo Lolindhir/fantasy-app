@@ -11,6 +11,8 @@ from .current_identity_adjudications import ReviewedDecisionDrift
 from .identity_model import (
     ANCHOR_ID_KEYS,
     ATTACH_ID_KEYS,
+    FF_ID_FIELDS,
+    OPTIONAL_FF_TRANSFER_PROVIDERS,
     SLEEPER_PLAYERS_SOURCE,
     IdentityCandidate,
     ids_from_ff,
@@ -508,6 +510,79 @@ def _reviewed_birthdate_rows(
                     "Provenance": provenance,
                 })
     return player_rows, ff_rows, diagnostics
+
+
+def original_secondary_transfer_claim_absent(
+    datasets: dict[str, Dataset],
+    observation_season: int,
+    ff_rows: list[dict[str, str]],
+    token: tuple[str, str],
+    anchors: set[tuple[str, str]],
+) -> bool:
+    """Prove absence in original current input, not in filtered candidates.
+
+    Only secondary FF namespaces with an explicit crosswalk column qualify.
+    Inspect additional current NFL and Sleeper fields, even where the graph
+    would ignore them. An observed token anywhere, or a replacement value
+    on a reviewed person's row, is not missing evidence.
+    """
+    provider, external = token
+    if provider not in OPTIONAL_FF_TRANSFER_PROVIDERS:
+        return False
+    field = FF_ID_FIELDS[provider]
+    if not ff_rows or any(field not in row or None in row or None in row.values()
+                          for row in ff_rows):
+        return False
+
+    def counterclaim(row, *, sleeper_key=None):
+        value = clean(row.get(field))
+        if not value:
+            return False
+        if value == external:
+            return True
+        return any(
+            clean(row.get(FF_ID_FIELDS[key])) == anchor
+            or (key == "Sleeper" and
+                anchor in {clean(sleeper_key), clean(row.get("player_id"))})
+            for key, anchor in anchors if key in FF_ID_FIELDS
+        )
+
+    if any(counterclaim(row) for row in ff_rows):
+        return False
+    # The NFL identity input is required. Current roster/stat partitions
+    # provide supplementary evidence if present; they do not supply these
+    # secondary graph tokens. Do not treat historical partitions as current.
+    players = datasets.get("nflverse.players")
+    if players is None or not players.raw_path.is_file():
+        return False
+    for name in ("nflverse.players", "nflverse.rosters", "nflverse.weekly-rosters",
+                 "nflverse.player-stats"):
+        dataset = datasets.get(name)
+        if dataset is None:
+            continue
+        path = dataset.raw_path
+        if dataset.is_season_partitioned:
+            path = path.parent / path.name.replace("{season}", str(observation_season))
+        if not path.is_file():
+            if name == "nflverse.players":
+                return False
+            continue
+        for row in iter_csv(path):
+            if field not in row:
+                break  # CSV schema has no claim for this namespace.
+            if None in row or None in row.values() or counterclaim(row):
+                return False
+    sleeper = datasets.get("sleeper.players")
+    if sleeper is not None:
+        if not sleeper.raw_path.is_file():
+            return False
+        raw = load_json(sleeper.raw_path)
+        if not isinstance(raw, dict) or not raw:
+            return False
+        for key, row in raw.items():
+            if not isinstance(row, dict) or counterclaim(row, sleeper_key=key):
+                return False
+    return True
 
 
 def raw_identity_candidates(

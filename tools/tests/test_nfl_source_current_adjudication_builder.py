@@ -21,6 +21,7 @@ from nfl_source_data_lib.identity import (  # noqa: E402
     _adjudicated_tokens,
     _apply_current_adjudications,
     _verify_reviewed_final_owners,
+    _reviewed_transfer_absence_anchors,
     existing_identity_candidates,
     build_identities,
     current_identity_adjudication_state,
@@ -302,6 +303,112 @@ class ApplyCurrentAdjudicationTests(unittest.TestCase):
         self.assertEqual(
             {("Sleeper", "900"), ("Tank01", "800")}, _adjudicated_tokens(reassignment())
         )
+
+
+class RetainedUnobservedTransferTests(unittest.TestCase):
+    def evidence(self, provider="Yahoo"):
+        token = (provider, "900")
+        decision = {
+            **reassignment(tokens=(("ESPN", "700"), token)),
+            "ReviewedSourceBridge": {"Source": "nflverse.players", "GSIS": "00-0012345",
+                                     "Provider": "ESPN", "ExternalID": "700"},
+        }
+        target = decision["TargetCanonicalPlayerID"]
+        players = [{"CanonicalPlayerID": target,
+                    "IDs": {"GSIS": "00-0012345", "ESPN": "700", provider: "900"}},
+                   {"CanonicalPlayerID": "NFLP-source", "IDs": {}}]
+        mappings = {"Mappings": [
+            {"Provider": key, "ExternalID": value, "CanonicalPlayerID": target,
+             "FirstObservedSeason": SEASON, "LastObservedSeason": SEASON,
+             "Sources": [decision["Provenance"]]}
+            for key, value in players[0]["IDs"].items()
+        ], "Conflicts": [], "HistoricalMappingReconciliations": [
+            {"Provider": provider, "ExternalID": "900", "ObservedSeason": SEASON,
+             "CanonicalPlayerID": target, "RetiredCanonicalPlayerIDs": ["NFLP-source"],
+             "Status": "reconciled", "Reason": CURRENT_ADJUDICATION_REASON,
+             "Sources": [decision["Provenance"]]}
+        ]}
+        claims = {("GSIS", "00-0012345"): {target}, ("ESPN", "700"): {target}}
+        return decision, token, players, mappings, SEASON, claims
+
+    def test_exact_persisted_evidence_and_no_observation_needed(self):
+        from copy import deepcopy
+        for provider in ("Yahoo", "FantasyPros"):
+            args = self.evidence(provider)
+            before = deepcopy(args)
+            self.assertIsNotNone(_reviewed_transfer_absence_anchors(*args))
+            self.assertEqual(before, args)  # read only, no interval/claim mutation
+
+    def test_unproven_or_contradicted_transfer_never_qualifies(self):
+        for defect in ("unapplied", "alias", "other-owner", "expired", "duplicate-interval",
+                       "mapping-owner", "conflict", "no-receipt", "wrong-provenance",
+                       "wrong-retired-owner", "anchor-absent", "anchor-owner", "raw-present",
+                       "replacement", "unsupported-provider"):
+            with self.subTest(defect=defect):
+                args = self.evidence("MFL" if defect == "unsupported-provider" else "Yahoo")
+                decision, token, players, mappings, _, claims = args
+                if defect == "unapplied":
+                    del players[0]["IDs"]["Yahoo"]
+                elif defect == "alias":
+                    players[0]["IDAliases"] = {"Yahoo": ["900"]}
+                elif defect == "other-owner":
+                    players[1]["IDs"]["Yahoo"] = "900"
+                elif defect == "expired":
+                    mappings["Mappings"][-1].update(FirstObservedSeason=2025, LastObservedSeason=2025)
+                elif defect == "duplicate-interval":
+                    mappings["Mappings"].append(dict(mappings["Mappings"][-1]))
+                elif defect == "mapping-owner":
+                    mappings["Mappings"][-1]["CanonicalPlayerID"] = "NFLP-source"
+                elif defect == "conflict":
+                    mappings["Conflicts"].append(dict(mappings["Mappings"][-1]))
+                elif defect == "no-receipt":
+                    mappings["HistoricalMappingReconciliations"].clear()
+                elif defect == "wrong-provenance":
+                    mappings["HistoricalMappingReconciliations"][0]["Sources"] = ["other-review"]
+                elif defect == "wrong-retired-owner":
+                    mappings["HistoricalMappingReconciliations"][0]["RetiredCanonicalPlayerIDs"] = ["other"]
+                elif defect == "anchor-absent":
+                    del claims[("GSIS", "00-0012345")]
+                elif defect == "anchor-owner":
+                    claims[("GSIS", "00-0012345")] = {"other"}
+                elif defect == "raw-present":
+                    claims[token] = {"NFLP-target"}
+                elif defect == "replacement":
+                    claims[("Yahoo", "901")] = {"NFLP-target"}
+                self.assertIsNone(_reviewed_transfer_absence_anchors(*args))
+
+    def test_original_raw_claim_not_hidden_by_graph_filter(self):
+        import tempfile
+        from types import SimpleNamespace
+        from nfl_source_data_lib.identity_sources import original_secondary_transfer_claim_absent
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            players = root / "players.csv"
+            players.write_text("gsis_id,espn_id\n00-0012345,700\n")
+            sleeper = root / "sleeper.json"
+            sleeper.write_text(json.dumps({"12": {"player_id": "12", "yahoo_id": None}}))
+            datasets = {
+                "nflverse.players": SimpleNamespace(raw_path=players, is_season_partitioned=False),
+                "sleeper.players": SimpleNamespace(raw_path=sleeper, is_season_partitioned=False),
+            }
+            anchors = {("GSIS", "00-0012345"), ("ESPN", "700"), ("Sleeper", "12")}
+            def absent(rows):
+                return original_secondary_transfer_claim_absent(
+                    datasets, SEASON, rows, ("Yahoo", "900"), anchors,
+                )
+            missing = [{"gsis_id": "00-0012345", "yahoo_id": "NA"}]
+            self.assertTrue(absent(missing))
+            self.assertFalse(absent([{"gsis_id": "00-0012345"}]))
+            self.assertFalse(absent([{"gsis_id": "other", "yahoo_id": "900"}]))
+            self.assertFalse(absent([{"gsis_id": "00-0012345", "yahoo_id": "901"}]))
+            # A present raw claim cannot become absence just because its
+            # Sleeper position or birth date would exclude it from the graph.
+            sleeper.write_text(json.dumps({"99": {"yahoo_id": "900"}}))
+            self.assertFalse(absent(missing))
+            sleeper.write_text(json.dumps({"12": {"yahoo_id": "901"}}))
+            self.assertFalse(absent(missing))
+            sleeper.unlink()
+            self.assertFalse(absent(missing))
 
 
 class TransferReasonTests(unittest.TestCase):
