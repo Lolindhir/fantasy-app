@@ -64,6 +64,116 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
                              if name != ledger and reference.get(name) != migrated.get(name))
         self.assertFalse(differences, f"V1/V2 output differences: {len(differences)}: {differences[:25]}")
 
+    def diagnose_suspended_migration(self, root, candidate, initial, reference,
+                                      reference_players, reference_mapping_evidence,
+                                      observation_season, ids, base):
+        """Temporary failure diagnostic; never admits a migration or publishes."""
+        from nfl_identity_preflight import (capture_persisted_mapping_evidence,
+                                            compare_persisted_mapping_evidence,
+                                            capture_tracked_reference_evidence)
+        from nfl_source_data_lib.canonical_identity import identity_lookup, provider_mapping_lookup
+        from nfl_source_data_lib.common import write_json_if_changed
+
+        self.assertEqual(initial, shadow_snapshot(root))
+        self.assertEqual(base, head(root))
+        self.assertFalse(changed_paths(root))
+        accepted_players = load_json(root / PLAYERS)["Players"]
+        accepted_mapping = capture_persisted_mapping_evidence(root)
+        automatic, effective = load_ledger(root), load_redirect_map(root)
+        self.assertTrue(write_json_if_changed(root / LEDGER, candidate))
+        self.assertEqual({LEDGER.as_posix()}, changed_paths(root))
+        self.assertEqual((automatic, candidate["ReviewedMergeReceipts"]), load_reviewed_ledger(root))
+        self.assertEqual(effective, load_redirect_map(root))
+        datasets = {item.id: item for item in load_registry(root) if item.materialize}
+        first = _materialize_converged(root, datasets, persist_reviewed=True,
+                                       isolate_reviewed_drift=True)
+        once = shadow_snapshot(root)
+        warnings = first["identityWarnings"]
+        print("MIGRATION_DIAGNOSTIC_RESULT " + json.dumps({
+            "InputCommit": base, "DiagnosticOnly": True, "Converged": first["converged"],
+            "Warnings": warnings,
+            "ActualChangedPaths": sorted(changed_paths(root)),
+            "NonLedgerDifferencesToV1": sorted(
+                name for name in reference[0].keys() | once[0].keys()
+                if name != LEDGER.as_posix() and reference[0].get(name) != once[0].get(name)),
+            "NonLedgerDifferencesToAccepted": sorted(
+                name for name in initial[0].keys() | once[0].keys()
+                if name != LEDGER.as_posix() and initial[0].get(name) != once[0].get(name)),
+            "ReceiptsAndAutomaticUnchanged": (automatic, candidate["ReviewedMergeReceipts"]) == load_reviewed_ledger(root),
+            "EffectiveRedirectsUnchanged": effective == load_redirect_map(root),
+        }, sort_keys=True), flush=True)
+
+        ids = ids | {row["AdjudicationID"] for row in warnings
+                     if row.get("Kind") == "reviewed-decision-suspended"}
+        decisions = [row for row in load_json(root / DECISIONS)["Adjudications"]
+                     if row["AdjudicationID"] in ids]
+        affected = {cid for row in decisions for cid in [
+            row["TargetCanonicalPlayerID"], *(row.get("SourceCanonicalPlayerIDs") or []),
+            *(row.get("DuplicateCanonicalPlayerIDs") or [])]}
+        affected.update(cid for row in warnings for cid in row.get("AffectedCanonicalPlayerIDs", []))
+        tokens = {(row["Provider"], str(row["ExternalID"])) for decision in decisions
+                  for row in decision.get("ProviderAssignments") or []}
+        tokens.update((row["Provider"], str(row["ExternalID"])) for row in warnings
+                      if row.get("Provider") and row.get("ExternalID"))
+        migrated_players = load_json(root / PLAYERS)["Players"]
+        migrated_mapping = capture_persisted_mapping_evidence(root)
+        populations = [("accepted", accepted_players, accepted_mapping),
+                       ("v1", reference_players, reference_mapping_evidence),
+                       ("isolated-v2", migrated_players, migrated_mapping)]
+        for _, players, _ in populations:
+            for row in players:
+                if row["CanonicalPlayerID"] in affected:
+                    tokens.update((provider, str(value)) for provider, value in (row.get("IDs") or {}).items() if value)
+                    tokens.update((provider, str(value)) for provider, values in (row.get("IDAliases") or {}).items()
+                                  for value in values if value)
+        migrated_by_id = {row["CanonicalPlayerID"]: row for row in migrated_players}
+        for label, players, mapping in populations:
+            by_id = {row["CanonicalPlayerID"]: row for row in players}
+            lookup = identity_lookup(players)
+            changed_ids = sorted(cid for cid in by_id.keys() | migrated_by_id.keys()
+                                 if by_id.get(cid) != migrated_by_id.get(cid))
+            print("MIGRATION_DIAGNOSTIC_POPULATION " + json.dumps({
+                "Basis": label, "AffectedPlayers": {cid: by_id.get(cid) for cid in sorted(affected)},
+                "ChangedCanonicalRowsToV2": len(changed_ids),
+                "ChangedCanonicalIDsToV2": changed_ids[:100],
+                "ChangedCanonicalIDsTruncated": len(changed_ids) > 100,
+            }, sort_keys=True), flush=True)
+            for provider, external in sorted(tokens):
+                payload = {field: [row for row in mapping["MappingPayload"].get(field, [])
+                                   if row.get("Provider") == provider and str(row.get("ExternalID")) == external]
+                           for field in ("Mappings", "Conflicts")}
+                seasons = {observation_season, observation_season - 1}
+                for rows in payload.values():
+                    for row in rows:
+                        seasons.update((row["FirstObservedSeason"], row["LastObservedSeason"],
+                                        row["LastObservedSeason"] + 1))
+                print("MIGRATION_DIAGNOSTIC_TOKEN " + json.dumps({
+                    "Basis": label, "Provider": provider, "ExternalID": external,
+                    "PrimaryOrAliasLookup": lookup.get((provider, external)),
+                    "TemporalReaderOwners": {year: provider_mapping_lookup(payload, provider, external, year)
+                                             for year in sorted(seasons)},
+                    **payload,
+                }, sort_keys=True), flush=True)
+            if label != "isolated-v2":
+                impact = compare_persisted_mapping_evidence(mapping, migrated_mapping,
+                                                             observation_season=observation_season)
+                print("MIGRATION_DIAGNOSTIC_MAPPING_DELTA " + json.dumps({
+                    "Basis": label, **impact,
+                }, sort_keys=True), flush=True)
+
+        self.assert_scoped_changes(root, initial, once)
+        self.assertIs(first["converged"], True)
+        second = _materialize_converged(root, datasets, persist_reviewed=True,
+                                        isolate_reviewed_drift=True)
+        self.assertEqual(warnings, second["identityWarnings"])
+        assert_shadow_noop(second, once, shadow_snapshot(root))
+        print("MIGRATION_DIAGNOSTIC_SECOND_NOOP PASS", flush=True)
+        inventory = capture_tracked_reference_evidence(
+            root, affected, effective_redirects=load_redirect_map(root), live_ids=set(migrated_by_id))
+        print("MIGRATION_DIAGNOSTIC_REFERENCES " + json.dumps(inventory, sort_keys=True), flush=True)
+        self.assertEqual(base, head(SOURCE))
+        self.assertFalse(status(SOURCE))
+
     def test_current_full_materializer_v2_migration_and_rollback(self):
         started = time.monotonic()
         base, initial_status = head(SOURCE), status(SOURCE)
@@ -122,6 +232,7 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             from nfl_identity_preflight import capture_persisted_mapping_evidence, compare_persisted_mapping_evidence
             from nfl_source_data_lib.common import current_source_season
             reference_mapping_evidence = capture_persisted_mapping_evidence(root)
+            reference_players = load_json(root / PLAYERS)["Players"]
             observation_season = current_source_season(root)
             print(f"#1768 current V1 full reference: PASS "
                   f"elapsed={time.monotonic()-first_start:.1f}s "
@@ -149,7 +260,7 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
                 try:
                     first = materialize_pinned_reviewed_migration_shadow(
                         root, evidence, approved_sha256=digest)
-                except IdentityRedirectError:
+                except IdentityRedirectError as error:
                     for pass_index, call in enumerate(isolation.call_args_list, 1):
                         suspended_evidence = call.kwargs["suspended"]
                         ids = set(suspended_evidence)
@@ -166,6 +277,16 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
                         }, sort_keys=True), flush=True)
                     print("MIGRATION_REJECTION_CHANGED_PATHS " + json.dumps(
                         sorted(changed_paths(root))), flush=True)
+                    # Only the existing pre-write suspension guard triggers
+                    # this temporary evidence arm. It never converts failure
+                    # to acceptance, and the actual migration test stays red.
+                    if (str(error) == "reviewed migration has suspended decisions; resolve migration discrepancy before writing"
+                            and len(isolation.call_args_list) == 1
+                            and isolation.call_args.kwargs["suspended"]):
+                        self.diagnose_suspended_migration(
+                            root, candidate, initial, reference, reference_players,
+                            reference_mapping_evidence, observation_season,
+                            set(isolation.call_args.kwargs["suspended"]), base)
                     raise
             self.assertIs(first["converged"], True)
             # A migration on accepted inputs must not silently change existing
