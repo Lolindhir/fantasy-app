@@ -1,6 +1,6 @@
 # Mighty Giants – Current Roster Overview
 
-Generated: `2026-12-13T04:55:42.075739Z`  
+Generated: `2026-12-16T04:47:15.643651Z`  
 Evaluation mode: `hybrid_manual_v1`  
 Taxi phase: `locked`
 
@@ -18,10 +18,10 @@ Taxi phase: `locked`
 | Pos | Held | Active | Fixed starters | Startable | Backup | Floor | Preferred | Status |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | K | 1 | 1 | 1 | 0 | 0 | 1 | 1 | preferred_met |
-| QB | 4 | 3 | 2 | 3 | 0 | 3 | 4 | floor_met_below_preferred |
+| QB | 5 | 4 | 2 | 3 | 0 | 3 | 4 | preferred_met |
 | RB | 10 | 9 | 2 | 6 | 2 | – | – | pool_managed |
 | TE | 4 | 4 | 2 | 4 | 0 | 3 | 4 | preferred_met |
-| WR | 18 | 13 | 2 | 7 | 1 | – | – | pool_managed |
+| WR | 17 | 12 | 2 | 7 | 1 | – | – | pool_managed |
 
 ## Players
 
@@ -31,6 +31,7 @@ Taxi phase: `locked`
 | QB | Jaxson Dart | reserve | backup | strong_hold | coverage_reserve | positional_coverage | no | no |
 | QB | Jayden Daniels | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | QB | Patrick Mahomes | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
+| QB | Shedeur Sanders | active | unclassified | unclassified | unclassified | unclassified | no | no |
 | QB | Tyler Shough | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | Breece Hall | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Cam Skattebo | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
@@ -55,7 +56,6 @@ Taxi phase: `locked`
 | WR | De'Zhaun Stribling | reserve | prospect | strong_hold | development | development | no | no |
 | WR | George Pickens | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | WR | Germie Bernard | active | prospect | conditional | development | development | yes | no |
-| WR | Jack Bech | active | unclassified | unclassified | unclassified | unclassified | no | no |
 | WR | Jakobi Meyers | active | backup | conditional | coverage_reserve | positional_coverage | yes | no |
 | WR | Jaylen Waddle | active | starter_rotation | hold | starter_core | fixed_starter_pool | no | no |
 | WR | Ladd McConkey | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |

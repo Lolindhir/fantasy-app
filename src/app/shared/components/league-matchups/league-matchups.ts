@@ -279,7 +279,9 @@ export class LeagueMatchupsComponent {
       leftRaw: left.chanceRaw,
       rightRaw: right.chanceRaw,
       deterministic: series.chanceDeterministic,
-      label: series.category === 'championship' && series.round < series.roundCount ? 'Chance to advance' : 'Chance to win'
+      label: series.stakes.some(stake => stake.who === 'W' && stake.advance)
+        ? 'Chance to advance'
+        : series.legCount > 1 ? 'Chance to win series' : 'Chance to win'
     };
   }
 
@@ -449,15 +451,17 @@ export class LeagueMatchupsComponent {
     matchup: LeagueMatchupView,
     context: FantasyGameContextReadModel | null
   ): { left: string; right: string; leftFallback: boolean; rightFallback: boolean; series?: boolean } | null {
-    if (matchup.completionState === 'final') return null;
-    // Playoff series: the data product publishes the projected series total; no summing here.
-    if (this.seriesView(matchup)) {
+    // Playoff series: score, status, projection and chance all describe the series; the data product publishes the projected total.
+    const series = this.seriesView(matchup);
+    if (series) {
+      if (series.state === 'final') return null;
       const left = this.seriesSide(matchup, 'left')?.projectedTotal ?? null;
       const right = this.seriesSide(matchup, 'right')?.projectedTotal ?? null;
-      if (left !== null && right !== null) {
-        return { left: formatProjectionPoints(left), right: formatProjectionPoints(right), leftFallback: false, rightFallback: false, series: true };
-      }
+      return left !== null && right !== null
+        ? { left: formatProjectionPoints(left), right: formatProjectionPoints(right), leftFallback: false, rightFallback: false, series: true }
+        : null;
     }
+    if (matchup.completionState === 'final') return null;
     const teams = this.matchupContext(matchup, context)?.Projection?.Teams;
     if (!teams) return null;
 
@@ -505,7 +509,17 @@ export class LeagueMatchupsComponent {
     };
   }
 
+  /** Score of one card side: the series total for a playoff series, otherwise the matchup points. */
+  scoreDisplay(matchup: LeagueMatchupView, side: 'left' | 'right'): string {
+    const total = this.seriesSide(matchup, side)?.total ?? null;
+    return this.seriesView(matchup) && total !== null ? formatPlayoffPoints(total) : matchup[side].pointsDisplay;
+  }
+
   scoreboardState(matchup: LeagueMatchupView): MatchupScoreboardState {
+    const series = this.seriesView(matchup);
+    if (series?.state === 'final') return 'final';
+    if (series?.state === 'unknown') return 'unknown';
+    if (series?.state === 'in-progress') return 'active';
     const decisionWindows = this.currentDecisionWindows();
     return buildMatchupScoreboardState(matchup.completionState, [
       findFantasyRelevanceTeam(decisionWindows, matchup.left.team.TeamID),
