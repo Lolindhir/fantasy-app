@@ -32,12 +32,11 @@ class ForecastTraceTests(unittest.TestCase):
         self.rules = load_rules(MANIFEST)
 
     def migrated_consumer_checkout(self):
-        """Share one read-only migrated input across the existing Deep witnesses.
+        """Share a detached V2 consumer fixture across the existing Deep witnesses.
 
-        Only the existing ledger is seeded in a disposable detached checkout.
-        The full migration Deep proof must independently establish non-ledger
-        parity on this same input tree. This is consumer compatibility evidence,
-        not an alternative production migration route.
+        For V1 input, the separate full materializer replay must prove exact
+        source/canonical inventory equivalence (except the non-consumed audit).
+        This is test-only compatibility evidence, not a production migration.
         """
         cls = type(self)
         if getattr(cls, "_migrated_checkout", None) is not None:
@@ -48,37 +47,64 @@ class ForecastTraceTests(unittest.TestCase):
         from test_nfl_source_reviewed_merge_replay import (
             LEDGER, verified_current_migration_candidate,
         )
-        from nfl_source_data_lib.common import load_json, write_json_if_changed
+        from test_nfl_source_reviewed_migration_replay import (
+            assert_consumer_inventory, consumer_inventory_digest, projected_consumer_input,
+        )
+        from nfl_source_data_lib.common import load_json
         from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
+        from nfl_source_data_lib.publication_shadow import shadow_snapshot
 
         original = TOOLS.parent
         base, before = head(original), status(original)
         self.assertFalse(before)
+        original_snapshot = shadow_snapshot(original)
+
         def assert_original_unchanged():
             self.assertEqual(base, head(original))
             self.assertEqual(before, status(original))
+            self.assertEqual(original_snapshot, shadow_snapshot(original))
+
         cls.addClassCleanup(assert_original_unchanged)
         if load_json(original / LEDGER)["SchemaVersion"] == 1:
             candidate = verified_current_migration_candidate(self, original)
+            changes, expected = projected_consumer_input(self, original, candidate, original_snapshot[0])
             checkout = cls.enterClassContext(scratch_checkout(base))
             legacy = load_redirect_map(original)
-            self.assertTrue(write_json_if_changed(checkout / LEDGER, candidate))
-            self.assertEqual({LEDGER.as_posix()}, changed_paths(checkout))
+            for path, raw in changes.items():
+                (checkout / path).write_bytes(raw)
+            self.assertEqual(set(changes), changed_paths(checkout))
             self.assertEqual(legacy, load_redirect_map(checkout))
             self.assertEqual(candidate["ReviewedMergeReceipts"], load_reviewed_ledger(checkout)[1])
-            ledger_bytes = (checkout / LEDGER).read_bytes()
+            fixture_snapshot = shadow_snapshot(checkout)
+            assert_consumer_inventory(self, fixture_snapshot[0], expected)
+
             def assert_migrated_input_unchanged():
                 self.assertEqual(base, head(checkout))
-                self.assertEqual({LEDGER.as_posix()}, changed_paths(checkout))
-                self.assertEqual(ledger_bytes, (checkout / LEDGER).read_bytes())
+                self.assertEqual(fixture_snapshot, shadow_snapshot(checkout))
+
             cls.addClassCleanup(assert_migrated_input_unchanged)
+            print(f"#1768 projected V2 consumer input base={base} "
+                  f"sha256={consumer_inventory_digest(fixture_snapshot[0])}; "
+                  "requires matching actual migration proof", flush=True)
         else:
             load_reviewed_ledger(original)
             checkout = original
+            print(f"#1768 committed V2 consumer input base={base} "
+                  f"sha256={consumer_inventory_digest(original_snapshot[0])}", flush=True)
         cls._migrated_checkout = checkout
         cls.addClassCleanup(setattr, cls, "_migrated_checkout", None)
-        print(f"#1768 consumer restore uses validated V2 ledger input base={base}", flush=True)
         return checkout
+
+    def trace_migrated_consumer(self, root, args, *, timeout):
+        """The one excluded audit must never be consumed by these witnesses."""
+        from test_nfl_source_reviewed_migration_replay import CONSUMER_EXCLUDED_AUDIT
+        result = trace_python(root, args, timeout=timeout)
+        excluded_path = Path(CONSUMER_EXCLUDED_AUDIT).relative_to(DATA_SOURCE_ROOT).as_posix()
+        self.assertFalse(any(event["kind"] == "open" and event["read"]
+                             and event["root"] == "source" and event["path"] == excluded_path
+                             for event in result.events),
+                         "Consumer read the audit excluded from migration input equivalence")
+        return result
 
     def put(self, path, value):
         target = self.root / path
@@ -90,6 +116,75 @@ class ForecastTraceTests(unittest.TestCase):
         result = trace_python(self.root, ["-c", code])
         self.assertEqual(rc, result.process.returncode, result.process.stderr)
         return result
+
+    def test_projected_consumer_hold_is_exact_and_equivalence_fails_closed(self):
+        import hashlib
+        from test_nfl_source_reviewed_migration_replay import (
+            CONSUMER_EXCLUDED_AUDIT, assert_consumer_inventory, consumer_inventory_digest,
+            predict_secondary_hold_bytes, projected_consumer_input,
+        )
+        from test_nfl_source_reviewed_merge_replay import DECISIONS, IDENTITIES, LEDGER, PLAYERS
+        from unittest.mock import patch
+
+        hold = {"AdjudicationID": "fixture-decision", "Provider": "Yahoo",
+                "ExternalID": "fixture-id", "CanonicalPlayerID": "live"}
+        self.put(DECISIONS, {"Adjudications": [{
+            "AdjudicationID": hold["AdjudicationID"], "TargetCanonicalPlayerID": "live",
+            "ResolutionKind": "current-provider-reassignment",
+            "ProviderAssignments": [{"Provider": "Yahoo", "ExternalID": "fixture-id"}],
+        }]})
+        primary = {"CanonicalPlayerID": "live", "IDs": {"Yahoo": "fixture-id", "Sleeper": "safe"}}
+        unrelated = {"CanonicalPlayerID": "other", "IDs": {"Yahoo": "other"}}
+        self.put(PLAYERS, {"Players": [primary, unrelated]})
+        shard = IDENTITIES / "provider-mappings" / "Yahoo.json"
+        row = {"ExternalID": "fixture-id", "CanonicalPlayerID": "live",
+               "FirstObservedSeason": 2025, "LastObservedSeason": 2027,
+               "Sources": ["manual.current-identity-adjudication:fixture-decision"]}
+        other = {**row, "ExternalID": "other", "CanonicalPlayerID": "other"}
+        self.put(shard, {"Mappings": [row, other]})
+        original = {path.as_posix(): (self.root / path).read_bytes() for path in (PLAYERS, shard)}
+        rollback, projected = predict_secondary_hold_bytes(self, self.root, original, [hold], 2026)
+        self.assertEqual(original, rollback)
+        self.assertEqual({"Players": [{"CanonicalPlayerID": "live", "IDs": {"Sleeper": "safe"}},
+                                      unrelated]}, json.loads(projected[PLAYERS.as_posix()]))
+        self.assertEqual({"Mappings": [{**row, "LastObservedSeason": 2025},
+                                       {**row, "FirstObservedSeason": 2027}, other]},
+                         json.loads(projected[shard.as_posix()]))
+        self.assertEqual(original, {path: (self.root / path).read_bytes() for path in original})
+        with self.assertRaises(AssertionError):
+            predict_secondary_hold_bytes(self, self.root, original,
+                                         [{**hold, "CanonicalPlayerID": "wrong"}], 2026)
+        self.put(LEDGER, {"SchemaVersion": 1})
+        original_files = {**original, LEDGER.as_posix(): (self.root / LEDGER).read_bytes()}
+        inventory = {path: (0o644, hashlib.sha256(raw).hexdigest())
+                     for path, raw in original_files.items()}
+        candidate = {"SchemaVersion": 2, "ReviewedMergeReceipts": []}
+        with patch("test_nfl_source_reviewed_migration_replay.EXPECTED_CONSUMER_HOLDS", (hold,)), \
+                patch("nfl_source_data_lib.common.current_source_season", return_value=2026):
+            changes, expected = projected_consumer_input(self, self.root, candidate, inventory)
+        self.assertEqual(projected, {path: raw for path, raw in changes.items()
+                                     if path != LEDGER.as_posix()})
+        self.assertEqual(candidate, json.loads(changes[LEDGER.as_posix()]))
+        self.assertEqual({path: (0o644, hashlib.sha256(raw).hexdigest())
+                          for path, raw in changes.items()}, expected)
+        self.assertEqual(original_files, {path: (self.root / path).read_bytes()
+                                         for path in original_files})
+        actual = {**expected, CONSUMER_EXCLUDED_AUDIT: (0o644, "different-audit")}
+        assert_consumer_inventory(self, actual, expected)
+        self.assertEqual(consumer_inventory_digest(expected), consumer_inventory_digest(actual))
+        for drift in ({**actual, "unexpected-file": (0o644, "hash")},
+                      {**actual, PLAYERS.as_posix(): (0o644, "stale-primary")},
+                      {**actual, shard.as_posix(): (0o755, expected[shard.as_posix()][1])},
+                      {path: value for path, value in actual.items() if path != shard.as_posix()}):
+            with self.assertRaisesRegex(AssertionError, "Consumer input equivalence failed"):
+                assert_consumer_inventory(self, drift, expected)
+        # Even if the manifest were changed later, the excluded audit cannot
+        # be read by the equivalence witnesses.
+        self.put(CONSUMER_EXCLUDED_AUDIT, {"audit": True})
+        with self.assertRaisesRegex(AssertionError, "Consumer read the audit"):
+            self.trace_migrated_consumer(self.root, ["-c",
+                "from pathlib import Path; Path(" + repr(CONSUMER_EXCLUDED_AUDIT) + ").read_bytes()"],
+                timeout=30)
 
     def test_actual_historical_inputs_and_inherited_subprocess(self):
         for league, season in (("league-a", 2024), ("league-b", 2025)):
@@ -607,7 +702,7 @@ for league, years in {seasons!r}.items():
     summaries.extend(row['Written'] for row in rows)
 print('AC6A_WRITES=' + json.dumps(summaries))
 """
-            result = trace_python(self.root, ["-c", code], timeout=240)
+            result = self.trace_migrated_consumer(self.root, ["-c", code], timeout=240)
             self.assertEqual(0, result.process.returncode,
                              result.process.stdout + result.process.stderr)
             # List all distinct missing/ambiguous call sites before failing;
@@ -736,7 +831,7 @@ for league, years in {seasons!r}.items():
     summaries.extend(row['Written'] for row in rows)
 print('AC6A_WRITES=' + json.dumps(summaries))
 """
-            result = trace_python(self.root, ["-c", code], timeout=480)
+            result = self.trace_migrated_consumer(self.root, ["-c", code], timeout=480)
             self.assertEqual(0, result.process.returncode,
                              result.process.stdout + result.process.stderr)
             uncovered = {}
@@ -868,7 +963,7 @@ for report in reports:
     assert report['ReadyCount'] == report['TargetCount'] > 0, report
 print('AC6A_WRITES=' + json.dumps([r['ChangedCount'] for r in reports]))
 """
-            result = trace_python(self.root, ["-c", code], timeout=480)
+            result = self.trace_migrated_consumer(self.root, ["-c", code], timeout=480)
             self.assertEqual(0, result.process.returncode,
                              result.process.stdout + result.process.stderr)
             uncovered = {}
@@ -1016,7 +1111,7 @@ players_changed, warnings = players.write(root, league, now.date().isoformat(), 
 print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_changed)]))
 """
                 def run_delivery():
-                    result = trace_python(root, ["-c", code], timeout=480)
+                    result = self.trace_migrated_consumer(root, ["-c", code], timeout=480)
                     self.assertEqual(0, result.process.returncode,
                                      result.process.stdout + result.process.stderr)
                     uncovered = {}

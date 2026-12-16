@@ -35,6 +35,113 @@ from nfl_source_data_lib.publication_shadow import assert_shadow_noop, shadow_sn
 from nfl_source_data_lib.reviewed_migration_admission import materialize_pinned_reviewed_migration_shadow
 
 
+# Fixed-input regression witness from the reviewed real-source rejection (#1768).
+# Test expectation only: the production algorithm must discover this independently.
+EXPECTED_CONSUMER_HOLDS = ({
+    "AdjudicationID": "2026-issue1756-dob-kevin-white-cb",
+    "Provider": "Yahoo", "ExternalID": "28833",
+    "CanonicalPlayerID": "NFLP-7dcd20587685ecbee819",
+},)
+CONSUMER_EXCLUDED_AUDIT = f"{DATA_SOURCE_ROOT}/audits/nfl-source-data-audit.json"
+
+
+def predict_secondary_hold_bytes(self, root, baseline_bytes, holds, season):
+    """Independently predict the exact, narrowly allowed current-token delta."""
+    originals = {}
+    payloads = {}
+    decisions = {d["AdjudicationID"]: d for d in load_json(root / DECISIONS)["Adjudications"]}
+    from nfl_source_data_lib.identity_model import OPTIONAL_FF_TRANSFER_PROVIDERS
+    self.assertEqual(len(holds), len({(h["Provider"], h["ExternalID"]) for h in holds}))
+
+    def edit(path):
+        if path not in payloads:
+            originals[path] = baseline_bytes[path]
+            payloads[path] = json.loads(originals[path])
+        return payloads[path]
+
+    for hold in holds:
+        decision_id, provider, external, target = (hold[key] for key in
+            ("AdjudicationID", "Provider", "ExternalID", "CanonicalPlayerID"))
+        self.assertIn(provider, OPTIONAL_FF_TRANSFER_PROVIDERS)
+        decision = decisions[decision_id]
+        self.assertEqual(decision["TargetCanonicalPlayerID"], target)
+        self.assertEqual("current-provider-reassignment", decision["ResolutionKind"])
+        self.assertIn({"Provider": provider, "ExternalID": external}, decision["ProviderAssignments"])
+        players = edit(PLAYERS.as_posix())["Players"]
+        holders = [row for row in players if row["IDs"].get(provider) == external
+                   or external in row.get("IDAliases", {}).get(provider, [])]
+        self.assertEqual([target], [row["CanonicalPlayerID"] for row in holders])
+        self.assertEqual(external, holders[0]["IDs"].pop(provider))
+        self.assertFalse(holders[0].get("IDAliases", {}).get(provider))
+        shard = edit((IDENTITIES / "provider-mappings" / f"{provider}.json").as_posix())
+        rebuilt, removed = [], 0
+        for row in shard["Mappings"]:
+            if row["ExternalID"] != external or not row["FirstObservedSeason"] <= season <= row["LastObservedSeason"]:
+                rebuilt.append(row)
+                continue
+            self.assertEqual(target, row["CanonicalPlayerID"])
+            self.assertIn(f"manual.current-identity-adjudication:{decision_id}", row["Sources"])
+            removed += 1
+            if row["FirstObservedSeason"] < season:
+                rebuilt.append({**row, "LastObservedSeason": season - 1})
+            if row["LastObservedSeason"] > season:
+                rebuilt.append({**row, "FirstObservedSeason": season + 1})
+        self.assertEqual(1, removed)
+        self.assertTrue(rebuilt, "Unexpected removal of an entire provider shard")
+        shard["Mappings"] = rebuilt
+
+    return originals, {
+        path: (json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=False) + "\n").encode()
+        for path, payload in payloads.items()
+    }
+
+
+def consumer_inventory(files):
+    """All source/canonical files, except the explicitly non-consumed audit."""
+    return {path: value for path, value in files.items() if path != CONSUMER_EXCLUDED_AUDIT}
+
+
+def consumer_inventory_digest(files):
+    return hashlib.sha256(json.dumps(consumer_inventory(files), sort_keys=True,
+                                     separators=(",", ":")).encode()).hexdigest()
+
+
+def assert_consumer_inventory(self, actual, expected):
+    actual, expected = consumer_inventory(actual), consumer_inventory(expected)
+    differences = sorted(path for path in actual.keys() | expected.keys()
+                         if actual.get(path) != expected.get(path))
+    self.assertFalse(differences,
+                     f"Consumer input equivalence failed: {len(differences)}: {differences[:25]}")
+
+
+def projected_consumer_input(self, root, candidate, files):
+    """Test-only fixture from the same accepted V1 commit, not a producer.
+
+    The full independent migration must prove exact equivalence before this
+    fixture counts as consumer validation. Changed source evidence fails closed.
+    """
+    from nfl_source_data_lib.common import current_source_season
+
+    paths = {PLAYERS.as_posix()} | {
+        (IDENTITIES / "provider-mappings" / f"{hold['Provider']}.json").as_posix()
+        for hold in EXPECTED_CONSUMER_HOLDS
+    }
+    baseline_bytes = {path: (root / path).read_bytes() for path in paths}
+    _, changes = predict_secondary_hold_bytes(
+        self, root, baseline_bytes, EXPECTED_CONSUMER_HOLDS, current_source_season(root),
+    )
+    changes[LEDGER.as_posix()] = (
+        json.dumps(candidate, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
+    ).encode()
+    expected = dict(files)
+    for path, raw in changes.items():
+        self.assertIn(path, files)
+        self.assertNotEqual(files[path][1], hashlib.sha256(raw).hexdigest(),
+                            f"Expected V1 fixture delta: {path}")
+        expected[path] = (files[path][0], hashlib.sha256(raw).hexdigest())
+    return changes, expected
+
+
 @deep_only("full current-source V1/V2 migration parity and rollback; no PR-time replay")
 class CurrentReviewedMigrationReplay(unittest.TestCase):
     def assert_scoped_changes(self, root, before, after):
@@ -59,54 +166,13 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
         self.assertIn(ledger, migrated)
         self.assertEqual(reference[ledger][0], migrated[ledger][0])
         predicted = dict(reference)
-        originals = {}
-        payloads = {}
-        decisions = {d["AdjudicationID"]: d for d in load_json(root / DECISIONS)["Adjudications"]}
         reference_vanished = {(w["AdjudicationID"], w["Provider"], w["ExternalID"])
                               for w in reference_warnings if w["Kind"] == "reviewed-token-vanished-upstream"}
-        from nfl_source_data_lib.identity_model import OPTIONAL_FF_TRANSFER_PROVIDERS
-        self.assertEqual(len(holds), len({(h["Provider"], h["ExternalID"]) for h in holds}))
-
-        def edit(path):
-            if path not in payloads:
-                originals[path] = baseline_bytes[path]
-                payloads[path] = json.loads(originals[path])
-            return payloads[path]
-
         for hold in holds:
-            decision_id, provider, external, target = (hold[key] for key in
-                ("AdjudicationID", "Provider", "ExternalID", "CanonicalPlayerID"))
-            self.assertIn((decision_id, provider, external), reference_vanished)
-            self.assertIn(provider, OPTIONAL_FF_TRANSFER_PROVIDERS)
-            decision = decisions[decision_id]
-            self.assertEqual(decision["TargetCanonicalPlayerID"], target)
-            self.assertEqual("current-provider-reassignment", decision["ResolutionKind"])
-            self.assertIn({"Provider": provider, "ExternalID": external}, decision["ProviderAssignments"])
-            players = edit(PLAYERS.as_posix())["Players"]
-            holders = [row for row in players if row["IDs"].get(provider) == external
-                       or external in row.get("IDAliases", {}).get(provider, [])]
-            self.assertEqual([target], [row["CanonicalPlayerID"] for row in holders])
-            self.assertEqual(external, holders[0]["IDs"].pop(provider))
-            self.assertFalse(holders[0].get("IDAliases", {}).get(provider))
-            shard = edit((IDENTITIES / "provider-mappings" / f"{provider}.json").as_posix())
-            rebuilt, removed = [], 0
-            for row in shard["Mappings"]:
-                if row["ExternalID"] != external or not row["FirstObservedSeason"] <= season <= row["LastObservedSeason"]:
-                    rebuilt.append(row)
-                    continue
-                self.assertEqual(target, row["CanonicalPlayerID"])
-                self.assertIn(f"manual.current-identity-adjudication:{decision_id}", row["Sources"])
-                removed += 1
-                if row["FirstObservedSeason"] < season:
-                    rebuilt.append({**row, "LastObservedSeason": season - 1})
-                if row["LastObservedSeason"] > season:
-                    rebuilt.append({**row, "FirstObservedSeason": season + 1})
-            self.assertEqual(1, removed)
-            self.assertTrue(rebuilt, "Unexpected removal of an entire provider shard")
-            shard["Mappings"] = rebuilt
-
-        for path, payload in payloads.items():
-            raw = (json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=False) + "\n").encode()
+            self.assertIn((hold["AdjudicationID"], hold["Provider"], hold["ExternalID"]),
+                          reference_vanished)
+        originals, changes = predict_secondary_hold_bytes(self, root, baseline_bytes, holds, season)
+        for path, raw in changes.items():
             predicted[path] = (reference[path][0], hashlib.sha256(raw).hexdigest())
         differences = sorted(name for name in predicted.keys() | migrated.keys()
                              if name != ledger and predicted.get(name) != migrated.get(name))
@@ -120,6 +186,7 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
         candidate = verified_current_migration_candidate(self, SOURCE)
         original_effective = load_redirect_map(SOURCE)
         original = shadow_snapshot(SOURCE)
+        _, consumer_expected = projected_consumer_input(self, SOURCE, candidate, original[0])
         expected_receipts = candidate["ReviewedMergeReceipts"]
         self.assertEqual(45, len(expected_receipts))
         self.assertEqual(65, sum(len(row["Duplicates"]) for row in expected_receipts))
@@ -240,6 +307,10 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             rollback_files = self.assert_output_parity(root, reference[0], once[0], reference_hold_bytes,
                                                        holds, reference_result["identityWarnings"], observation_season)
             print("MIGRATION_ALLOWED_SECONDARY_HOLDS " + json.dumps(holds, sort_keys=True), flush=True)
+            self.assertCountEqual(holds, EXPECTED_CONSUMER_HOLDS)
+            assert_consumer_inventory(self, once[0], consumer_expected)
+            print(f"#1768 actual migrated consumer input base={base} "
+                  f"sha256={consumer_inventory_digest(once[0])}", flush=True)
             impact = compare_persisted_mapping_evidence(
                 reference_mapping_evidence, capture_persisted_mapping_evidence(root),
                 observation_season=observation_season,
