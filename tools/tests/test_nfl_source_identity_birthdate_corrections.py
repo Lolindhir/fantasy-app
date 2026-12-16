@@ -463,7 +463,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(v1, snapshot(accepted))
 
     def test_sleeper_only_identity_remains_usable_with_quarantined_external_claim(self):
-        from nfl_source_data_lib.canonical_identity import identity_lookup
+        from nfl_source_data_lib.canonical_identity import identity_lookup, provider_mapping_lookup
         from nfl_source_data_lib.materialize import _materialize_converged
         from provider_mapping_store import load_provider_mappings
         from sleeper_identity_resolver import SleeperIdentityResolver
@@ -550,6 +550,11 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual("2", held["SuppressedIDs"]["ESPN"])
             self.assertEqual("3000", held["SuppressedIDs"]["Sleeper"])
             mappings = load_provider_mappings(root)
+            # Verify actual generic temporal reader as well as Sleeper and
+            # canonical link lookups. The rejected claim cannot resolve to
+            # the fantasy-only player, while proven historical ownership stays.
+            self.assertEqual(owner, provider_mapping_lookup(mappings, "ESPN", "2", 2025))
+            self.assertNotEqual(fantasy, provider_mapping_lookup(mappings, "ESPN", "2", 2026))
             self.assertFalse(any(row["Provider"] == "ESPN" and row["CanonicalPlayerID"] == fantasy
                                  for row in mappings["Mappings"]))
             self.assertTrue(any(row["Provider"] == "ESPN" and row["ExternalID"] == "2"
@@ -575,6 +580,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
 
     def test_real_reviewed_transfer_history_survives_later_suspension(self):
         """Actual raw CSV/archived App replay, not an injected mapping reconciliation."""
+        from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
         from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
         from nfl_source_data_lib.materialize import _materialize_converged
         from provider_mapping_store import load_provider_mappings
@@ -722,6 +728,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                                  for row in suspended_impact["ChangedTokenIntervals"]))
             self.assertEqual(expected_prior, [row for row in token_intervals(after)
                                               if row["LastObservedSeason"] < 2026])
+            self.assertEqual(source, provider_mapping_lookup(after, "ESPN", "2", 2025))
+            self.assertNotEqual(source, provider_mapping_lookup(after, "ESPN", "2", 2026))
             self.assertEqual(reconciliations, token_intervals(after, "HistoricalMappingReconciliations"))
             self.assertEqual([], token_intervals(after, "Conflicts"))
             self.assertEqual(set(initial), set(players()))
@@ -738,6 +746,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
 
     def test_real_secondary_transfer_survives_absence_and_reappearance(self):
         """Kevin White pattern: actual prior transfer, then an optional ID vanishes."""
+        from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
         from nfl_source_data_lib.identity import build_identities_with_reviewed_isolation
         from nfl_source_data_lib.materialize import _materialize_converged
         from provider_mapping_store import load_provider_mappings
@@ -849,6 +858,9 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(expected, absent["identityWarnings"])
             self.assertEqual(evidence, token_evidence())
             self.assertEqual("900", players()[target]["IDs"]["Yahoo"])
+            mappings = load_provider_mappings(root)
+            self.assertEqual(source, provider_mapping_lookup(mappings, "Yahoo", "900", 2025))
+            self.assertEqual(target, provider_mapping_lookup(mappings, "Yahoo", "900", 2026))
             once = snapshot()
             self.assertEqual(expected, run()["identityWarnings"])
             self.assertEqual(once, snapshot())
