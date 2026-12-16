@@ -139,6 +139,14 @@ Shared canonical source facts remain in their repository-owned `data-source/**` 
 - Durable Fantasy workspace State, Knowledge, Decisions, boards, baselines, reviews and similar persisted analysis remain subject to their existing explicit-approval rules; administrative Issue bookkeeping is not such persistence and does not expand those permissions.
 - `origin:automation` is reserved in the label contract but does not authorize current scheduled monitoring or automation to create Issues. Automatic Issue creation requires a separate explicit automation contract.
 
+## Publication of manual Fantasy Management documentation
+
+- Default to a small, direct commit to the default branch for explicitly approved, human-maintained Fantasy Management documentation (e.g. postmortems, analyses, qualitative decision rules, personal strategy and agent guidance). Do not introduce a pull request, manually trigger CI, or wait for optional CI merely because Markdown documentation was changed.
+- Before a direct commit, check the actual scope, current file contents, applicable repository protection and mandatory validation requirements; perform a proportionate content/diff self-review, preserve existing approvals and canonical ownership, then verify the committed file on the default branch and synchronize the owning Issue where applicable. Record actual validation status; do not claim unrun checks passed.
+- This default applies only to changes with no technical runtime, generation, deployment, schema, machine-consumed configuration, data ownership, automated persistence or publication-contract effects. File extension alone is insufficient. In particular, Handbook/build inputs, protected league philosophy changes, executable or machine-consumed artifacts, pipeline packages and technical contracts remain subject to their own applicable governance, validation and publication requirements.
+- Never bypass required checks, branch protection, review, source-specific publication gates or authorization boundaries. If an applicable gate requires a pull request or CI, use it and explain the concrete reason. Existing automatically triggered checks remain unchanged; report material failures when known. Do not change CI configuration or repository protections to make direct commits possible.
+- This is a publication-path preference, not blanket permission to persist analyses, decisions, rules, Knowledge, State, baselines, or modify sealed records. Existing explicit-approval and integrity requirements remain in force.
+
 ## Source, knowledge and analysis separation
 
 Use this mental model:
