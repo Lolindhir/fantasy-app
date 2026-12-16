@@ -865,6 +865,46 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(expected, run()["identityWarnings"])
             self.assertEqual(once, snapshot())
 
+            # Raw secondary evidence on a genuinely unlinked Sleeper row is
+            # neither absent nor a second canonical owner. Hold the disputed
+            # current token, not the already-proven independent effects.
+            from dataclasses import replace
+            sleeper_path = root / "data-source/providers/sleeper/test.json"
+            sleeper_path.parent.mkdir(parents=True, exist_ok=True)
+            sleeper_path.write_text(json.dumps({"99": {
+                "player_id": "99", "position": "WR", "birth_date": "1990-01-01",
+                "team": None, "yahoo_id": "900",
+            }}))
+            datasets["sleeper.players"] = replace(datasets["nflverse.players"],
+                id="sleeper.players", raw_path=sleeper_path, source_format="json")
+            before_players = players()
+            held = run()
+            self.assertTrue(held["converged"])
+            expected_hold = {"AdjudicationID": decision["AdjudicationID"], "Provider": "Yahoo",
+                             "ExternalID": "900", "CanonicalPlayerID": target}
+            self.assertEqual([expected_hold], held["reviewedSecondaryHolds"])
+            self.assertEqual([{"Kind": "reviewed-secondary-token-held", **expected_hold}],
+                             held["identityWarnings"])
+            self.assertEqual(set(before_players), set(players()))
+            del before_players[target]["IDs"]["Yahoo"]
+            self.assertEqual(before_players, players())
+            held_evidence = token_evidence()
+            self.assertEqual(evidence["HistoricalMappingReconciliations"],
+                             held_evidence["HistoricalMappingReconciliations"])
+            self.assertEqual([], held_evidence["Conflicts"])
+            self.assertEqual([row for row in evidence["Mappings"] if row["LastObservedSeason"] < 2026],
+                             held_evidence["Mappings"])
+            mappings = load_provider_mappings(root)
+            self.assertEqual(source, provider_mapping_lookup(mappings, "Yahoo", "900", 2025))
+            self.assertIsNone(provider_mapping_lookup(mappings, "Yahoo", "900", 2026))
+            before = snapshot()
+            self.assertEqual(held["identityWarnings"], run()["identityWarnings"])
+            self.assertEqual(before, snapshot())
+            # Removing the unlinked raw claim does not itself revive a hold.
+            sleeper_path.write_text(json.dumps({"99": {"player_id": "99"}}))
+            self.assertEqual(held["identityWarnings"], run()["identityWarnings"])
+            self.assertIsNone(provider_mapping_lookup(load_provider_mappings(root), "Yahoo", "900", 2026))
+
             # A real renewed claim is not an absence warning. A claim on
             # another person instead suspends the entire reviewed decision.
             write_csv(ff, [old, new], fields)

@@ -519,20 +519,33 @@ def original_secondary_transfer_claim_absent(
     token: tuple[str, str],
     anchors: set[tuple[str, str]],
 ) -> bool:
-    """Prove absence in original current input, not in filtered candidates.
+    """The existing missing-observation policy remains strictly absent-only."""
+    return secondary_transfer_observation(datasets, observation_season, ff_rows, token, anchors) == "absent"
 
-    Only secondary FF namespaces with an explicit crosswalk column qualify.
-    Inspect additional current NFL and Sleeper fields, even where the graph
-    would ignore them. An observed token anywhere, or a replacement value
-    on a reviewed person's row, is not missing evidence.
+
+def secondary_transfer_observation(
+    datasets: dict[str, Dataset],
+    observation_season: int,
+    ff_rows: list[dict[str, str]],
+    token: tuple[str, str],
+    anchors: set[tuple[str, str]],
+    *,
+    linked_sleeper_ids: frozenset[str] | None = None,
+) -> str:
+    """Classify original evidence before graph filtering.
+
+    A single exact claim on an unlinked, strongly unanchored Sleeper row
+    is disputed, not absent and not a proven second owner. All other
+    counterclaims or malformed inputs remain ineligible for local hold.
+    linked_sleeper_ids is the actual persisted/current candidate population.
     """
     provider, external = token
     if provider not in OPTIONAL_FF_TRANSFER_PROVIDERS:
-        return False
+        return "blocked"
     field = FF_ID_FIELDS[provider]
     if not ff_rows or any(field not in row or None in row or None in row.values()
                           for row in ff_rows):
-        return False
+        return "blocked"
 
     def counterclaim(row, *, sleeper_key=None):
         value = clean(row.get(field))
@@ -548,13 +561,13 @@ def original_secondary_transfer_claim_absent(
         )
 
     if any(counterclaim(row) for row in ff_rows):
-        return False
+        return "blocked"
     # The NFL identity input is required. Current roster/stat partitions
     # provide supplementary evidence if present; they do not supply these
     # secondary graph tokens. Do not treat historical partitions as current.
     players = datasets.get("nflverse.players")
     if players is None or not players.raw_path.is_file():
-        return False
+        return "blocked"
     for name in ("nflverse.players", "nflverse.rosters", "nflverse.weekly-rosters",
                  "nflverse.player-stats"):
         dataset = datasets.get(name)
@@ -565,24 +578,38 @@ def original_secondary_transfer_claim_absent(
             path = path.parent / path.name.replace("{season}", str(observation_season))
         if not path.is_file():
             if name == "nflverse.players":
-                return False
+                return "blocked"
             continue
         for row in iter_csv(path):
             if field not in row:
                 break  # CSV schema has no claim for this namespace.
             if None in row or None in row.values() or counterclaim(row):
-                return False
+                return "blocked"
     sleeper = datasets.get("sleeper.players")
     if sleeper is not None:
         if not sleeper.raw_path.is_file():
-            return False
+            return "blocked"
         raw = load_json(sleeper.raw_path)
         if not isinstance(raw, dict) or not raw:
-            return False
+            return "blocked"
+        disputed = []
         for key, row in raw.items():
-            if not isinstance(row, dict) or counterclaim(row, sleeper_key=key):
-                return False
-    return True
+            if not isinstance(row, dict):
+                return "blocked"
+            if not counterclaim(row, sleeper_key=key):
+                continue
+            # This is not a same-person guess or an inactivity exception.
+            # Only an exact token on an unlinked row with no strong anchor
+            # can be held locally; an anchored/replacement claim is blocked.
+            if (linked_sleeper_ids is None or str(key) in linked_sleeper_ids
+                    or clean(row.get("player_id")) != str(key)
+                    or clean(row.get(field)) != external
+                    or any(clean(row.get(FF_ID_FIELDS[p])) for p in ANCHOR_ID_KEYS)):
+                return "blocked"
+            disputed.append(str(key))
+        if disputed:
+            return "disputed" if len(disputed) == 1 else "blocked"
+    return "absent"
 
 
 def raw_identity_candidates(

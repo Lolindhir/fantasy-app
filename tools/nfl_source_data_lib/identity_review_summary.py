@@ -45,6 +45,12 @@ def identity_review_summary(
                 annotations.append("::warning title=Identity review evidence inconsistent::" + _annotation(decision))
             elif decision not in suspended:
                 suspended[decision] = item
+        elif kind == "reviewed-secondary-token-held":
+            line = (f"{decision}: disputed current secondary token "
+                    f"{_plain(item.get('Provider'))}/{_plain(item.get('ExternalID'))} held; "
+                    f"previous target={_plain(item.get('CanonicalPlayerID'))}; independent effects retained")
+            summary.append(f"- Identity review: {_markdown(line)}")
+            annotations.append("::warning title=Reviewed secondary identity token held::" + _annotation(line))
         elif kind == "reviewed-token-vanished-upstream":
             line = (f"{decision}: reviewed token "
                     f"{_plain(item.get('Provider'))} {_plain(item.get('ExternalID'))} no longer reported upstream")

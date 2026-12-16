@@ -407,8 +407,51 @@ class RetainedUnobservedTransferTests(unittest.TestCase):
             self.assertFalse(absent(missing))
             sleeper.write_text(json.dumps({"12": {"yahoo_id": "901"}}))
             self.assertFalse(absent(missing))
+            from nfl_source_data_lib.identity_sources import secondary_transfer_observation
+            def state(linked=frozenset()):
+                return secondary_transfer_observation(datasets, SEASON, missing,
+                    ("Yahoo", "900"), anchors, linked_sleeper_ids=linked)
+            sleeper.write_text(json.dumps({"99": {"player_id": "99", "yahoo_id": "900"}}))
+            self.assertEqual("disputed", state())
+            self.assertEqual("blocked", state(frozenset({"99"})))
+            sleeper.write_text(json.dumps({"99": {"player_id": "99", "yahoo_id": "900", "espn_id": "1"}}))
+            self.assertEqual("blocked", state())
+            sleeper.write_text(json.dumps({"99": {"player_id": "99", "yahoo_id": "900"},
+                                           "98": {"player_id": "98", "yahoo_id": "900"}}))
+            self.assertEqual("blocked", state())
             sleeper.unlink()
             self.assertFalse(absent(missing))
+
+    def test_completed_hold_requires_all_other_effects_and_receipt(self):
+        from nfl_source_data_lib.identity import _proven_secondary_hold
+        decision, token, players, mappings, season, claims = self.evidence()
+        self.assertIsNotNone(_proven_secondary_hold(decision, token, players, mappings, season, claims))
+        del players[0]["IDs"]["Yahoo"]
+        mappings["Mappings"].pop()
+        self.assertIsNotNone(_proven_secondary_hold(decision, token, players, mappings, season, claims))
+        self.assertIsNone(_reviewed_transfer_absence_anchors(decision, token, players, mappings, season, claims))
+        self.assertIsNone(_proven_secondary_hold(decision, token, players, mappings, season, {}))
+        mappings["HistoricalMappingReconciliations"].clear()
+        self.assertIsNone(_proven_secondary_hold(decision, token, players, mappings, season, claims))
+
+    def test_hold_withdraws_only_current_mapping_and_keeps_provenance(self):
+        from nfl_source_data_lib.provider_mappings import hold_reviewed_secondary_intervals
+        from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
+        decision, token, _, mappings, season, _ = self.evidence()
+        mappings["Mappings"][-1].update(FirstObservedSeason=2025, LastObservedSeason=2027)
+        hold = {"Provider": token[0], "ExternalID": token[1],
+                "CanonicalPlayerID": decision["TargetCanonicalPlayerID"],
+                "AdjudicationID": decision["AdjudicationID"]}
+        result = hold_reviewed_secondary_intervals(mappings, [hold], season)
+        self.assertEqual(mappings["HistoricalMappingReconciliations"],
+                         result["HistoricalMappingReconciliations"])
+        self.assertEqual(result, hold_reviewed_secondary_intervals(result, [hold], season))
+        for year in (2025, 2027):
+            self.assertEqual(decision["TargetCanonicalPlayerID"], provider_mapping_lookup(result, *token, year))
+        self.assertIsNone(provider_mapping_lookup(result, *token, season))
+        with self.assertRaises(ValueError):
+            hold_reviewed_secondary_intervals(mappings, [{**hold, "CanonicalPlayerID": "other"}], season)
+
 
 
 class TransferReasonTests(unittest.TestCase):
