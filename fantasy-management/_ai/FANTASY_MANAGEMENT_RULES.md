@@ -256,6 +256,21 @@ Production from vacated opportunity remains evidence that a player could functio
 
 When opportunity was mixed, state the dependency explicitly, evaluate the returning competition and lower forward-looking confidence until the player demonstrates that the role is retained under more normal conditions.
 
+### Situational opportunity and longitudinal role assessment
+
+For material player-role evaluations and close start/sit decisions, complement weekly aggregate snaps, routes, carries and targets with situational evidence where reliably available. Distinguish competitive game state, lead protection, catch-up/two-minute situations, passing downs, red-zone/goal-line work, drive rotation and the availability of competing players. High aggregate usage does not by itself establish a dominant sustainable role; lower aggregate usage does not by itself establish role loss. Late-game production still counts for weekly fantasy scoring; its significance as evidence for a durable role must be assessed separately.
+
+Use the existing Opportunity provenance guardrail to separate earned, vacated and mixed opportunity. Where comparable evidence exists, evaluate:
+- **Role level:** present volume and quality of opportunity;
+- **Role direction:** expansion, decline, stability or a material trend break;
+- **Role stability:** variability across games and comparable situations;
+- **Role dependency:** competition, availability, offensive context and game script;
+- **Role security:** evidence for retaining the role within the relevant decision horizon.
+
+As a practical review window, consider the last four actually played games and a suitable longer comparison period where available; explicitly account for byes, missed or limited games, role changes and changed competition. Four games are not a validated minimum sample or a hard eligibility threshold. Compare like denominators and report exceptions; do not mechanically average away a well-supported regime change. Where coverage is insufficient, disclose the gap and lower confidence rather than extrapolating or inventing a timeline.
+
+For opportunity counts, distinguish carries and targets from receptions (do not double-count a target and its reception); distinguish drive opportunity from on-field drive participation, which requires separate evidence. Identify qualitative analyst observations as such and keep them separate from directly verified play-by-play facts. No universal garbage-time cutoff, quantitative situational weighting, role score or model adjustment is authorized by this rule. Empirical validation remains separate in Issue #1780; use the existing shared PBP source and completeness gates.
+
 ### Sleeper depth-chart interpretation
 
 Current generated player data may expose the Sleeper fields `SleeperDepthChartPosition` and `SleeperDepthChartOrder`.
@@ -316,6 +331,18 @@ Always explain the label.
 ## 12. Team-window strategy
 
 For Mighty Giants, the active personal decision horizon is owned by `fantasy-management/decisions/MIGHTY_GIANTS_STRATEGY.md`, mandatory according to Fantasy workspace AGENTS. Apply the approved horizon consistently to the full comparison set; distinguish current-season lineup tasks from longer-term transaction decisions when the strategy specifies that separation. Dynamic evidence can change a recommendation but cannot silently change the approved strategy. Propose durable changes for explicit user approval; follow the strategy's change-history and persistence rules.
+
+### Strategy Alignment Gate
+
+Before a material roster, waiver, trade, draft, retention or lineup recommendation, identify the approved strategic horizon and the concrete decision objective, then evaluate the complete realistic alternative set on that same basis. For Mighty Giants, the active strategy above is mandatory; do not infer a new window merely from a loss, a question or a short-term ranking. Distinguish approved goals, working hypotheses, intended actions and executed transactions. If current evidence materially conflicts with the active strategy, disclose the conflict and propose a change for explicit approval rather than silently changing the objective.
+
+Separate decision objectives as applicable:
+- **Weekly lineup:** seek the best legal lineup for the actual matchup and applicable risk budget, with verified availability, locks and substitution options.
+- **Win-now transactions:** assess marginal contribution to the approved current contention window, together with full asset/slot/cap cost.
+- **Reload / rebuild:** assess future starter quality, role paths, asset value and liquidity over the approved contention horizon, distinguishing near-term evidence from near-term scoring utility.
+- **Offseason retention:** apply the acquisition/retention separation and next-cycle retention line in ROSTER_ARCHITECTURE.md, including realistic cap, draft, roster capacity and exit paths.
+
+Lineup and transaction objectives can coexist at different horizons. If the approved strategy assigns no independent transaction value to remaining-season points, those points alone must not justify sacrificing a better future asset for a short-term add, drop or trade. This does not relax legal lineup obligations, authorize intentional underperformance, eliminate current games as evidence of future roles, or override specific coverage/roster/approval requirements. Evaluate conflicting goals explicitly rather than blending them into an unexplained player rank. No automatic change of strategy or new numerical objective function is implied.
 
 Do not automatically treat Mighty Giants as a rebuild team.
 
