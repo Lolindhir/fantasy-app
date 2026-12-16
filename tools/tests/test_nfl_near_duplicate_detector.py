@@ -332,6 +332,19 @@ class IdentityReviewSummaryTests(unittest.TestCase):
         self.assertIn("bad-rosters.json", lines[-1])
         self.assertIn("bad-rosters.json", annotations[0])
 
+    def test_core_warning_remains_actionable_without_review_enrichment(self):
+        from nfl_source_data_lib.identity_review_summary import identity_review_summary
+        lines, annotations = identity_review_summary([{
+            "Kind": "reviewed-decision-suspended", "AdjudicationID": "fixture",
+            "Reason": "changed", "AffectedCanonicalPlayerIDs": ["A"],
+            "Provider": "Yahoo", "ExternalID": "123",
+        }])
+        self.assertIn("unknown=1", lines[0])
+        self.assertIn("token=Yahoo/123", lines[-1])
+        self.assertIn("affected IDs=A", lines[-1])
+        self.assertEqual(1, len(annotations))
+        self.assertIn("token=Yahoo/123", annotations[0])
+
     def test_legacy_warning_and_untrusted_text_do_not_create_actions_commands(self):
         from nfl_source_data_lib.identity_review_summary import identity_review_summary
         lines, annotations = identity_review_summary([

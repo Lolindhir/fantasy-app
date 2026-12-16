@@ -264,8 +264,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             write_registry(root)
             write_players(root, "2003-03-10")
             write_supporting_sources(root)
-            # Complete a small valid upstream league scope for positive R1
-            # evidence; no scoring, consumer cache or Derived dependency.
+            # Optional league evidence must not enter the Source writer or
+            # change its deterministic core warning.
             manifest = root / "data-source/leagues/test-league/manifest.json"
             manifest.write_text(json.dumps({
                 "CanonicalLeagueID": "test-league",
@@ -340,13 +340,13 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             warning = result["identityWarnings"][0]
             self.assertEqual(decision["AdjudicationID"], warning["AdjudicationID"])
             self.assertEqual("reviewed-target-provider-value", warning["Reason"])
-            self.assertEqual("R1", warning["ReviewRelevance"]["Classification"])
-            self.assertEqual([{"CanonicalLeagueID": "test-league", "Season": 2026}],
-                             warning["ReviewRelevance"]["RosteredLeagues"])
+            self.assertNotIn("ReviewRelevance", warning)
+            self.assertEqual({source, target}, set(warning["AffectedCanonicalPlayerIDs"]))
+            self.assertIn("2000", warning["AffectedSleeperIDs"])
             self.assertFalse((root / "data-derived").exists())
 
-            # Invalid unrelated league review evidence must not block the
-            # already safe Source graph; preserve the first league's R1 witness.
+            # Invalid unrelated league review evidence must not block or
+            # change the accepted Source result. Classification is post-source.
             other_manifest = root / "data-source/leagues/other-league/manifest.json"
             other_manifest.parent.mkdir(parents=True)
             other_manifest.write_text(json.dumps({
@@ -367,11 +367,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             result = _materialize_converged(root, datasets, persist_reviewed=True,
                                             isolate_reviewed_drift=True)
             self.assertTrue(result["converged"])
-            relevance = result["identityWarnings"][0]["ReviewRelevance"]
-            self.assertEqual("R1", relevance["Classification"])
-            self.assertEqual([{"CanonicalLeagueID": "other-league", "Season": 2026}],
-                             relevance["UnknownLeagues"])
-            self.assertEqual(1, len(relevance["EvidenceIssues"]))
+            self.assertEqual([warning], result["identityWarnings"])
             self.assertEqual(once, snapshot())
             # Exercise the actual runtime post-audit's read-only graph entry,
             # including suspension, rather than calling the legacy builder.

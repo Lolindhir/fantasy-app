@@ -114,17 +114,19 @@ class LegacyPublicationTests(unittest.TestCase):
         for path in (raw, meta, diagnostic, other):
             path.unlink()
 
-    def test_full_scope_roster_and_league_races_require_rebuild(self):
+    def test_review_only_roster_and_league_races_do_not_require_rebuild(self):
         workflow = (TOOLS.parent / ".github/workflows/sync-nfl-source-data.yml").read_text()
         start = workflow.index("          materialize_input_pathspecs=(")
         end = workflow.index("          # Returns 0 after a successful push.", start)
         setup = workflow[start:end]
         paths = {
-            "data-source/providers/sleeper/leagues/123/league.json": True,
-            "data-source/providers/sleeper/leagues/123/rosters.json": True,
-            "data-source/providers/sleeper/leagues/123/matchups/01.json": False,
+            "data-source/providers/sleeper/leagues/123/league.json": set(),
+            "data-source/providers/sleeper/leagues/123/rosters.json": set(),
+            "data-source/providers/sleeper/leagues/123/matchups/01.json": set(),
+            "data-source/providers/sleeper/players/raw-latest.json": {"full", "game-finality"},
+            "data-source/leagues/test/manifest.json": {"full", "game-finality", "injuries"},
         }
-        for path, is_input in paths.items():
+        for path, input_scopes in paths.items():
             previous = self.git("rev-parse", "HEAD").strip()
             self.put(path)
             self.git("add", "-A")
@@ -132,7 +134,7 @@ class LegacyPublicationTests(unittest.TestCase):
             for scope in ("full", "game-finality", "schedule-odds", "injuries"):
                 with self.subTest(path=path, scope=scope):
                     self.assert_status(
-                        int(scope == "full" and is_input),
+                        int(scope in input_scopes),
                         self.run_helper(setup + '\ngit diff --quiet "$1" HEAD -- "${materialize_input_pathspecs[@]}"',
                                         scope, previous),
                     )

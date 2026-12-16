@@ -887,7 +887,7 @@ def review_queue_summary(report: dict[str, Any]) -> list[str]:
     lines = ["### Identity review queue (read-only)",
              f"- Cases: {len(report['Cases'])}; observed R1={report['ByRelevance'].get('R1', 0)}, "
              f"unknown={report['ByRelevance'].get('unknown', 0)}",
-             "- Snapshot freshness not certified; no case is automatically dismissed or merged.",
+             "- Post-source review snapshot; league evidence may differ from the accepted writer input. Freshness not certified; no case is automatically dismissed or merged.",
              f"- Configured leagues observed: {len(report['ObservedConfiguredLeagues'])}/{len(report['ConfiguredLeagues'])}"]
     historical = report.get("HistoricalCrosswalkEvidence")
     if historical is not None:

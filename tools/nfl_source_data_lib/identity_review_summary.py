@@ -75,6 +75,8 @@ def identity_review_summary(
             reason = _plain(item.get("Reason") or "unspecified")
             ids = ", ".join(sorted({_plain(cid) for cid in item.get("AffectedCanonicalPlayerIDs") or []}))
             line = f"{decision}: {reason}; relevance={relevance}; affected IDs={ids or 'unknown'}"
+            if item.get("Provider") and item.get("ExternalID"):
+                line += f"; token={_plain(item['Provider'])}/{_plain(item['ExternalID'])}"
             observed = evidence.get("ObservedClassification")
             if observed and observed != relevance:
                 line += f"; observed={_plain(observed)}"
