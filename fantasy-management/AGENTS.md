@@ -53,6 +53,8 @@ Before evaluating, changing, recommending or operationalizing league-wide rules,
 
 For Fantasy workspace tasks, read these files as needed:
 
+For every Mighty Giants management analysis or recommendation (including roster, waiver, trade, draft, lineup and season-window decisions), read `fantasy-management/decisions/MIGHTY_GIANTS_STRATEGY.md` in full before making recommendations. It is the single active personal strategy, not current league/player facts or a league rule. Follow its maintenance and explicit user-approval requirements; distinguish approved objectives, operational intentions, working hypotheses and executed transactions. Re-derive dynamic values from canonical sources. If it is unavailable or conflicts with current facts/rules, disclose the gap and do not invent or silently change the strategy. This requirement does not activate automated persistence or supersede task-specific rules.
+
 For any trade negotiation, trade outreach, counteroffer, follow-up, manager-tendency or counterparty-communication task, `fantasy-management/_ai/TRADE_NEGOTIATION_RULES.md` is additionally mandatory and must be read before applying owner profiles or negotiation history.
 
 For any Trade Decision Record creation or sealing, historical trade reconstruction, trade review or portfolio-level trade process review, `fantasy-management/_ai/TRADE_DECISION_RECORDS.md` is additionally mandatory and must be read before persisting or evaluating the decision state.

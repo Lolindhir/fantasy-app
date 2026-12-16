@@ -315,6 +315,8 @@ Always explain the label.
 
 ## 12. Team-window strategy
 
+For Mighty Giants, the active personal decision horizon is owned by `fantasy-management/decisions/MIGHTY_GIANTS_STRATEGY.md`, mandatory according to Fantasy workspace AGENTS. Apply the approved horizon consistently to the full comparison set; distinguish current-season lineup tasks from longer-term transaction decisions when the strategy specifies that separation. Dynamic evidence can change a recommendation but cannot silently change the approved strategy. Propose durable changes for explicit user approval; follow the strategy's change-history and persistence rules.
+
 Do not automatically treat Mighty Giants as a rebuild team.
 
 Evaluate the window from current data: previous placement, points production, point differential, roster strength, pick inventory, salary/cap state and playoff format.
