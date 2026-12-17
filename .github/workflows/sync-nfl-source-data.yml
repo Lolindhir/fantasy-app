@@ -553,9 +553,22 @@ jobs:
           fi
 
           if [[ "${reviewed_migration:-false}" == "true" ]]; then
-            # The exact-input rehearsal also includes the mandatory App identity
-            # audit. Be conservative for the one-time cutover, not routine sync.
-            materialize_input_pathspecs+=(data-canonical data-meta public/data/Players.json data-source/league-registry.json)
+            # AR12/AR13: the initial migration binds the complete source/canonical
+            # output inventory AND the transitive mandatory population audit inputs.
+            # Protect entire roots, including league ownership, external signals,
+            # valuation, catalogs, configuration and audit implementations. Apply
+            # this conservative boundary only to the explicitly approved cutover.
+            materialize_input_pathspecs=(
+              data-source
+              data-canonical
+              data-derived
+              data-meta
+              fantasy-management
+              public
+              tools
+              .github
+              .ai-context
+            )
           fi
 
           # Returns 0 after a successful push. Returns 1 when a materialization input
@@ -579,10 +592,19 @@ jobs:
                   echo "Schedule-odds history remains shallow after fetch; failing closed." >&2
                   exit 1
                 fi
+              elif [[ "${reviewed_migration:-false}" == "true" ]]; then
+                if ! git fetch origin main; then
+                  echo "Cannot establish current migration publication basis; failing closed." >&2
+                  return 1
+                fi
               else
                 git fetch origin main
               fi
-              if ! git diff --quiet "$base_sha" origin/main -- "${materialize_input_pathspecs[@]}"; then
+              if [[ "${reviewed_migration:-false}" == "true" ]]; then
+                if ! require_reviewed_migration_basis "$base_sha" origin/main "${materialize_input_pathspecs[@]}"; then
+                  return 1
+                fi
+              elif ! git diff --quiet "$base_sha" origin/main -- "${materialize_input_pathspecs[@]}"; then
                 echo "Materialization inputs changed on main; rebuild required."
                 return 1
               fi
@@ -591,6 +613,14 @@ jobs:
                 git rebase --abort || true
                 echo "Rebase of validated canonical commit failed; failing closed." >&2
                 exit 1
+              fi
+              if [[ "${reviewed_migration:-false}" == "true" ]]; then
+                # A rebase must not invalidate the already approved full output
+                # inventory. An error here is terminal, before the next push.
+                if ! assert_reviewed_migration_output_digest; then
+                  echo "Approved migration output changed after rebase; refusing publication." >&2
+                  return 1
+                fi
               fi
               base_sha="$(git rev-parse HEAD~1)"
             done
@@ -1032,7 +1062,7 @@ jobs:
             if [[ "$reviewed_migration" == "true" ]]; then
               # Recheck exact approved output after normal V2 no-op and the
               # mandatory post-audit, before staging or any auxiliary write.
-              PYTHONPATH=tools python3 -c 'from pathlib import Path; import sys; from nfl_source_data_lib.reviewed_migration_admission import assert_approved_migration_output; assert_approved_migration_output(Path.cwd(), sys.argv[1])' "$REVIEWED_MIGRATION_OUTPUT_SHA256"
+              assert_reviewed_migration_output_digest
               assert_reviewed_migration_write_set
               echo "- Approved output inventory SHA-256: $REVIEWED_MIGRATION_OUTPUT_SHA256 (verified after V2 no-op and audit)" >> "$GITHUB_STEP_SUMMARY"
             else

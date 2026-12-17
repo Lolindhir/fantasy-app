@@ -177,6 +177,117 @@ class LegacyPublicationTests(unittest.TestCase):
         self.put("data-source/new.json")
         self.assert_status(1, self.run_helper("assert_reviewed_migration_write_set"))
 
+    def test_reviewed_cutover_protects_inventory_and_transitive_audit_inputs(self):
+        workflow = (TOOLS.parent / ".github/workflows/sync-nfl-source-data.yml").read_text()
+        start = workflow.index("          materialize_input_pathspecs=(")
+        end = workflow.index("          # Returns 0 after a successful push.", start)
+        setup = "reviewed_migration=true\n" + workflow[start:end]
+        paths = (
+            "data-source/leagues/test/seasons/2026/members.json",
+            "data-source/leagues/test/seasons/2026/rosters.json",
+            "data-source/market/unrelated-to-identity.json",
+            "data-canonical/nfl/combine/2024.json",
+            "data-derived/player-valuation/test/2026/snapshot.json",
+            "data-meta/test/metadata.json",
+            "fantasy-management/generated/operations/external-signal-relevance.json",
+            "fantasy-management/automation/player-signal-materialization.json",
+            "fantasy-management/_ai/scripts/audit_player_signal_population_policy.py",
+            "public/data/League.json",
+            "tools/identity.py",
+            ".github/workflows/sync-nfl-source-data.yml",
+            ".ai-context/manual/player-identity.yaml",
+            "unrelated-ui.md",
+        )
+        for path in paths:
+            with self.subTest(path=path):
+                previous = self.git("rev-parse", "HEAD").strip()
+                self.put(path)
+                self.git("add", "-A")
+                self.git("commit", "-qm", "concurrent fixture")
+                self.assert_status(0 if path == "unrelated-ui.md" else 2, self.run_helper(
+                    setup + '\nrequire_reviewed_migration_basis "$1" HEAD "${materialize_input_pathspecs[@]}"',
+                    "full", previous,
+                ))
+
+    def test_reviewed_cutover_publication_aborts_protected_races_and_rechecks_output(self):
+        workflow = (TOOLS.parent / ".github/workflows/sync-nfl-source-data.yml").read_text()
+        start = workflow.index("          materialize_input_pathspecs=(")
+        end = workflow.index("          # Returns 0 after a successful push.", start)
+        setup = workflow[start:end]
+        publisher = workflow.split("          publish_canonical_commit() {\n", 1)[1].split(
+            "\n          }\n", 1
+        )[0]
+
+        def git(root, *args):
+            return subprocess.check_output(["git", "-C", str(root), *args], text=True,
+                                           stderr=subprocess.STDOUT).strip()
+
+        # Protected audit/input and hash-only output paths must reject the
+        # actual non-fast-forward race; outside-root changes can rebase, but
+        # only with a successful fresh output digest check.
+        for race, path, digest_ok in (
+            ("audit", "fantasy-management/generated/operations/external-signal-relevance.json", True),
+            ("valuation", "data-derived/player-valuation/test/2026/latest.json", True),
+            ("league", "data-source/leagues/test/seasons/2026/rosters.json", True),
+            ("inventory", "data-source/market/unrelated.json", True),
+            ("canonical-inventory", "data-canonical/nfl/combine/2024.json", True),
+            ("unrelated", "unrelated-ui.md", True),
+            ("digest-mismatch", "unrelated-ui.md", False),
+        ):
+            with self.subTest(race=race), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                remote = root / "remote.git"
+                writer = root / "writer"
+                candidate = root / "candidate"
+                git(root, "init", "--bare", "--initial-branch=main", str(remote))
+                git(root, "init", "--initial-branch=main", str(writer))
+                git(writer, "config", "user.name", "Fixture")
+                git(writer, "config", "user.email", "fixture@example.invalid")
+                ledger = Path("data-source/nfl/identities/redirects.json")
+                (writer / ledger).parent.mkdir(parents=True)
+                (writer / ledger).write_text("V1")
+                git(writer, "add", ".")
+                git(writer, "commit", "-m", "accepted V1")
+                git(writer, "remote", "add", "origin", str(remote))
+                git(writer, "push", "origin", "HEAD:main")
+                git(root, "clone", str(remote), str(candidate))
+                git(candidate, "config", "user.name", "Fixture")
+                git(candidate, "config", "user.email", "fixture@example.invalid")
+                (candidate / ledger).write_text("V2")
+                git(candidate, "add", ".")
+                git(candidate, "commit", "-m", "validated V2")
+                concurrent_path = writer / path
+                concurrent_path.parent.mkdir(parents=True, exist_ok=True)
+                concurrent_path.write_text("concurrent")
+                git(writer, "add", ".")
+                git(writer, "commit", "-m", "concurrent writer")
+                git(writer, "push", "origin", "HEAD:main")
+
+                # The actual digest calculation is covered by admission tests.
+                # This stub verifies the publisher must call it after a rebase
+                # and must not push if the check rejects the candidate.
+                digest_stub = ("assert_reviewed_migration_output_digest() { "
+                               + "echo RECHECKED; return " + ("0" if digest_ok else "1") + "; }\n")
+                script = (
+                    'source "$1"\nmaterialization_scope=full\nreviewed_migration=true\n'
+                    "push_url=origin\n" + setup + "\n" + digest_stub
+                    + "publish_canonical_commit() {\n" + publisher + "\n}\n"
+                    + "if publish_canonical_commit; then echo PUBLISHED; else echo ABORTED; fi\n"
+                )
+                result = subprocess.run(
+                    ["bash", "-euo", "pipefail", "-c", script, "fixture", str(HELPER)],
+                    cwd=candidate, capture_output=True, text=True, timeout=30,
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+                unrelated = race in ("unrelated", "digest-mismatch")
+                should_publish = unrelated and digest_ok
+                self.assertEqual(unrelated, "RECHECKED" in result.stdout, result.stdout)
+                self.assertIn("PUBLISHED" if should_publish else "ABORTED", result.stdout)
+                git(writer, "fetch", "origin", "main")
+                self.assertEqual("V2" if should_publish else "V1",
+                                 git(writer, "show", f"origin/main:{ledger.as_posix()}"))
+                self.assertEqual("concurrent", git(writer, "show", f"origin/main:{path}"))
+
     def test_legacy_second_pass_counters_and_exit_codes(self):
         expected = {
             "full": {"identityChanged": False, "providerMappingsChanged": False,

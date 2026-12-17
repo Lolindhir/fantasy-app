@@ -179,6 +179,23 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
         self.assertFalse(differences, f"Unexpected V1/V2 output differences: {len(differences)}: {differences[:25]}")
         return originals
 
+    def assert_persisted_v2_repository_invariants(self, root):
+        # Reuse the existing read-only repository suites against the actual
+        # migrated scratch state, not the untouched V1 checkout or a projected
+        # receipt fixture. Keep this within the existing Deep replay.
+        from test_nfl_source_identity_persisted_invariants import PersistedIdentityInvariants
+        from test_nfl_source_current_adjudication_builder import RepositoryAdjudicationBuilderTests
+
+        for case in (PersistedIdentityInvariants, RepositoryAdjudicationBuilderTests):
+            with patch.object(case, "repo_root", root):
+                suite = unittest.defaultTestLoader.loadTestsFromTestCase(case)
+                result = unittest.TestResult()
+                suite.run(result)
+                self.assertFalse(result.skipped, f"{case.__name__} skipped: {result.skipped}")
+                self.assertTrue(result.wasSuccessful(), f"{case.__name__}: {result.errors + result.failures}")
+                self.assertGreater(result.testsRun, 0)
+                print(f"#1768 persisted V2 {case.__name__}: PASS ({result.testsRun} tests)", flush=True)
+
     def test_current_full_materializer_v2_migration_and_rollback(self):
         started = time.monotonic()
         base, initial_status = head(SOURCE), status(SOURCE)
@@ -405,6 +422,9 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             assert_shadow_noop(second, once, shadow_snapshot(root))
             print(f"#1768 current full V2 persisted second strict no-op: PASS "
                   f"elapsed={time.monotonic()-second_start:.1f}s", flush=True)
+
+            self.assert_persisted_v2_repository_invariants(root)
+            self.assertEqual(once, shadow_snapshot(root), "Repository invariants modified migrated state")
 
             # Rollback rehearsal on the same fixed input state: restore the
             # actual V1 reference ledger bytes, not a guessed reverse payload.

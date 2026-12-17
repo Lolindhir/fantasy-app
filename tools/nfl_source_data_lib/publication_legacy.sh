@@ -92,9 +92,15 @@ require_reviewed_migration_basis() {
   if ! [[ "$approved" =~ ^[0-9a-f]{40}$ ]] ||
      ! git merge-base --is-ancestor "$approved" "$latest" ||
      ! git diff --quiet "$approved" "$latest" -- "$@"; then
-    echo "Approved migration basis is not an unchanged materialization ancestor of main." >&2
+    echo "Approved migration basis is not an unchanged protected ancestor of main." >&2
     return 2
   fi
+}
+
+# Reuse the exact inventory gate after the mandatory audit and on every
+# successfully rebased migration commit, never on an ordinary Source sync.
+assert_reviewed_migration_output_digest() {
+  PYTHONPATH=tools python3 -c 'from pathlib import Path; import sys; from nfl_source_data_lib.reviewed_migration_admission import assert_approved_migration_output; assert_approved_migration_output(Path.cwd(), sys.argv[1])' "$REVIEWED_MIGRATION_OUTPUT_SHA256"
 }
 
 assert_reviewed_migration_write_set() {

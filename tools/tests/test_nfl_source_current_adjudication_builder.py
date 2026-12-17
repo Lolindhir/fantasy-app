@@ -24,7 +24,11 @@ from nfl_source_data_lib.identity import (  # noqa: E402
     _reviewed_transfer_absence_anchors,
     existing_identity_candidates,
     build_identities,
+    build_identities_with_reviewed_isolation,
     current_identity_adjudication_state,
+)
+from nfl_source_data_lib.identity_redirect import (  # noqa: E402
+    identity_ledger_schema, load_redirect_map, load_reviewed_ledger,
 )
 from nfl_source_data_lib.provider_mappings import (  # noqa: E402
     CURRENT_ADJUDICATION_REASON,
@@ -498,24 +502,46 @@ class RepositoryAdjudicationBuilderTests(unittest.TestCase):
     Expectations are derived from the adjudication source itself, never from
     hard-wired players. The check holds before the first materialization (the
     builder applies the decision) and after it (replay finds it already applied).
-    The sync runs this suite before it materializes, so nothing here may depend on
-    the persisted identities being complete for the current Players.json.
+    V1 uses the legacy builder. Persisted V2 must exercise the isolated
+    productive builder with the completed receipt set, not a legacy rebuild.
     """
+
+    repo_root = ROOT
 
     @classmethod
     def setUpClass(cls):
-        registry = load_registry(ROOT)
+        root = cls.repo_root
+        registry = load_registry(root)
         datasets = {dataset.id: dataset for dataset in registry if dataset.materialize}
-        cls.season = _observation_season(ROOT)
-        cls.decisions, cls.statuses = current_identity_adjudication_state(ROOT, cls.season)
-        if not cls.decisions:
-            raise unittest.SkipTest(f"no confirmed current adjudication for season {cls.season}")
+        cls.season = _observation_season(root)
         cls.auto_merges = []
-        cls.canonical, _, cls.source_conflicts, cls.claims, _ = build_identities(
-            ROOT, datasets, cls.season, auto_merges=cls.auto_merges
-        )
+        cls.suspended = {}
+        cls.reviewed_merges = []
+        cls.redirected = load_redirect_map(root)
+        if identity_ledger_schema(root, require_explicit=True) == 2:
+            _, receipts = load_reviewed_ledger(root)
+            completed = frozenset(row["AdjudicationID"] for row in receipts)
+            graph, cls.decisions, declared = build_identities_with_reviewed_isolation(
+                root, datasets, cls.season, completed_decision_ids=completed,
+                suspended=cls.suspended, auto_merges=cls.auto_merges, warnings=[],
+                reviewed_merges=cls.reviewed_merges,
+            )
+            if not declared:
+                raise unittest.SkipTest(f"no confirmed current adjudication for season {cls.season}")
+            applicable, cls.statuses = current_identity_adjudication_state(
+                root, cls.season, _excluded_reviewed_decisions=frozenset(cls.suspended),
+                _completed_reviewed_decisions=completed,
+            )
+            if applicable != cls.decisions:
+                raise AssertionError("V2 applicable decisions differ from accepted isolated graph")
+        else:
+            cls.decisions, cls.statuses = current_identity_adjudication_state(root, cls.season)
+            if not cls.decisions:
+                raise unittest.SkipTest(f"no confirmed current adjudication for season {cls.season}")
+            graph = build_identities(root, datasets, cls.season, auto_merges=cls.auto_merges)
+        cls.canonical, _, cls.source_conflicts, cls.claims, _ = graph
         cls.persisted = json.loads(
-            (ROOT / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
+            (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
         )["Players"]
 
     def test_repository_decisions_are_applicable(self):
@@ -523,6 +549,7 @@ class RepositoryAdjudicationBuilderTests(unittest.TestCase):
             {item["Status"] for item in self.statuses} <= {"active", "superseded-by-upstream"},
             self.statuses,
         )
+        self.assertFalse(set(self.suspended) & {d["AdjudicationID"] for d in self.decisions})
 
     def test_no_persisted_canonical_player_id_is_removed(self):
         # New players may legitimately add IDs; a decision never removes or merges one.
@@ -530,11 +557,11 @@ class RepositoryAdjudicationBuilderTests(unittest.TestCase):
         after = {row["CanonicalPlayerID"] for row in self.canonical}
         # Automatic duplicate merges retire an ID behind a permanent redirect (never silently).
         after |= {merge["Duplicate"] for merge in self.auto_merges}
+        # A newly applied reviewed merge is not a permanent redirect until
+        # its receipt is committed, but the isolated builder must prove it.
+        after |= {merge["Duplicate"] for merge in self.reviewed_merges}
         # Merges already published stay visible through the permanent redirect ledger.
-        ledger = json.loads(
-            (ROOT / "data-source/nfl/identities/redirects.json").read_text(encoding="utf-8")
-        )
-        after |= {row["Duplicate"] for row in ledger["Redirects"]}
+        after |= set(self.redirected)
         self.assertLessEqual(before, after)
 
     def test_assigned_tokens_belong_to_the_target_and_not_to_the_sources(self):
