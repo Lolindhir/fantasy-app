@@ -221,7 +221,21 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
         self.assertNotIn('discover -s tools/tests -p "test_nfl_source*.py" -v', source)
         self.assertNotIn("python -m unittest tools.tests.test_nfl_source_game_finality_scope -v", source)
         self.assertIn('python tools/nfl_source_data.py "${raw_sync_args[@]}"', source)
-        self.assertIn('python tools/nfl_source_data.py "${materialize_args[@]}"', source)
+        # Each attempt inherits the scoped args; only the first pass may
+        # receive the one-time reviewed migration envelope.
+        self.assertIn('attempt_materialize_args=("${materialize_args[@]}")', source)
+        first_pass = (
+            'python tools/nfl_source_data.py "${attempt_materialize_args[@]}" '
+            '"${migration_args[@]}" 2>&1 | tee "$materialize_log"'
+        )
+        second_pass = (
+            'python tools/nfl_source_data.py "${attempt_materialize_args[@]}" '
+            '2>&1 | tee "$noop_log"'
+        )
+        self.assertIn(first_pass, source)
+        self.assertIn(second_pass, source)
+        self.assertLess(source.index(first_pass), source.index(second_pass))
+        self.assertIn('assert_semantic_noop "$noop_log" "$materialization_scope"', source)
         self.assertIn("Second idempotency check (attempt", source)
         self.assertIn("assert_scoped_canonical_write_set", source)
 

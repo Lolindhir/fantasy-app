@@ -10,6 +10,9 @@ from .pair_recognizer import recognize_pairs
 from .current_identity_adjudications import (
     MERGE_KIND,
     PAIR_RULE,
+    ReviewedDecisionDrift,
+    PendingReviewedMergeDrift,
+    non_gsis_decision_drift,
     load_current_identity_adjudications,
     normalize_person_name,
     validate_current_identity_adjudications_against_state,
@@ -31,6 +34,7 @@ from .identity_model import (
     ANCHOR_ID_KEYS,
     ATTACH_ID_KEYS,
     LINK_ID_KEYS,
+    OPTIONAL_FF_TRANSFER_PROVIDERS,
     PRIMARY_SOURCE_PREFERENCE,
     SLEEPER_ATTRIBUTE_BRIDGE_PROVENANCE,
     SLEEPER_PLAYERS_SOURCE,
@@ -41,9 +45,15 @@ from .identity_model import (
 )
 from .identity_sources import (
     historical_weekly_roster_identity_candidates,
+    original_secondary_transfer_claim_absent,
+    secondary_transfer_observation,
     raw_identity_candidates,
     sleeper_player_candidates,
+    validate_reviewed_birthdate_source_anchors,
+    validate_reviewed_source_gsis_anchors,
+    validate_reviewed_override_source_gsis_anchors,
 )
+from .provider_mappings import CURRENT_ADJUDICATION_REASON
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
 
@@ -709,6 +719,10 @@ def _seed_for_component(members: list[IdentityCandidate]) -> str:
 def current_identity_adjudication_state(
     repo_root: Path,
     observation_season: int,
+    *,
+    _excluded_reviewed_decisions: frozenset[str] = frozenset(),
+    _declared_decisions: list[dict[str, Any]] | None = None,
+    _completed_reviewed_decisions: frozenset[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Load and validate the confirmed current adjudications against persisted state.
 
@@ -734,6 +748,13 @@ def current_identity_adjudication_state(
         if clean(row.get(CANONICAL_PLAYER_ID_FIELD))
     }
     decisions = load_current_identity_adjudications(repo_root, known_ids, observation_season)
+    # Full declaration loading/shape/topology validation always precedes
+    # exclusion. Recompute the state validator's dependency indexes after it.
+    if _declared_decisions is not None:
+        _declared_decisions[:] = decisions
+    if _excluded_reviewed_decisions - {d["AdjudicationID"] for d in decisions}:
+        raise ValueError("reviewed isolation exclusions no longer match declarations")
+    decisions = [d for d in decisions if d["AdjudicationID"] not in _excluded_reviewed_decisions]
     if not decisions:
         return [], []
     mappings = load_provider_mappings(repo_root, {}) or {}
@@ -743,6 +764,13 @@ def current_identity_adjudication_state(
         list(mappings.get("Conflicts") or []),
         observation_season,
         mapping_claims=list(mappings.get("Mappings") or []),
+        _isolate_reviewed_drift=_completed_reviewed_decisions is not None,
+        _pending_merge_ids=frozenset(
+            d["AdjudicationID"] for d in decisions
+            if _completed_reviewed_decisions is not None
+            and d["ResolutionKind"] == MERGE_KIND
+            and d["AdjudicationID"] not in _completed_reviewed_decisions
+        ),
     )
     status_by_id = {item["AdjudicationID"]: item["Status"] for item in statuses}
     applicable = [
@@ -848,6 +876,8 @@ def _apply_current_adjudications(
     decisions: list[dict[str, Any]],
     existing_candidates: list[IdentityCandidate],
     current_candidates: list[IdentityCandidate],
+    *,
+    isolate_reviewed_drift: bool = False,
 ) -> tuple[dict[tuple[str, str], tuple[str, tuple[str, ...], str]], list[dict[str, Any]]]:
     """Apply confirmed current adjudications to the candidate evidence.
 
@@ -881,7 +911,7 @@ def _apply_current_adjudications(
                     c for c in current_candidates
                     if c.source == "nflverse.players" and c.ids.get("GSIS") == bridge["GSIS"]
                 ]
-                if len(nfl_rows) != 1 or nfl_rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                if len(nfl_rows) != 1:
                     raise ValueError(f"{provenance}: reviewed FF bridge NFL anchor changed")
                 rows = [
                     c for c in current_candidates
@@ -889,9 +919,20 @@ def _apply_current_adjudications(
                     and (c.ids.get("ESPN") == bridge["ESPN"]
                          or c.ids.get("MFL") == bridge["ExternalID"])
                 ]
-                if (len(rows) != 1 or rows[0].ids.get("ESPN") != bridge["ESPN"]
-                        or rows[0].ids.get("GSIS") not in (None, bridge["GSIS"])):
+                if any(c.ids.get("GSIS") not in (None, bridge["GSIS"]) for c in rows):
                     raise ValueError(f"{provenance}: reviewed FF bridge changed or ambiguous")
+                if nfl_rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-ff-bridge-nfl-espn-changed",
+                        f"{provenance}: reviewed FF bridge NFL anchor changed",
+                        token=("ESPN", bridge["ESPN"]),
+                    )
+                if len(rows) != 1 or rows[0].ids.get("ESPN") != bridge["ESPN"]:
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-ff-bridge-token-changed",
+                        f"{provenance}: reviewed FF bridge changed or ambiguous",
+                        token=("MFL", bridge["ExternalID"]),
+                    )
             elif suppression and suppression["Source"] == "nflverse.ff-player-ids":
                 # Pinned by its MFL ID; the row may carry no GSIS or one that is not the target's.
                 rows = [
@@ -928,7 +969,11 @@ def _apply_current_adjudications(
                         "Provenance": provenance,
                     })
                 elif observed:
-                    raise ValueError(f"{provenance}: reviewed suppressed source claim changed: {observed}")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-suppressed-claim-changed",
+                        f"{provenance}: reviewed suppressed source claim changed: {observed}",
+                        token=(provider, external),
+                    )
                 if review["Source"] == "nflverse.ff-player-ids":
                     # The persisted target still holds the token the upstream moved
                     # to the actual owner; retire only that exact stale value.
@@ -950,7 +995,11 @@ def _apply_current_adjudications(
                 # exact two-source bridge may corroborate this missing value.
                 fallback = bridge.get("MissingESPNEvidence")
                 if not fallback or provider != "ESPN" or row.ids.get("ESPN"):
-                    raise ValueError(f"{provenance}: reviewed source bridge changed")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-source-bridge-changed",
+                        f"{provenance}: reviewed source bridge changed",
+                        token=(provider, external),
+                    )
                 def matches_reviewed_person(c):
                     return (normalize_person_name(c.name) == normalize_person_name(fallback["Name"])
                             and c.birth_date == fallback["BirthDate"]
@@ -987,16 +1036,28 @@ def _apply_current_adjudications(
                     if not any(c.ids.get(a["Provider"]) == a["ExternalID"] for c in person_rows)
                 )
                 if missing:
-                    raise ValueError(f"{provenance}: reviewed split token evidence changed: {missing}")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-split-token-evidence-changed",
+                        f"{provenance}: reviewed split token evidence changed: {missing}",
+                        token=(provider, external),
+                    )
             elif provider == "ESB" and any(
                 row.ids.get(a["Provider"]) != a["ExternalID"]
                 for a in decision["ProviderAssignments"]
             ):
-                raise ValueError(f"{provenance}: reviewed ESB/NFL/OTC evidence changed")
+                raise non_gsis_decision_drift(
+                    decision, "reviewed-esb-bridge-evidence-changed",
+                    f"{provenance}: reviewed ESB/NFL/OTC evidence changed",
+                    token=(provider, external),
+                )
             stale = decision.get("StaleTargetESPN")
             if stale:
                 if any(c.ids.get("ESPN") == stale for c in current_candidates):
-                    raise ValueError(f"{provenance}: stale target ESPN still appears in current evidence")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-stale-token-returned",
+                        f"{provenance}: stale target ESPN still appears in current evidence",
+                        token=("ESPN", stale),
+                    )
                 for candidate in existing_candidates:
                     if candidate.existing_internal_id == target_id and candidate.ids.get("ESPN") == stale:
                         del candidate.ids["ESPN"]
@@ -1005,6 +1066,33 @@ def _apply_current_adjudications(
             provider = str(claim["Provider"])
             external_id = str(claim["ExternalID"])
             upstream = str(claim["Source"])
+            if isolate_reviewed_drift:
+                # The review names a provider claim, not every future row
+                # carrying the same token. Reprove the target-side anchor
+                # before removing it; keep an already vanished old claim
+                # compatible with a completed upstream correction.
+                named = [c for c in current_candidates
+                         if c.source == upstream and c.ids.get(provider) == external_id]
+                targets = [c for c in existing_candidates if c.existing_internal_id == target_id]
+                if not targets:
+                    raise ValueError(f"{provenance}: override target candidate missing")
+                gsis = {c.ids["GSIS"] for c in targets if c.ids.get("GSIS")}
+                anchors = {(str(anchor["Provider"]), str(anchor["ExternalID"]))
+                           for anchor in decision["IndependentAnchors"]}
+                if len(gsis) > 1 or any(c.ids.get("GSIS") and c.ids["GSIS"] not in gsis
+                                        for c in named):
+                    raise ValueError(f"{provenance}: overridden source claim has contradictory GSIS")
+                if any(c.existing_internal_id and c.existing_internal_id != target_id for c in named):
+                    raise ValueError(f"{provenance}: overridden source claim belongs to another persisted identity")
+                if len(named) > 1 or any(not (
+                    (c.ids.get("GSIS") in gsis and c.ids.get("GSIS") is not None)
+                    or any(c.ids.get(key) == value for key, value in anchors)
+                ) for c in named):
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-override-raw-claim-changed",
+                        f"{provenance}: overridden source claim no longer identifies its reviewed target",
+                        token=(provider, external_id),
+                    )
             for candidate in existing_candidates:
                 if (
                     candidate.existing_internal_id == target_id
@@ -1097,6 +1185,7 @@ def _apply_duplicate_merges(
     decisions: list[dict[str, Any]],
     applied: list[dict[str, str]] | None = None,
     reviewed_applied: list[dict[str, str]] | None = None,
+    pending_reviewed_ids: frozenset[str] = frozenset(),
 ) -> dict[tuple[str, str], tuple[str, tuple[str, ...], str]]:
     """Merge the components of declared canonical duplicates into their target.
 
@@ -1153,7 +1242,10 @@ def _apply_duplicate_merges(
             if provisional_ids(idx) & duplicate_ids
             or (r not in target_roots and carries_shared_token(idx))
         ]
-        if not duplicate_roots:
+        pending = decision["AdjudicationID"] in pending_reviewed_ids
+        # A pending declaration with zero observations is not completed.
+        # Still check the target/component integrity before classifying it.
+        if not duplicate_roots and not pending:
             continue
         if len(target_roots) != 1:
             raise ValueError(
@@ -1161,6 +1253,52 @@ def _apply_duplicate_merges(
                 f"target {target_id}, found {len(target_roots)}"
             )
         target_members = [candidates[idx] for idx in components[target_roots[0]]]
+        if pending:
+            # Preflight the entire pending decision before mutating any
+            # component. Only exact, disjoint declared retirement witnesses
+            # can authorize a new receipt. A rediscovered seed is not proof.
+            target_view = _view_from_candidates(target_members)
+            views = []
+            exact = set()
+            local_drift_safe = (
+                len(target_view["IDs"].get("GSIS", set())) == 1
+                and not any(t.get("Provider") == "GSIS"
+                            for t in decision.get("ContaminatedTokens") or [])
+            )
+            if len(provisional_ids(components[target_roots[0]])) != 1:
+                raise ValueError("pending merge target component contains multiple canonical identities")
+            if not local_drift_safe:
+                raise ValueError("pending merge has no unambiguous GSIS target or has GSIS contamination")
+            for root in duplicate_roots:
+                observed = provisional_ids(components[root])
+                if root in target_roots or len(observed) != 1:
+                    raise ValueError("pending merge component contains overlapping canonical identities")
+                observed_id = next(iter(observed))
+                members = [candidates[idx] for idx in components[root]]
+                view = _view_from_candidates(members)
+                if view["IDs"].get("GSIS"):
+                    local_drift_safe = False
+                if observed_id not in duplicate_ids and any(m.existing_internal_id for m in members):
+                    raise ValueError("pending merge discovered an undeclared persisted canonical identity")
+                if observed_id in duplicate_ids:
+                    if observed_id in exact:
+                        raise ValueError("pending merge duplicate has multiple components")
+                    exact.add(observed_id)
+                views.append((observed_id, view))
+            # All structural checks run before local drift classification.
+            for observed_id, view in views:
+                verify_duplicate_pair(
+                    decision, target_view, view, duplicate_id=observed_id,
+                    allow_pending_drift=local_drift_safe,
+                )
+            if exact != duplicate_ids or len(views) != len(exact):
+                message = f"pending merge {decision['AdjudicationID']} lacks exact whole-decision application evidence"
+                if not local_drift_safe:
+                    raise ValueError(message)
+                raise PendingReviewedMergeDrift(
+                    decision, "pending-merge-incomplete-evidence", message,
+                    outsiders=[cid for cid, _ in views if cid not in duplicate_ids],
+                )
         for root in duplicate_roots:
             indexes = components[root]
             members = [candidates[idx] for idx in indexes]
@@ -1218,14 +1356,298 @@ def _apply_duplicate_merges(
     return transfers
 
 
+def _exclusive_primary_owner(players, token, target):
+    provider, external = token
+    owners = [
+        row for row in players
+        if (row.get("IDs") or {}).get(provider) == external
+        or external in (row.get("IDAliases") or {}).get(provider, [])
+    ]
+    return (len(owners) == 1
+            and owners[0].get(CANONICAL_PLAYER_ID_FIELD) == target
+            and (owners[0].get("IDs") or {}).get(provider) == external
+            and not (owners[0].get("IDAliases") or {}).get(provider))
+
+
+def _reviewed_transfer_absence_anchors(
+    decision, token, players, mappings, observation_season, current_claim_owners,
+    *, allow_held=False,
+):
+    """Return exact still-observed anchors only for a proven prior transfer.
+
+    The inputs are persisted PRE-application state; the current graph cannot
+    bootstrap the proof. No provider claim, interval or reconciliation is made.
+    """
+    provider, external = token
+    bridge = decision.get("ReviewedSourceBridge") or {}
+    target = decision["TargetCanonicalPlayerID"]
+    sources = decision["SourceCanonicalPlayerIDs"]
+    if (provider not in OPTIONAL_FF_TRANSFER_PROVIDERS
+            or decision["ResolutionKind"] != "current-provider-reassignment"
+            or len(sources) != 1
+            or not bridge
+            or bridge.get("SplitScope") or bridge.get("MissingESPNEvidence")
+            or token not in _adjudicated_tokens(decision)
+            or (current_claim_owners is not None and (current_claim_owners.get(token)
+                or any(key == provider and target in owners
+                       for (key, _), owners in current_claim_owners.items())))):
+        return None
+    anchors = {("GSIS", bridge["GSIS"]), (bridge["Provider"], bridge["ExternalID"])}
+    dob = decision.get("ReviewedBirthDateCorrection")
+    if dob:
+        anchors.update((key, dob[key]) for key in ("GSIS", "ESPN", "MFL"))
+    anchors.update((a["Provider"], a["ExternalID"])
+                   for a in decision.get("IndependentAnchors") or [])
+    if token in anchors or (current_claim_owners is not None and not all(
+            current_claim_owners.get(anchor) == {target} for anchor in anchors)):
+        return None
+
+    def matches(row, item):
+        return (row.get("Provider"), row.get("ExternalID")) == item
+
+    def covers(row):
+        first, last = row.get("FirstObservedSeason"), row.get("LastObservedSeason")
+        # A malformed or unbounded relevant interval cannot establish absence
+        # of conflict or an exact active mapping.
+        if type(first) is not int or type(last) is not int or first > last:
+            return None
+        return first <= observation_season <= last
+
+    for item in anchors | {token}:
+        # A previously held optional token has no current holder or interval.
+        # Its exact transfer receipt below is still required. This is not
+        # evidence to reinstate the token, only to continue its hold.
+        held = (allow_held and item == token and not any(
+            (row.get("IDs") or {}).get(provider) == external
+            or external in (row.get("IDAliases") or {}).get(provider, [])
+            or (row.get(CANONICAL_PLAYER_ID_FIELD) == target and
+                ((row.get("IDs") or {}).get(provider) or (row.get("IDAliases") or {}).get(provider)))
+            for row in players))
+        if not held and not _exclusive_primary_owner(players, item, target):
+            return None
+        relevant = [row for row in mappings.get("Mappings", []) if matches(row, item)]
+        if any(covers(row) is None for row in relevant):
+            return None
+        active = [row for row in relevant if covers(row)]
+        if (held and active) or (not held and
+                (len(active) != 1 or active[0].get(CANONICAL_PLAYER_ID_FIELD) != target)):
+            return None
+        if any(matches(row, item) and covers(row) is not False
+               for row in mappings.get("Conflicts", [])):
+            return None
+        if any(matches(row, item) and row.get("Season") in (None, observation_season)
+               for row in mappings.get("HistoricalResolutionConflicts", [])):
+            return None
+        if item == token and not held and decision["Provenance"] not in (active[0].get("Sources") or []):
+            return None
+
+    records = [
+        row for row in mappings.get("HistoricalMappingReconciliations", [])
+        if matches(row, token)
+        and (type(row.get("ObservedSeason")) is not int
+             or row["ObservedSeason"] >= decision["Season"])
+    ]
+    if len(records) != 1:
+        return None
+    record = records[0]
+    if (record.get("ObservedSeason") != decision["Season"]
+            or record.get(CANONICAL_PLAYER_ID_FIELD) != target
+            or record.get("RetiredCanonicalPlayerIDs") != sources
+            or record.get("Status") != "reconciled"
+            or record.get("Reason") != CURRENT_ADJUDICATION_REASON
+            or decision["Provenance"] not in (record.get("Sources") or [])):
+        return None
+    # Additional persisted exact identifiers can detect a replacement claim
+    # on a raw row that the graph later quarantines. They do not prove identity.
+    target_row = next(row for row in players if row[CANONICAL_PLAYER_ID_FIELD] == target)
+    anchors.update((key, value) for key, value in (target_row.get("IDs") or {}).items()
+                   if key in {"GSIS", "ESPN", "PFR", "PFF", "MFL", "Sleeper"})
+    return anchors
+
+
+def _proven_secondary_hold(decision, token, players, mappings, season, claims=None):
+    """Prior accepted effects must be independently supported, not re-applied blindly."""
+    anchors = _reviewed_transfer_absence_anchors(
+        decision, token, players, mappings, season, claims, allow_held=True,
+    )
+    if anchors is None:
+        return None
+    target = decision["TargetCanonicalPlayerID"]
+    dob = decision.get("ReviewedBirthDateCorrection")
+    target_row = next(row for row in players if row[CANONICAL_PLAYER_ID_FIELD] == target)
+    if dob and target_row.get("BirthDate") != dob["CorrectedBirthDate"]:
+        return None
+    # All other effects already belong to the target and are independently
+    # present in the current graph on final validation. No new transfer is
+    # permitted under the local-hold exception.
+    for item in _adjudicated_tokens(decision) - {token}:
+        if not _exclusive_primary_owner(players, item, target):
+            return None
+        active = [row for row in mappings.get("Mappings", [])
+                  if (row.get("Provider"), row.get("ExternalID")) == item
+                  and row["FirstObservedSeason"] <= season <= row["LastObservedSeason"]]
+        if (len(active) != 1 or active[0].get(CANONICAL_PLAYER_ID_FIELD) != target
+                or decision["Provenance"] not in (active[0].get("Sources") or [])
+                or any((row.get("Provider"), row.get("ExternalID")) == item
+                       and row["FirstObservedSeason"] <= season <= row["LastObservedSeason"]
+                       for row in mappings.get("Conflicts", []))
+                or (claims is not None and claims.get(item) != {target})):
+            return None
+    return anchors
+
+
+def _plan_secondary_holds(repo_root, datasets, season, adjudications, candidates, ff_rows):
+    """Identify only missing current tokens before any component or merge uses them."""
+    nonpersisted = {(p, v) for c in candidates if c.source != "canonical-existing"
+                    for p, v in c.ids.items()}
+    suspects = [(d, token) for d in adjudications if d.get("ReviewedSourceBridge")
+                for token in sorted(_adjudicated_tokens(d))
+                if token[0] in OPTIONAL_FF_TRANSFER_PROVIDERS and token not in nonpersisted]
+    if not suspects:
+        return [], None
+    persisted = normalize_legacy_canonical_player_fields(
+        load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {})
+    players = persisted.get("Players", [])
+    mappings = normalize_legacy_canonical_player_fields(load_provider_mappings(repo_root, {}) or {})
+    linked = {c.ids["Sleeper"] for c in candidates if c.ids.get("Sleeper")}
+    linked.update(row["ExternalID"] for row in mappings.get("Mappings", [])
+                  if row.get("Provider") == "Sleeper"
+                  and row["FirstObservedSeason"] <= season <= row["LastObservedSeason"])
+    linked.update(value for row in players for value in (row.get("IDAliases") or {}).get("Sleeper", []))
+    holds = []
+    for decision, token in suspects:
+        anchors = _proven_secondary_hold(decision, token, players, mappings, season)
+        if anchors is None:
+            continue
+        observed = secondary_transfer_observation(datasets, season, ff_rows, token, anchors,
+                                                  linked_sleeper_ids=frozenset(linked))
+        if (observed != "disputed" and not (observed == "absent" and
+                not _exclusive_primary_owner(players, token, decision["TargetCanonicalPlayerID"]))):
+            continue
+        holds.append((decision, token))
+    # Do not silently relax multi-token decisions. Each other effect must
+    # remain currently proven, so multiple held tokens in one decision fail.
+    if len({d["AdjudicationID"] for d, _ in holds}) != len(holds):
+        raise ValueError("multiple disputed secondary tokens in a single reviewed decision")
+    return holds, (players, mappings)
+
+
+def _verify_reviewed_final_owners(
+    decisions: list[dict[str, Any]],
+    canonical: list[dict[str, Any]],
+    current_claim_owners: dict[tuple[str, str], set[str]],
+) -> None:
+    """Check final canonical and observed ownership for selected reviewed families.
+
+    Persisted-only anchors need not have a new raw claim. A present raw claim
+    and the final primary/alias ownership must agree with the exact target.
+    The active override must also leave its superseded token off the target.
+    Validate GSIS ownership before classifying a localized non-GSIS drift.
+    """
+    checks = []
+    removed = []
+    for decision in decisions:
+        kind = decision.get("ResolutionKind")
+        if kind == "current-provider-reassignment" and not decision.get("ReviewedSourceBridge"):
+            reason = "reviewed-generic-final-owner-changed"
+            tokens = {(str(a["Provider"]), str(a["ExternalID"])) for a in decision["ProviderAssignments"]}
+        elif kind == "upstream-claim-override":
+            reason = "reviewed-override-final-owner-changed"
+            tokens = _adjudicated_tokens(decision) | {
+                (str(a["Provider"]), str(a["ExternalID"])) for a in decision["IndependentAnchors"]
+            }
+            claim = decision["OverriddenUpstreamClaim"]
+            removed.append((decision, (str(claim["Provider"]), str(claim["ExternalID"]))))
+        elif kind == "confirmed-unowned-provider-token":
+            reason = "reviewed-unowned-final-owner-changed"
+            tokens = {
+                (str(a["Provider"]), str(a["ExternalID"]))
+                for a in (*decision["ProviderAssignments"], *decision["IndependentAnchors"])
+            }
+        else:
+            continue
+        checks.extend((decision, token, reason) for token in sorted(tokens))
+    if not checks and not removed:
+        return
+    relevant = {token for _, token, _ in checks} | {token for _, token in removed}
+    owners: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for row in canonical:
+        cid = str(row[CANONICAL_PLAYER_ID_FIELD])
+        for provider, external in (row.get("IDs") or {}).items():
+            if (provider, external) in relevant:
+                owners[(provider, external)].add(cid)
+        for provider, values in (row.get("IDAliases") or {}).items():
+            for external in values:
+                if (provider, external) in relevant:
+                    owners[(provider, external)].add(cid)
+    for decision, token, reason in sorted(checks, key=lambda row: (row[1][0] != "GSIS", row[1])):
+        target = str(decision["TargetCanonicalPlayerID"])
+        observed = current_claim_owners.get(token, set())
+        final = owners.get(token, set())
+        if final != {target} or (observed and observed != {target}):
+            raise non_gsis_decision_drift(
+                decision, reason,
+                f"{decision['AdjudicationID']}: reviewed token did not resolve exactly to target: {token}",
+                token=token, outsiders=(observed | final) - {target},
+            )
+    for decision, token in removed:
+        target = str(decision["TargetCanonicalPlayerID"])
+        if target in owners.get(token, set()) or target in current_claim_owners.get(token, set()):
+            raise non_gsis_decision_drift(
+                decision, "reviewed-override-old-token-retained",
+                f"{decision['AdjudicationID']}: overridden token remains on target: {token}",
+                token=token,
+            )
+
+
+class IdentityComponentCollision(ValueError):
+    """Hard graph rejection with all conflicting components from this attempt."""
+
+    def __init__(self, first_ids: list[str], components: list[dict[str, Any]]):
+        super().__init__(
+            f"Identity component merges multiple existing CanonicalPlayerIDs: {first_ids}"
+        )
+        self.components = components
+
+
+def _component_collision_evidence(components, candidates):
+    # Diagnostic only. Do not select an owner, split a component or continue
+    # the rejected graph. Preserve the actual post-adjudication members.
+    evidence = []
+    for indexes in components.values():
+        members = [candidates[idx] for idx in indexes]
+        owners = sorted({m.existing_internal_id for m in members if m.existing_internal_id})
+        if len(owners) < 2:
+            continue
+        evidence.append({
+            "CanonicalPlayerIDs": owners,
+            "Members": [
+                {"CanonicalPlayerID": m.existing_internal_id, "Source": m.source,
+                 "IDs": dict(sorted(m.ids.items())), "Name": m.name,
+                 "BirthDate": m.birth_date, "Position": m.position,
+                 "DescriptiveBirthDate": m.descriptive_birth_date,
+                 "BridgeGSIS": m.bridge_gsis, "BridgeApplied": m.bridge_applied}
+                for m in members
+            ],
+        })
+    return sorted(evidence, key=lambda row: row["CanonicalPlayerIDs"])
+
+
 def build_identities(
     repo_root: Path,
     datasets: dict[str, Dataset],
     observation_season: int | None = None,
     _held_sleeper_ids: frozenset[str] = frozenset(),
     auto_merges: list[dict[str, str]] | None = None,
-    warnings: list[dict[str, str]] | None = None,
+    warnings: list[dict[str, Any]] | None = None,
     reviewed_merges: list[dict[str, str]] | None = None,
+    *,
+    _isolate_reviewed_drift: bool = False,
+    _excluded_reviewed_decisions: frozenset[str] = frozenset(),
+    _declared_decisions: list[dict[str, Any]] | None = None,
+    _effective_decisions: list[dict[str, Any]] | None = None,
+    _completed_reviewed_decisions: frozenset[str] | None = None,
+    _secondary_holds: list[dict[str, Any]] | None = None,
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, str]],
@@ -1237,7 +1659,21 @@ def build_identities(
         from .materialize import _observation_season
 
         observation_season = _observation_season(repo_root)
-    adjudications, _ = current_identity_adjudication_state(repo_root, observation_season)
+    if _isolate_reviewed_drift:
+        adjudications, _ = current_identity_adjudication_state(
+            repo_root, observation_season,
+            _excluded_reviewed_decisions=_excluded_reviewed_decisions,
+            _declared_decisions=_declared_decisions,
+            _completed_reviewed_decisions=_completed_reviewed_decisions,
+        )
+    else:
+        if (_excluded_reviewed_decisions or _declared_decisions is not None
+                or _effective_decisions is not None or _completed_reviewed_decisions is not None
+                or _secondary_holds is not None):
+            raise ValueError("reviewed exclusion requires the isolation attempt")
+        adjudications, _ = current_identity_adjudication_state(repo_root, observation_season)
+    if _isolate_reviewed_drift:
+        validate_reviewed_source_gsis_anchors(datasets, adjudications)
     reviewed_dob = [d for d in adjudications if d.get("ReviewedBirthDateCorrection")]
     if reviewed_dob:
         raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(
@@ -1246,6 +1682,8 @@ def build_identities(
     else:
         raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(repo_root, datasets)
     existing_candidates = existing_identity_candidates(repo_root)
+    if _isolate_reviewed_drift:
+        validate_reviewed_override_source_gsis_anchors(datasets, adjudications, existing_candidates)
     for decision in reviewed_dob:
         dob = decision["ReviewedBirthDateCorrection"]
         target = decision["TargetCanonicalPlayerID"]
@@ -1254,7 +1692,10 @@ def build_identities(
             raise ValueError(f"{decision['Provenance']}: missing reviewed persisted DOB candidate")
         for candidate in matches:
             if candidate.birth_date not in {dob["OldBirthDate"], dob["CorrectedBirthDate"]}:
-                raise ValueError(f"{decision['Provenance']}: persisted candidate DOB changed")
+                raise ReviewedDecisionDrift(
+                    decision, "reviewed-persisted-dob-changed",
+                    f"{decision['Provenance']}: persisted candidate DOB changed",
+                )
             candidate.birth_date = dob["CorrectedBirthDate"]
     raw_candidates.extend(historical_weekly_roster_identity_candidates(
         repo_root, datasets, [*existing_candidates, *raw_candidates],
@@ -1271,6 +1712,7 @@ def build_identities(
                 ]
             }.values()
         ),
+        isolate_reviewed_drift=_isolate_reviewed_drift,
     )
     source_conflicts.extend(overridden_claims)
     persisted_sleeper_ids = {
@@ -1295,6 +1737,20 @@ def build_identities(
     )
     source_conflicts.extend(sleeper_diagnostics)
     candidates = existing_candidates + raw_candidates + sleeper_candidates
+    held_secondary, persisted_hold_state = [], None
+    if _isolate_reviewed_drift:
+        held_secondary, persisted_hold_state = _plan_secondary_holds(
+            repo_root, datasets, observation_season, adjudications, candidates, ff_rows)
+        for decision, (provider, external) in held_secondary:
+            target = decision["TargetCanonicalPlayerID"]
+            for candidate in candidates:
+                if candidate.ids.get(provider) != external:
+                    continue
+                if candidate.source != "canonical-existing" or candidate.existing_internal_id != target:
+                    raise ValueError("disputed reviewed secondary token still has current graph evidence")
+                del candidate.ids[provider]
+            adjudicated_transfers.pop((provider, external), None)
+    held_tokens = {(d["AdjudicationID"], token) for d, token in held_secondary}
     candidate_index = {id(candidate): idx for idx, candidate in enumerate(candidates)}
     uf = _build_components(candidates)
     upgraded_candidates = _apply_placeholder_gsis_upgrades(uf, candidates)
@@ -1302,6 +1758,12 @@ def build_identities(
     adjudicated_transfers.update(_apply_duplicate_merges(
         uf, candidates, adjudications,
         reviewed_applied=reviewed_attempt if reviewed_merges is not None else None,
+        pending_reviewed_ids=frozenset(
+            d["AdjudicationID"] for d in adjudications
+            if _isolate_reviewed_drift and _completed_reviewed_decisions is not None
+            and d["ResolutionKind"] == MERGE_KIND
+            and d["AdjudicationID"] not in _completed_reviewed_decisions
+        ),
     ))
     adjudicated_transfers.update(
         _apply_duplicate_merges(
@@ -1321,8 +1783,8 @@ def build_identities(
         members = [candidates[idx] for idx in indexes]
         existing_ids = {member.existing_internal_id for member in members if member.existing_internal_id}
         if len(existing_ids) > 1:
-            raise ValueError(
-                f"Identity component merges multiple existing CanonicalPlayerIDs: {sorted(existing_ids)}"
+            raise IdentityComponentCollision(
+                sorted(existing_ids), _component_collision_evidence(components, candidates)
             )
         root_internal[root] = (
             next(iter(existing_ids))
@@ -1360,9 +1822,15 @@ def build_identities(
             # Reviewed PFR token had no provider owner. The source is the
             # explicit decision itself, even without an upstream ID candidate.
             if owners - {target_id}:
-                raise ValueError(
-                    f"Unowned-token adjudication {key}/{value} conflicts with current "
-                    f"provider owners: {sorted(owners - {target_id})}"
+                message = (f"Unowned-token adjudication {key}/{value} conflicts with current "
+                           f"provider owners: {sorted(owners - {target_id})}")
+                matched = [d for d in adjudications if d.get("Provenance") == provenance
+                           and d.get("ResolutionKind") == "confirmed-unowned-provider-token"]
+                if len(matched) != 1:
+                    raise ValueError(message)
+                raise non_gsis_decision_drift(
+                    matched[0], "reviewed-unowned-raw-owner", message,
+                    token=(key, value), outsiders=owners - {target_id},
                 )
             current_claim_owners[(key, value)].add(target_id)
         elif owners != {target_id}:
@@ -1370,16 +1838,36 @@ def build_identities(
         current_claim_sources[(key, value, target_id)].add(provenance)
         current_claim_transfers[(key, value, target_id)].update(source_ids)
 
+    retained_unobserved = []
+    persisted_absence_state = None
     # #1756 reviewed decisions may not silently lose a token or claim it
     # for another component. The ordinary graph remains authoritative.
     for decision in adjudications:
+        if _isolate_reviewed_drift and decision.get("OverriddenUpstreamClaim"):
+            target = decision["TargetCanonicalPlayerID"]
+            assigned = {(a["Provider"], a["ExternalID"]) for a in decision["ProviderAssignments"]}
+            for token in sorted(_adjudicated_tokens(decision)):
+                owners = current_claim_owners.get(token, set())
+                # A replacement must have current evidence. A link token
+                # carried only by persisted identities need not have a
+                # current raw claim, but any observed owner must be exact.
+                if (token in assigned or owners) and owners != {target}:
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-override-final-owner-changed",
+                        f"{decision['Provenance']}: override token owner changed: {token}",
+                        token=token, outsiders=owners - {target},
+                    )
         dob = decision.get("ReviewedBirthDateCorrection")
         if dob:
             target = decision["TargetCanonicalPlayerID"]
             for provider in ("GSIS", "ESPN", "MFL"):
                 token = (provider, dob[provider])
                 if current_claim_owners.get(token, set()) != {target}:
-                    raise ValueError(f"{decision['Provenance']}: reviewed DOB claim owner changed: {token}")
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-dob-final-owner-changed",
+                        f"{decision['Provenance']}: reviewed DOB claim owner changed: {token}",
+                        token=token, outsiders=current_claim_owners.get(token, set()) - {target},
+                    )
                 current_claim_sources[(provider, dob[provider], target)].add(decision["Provenance"])
         if decision.get("ReviewedSourceBridge"):
             target = decision["TargetCanonicalPlayerID"]
@@ -1387,11 +1875,43 @@ def build_identities(
                 token = (assignment["Provider"], assignment["ExternalID"])
                 owners = current_claim_owners.get(token, set())
                 if not owners:
+                    if (decision["AdjudicationID"], token) in held_tokens:
+                        if _proven_secondary_hold(decision, token, *persisted_hold_state,
+                                                  observation_season, current_claim_owners) is None:
+                            raise non_gsis_decision_drift(
+                                decision, "reviewed-secondary-hold-evidence-changed",
+                                f"{decision['AdjudicationID']}: prior transfer evidence changed: {token}",
+                                token=token)
+                        continue
                     # Upstream no longer reports this token at all (Issue #1779, Kevin White
                     # Yahoo 28833 dropped from ff-player-ids). Nothing contradicts the reviewed
                     # transfer, so a vanished claim must not stop the whole materialization;
                     # the persisted mapping keeps its history. Another owner still raises.
                     # The skip is reported (Job Summary) so dead decisions do not pile up silently.
+                    if _isolate_reviewed_drift:
+                        if persisted_absence_state is None:
+                            persisted = normalize_legacy_canonical_player_fields(
+                                load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {}
+                            )
+                            persisted_absence_state = (
+                                persisted.get("Players", []),
+                                normalize_legacy_canonical_player_fields(
+                                    load_provider_mappings(repo_root, {}) or {}
+                                ),
+                            )
+                        anchors = _reviewed_transfer_absence_anchors(
+                            decision, token, *persisted_absence_state,
+                            observation_season, current_claim_owners,
+                        )
+                        if anchors is None or not original_secondary_transfer_claim_absent(
+                            datasets, observation_season, ff_rows, token, anchors,
+                        ):
+                            raise non_gsis_decision_drift(
+                                decision, "reviewed-token-vanished-upstream",
+                                f"{decision['AdjudicationID']}: reviewed transfer token vanished: {token}",
+                                token=token,
+                            )
+                        retained_unobserved.append((decision, token))
                     if warnings is not None:
                         warnings.append({
                             "Kind": "reviewed-token-vanished-upstream",
@@ -1401,16 +1921,19 @@ def build_identities(
                         })
                     continue
                 if owners != {target}:
-                    raise ValueError(
+                    raise non_gsis_decision_drift(
+                        decision, "reviewed-transfer-owner-changed",
                         f"{decision['AdjudicationID']}: reviewed transfer did not resolve "
-                        f"to its target: {token}"
+                        f"to its target: {token}", token=token, outsiders=owners - {target},
                     )
         suppression = decision.get("SuppressedUpstreamClaim")
         if suppression:
             token = (suppression["Provider"], suppression["ExternalID"])
             if current_claim_owners.get(token, set()) != set(decision["SourceCanonicalPlayerIDs"]):
-                raise ValueError(
-                    f"{decision['AdjudicationID']}: suppressed token did not retain its actual owner: {token}"
+                raise non_gsis_decision_drift(
+                    decision, "reviewed-suppression-owner-changed",
+                    f"{decision['AdjudicationID']}: suppressed token did not retain its actual owner: {token}",
+                    token=token, outsiders=current_claim_owners.get(token, set()) - set(decision["SourceCanonicalPlayerIDs"]),
                 )
 
     lookup_conflicts: list[dict[str, Any]] = []
@@ -1570,6 +2093,43 @@ def build_identities(
         resolved_ff_rows.append(resolved)
 
     identity_lookup(canonical)
+    hold_results = []
+    for decision, token in held_secondary:
+        provider, external = token
+        target = decision["TargetCanonicalPlayerID"]
+        by_id = {row[CANONICAL_PLAYER_ID_FIELD]: row for row in canonical}
+        dob = decision.get("ReviewedBirthDateCorrection")
+        bridge = decision["ReviewedSourceBridge"]
+        required = {("GSIS", bridge["GSIS"]), (bridge["Provider"], bridge["ExternalID"])}
+        if dob:
+            required.update((key, dob[key]) for key in ("GSIS", "ESPN", "MFL"))
+        required.update((a["Provider"], a["ExternalID"])
+                        for a in decision.get("IndependentAnchors") or [])
+        if (target not in by_id or (dob and by_id[target].get("BirthDate") != dob["CorrectedBirthDate"])
+                or current_claim_owners.get(token)
+                or any((r.get("IDs") or {}).get(provider) == external
+                       or external in (r.get("IDAliases") or {}).get(provider, [])
+                       for r in canonical)
+                or not all(_exclusive_primary_owner(canonical, item, target)
+                           for item in (_adjudicated_tokens(decision) | required) - {token})):
+            raise non_gsis_decision_drift(
+                decision, "reviewed-secondary-hold-final-owner-changed",
+                f"{decision['AdjudicationID']}: held token or independent effects changed: {token}",
+                token=token)
+        hold_results.append({"AdjudicationID": decision["AdjudicationID"],
+                             "Provider": provider, "ExternalID": external,
+                             "CanonicalPlayerID": target})
+    if warnings is not None:
+        warnings.extend({"Kind": "reviewed-secondary-token-held", **row} for row in hold_results)
+    for decision, token in retained_unobserved:
+        if not _exclusive_primary_owner(canonical, token, decision["TargetCanonicalPlayerID"]):
+            raise non_gsis_decision_drift(
+                decision, "reviewed-unobserved-final-owner-changed",
+                f"{decision['AdjudicationID']}: retained transfer owner changed: {token}",
+                token=token,
+            )
+    if _isolate_reviewed_drift:
+        _verify_reviewed_final_owners(adjudications, canonical, current_claim_owners)
     # Convergence: a Sleeper ID held by this run's result counts as persisted for the
     # team-less Sleeper population gate. Without this the first materialization
     # would differ from the second (the ID only becomes persisted after the first
@@ -1591,12 +2151,105 @@ def build_identities(
             auto_merges=auto_merges,
             warnings=warnings,
             reviewed_merges=reviewed_merges,
+            _isolate_reviewed_drift=_isolate_reviewed_drift,
+            _excluded_reviewed_decisions=_excluded_reviewed_decisions,
+            _declared_decisions=_declared_decisions,
+            _effective_decisions=_effective_decisions,
+            _completed_reviewed_decisions=_completed_reviewed_decisions,
+            _secondary_holds=_secondary_holds,
         )
+    if _secondary_holds is not None:
+        _secondary_holds[:] = hold_results
+    if _effective_decisions is not None:
+        _effective_decisions[:] = adjudications
     # Only the final successful graph attempt may expose reviewed applications.
     # This is intentionally not a persisted redirect activation decision.
     if reviewed_merges is not None:
         reviewed_merges.extend(reviewed_attempt)
     return canonical, resolved_ff_rows, source_conflicts, provider_claims, mapping_conflicts
+
+
+def build_identities_with_reviewed_isolation(
+    repo_root: Path,
+    datasets: dict[str, Dataset],
+    observation_season: int,
+    *,
+    completed_decision_ids: frozenset[str],
+    suspended: dict[str, ReviewedDecisionDrift],
+    auto_merges: list[dict[str, str]],
+    warnings: list[dict[str, Any]],
+    reviewed_merges: list[dict[str, str]],
+    secondary_holds: list[dict[str, Any]] | None = None,
+):
+    """Private V2-only attempt coordinator; discard every rejected graph.
+
+    A retry reloads untouched raw/persisted candidates and all declarations,
+    with one additional whole decision excluded from state validation and
+    application. No attempt-local transfer, warning or merge receipt escapes.
+    Structural failures and completed merges remain hard failures. Initial
+    classification covers selected non-GSIS evidence changes only.
+    """
+    eligible = {
+        "current-provider-reassignment", "reviewed-birthdate-correction",
+        "upstream-claim-suppression", "confirmed-unowned-provider-token",
+        "upstream-claim-override", "stale-temporal-mapping-retirement",
+    }
+    checked_raw_anchors = False
+    while True:
+        attempt_auto: list[dict[str, str]] = []
+        attempt_warnings: list[dict[str, Any]] = []
+        attempt_reviewed: list[dict[str, str]] = []
+        attempt_holds: list[dict[str, Any]] = []
+        declared: list[dict[str, Any]] = []
+        effective: list[dict[str, Any]] = []
+        try:
+            result = build_identities(
+                repo_root, datasets, observation_season,
+                auto_merges=attempt_auto, warnings=attempt_warnings,
+                reviewed_merges=attempt_reviewed,
+                _isolate_reviewed_drift=True,
+                _excluded_reviewed_decisions=frozenset(suspended),
+                _declared_decisions=declared,
+                _effective_decisions=effective,
+                _completed_reviewed_decisions=completed_decision_ids,
+                _secondary_holds=attempt_holds,
+            )
+        except ReviewedDecisionDrift as drift:
+            decision_id = drift.adjudication_id
+            decision = next((d for d in declared if d["AdjudicationID"] == decision_id), None)
+            if (decision is None or decision_id in suspended
+                    or decision_id in completed_decision_ids
+                    or (decision.get("ResolutionKind") not in eligible
+                        and not (decision.get("ResolutionKind") == MERGE_KIND
+                                 and isinstance(drift, PendingReviewedMergeDrift)))
+                    or any(a.get("Provider") == "GSIS"
+                           for a in decision.get("ProviderAssignments") or [])):
+                raise
+            # Persisted drift can precede raw anchor validation, and raw
+            # FF quarantine can hide a contradictory source row. Check the
+            # hard guards against all declarations before any exclusion.
+            if not checked_raw_anchors:
+                validate_reviewed_birthdate_source_anchors(datasets, declared)
+                validate_reviewed_source_gsis_anchors(datasets, declared)
+                checked_raw_anchors = True
+            if decision.get("OverriddenUpstreamClaim"):
+                # Obsolete overrides are not applied, so only check the
+                # override actually being excluded here; other applicable
+                # overrides will be checked by the next graph attempt.
+                validate_reviewed_override_source_gsis_anchors(
+                    datasets, [decision], existing_identity_candidates(repo_root),
+                )
+            suspended[decision_id] = drift
+            continue
+        if set(suspended) & {d["AdjudicationID"] for d in effective}:
+            raise ValueError("suspended reviewed decision leaked into effective graph")
+        auto_merges.extend(attempt_auto)
+        warnings.extend(attempt_warnings)
+        warnings.extend(suspended[key].warning() for key in sorted(suspended))
+        reviewed_merges.extend(attempt_reviewed)
+        if secondary_holds is not None:
+            secondary_holds[:] = attempt_holds
+        return result, effective, declared
 
 
 def _group(rows: list[dict[str, Any]], key: str) -> dict[str, list[dict[str, Any]]]:

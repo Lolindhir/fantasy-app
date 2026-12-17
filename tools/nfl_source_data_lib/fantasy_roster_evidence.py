@@ -6,6 +6,8 @@ player IDs are not necessarily stable across seasons.
 """
 from __future__ import annotations
 
+import json
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,58 +26,87 @@ class LeagueRosterEvidence:
     partial_sleeper_ids: frozenset[str] = frozenset()
 
 
-def current_fantasy_roster_evidence(repo_root: Path) -> tuple[LeagueRosterEvidence, ...]:
-    """Read each current Source manifest and its raw Sleeper roster snapshot.
+class ReviewRosterEvidenceError(ValueError):
+    """Invalid optional league-review input, not an identity graph failure."""
 
-    An empty result means no league manifests are available. Missing snapshots
-    yield unknown membership; invalid scope or malformed present data raise.
-    No App, Derived, canonical player bridge or manual league metadata is read.
-    This is ownership evidence only, not a complete relevance classifier.
+
+def _manifest_scope(path: Path) -> tuple[str, str, int]:
+    manifest = load_json(path)
+    if not isinstance(manifest, dict):
+        raise ReviewRosterEvidenceError(f"Invalid league manifest: {path}")
+    league_id = path.parent.name
+    provider_id = manifest.get("CurrentProviderLeagueID")
+    current_id = manifest.get("CurrentCanonicalLeagueSeasonID")
+    seasons = manifest.get("Seasons")
+    if (
+        manifest.get("CanonicalLeagueID") != league_id
+        or manifest.get("Provider") != "Sleeper"
+        or not isinstance(provider_id, str)
+        or not provider_id.isdigit()
+        or not isinstance(current_id, str)
+        or not current_id
+        or not isinstance(seasons, list)
+        or any(not isinstance(entry, dict) for entry in seasons)
+    ):
+        raise ReviewRosterEvidenceError(f"Invalid current league manifest scope: {path}")
+    matches = [entry for entry in seasons if entry.get("CanonicalLeagueSeasonID") == current_id]
+    if len(matches) != 1:
+        raise ReviewRosterEvidenceError(f"Ambiguous current league season: {path}")
+    entry = matches[0]
+    season = entry.get("Season")
+    mappings = entry.get("ProviderMappings")
+    if (
+        type(season) is not int
+        or current_id != f"{league_id}-{season}"
+        or not isinstance(mappings, list)
+        or any(not isinstance(mapping, dict) for mapping in mappings)
+    ):
+        raise ReviewRosterEvidenceError(f"Invalid current league season: {path}")
+    sleeper = [mapping for mapping in mappings if mapping.get("Provider") == "Sleeper"]
+    if len(sleeper) != 1 or sleeper[0].get("ProviderLeagueID") != provider_id:
+        raise ReviewRosterEvidenceError(f"Current Sleeper league mapping mismatch: {path}")
+
+    return league_id, provider_id, season
+
+
+def current_fantasy_roster_evidence(
+    repo_root: Path, *, diagnostics: list[dict[str, str]] | None = None,
+) -> tuple[LeagueRosterEvidence, ...]:
+    """Strict by default; review-only callers may request localized diagnostics.
+
+    Invalid optional evidence contributes unknown, not a negative witness.
+    A duplicated provider scope invalidates all its claimants. Other leagues
+    remain usable. This never changes the actual League/Identity owner checks.
     """
     source = repo_root / DATA_SOURCE_ROOT
+    scopes = []
     result = []
-    provider_ids = set()
-    for path in sorted((source / "leagues").glob("*/manifest.json")):
-        manifest = load_json(path)
-        if not isinstance(manifest, dict):
-            raise ValueError(f"Invalid league manifest: {path}")
-        league_id = path.parent.name
-        provider_id = manifest.get("CurrentProviderLeagueID")
-        current_id = manifest.get("CurrentCanonicalLeagueSeasonID")
-        seasons = manifest.get("Seasons")
-        if (
-            manifest.get("CanonicalLeagueID") != league_id
-            or manifest.get("Provider") != "Sleeper"
-            or not isinstance(provider_id, str)
-            or not provider_id.isdigit()
-            or not isinstance(current_id, str)
-            or not current_id
-            or not isinstance(seasons, list)
-            or any(not isinstance(entry, dict) for entry in seasons)
-            or provider_id in provider_ids
-        ):
-            raise ValueError(f"Invalid current league manifest scope: {path}")
-        provider_ids.add(provider_id)
-        matches = [entry for entry in seasons if entry.get("CanonicalLeagueSeasonID") == current_id]
-        if len(matches) != 1:
-            raise ValueError(f"Ambiguous current league season: {path}")
-        entry = matches[0]
-        season = entry.get("Season")
-        mappings = entry.get("ProviderMappings")
-        if (
-            type(season) is not int
-            or current_id != f"{league_id}-{season}"
-            or not isinstance(mappings, list)
-            or any(not isinstance(mapping, dict) for mapping in mappings)
-        ):
-            raise ValueError(f"Invalid current league season: {path}")
-        sleeper = [mapping for mapping in mappings if mapping.get("Provider") == "Sleeper"]
-        if len(sleeper) != 1 or sleeper[0].get("ProviderLeagueID") != provider_id:
-            raise ValueError(f"Current Sleeper league mapping mismatch: {path}")
 
+    def report(path, exc):
+        if diagnostics is None:
+            raise exc
+        diagnostics.append({"Path": path.relative_to(repo_root).as_posix(),
+                            "Kind": "invalid-review-roster-evidence", "Detail": str(exc).replace(str(repo_root), ".")})
+
+    for path in sorted((source / "leagues").glob("*/manifest.json")):
+        try:
+            scopes.append((path, *_manifest_scope(path)))
+        except (ReviewRosterEvidenceError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+            report(path, exc)
+    counts = Counter(provider_id for _, _, provider_id, _ in scopes)
+    for path, league_id, provider_id, season in scopes:
+        if counts[provider_id] != 1:
+            report(path, ReviewRosterEvidenceError("Ambiguous shared current provider league ID"))
+            result.append(LeagueRosterEvidence(league_id, season, provider_id, None))
+            continue
         raw = source / "providers" / "sleeper" / "leagues" / provider_id
-        ids, positions, partial = _raw_roster_evidence(raw, provider_id, season)
-        result.append(LeagueRosterEvidence(league_id, season, provider_id, ids, positions, partial))
+        try:
+            ids, positions, partial = _raw_roster_evidence(raw, provider_id, season)
+        except (ReviewRosterEvidenceError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+            report(raw, exc)
+            result.append(LeagueRosterEvidence(league_id, season, provider_id, None))
+        else:
+            result.append(LeagueRosterEvidence(league_id, season, provider_id, ids, positions, partial))
     return tuple(result)
 
 
@@ -95,18 +126,18 @@ def _raw_roster_evidence(
         or type(league.get("total_rosters")) is not int
         or league["total_rosters"] < 1
     ):
-        raise ValueError(f"Invalid raw Sleeper league/roster scope: {raw}")
+        raise ReviewRosterEvidenceError(f"Invalid raw Sleeper league/roster scope: {raw}")
     raw_positions = league.get("roster_positions")
     if raw_positions is not None and (not isinstance(raw_positions, list) or any(
         not isinstance(value, str) or not value.strip() for value in raw_positions
     )):
-        raise ValueError(f"Invalid raw Sleeper roster_positions: {raw}")
+        raise ReviewRosterEvidenceError(f"Invalid raw Sleeper roster_positions: {raw}")
     positions = tuple(value.strip().upper() for value in raw_positions or []) or None
     if not roster_path.exists():
         return None, positions, frozenset()
     rosters = load_json(roster_path)
     if not isinstance(rosters, list):
-        raise ValueError(f"Invalid raw Sleeper roster list: {raw}")
+        raise ReviewRosterEvidenceError(f"Invalid raw Sleeper roster list: {raw}")
     roster_ids = set()
     player_ids = set()
     for roster in rosters:
@@ -118,7 +149,7 @@ def _raw_roster_evidence(
             or roster["roster_id"] in roster_ids
             or "players" not in roster
         ):
-            raise ValueError(f"Invalid or duplicate raw Sleeper roster: {raw}")
+            raise ReviewRosterEvidenceError(f"Invalid or duplicate raw Sleeper roster: {raw}")
         roster_ids.add(roster["roster_id"])
         for field in ("players", "reserve", "taxi"):
             values = roster.get(field)
@@ -128,7 +159,7 @@ def _raw_roster_evidence(
                 not isinstance(value, str) or not value.strip() or value != value.strip() or value == "0"
                 for value in values
             ):
-                raise ValueError(f"Invalid raw Sleeper roster player IDs in {field}: {raw}")
+                raise ReviewRosterEvidenceError(f"Invalid raw Sleeper roster player IDs in {field}: {raw}")
             player_ids.update(values)
     # A partial snapshot cannot establish negative membership. Do not silently
     # promote a truncated roster list to a complete empty/partial result.

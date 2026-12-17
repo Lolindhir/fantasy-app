@@ -58,23 +58,31 @@ def ids_from_players(row: dict[str, str]) -> dict[str, str]:
     return {key: value for key, field in mapping.items() if (value := clean(row.get(field)))}
 
 
+FF_ID_FIELDS = {
+    "GSIS": "gsis_id",
+    "Sleeper": "sleeper_id",
+    "ESPN": "espn_id",
+    "PFR": "pfr_id",
+    "PFF": "pff_id",
+    "NFLCom": "nfl_id",
+    "FantasyPros": "fantasypros_id",
+    "MFL": "mfl_id",
+    "Sportradar": "sportradar_id",
+    "Yahoo": "yahoo_id",
+    "Fleaflicker": "fleaflicker_id",
+    "CBS": "cbs_id",
+    "CFBRef": "cfbref_id",
+    "Rotowire": "rotowire_id",
+    "KTC": "ktc_id",
+    "FantasyData": "fantasy_data_id",
+}
+
+# The absence exception covers secondary FF provider namespaces only.
+OPTIONAL_FF_TRANSFER_PROVIDERS = frozenset({
+    "FantasyPros", "Sportradar", "Yahoo", "Fleaflicker", "CBS", "CFBRef",
+    "Rotowire", "KTC", "FantasyData",
+})
+
+
 def ids_from_ff(row: dict[str, str]) -> dict[str, str]:
-    mapping = {
-        "GSIS": "gsis_id",
-        "Sleeper": "sleeper_id",
-        "ESPN": "espn_id",
-        "PFR": "pfr_id",
-        "PFF": "pff_id",
-        "NFLCom": "nfl_id",
-        "FantasyPros": "fantasypros_id",
-        "MFL": "mfl_id",
-        "Sportradar": "sportradar_id",
-        "Yahoo": "yahoo_id",
-        "Fleaflicker": "fleaflicker_id",
-        "CBS": "cbs_id",
-        "CFBRef": "cfbref_id",
-        "Rotowire": "rotowire_id",
-        "KTC": "ktc_id",
-        "FantasyData": "fantasy_data_id",
-    }
-    return {key: value for key, field in mapping.items() if (value := clean(row.get(field)))}
+    return {key: value for key, field in FF_ID_FIELDS.items() if (value := clean(row.get(field)))}

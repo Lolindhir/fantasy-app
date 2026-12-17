@@ -6,6 +6,7 @@ import io
 import json
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -31,7 +32,8 @@ WARNING = {
 
 
 def run(results):
-    with mock.patch.object(materialize_module, "_materialize", side_effect=list(results)) as patched:
+    with mock.patch.object(materialize_module, "identity_ledger_schema", return_value=1), \
+            mock.patch.object(materialize_module, "_materialize", side_effect=list(results)) as patched:
         return materialize_module.materialize(ROOT, {}), patched.call_count
 
 
@@ -68,8 +70,25 @@ class ConvergenceVisibilityTests(unittest.TestCase):
 
     def test_workflow_summary_reports_passes_and_vanished_tokens(self):
         workflow = (ROOT / ".github/workflows/sync-nfl-source-data.yml").read_text(encoding="utf-8")
-        for needle in ("Identity convergence passes", "identityWarnings", "Reviewed identity token vanished"):
-            self.assertIn(needle, workflow)
+        # Execute the actual workflow summary's Python body with a miniature
+        # materializer result. The warning renderer now lives in a shared helper;
+        # checking only a literal in YAML would no longer prove its behavior.
+        start = 'python - "$materialize_log" "$materialization_scope" >> "$GITHUB_STEP_SUMMARY" <<\'PY\'\n'
+        self.assertEqual(1, workflow.count(start))
+        body = textwrap.dedent(workflow.split(start, 1)[1].split("\n          PY", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "materialize.json"
+            log.write_text(json.dumps(dict(SETTLED, convergencePasses=2, converged=True,
+                                           identityWarnings=[WARNING])), encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with mock.patch.object(sys, "argv", ["-", str(log), "full"]), \
+                    mock.patch.object(sys, "path", [str(ROOT), *sys.path]), \
+                    contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                exec(compile(body, "workflow-summary", "exec"), {})
+            self.assertIn("Identity convergence passes: 2 (converged=True)", stdout.getvalue())
+            self.assertIn("adj-1: reviewed token Yahoo 28833 no longer reported upstream", stdout.getvalue())
+            self.assertIn("::warning title=Reviewed identity token vanished::adj-1:", stderr.getvalue())
+            self.assertIn("::warning title=Identity needed 2 passes::", stderr.getvalue())
 
 
 class ReviewedReceiptConvergenceTests(unittest.TestCase):
@@ -125,6 +144,86 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
         self.assertEqual([], seed)
         final.assert_not_called()
 
+    def test_late_suspension_aborts_entire_candidate_in_all_isolated_modes(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+
+        decision = {"AdjudicationID": "late", "TargetCanonicalPlayerID": "T",
+                    "SourceCanonicalPlayerIDs": ["S"], "ResolutionKind": "current-provider-reassignment"}
+        for mode in ({}, {"force": True}, {"migration_receipts": []}):
+            with self.subTest(mode=mode):
+                calls = []
+                def pass_result(root, datasets, **kwargs):
+                    calls.append(kwargs)
+                    suspended = kwargs["_reviewed_suspensions"]
+                    if len(calls) == 1:
+                        return dict(CHANGED, _reviewedMergeReceipts=[])
+                    suspended["late"] = ReviewedDecisionDrift(decision, "changed", "late evidence")
+                    # Simulate the real pre-write guard, which must reject
+                    # before a second pass can emit further candidate bytes.
+                    materialize_module._require_stable_reviewed_suspensions(
+                        suspended, kwargs["_first_pass_suspensions"])
+                    self.fail("late pass must not reach its write phase")
+                with mock.patch.object(materialize_module, "_materialize", side_effect=pass_result), \
+                     mock.patch.object(materialize_module, "_final_persisted_reviewed_ledger") as finalize:
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "discard candidate and restart"):
+                        materialize_module._materialize_converged(
+                            ROOT, {}, persist_reviewed=True, isolate_reviewed_drift=True, **mode)
+                    finalize.assert_not_called()
+                self.assertEqual(2, len(calls))
+                self.assertEqual(frozenset(), calls[1]["_first_pass_suspensions"])
+                self.assertNotIn("_migration_receipts", calls[1])
+
+    def test_first_pass_suspension_can_converge_without_new_exclusions(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        decision = {"AdjudicationID": "first", "TargetCanonicalPlayerID": "T",
+                    "SourceCanonicalPlayerIDs": ["S"], "ResolutionKind": "current-provider-reassignment"}
+        calls = []
+        def pass_result(root, datasets, **kwargs):
+            calls.append(kwargs)
+            suspended = kwargs["_reviewed_suspensions"]
+            self.assertEqual({}, suspended, "each pass must start without stale exceptions")
+            if len(calls) == 1:
+                suspended["first"] = ReviewedDecisionDrift(decision, "changed", "first evidence")
+                return dict(CHANGED, _reviewedMergeReceipts=[])
+            suspended["first"] = ReviewedDecisionDrift(
+                decision, "settled", "settled evidence", outsiders=["third"])
+            materialize_module._require_stable_reviewed_suspensions(
+                suspended, kwargs["_first_pass_suspensions"])
+            return dict(SETTLED, _reviewedMergeReceipts=[], identityWarnings=[suspended["first"].warning()])
+        with mock.patch.object(materialize_module, "_materialize", side_effect=pass_result), \
+             mock.patch.object(materialize_module, "_final_persisted_reviewed_ledger", return_value={"candidate": True}):
+            result = materialize_module._materialize_converged(
+                ROOT, {}, persist_reviewed=True, isolate_reviewed_drift=True)
+        self.assertTrue(result["converged"])
+        self.assertEqual(2, len(calls))
+        self.assertEqual(frozenset({"first"}), calls[1]["_first_pass_suspensions"])
+        self.assertEqual("first", result["identityWarnings"][0]["AdjudicationID"])
+        self.assertEqual("settled", result["identityWarnings"][0]["Reason"])
+        self.assertEqual(["S", "T", "third"], result["identityWarnings"][0]["AffectedCanonicalPlayerIDs"])
+
+    def test_recovered_suspension_also_aborts_entire_candidate(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        decision = {"AdjudicationID": "first", "TargetCanonicalPlayerID": "T",
+                    "SourceCanonicalPlayerIDs": ["S"], "ResolutionKind": "current-provider-reassignment"}
+        calls = []
+        def pass_result(root, datasets, **kwargs):
+            calls.append(kwargs)
+            suspended = kwargs["_reviewed_suspensions"]
+            self.assertEqual({}, suspended)
+            if len(calls) == 1:
+                suspended["first"] = ReviewedDecisionDrift(decision, "changed", "first evidence")
+                return dict(CHANGED, _reviewedMergeReceipts=[])
+            materialize_module._require_stable_reviewed_suspensions(
+                suspended, kwargs["_first_pass_suspensions"])
+            self.fail("recovered decision must not be written within the candidate")
+        with mock.patch.object(materialize_module, "_materialize", side_effect=pass_result), \
+             mock.patch.object(materialize_module, "_final_persisted_reviewed_ledger") as finalize:
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "discard candidate and restart"):
+                materialize_module._materialize_converged(
+                    ROOT, {}, persist_reviewed=True, isolate_reviewed_drift=True)
+            finalize.assert_not_called()
+        self.assertEqual(2, len(calls))
+
     def test_absence_is_not_proof_and_partial_application_fails(self):
         self.assertEqual([], self.collect())
         with self.assertRaisesRegex(ir.IdentityRedirectError, "incomplete"):
@@ -165,13 +264,68 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ir.IdentityRedirectError, "partition collision"):
                     materialize_module._final_reviewed_candidate(root, [self.receipt])
 
-    def test_production_entry_does_not_enable_shadow(self):
-        with mock.patch.object(materialize_module, "_materialize", return_value=dict(SETTLED)) as run_pass, \
+    def test_production_v1_entry_does_not_enable_shadow(self):
+        with mock.patch.object(materialize_module, "identity_ledger_schema", return_value=1), \
+                mock.patch.object(materialize_module, "_materialize", return_value=dict(SETTLED)) as run_pass, \
                 mock.patch.object(materialize_module, "_final_reviewed_candidate") as final:
             result = materialize_module.materialize(ROOT, {})
         run_pass.assert_called_once_with(ROOT, {}, force=False)
         self.assertNotIn("reviewedLedgerCandidate", result)
         final.assert_not_called()
+
+    def test_full_writer_routes_versions_and_rejects_unapproved_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = root / DATA_SOURCE_ROOT / ir.LEDGER
+            ledger.parent.mkdir(parents=True)
+            with mock.patch.object(materialize_module, "_materialize_converged", return_value=dict(SETTLED, converged=True)) as run:
+                for schema in (1, 2):
+                    ledger.write_text(json.dumps({"SchemaVersion": schema}), encoding="utf-8")
+                    materialize_module.materialize(root, {}, expected_schema=schema)
+                    options = {"force": False} if schema == 1 else {
+                        "force": False, "persist_reviewed": True, "isolate_reviewed_drift": True,
+                    }
+                    run.assert_called_with(root, {}, **options)
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "differs from expected"):
+                        materialize_module.materialize(root, {}, expected_schema=3-schema)
+                ledger.write_text(json.dumps({"SchemaVersion": 1}), encoding="utf-8")
+                with self.assertRaisesRegex(ir.IdentityRedirectError, "requires explicit V1"):
+                    materialize_module.materialize(root, {}, expected_schema=2, migration_evidence=b"evidence")
+                with self.assertRaisesRegex(ir.IdentityRedirectError, "requires explicit V1"):
+                    materialize_module.materialize(root, {}, expected_schema=2, migration_evidence=b"evidence",
+                                                   approved_sha256="0"*64, expected_output_sha256="1"*64, force=True)
+                from nfl_source_data_lib import common, reviewed_migration_admission as admission
+                with mock.patch.object(common, "load_registry", return_value=[]), \
+                        mock.patch.object(admission, "admit_reviewed_migration", return_value=[self.receipt]) as admit, \
+                        mock.patch.object(admission, "assert_approved_migration_output") as output:
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "complete registry"):
+                        materialize_module.materialize(root, {"unexpected": object()}, expected_schema=2,
+                                                       migration_evidence=b"evidence", approved_sha256="0"*64,
+                                                       expected_output_sha256="1"*64)
+                    admit.assert_not_called()
+                    materialize_module.materialize(root, {}, expected_schema=2,
+                                                   migration_evidence=b"evidence", approved_sha256="0"*64,
+                                                   expected_output_sha256="1"*64)
+                    output.assert_called_once_with(root, "1"*64)
+                    admit.assert_called_once_with(root, b"evidence", approved_sha256="0"*64)
+                    run.assert_called_with(root, {}, persist_reviewed=True, isolate_reviewed_drift=True,
+                                           migration_receipts=[self.receipt])
+                for invalid in ({}, {"SchemaVersion": True}, {"SchemaVersion": 3}):
+                    ledger.write_text(json.dumps(invalid), encoding="utf-8")
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported or missing"):
+                        materialize_module.materialize(root, {}, expected_schema=2)
+
+    def test_cli_migration_arguments_reject_other_scopes_before_materialization(self):
+        for args in (["sync"], ["materialize", "--scope", "game-finality"],
+                     ["materialize", "--dataset", "nflverse.players"], ["materialize", "--force"]):
+            with self.subTest(args=args), mock.patch.object(sys, "argv", [
+                "nfl_source_data.py", *args, "--identity-schema", "2",
+                 "--migration-evidence", "/missing", "--migration-approved-sha256", "0"*64,
+                "--migration-expected-output-sha256", "1"*64,
+            ]), mock.patch.object(nfl_source_data, "materialize") as run:
+                with self.assertRaises(ValueError):
+                    nfl_source_data.main()
+                run.assert_not_called()
 
 
 if __name__ == "__main__":

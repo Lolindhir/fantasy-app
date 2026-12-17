@@ -580,6 +580,366 @@ class ReviewedBirthdateCorrectionTests(unittest.TestCase):
             self.validate([self.decision], [player], [], 2026, [third_mapping])
 
 
+class ReviewedDecisionIsolationTests(unittest.TestCase):
+    def decision(self, key, *, provider="ESPN", kind="current-provider-reassignment"):
+        return {
+            "AdjudicationID": key, "ResolutionKind": kind,
+            "TargetCanonicalPlayerID": "target-" + key,
+            "SourceCanonicalPlayerIDs": ["source-" + key],
+            "ProviderAssignments": [{"Provider": provider, "ExternalID": key}],
+        }
+
+    def run_isolation(self, attempt, suspended=None, completed=()):
+        from unittest.mock import patch
+        from nfl_source_data_lib.identity import build_identities_with_reviewed_isolation
+        auto, warnings, reviewed = [], [], []
+        suspended = {} if suspended is None else suspended
+        with patch("nfl_source_data_lib.identity.build_identities", side_effect=attempt):
+            graph, effective, declared = build_identities_with_reviewed_isolation(
+                Path("."), {}, 2026, completed_decision_ids=frozenset(completed),
+                suspended=suspended, auto_merges=auto, warnings=warnings,
+                reviewed_merges=reviewed,
+            )
+        return graph, effective, declared, auto, warnings, reviewed, suspended
+
+    def test_isolation_discards_entire_failed_attempt_and_carries_exclusion(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        first, second = self.decision("first"), self.decision("second")
+        attempts = []
+
+        def attempt(*args, **kwargs):
+            excluded = kwargs["_excluded_reviewed_decisions"]
+            attempts.append(excluded)
+            kwargs["_declared_decisions"][:] = [first, second]
+            if not excluded:
+                # Earlier decisions and intermediate graph effects may already
+                # have been applied. None may escape the rejected attempt.
+                kwargs["auto_merges"].append({"Duplicate": "bad-auto"})
+                kwargs["reviewed_merges"].append({"AdjudicationID": "bad-receipt"})
+                kwargs["warnings"].append({"Kind": "bad-warning"})
+                raise ReviewedDecisionDrift(second, "changed", "drift",
+                                            token=("ESPN", "second"), outsiders=["third"])
+            kwargs["_effective_decisions"][:] = [first]
+            kwargs["auto_merges"].append({"Duplicate": "good-auto"})
+            kwargs["reviewed_merges"].append({"AdjudicationID": "good-receipt"})
+            return ("final-graph",)
+
+        graph, effective, declared, auto, warnings, reviewed, suspended = self.run_isolation(attempt)
+        self.assertEqual(("final-graph",), graph)
+        self.assertEqual([first], effective)
+        self.assertEqual([first, second], declared)
+        self.assertEqual([{"Duplicate": "good-auto"}], auto)
+        self.assertEqual([{"AdjudicationID": "good-receipt"}], reviewed)
+        self.assertEqual([{"Kind": "reviewed-decision-suspended", "AdjudicationID": "second",
+                           "Reason": "changed", "Detail": "drift", "Provider": "ESPN",
+                           "ExternalID": "second",
+                           "AffectedCanonicalPlayerIDs": ["source-second", "target-second", "third"]}],
+                         warnings)
+        self.assertEqual([frozenset(), frozenset({"second"})], attempts)
+        # Another convergence pass carries the exclusion; a fresh call starts
+        # with all decisions again.
+        self.run_isolation(attempt, suspended)
+        self.assertEqual(frozenset({"second"}), attempts[-1])
+        self.run_isolation(attempt)
+        self.assertEqual(frozenset(), attempts[-2])
+
+    def test_structural_completed_unknown_or_gsis_decision_is_not_suspended(self):
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        normal = self.decision("normal")
+        gsis = self.decision("gsis", provider="GSIS")
+        merge = self.decision("merge", kind="confirmed-canonical-duplicate-merge")
+        for declared, error, completed in (
+            ([normal], ValueError("structural"), ()),
+            ([normal], ReviewedDecisionDrift(normal, "changed", "drift"), ("normal",)),
+            ([], ReviewedDecisionDrift(normal, "changed", "drift"), ()),
+            ([gsis], ReviewedDecisionDrift(gsis, "changed", "drift"), ()),
+            ([merge], ReviewedDecisionDrift(merge, "changed", "drift"), ()),
+        ):
+            calls = []
+            def attempt(*args, **kwargs):
+                calls.append(1)
+                kwargs["_declared_decisions"][:] = declared
+                raise error
+            suspended = {}
+            with self.subTest(error=error, completed=completed), self.assertRaises(type(error)):
+                self.run_isolation(attempt, suspended, completed)
+            self.assertEqual([1], calls)
+            self.assertEqual({}, suspended)
+
+    def test_only_typed_pending_merge_can_be_suspended(self):
+        from nfl_source_data_lib.current_identity_adjudications import PendingReviewedMergeDrift
+        merge = self.decision("merge", kind="confirmed-canonical-duplicate-merge")
+        merge["ProviderAssignments"] = []
+        merge["DuplicateCanonicalPlayerIDs"] = ["dup"]
+        def attempt(*args, **kwargs):
+            kwargs["_declared_decisions"][:] = [merge]
+            if not kwargs["_excluded_reviewed_decisions"]:
+                raise PendingReviewedMergeDrift(merge, "pending-merge-incomplete-evidence", "partial")
+            return ("final-graph",)
+        _, effective, _, _, warnings, reviewed, suspended = self.run_isolation(attempt)
+        self.assertEqual([], effective)
+        self.assertEqual([], reviewed)
+        self.assertEqual(["merge"], sorted(suspended))
+        self.assertEqual("pending-merge-incomplete-evidence", warnings[0]["Reason"])
+        with self.assertRaises(PendingReviewedMergeDrift):
+            self.run_isolation(attempt, completed=("merge",))
+
+    def test_typed_non_gsis_evidence_and_hard_gsis_guard(self):
+        from nfl_source_data_lib.current_identity_adjudications import (
+            ReviewedDecisionDrift, non_gsis_decision_drift,
+            validate_current_identity_adjudications_against_state,
+        )
+        decision = self.decision("espn")
+        players = [{"CanonicalPlayerID": "target-espn", "IDs": {"GSIS": "00-0000001"}},
+                   {"CanonicalPlayerID": "source-espn", "IDs": {"ESPN": "espn"}},
+                   {"CanonicalPlayerID": "third", "IDs": {"ESPN": "espn"}}]
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state([decision], players, [], 2026)
+        self.assertEqual(["source-espn", "target-espn", "third"], caught.exception.affected_ids)
+        self.assertIs(type(non_gsis_decision_drift(
+            decision, "changed", "hard", token=("GSIS", "00-0000001"))), ValueError)
+        mixed = {**decision, "ProviderAssignments": [*decision["ProviderAssignments"],
+                                                      {"Provider": "GSIS", "ExternalID": "00-0000001"}]}
+        self.assertIs(type(non_gsis_decision_drift(
+            mixed, "changed", "hard", token=("ESPN", "espn"))), ValueError)
+
+    def test_real_graph_attempt_restarts_on_changed_bridge_without_false_transfer(self):
+        import json
+        import tempfile
+        from unittest.mock import patch
+        from nfl_source_data_lib import identity
+
+        target, source = "NFLP-target", "NFLP-source"
+        gsis_t, gsis_s = "00-0001234", "00-0005678"
+        d = {
+            "AdjudicationID": "reviewed-bridge", "Season": 2026,
+            "ResolutionKind": "current-provider-reassignment",
+            "TargetCanonicalPlayerID": target, "SourceCanonicalPlayerIDs": [source],
+            "ProviderAssignments": [{"Provider": "ESPN", "ExternalID": "222"},
+                                    {"Provider": "Sleeper", "ExternalID": "333"}],
+            "ReviewedSourceBridge": {"Source": "nflverse.players", "GSIS": gsis_t,
+                                     "Provider": "ESPN", "ExternalID": "222"},
+            "StaleTargetESPN": "111",
+            "Provenance": "manual.current-identity-adjudication:reviewed-bridge",
+        }
+        def player(cid, name, gsis, espn, sleeper=None):
+            return {"CanonicalPlayerID": cid, "Name": name, "BirthDate": "2000-01-01",
+                    "Position": "WR", "IDs": {"GSIS": gsis, "ESPN": espn,
+                                             **({"Sleeper": sleeper} if sleeper else {})}}
+        calls = []
+        def raw(*args):
+            calls.append(1)
+            return ([
+                candidate({"GSIS": gsis_t, "ESPN": "999"}, name="Target Person", source="nflverse.players"),
+                candidate({"GSIS": gsis_s, "ESPN": "222", "Sleeper": "333"},
+                          name="Source Person", source="nflverse.players"),
+            ], [], [], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            players = root / "data-source/nfl/identities/players.json"
+            players.parent.mkdir(parents=True)
+            players.write_text(json.dumps({"Players": [
+                player(target, "Target Person", gsis_t, "111"),
+                player(source, "Source Person", gsis_s, "222", "333"),
+            ]}))
+            before = players.read_bytes()
+            auto, warnings, reviewed, suspended = [], [], [], {}
+            with patch.object(identity, "load_current_identity_adjudications", return_value=[d]), \
+                 patch.object(identity, "load_provider_mappings", return_value={}), \
+                 patch.object(identity, "raw_identity_candidates", side_effect=raw), \
+                 patch.object(identity, "historical_weekly_roster_identity_candidates", return_value=[]), \
+                 patch.object(identity, "sleeper_player_candidates", return_value=([], [])), \
+                 patch.object(identity, "load_decision_ids_any_season", return_value={target, source}):
+                graph, effective, declared = identity.build_identities_with_reviewed_isolation(
+                    root, {}, 2026, completed_decision_ids=frozenset(), suspended=suspended,
+                    auto_merges=auto, warnings=warnings, reviewed_merges=reviewed,
+                )
+            self.assertEqual(2, len(calls))
+            self.assertEqual([], effective)
+            self.assertEqual([d], declared)
+            self.assertEqual(["reviewed-bridge"], sorted(suspended))
+            self.assertEqual(["333"], warnings[0]["AffectedSleeperIDs"])
+            self.assertEqual("reviewed-source-bridge-changed", warnings[0]["Reason"])
+            canonical, _, _, claims, _ = graph
+            by_id = {row["CanonicalPlayerID"]: row for row in canonical}
+            self.assertEqual({target, source}, set(by_id))
+            self.assertEqual(gsis_t, by_id[target]["IDs"]["GSIS"])
+            self.assertEqual(gsis_s, by_id[source]["IDs"]["GSIS"])
+            self.assertNotIn("Sleeper", by_id[target]["IDs"])
+            self.assertEqual("333", by_id[source]["IDs"]["Sleeper"])
+            self.assertFalse(any(d["Provenance"] in row["Sources"] for row in claims))
+            self.assertEqual([], auto)
+            self.assertEqual([], reviewed)
+            self.assertEqual(before, players.read_bytes())
+
+    def test_state_drift_cannot_hide_hard_raw_dob_anchor_failure(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity import build_identities_with_reviewed_isolation
+        import tempfile
+
+        decision = self.decision("dob", kind="reviewed-birthdate-correction")
+        decision["Provenance"] = "fixture"
+        decision["ReviewedBirthDateCorrection"] = {
+            "GSIS": "00-0000001", "ESPN": "123", "MFL": "456",
+            "Name": "Fixture Person", "Position": "WR",
+            "Source": "nflverse.players", "CorrectedBirthDate": "2000-01-01",
+            "OldBirthDate": "2000-01-02",
+        }
+        def attempt(*args, **kwargs):
+            kwargs["_declared_decisions"][:] = [decision]
+            raise ReviewedDecisionDrift(decision, "persisted-dob", "state drift")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            players = root / "players.csv"
+            players.write_text("gsis_id,espn_id,display_name,position,birth_date\n"
+                               "00-0000001,123,Fixture Person,WR,2000-01-03\n")
+            ff = root / "ff.csv"
+            ff.write_text("gsis_id,espn_id,mfl_id,name,position,birthdate\n"
+                          "00-0000002,123,456,Fixture Person,WR,2000-01-01\n")
+            datasets = {"nflverse.players": SimpleNamespace(raw_path=players),
+                        "nflverse.ff-player-ids": SimpleNamespace(raw_path=ff)}
+            suspended, auto, warnings, reviewed = {}, [], [], []
+            with patch("nfl_source_data_lib.identity.build_identities", side_effect=attempt):
+                with self.assertRaisesRegex(ValueError, "source anchors/person changed") as caught:
+                    build_identities_with_reviewed_isolation(
+                        root, datasets, 2026, completed_decision_ids=frozenset(),
+                        suspended=suspended, auto_merges=auto, warnings=warnings,
+                        reviewed_merges=reviewed)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+            self.assertEqual(({}, [], [], []), (suspended, auto, warnings, reviewed))
+
+    def test_raw_crosswalk_gsis_guards_precede_state_suspension_and_ff_quarantine(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity import build_identities, build_identities_with_reviewed_isolation
+        from nfl_source_data_lib.identity_sources import validate_reviewed_source_gsis_anchors
+        import tempfile
+
+        bridge = self.decision("bridge")
+        bridge.update({"Provenance": "fixture-bridge",
+                       "ReviewedSourceBridge": {"Source": "nflverse.ff-player-ids",
+                                               "GSIS": "00-0000001", "Provider": "MFL",
+                                               "ExternalID": "456", "ESPN": "123"}})
+        suppression = self.decision("suppression", kind="upstream-claim-suppression")
+        suppression.update({"Provenance": "fixture-suppression", "ProviderAssignments": [],
+                            "SuppressedUpstreamClaim": {"Source": "nflverse.ff-player-ids",
+                                "GSIS": "00-0000001", "MFL": "456", "Provider": "PFR",
+                                "ExternalID": "Example00"}})
+        fallback = self.decision("fallback")
+        fallback.update({"Provenance": "fixture-fallback",
+                         "ReviewedSourceBridge": {"Source": "nflverse.players",
+                             "GSIS": "00-0000001", "Provider": "ESPN", "ExternalID": "123",
+                             "MissingESPNEvidence": {"MFL": "456"}}})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            players = root / "players.csv"
+            ff = root / "ff.csv"
+            datasets = {"nflverse.players": SimpleNamespace(raw_path=players),
+                        "nflverse.ff-player-ids": SimpleNamespace(raw_path=ff)}
+            header = "gsis_id,espn_id,mfl_id\n"
+            for decision in (bridge, suppression, fallback):
+                with self.subTest(decision=decision["AdjudicationID"]):
+                    espn = "" if decision is fallback else "123"
+                    players.write_text("gsis_id,espn_id\n00-0000001," + espn + "\n")
+                    ff.write_text(header + "00-0000001,123,456\n")
+                    validate_reviewed_source_gsis_anchors(datasets, [decision])
+                    ff.write_text(header + ",123,456\n")
+                    validate_reviewed_source_gsis_anchors(datasets, [decision])
+                    # The second row could otherwise disappear during FF
+                    # quarantine or filtering of incompatible GSIS rows.
+                    ff.write_text(header + "00-0000001,123,456\n00-0000002,999,456\n")
+                    with (patch("nfl_source_data_lib.identity.current_identity_adjudication_state",
+                               return_value=([decision], [])),
+                         patch("nfl_source_data_lib.identity.raw_identity_candidates") as raw):
+                        with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
+                            build_identities(root, datasets, 2026, _isolate_reviewed_drift=True,
+                                             _completed_reviewed_decisions=frozenset())
+                        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+                        raw.assert_not_called()
+
+                    def state_drift(*args, **kwargs):
+                        kwargs["_declared_decisions"][:] = [decision]
+                        raise ReviewedDecisionDrift(decision, "ordinary-drift", "state drift")
+
+                    suspended, auto, warnings, reviewed = {}, [], [], []
+                    with patch("nfl_source_data_lib.identity.current_identity_adjudication_state",
+                               side_effect=state_drift):
+                        with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
+                            build_identities_with_reviewed_isolation(
+                                root, datasets, 2026, completed_decision_ids=frozenset(),
+                                suspended=suspended, auto_merges=auto, warnings=warnings,
+                                reviewed_merges=reviewed)
+                    self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+                    self.assertEqual(({}, [], [], []), (suspended, auto, warnings, reviewed))
+            # Existing hard cardinality for the FF bridge remains hard,
+            # even if no ordinary crosswalk claim is present.
+            players.write_text("gsis_id,espn_id\n")
+            ff.write_text(header)
+            with self.assertRaisesRegex(ValueError, "NFL GSIS anchor changed or ambiguous"):
+                validate_reviewed_source_gsis_anchors(datasets, [bridge])
+
+    def test_raw_override_gsis_counterevidence_cannot_be_suspended(self):
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from nfl_source_data_lib.current_identity_adjudications import ReviewedDecisionDrift
+        from nfl_source_data_lib.identity import (
+            build_identities_with_reviewed_isolation, existing_identity_candidates,
+        )
+        from nfl_source_data_lib.identity_sources import validate_reviewed_override_source_gsis_anchors
+
+        decision = self.decision("override", provider="Sleeper", kind="upstream-claim-override")
+        decision.update({"Provenance": "fixture-override",
+                         "OverriddenUpstreamClaim": {"Source": "nflverse.ff-player-ids",
+                             "Provider": "Sleeper", "ExternalID": "111"}})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "data-source/nfl/identities/players.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"Players": [{"CanonicalPlayerID": "target-override",
+                "IDs": {"GSIS": "00-0000001", "Sleeper": "111"}}]}))
+            before = path.read_bytes()
+            ff = root / "ff.csv"
+            datasets = {"nflverse.ff-player-ids": SimpleNamespace(raw_path=ff)}
+            header = "gsis_id,sleeper_id\n"
+            for rows in ("", "00-0000001,111\n", ",111\n", "00-0000002,999\n"):
+                ff.write_text(header + rows)
+                validate_reviewed_override_source_gsis_anchors(
+                    datasets, [decision], existing_identity_candidates(root))
+            ff.write_text(header + "00-0000001,111\n00-0000002,111\n")
+            with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
+                validate_reviewed_override_source_gsis_anchors(
+                    datasets, [decision], existing_identity_candidates(root))
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
+            def state_drift(*args, **kwargs):
+                kwargs["_declared_decisions"][:] = [decision]
+                raise ReviewedDecisionDrift(decision, "ordinary-drift", "state drift")
+
+            suspended, auto, warnings, reviewed = {}, [], [], []
+            with patch("nfl_source_data_lib.identity.current_identity_adjudication_state",
+                       side_effect=state_drift):
+                with self.assertRaisesRegex(ValueError, "contradictory raw GSIS") as caught:
+                    build_identities_with_reviewed_isolation(
+                        root, datasets, 2026, completed_decision_ids=frozenset(),
+                        suspended=suspended, auto_merges=auto, warnings=warnings,
+                        reviewed_merges=reviewed)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+            self.assertEqual(({}, [], [], []), (suspended, auto, warnings, reviewed))
+            self.assertEqual(before, path.read_bytes())
+
+    def test_isolation_cannot_select_legacy_writer(self):
+        from nfl_source_data_lib.materialize import _materialize, _materialize_converged
+        with self.assertRaisesRegex(ValueError, "persisted V2"):
+            _materialize_converged(Path("."), {}, isolate_reviewed_drift=True)
+        with self.assertRaisesRegex(ValueError, "persisted V2"):
+            _materialize(Path("."), {}, _reviewed_suspensions={})
+
+
 class ReviewedHistoricalTransferLookupTests(unittest.TestCase):
     def test_only_exact_recorded_transfer_protects_unique_prior_owner(self):
         from nfl_source_data_lib.mapping_history import _reviewed_transfer_history_overlays

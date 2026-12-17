@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IDENTITIES = ROOT / "data-source/nfl/identities"
 sys.path.insert(0, str(ROOT / "tools"))
 from provider_mapping_store import load_provider_mappings  # noqa: E402
+from nfl_source_data_lib.identity_redirect import load_redirect_map, resolve_canonical_id  # noqa: E402
 # Providers whose primary token identifies exactly one person (ADR-025). Other
 # providers (MFL, CBS, ...) are known to be ambiguous and are quarantined as
 # Conflicts in provider-mappings.json instead.
@@ -33,11 +34,14 @@ def load(path: Path) -> dict:
 
 @unittest.skipUnless((IDENTITIES / "players.json").is_file(), "Requires persisted canonical NFL identities")
 class PersistedIdentityInvariants(unittest.TestCase):
+    repo_root = ROOT
+
     @classmethod
     def setUpClass(cls):
-        cls.players = load(IDENTITIES / "players.json")["Players"]
-        cls.mappings = load_provider_mappings(ROOT)
+        cls.players = load(cls.repo_root / "data-source/nfl/identities/players.json")["Players"]
+        cls.mappings = load_provider_mappings(cls.repo_root)
         cls.ids = {row["CanonicalPlayerID"] for row in cls.players}
+        cls.redirected = load_redirect_map(cls.repo_root)
 
     def test_canonical_ids_are_unique_and_well_formed(self):
         listed = [row["CanonicalPlayerID"] for row in self.players]
@@ -61,10 +65,7 @@ class PersistedIdentityInvariants(unittest.TestCase):
                               if int(m["FirstObservedSeason"]) > int(m["LastObservedSeason"])][:5])
 
     def test_no_mapping_or_conflict_names_a_redirected_duplicate(self):
-        redirects = json.loads(
-            (ROOT / "data-source/nfl/identities/redirects.json").read_text(encoding="utf-8")
-        )
-        retired = {row["Duplicate"] for row in redirects["Redirects"]}
+        retired = set(self.redirected)
         stale_mappings = [m for m in self.mappings["Mappings"] if m["CanonicalPlayerID"] in retired]
         stale_conflicts = [
             c for c in self.mappings["Conflicts"] if retired & set(c["CanonicalPlayerIDs"])
@@ -94,19 +95,15 @@ class PersistedIdentityInvariants(unittest.TestCase):
                 self.assertEqual("ambiguous", conflict["Status"])
 
     def test_weekly_roster_rows_have_an_existing_canonical_owner(self):
-        files = sorted((ROOT / "data-source/nfl/weekly-rosters").glob("*/*.json"))
+        files = sorted((self.repo_root / "data-source/nfl/weekly-rosters").glob("*/*.json"))
         self.assertTrue(files, "No weekly roster partitions found")
         # Frozen partitions may still name a retired duplicate; the redirect ledger
         # resolves it to a live owner (readers use resolve_loaded).
-        redirected = {
-            row["Duplicate"]: row["Target"]
-            for row in load(IDENTITIES / "redirects.json")["Redirects"]
-        }
         unowned = []
         for path in files:
             for row in load(path)["Records"]:
                 owner = row.get("CanonicalPlayerID")
-                if redirected.get(owner, owner) not in self.ids:
+                if resolve_canonical_id(self.redirected, owner) not in self.ids:
                     unowned.append((path.name, row.get("CanonicalPlayerID")))
         self.assertEqual([], unowned[:5], "Weekly roster rows without a canonical identity")
 

@@ -568,23 +568,25 @@ class FastLaneContractTests(unittest.TestCase):
             runner.modules_for_lane(inventory, "deep", "nfl-identity-replay"),
             "reviewed-merge-replay"))
         # The test owns the immutable fixture pins; verify that Actions
-        # fetches exactly those two trees, not the repository history.
+        # fetches exactly those fixture trees, not the repository history.
         tree = ast.parse((ci.ROOT / path).read_text(encoding="utf-8"))
         pins = {}
         for node in tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1:
                 target = node.targets[0]
-                if isinstance(target, ast.Name) and target.id in {"PRE_COMMIT", "POST_COMMIT"}:
+                if isinstance(target, ast.Name) and target.id in {"PRE_COMMIT", "POST_COMMIT", "PROVIDER_PRE_COMMIT", "PROVIDER_POST_COMMIT"}:
                     pins[target.id] = ast.literal_eval(node.value)
-        self.assertEqual({"PRE_COMMIT", "POST_COMMIT"}, set(pins))
+        self.assertEqual({"PRE_COMMIT", "POST_COMMIT", "PROVIDER_PRE_COMMIT", "PROVIDER_POST_COMMIT"}, set(pins))
         self.assertTrue(all(re.fullmatch(r"[0-9a-f]{40}", value) for value in pins.values()))
-        self.assertNotEqual(pins["PRE_COMMIT"], pins["POST_COMMIT"])
+        self.assertEqual(4, len(set(pins.values())))
         job = self.jobs["deep-nfl"]
         fetches = [step for step in job["steps"] if "git fetch" in step.get("run", "")]
         self.assertEqual(1, len(fetches))
         self.assertEqual("${{ matrix.shard == 'reviewed-merge-replay' }}", fetches[0]["if"])
         self.assertEqual("git fetch --no-tags --no-recurse-submodules --depth=1 origin "
-                         + pins["PRE_COMMIT"] + " " + pins["POST_COMMIT"], fetches[0]["run"])
+                         + " ".join(pins[key] for key in ("PRE_COMMIT", "POST_COMMIT",
+                                                          "PROVIDER_PRE_COMMIT", "PROVIDER_POST_COMMIT")),
+                         fetches[0]["run"])
         self.assertEqual({"contents": "read"}, job["permissions"])
 
     def test_dispatch_scope_options_cover_full_and_every_deep_group(self):

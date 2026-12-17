@@ -7,9 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from .common import Dataset, canonical_player_id, clean, iter_csv, load_json
+from .current_identity_adjudications import ReviewedDecisionDrift
 from .identity_model import (
     ANCHOR_ID_KEYS,
     ATTACH_ID_KEYS,
+    FF_ID_FIELDS,
+    OPTIONAL_FF_TRANSFER_PROVIDERS,
     SLEEPER_PLAYERS_SOURCE,
     IdentityCandidate,
     ids_from_ff,
@@ -338,6 +341,133 @@ def historical_weekly_roster_identity_candidates(
     return candidates
 
 
+def _reviewed_birthdate_source_rows(
+    player_rows: list[dict[str, str]],
+    ff_rows: list[dict[str, str]],
+    decision: dict[str, Any],
+) -> tuple[int, int]:
+    """Hard raw anchor/person guard, independent of DOB value correction."""
+    dob = decision["ReviewedBirthDateCorrection"]
+    provenance = decision["Provenance"]
+    nfl = [i for i, row in enumerate(player_rows)
+           if clean(row.get("gsis_id")) == dob["GSIS"]
+           or clean(row.get("espn_id")) == dob["ESPN"]]
+    ff = [i for i, row in enumerate(ff_rows)
+          if clean(row.get("gsis_id")) == dob["GSIS"]
+          or clean(row.get("espn_id")) == dob["ESPN"]
+          or clean(row.get("mfl_id")) == dob["MFL"]]
+    if len(nfl) != 1 or len(ff) != 1:
+        raise ValueError(f"{provenance}: ambiguous or missing reviewed birthdate source rows")
+    n, f = player_rows[nfl[0]], ff_rows[ff[0]]
+    if (clean(n.get("gsis_id")) != dob["GSIS"]
+            or clean(n.get("espn_id")) != dob["ESPN"]
+            or clean(f.get("espn_id")) != dob["ESPN"]
+            or clean(f.get("mfl_id")) != dob["MFL"]
+            or clean(f.get("gsis_id")) not in (None, dob["GSIS"])
+            or (dob["Source"] == "nflverse.ff-player-ids"
+                and clean(f.get("gsis_id")) != dob["GSIS"])
+            or clean(n.get("display_name")) != dob["Name"]
+            or clean(f.get("name")) != dob["Name"]
+            or clean(n.get("position")) != dob["Position"]
+            or clean(f.get("position")) != dob["Position"]):
+        raise ValueError(f"{provenance}: reviewed birthdate source anchors/person changed")
+    return nfl[0], ff[0]
+
+
+def validate_reviewed_birthdate_source_anchors(
+    datasets: dict[str, Dataset], decisions: list[dict[str, Any]],
+) -> None:
+    """Check hard DOB raw anchor guards even if state drift precedes raw building.
+
+    Only used before accepting a suspension. Do not normalize the inputs or
+    classify missing/ambiguous raw anchors as a harmless DOB discrepancy.
+    """
+    reviewed = [decision for decision in decisions if decision.get("ReviewedBirthDateCorrection")]
+    if not reviewed:
+        return
+    player_rows = list(iter_csv(datasets["nflverse.players"].raw_path))
+    ff_rows = list(iter_csv(datasets["nflverse.ff-player-ids"].raw_path))
+    for decision in reviewed:
+        _reviewed_birthdate_source_rows(player_rows, ff_rows, decision)
+
+
+def validate_reviewed_source_gsis_anchors(
+    datasets: dict[str, Dataset], decisions: list[dict[str, Any]],
+) -> None:
+    """Hard raw crosswalk anchor guards, before FF quarantine or decision exclusion.
+
+    Narrowly check exact reviewed FF bridge/suppression selectors and the
+    missing-ESPN fallback. Do not repair rows or require optional ordinary
+    provider claims to exist. Other source and final graph guards stay in
+    the existing builder.
+    """
+    relevant = []
+    for decision in decisions:
+        bridge = decision.get("ReviewedSourceBridge")
+        suppression = decision.get("SuppressedUpstreamClaim")
+        if bridge and (bridge["Source"] == "nflverse.ff-player-ids"
+                       or bridge.get("MissingESPNEvidence")):
+            relevant.append((decision, bridge, False))
+        elif suppression and suppression["Source"] == "nflverse.ff-player-ids":
+            relevant.append((decision, suppression, True))
+    if not relevant:
+        return
+    ff_rows = list(iter_csv(datasets["nflverse.ff-player-ids"].raw_path))
+    player_rows = (list(iter_csv(datasets["nflverse.players"].raw_path))
+                   if any(not suppression for _, _, suppression in relevant) else [])
+    for decision, review, suppression in relevant:
+        gsis = review["GSIS"]
+        provenance = decision["Provenance"]
+        if suppression:
+            # Do not filter by GSIS first: a same-MFL row naming another
+            # NFL person is counterevidence even if the correct row exists.
+            rows = [r for r in ff_rows if clean(r.get("mfl_id")) == review["MFL"]]
+        else:
+            nfl_rows = [r for r in player_rows if clean(r.get("gsis_id")) == gsis]
+            if len(nfl_rows) != 1:
+                raise ValueError(f"{provenance}: reviewed crosswalk NFL GSIS anchor changed or ambiguous")
+            if review["Source"] == "nflverse.ff-player-ids":
+                espn, mfl = review["ESPN"], review["ExternalID"]
+            else:
+                if clean(nfl_rows[0].get("espn_id")):
+                    continue  # the missing-only fallback is not in use
+                espn, mfl = review["ExternalID"], review["MissingESPNEvidence"]["MFL"]
+            rows = [r for r in ff_rows if clean(r.get("espn_id")) == espn
+                    or clean(r.get("mfl_id")) == mfl]
+        if any(clean(r.get("gsis_id")) not in (None, gsis) for r in rows):
+            raise ValueError(f"{provenance}: reviewed crosswalk has contradictory raw GSIS")
+
+
+def validate_reviewed_override_source_gsis_anchors(
+    datasets: dict[str, Dataset], decisions: list[dict[str, Any]],
+    existing_candidates: list[IdentityCandidate],
+) -> None:
+    """Check original NFL/FF override claims before any quarantine or suspension.
+
+    Only applicable or being-isolated overrides are passed here. A vanished
+    claim is not a contradictory claim. Other upstream candidate sources
+    remain subject to the existing builder guard.
+    """
+    readers = {"nflverse.players": ids_from_players, "nflverse.ff-player-ids": ids_from_ff}
+    raw_by_source: dict[str, list[dict[str, str]]] = {}
+    for decision in decisions:
+        claim = decision.get("OverriddenUpstreamClaim")
+        if not claim or claim["Source"] not in readers:
+            continue
+        target_id = decision["TargetCanonicalPlayerID"]
+        targets = [c for c in existing_candidates if c.existing_internal_id == target_id]
+        if not targets:
+            raise ValueError(f"{decision['Provenance']}: override target candidate missing")
+        gsis = {c.ids["GSIS"] for c in targets if c.ids.get("GSIS")}
+        source = claim["Source"]
+        if source not in raw_by_source:
+            raw_by_source[source] = [readers[source](r) for r in iter_csv(datasets[source].raw_path)]
+        named = [ids for ids in raw_by_source[source]
+                 if ids.get(claim["Provider"]) == claim["ExternalID"]]
+        if len(gsis) > 1 or any(ids.get("GSIS") and ids["GSIS"] not in gsis for ids in named):
+            raise ValueError(f"{decision['Provenance']}: overridden source claim has contradictory raw GSIS")
+
+
 def _reviewed_birthdate_rows(
     player_rows: list[dict[str, str]],
     ff_rows: list[dict[str, str]],
@@ -350,40 +480,25 @@ def _reviewed_birthdate_rows(
         if not dob:
             continue
         provenance = decision["Provenance"]
-        nfl = [i for i, row in enumerate(player_rows)
-               if clean(row.get("gsis_id")) == dob["GSIS"]
-               or clean(row.get("espn_id")) == dob["ESPN"]]
-        ff = [i for i, row in enumerate(ff_rows)
-              if clean(row.get("gsis_id")) == dob["GSIS"]
-              or clean(row.get("espn_id")) == dob["ESPN"]
-              or clean(row.get("mfl_id")) == dob["MFL"]]
-        if len(nfl) != 1 or len(ff) != 1:
-            raise ValueError(f"{provenance}: ambiguous or missing reviewed birthdate source rows")
-        n, f = player_rows[nfl[0]], ff_rows[ff[0]]
-        if (clean(n.get("gsis_id")) != dob["GSIS"]
-                or clean(n.get("espn_id")) != dob["ESPN"]
-                or clean(f.get("espn_id")) != dob["ESPN"]
-                or clean(f.get("mfl_id")) != dob["MFL"]
-                or clean(f.get("gsis_id")) not in (None, dob["GSIS"])
-                or (dob["Source"] == "nflverse.ff-player-ids"
-                    and clean(f.get("gsis_id")) != dob["GSIS"])
-                or clean(n.get("display_name")) != dob["Name"]
-                or clean(f.get("name")) != dob["Name"]
-                or clean(n.get("position")) != dob["Position"]
-                or clean(f.get("position")) != dob["Position"]):
-            raise ValueError(f"{provenance}: reviewed birthdate source anchors/person changed")
+        nfl_index, ff_index = _reviewed_birthdate_source_rows(player_rows, ff_rows, decision)
         corrected, old = dob["CorrectedBirthDate"], dob["OldBirthDate"]
         for source, rows, index, field in (
-            ("nflverse.players", player_rows, nfl[0], "birth_date"),
-            ("nflverse.ff-player-ids", ff_rows, ff[0], "birthdate"),
+            ("nflverse.players", player_rows, nfl_index, "birth_date"),
+            ("nflverse.ff-player-ids", ff_rows, ff_index, "birthdate"),
         ):
             observed = clean(rows[index].get(field))
             if source != dob["Source"]:
                 if observed != corrected:
-                    raise ValueError(f"{provenance}: corroborating birthdate changed")
+                    raise ReviewedDecisionDrift(
+                        decision, "reviewed-corroborating-dob-changed",
+                        f"{provenance}: corroborating birthdate changed",
+                    )
                 continue
             if observed not in {old, corrected}:
-                raise ValueError(f"{provenance}: reviewed birthdate changed: {observed}")
+                raise ReviewedDecisionDrift(
+                    decision, "reviewed-raw-dob-changed",
+                    f"{provenance}: reviewed birthdate changed: {observed}",
+                )
             if observed == old:
                 rows[index] = dict(rows[index], **{field: corrected})
                 diagnostics.append({
@@ -395,6 +510,106 @@ def _reviewed_birthdate_rows(
                     "Provenance": provenance,
                 })
     return player_rows, ff_rows, diagnostics
+
+
+def original_secondary_transfer_claim_absent(
+    datasets: dict[str, Dataset],
+    observation_season: int,
+    ff_rows: list[dict[str, str]],
+    token: tuple[str, str],
+    anchors: set[tuple[str, str]],
+) -> bool:
+    """The existing missing-observation policy remains strictly absent-only."""
+    return secondary_transfer_observation(datasets, observation_season, ff_rows, token, anchors) == "absent"
+
+
+def secondary_transfer_observation(
+    datasets: dict[str, Dataset],
+    observation_season: int,
+    ff_rows: list[dict[str, str]],
+    token: tuple[str, str],
+    anchors: set[tuple[str, str]],
+    *,
+    linked_sleeper_ids: frozenset[str] | None = None,
+) -> str:
+    """Classify original evidence before graph filtering.
+
+    A single exact claim on an unlinked, strongly unanchored Sleeper row
+    is disputed, not absent and not a proven second owner. All other
+    counterclaims or malformed inputs remain ineligible for local hold.
+    linked_sleeper_ids is the actual persisted/current candidate population.
+    """
+    provider, external = token
+    if provider not in OPTIONAL_FF_TRANSFER_PROVIDERS:
+        return "blocked"
+    field = FF_ID_FIELDS[provider]
+    if not ff_rows or any(field not in row or None in row or None in row.values()
+                          for row in ff_rows):
+        return "blocked"
+
+    def counterclaim(row, *, sleeper_key=None):
+        value = clean(row.get(field))
+        if not value:
+            return False
+        if value == external:
+            return True
+        return any(
+            clean(row.get(FF_ID_FIELDS[key])) == anchor
+            or (key == "Sleeper" and
+                anchor in {clean(sleeper_key), clean(row.get("player_id"))})
+            for key, anchor in anchors if key in FF_ID_FIELDS
+        )
+
+    if any(counterclaim(row) for row in ff_rows):
+        return "blocked"
+    # The NFL identity input is required. Current roster/stat partitions
+    # provide supplementary evidence if present; they do not supply these
+    # secondary graph tokens. Do not treat historical partitions as current.
+    players = datasets.get("nflverse.players")
+    if players is None or not players.raw_path.is_file():
+        return "blocked"
+    for name in ("nflverse.players", "nflverse.rosters", "nflverse.weekly-rosters",
+                 "nflverse.player-stats"):
+        dataset = datasets.get(name)
+        if dataset is None:
+            continue
+        path = dataset.raw_path
+        if dataset.is_season_partitioned:
+            path = path.parent / path.name.replace("{season}", str(observation_season))
+        if not path.is_file():
+            if name == "nflverse.players":
+                return "blocked"
+            continue
+        for row in iter_csv(path):
+            if field not in row:
+                break  # CSV schema has no claim for this namespace.
+            if None in row or None in row.values() or counterclaim(row):
+                return "blocked"
+    sleeper = datasets.get("sleeper.players")
+    if sleeper is not None:
+        if not sleeper.raw_path.is_file():
+            return "blocked"
+        raw = load_json(sleeper.raw_path)
+        if not isinstance(raw, dict) or not raw:
+            return "blocked"
+        disputed = []
+        for key, row in raw.items():
+            if not isinstance(row, dict):
+                return "blocked"
+            if not counterclaim(row, sleeper_key=key):
+                continue
+            # This is not a same-person guess or an inactivity exception.
+            # Only an exact token on an unlinked row with no strong anchor
+            # can be held locally; an anchored/replacement claim is blocked.
+            if (linked_sleeper_ids is None or str(key) in linked_sleeper_ids
+                    or clean(row.get("player_id")) != str(key)
+                    or clean(row.get(field)) != external
+                    or any(clean(row.get(FF_ID_FIELDS[p])) for p in ANCHOR_ID_KEYS)):
+                return "blocked"
+            disputed.append(str(key))
+        if disputed:
+            return "disputed" if len(disputed) == 1 else "blocked"
+    return "absent"
 
 
 def raw_identity_candidates(

@@ -15,7 +15,7 @@ from nfl_source_data_lib.fantasy_roster_evidence import (  # noqa: E402
     LeagueRosterEvidence, current_fantasy_roster_evidence,
 )
 from nfl_source_data_lib.fantasy_relevance import (  # noqa: E402
-    classify_fantasy_relevance, index_sleeper_catalog,
+    classify_fantasy_relevance, index_sleeper_catalog, suspended_decision_relevance,
 )
 from nfl_source_data_lib.near_duplicate_detector import (  # noqa: E402
     detect_near_duplicates, franchise_lookup, name_without_suffix, observed_seasons,
@@ -153,6 +153,29 @@ class FantasyRosterEvidenceTests(unittest.TestCase):
                     current_fantasy_roster_evidence(self.root)
 
 
+    def test_optional_bad_roster_keeps_valid_other_league_and_reports_unknown(self):
+        bad = self.league("first", "101", 2028, [{"players": ["1"]}])
+        self.league("second", "102", 2028, [{"players": [], "taxi": ["2"]}])
+        (bad / "rosters.json").write_text("{invalid", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            current_fantasy_roster_evidence(self.root)
+        diagnostics = []
+        evidence = current_fantasy_roster_evidence(self.root, diagnostics=diagnostics)
+        self.assertEqual(1, len(diagnostics))
+        self.assertIn("101", diagnostics[0]["Path"])
+        self.assertEqual([None, frozenset({"2"})], [row.sleeper_ids for row in evidence])
+        self.assertEqual("R1", classify_fantasy_relevance(evidence, {2028: ["2"]}, None).classification)
+        self.assertEqual("unknown", classify_fantasy_relevance(evidence, {2028: ["1"]}, None).classification)
+
+    def test_duplicate_provider_manifest_invalidates_both_scopes_only(self):
+        self.league("first", "101", 2028, [{"players": ["1"]}])
+        self.league("second", "101", 2028, [{"players": ["2"]}])
+        self.league("third", "103", 2028, [{"players": ["3"]}])
+        diagnostics = []
+        evidence = current_fantasy_roster_evidence(self.root, diagnostics=diagnostics)
+        self.assertEqual(2, len(diagnostics))
+        self.assertEqual([None, None, frozenset({"3"})], [row.sleeper_ids for row in evidence])
+
     def test_partial_roster_preserves_positive_evidence_and_slots(self):
         self.league("first", "101", 2028, [{"players": ["1"], "taxi": ["2"]}],
                     total=2, positions=["SUPER_FLEX", "BN"])
@@ -220,9 +243,120 @@ class FantasyRelevanceTests(unittest.TestCase):
             with self.subTest(ids=ids, leagues=leagues, catalog=catalog):
                 self.assertEqual("unknown", self.classify(ids, leagues, catalog).classification)
 
+    def test_review_case_collects_affected_and_unexpected_owners_across_seasons(self):
+        warning = {"AffectedCanonicalPlayerIDs": ["retired", "unexpected"],
+                   "AffectedSleeperIDs": ["1"]}
+        result = suspended_decision_relevance(
+            warning, self.leagues, self.catalog, observation_season=2028,
+            live_identities={"target": {"IDs": {"Sleeper": "3"}}},
+            mapping_payload={"Mappings": [
+                {"Provider": "Sleeper", "ExternalID": "3", "CanonicalPlayerID": "target",
+                 "FirstObservedSeason": 2028, "LastObservedSeason": 2028},
+                {"Provider": "Sleeper", "ExternalID": "999", "CanonicalPlayerID": "unrelated",
+                 "FirstObservedSeason": 2028, "LastObservedSeason": 2029},
+            ], "Conflicts": [
+                {"Provider": "Sleeper", "ExternalID": "2",
+                 "CanonicalPlayerIDs": ["unexpected", "other"],
+                 "FirstObservedSeason": 2029, "LastObservedSeason": 2029},
+            ]}, redirect={"retired": "target"},
+        )
+        self.assertEqual("R1", result["Classification"])
+        self.assertEqual([{"CanonicalLeagueID": "second", "Season": 2029}], result["RosteredLeagues"])
+        self.assertEqual({"2028": ["1", "3"], "2029": ["2"]}, result["SleeperIDsBySeason"])
+        self.assertFalse(result["CoverageVerified"])
+
+    def test_review_case_never_suppresses_on_uncertified_negative_coverage(self):
+        result = suspended_decision_relevance(
+            {"AffectedCanonicalPlayerIDs": ["target"], "AffectedSleeperIDs": ["3"]},
+            self.leagues[:1], self.catalog, observation_season=2028,
+            live_identities={}, mapping_payload={}, redirect={},
+        )
+        self.assertEqual("R3", result["ObservedClassification"])
+        self.assertEqual("unknown", result["Classification"])
+        self.assertFalse(result["CoverageVerified"])
+        missing = suspended_decision_relevance(
+            {"AffectedCanonicalPlayerIDs": ["target"]}, [], None,
+            observation_season=2028, live_identities={}, mapping_payload={}, redirect={},
+        )
+        self.assertEqual("unknown", missing["Classification"])
+
+    def test_observed_r2_with_uncertified_inventory_remains_actionable_unknown(self):
+        result = suspended_decision_relevance(
+            {"AffectedCanonicalPlayerIDs": ["target"], "AffectedSleeperIDs": ["1"]},
+            [LeagueRosterEvidence("valid", 2028, "101", frozenset(), ("QB",))],
+            self.catalog, observation_season=2028, live_identities={}, mapping_payload={},
+            redirect={}, evidence_issues=[{"Path": "invalid", "Kind": "invalid-review-roster-evidence"}],
+        )
+        self.assertEqual("R2", result["ObservedClassification"])
+        self.assertEqual("unknown", result["Classification"])
+        self.assertEqual("invalid", result["EvidenceIssues"][0]["Path"])
+        self.assertFalse(result["CoverageVerified"])
+
     def test_catalog_key_mismatch_fails_closed(self):
         with self.assertRaises(ValueError):
             index_sleeper_catalog({"1": {"player_id": "2", "position": "QB"}})
+
+
+class IdentityReviewSummaryTests(unittest.TestCase):
+    def test_decision_cases_are_sorted_and_warn_only_when_relevant_or_unknown(self):
+        from nfl_source_data_lib.identity_review_summary import identity_review_summary
+
+        def row(key, relevance, certified=False):
+            return {"Kind": "reviewed-decision-suspended", "AdjudicationID": key,
+                    "Reason": "changed", "AffectedCanonicalPlayerIDs": ["Z", "A"],
+                    "ReviewRelevance": {"Classification": relevance, "CoverageVerified": certified}}
+        r1 = row("rostered", "R1")
+        lines, annotations = identity_review_summary([
+            row("irrelevant", "R3", True), row("eligible", "R2"), r1,
+            row("uncertain", "R3"), r1,
+        ])
+        self.assertIn("R1=1, unknown=1, R2=1, R3=1", lines[0])
+        self.assertEqual(["rostered", "uncertain", "eligible", "irrelevant"],
+                         [line.split(": ", 1)[1].split(":", 1)[0] for line in lines[1:]])
+        self.assertTrue(all("affected IDs=A, Z" in line for line in lines[1:]))
+        self.assertEqual(2, len(annotations))
+        self.assertIn("rostered", annotations[0])
+        self.assertIn("uncertain", annotations[1])
+        self.assertTrue(all("vanished" not in line for line in annotations))
+
+    def test_unknown_observed_eligibility_and_invalid_inputs_are_visible(self):
+        from nfl_source_data_lib.identity_review_summary import identity_review_summary
+        lines, annotations = identity_review_summary([{
+            "Kind": "reviewed-decision-suspended", "AdjudicationID": "fixture",
+            "Reason": "changed", "AffectedCanonicalPlayerIDs": ["A"],
+            "ReviewRelevance": {"Classification": "unknown", "ObservedClassification": "R2",
+                                "CoverageVerified": False, "EvidenceIssues": [
+                                    {"Path": "bad-rosters.json", "Kind": "invalid-review-roster-evidence"}]},
+        }])
+        self.assertIn("observed=R2", lines[-1])
+        self.assertIn("bad-rosters.json", lines[-1])
+        self.assertIn("bad-rosters.json", annotations[0])
+
+    def test_core_warning_remains_actionable_without_review_enrichment(self):
+        from nfl_source_data_lib.identity_review_summary import identity_review_summary
+        lines, annotations = identity_review_summary([{
+            "Kind": "reviewed-decision-suspended", "AdjudicationID": "fixture",
+            "Reason": "changed", "AffectedCanonicalPlayerIDs": ["A"],
+            "Provider": "Yahoo", "ExternalID": "123",
+        }])
+        self.assertIn("unknown=1", lines[0])
+        self.assertIn("token=Yahoo/123", lines[-1])
+        self.assertIn("affected IDs=A", lines[-1])
+        self.assertEqual(1, len(annotations))
+        self.assertIn("token=Yahoo/123", annotations[0])
+
+    def test_legacy_warning_and_untrusted_text_do_not_create_actions_commands(self):
+        from nfl_source_data_lib.identity_review_summary import identity_review_summary
+        lines, annotations = identity_review_summary([
+            {"Kind": "reviewed-token-vanished-upstream", "AdjudicationID": "legacy",
+             "Provider": "Yahoo", "ExternalID": "123"},
+            {"Kind": "reviewed-decision-suspended", "AdjudicationID": "case\n::error::injected",
+             "Reason": "changed%0A", "AffectedCanonicalPlayerIDs": ["A"]},
+        ])
+        self.assertEqual("- Identity warning: legacy: reviewed token Yahoo 123 no longer reported upstream", lines[0])
+        self.assertEqual("::warning title=Reviewed identity token vanished::legacy: reviewed token Yahoo 123 no longer reported upstream", annotations[0])
+        self.assertTrue(all("\n" not in line and "\r" not in line for line in annotations))
+        self.assertIn("changed%250A", annotations[1])
 
 
 if __name__ == "__main__":

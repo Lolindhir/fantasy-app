@@ -114,6 +114,180 @@ class LegacyPublicationTests(unittest.TestCase):
         for path in (raw, meta, diagnostic, other):
             path.unlink()
 
+    def test_review_only_roster_and_league_races_do_not_require_rebuild(self):
+        workflow = (TOOLS.parent / ".github/workflows/sync-nfl-source-data.yml").read_text()
+        start = workflow.index("          materialize_input_pathspecs=(")
+        end = workflow.index("          # Returns 0 after a successful push.", start)
+        setup = workflow[start:end]
+        paths = {
+            "data-source/providers/sleeper/leagues/123/league.json": set(),
+            "data-source/providers/sleeper/leagues/123/rosters.json": set(),
+            "data-source/providers/sleeper/leagues/123/matchups/01.json": set(),
+            "data-source/providers/sleeper/players/raw-latest.json": {"full", "game-finality"},
+            "data-source/leagues/test/manifest.json": {"full", "game-finality", "injuries"},
+        }
+        for path, input_scopes in paths.items():
+            previous = self.git("rev-parse", "HEAD").strip()
+            self.put(path)
+            self.git("add", "-A")
+            self.git("commit", "-qm", "concurrent fixture")
+            for scope in ("full", "game-finality", "schedule-odds", "injuries"):
+                with self.subTest(path=path, scope=scope):
+                    self.assert_status(
+                        int(scope in input_scopes),
+                        self.run_helper(setup + '\ngit diff --quiet "$1" HEAD -- "${materialize_input_pathspecs[@]}"',
+                                        scope, previous),
+                    )
+
+    def test_reviewed_cutover_request_basis_and_write_set(self):
+        request = (
+            'GITHUB_EVENT_NAME=workflow_dispatch; GITHUB_REF=refs/heads/main; '
+            'DATASET=; SEASON=; FORCE=false; INJURY_HISTORY_DUE=false; HISTORICAL_BACKFILL_LIMIT=0; '
+            'REVIEWED_MIGRATION_EVIDENCE="{}"; REVIEWED_MIGRATION_APPROVED_SHA256=' + "a"*64 +
+            '; REVIEWED_MIGRATION_OUTPUT_SHA256=' + "b"*64 + '; '
+        )
+        self.assert_status(0, self.run_helper(request + "require_reviewed_migration_request"))
+        for invalid in ("GITHUB_EVENT_NAME=push", "GITHUB_REF=refs/heads/topic", "FORCE=true",
+                        "DATASET=nflverse.players", "SEASON=2026", "INJURY_HISTORY_DUE=true",
+                        "HISTORICAL_BACKFILL_LIMIT=12", "REVIEWED_MIGRATION_OUTPUT_SHA256="):
+            self.assert_status(2, self.run_helper(request + invalid + "; require_reviewed_migration_request"))
+        self.assert_status(2, self.run_helper(request + "require_reviewed_migration_request", "injuries"))
+
+        base = self.git("rev-parse", "HEAD").strip()
+        self.put("unrelated.txt")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "unrelated")
+        command = 'require_reviewed_migration_basis "$1" HEAD data-source'
+        self.assert_status(0, self.run_helper(command, "full", base))
+        self.put("data-source/tracked.json", "changed")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "input drift")
+        self.assert_status(2, self.run_helper(command, "full", base))
+
+        ledger = "data-source/nfl/identities/redirects.json"
+        self.put(ledger, "V1")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "accepted ledger")
+        self.assert_status(1, self.run_helper("assert_reviewed_migration_write_set"))
+        self.put(ledger, "V2")
+        self.assert_status(0, self.run_helper("assert_reviewed_migration_write_set"))
+        self.put("data-source/tracked.json", "unapproved")
+        self.assert_status(1, self.run_helper("assert_reviewed_migration_write_set"))
+        self.git("checkout", "--", "data-source/tracked.json")
+        self.put("data-source/new.json")
+        self.assert_status(1, self.run_helper("assert_reviewed_migration_write_set"))
+
+    def test_reviewed_cutover_protects_inventory_and_transitive_audit_inputs(self):
+        workflow = (TOOLS.parent / ".github/workflows/sync-nfl-source-data.yml").read_text()
+        start = workflow.index("          materialize_input_pathspecs=(")
+        end = workflow.index("          # Returns 0 after a successful push.", start)
+        setup = "reviewed_migration=true\n" + workflow[start:end]
+        paths = (
+            "data-source/leagues/test/seasons/2026/members.json",
+            "data-source/leagues/test/seasons/2026/rosters.json",
+            "data-source/market/unrelated-to-identity.json",
+            "data-canonical/nfl/combine/2024.json",
+            "data-derived/player-valuation/test/2026/snapshot.json",
+            "data-meta/test/metadata.json",
+            "fantasy-management/generated/operations/external-signal-relevance.json",
+            "fantasy-management/automation/player-signal-materialization.json",
+            "fantasy-management/_ai/scripts/audit_player_signal_population_policy.py",
+            "public/data/League.json",
+            "tools/identity.py",
+            ".github/workflows/sync-nfl-source-data.yml",
+            ".ai-context/manual/player-identity.yaml",
+            "unrelated-ui.md",
+        )
+        for path in paths:
+            with self.subTest(path=path):
+                previous = self.git("rev-parse", "HEAD").strip()
+                self.put(path)
+                self.git("add", "-A")
+                self.git("commit", "-qm", "concurrent fixture")
+                self.assert_status(0 if path == "unrelated-ui.md" else 2, self.run_helper(
+                    setup + '\nrequire_reviewed_migration_basis "$1" HEAD "${materialize_input_pathspecs[@]}"',
+                    "full", previous,
+                ))
+
+    def test_reviewed_cutover_publication_aborts_protected_races_and_rechecks_output(self):
+        workflow = (TOOLS.parent / ".github/workflows/sync-nfl-source-data.yml").read_text()
+        start = workflow.index("          materialize_input_pathspecs=(")
+        end = workflow.index("          # Returns 0 after a successful push.", start)
+        setup = workflow[start:end]
+        publisher = workflow.split("          publish_canonical_commit() {\n", 1)[1].split(
+            "\n          }\n", 1
+        )[0]
+
+        def git(root, *args):
+            return subprocess.check_output(["git", "-C", str(root), *args], text=True,
+                                           stderr=subprocess.STDOUT).strip()
+
+        # Protected audit/input and hash-only output paths must reject the
+        # actual non-fast-forward race; outside-root changes can rebase, but
+        # only with a successful fresh output digest check.
+        for race, path, digest_ok in (
+            ("audit", "fantasy-management/generated/operations/external-signal-relevance.json", True),
+            ("valuation", "data-derived/player-valuation/test/2026/latest.json", True),
+            ("league", "data-source/leagues/test/seasons/2026/rosters.json", True),
+            ("inventory", "data-source/market/unrelated.json", True),
+            ("canonical-inventory", "data-canonical/nfl/combine/2024.json", True),
+            ("unrelated", "unrelated-ui.md", True),
+            ("digest-mismatch", "unrelated-ui.md", False),
+        ):
+            with self.subTest(race=race), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                remote = root / "remote.git"
+                writer = root / "writer"
+                candidate = root / "candidate"
+                git(root, "init", "--bare", "--initial-branch=main", str(remote))
+                git(root, "init", "--initial-branch=main", str(writer))
+                git(writer, "config", "user.name", "Fixture")
+                git(writer, "config", "user.email", "fixture@example.invalid")
+                ledger = Path("data-source/nfl/identities/redirects.json")
+                (writer / ledger).parent.mkdir(parents=True)
+                (writer / ledger).write_text("V1")
+                git(writer, "add", ".")
+                git(writer, "commit", "-m", "accepted V1")
+                git(writer, "remote", "add", "origin", str(remote))
+                git(writer, "push", "origin", "HEAD:main")
+                git(root, "clone", str(remote), str(candidate))
+                git(candidate, "config", "user.name", "Fixture")
+                git(candidate, "config", "user.email", "fixture@example.invalid")
+                (candidate / ledger).write_text("V2")
+                git(candidate, "add", ".")
+                git(candidate, "commit", "-m", "validated V2")
+                concurrent_path = writer / path
+                concurrent_path.parent.mkdir(parents=True, exist_ok=True)
+                concurrent_path.write_text("concurrent")
+                git(writer, "add", ".")
+                git(writer, "commit", "-m", "concurrent writer")
+                git(writer, "push", "origin", "HEAD:main")
+
+                # The actual digest calculation is covered by admission tests.
+                # This stub verifies the publisher must call it after a rebase
+                # and must not push if the check rejects the candidate.
+                digest_stub = ("assert_reviewed_migration_output_digest() { "
+                               + "echo RECHECKED; return " + ("0" if digest_ok else "1") + "; }\n")
+                script = (
+                    'source "$1"\nmaterialization_scope=full\nreviewed_migration=true\n'
+                    "push_url=origin\n" + setup + "\n" + digest_stub
+                    + "publish_canonical_commit() {\n" + publisher + "\n}\n"
+                    + "if publish_canonical_commit; then echo PUBLISHED; else echo ABORTED; fi\n"
+                )
+                result = subprocess.run(
+                    ["bash", "-euo", "pipefail", "-c", script, "fixture", str(HELPER)],
+                    cwd=candidate, capture_output=True, text=True, timeout=30,
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+                unrelated = race in ("unrelated", "digest-mismatch")
+                should_publish = unrelated and digest_ok
+                self.assertEqual(unrelated, "RECHECKED" in result.stdout, result.stdout)
+                self.assertIn("PUBLISHED" if should_publish else "ABORTED", result.stdout)
+                git(writer, "fetch", "origin", "main")
+                self.assertEqual("V2" if should_publish else "V1",
+                                 git(writer, "show", f"origin/main:{ledger.as_posix()}"))
+                self.assertEqual("concurrent", git(writer, "show", f"origin/main:{path}"))
+
     def test_legacy_second_pass_counters_and_exit_codes(self):
         expected = {
             "full": {"identityChanged": False, "providerMappingsChanged": False,
@@ -142,6 +316,81 @@ class LegacyPublicationTests(unittest.TestCase):
         # H3 counter expansion is deliberately NOT active in M2b.
         log.write_text(json.dumps(dict(expected["full"], combineFilesChanged=1, phase1FilesChanged=1)))
         self.assert_status(0, self.run_helper('assert_semantic_noop "$1" "$materialization_scope"', "full", str(log)))
+
+    def test_explicit_v2_contract_never_falls_back_to_legacy_noop(self):
+        counters = {"identityChanged": False, "providerMappingsChanged": False,
+                    "draftFilesChanged": 0, "auditChanged": False,
+                    "redirectLedgerChanged": False, "combineFilesChanged": 0,
+                    "phase1FilesChanged": 0, "converged": True, "identityWarnings": []}
+        log = self.put("result.json", json.dumps(counters))
+        first = self.put("first.json", json.dumps(counters))
+        command = 'assert_semantic_noop "$1" "$materialization_scope" "$2" "$3"'
+        def verify(version):
+            return self.run_helper(command, "full", str(log), str(first), version)
+        # Both candidate and disk ledger absent must not satisfy expected V2.
+        result = verify("2")
+        self.assert_status(1, result)
+        self.assertIn("expected V2 ledger schema", result.stderr)
+        self.assert_status(1, verify("1"))
+        ledger = self.put("data-source/nfl/identities/redirects.json",
+                          json.dumps({"SchemaVersion": 1, "Redirects": []}))
+        self.assert_status(0, verify("1"))
+        for invalid in ({"SchemaVersion": 1}, {"SchemaVersion": True}, {"SchemaVersion": 2.0}):
+            ledger.write_text(json.dumps(invalid))
+            self.assert_status(1, verify("2"))
+        payload = {"SchemaVersion": 2, "Rule": "auto-pair-and-reviewed-merge",
+                   "Redirects": [], "ReviewedMergeReceipts": []}
+        ledger.write_text(json.dumps(payload))
+        self.assert_status(1, verify("2"))  # missing candidate
+        log.write_text(json.dumps(dict(counters, reviewedLedgerCandidate=payload)))
+        self.assert_status(0, verify("2"))
+        self.assert_status(1, verify("1"))
+        self.assert_status(1, verify("unknown"))
+
+    def test_v2_second_pass_requires_ledger_and_all_partition_noop(self):
+        counters = {"identityChanged": False, "providerMappingsChanged": False,
+                    "draftFilesChanged": 0, "auditChanged": False,
+                    "redirectLedgerChanged": False, "combineFilesChanged": 0,
+                    "phase1FilesChanged": 0, "converged": True,
+                    "reviewedLedgerCandidate": {"SchemaVersion": 2}}
+        ledger = self.put("data-source/nfl/identities/redirects.json",
+                          json.dumps(counters["reviewedLedgerCandidate"]))
+        log = self.put("result.json", json.dumps(counters))
+        command = 'assert_semantic_noop "$1" "$materialization_scope"'
+        self.assert_status(0, self.run_helper(command, "full", str(log)))
+        for candidate in (None, {"SchemaVersion": 2, "unexpected": True}):
+            changed = dict(counters)
+            if candidate is None:
+                del changed["reviewedLedgerCandidate"]
+            else:
+                changed["reviewedLedgerCandidate"] = candidate
+            log.write_text(json.dumps(changed))
+            result = self.run_helper(command, "full", str(log))
+            self.assert_status(1, result)
+            self.assertIn("V2 ledger candidate", result.stderr)
+        ledger.unlink()
+        log.write_text(json.dumps(counters))
+        self.assert_status(1, self.run_helper(command, "full", str(log)))
+        ledger.write_text(json.dumps(counters["reviewedLedgerCandidate"]))
+        first = self.put("first.json", json.dumps(dict(counters, identityWarnings=[{"Kind": "fixture"}])))
+        log.write_text(json.dumps(dict(counters, identityWarnings=[{"Kind": "fixture"}])))
+        command_with_first = command + ' "$2"'
+        self.assert_status(0, self.run_helper(command_with_first, "full", str(log), str(first)))
+        log.write_text(json.dumps(dict(counters, identityWarnings=[])))
+        result = self.run_helper(command_with_first, "full", str(log), str(first))
+        self.assert_status(1, result)
+        self.assertIn("V2 identity warning parity", result.stderr)
+        for key in ("redirectLedgerChanged", "combineFilesChanged", "phase1FilesChanged", "converged"):
+            for absent in (False, True):
+                changed = dict(counters)
+                if absent:
+                    del changed[key]
+                else:
+                    changed[key] = not counters[key] if type(counters[key]) is bool else 1
+                log.write_text(json.dumps(changed))
+                result = self.run_helper(command, "full", str(log))
+                self.assert_status(1, result)
+                self.assertIn(key, result.stderr)
 
 
 class ShadowPublicationTests(unittest.TestCase):

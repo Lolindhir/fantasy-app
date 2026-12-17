@@ -14,6 +14,75 @@ from nfl_source_data_lib import identity_redirect as ir  # noqa: E402
 from nfl_source_data_lib.identity import load_pair_vetoes  # noqa: E402
 
 
+class PinnedReviewedMigrationAdmissionTests(unittest.TestCase):
+    def test_exact_evidence_digest_witnesses_and_git_input_are_required(self):
+        import hashlib
+        import subprocess
+        from nfl_source_data_lib.reviewed_migration_admission import (
+            admit_reviewed_migration, assert_approved_migration_output, migration_inventory_sha256,
+        )
+        from nfl_source_data_lib.publication_shadow import shadow_snapshot
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(root), *args]).decode().strip()
+            git("init", "-q")
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            git("config", "commit.gpgsign", "false")
+            raw = root / "data-source" / "fixture.json"
+            raw.parent.mkdir()
+            raw.write_text("{}")
+            (root / ".gitignore").write_text("*.ignored\n")
+            git("add", "-A")
+            git("commit", "-qm", "accepted fixture")
+            plan = {"SchemaVersion": 1, "InputCommit": git("rev-parse", "HEAD"),
+                    "InputTree": git("rev-parse", "HEAD^{tree}"),
+                    "Receipts": [{"AdjudicationID": "decision", "Target": "T", "Duplicates": ["D"]}],
+                    "Witnesses": [{"Duplicate": "D", "AdjudicationID": "decision", "Target": "T",
+                                   "Kind": "historical-publication", "Reference": "fixture evidence"}]}
+            def encode(value):
+                return json.dumps(value, sort_keys=True).encode()
+            def admit(value):
+                encoded = encode(value)
+                return admit_reviewed_migration(root, encoded, approved_sha256=hashlib.sha256(encoded).hexdigest())
+            self.assertEqual(plan["Receipts"], admit(plan))
+            output_digest = migration_inventory_sha256(shadow_snapshot(root)[0])
+            assert_approved_migration_output(root, output_digest)
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "output digest mismatch"):
+                assert_approved_migration_output(root, "0" * 64)
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "digest mismatch"):
+                admit_reviewed_migration(root, encode(plan), approved_sha256="0" * 64)
+            for changed in (
+                dict(plan, Witnesses=[]),
+                dict(plan, Witnesses=[dict(plan["Witnesses"][0], Target="U")]),
+                dict(plan, Witnesses=plan["Witnesses"] * 2),
+                dict(plan, InputTree="0" * 40),
+                dict(plan, InputCommit="0" * 40),
+            ):
+                with self.subTest(changed=changed), self.assertRaises(ir.IdentityRedirectError):
+                    admit(changed)
+            raw.write_text('{"changed": true}')
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "output digest mismatch"):
+                assert_approved_migration_output(root, output_digest)
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "clean accepted"):
+                admit(plan)
+            git("checkout", "--", "data-source/fixture.json")
+            git("update-index", "--assume-unchanged", "data-source/fixture.json")
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "ordinary index"):
+                admit(plan)
+            git("update-index", "--no-assume-unchanged", "data-source/fixture.json")
+            hidden = raw.with_suffix(".ignored")
+            hidden.write_text("hidden input")
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "ignored migration input"):
+                admit(plan)
+            hidden.unlink()
+            git("commit", "--allow-empty", "-qm", "changed commit")
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "commit/tree mismatch"):
+                admit(plan)
+
+
 class ReviewedMergeReceiptTests(unittest.TestCase):
     def decision(self, *duplicates, decision_id="reviewed", target="target"):
         return {
@@ -129,6 +198,28 @@ class ReviewedLedgerMigrationTests(unittest.TestCase):
     def test_automatic_overlap_rejected_even_if_effective_map_would_match(self):
         with self.assertRaises(ir.IdentityRedirectError):
             self.prepare(automatic={**self.auto, "B": "U"})
+
+    def test_legacy_rollback_requires_exact_automatic_and_effective_parity(self):
+        declarations = [{"ResolutionKind": ir.MERGE_KIND,
+                         "AdjudicationID": "decision", "TargetCanonicalPlayerID": "U",
+                         "DuplicateCanonicalPlayerIDs": ["B", "C"]}]
+        candidate = self.prepare()
+        legacy = ir.ledger_payload(self.auto)
+        ir.validate_legacy_rollback(candidate, legacy, declarations,
+                                    live_identities=self.live)
+        pending = {"ResolutionKind": ir.MERGE_KIND, "AdjudicationID": "pending",
+                   "TargetCanonicalPlayerID": "U", "DuplicateCanonicalPlayerIDs": ["P"]}
+        for decisions in ([], [*declarations, pending]):
+            with self.subTest(decisions=decisions), self.assertRaisesRegex(
+                    ir.IdentityRedirectError, "effective redirects"):
+                ir.validate_legacy_rollback(candidate, legacy, decisions,
+                                            live_identities=self.live)
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "automatic redirects"):
+            ir.validate_legacy_rollback(candidate, ir.ledger_payload({}), declarations,
+                                        live_identities=self.live)
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "still live"):
+            ir.validate_legacy_rollback(candidate, legacy, declarations,
+                                        live_identities={**self.live, "B": {}})
 
     def test_v1_loader_rejects_v2_and_other_incompatible_documents(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -363,6 +454,16 @@ class ReviewedLedgerWriterTests(unittest.TestCase):
         )
         self.assertEqual([done, other], selected)
         self.assertIs(done, selected[0])
+        # Permanent reader redirects do not grant the writer permission to
+        # reconstruct retirement/contamination metadata from a bare receipt.
+        self.write_decisions(pending, other)
+        self.assertEqual({"auto": "T", "retired": "T"}, ir.load_redirect_map(self.root))
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "missing effective retirement declaration: done"):
+            _completed_reviewed_retirement_decisions([pending, other], candidate["ReviewedMergeReceipts"])
+        with self.assertRaisesRegex(ir.IdentityRedirectError, "missing effective retirement declaration: done"):
+            _completed_reviewed_retirement_decisions(
+                [dict(other, AdjudicationID="done")], candidate["ReviewedMergeReceipts"])
+        self.write_decisions(done, pending, other)
 
         def row(owner, token):
             return {"Provider": "ESPN", "ExternalID": token, "CanonicalPlayerID": owner,

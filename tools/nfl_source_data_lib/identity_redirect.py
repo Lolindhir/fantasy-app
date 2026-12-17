@@ -4,7 +4,8 @@ A ``confirmed-canonical-duplicate-merge`` retires the duplicate IDs. Frozen prio
 partitions may still carry a retired ID, so readers resolve every ID through this map
 (depth 1: duplicate -> live target). V1 combines reviewed decisions and the automatic ledger at read time;
 V2 readers instead use the persisted automatic redirects and completed reviewed
-receipts. The writer remains V1 until separately activated.
+receipts. The full writer selects the persisted schema; initial V2 admission
+requires separately approved migration evidence.
 """
 from __future__ import annotations
 
@@ -221,6 +222,17 @@ def _read_ledger_payload(repo_root: Path, data_source_root: str) -> Any:
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def identity_ledger_schema(repo_root: Path, *, require_explicit: bool = False) -> int:
+    """Select the writer version; legacy bootstrap is allowed only without an explicit pin."""
+    payload = _read_ledger_payload(repo_root, DATA_SOURCE_ROOT)
+    if not isinstance(payload, dict):
+        raise IdentityRedirectError("invalid redirect ledger")
+    schema = payload.get("SchemaVersion", None if require_explicit else LEDGER_SCHEMA_VERSION)
+    if type(schema) is not int or schema not in (LEDGER_SCHEMA_VERSION, REVIEWED_LEDGER_SCHEMA_VERSION):
+        raise IdentityRedirectError("unsupported or missing explicit redirect ledger schema")
+    return schema
+
+
 def _parse_automatic_ledger(payload: Any, *, strict: bool = False) -> dict[str, str]:
     entries = payload.get("Redirects") if isinstance(payload, dict) else None
     if not isinstance(entries, list):
@@ -303,7 +315,7 @@ def load_reviewed_ledger(
 ) -> tuple[dict[str, str], list[dict[str, Any]]]:
     """Read an already migrated V2 ledger without falling back to V1 or absence.
 
-    Not wired into the production writer. Keep ownership classes distinct:
+    Keep ownership classes distinct:
     only the automatic entries are eligible for the existing pair-veto release.
     """
     return validate_reviewed_ledger_payload(
@@ -411,6 +423,38 @@ def reviewed_ledger_migration_payload(
             f"missing={missing}, extra={extra}, changed={changed}"
         )
     return _format_reviewed_ledger(automatic, receipts)
+
+
+def validate_legacy_rollback(
+    reviewed_payload: Any,
+    legacy_payload: Any,
+    decisions: Iterable[Mapping[str, Any]],
+    *,
+    live_identities: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Read-only precondition for a paired rollback; never construct or write V1.
+
+    A V1 reader activates all declared merges, including pending ones, and
+    cannot retain a completed receipt whose declaration has been removed.
+    Restoring old bytes is safe only when both the automatic ownership class
+    and the entire effective map still agree. This is necessary, not sufficient:
+    operational rollback also needs the pinned source/mapping/partition state,
+    writer compatibility, publication guards and authorization.
+    """
+    entries = list(decisions)
+    automatic, receipts = _parse_v2_ledger(reviewed_payload, entries)
+    collect_reviewed_merge_receipts(
+        entries, (), receipts, automatic=automatic, live_identities=live_identities,
+    )
+    if _parse_v1_ledger(legacy_payload) != automatic:
+        raise IdentityRedirectError("legacy rollback changes automatic redirects")
+    expected = dict(automatic)
+    for receipt in receipts:
+        expected.update((duplicate, receipt["Target"]) for duplicate in receipt["Duplicates"])
+    legacy = {**automatic, **build_redirect_map(entries)}
+    if legacy != expected:
+        raise IdentityRedirectError("legacy rollback changes effective redirects")
+    validate_redirect_map(legacy, live_identities)
 
 
 def _parse_adjudications(payload: Any, path: Path) -> list[Any]:

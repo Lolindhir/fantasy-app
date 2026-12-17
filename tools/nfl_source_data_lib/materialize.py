@@ -6,7 +6,7 @@ from typing import Any, Mapping, TYPE_CHECKING
 from .audit import build_audit
 from .combine import build_combine_files
 from .common import CANONICAL_SCHEMA_VERSION, Dataset, current_source_season, load_json, write_json_if_changed
-from .current_identity_adjudications import load_current_identity_adjudications
+from .current_identity_adjudications import ReviewedDecisionDrift, load_current_identity_adjudications
 from .draft import build_draft_files
 from provider_mapping_store import load_provider_mappings, write_provider_mappings
 from .identity_redirect import (
@@ -21,13 +21,17 @@ from .identity_redirect import (
     scan_partition_collisions,
     ledger_payload,
     load_ledger,
+    identity_ledger_schema,
     validate_redirect_map,
 )
-from .identity import build_identities, current_identity_adjudication_state, load_pair_vetoes, normalize_person_name
+from .identity import (build_identities, build_identities_with_reviewed_isolation,
+                       current_identity_adjudication_state, load_pair_vetoes, normalize_person_name)
 from .lifecycle import effective_partition_payload
 from .mapping_history import build_historical_app_mapping_claims, extend_provider_mapping_payload
 from .phase1 import build_phase1_outputs
-from .provider_mappings import build_provider_mapping_payload, retire_merged_duplicate_mappings
+from .provider_mappings import (build_provider_mapping_payload, retire_merged_duplicate_mappings,
+                                hold_reviewed_secondary_intervals)
+from .canonical_identity import provider_mapping_lookup
 from .provisional_reconciliation import reconcile_provisional_app_mappings
 from data_roots import DATA_SOURCE_ROOT
 
@@ -150,8 +154,20 @@ def _reviewed_receipts_for_pass(
 def _completed_reviewed_retirement_decisions(
     decisions: list[dict[str, Any]], receipts: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Preserve actual transfer metadata, but never retire from a pending declaration."""
+    """Keep actual reviewed retirement semantics; never infer missing metadata.
+
+    A completed receipt remains readable even when its declaration disappears.
+    The writer must fail closed instead of reconstructing transfer rules from
+    the receipt alone: contamination exclusions and historical reconciliation
+    evidence are not encoded in that receipt.
+    """
     completed = {receipt["AdjudicationID"] for receipt in receipts}
+    declared = {decision["AdjudicationID"] for decision in decisions
+                if decision.get("ResolutionKind") == MERGE_KIND}
+    if missing := sorted(completed - declared):
+        raise IdentityRedirectError(
+            "completed reviewed merge missing effective retirement declaration: " + ", ".join(missing)
+        )
     return [
         decision for decision in decisions
         if decision.get("ResolutionKind") != MERGE_KIND or decision["AdjudicationID"] in completed
@@ -171,6 +187,35 @@ def _final_reviewed_candidate(repo_root: Path, receipts: list[dict[str, Any]]) -
             "reviewed redirect partition collision: " + "; ".join(collisions[:20])
         )
     return candidate
+
+
+def _prepare_reviewed_migration(
+    repo_root: Path, proven_receipts: list[dict[str, Any]],
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Read-only V1 admission for the existing ledger writer's shadow migration.
+
+    Caller evidence must independently prove completed historical applications.
+    This checks compatibility, not the provenance of that evidence. No
+    inferred receipt, seed write, second producer, CLI or production switch.
+    """
+    ledger = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json")
+    if not isinstance(ledger, dict) or type(ledger.get("SchemaVersion")) is not int or ledger["SchemaVersion"] != 1:
+        raise IdentityRedirectError("reviewed migration requires an explicit V1 ledger")
+    automatic = load_ledger(repo_root)
+    if ledger != ledger_payload(automatic):
+        raise IdentityRedirectError("reviewed migration requires the exact canonical V1 ledger shape")
+    candidate = _final_reviewed_candidate(repo_root, proven_receipts)
+    checked_automatic, receipts = validate_reviewed_ledger_payload(repo_root, candidate)
+    if checked_automatic != automatic:
+        raise IdentityRedirectError("reviewed migration changes automatic redirects")
+    players = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+    live = {row["CanonicalPlayerID"]: row for row in players["Players"]}
+    mappings = load_provider_mappings(repo_root)
+    if mappings is None:
+        raise IdentityRedirectError("reviewed migration requires existing provider mappings")
+    if _reviewed_receipts_for_pass([], [], receipts, automatic, live, mappings) != receipts:
+        raise IdentityRedirectError("reviewed migration receipt/mapping parity failed")
+    return automatic, receipts
 
 
 def _final_persisted_reviewed_ledger(
@@ -202,31 +247,134 @@ def _final_persisted_reviewed_ledger(
     return candidate
 
 
-def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False) -> dict[str, Any]:
-    # The production entry point cannot select either dormant shadow path.
+def materialize(
+    repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
+    expected_schema: int | None = None,
+    migration_evidence: bytes | None = None,
+    approved_sha256: str | None = None,
+    expected_output_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Full Source writer. A persisted V2 ledger always selects isolated V2.
+
+    Initial V1->V2 admission is explicit, never inferred from declarations,
+    missing IDs or a mode flag alone. The publisher must discard failed
+    candidates and validate no-op, audit and race safety before publication.
+    """
+    if expected_schema is not None and (type(expected_schema) is not int or expected_schema not in (1, 2)):
+        raise IdentityRedirectError("invalid expected redirect ledger schema")
+    migrating = any(value is not None for value in (migration_evidence, approved_sha256, expected_output_sha256))
+    schema = identity_ledger_schema(repo_root, require_explicit=expected_schema is not None or migrating)
+    if migrating:
+        if (schema != 1 or expected_schema != 2 or force
+                or migration_evidence is None or approved_sha256 is None
+                or not isinstance(expected_output_sha256, str)
+                or len(expected_output_sha256) != 64
+                or any(c not in "0123456789abcdef" for c in expected_output_sha256)):
+            raise IdentityRedirectError("initial V2 migration requires explicit V1 input, expected V2, evidence, approved output and no force")
+        # No caller-supplied subset or alternate source paths at cutover.
+        from .common import load_registry
+        from .reviewed_migration_admission import admit_reviewed_migration, assert_approved_migration_output
+        complete = {dataset.id: dataset for dataset in load_registry(repo_root) if dataset.materialize}
+        if datasets != complete:
+            raise IdentityRedirectError("reviewed migration requires the complete registry materializer scope")
+        receipts = admit_reviewed_migration(repo_root, migration_evidence, approved_sha256=approved_sha256)
+        result = _materialize_converged(
+            repo_root, complete, persist_reviewed=True, isolate_reviewed_drift=True,
+            migration_receipts=receipts,
+        )
+        if result.get("converged") is not True:
+            raise IdentityRedirectError("reviewed migration did not converge; discard candidate")
+        assert_approved_migration_output(repo_root, expected_output_sha256)
+        return result
+    if expected_schema is not None and schema != expected_schema:
+        raise IdentityRedirectError("persisted redirect ledger schema differs from expected schema")
+    if schema == 2:
+        return _materialize_converged(
+            repo_root, datasets, force=force, persist_reviewed=True, isolate_reviewed_drift=True,
+        )
     return _materialize_converged(repo_root, datasets, force=force)
+
+
+def _require_stable_reviewed_suspensions(
+    suspended: Mapping[str, ReviewedDecisionDrift] | None,
+    first_pass_suspensions: frozenset[str] | None,
+) -> None:
+    """A later pass cannot undo or add reviewed effects from an earlier pass.
+
+    Each pass independently re-evaluates the complete declaration set, so
+    the current reason/affected parties can reflect the settled state. The
+    exclusion set must remain identical: neither a new suspension nor an
+    unexpectedly recovered decision is allowed to change this transaction.
+    Reject before writes; discard the entire unpublished candidate.
+    """
+    if first_pass_suspensions is None:
+        return
+    current = set(suspended or {})
+    new = current - first_pass_suspensions
+    recovered = first_pass_suspensions - current
+    if new or recovered:
+        raise IdentityRedirectError(
+            "reviewed suspension set changed; discard candidate and restart from accepted inputs: "
+            f"late={sorted(new)}, recovered={sorted(recovered)}"
+        )
 
 
 def _materialize_converged(
     repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
     reviewed_previous: list[dict[str, Any]] | None = None,
     persist_reviewed: bool = False,
+    isolate_reviewed_drift: bool = False,
+    migration_receipts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Internal shadow seam; use a disposable checkout, never production.
+    """Shared convergence implementation for the full writer and rehearsals.
 
-    None retains the V1 path. An explicit list enables V1 shadow receipt
-    collection. The separate persist_reviewed mode requires an existing V2
-    document and re-reads it each pass; it cannot perform migration or accept
-    caller-supplied receipts. No CLI or workflow selects either mode.
+    None retains V1. An explicit list enables V1 shadow receipt collection.
+    Persisted V2 is re-read every pass. Initial migration receipts may only
+    enter through exact-input admission or a disposable test fixture.
+    The existing materializer writes the ledger with its other outputs.
     """
-    if persist_reviewed and (reviewed_previous is not None or force):
-        raise ValueError("V2 persistence shadow requires persisted receipts and no force")
+    if persist_reviewed and (reviewed_previous is not None or (force and not isolate_reviewed_drift)):
+        raise ValueError("V2 persistence shadow requires persisted receipts and no force outside isolation")
+    if migration_receipts is not None and force:
+        raise ValueError("reviewed migration cannot combine with force")
+    if isolate_reviewed_drift and not persist_reviewed:
+        raise ValueError("reviewed isolation requires persisted V2 shadow")
+    if migration_receipts is not None and not (persist_reviewed and isolate_reviewed_drift):
+        raise ValueError("reviewed migration requires isolated V2 shadow")
     receipts = reviewed_previous
+    initial_migration = migration_receipts
+    # Freeze membership, not attempt-local exception details. Every pass
+    # starts with fresh declarations/evidence, just like an independent
+    # second materialization. A changed exclusion set fails before writes.
+    first_pass_suspensions: frozenset[str] | None = None
+    first_pass_holds: list[dict[str, Any]] | None = None
 
     def run_pass() -> dict[str, Any]:
-        nonlocal receipts
+        nonlocal receipts, initial_migration, first_pass_suspensions, first_pass_holds
+        suspended: dict[str, ReviewedDecisionDrift] | None = {} if isolate_reviewed_drift else None
         if persist_reviewed:
-            result = _materialize(repo_root, datasets, persist_reviewed=True)
+            if initial_migration is not None:
+                result = _materialize(repo_root, datasets, persist_reviewed=True,
+                                      _reviewed_suspensions=suspended,
+                                      _migration_receipts=initial_migration)
+                initial_migration = None
+            elif suspended is None:
+                result = _materialize(repo_root, datasets, persist_reviewed=True)
+            else:
+                result = _materialize(repo_root, datasets, persist_reviewed=True,
+                                      _reviewed_suspensions=suspended, force=force,
+                                      _first_pass_suspensions=first_pass_suspensions,
+                                      _first_pass_secondary_holds=first_pass_holds)
+            # Defend the invocation boundary as well as the pre-write check.
+            if suspended is not None:
+                _require_stable_reviewed_suspensions(suspended, first_pass_suspensions)
+                if first_pass_suspensions is None:
+                    first_pass_suspensions = frozenset(suspended)
+                holds = result.get("reviewedSecondaryHolds", [])
+                if first_pass_holds is None:
+                    first_pass_holds = holds
+                elif first_pass_holds != holds:
+                    raise IdentityRedirectError("reviewed secondary hold set changed; discard candidate")
             receipts = result.pop("_reviewedMergeReceipts")
             return result
         if receipts is None:
@@ -273,19 +421,34 @@ def _materialize(
     approved_new_seasons: frozenset[int] = frozenset(),
     reviewed_previous: list[dict[str, Any]] | None = None,
     persist_reviewed: bool = False,
+    _reviewed_suspensions: dict[str, ReviewedDecisionDrift] | None = None,
+    _migration_receipts: list[dict[str, Any]] | None = None,
+    _first_pass_suspensions: frozenset[str] | None = None,
+    _first_pass_secondary_holds: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Full materializer with an internal, test-only shadow seam.
+    """One full materializer pass; callers own convergence and publication.
 
-    No CLI, workflow or environment setting enables this seam. Use only a
-    disposable complete clean Git checkout, never an operational checkout.
+    The routing shadow and V1 receipt collection remain test-only. V2 uses
+    the same writer through the isolated, version-checked public entry.
     """
-    if persist_reviewed and (reviewed_previous is not None or shadow_commit is not None or force):
-        raise ValueError("V2 persistence shadow cannot combine with supplied receipts, force or routing shadow")
+    if persist_reviewed and (reviewed_previous is not None or shadow_commit is not None
+                             or (force and _reviewed_suspensions is None)):
+        raise ValueError("V2 persistence shadow cannot combine with supplied receipts, unisolated force or routing shadow")
+    if _migration_receipts is not None and force:
+        raise ValueError("reviewed migration cannot combine with force")
     if reviewed_previous is not None and (shadow_commit is not None or force):
         raise ValueError("Reviewed receipt shadow cannot combine with force or routing shadow")
-    # Require the exact persisted V2 input before starting any graph work.
+    if _reviewed_suspensions is not None and not persist_reviewed:
+        raise ValueError("reviewed isolation requires persisted V2 shadow")
+    if _migration_receipts is not None and not (persist_reviewed and _reviewed_suspensions is not None):
+        raise ValueError("reviewed migration requires isolated V2 shadow")
+    # Require exact persisted input before any graph work. Initial V1
+    # admission is read-only; the existing ledger write below performs
+    # migration only after the whole materialization has validated.
     persisted_automatic = None
-    if persist_reviewed:
+    if _migration_receipts is not None:
+        persisted_automatic, reviewed_previous = _prepare_reviewed_migration(repo_root, _migration_receipts)
+    elif persist_reviewed:
         persisted_automatic, reviewed_previous = load_reviewed_ledger(repo_root)
     if shadow_commit is None:
         if shadow_routing is not None or approved_new_seasons:
@@ -307,15 +470,39 @@ def _materialize(
 
     observation_season = _observation_season(repo_root)
     auto_merges: list[dict[str, str]] = []
-    identity_warnings: list[dict[str, str]] = []
+    identity_warnings: list[dict[str, Any]] = []
+    secondary_holds: list[dict[str, Any]] = []
     reviewed_applications: list[dict[str, str]] = []
-    reviewed_kwargs = {"reviewed_merges": reviewed_applications} if reviewed_previous is not None else {}
-    canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = (
-        build_identities(
+    declared_decisions = None
+    effective_decisions = None
+    if _reviewed_suspensions is not None:
+        graph, effective_decisions, declared_decisions = build_identities_with_reviewed_isolation(
+            repo_root, datasets, observation_season,
+            completed_decision_ids=frozenset(row["AdjudicationID"] for row in reviewed_previous),
+            suspended=_reviewed_suspensions, auto_merges=auto_merges,
+            warnings=identity_warnings, reviewed_merges=reviewed_applications,
+            secondary_holds=secondary_holds,
+        )
+    else:
+        reviewed_kwargs = {"reviewed_merges": reviewed_applications} if reviewed_previous is not None else {}
+        graph = build_identities(
             repo_root, datasets, observation_season,
             auto_merges=auto_merges, warnings=identity_warnings, **reviewed_kwargs,
         )
-    )
+    _require_stable_reviewed_suspensions(_reviewed_suspensions, _first_pass_suspensions)
+    if _first_pass_secondary_holds is not None and _first_pass_secondary_holds != secondary_holds:
+        raise IdentityRedirectError("reviewed secondary hold set changed; discard candidate")
+    if force and secondary_holds:
+        raise IdentityRedirectError("forced repair has disputed secondary tokens; resolve before writing")
+    if _reviewed_suspensions:
+        if _migration_receipts is not None:
+            raise IdentityRedirectError("reviewed migration has suspended decisions; resolve migration discrepancy before writing")
+        # A forced repair can reopen historical partitions. Never combine it
+        # with a degraded identity decision, even if ordinary V2 isolation
+        # would safely continue. Keep the existing force path otherwise.
+        if force:
+            raise IdentityRedirectError("forced repair has suspended reviewed decisions; resolve before writing")
+    canonical, ff_rows, identity_source_conflicts, provider_claims, mapping_conflicts = graph
     live_ids = {str(item["CanonicalPlayerID"]) for item in canonical}
     previous_ledger = persisted_automatic if persist_reviewed else load_ledger(repo_root)
     canonical_by_id = {str(item["CanonicalPlayerID"]): item for item in canonical}
@@ -355,11 +542,23 @@ def _materialize(
         observation_season,
         live_identities=canonical,
     )
+    provider_mapping_payload = hold_reviewed_secondary_intervals(
+        provider_mapping_payload, secondary_holds, observation_season)
     # Reuse the confirmed source decisions for recorded transfers, including
     # after their current-season authorization expires. Only historical lookup
     # evidence is reused; no prior decision is applied to the current graph.
-    decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
+    if effective_decisions is None:
+        decisions, _ = current_identity_adjudication_state(repo_root, observation_season)
+    else:
+        # Never reload suspended current decisions for mapping retirement or
+        # frozen repairs. The final successful graph owns this effective set.
+        decisions = effective_decisions
     reviewed_history_decisions = list(decisions)
+    if _reviewed_suspensions:
+        # Historical overlays still require an exact recorded reconciliation.
+        # Suspension does not revoke already witnessed past transfer evidence.
+        reviewed_history_decisions.extend(d for d in declared_decisions
+                                          if d["AdjudicationID"] in _reviewed_suspensions)
 
     # In V2 a declaration alone cannot authorize mapping retirement. Keep the
     # actual reviewed transfer/contamination metadata for completed decisions;
@@ -426,6 +625,14 @@ def _materialize(
         historical_claims,
     )
     provider_mapping_payload = _retire_all(provider_mapping_payload)
+    for hold in secondary_holds:
+        token = (hold["Provider"], hold["ExternalID"])
+        # A later replay or reconciliation must not recreate the held interval.
+        if (provider_mapping_lookup(provider_mapping_payload, *token, observation_season) is not None
+                or any((r["Provider"], r["ExternalID"]) == token
+                       and r["FirstObservedSeason"] <= observation_season <= r["LastObservedSeason"]
+                       for r in provider_mapping_payload.get("Mappings", []))):
+            raise IdentityRedirectError(f"reviewed secondary hold recreated by historical replay: {token}")
 
     combine_payloads: dict[int, dict[str, Any]] = {}
     combine_conflicts: list[dict[str, Any]] = []
@@ -522,6 +729,10 @@ def _materialize(
                 "reviewed redirect partition collision: " + "; ".join(collisions[:20])
             )
 
+    # Relevance is presentation-only. Keep deterministic core warnings here;
+    # the existing post-publication review queue enriches the accepted result.
+    # No optional league roster reads or volatile classification affect writes.
+
     if combine_plan is not None:
         # Revalidate before the very first write, including non-Combine outputs.
         require_clean_combine_shadow(repo_root, shadow_commit, shadow_routing)
@@ -561,6 +772,7 @@ def _materialize(
         # Reviewed decisions skipped because upstream no longer reports their token (reported by
         # the workflow Job Summary; kept in the JSON result like the counters around it).
         "identityWarnings": identity_warnings,
+        **({"reviewedSecondaryHolds": secondary_holds} if _reviewed_suspensions is not None else {}),
         "redirectLedgerCount": len(redirect_ledger),
         # Entries whose merge already converged in the persisted identities (informational, kept in
         # the JSON result because the workflow parses the whole log as one JSON document).
