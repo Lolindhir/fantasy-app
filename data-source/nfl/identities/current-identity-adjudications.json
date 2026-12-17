@@ -7948,6 +7948,59 @@
           "Summary": "Audit fails: Canonical Sleeper player identity mismatch for 2563: platform=NFLP-773..., identity=None. Counterfactual: with the 2026-12-09 raw data the audit passes."
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-issue1895-00-0000727",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-17",
+      "TargetCanonicalPlayerID": "NFLP-c503bae0b38760930061",
+      "SourceCanonicalPlayerIDs": [
+        "NFLP-8a3b7176c682874d6409"
+      ],
+      "SubjectLabel": "Brad Banta / Bradford Banta",
+      "ResolutionKind": "current-provider-reassignment",
+      "ConflictPolicy": "reject-active-conflict",
+      "ProviderAssignments": [
+        {
+          "Provider": "CFBRef",
+          "ExternalID": "bradford-banta-1"
+        },
+        {
+          "Provider": "MFL",
+          "ExternalID": "1032"
+        },
+        {
+          "Provider": "PFR",
+          "ExternalID": "BantBr00"
+        },
+        {
+          "Provider": "Rotowire",
+          "ExternalID": "837"
+        }
+      ],
+      "ReviewedSourceBridge": {
+        "Source": "nflverse.players",
+        "GSIS": "00-0000727",
+        "Provider": "PFR",
+        "ExternalID": "BantBr00"
+      },
+      "Rationale": "Preserve the GSIS-bearing canonical identity with established NFL history. The accepted NFL row gained the exact PFR bridge to the FF provider-only record; both records agree on birth date, position, college and draft overall pick. Reassign only the four observed current provider tokens; preserve the former canonical ID and historical mapping intervals.",
+      "Evidence": [
+        {
+          "Source": "data-source/providers/nflverse/players/raw-latest.csv at ea8a9bc40fd90da8cd0e62a56e51c69b4c78deca and 7b915a8220ceee93191f8d56f9c32b31d93319bb",
+          "Summary": "GSIS 00-0000727, Brad Banta, TE, birth date 1970-12-14, USC, ESPN 550, ESB BAN790894; accepted row adds PFR BantBr00 and draft 1994 round 4 overall pick 106 IND."
+        },
+        {
+          "Source": "data-source/providers/nflverse/ff-player-ids/raw-latest.csv",
+          "Summary": "Exact MFL 1032 row, Bradford Banta, TE, birth date 1970-12-14, Southern California, draft 1994 round 4 overall 106; PFR BantBr00, CFBRef bradford-banta-1, Rotowire 837."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json and NFL Source Sync run 50123510154",
+          "Summary": "Persisted GSIS target NFLP-c503bae0b38760930061 and exact provider-only source NFLP-8a3b7176c682874d6409 are the two IDs named by the V1 component collision. The new exact source bridge corroborates the four token transfers."
+        }
+      ]
     }
   ]
 }
