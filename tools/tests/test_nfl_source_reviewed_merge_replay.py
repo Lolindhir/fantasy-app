@@ -27,7 +27,7 @@ from nfl_source_data_lib.identity_redirect import (
     load_reviewed_ledger, scan_partition_collisions,
 )
 from nfl_source_data_lib.materialize import (
-    _final_reviewed_candidate, _materialize_converged, _reviewed_receipts_for_pass,
+    _final_reviewed_candidate, _final_persisted_reviewed_ledger, _materialize_converged, _reviewed_receipts_for_pass,
 )
 from nfl_source_data_lib.publication_shadow import assert_shadow_noop, shadow_snapshot
 from provider_mapping_store import load_provider_mappings
@@ -499,17 +499,9 @@ layne-pryor ca6176f260ec963f238e 00-0040792 1db59d598591fe5d7c2b 9f4f9870178629d
 )
 
 
-def verified_current_migration_candidate(case: unittest.TestCase, root: Path) -> dict:
-    """One historical-evidence gate for population and full scratch replay.
-
-    This is test-only evidence, never a production migration producer.
-    Require a complete V1 source tree and exact current declaration coverage.
-    """
+def historically_proven_receipts(case: unittest.TestCase, root: Path) -> tuple[list[dict], set[str]]:
+    """Historical cutover population witnesses; not a production grant."""
     live = players_by_id(load_json(root / PLAYERS))
-    declarations = load_json(root / DECISIONS)["Adjudications"]
-    automatic = load_ledger(root)
-    case.assertEqual(1, load_json(root / LEDGER)["SchemaVersion"],
-                     "Replace this temporary V1 migration test at coordinated cutover")
     # Group only independently proven historical IDs into complete receipts.
     # Smith spans two separate historical publications.
     proven = {}
@@ -543,6 +535,21 @@ def verified_current_migration_candidate(case: unittest.TestCase, root: Path) ->
     receipts = sorted(proven.values(), key=lambda row: row["AdjudicationID"])
     for receipt in receipts:
         receipt["Duplicates"].sort()
+
+    return receipts, witnessed
+
+
+def verified_current_migration_candidate(case: unittest.TestCase, root: Path) -> dict:
+    """One historical-evidence gate for population and full scratch replay.
+
+    This is test-only evidence, never a production migration producer.
+    Require a complete V1 source tree and exact current declaration coverage.
+    """
+    live = players_by_id(load_json(root / PLAYERS))
+    declarations = load_json(root / DECISIONS)["Adjudications"]
+    automatic = load_ledger(root)
+    case.assertEqual(1, load_json(root / LEDGER)["SchemaVersion"])
+    receipts, witnessed = historically_proven_receipts(case, root)
 
     current = [row for row in declarations if row.get("ResolutionKind") == MERGE_KIND]
     case.assertEqual(len(receipts), len(current))
@@ -605,6 +612,19 @@ class CurrentReviewedMigrationPopulation(unittest.TestCase):
         started = time.monotonic()
         base, initial_status = head(SOURCE), status(SOURCE)
         self.assertFalse(initial_status, "Requires a clean full working tree")
+        if load_json(SOURCE / LEDGER)["SchemaVersion"] == 2:
+            automatic, receipts = load_reviewed_ledger(SOURCE)
+            baseline, _ = historically_proven_receipts(self, SOURCE)
+            current = {row["AdjudicationID"]: row for row in receipts}
+            for receipt in baseline:
+                self.assertEqual(receipt, current.get(receipt["AdjudicationID"]))
+            candidate = _final_persisted_reviewed_ledger(SOURCE, receipts)
+            self.assertEqual(load_json(SOURCE / LEDGER), candidate)
+            self.assertEqual(automatic, {row["Duplicate"]: row["Target"] for row in candidate["Redirects"]})
+            self.assertEqual(base, head(SOURCE))
+            self.assertEqual(initial_status, status(SOURCE))
+            print("#1768 committed V2 historical receipts/mapping/partition/reader parity: PASS", flush=True)
+            return
         candidate = verified_current_migration_candidate(self, SOURCE)
         live = players_by_id(load_json(SOURCE / PLAYERS))
         declarations = load_json(SOURCE / DECISIONS)["Adjudications"]

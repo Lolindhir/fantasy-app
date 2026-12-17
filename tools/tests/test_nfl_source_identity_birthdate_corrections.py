@@ -919,13 +919,18 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(before_graph, snapshot())
 
     def test_existing_writer_admits_v1_migration_once_without_separate_seed(self):
+        import hashlib
+        import subprocess
         from nfl_source_data_lib.identity_redirect import (
-            IdentityRedirectError, load_redirect_map, load_reviewed_ledger,
+            IdentityRedirectError, load_ledger, load_redirect_map, load_reviewed_ledger,
+            reviewed_ledger_migration_payload,
         )
         from nfl_source_data_lib.materialize import _materialize_converged
+        from nfl_source_data_lib.publication_shadow import shadow_snapshot
+        from nfl_source_data_lib.reviewed_migration_admission import migration_inventory_sha256
 
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             write_registry(root)
             write_players(root, "2003-03-10")
             write_supporting_sources(root)
@@ -948,9 +953,32 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                                          "Duplicates": ["retired"]}],
                 )
             self.assertEqual(before, snapshot())
-            result = _materialize_converged(
-                root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
-                migration_receipts=[],
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(root), *args]).decode().strip()
+
+            git("init", "-q")
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            git("config", "commit.gpgsign", "false")
+            git("add", "-A")
+            git("commit", "-qm", "accepted V1 fixture")
+            evidence = json.dumps({
+                "SchemaVersion": 1, "InputCommit": git("rev-parse", "HEAD"),
+                "InputTree": git("rev-parse", "HEAD^{tree}"), "Receipts": [], "Witnesses": [],
+            }, sort_keys=True).encode()
+            approved_sha = hashlib.sha256(evidence).hexdigest()
+            live = {row["CanonicalPlayerID"]: row for row in
+                    common_mod.load_json(root / "data-source/nfl/identities/players.json")["Players"]}
+            candidate = reviewed_ledger_migration_payload(
+                load_ledger(root), [], legacy_effective=original, live_identities=live,
+            )
+            expected = shadow_snapshot(root)[0]
+            ledger_name = ledger.relative_to(root).as_posix()
+            predicted = (json.dumps(candidate, indent=2, ensure_ascii=False, sort_keys=False) + "\n").encode()
+            expected[ledger_name] = (expected[ledger_name][0], hashlib.sha256(predicted).hexdigest())
+            result = materialize(
+                root, datasets, expected_schema=2, migration_evidence=evidence,
+                approved_sha256=approved_sha, expected_output_sha256=migration_inventory_sha256(expected),
             )
             self.assertTrue(result["converged"])
             self.assertTrue(result["redirectLedgerChanged"])
@@ -966,9 +994,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                     root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
                     migration_receipts=[],
                 )
-            second = _materialize_converged(
-                root, datasets, persist_reviewed=True, isolate_reviewed_drift=True,
-            )
+            second = materialize(root, datasets, expected_schema=2)
             self.assertTrue(second["converged"])
             self.assertFalse(second["redirectLedgerChanged"])
             self.assertEqual(after, snapshot())

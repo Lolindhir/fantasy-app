@@ -108,7 +108,6 @@ def assert_approved_migration_output(root: Path, approved_sha256: str) -> None:
     actual = migration_inventory_sha256(shadow_snapshot(root)[0])
     if actual != approved_sha256:
         raise IdentityRedirectError(f"reviewed migration output digest mismatch: {actual}")
-    print(f"#1768 approved migration output inventory sha256={actual}", flush=True)
 
 
 def materialize_pinned_reviewed_migration_shadow(root: Path, evidence: bytes, *,

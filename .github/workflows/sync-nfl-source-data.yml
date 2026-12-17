@@ -552,7 +552,7 @@ jobs:
             )
           fi
 
-          if [[ "$reviewed_migration" == "true" ]]; then
+          if [[ "${reviewed_migration:-false}" == "true" ]]; then
             # The exact-input rehearsal also includes the mandatory App identity
             # audit. Be conservative for the one-time cutover, not routine sync.
             materialize_input_pathspecs+=(data-canonical data-meta public/data/Players.json data-source/league-registry.json)
@@ -1034,6 +1034,7 @@ jobs:
               # mandatory post-audit, before staging or any auxiliary write.
               PYTHONPATH=tools python3 -c 'from pathlib import Path; import sys; from nfl_source_data_lib.reviewed_migration_admission import assert_approved_migration_output; assert_approved_migration_output(Path.cwd(), sys.argv[1])' "$REVIEWED_MIGRATION_OUTPUT_SHA256"
               assert_reviewed_migration_write_set
+              echo "- Approved output inventory SHA-256: $REVIEWED_MIGRATION_OUTPUT_SHA256 (verified after V2 no-op and audit)" >> "$GITHUB_STEP_SUMMARY"
             else
             # Issue #1612 (CP4): compact nflverse pbp_participation Source projection
             # (positive on-field evidence only, no raw retention). Runs only on the

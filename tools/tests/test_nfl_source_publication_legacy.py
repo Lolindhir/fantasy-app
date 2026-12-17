@@ -220,8 +220,10 @@ class LegacyPublicationTests(unittest.TestCase):
         result = verify("2")
         self.assert_status(1, result)
         self.assertIn("expected V2 ledger schema", result.stderr)
+        self.assert_status(1, verify("1"))
         ledger = self.put("data-source/nfl/identities/redirects.json",
                           json.dumps({"SchemaVersion": 1, "Redirects": []}))
+        self.assert_status(0, verify("1"))
         for invalid in ({"SchemaVersion": 1}, {"SchemaVersion": True}, {"SchemaVersion": 2.0}):
             ledger.write_text(json.dumps(invalid))
             self.assert_status(1, verify("2"))

@@ -32,7 +32,7 @@ from nfl_source_data_lib.identity_redirect import (
 )
 from nfl_source_data_lib.materialize import _materialize_converged, materialize
 from nfl_source_data_lib.publication_shadow import assert_shadow_noop, shadow_snapshot
-from nfl_source_data_lib.reviewed_migration_admission import materialize_pinned_reviewed_migration_shadow
+from nfl_source_data_lib.reviewed_migration_admission import migration_inventory_sha256
 
 
 # Fixed-input regression witness from the reviewed real-source rejection (#1768).
@@ -183,9 +183,29 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
         started = time.monotonic()
         base, initial_status = head(SOURCE), status(SOURCE)
         self.assertFalse(initial_status, "Requires a clean full working tree")
-        candidate = verified_current_migration_candidate(self, SOURCE)
         original_effective = load_redirect_map(SOURCE)
         original = shadow_snapshot(SOURCE)
+        if load_json(SOURCE / LEDGER)["SchemaVersion"] == 2:
+            # After cutover this is the real persisted V2 production regression,
+            # not a repeated V1 migration or an unexecuted/disabled test.
+            automatic, receipts = load_reviewed_ledger(SOURCE)
+            with scratch_checkout(base) as root:
+                initial = shadow_snapshot(root)
+                self.assertEqual(original[0], initial[0])
+                datasets = {dataset.id: dataset for dataset in load_registry(root) if dataset.materialize}
+                result = materialize(root, datasets, expected_schema=2)
+                self.assertIs(result["converged"], True)
+                self.assertIs(result["redirectLedgerChanged"], False)
+                self.assertEqual((automatic, receipts), load_reviewed_ledger(root))
+                self.assertEqual(original_effective, load_redirect_map(root))
+                self.assertEqual(load_json(root / LEDGER), result["reviewedLedgerCandidate"])
+                assert_shadow_noop(result, initial, shadow_snapshot(root))
+            self.assertEqual(base, head(SOURCE))
+            self.assertEqual(initial_status, status(SOURCE))
+            self.assertEqual(original, shadow_snapshot(SOURCE))
+            print(f"#1768 committed V2 full writer strict no-op/reader parity: PASS base={base}", flush=True)
+            return
+        candidate = verified_current_migration_candidate(self, SOURCE)
         _, consumer_expected = projected_consumer_input(self, SOURCE, candidate, original[0])
         expected_receipts = candidate["ReviewedMergeReceipts"]
         self.assertEqual(45, len(expected_receipts))
@@ -269,8 +289,10 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             with patch("nfl_source_data_lib.materialize.build_identities_with_reviewed_isolation",
                        wraps=build_identities_with_reviewed_isolation) as isolation:
                 try:
-                    first = materialize_pinned_reviewed_migration_shadow(
-                        root, evidence, approved_sha256=digest)
+                    first = materialize(
+                        root, datasets, expected_schema=2, migration_evidence=evidence,
+                        approved_sha256=digest, expected_output_sha256=migration_inventory_sha256(consumer_expected),
+                    )
                 except IdentityRedirectError as error:
                     for pass_index, call in enumerate(isolation.call_args_list, 1):
                         suspended_evidence = call.kwargs["suspended"]
@@ -307,6 +329,8 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             rollback_files = self.assert_output_parity(root, reference[0], once[0], reference_hold_bytes,
                                                        holds, reference_result["identityWarnings"], observation_season)
             print("MIGRATION_ALLOWED_SECONDARY_HOLDS " + json.dumps(holds, sort_keys=True), flush=True)
+            print(f"#1768 actual complete migrated output inventory base={base} "
+                  f"sha256={migration_inventory_sha256(once[0])}; not a production grant", flush=True)
             self.assertCountEqual(holds, EXPECTED_CONSUMER_HOLDS)
             assert_consumer_inventory(self, once[0], consumer_expected)
             print(f"#1768 actual migrated consumer input base={base} "
@@ -373,8 +397,7 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
                     print("MIGRATION_RETAINED_REFERENCE_FILE " + json.dumps(file, sort_keys=True), flush=True)
 
             second_start = time.monotonic()
-            second = _materialize_converged(root, datasets, persist_reviewed=True,
-                                            isolate_reviewed_drift=True)
+            second = materialize(root, datasets, expected_schema=2)
             self.assertIs(second["converged"], True)
             self.assertEqual(first["identityWarnings"], second["identityWarnings"])
             self.assertIs(second["redirectLedgerChanged"], False)

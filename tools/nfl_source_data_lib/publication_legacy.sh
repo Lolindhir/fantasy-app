@@ -165,7 +165,11 @@ if scope == "full":
         raise SystemExit("Semantic no-op verification failed: unsupported expected ledger schema")
     if expected_schema == "2" and not v2:
         raise SystemExit("Semantic no-op verification failed: expected V2 ledger schema")
-    if expected_schema == "1" and (v2 or "reviewedLedgerCandidate" in result):
+    if expected_schema == "1" and (
+        not isinstance(ledger, dict) or type(ledger.get("SchemaVersion")) is not int
+        or ledger["SchemaVersion"] != 1 or "ReviewedMergeReceipts" in ledger
+        or "reviewedLedgerCandidate" in result
+    ):
         raise SystemExit("Semantic no-op verification failed: expected V1 ledger schema")
     if v2 or "reviewedLedgerCandidate" in result:
         if not v2 or result.get("reviewedLedgerCandidate") != ledger:

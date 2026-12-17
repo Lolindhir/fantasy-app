@@ -18,7 +18,10 @@ class PinnedReviewedMigrationAdmissionTests(unittest.TestCase):
     def test_exact_evidence_digest_witnesses_and_git_input_are_required(self):
         import hashlib
         import subprocess
-        from nfl_source_data_lib.reviewed_migration_admission import admit_reviewed_migration
+        from nfl_source_data_lib.reviewed_migration_admission import (
+            admit_reviewed_migration, assert_approved_migration_output, migration_inventory_sha256,
+        )
+        from nfl_source_data_lib.publication_shadow import shadow_snapshot
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -45,6 +48,10 @@ class PinnedReviewedMigrationAdmissionTests(unittest.TestCase):
                 encoded = encode(value)
                 return admit_reviewed_migration(root, encoded, approved_sha256=hashlib.sha256(encoded).hexdigest())
             self.assertEqual(plan["Receipts"], admit(plan))
+            output_digest = migration_inventory_sha256(shadow_snapshot(root)[0])
+            assert_approved_migration_output(root, output_digest)
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "output digest mismatch"):
+                assert_approved_migration_output(root, "0" * 64)
             with self.assertRaisesRegex(ir.IdentityRedirectError, "digest mismatch"):
                 admit_reviewed_migration(root, encode(plan), approved_sha256="0" * 64)
             for changed in (
@@ -57,6 +64,8 @@ class PinnedReviewedMigrationAdmissionTests(unittest.TestCase):
                 with self.subTest(changed=changed), self.assertRaises(ir.IdentityRedirectError):
                     admit(changed)
             raw.write_text('{"changed": true}')
+            with self.assertRaisesRegex(ir.IdentityRedirectError, "output digest mismatch"):
+                assert_approved_migration_output(root, output_digest)
             with self.assertRaisesRegex(ir.IdentityRedirectError, "clean accepted"):
                 admit(plan)
             git("checkout", "--", "data-source/fixture.json")
