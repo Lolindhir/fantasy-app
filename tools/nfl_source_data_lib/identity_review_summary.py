@@ -45,6 +45,13 @@ def identity_review_summary(
                 annotations.append("::warning title=Identity review evidence inconsistent::" + _annotation(decision))
             elif decision not in suspended:
                 suspended[decision] = item
+        elif kind == "new-secondary-provider-bridge-held":
+            line = (f"New upstream bridge {_plain(item.get('Provider'))}/{_plain(item.get('ExternalID'))} "
+                    f"held against GSIS {_plain(item.get('GSIS'))}; existing owners "
+                    f"{_plain(item.get('ClaimedCanonicalPlayerID'))} and "
+                    f"{_plain(item.get('RetainedCanonicalPlayerID'))} retained")
+            summary.append(f"- Identity review: {_markdown(line)}")
+            annotations.append("::warning title=New identity bridge held::" + _annotation(line))
         elif kind == "reviewed-secondary-token-held":
             line = (f"{decision}: disputed current secondary token "
                     f"{_plain(item.get('Provider'))}/{_plain(item.get('ExternalID'))} held; "

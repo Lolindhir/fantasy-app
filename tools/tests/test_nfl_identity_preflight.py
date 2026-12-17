@@ -537,6 +537,20 @@ class HistoricalBenchmarkTests(unittest.TestCase):
 
 
 class ReviewQueueTests(unittest.TestCase):
+    def test_new_provider_bridge_warning_and_source_witness_are_one_case(self):
+        plan = {"Provider": "PFR", "ExternalID": "Test00",
+                "AffectedCanonicalPlayerIDs": ["A", "B"],
+                "ClaimedCanonicalPlayerID": "A", "RetainedCanonicalPlayerID": "B"}
+        kind = "new-secondary-provider-bridge-held"
+        warning = dict(plan, Kind=kind)
+        witness = dict(plan, Source="nflverse.players", Reason=kind)
+        cases = pf.review_cases([], [warning], [], 2026, source_conflicts=[witness, witness])
+        self.assertEqual(len(cases), 1)
+        self.assertEqual(cases[0]["Kind"], kind)
+        self.assertEqual(cases[0]["AffectedCanonicalPlayerIDs"], ["A", "B"])
+        self.assertEqual(len(cases[0]["Evidence"]), 2)
+
+
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
                     "Seasons": [2025, 2025], "Class": "token-reuse-candidate"}

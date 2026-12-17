@@ -740,6 +740,11 @@ def review_cases(conflicts, warnings, pairs, season, *, source_conflicts=(), ide
     for row in source_conflicts:
         reason = row.get("Reason") or "unknown"
         provider, external = row.get("Provider"), row.get("ExternalID")
+        if reason == "new-secondary-provider-bridge-held":
+            add((reason, None, season, (provider, external)), reason,
+                row.get("AffectedCanonicalPlayerIDs") or [], row, provider=provider,
+                external=external, seasons=[season, season])
+            continue
         parties = set(row.get("CanonicalPlayerIDs") or [])
         if row.get("CanonicalPlayerID"):
             parties.add(row["CanonicalPlayerID"])

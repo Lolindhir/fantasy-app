@@ -568,9 +568,23 @@ conflictPreflight:
       on, conflicts not cleaned up before the rollover become historical and are no longer
       re-derived. Deleting historical conflicts and merging duplicate identities
       are separate, separately approved steps.
+  newCrosswalkBridgeHold:
+    issue: 1895
+    status: inactive-v2-proposal-review-required
+    rule: >
+      Only a direct new nflverse.players PFR/ESPN/PFF edge between two persisted
+      identities with distinct verified anchor ownership may be held. The provider-only
+      owner requires unique current FF and MFL evidence; reviewed, Sleeper, third-owner,
+      ambiguous and multi-edge cases remain hard failures. All eligible disjoint components
+      are retried together once using fresh candidates, with only the exact in-memory edge
+      suppressed before anchor normalization. Existing tokens, identity owners and
+      current GSIS/provider/MFL ownership must survive graph and historical replay; forced
+      repairs and unstable holds fail closed. No raw or reviewed decision is changed.
+      V1 remains unchanged, and V2 activation remains separately gated.
   notYetApproved:
     - automatic application of proposals
-    - quarantine of single conflicts instead of a global stop (elevated; needs architecture review and Robert's targeted approval)
+    - production use of the new crosswalk bridge rule (architecture review and targeted scope approval required)
+    - quarantine of any other single conflict instead of a global stop
 
 boundaries:
   - data-source/nfl owns provider-independent NFL-domain identities and historical provider mappings; the path name does not imply NFL-issued identifiers.

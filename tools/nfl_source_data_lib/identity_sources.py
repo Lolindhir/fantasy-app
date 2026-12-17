@@ -616,10 +616,25 @@ def raw_identity_candidates(
     repo_root: Path,
     datasets: dict[str, Dataset],
     reviewed_decisions: list[dict[str, Any]] | None = None,
+    *, new_bridge_holds: tuple[dict[str, Any], ...] = (),
 ) -> tuple[list[IdentityCandidate], list[dict[str, str]], list[IdentityCandidate | None], list[dict[str, Any]]]:
     existing_replay_index = _existing_weak_replay_index(repo_root)
     candidates: list[IdentityCandidate] = []
     player_rows = list(iter_csv(datasets["nflverse.players"].raw_path))
+    # Remove only the re-proven disputed field from the in-memory raw row,
+    # before any anchor reconciliation. Raw cache files remain untouched.
+    fields = {"PFR": "pfr_id", "ESPN": "espn_id", "PFF": "pff_id"}
+    for hold in new_bridge_holds:
+        provider, external, gsis = hold["Provider"], hold["ExternalID"], hold["GSIS"]
+        matching = [i for i, row in enumerate(player_rows)
+                    if ids_from_players(row).get(provider) == external]
+        if (provider not in fields or len(matching) != 1
+                or ids_from_players(player_rows[matching[0]]).get("GSIS") != gsis
+                or sum(ids_from_players(row).get("GSIS") == gsis for row in player_rows) != 1):
+            raise ValueError("new bridge hold source evidence changed before rebuild")
+        index = matching[0]
+        player_rows[index] = dict(player_rows[index])
+        player_rows[index].pop(fields[provider])
     original_ff_rows = list(iter_csv(datasets["nflverse.ff-player-ids"].raw_path))
     player_rows, normalized_ff_rows, reviewed_diagnostics = _reviewed_birthdate_rows(
         player_rows, list(original_ff_rows), reviewed_decisions or [],
