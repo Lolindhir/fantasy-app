@@ -58,6 +58,21 @@ on:
         required: false
         type: boolean
         default: false
+      reviewed_migration_evidence:
+        description: "Approved exact-input receipt evidence JSON; initial Identity V2 cutover only"
+        required: false
+        type: string
+        default: ""
+      reviewed_migration_approved_sha256:
+        description: "Independently approved SHA-256 of exact evidence JSON bytes"
+        required: false
+        type: string
+        default: ""
+      reviewed_migration_output_sha256:
+        description: "Independently approved complete source/canonical output inventory SHA-256"
+        required: false
+        type: string
+        default: ""
   workflow_call:
     inputs:
       dataset:
@@ -302,6 +317,9 @@ jobs:
           FORCE: ${{ inputs.force }}
           EXPECTED_INJURY_SHA256: ${{ inputs.expected_injury_sha256 || '' }}
           INJURY_HISTORY_DUE: ${{ steps.injury_history_due.outputs.due }}
+          REVIEWED_MIGRATION_EVIDENCE: ${{ inputs.reviewed_migration_evidence || '' }}
+          REVIEWED_MIGRATION_APPROVED_SHA256: ${{ inputs.reviewed_migration_approved_sha256 || '' }}
+          REVIEWED_MIGRATION_OUTPUT_SHA256: ${{ inputs.reviewed_migration_output_sha256 || '' }}
           PAT_PUSH: ${{ secrets.PAT_PUSH }}
           # Existing contents:write token for immutable original-PBP Source evidence.
           PBP_ARCHIVE_TOKEN: ${{ github.token }}
@@ -458,6 +476,29 @@ jobs:
           # Load the legacy helpers once, before any reset/retry.
           source tools/nfl_source_data_lib/publication_legacy.sh
 
+          reviewed_migration=false
+          if [[ -n "${REVIEWED_MIGRATION_EVIDENCE:-}${REVIEWED_MIGRATION_APPROVED_SHA256:-}${REVIEWED_MIGRATION_OUTPUT_SHA256:-}" ]]; then
+            require_reviewed_migration_request
+            reviewed_migration=true
+            migration_evidence_file="$(mktemp)"
+            trap 'rm -f -- "$migration_evidence_file"' EXIT
+            printf '%s' "$REVIEWED_MIGRATION_EVIDENCE" > "$migration_evidence_file"
+            if [[ "$(sha256sum "$migration_evidence_file" | cut -d' ' -f1)" != "$REVIEWED_MIGRATION_APPROVED_SHA256" ]]; then
+              echo "Approved migration evidence digest mismatch." >&2
+              exit 2
+            fi
+            migration_input_commit="$(python3 - "$migration_evidence_file" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          commit = json.loads(Path(sys.argv[1]).read_bytes())["InputCommit"]
+          if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+              raise SystemExit("Invalid approved migration input commit")
+          print(commit)
+          PY
+            )"
+            echo "- Explicit Identity V2 cutover: approved input $migration_input_commit; no Raw refresh" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
           reset_to_main() {
             git fetch origin main
             git reset --hard origin/main
@@ -509,6 +550,12 @@ jobs:
               .github/workflows/sync-nfl-source-data.yml
               .github/workflows/sync-nfl-injuries.yml
             )
+          fi
+
+          if [[ "$reviewed_migration" == "true" ]]; then
+            # The exact-input rehearsal also includes the mandatory App identity
+            # audit. Be conservative for the one-time cutover, not routine sync.
+            materialize_input_pathspecs+=(data-canonical data-meta public/data/Players.json data-source/league-registry.json)
           fi
 
           # Returns 0 after a successful push. Returns 1 when a materialization input
@@ -617,6 +664,14 @@ jobs:
             reset_to_main
             publication_seconds=0
 
+            if [[ "$reviewed_migration" == "true" ]]; then
+              # Reuse the approved complete tree, even if unrelated writers
+              # have advanced main. Never admit changed materialization inputs.
+              require_reviewed_migration_basis "$migration_input_commit" origin/main "${materialize_input_pathspecs[@]}"
+              git reset --hard "$migration_input_commit"
+              clean_source_worktree
+              echo "- Raw Fetch: skipped for approved exact-input Identity V2 cutover" >> "$GITHUB_STEP_SUMMARY"
+            else
             raw_log="$(mktemp)"
             raw_start="$(date +%s)"
             set +e
@@ -778,10 +833,25 @@ jobs:
             # Canonical files are always rebuilt from the raw state already persisted
             # on main. A failed normalization therefore cannot erase validated raw evidence.
             reset_to_main
+            fi
+            attempt_materialize_args=("${materialize_args[@]}")
+            migration_args=()
+            expected_identity_schema=""
+            if [[ "$materialization_scope" == "full" ]]; then
+              if [[ "$reviewed_migration" == "true" ]]; then
+                expected_identity_schema=2
+                migration_args=(--migration-evidence "$migration_evidence_file"
+                                --migration-approved-sha256 "$REVIEWED_MIGRATION_APPROVED_SHA256"
+                                --migration-expected-output-sha256 "$REVIEWED_MIGRATION_OUTPUT_SHA256")
+              else
+                expected_identity_schema="$(PYTHONPATH=tools python3 -c 'from pathlib import Path; from nfl_source_data_lib.identity_redirect import identity_ledger_schema; print(identity_ledger_schema(Path.cwd(), require_explicit=True))')"
+              fi
+              attempt_materialize_args+=(--identity-schema "$expected_identity_schema")
+            fi
             materialize_log="$(mktemp)"
             materialize_start="$(date +%s)"
             set +e
-            python tools/nfl_source_data.py "${materialize_args[@]}" 2>&1 | tee "$materialize_log"
+            python tools/nfl_source_data.py "${attempt_materialize_args[@]}" "${migration_args[@]}" 2>&1 | tee "$materialize_log"
             materialize_status=${PIPESTATUS[0]}
             set -e
             materialize_seconds=$(( $(date +%s) - materialize_start ))
@@ -792,7 +862,9 @@ jobs:
             echo "- ${phase_label} (attempt $attempt): ${materialize_seconds}s" >> "$GITHUB_STEP_SUMMARY"
             if (( materialize_status != 0 )); then
               echo "NFL canonical materialization failed; raw source state remains preserved." >&2
-              write_failure_diagnostic "materialize" "$materialize_status" "$materialize_log"
+              if [[ "$reviewed_migration" != "true" ]]; then
+                write_failure_diagnostic "materialize" "$materialize_status" "$materialize_log"
+              fi
               exit "$materialize_status"
             fi
 
@@ -889,10 +961,15 @@ jobs:
             noop_log="$(mktemp)"
             noop_start="$(date +%s)"
             set +e
-            python tools/nfl_source_data.py "${materialize_args[@]}" 2>&1 | tee "$noop_log"
+            # Second pass uses persisted V2, never the one-time receipt envelope.
+            python tools/nfl_source_data.py "${attempt_materialize_args[@]}" 2>&1 | tee "$noop_log"
             noop_status=${PIPESTATUS[0]}
             if (( noop_status == 0 )); then
-              assert_semantic_noop "$noop_log" "$materialization_scope" "$materialize_log"
+              if [[ "$materialization_scope" == "full" ]]; then
+                assert_semantic_noop "$noop_log" "$materialization_scope" "$materialize_log" "$expected_identity_schema"
+              else
+                assert_semantic_noop "$noop_log" "$materialization_scope" "$materialize_log"
+              fi
               noop_status=$?
             fi
             if (( noop_status == 0 )) && [[ "${INJURY_HISTORY_DUE:-false}" == "true" ]]; then
@@ -905,7 +982,9 @@ jobs:
             echo "- Second idempotency check (attempt $attempt): ${noop_seconds}s" >> "$GITHUB_STEP_SUMMARY"
             if (( noop_status != 0 )); then
               echo "NFL canonical materialization is not a semantic no-op on the second real-source pass." >&2
-              write_failure_diagnostic "semantic-noop" "$noop_status" "$noop_log"
+              if [[ "$reviewed_migration" != "true" ]]; then
+                write_failure_diagnostic "semantic-noop" "$noop_status" "$noop_log"
+              fi
               exit "$noop_status"
             fi
 
@@ -927,7 +1006,9 @@ jobs:
               echo "- Post-materialization repo-state audit (attempt $attempt): ${post_audit_seconds}s" >> "$GITHUB_STEP_SUMMARY"
               if (( post_audit_status != 0 )); then
                 echo "NFL post-materialization repo-state audit failed; canonical data is not published." >&2
+                if [[ "$reviewed_migration" != "true" ]]; then
                 write_failure_diagnostic "post-materialize-audit" "$post_audit_status" "$post_audit_log"
+              fi
                 exit "$post_audit_status"
               fi
             fi
@@ -948,6 +1029,12 @@ jobs:
               python tools/nfl_source_data.py audit
             fi
 
+            if [[ "$reviewed_migration" == "true" ]]; then
+              # Recheck exact approved output after normal V2 no-op and the
+              # mandatory post-audit, before staging or any auxiliary write.
+              PYTHONPATH=tools python3 -c 'from pathlib import Path; import sys; from nfl_source_data_lib.reviewed_migration_admission import assert_approved_migration_output; assert_approved_migration_output(Path.cwd(), sys.argv[1])' "$REVIEWED_MIGRATION_OUTPUT_SHA256"
+              assert_reviewed_migration_write_set
+            else
             # Issue #1612 (CP4): compact nflverse pbp_participation Source projection
             # (positive on-field evidence only, no raw retention). Runs only on the
             # unfiltered full Source sync, fail-soft: a blocked season never blocks
@@ -967,11 +1054,16 @@ jobs:
               fi
             fi
             rm -f "$failure_diagnostic_file"
+            fi
             assert_source_data_only
             assert_scoped_canonical_write_set
 
             mapfile -t changed < <(git status --porcelain=v1 | sed -E 's/^.. //')
             if (( ${#changed[@]} == 0 )); then
+              if [[ "$reviewed_migration" == "true" ]]; then
+                echo "Approved initial migration produced no ledger change." >&2
+                exit 1
+              fi
               echo "No canonical NFL data-source changes detected."
               report_accepted_identity_review
               echo "- No-op reason: canonical write-set unchanged after validated second pass" >> "$GITHUB_STEP_SUMMARY"
@@ -984,6 +1076,10 @@ jobs:
 
             git add -- data-source
             if git diff --cached --quiet; then
+              if [[ "$reviewed_migration" == "true" ]]; then
+                echo "Approved initial migration produced no staged ledger change." >&2
+                exit 1
+              fi
               echo "No canonical data-source changes to commit."
               report_accepted_identity_review
               echo "- No-op reason: no staged semantic data-source changes" >> "$GITHUB_STEP_SUMMARY"
@@ -1004,6 +1100,10 @@ jobs:
             fi
             publication_seconds=$(( publication_seconds + $(date +%s) - publish_start ))
 
+            if [[ "$reviewed_migration" == "true" ]]; then
+              echo "Approved migration inputs or publication basis changed; no retry on new inputs." >&2
+              exit 1
+            fi
             if (( attempt == max_attempts )); then
               echo "main advanced during all canonical publish attempts; failing closed." >&2
               exit 1

@@ -74,6 +74,48 @@ assert_scoped_canonical_write_set() {
   fi
 }
 
+require_reviewed_migration_request() {
+  if [[ "${GITHUB_EVENT_NAME:-}" != "workflow_dispatch" || "${GITHUB_REF:-}" != "refs/heads/main" ||
+        "$materialization_scope" != "full" || -n "${DATASET:-}${SEASON:-}${EXPECTED_INJURY_SHA256:-}" ||
+        "${FORCE:-false}" == "true" || "${INJURY_HISTORY_DUE:-false}" == "true" ||
+        "${HISTORICAL_BACKFILL_LIMIT:-12}" != "0" || -z "${REVIEWED_MIGRATION_EVIDENCE:-}" ||
+        ! "${REVIEWED_MIGRATION_APPROVED_SHA256:-}" =~ ^[0-9a-f]{64}$ ||
+        ! "${REVIEWED_MIGRATION_OUTPUT_SHA256:-}" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Reviewed migration requires manual main/full, no filters, force, intake or backfill, and both approved digests." >&2
+    return 2
+  fi
+}
+
+require_reviewed_migration_basis() {
+  local approved="$1" latest="$2"
+  shift 2
+  if ! [[ "$approved" =~ ^[0-9a-f]{40}$ ]] ||
+     ! git merge-base --is-ancestor "$approved" "$latest" ||
+     ! git diff --quiet "$approved" "$latest" -- "$@"; then
+    echo "Approved migration basis is not an unchanged materialization ancestor of main." >&2
+    return 2
+  fi
+}
+
+assert_reviewed_migration_write_set() {
+  local path changes
+  changes="$(git diff --name-only --no-renames HEAD --)" || return 1
+  if [[ -n "$(git ls-files --others --exclude-standard)" ]]; then
+    echo "Initial migration must not create untracked files." >&2
+    return 1
+  fi
+  while IFS= read -r path; do
+    case "$path" in
+      data-source/nfl/identities/redirects.json|data-source/nfl/identities/players.json|data-source/nfl/identities/provider-mappings.json|data-source/nfl/identities/provider-mappings/*.json|data-source/audits/nfl-source-data-audit.json) ;;
+      *) echo "Unexpected initial migration write: $path" >&2; return 1 ;;
+    esac
+  done <<< "$changes"
+  if git diff --quiet HEAD -- data-source/nfl/identities/redirects.json; then
+    echo "Initial migration must change the persisted redirect ledger." >&2
+    return 1
+  fi
+}
+
 assert_semantic_noop() {
   python - "$@" <<'PY'
 import json
@@ -115,9 +157,9 @@ if scope == "full":
     ledger_path = Path("data-source/nfl/identities/redirects.json")
     ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else None
     v2 = isinstance(ledger, dict) and type(ledger.get("SchemaVersion")) is int and ledger["SchemaVersion"] == 2
-    # The future activated caller must explicitly require its expected
-    # version, independently of the returned and persisted documents.
-    # No public mode selects version 2 yet. Preserve legacy call semantics.
+    # Full production callers explicitly require their expected version,
+    # independently of the returned and persisted documents.
+    # Legacy test callers may omit this pin.
     expected_schema = sys.argv[4] if len(sys.argv) >= 5 else None
     if expected_schema not in (None, "1", "2"):
         raise SystemExit("Semantic no-op verification failed: unsupported expected ledger schema")

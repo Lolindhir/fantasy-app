@@ -77,6 +77,8 @@ def parse_args() -> argparse.Namespace:
                         help="Externally reviewed exact-input V1-to-V2 receipt evidence")
     parser.add_argument("--migration-approved-sha256",
                         help="Separately approved SHA-256 of the migration evidence")
+    parser.add_argument("--migration-expected-output-sha256",
+                        help="Separately approved full source/canonical output inventory SHA-256")
     parser.add_argument(
         "--scope",
         choices=("full", GAME_FINALITY_SCOPE, SCHEDULE_ODDS_SCOPE, INJURIES_SCOPE),
@@ -98,14 +100,16 @@ def main() -> int:
 
     if args.scope != "full" and args.command != "materialize":
         raise ValueError("--scope is only valid with the materialize command")
-    migrating = args.migration_evidence is not None or args.migration_approved_sha256 is not None
+    migrating = any(value is not None for value in (args.migration_evidence,
+                    args.migration_approved_sha256, args.migration_expected_output_sha256))
     if args.identity_schema is not None or migrating:
         if (args.command != "materialize" or args.scope != "full" or args.datasets
                 or args.seasons or args.raw_only or args.historical_backfill_limit or args.offline):
             raise ValueError("identity schema and migration options require unfiltered full materialize")
     if migrating and (args.identity_schema != 2 or args.force
-                      or args.migration_evidence is None or args.migration_approved_sha256 is None):
-        raise ValueError("V2 migration requires both evidence and approved digest, expected schema 2 and no force")
+                      or args.migration_evidence is None or args.migration_approved_sha256 is None
+                      or args.migration_expected_output_sha256 is None):
+        raise ValueError("V2 migration requires evidence, both approved digests, expected schema 2 and no force")
 
     if args.command == "audit":
         audit_path = repo_root / DATA_SOURCE_ROOT / "audits/nfl-source-data-audit.json"
@@ -263,6 +267,7 @@ def main() -> int:
         if migrating:
             identity_options["migration_evidence"] = args.migration_evidence.read_bytes()
             identity_options["approved_sha256"] = args.migration_approved_sha256
+            identity_options["expected_output_sha256"] = args.migration_expected_output_sha256
         result = materialize(repo_root, materialize_datasets, force=args.force, **identity_options)
 
     if args.command == "sync":

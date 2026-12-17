@@ -252,6 +252,7 @@ def materialize(
     expected_schema: int | None = None,
     migration_evidence: bytes | None = None,
     approved_sha256: str | None = None,
+    expected_output_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Full Source writer. A persisted V2 ledger always selects isolated V2.
 
@@ -261,23 +262,30 @@ def materialize(
     """
     if expected_schema is not None and (type(expected_schema) is not int or expected_schema not in (1, 2)):
         raise IdentityRedirectError("invalid expected redirect ledger schema")
-    migrating = migration_evidence is not None or approved_sha256 is not None
+    migrating = any(value is not None for value in (migration_evidence, approved_sha256, expected_output_sha256))
     schema = identity_ledger_schema(repo_root, require_explicit=expected_schema is not None or migrating)
     if migrating:
         if (schema != 1 or expected_schema != 2 or force
-                or migration_evidence is None or approved_sha256 is None):
-            raise IdentityRedirectError("initial V2 migration requires explicit V1 input, expected V2, evidence and no force")
+                or migration_evidence is None or approved_sha256 is None
+                or not isinstance(expected_output_sha256, str)
+                or len(expected_output_sha256) != 64
+                or any(c not in "0123456789abcdef" for c in expected_output_sha256)):
+            raise IdentityRedirectError("initial V2 migration requires explicit V1 input, expected V2, evidence, approved output and no force")
         # No caller-supplied subset or alternate source paths at cutover.
         from .common import load_registry
-        from .reviewed_migration_admission import admit_reviewed_migration
+        from .reviewed_migration_admission import admit_reviewed_migration, assert_approved_migration_output
         complete = {dataset.id: dataset for dataset in load_registry(repo_root) if dataset.materialize}
         if datasets != complete:
             raise IdentityRedirectError("reviewed migration requires the complete registry materializer scope")
         receipts = admit_reviewed_migration(repo_root, migration_evidence, approved_sha256=approved_sha256)
-        return _materialize_converged(
+        result = _materialize_converged(
             repo_root, complete, persist_reviewed=True, isolate_reviewed_drift=True,
             migration_receipts=receipts,
         )
+        if result.get("converged") is not True:
+            raise IdentityRedirectError("reviewed migration did not converge; discard candidate")
+        assert_approved_migration_output(repo_root, expected_output_sha256)
+        return result
     if expected_schema is not None and schema != expected_schema:
         raise IdentityRedirectError("persisted redirect ledger schema differs from expected schema")
     if schema == 2:

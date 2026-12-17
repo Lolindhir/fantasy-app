@@ -18,6 +18,7 @@ from data_roots import DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT
 from .common import load_registry
 from .identity_redirect import IdentityRedirectError
 from .materialize import _materialize_converged
+from .publication_shadow import shadow_snapshot
 
 _OID = re.compile(r"[0-9a-f]{40}")
 _SHA = re.compile(r"[0-9a-f]{64}")
@@ -94,6 +95,20 @@ def admit_reviewed_migration(root: Path, evidence: bytes, *,
             "--", DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT, "public/data"):
         raise IdentityRedirectError("unexpected ignored migration input")
     return plan["Receipts"]
+
+
+def migration_inventory_sha256(files: dict) -> str:
+    """Exact source/canonical file paths, modes and bytes, including the audit."""
+    return hashlib.sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def assert_approved_migration_output(root: Path, approved_sha256: str) -> None:
+    if not isinstance(approved_sha256, str) or not _SHA.fullmatch(approved_sha256):
+        raise IdentityRedirectError("invalid approved migration output digest")
+    actual = migration_inventory_sha256(shadow_snapshot(root)[0])
+    if actual != approved_sha256:
+        raise IdentityRedirectError(f"reviewed migration output digest mismatch: {actual}")
+    print(f"#1768 approved migration output inventory sha256={actual}", flush=True)
 
 
 def materialize_pinned_reviewed_migration_shadow(root: Path, evidence: bytes, *,

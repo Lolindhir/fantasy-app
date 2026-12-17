@@ -139,6 +139,44 @@ class LegacyPublicationTests(unittest.TestCase):
                                         scope, previous),
                     )
 
+    def test_reviewed_cutover_request_basis_and_write_set(self):
+        request = (
+            'GITHUB_EVENT_NAME=workflow_dispatch; GITHUB_REF=refs/heads/main; '
+            'DATASET=; SEASON=; FORCE=false; INJURY_HISTORY_DUE=false; HISTORICAL_BACKFILL_LIMIT=0; '
+            'REVIEWED_MIGRATION_EVIDENCE="{}"; REVIEWED_MIGRATION_APPROVED_SHA256=' + "a"*64 +
+            '; REVIEWED_MIGRATION_OUTPUT_SHA256=' + "b"*64 + '; '
+        )
+        self.assert_status(0, self.run_helper(request + "require_reviewed_migration_request"))
+        for invalid in ("GITHUB_EVENT_NAME=push", "GITHUB_REF=refs/heads/topic", "FORCE=true",
+                        "DATASET=nflverse.players", "SEASON=2026", "INJURY_HISTORY_DUE=true",
+                        "HISTORICAL_BACKFILL_LIMIT=12", "REVIEWED_MIGRATION_OUTPUT_SHA256="):
+            self.assert_status(2, self.run_helper(request + invalid + "; require_reviewed_migration_request"))
+        self.assert_status(2, self.run_helper(request + "require_reviewed_migration_request", "injuries"))
+
+        base = self.git("rev-parse", "HEAD").strip()
+        self.put("unrelated.txt")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "unrelated")
+        command = 'require_reviewed_migration_basis "$1" HEAD data-source'
+        self.assert_status(0, self.run_helper(command, "full", base))
+        self.put("data-source/tracked.json", "changed")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "input drift")
+        self.assert_status(2, self.run_helper(command, "full", base))
+
+        ledger = "data-source/nfl/identities/redirects.json"
+        self.put(ledger, "V1")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "accepted ledger")
+        self.assert_status(1, self.run_helper("assert_reviewed_migration_write_set"))
+        self.put(ledger, "V2")
+        self.assert_status(0, self.run_helper("assert_reviewed_migration_write_set"))
+        self.put("data-source/tracked.json", "unapproved")
+        self.assert_status(1, self.run_helper("assert_reviewed_migration_write_set"))
+        self.git("checkout", "--", "data-source/tracked.json")
+        self.put("data-source/new.json")
+        self.assert_status(1, self.run_helper("assert_reviewed_migration_write_set"))
+
     def test_legacy_second_pass_counters_and_exit_codes(self):
         expected = {
             "full": {"identityChanged": False, "providerMappingsChanged": False,
