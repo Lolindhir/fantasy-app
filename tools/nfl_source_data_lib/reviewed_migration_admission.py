@@ -1,9 +1,9 @@
-"""Private reviewed migration admission for an exact disposable accepted tree.
+"""Shared reviewed migration admission for an exact clean accepted tree.
 
 The independently approved SHA-256 binds the receipt evidence to a complete
 Git commit (code, raw inputs, identity, mappings, partitions and audit input).
 It is not a signature, historical proof, or publication authorization.
-No CLI, environment switch, production caller or alternate writer.
+The full writer and the disposable rehearsal use the same admission.
 """
 from __future__ import annotations
 

@@ -21,6 +21,7 @@ from .identity_redirect import (
     scan_partition_collisions,
     ledger_payload,
     load_ledger,
+    identity_ledger_schema,
     validate_redirect_map,
 )
 from .identity import (build_identities, build_identities_with_reviewed_isolation,
@@ -246,8 +247,43 @@ def _final_persisted_reviewed_ledger(
     return candidate
 
 
-def materialize(repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False) -> dict[str, Any]:
-    # The production entry point cannot select either dormant shadow path.
+def materialize(
+    repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
+    expected_schema: int | None = None,
+    migration_evidence: bytes | None = None,
+    approved_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Full Source writer. A persisted V2 ledger always selects isolated V2.
+
+    Initial V1->V2 admission is explicit, never inferred from declarations,
+    missing IDs or a mode flag alone. The publisher must discard failed
+    candidates and validate no-op, audit and race safety before publication.
+    """
+    if expected_schema is not None and (type(expected_schema) is not int or expected_schema not in (1, 2)):
+        raise IdentityRedirectError("invalid expected redirect ledger schema")
+    migrating = migration_evidence is not None or approved_sha256 is not None
+    schema = identity_ledger_schema(repo_root, require_explicit=expected_schema is not None or migrating)
+    if migrating:
+        if (schema != 1 or expected_schema != 2 or force
+                or migration_evidence is None or approved_sha256 is None):
+            raise IdentityRedirectError("initial V2 migration requires explicit V1 input, expected V2, evidence and no force")
+        # No caller-supplied subset or alternate source paths at cutover.
+        from .common import load_registry
+        from .reviewed_migration_admission import admit_reviewed_migration
+        complete = {dataset.id: dataset for dataset in load_registry(repo_root) if dataset.materialize}
+        if datasets != complete:
+            raise IdentityRedirectError("reviewed migration requires the complete registry materializer scope")
+        receipts = admit_reviewed_migration(repo_root, migration_evidence, approved_sha256=approved_sha256)
+        return _materialize_converged(
+            repo_root, complete, persist_reviewed=True, isolate_reviewed_drift=True,
+            migration_receipts=receipts,
+        )
+    if expected_schema is not None and schema != expected_schema:
+        raise IdentityRedirectError("persisted redirect ledger schema differs from expected schema")
+    if schema == 2:
+        return _materialize_converged(
+            repo_root, datasets, force=force, persist_reviewed=True, isolate_reviewed_drift=True,
+        )
     return _materialize_converged(repo_root, datasets, force=force)
 
 
@@ -282,14 +318,12 @@ def _materialize_converged(
     isolate_reviewed_drift: bool = False,
     migration_receipts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Internal shadow seam; use a disposable checkout, never production.
+    """Shared convergence implementation for the full writer and rehearsals.
 
-    None retains the V1 path. An explicit list enables V1 shadow receipt
-    collection. The separate persist_reviewed mode requires an existing V2
-    document and re-reads it each pass. Explicit migration_receipts may be
-    supplied only for the first isolated V1-to-V2 shadow pass, after separate
-    historical proof; the existing materializer writes the ledger with all
-    other outputs. No CLI or workflow selects any of these modes.
+    None retains V1. An explicit list enables V1 shadow receipt collection.
+    Persisted V2 is re-read every pass. Initial migration receipts may only
+    enter through exact-input admission or a disposable test fixture.
+    The existing materializer writes the ledger with its other outputs.
     """
     if persist_reviewed and (reviewed_previous is not None or (force and not isolate_reviewed_drift)):
         raise ValueError("V2 persistence shadow requires persisted receipts and no force outside isolation")
@@ -384,10 +418,10 @@ def _materialize(
     _first_pass_suspensions: frozenset[str] | None = None,
     _first_pass_secondary_holds: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Full materializer with an internal, test-only shadow seam.
+    """One full materializer pass; callers own convergence and publication.
 
-    No CLI, workflow or environment setting enables this seam. Use only a
-    disposable complete clean Git checkout, never an operational checkout.
+    The routing shadow and V1 receipt collection remain test-only. V2 uses
+    the same writer through the isolated, version-checked public entry.
     """
     if persist_reviewed and (reviewed_previous is not None or shadow_commit is not None
                              or (force and _reviewed_suspensions is None)):

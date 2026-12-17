@@ -32,7 +32,8 @@ WARNING = {
 
 
 def run(results):
-    with mock.patch.object(materialize_module, "_materialize", side_effect=list(results)) as patched:
+    with mock.patch.object(materialize_module, "identity_ledger_schema", return_value=1), \
+            mock.patch.object(materialize_module, "_materialize", side_effect=list(results)) as patched:
         return materialize_module.materialize(ROOT, {}), patched.call_count
 
 
@@ -263,13 +264,63 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ir.IdentityRedirectError, "partition collision"):
                     materialize_module._final_reviewed_candidate(root, [self.receipt])
 
-    def test_production_entry_does_not_enable_shadow(self):
-        with mock.patch.object(materialize_module, "_materialize", return_value=dict(SETTLED)) as run_pass, \
+    def test_production_v1_entry_does_not_enable_shadow(self):
+        with mock.patch.object(materialize_module, "identity_ledger_schema", return_value=1), \
+                mock.patch.object(materialize_module, "_materialize", return_value=dict(SETTLED)) as run_pass, \
                 mock.patch.object(materialize_module, "_final_reviewed_candidate") as final:
             result = materialize_module.materialize(ROOT, {})
         run_pass.assert_called_once_with(ROOT, {}, force=False)
         self.assertNotIn("reviewedLedgerCandidate", result)
         final.assert_not_called()
+
+    def test_full_writer_routes_versions_and_rejects_unapproved_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = root / DATA_SOURCE_ROOT / ir.LEDGER
+            ledger.parent.mkdir(parents=True)
+            with mock.patch.object(materialize_module, "_materialize_converged", return_value=SETTLED) as run:
+                for schema in (1, 2):
+                    ledger.write_text(json.dumps({"SchemaVersion": schema}), encoding="utf-8")
+                    materialize_module.materialize(root, {}, expected_schema=schema)
+                    options = {"force": False} if schema == 1 else {
+                        "force": False, "persist_reviewed": True, "isolate_reviewed_drift": True,
+                    }
+                    run.assert_called_with(root, {}, **options)
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "differs from expected"):
+                        materialize_module.materialize(root, {}, expected_schema=3-schema)
+                ledger.write_text(json.dumps({"SchemaVersion": 1}), encoding="utf-8")
+                with self.assertRaisesRegex(ir.IdentityRedirectError, "requires explicit V1"):
+                    materialize_module.materialize(root, {}, expected_schema=2, migration_evidence=b"evidence")
+                with self.assertRaisesRegex(ir.IdentityRedirectError, "requires explicit V1"):
+                    materialize_module.materialize(root, {}, expected_schema=2, migration_evidence=b"evidence",
+                                                   approved_sha256="0"*64, force=True)
+                from nfl_source_data_lib import common, reviewed_migration_admission as admission
+                with mock.patch.object(common, "load_registry", return_value=[]), \
+                        mock.patch.object(admission, "admit_reviewed_migration", return_value=[self.receipt]) as admit:
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "complete registry"):
+                        materialize_module.materialize(root, {"unexpected": object()}, expected_schema=2,
+                                                       migration_evidence=b"evidence", approved_sha256="0"*64)
+                    admit.assert_not_called()
+                    materialize_module.materialize(root, {}, expected_schema=2,
+                                                   migration_evidence=b"evidence", approved_sha256="0"*64)
+                    admit.assert_called_once_with(root, b"evidence", approved_sha256="0"*64)
+                    run.assert_called_with(root, {}, persist_reviewed=True, isolate_reviewed_drift=True,
+                                           migration_receipts=[self.receipt])
+                for invalid in ({}, {"SchemaVersion": True}, {"SchemaVersion": 3}):
+                    ledger.write_text(json.dumps(invalid), encoding="utf-8")
+                    with self.assertRaisesRegex(ir.IdentityRedirectError, "unsupported or missing"):
+                        materialize_module.materialize(root, {}, expected_schema=2)
+
+    def test_cli_migration_arguments_reject_other_scopes_before_materialization(self):
+        for args in (["sync"], ["materialize", "--scope", "game-finality"],
+                     ["materialize", "--dataset", "nflverse.players"], ["materialize", "--force"]):
+            with self.subTest(args=args), mock.patch.object(sys, "argv", [
+                "nfl_source_data.py", *args, "--identity-schema", "2",
+                "--migration-evidence", "/missing", "--migration-approved-sha256", "0"*64,
+            ]), mock.patch.object(nfl_source_data, "materialize") as run:
+                with self.assertRaises(ValueError):
+                    nfl_source_data.main()
+                run.assert_not_called()
 
 
 if __name__ == "__main__":
