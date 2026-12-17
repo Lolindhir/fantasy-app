@@ -249,6 +249,129 @@ class NflSourceIdentityBirthdateCorrectionTests(unittest.TestCase):
             self.assertTrue(first["identityChanged"])
 
 
+class SharedNewProviderBridgeMaterializerTests(unittest.TestCase):
+    def test_v1_real_materializer_preserves_owners_and_converges_with_new_bridge(self):
+        from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
+        from nfl_source_data_lib.identity import build_identities
+        from nfl_source_data_lib.identity_redirect import IdentityRedirectError
+        from nfl_source_data_lib.materialize import _materialize
+        from provider_mapping_store import load_provider_mappings
+        from nfl_identity_preflight import build_nflverse_players_graph_diff
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "accepted"
+            write_registry(root)
+            write_players(root, "2003-03-10")
+            write_supporting_sources(root)
+            datasets = {dataset.id: dataset for dataset in common_mod.load_registry(root)}
+            ff_path = datasets["nflverse.ff-player-ids"].raw_path
+            with ff_path.open(encoding="utf-8", newline="") as handle:
+                reader = csv.DictReader(handle)
+                fields, rows = reader.fieldnames, list(reader)
+            rows.append(dict.fromkeys(fields, "") | {
+                "pfr_id": "Bridge00", "mfl_id": "300", "name": "Separate FF Owner",
+                "birthdate": "2003-03-10", "position": "OT",
+            })
+            write_csv(ff_path, rows, fields)
+            self.assertTrue(materialize(root, datasets)["converged"])
+            player_path = root / "data-source/nfl/identities/players.json"
+            ledger_path = root / "data-source/nfl/identities/redirects.json"
+            raw_path = datasets["nflverse.players"].raw_path
+            initial_players = json.loads(player_path.read_text())["Players"]
+            initial_mapping = load_provider_mappings(root)
+            target = next(row["CanonicalPlayerID"] for row in initial_players if row["IDs"].get("GSIS") == "00-0041330")
+            retained = next(row["CanonicalPlayerID"] for row in initial_players if row["IDs"].get("PFR") == "Bridge00")
+            self.assertNotEqual(target, retained)
+            ledger_bytes = ledger_path.read_bytes()
+            self.assertEqual(1, json.loads(ledger_bytes)["SchemaVersion"])
+
+            with raw_path.open(encoding="utf-8", newline="") as handle:
+                reader = csv.DictReader(handle)
+                fields, rows = reader.fieldnames, list(reader)
+            rows[0]["pfr_id"] = "Bridge00"
+            proposed = Path(tmp) / "proposed.csv"
+            write_csv(proposed, rows, fields)
+            snapshot = lambda: {p.relative_to(root).as_posix(): p.read_bytes()
+                                for p in root.rglob("*") if p.is_file()}
+            baseline = snapshot()
+            report = build_nflverse_players_graph_diff(
+                root, proposed, baseline_sha256=common_mod.sha256_file(raw_path),
+                candidate_sha256=common_mod.sha256_file(proposed), observation_season=2026)
+            self.assertEqual("graph-built", report["Candidate"]["Status"])
+            self.assertEqual("new-secondary-provider-bridge-held",
+                             report["Candidate"]["Warnings"][0]["Kind"])
+            self.assertEqual(baseline, snapshot())
+
+            raw_path.write_bytes(proposed.read_bytes())
+            disputed = snapshot()
+            with self.assertRaisesRegex(IdentityRedirectError, "forced repair has disputed new provider bridges"):
+                materialize(root, datasets, force=True, expected_schema=1)
+            self.assertEqual(disputed, snapshot())
+            with self.assertRaisesRegex(IdentityRedirectError, "new bridge hold set changed"):
+                _materialize(root, datasets, _first_pass_bridge_holds=[])
+            self.assertEqual(disputed, snapshot())
+
+            result = materialize(root, datasets, expected_schema=1)
+            self.assertTrue(result["converged"])
+            self.assertEqual(1, len(result["newBridgeHolds"]))
+            hold = result["newBridgeHolds"][0]
+            self.assertEqual("new-secondary-provider-bridge-held", hold["Kind"])
+            self.assertEqual(target, hold["ClaimedCanonicalPlayerID"])
+            self.assertEqual(retained, hold["RetainedCanonicalPlayerID"])
+            self.assertEqual(initial_players, json.loads(player_path.read_text())["Players"])
+            self.assertEqual(ledger_bytes, ledger_path.read_bytes())
+            self.assertEqual(initial_mapping, load_provider_mappings(root))
+            self.assertEqual(retained, provider_mapping_lookup(load_provider_mappings(root), "PFR", "Bridge00", 2026))
+            self.assertEqual(target, provider_mapping_lookup(load_provider_mappings(root), "GSIS", "00-0041330", 2026))
+            self.assertEqual(proposed.read_bytes(), raw_path.read_bytes())
+            self.assertEqual(initial_players, build_identities(root, datasets)[0])
+            self.assertEqual(1, sum(row.get("Reason") == "new-secondary-provider-bridge-held"
+                                    for row in result["audit"]["identitySourceMappingConflicts"]))
+
+            accepted = snapshot()
+            repeat = materialize(root, datasets, expected_schema=1)
+            self.assertTrue(repeat["converged"])
+            self.assertEqual(1, repeat.get("convergencePasses", 1))
+            self.assertEqual(result["newBridgeHolds"], repeat["newBridgeHolds"])
+            for key in ("identityChanged", "providerMappingsChanged", "redirectLedgerChanged", "auditChanged"):
+                self.assertFalse(repeat[key])
+            self.assertEqual(accepted, snapshot())
+            raw_path.write_bytes(baseline[raw_path.relative_to(root).as_posix()])
+            recovered = snapshot()
+            with self.assertRaisesRegex(IdentityRedirectError, "new bridge hold set changed"):
+                _materialize(root, datasets, _first_pass_bridge_holds=[hold])
+            self.assertEqual(recovered, snapshot())
+            # Recovery between independent transactions, unlike drift between
+            # convergence passes, is admissible and removes the audit warning.
+            recovery = materialize(root, datasets, expected_schema=1)
+            self.assertTrue(recovery["converged"])
+            self.assertFalse(recovery.get("newBridgeHolds"))
+            self.assertEqual(initial_players, json.loads(player_path.read_text())["Players"])
+            self.assertEqual(initial_mapping, load_provider_mappings(root))
+
+            # Disposable V2 fixture only: the production schema/admission
+            # remains unchanged. Both ledger modes see the same raw bridge.
+            from nfl_source_data_lib.identity_redirect import (
+                load_ledger, load_redirect_map, reviewed_ledger_migration_payload,
+            )
+            migrated = reviewed_ledger_migration_payload(
+                load_ledger(root), [], legacy_effective=load_redirect_map(root),
+                live_identities={row["CanonicalPlayerID"]: row for row in initial_players},
+            )
+            common_mod.write_json_if_changed(ledger_path, migrated)
+            v2_ledger_bytes = ledger_path.read_bytes()
+            raw_path.write_bytes(proposed.read_bytes())
+            v2 = materialize(root, datasets, expected_schema=2)
+            self.assertTrue(v2["converged"])
+            self.assertEqual([hold], v2["newBridgeHolds"])
+            self.assertEqual(initial_players, json.loads(player_path.read_text())["Players"])
+            self.assertEqual(initial_mapping, load_provider_mappings(root))
+            self.assertEqual(v2_ledger_bytes, ledger_path.read_bytes())
+            v2_accepted = snapshot()
+            self.assertTrue(materialize(root, datasets, expected_schema=2)["converged"])
+            self.assertEqual(v2_accepted, snapshot())
+
+
 class ReviewedIsolationMaterializerTests(unittest.TestCase):
     def test_suspended_reassignment_preserves_mapping_ledger_and_second_noop(self):
         """Actual small Source builder, persisted V2, no mock or real-data replay."""
@@ -1208,3 +1331,4 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

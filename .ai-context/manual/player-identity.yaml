@@ -570,7 +570,7 @@ conflictPreflight:
       are separate, separately approved steps.
   newCrosswalkBridgeHold:
     issue: 1895
-    status: inactive-v2-proposal-review-required
+    status: shared-v1-v2-approved-review-required
     rule: >
       Only a direct new nflverse.players PFR/ESPN/PFF edge between two persisted
       identities with distinct verified anchor ownership may be held. The provider-only
@@ -580,10 +580,13 @@ conflictPreflight:
       suppressed before anchor normalization. Existing tokens, identity owners and
       current GSIS/provider/MFL ownership must survive graph and historical replay; forced
       repairs and unstable holds fail closed. No raw or reviewed decision is changed.
-      V1 remains unchanged, and V2 activation remains separately gated.
+      Robert approved the shared graph rule for V1 and V2; the same bounded retry applies
+      to production materialization, preflight and the population audit. V1 retains its
+      ledger schema and strict reviewed-decision handling. V2 activation remains
+      separately gated; merge and production use require CI, Deep and independent review.
   notYetApproved:
     - automatic application of proposals
-    - production use of the new crosswalk bridge rule (architecture review and targeted scope approval required)
+    - publication of the shared crosswalk bridge rule before CI, Deep and independent review pass
     - quarantine of any other single conflict instead of a global stop
 
 boundaries:
@@ -600,3 +603,4 @@ implementationOrder:
   - Anchor canonical historical NFL datasets to CanonicalPlayerID plus source provenance.
   - Ensure identical materialization is a real semantic no-op.
   - Re-run the real-source bootstrap and inspect identity and draft coverage before expanding downstream integration.
+

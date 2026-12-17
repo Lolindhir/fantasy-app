@@ -1180,12 +1180,12 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
         self.assertEqual(len(planned), 2)
         self.assertEqual(planned, self.plan(*[list(reversed(rows)) for rows in combined]))
 
-    def test_full_graph_retry_preserves_raw_files_and_strict_v1(self):
+    def test_full_graph_retry_preserves_raw_files_in_both_modes(self):
         import json
         import tempfile
         from types import SimpleNamespace
         from unittest.mock import patch
-        from nfl_source_data_lib.identity import build_identities, IdentityComponentCollision
+        from nfl_source_data_lib.identity import build_identities, _build_identities_attempt, IdentityComponentCollision
 
         _, players, _, _ = self.fixture()
         for row in players:
@@ -1209,16 +1209,21 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
                         return_value=[]),
                   patch("nfl_source_data_lib.identity.sleeper_player_candidates", return_value=([], []))):
                 with self.assertRaises(IdentityComponentCollision):
-                    build_identities(root, datasets, 2026)
-                warnings, auto = [], []
-                result = build_identities(root, datasets, 2026, warnings=warnings, auto_merges=auto,
-                                          _isolate_reviewed_drift=True)
-                self.assertEqual([w["Kind"] for w in warnings], ["new-secondary-provider-bridge-held"])
-                self.assertFalse(auto)
-                self.assertEqual({row["CanonicalPlayerID"] for row in result[0]},
-                                 {row["CanonicalPlayerID"] for row in players})
-                again = build_identities(root, datasets, 2026, _isolate_reviewed_drift=True)
-                self.assertEqual(result, again)
+                    _build_identities_attempt(root, datasets, 2026)
+                results = []
+                for isolate in (False, True):
+                    with self.subTest(isolate_reviewed_drift=isolate):
+                        warnings, auto = [], []
+                        result = build_identities(root, datasets, 2026, warnings=warnings, auto_merges=auto,
+                                                  _isolate_reviewed_drift=isolate)
+                        self.assertEqual([w["Kind"] for w in warnings], ["new-secondary-provider-bridge-held"])
+                        self.assertFalse(auto)
+                        self.assertEqual({row["CanonicalPlayerID"] for row in result[0]},
+                                         {row["CanonicalPlayerID"] for row in players})
+                        again = build_identities(root, datasets, 2026, _isolate_reviewed_drift=isolate)
+                        self.assertEqual(result, again)
+                        results.append((result, warnings))
+                self.assertEqual(results[0], results[1])
             self.assertEqual(raw_before, (nfl.read_bytes(), ff.read_bytes(), persisted.read_bytes()))
 
     def test_hard_rejections(self):
@@ -1265,3 +1270,4 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

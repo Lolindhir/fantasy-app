@@ -1809,17 +1809,15 @@ def build_identities(
     list[dict[str, Any]],
     list[dict[str, Any]],
 ]:
-    # V1 remains unchanged. This bounded recovery is available only in the
-    # inactive isolation path until its production scope is separately approved.
+    # Both ledger modes and read-only audits use the same bounded recovery.
+    # Only V2 may isolate reviewed-decision drift; this rule protects new,
+    # unreviewed raw bridges independently of ledger schema.
     kwargs = dict(_isolate_reviewed_drift=_isolate_reviewed_drift,
                   _excluded_reviewed_decisions=_excluded_reviewed_decisions,
                   _declared_decisions=_declared_decisions,
                   _effective_decisions=_effective_decisions,
                   _completed_reviewed_decisions=_completed_reviewed_decisions,
                   _secondary_holds=_secondary_holds)
-    if not _isolate_reviewed_drift:
-        return _build_identities_attempt(repo_root, datasets, observation_season, _held_sleeper_ids,
-                                         auto_merges, warnings, reviewed_merges, **kwargs)
     if observation_season is None:
         from .materialize import _observation_season
         observation_season = _observation_season(repo_root)
@@ -2497,3 +2495,4 @@ def _group(rows: list[dict[str, Any]], key: str) -> dict[str, list[dict[str, Any
     for row in rows:
         result[row[key]].append(row)
     return result
+
