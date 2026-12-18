@@ -2,15 +2,15 @@
   "schema_version": 1,
   "dataset_id": "free-agent-signals",
   "generated_at": "2026-12-18T04:46:42.716829Z",
-  "input_fingerprint": "8446edfee5f513c88b4d6e54f01a0aee5d5a073e7b9827ff056f5325eb3c8caa",
+  "input_fingerprint": "ae7e29c0a6ae6989566dae4e79b9f3ab207fb6ada34d1f6c1297dad1c0331358",
   "source": {
     "dataset_id": "player-signals",
     "path": "fantasy-management/generated/operations/player-signals.json",
-    "input_fingerprint": "901454b109a702f720d7d3dc438263bb7195c823024535c493aab8851face3bd"
+    "input_fingerprint": "4be0491d176dc915bbbf6b037536a9a6240b31b0246afde6d1b0c51e58f4070d"
   },
   "population": {
-    "source_player_count": 890,
-    "player_count": 683,
+    "source_player_count": 892,
+    "player_count": 685,
     "positions": [
       "K",
       "QB",
@@ -22,8 +22,8 @@
       "K": 33,
       "QB": 91,
       "RB": 152,
-      "TE": 148,
-      "WR": 259
+      "TE": 149,
+      "WR": 260
     },
     "selection_rule": "configured fantasy positions with ownership.status == fantasy_free_agent in player-signals"
   },
@@ -1577,6 +1577,7 @@
       "nfl_team": "NYG",
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
+        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -9319,7 +9320,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "K",
-        "sleeper_depth_chart_order": 1,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -16260,7 +16261,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "K",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 1,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -22390,7 +22391,7 @@
       "player_id": "11145",
       "name": "Tanner Brown",
       "position": "K",
-      "nfl_team": "NO",
+      "nfl_team": null,
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
         "canonical_nfl_membership",
@@ -22406,7 +22407,7 @@
         "years_experience": 4,
         "salary": 0,
         "salary_projected": 0,
-        "is_free_agent_source_field": false,
+        "is_free_agent_source_field": true,
         "espn_id": "4696736"
       },
       "injury": {
@@ -56432,13 +56433,13 @@
         "espn_id": "3886812"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -69210,13 +69211,13 @@
         "espn_id": "4430431"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -81790,7 +81791,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "QB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -101734,7 +101735,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -104902,13 +104903,13 @@
         "espn_id": "3054850"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Illness",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -106585,7 +106586,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -110603,7 +110604,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -123311,13 +123312,13 @@
         "espn_id": "4241961"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Illness",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -133601,7 +133602,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -134435,7 +134436,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -139177,7 +139178,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -141627,7 +141628,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -149646,13 +149647,13 @@
         "espn_id": "4361529"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Ankle",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -149660,7 +149661,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -154405,7 +154406,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -155239,9 +155240,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 6,
-        "coverage_status": "available",
+        "sleeper_depth_chart_position": null,
+        "sleeper_depth_chart_order": null,
+        "coverage_status": "not_available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -157639,7 +157640,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -162457,6 +162458,7 @@
       "nfl_team": "NO",
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
+        "canonical_nfl_membership",
         "canonical_nfl_recent_history",
         "listed_in_external_source"
       ],
@@ -163323,7 +163325,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 1,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -164209,7 +164211,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -169737,7 +169739,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -170488,6 +170490,7 @@
       "nfl_team": "HOU",
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
+        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -172971,7 +172974,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -174588,7 +174591,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -179597,7 +179600,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -183041,7 +183044,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -184712,7 +184715,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -186380,7 +186383,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -192846,7 +192849,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -194429,7 +194432,7 @@
       "player_id": "8116",
       "name": "Pierre Strong",
       "position": "RB",
-      "nfl_team": null,
+      "nfl_team": "PIT",
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
         "canonical_nfl_membership",
@@ -194445,7 +194448,7 @@
         "years_experience": 5,
         "salary": 484530,
         "salary_projected": 706563,
-        "is_free_agent_source_field": true,
+        "is_free_agent_source_field": false,
         "espn_id": "4249836"
       },
       "injury": {
@@ -195232,13 +195235,13 @@
         "espn_id": "4697815"
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Illness",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -197840,13 +197843,13 @@
         "espn_id": "4039505"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Knee",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -198636,7 +198639,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -200201,7 +200204,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -202600,7 +202603,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -204269,7 +204272,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -205039,13 +205042,13 @@
         "espn_id": "3116389"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Hip",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -205941,7 +205944,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 1,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -206815,13 +206818,13 @@
         "espn_id": "4686468"
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Hamstring",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -206829,7 +206832,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -209334,7 +209337,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -211002,7 +211005,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -219141,7 +219144,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -234416,7 +234419,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 1,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -237722,7 +237725,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -243256,7 +243259,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -246461,7 +246464,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -248823,7 +248826,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -255367,7 +255370,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -262688,7 +262691,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -265085,7 +265088,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -266738,7 +266741,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -269911,7 +269914,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -273116,7 +273119,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -276288,7 +276291,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 1,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -277941,7 +277944,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -285059,7 +285062,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -286647,7 +286650,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -287425,6 +287428,7 @@
       "nfl_team": "MIN",
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
+        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -288232,7 +288236,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -289041,7 +289045,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -292978,7 +292982,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "Out",
         "description": "Thumb",
         "reported_date": null,
         "return_date": null,
@@ -292990,7 +292994,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -299264,7 +299268,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -300107,7 +300111,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -304122,7 +304126,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -308948,7 +308952,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -314549,7 +314553,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -319440,7 +319444,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -320217,6 +320221,782 @@
       "role": {
         "sleeper_depth_chart_position": "TE",
         "sleeper_depth_chart_order": 5,
+        "coverage_status": "available",
+        "interpretation": "nominal_depth_chart_only_not_usage"
+      },
+      "source_signals": {
+        "fantasypros-dynasty-superflex-ppr": {
+          "source_id": "fantasypros-dynasty-superflex-ppr",
+          "source_kind": "expert_consensus",
+          "provider": "fantasypros",
+          "dataset_id": "dynasty-superflex-ppr",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "overall_rank": null,
+            "percentile": null,
+            "position_rank": null,
+            "tier": null
+          },
+          "format_context": {
+            "horizon": "dynasty",
+            "scoring": "ppr",
+            "quarterback_mode": "superflex"
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-18T04:46:37.766017Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fantasycalc-dynasty-superflex-ppr-8-team": {
+          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
+          "source_kind": "market_value",
+          "provider": "fantasycalc",
+          "dataset_id": "dynasty-superflex-ppr-8-team",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "overall_rank": null,
+            "percentile": null,
+            "position_rank": null,
+            "tier": null,
+            "value": null,
+            "trend_30_day": null,
+            "roster_percent": null,
+            "trade_frequency": null
+          },
+          "format_context": {
+            "horizon": "dynasty",
+            "scoring": "ppr",
+            "quarterback_mode": "superflex",
+            "team_count": 8
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-18T04:46:36.226718Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "ffc-redraft-ppr-8-team": {
+          "source_id": "ffc-redraft-ppr-8-team",
+          "source_kind": "adp",
+          "provider": "fantasy-football-calculator",
+          "dataset_id": "redraft-ppr-8-team",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "adp": null,
+            "times_drafted": null,
+            "stdev": null,
+            "sample_total_drafts": null,
+            "sample_start_date": null,
+            "sample_end_date": null
+          },
+          "format_context": {
+            "horizon": "redraft",
+            "scoring": "ppr",
+            "quarterback_mode": "one_qb",
+            "team_count": 8,
+            "actual_league_team_count": 6
+          },
+          "freshness": {
+            "source_timestamp": "2026-09-20T03:49:19.235854Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 2136.96,
+            "status": "stale"
+          }
+        },
+        "ffc-redraft-2qb-10-team": {
+          "source_id": "ffc-redraft-2qb-10-team",
+          "source_kind": "adp",
+          "provider": "fantasy-football-calculator",
+          "dataset_id": "redraft-2qb-10-team",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "adp": null,
+            "times_drafted": null,
+            "stdev": null,
+            "sample_total_drafts": null,
+            "sample_start_date": null,
+            "sample_end_date": null
+          },
+          "format_context": {
+            "horizon": "redraft",
+            "scoring": "source_default",
+            "quarterback_mode": "two_qb",
+            "team_count": 10,
+            "actual_league_team_count": 6
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:21.834404Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-kicker-preseason": {
+          "source_id": "fftoday-redraft-kicker-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-kicker-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "bye": null,
+            "fgm": null,
+            "fga": null,
+            "fg_pct": null,
+            "epm": null,
+            "epa": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "K",
+            "scoring": "provider_default"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.383370Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-kicker-preseason": {
+          "source_id": "cbs-sports-redraft-kicker-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-kicker-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "games_played": null,
+            "fgm": null,
+            "fga": null,
+            "longest_field_goal": null,
+            "fg_1_19_made": null,
+            "fg_1_19_attempts": null,
+            "fg_20_29_made": null,
+            "fg_20_29_attempts": null,
+            "fg_30_39_made": null,
+            "fg_30_39_attempts": null,
+            "fg_40_49_made": null,
+            "fg_40_49_attempts": null,
+            "fg_50_plus_made": null,
+            "fg_50_plus_attempts": null,
+            "xpm": null,
+            "xpa": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "K",
+            "scoring": "provider_default",
+            "source_format": "nonppr"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:12.634491Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-qb-preseason": {
+          "source_id": "fftoday-redraft-qb-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-qb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "pass_completions": null,
+            "pass_attempts": null,
+            "pass_yards": null,
+            "pass_touchdowns": null,
+            "interceptions": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "QB",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-qb-preseason": {
+          "source_id": "cbs-sports-redraft-qb-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-qb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "pass_completions": null,
+            "pass_attempts": null,
+            "pass_yards": null,
+            "pass_touchdowns": null,
+            "interceptions": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "QB",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:13.110612Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-rb-preseason": {
+          "source_id": "fftoday-redraft-rb-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-rb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "RB",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-rb-preseason": {
+          "source_id": "cbs-sports-redraft-rb-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-rb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "RB",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:13.110612Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-wr-preseason": {
+          "source_id": "fftoday-redraft-wr-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-wr-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "WR",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-wr-preseason": {
+          "source_id": "cbs-sports-redraft-wr-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-wr-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "WR",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:13.110612Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-te-preseason": {
+          "source_id": "fftoday-redraft-te-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-te-preseason",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "TE",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-te-preseason": {
+          "source_id": "cbs-sports-redraft-te-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-te-preseason",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "TE",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:13.110612Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        }
+      },
+      "market": {
+        "fantasypros": {
+          "source_id": "fantasypros-dynasty-superflex-ppr",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "overall_rank": null,
+          "percentile": null,
+          "position_rank": null,
+          "tier": null,
+          "freshness": {
+            "source_timestamp": "2026-12-18T04:46:37.766017Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fantasycalc": {
+          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "overall_rank": null,
+          "percentile": null,
+          "position_rank": null,
+          "tier": null,
+          "value": null,
+          "trend_30_day": null,
+          "roster_percent": null,
+          "trade_frequency": null,
+          "freshness": {
+            "source_timestamp": "2026-12-18T04:46:36.226718Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        }
+      },
+      "redraft_adp": {
+        "primary_format": "ppr_8_team",
+        "primary_source_id": "ffc-redraft-ppr-8-team",
+        "primary_applicability": "applicable",
+        "primary_listed": false,
+        "primary": {
+          "source_id": "ffc-redraft-ppr-8-team",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "rank": null,
+          "percentile": null,
+          "adp": null,
+          "times_drafted": null,
+          "stdev": null,
+          "sample_total_drafts": null,
+          "sample_start_date": null,
+          "sample_end_date": null,
+          "freshness": {
+            "source_timestamp": "2026-09-20T03:49:19.235854Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 2136.96,
+            "status": "stale"
+          }
+        },
+        "formats": {
+          "ppr_8_team": {
+            "source_id": "ffc-redraft-ppr-8-team",
+            "coverage_status": "not_listed",
+            "applicable": true,
+            "listed": false,
+            "join_method": "missing",
+            "rank": null,
+            "percentile": null,
+            "adp": null,
+            "times_drafted": null,
+            "stdev": null,
+            "sample_total_drafts": null,
+            "sample_start_date": null,
+            "sample_end_date": null,
+            "freshness": {
+              "source_timestamp": "2026-09-20T03:49:19.235854Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 2136.96,
+              "status": "stale"
+            }
+          },
+          "two_qb_10_team": {
+            "source_id": "ffc-redraft-2qb-10-team",
+            "coverage_status": "not_listed",
+            "applicable": true,
+            "listed": false,
+            "join_method": "missing",
+            "rank": null,
+            "percentile": null,
+            "adp": null,
+            "times_drafted": null,
+            "stdev": null,
+            "sample_total_drafts": null,
+            "sample_start_date": null,
+            "sample_end_date": null,
+            "freshness": {
+              "source_timestamp": "2026-11-22T04:22:21.834404Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 624.41,
+              "status": "stale"
+            }
+          }
+        },
+        "format_gap": null,
+        "ppr_8_team": {
+          "source_id": "ffc-redraft-ppr-8-team",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "rank": null,
+          "percentile": null,
+          "adp": null,
+          "times_drafted": null,
+          "stdev": null,
+          "sample_total_drafts": null,
+          "sample_start_date": null,
+          "sample_end_date": null,
+          "freshness": {
+            "source_timestamp": "2026-09-20T03:49:19.235854Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 2136.96,
+            "status": "stale"
+          }
+        },
+        "two_qb_10_team": {
+          "source_id": "ffc-redraft-2qb-10-team",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "rank": null,
+          "percentile": null,
+          "adp": null,
+          "times_drafted": null,
+          "stdev": null,
+          "sample_total_drafts": null,
+          "sample_start_date": null,
+          "sample_end_date": null,
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:21.834404Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        }
+      },
+      "projections": {
+        "providers": {
+          "fftoday": {
+            "source_id": "fftoday-redraft-te-preseason",
+            "coverage_status": "not_listed",
+            "applicable": true,
+            "listed": false,
+            "join_method": "missing",
+            "rank": null,
+            "percentile": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null,
+            "league_scoring": {
+              "status": "not_listed",
+              "core_points": null,
+              "policy": "no league score is inferred for an unlisted provider row",
+              "included_components": [],
+              "excluded_nonzero_components": []
+            },
+            "freshness": {
+              "source_timestamp": "2026-10-13T03:24:59.693367Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 1585.36,
+              "status": "stale"
+            }
+          },
+          "cbs_sports": {
+            "source_id": "cbs-sports-redraft-te-preseason",
+            "coverage_status": "not_listed",
+            "applicable": true,
+            "listed": false,
+            "join_method": "missing",
+            "rank": null,
+            "percentile": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null,
+            "league_scoring": {
+              "status": "not_listed",
+              "core_points": null,
+              "policy": "no league score is inferred for an unlisted provider row",
+              "included_components": [],
+              "excluded_nonzero_components": []
+            },
+            "freshness": {
+              "source_timestamp": "2026-11-22T04:22:13.110612Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 624.41,
+              "status": "stale"
+            }
+          }
+        },
+        "summary": {
+          "applicable_provider_count": 2,
+          "listed_provider_count": 0,
+          "consensus_percentile": null,
+          "percentile_spread": null,
+          "provider_fantasy_points_policy": "kept_separate_not_averaged"
+        }
+      },
+      "activity": {
+        "source_id": "sleeper-trending",
+        "provider": "sleeper",
+        "dataset_id": "nfl-roster-activity-24h-top100",
+        "source_timestamp": "2026-12-18T04:46:42.716829Z",
+        "comparison": {
+          "baseline": false,
+          "comparable": true,
+          "reason": "same_configuration_previous_snapshot_available",
+          "previous_generated_at": "2026-12-18T04:31:49.262605+00:00",
+          "material_event_eligible": true,
+          "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
+        },
+        "coverage_status": "not_listed_in_current_union",
+        "listed": false,
+        "add": {
+          "status": "not_listed",
+          "rank": null,
+          "count": null
+        },
+        "drop": {
+          "status": "not_listed",
+          "rank": null,
+          "count": null
+        },
+        "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
+      }
+    },
+    {
+      "player_id": "12267",
+      "name": "Qadir Ismail",
+      "position": "TE",
+      "nfl_team": "CHI",
+      "nfl_team_source": "canonical_sleeper_team",
+      "population_reasons": [
+        "canonical_nfl_membership",
+        "canonical_nfl_recent_history"
+      ],
+      "ownership": {
+        "status": "fantasy_free_agent",
+        "teams": []
+      },
+      "app_data": {
+        "status": "Active",
+        "age": 26.8,
+        "years_experience": 3,
+        "salary": null,
+        "salary_projected": null,
+        "is_free_agent_source_field": false,
+        "espn_id": "4379769"
+      },
+      "injury": {
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
+        "reported_date": null,
+        "return_date": null,
+        "external_verification_priority": "routine",
+        "limitations": [
+          "A missing structured signal is not proof of full health.",
+          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
+        ]
+      },
+      "role": {
+        "sleeper_depth_chart_position": "TE",
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -325681,7 +326461,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -327233,7 +328013,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -331182,7 +331962,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -332025,7 +332805,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -339245,7 +340025,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -340055,7 +340835,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 1,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -348731,13 +349511,13 @@
         "espn_id": "4061956"
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Toe",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -348745,7 +349525,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -350310,7 +351090,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 9,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -351092,7 +351872,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -351874,7 +352654,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 8,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -353424,13 +354204,13 @@
         "espn_id": "16731"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -357349,7 +358129,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 10,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -358131,7 +358911,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -358914,7 +359694,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 10,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -362043,7 +362823,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -363609,7 +364389,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -364444,7 +365224,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -366790,7 +367570,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -367290,6 +368070,788 @@
           "percentile": 1.97,
           "position_rank": "WR153",
           "tier": "15",
+          "freshness": {
+            "source_timestamp": "2026-12-18T04:46:37.766017Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fantasycalc": {
+          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "overall_rank": null,
+          "percentile": null,
+          "position_rank": null,
+          "tier": null,
+          "value": null,
+          "trend_30_day": null,
+          "roster_percent": null,
+          "trade_frequency": null,
+          "freshness": {
+            "source_timestamp": "2026-12-18T04:46:36.226718Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        }
+      },
+      "redraft_adp": {
+        "primary_format": "ppr_8_team",
+        "primary_source_id": "ffc-redraft-ppr-8-team",
+        "primary_applicability": "applicable",
+        "primary_listed": false,
+        "primary": {
+          "source_id": "ffc-redraft-ppr-8-team",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "rank": null,
+          "percentile": null,
+          "adp": null,
+          "times_drafted": null,
+          "stdev": null,
+          "sample_total_drafts": null,
+          "sample_start_date": null,
+          "sample_end_date": null,
+          "freshness": {
+            "source_timestamp": "2026-09-20T03:49:19.235854Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 2136.96,
+            "status": "stale"
+          }
+        },
+        "formats": {
+          "ppr_8_team": {
+            "source_id": "ffc-redraft-ppr-8-team",
+            "coverage_status": "not_listed",
+            "applicable": true,
+            "listed": false,
+            "join_method": "missing",
+            "rank": null,
+            "percentile": null,
+            "adp": null,
+            "times_drafted": null,
+            "stdev": null,
+            "sample_total_drafts": null,
+            "sample_start_date": null,
+            "sample_end_date": null,
+            "freshness": {
+              "source_timestamp": "2026-09-20T03:49:19.235854Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 2136.96,
+              "status": "stale"
+            }
+          },
+          "two_qb_10_team": {
+            "source_id": "ffc-redraft-2qb-10-team",
+            "coverage_status": "not_listed",
+            "applicable": true,
+            "listed": false,
+            "join_method": "missing",
+            "rank": null,
+            "percentile": null,
+            "adp": null,
+            "times_drafted": null,
+            "stdev": null,
+            "sample_total_drafts": null,
+            "sample_start_date": null,
+            "sample_end_date": null,
+            "freshness": {
+              "source_timestamp": "2026-11-22T04:22:21.834404Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 624.41,
+              "status": "stale"
+            }
+          }
+        },
+        "format_gap": null,
+        "ppr_8_team": {
+          "source_id": "ffc-redraft-ppr-8-team",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "rank": null,
+          "percentile": null,
+          "adp": null,
+          "times_drafted": null,
+          "stdev": null,
+          "sample_total_drafts": null,
+          "sample_start_date": null,
+          "sample_end_date": null,
+          "freshness": {
+            "source_timestamp": "2026-09-20T03:49:19.235854Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 2136.96,
+            "status": "stale"
+          }
+        },
+        "two_qb_10_team": {
+          "source_id": "ffc-redraft-2qb-10-team",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "rank": null,
+          "percentile": null,
+          "adp": null,
+          "times_drafted": null,
+          "stdev": null,
+          "sample_total_drafts": null,
+          "sample_start_date": null,
+          "sample_end_date": null,
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:21.834404Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        }
+      },
+      "projections": {
+        "providers": {
+          "fftoday": {
+            "source_id": "fftoday-redraft-wr-preseason",
+            "coverage_status": "not_listed",
+            "applicable": true,
+            "listed": false,
+            "join_method": "missing",
+            "rank": null,
+            "percentile": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null,
+            "league_scoring": {
+              "status": "not_listed",
+              "core_points": null,
+              "policy": "no league score is inferred for an unlisted provider row",
+              "included_components": [],
+              "excluded_nonzero_components": []
+            },
+            "freshness": {
+              "source_timestamp": "2026-10-13T03:24:59.693367Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 1585.36,
+              "status": "stale"
+            }
+          },
+          "cbs_sports": {
+            "source_id": "cbs-sports-redraft-wr-preseason",
+            "coverage_status": "not_listed",
+            "applicable": true,
+            "listed": false,
+            "join_method": "missing",
+            "rank": null,
+            "percentile": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null,
+            "league_scoring": {
+              "status": "not_listed",
+              "core_points": null,
+              "policy": "no league score is inferred for an unlisted provider row",
+              "included_components": [],
+              "excluded_nonzero_components": []
+            },
+            "freshness": {
+              "source_timestamp": "2026-11-22T04:22:13.110612Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 624.41,
+              "status": "stale"
+            }
+          }
+        },
+        "summary": {
+          "applicable_provider_count": 2,
+          "listed_provider_count": 0,
+          "consensus_percentile": null,
+          "percentile_spread": null,
+          "provider_fantasy_points_policy": "kept_separate_not_averaged"
+        }
+      },
+      "activity": {
+        "source_id": "sleeper-trending",
+        "provider": "sleeper",
+        "dataset_id": "nfl-roster-activity-24h-top100",
+        "source_timestamp": "2026-12-18T04:46:42.716829Z",
+        "comparison": {
+          "baseline": false,
+          "comparable": true,
+          "reason": "same_configuration_previous_snapshot_available",
+          "previous_generated_at": "2026-12-18T04:31:49.262605+00:00",
+          "material_event_eligible": true,
+          "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
+        },
+        "coverage_status": "not_listed_in_current_union",
+        "listed": false,
+        "add": {
+          "status": "not_listed",
+          "rank": null,
+          "count": null
+        },
+        "drop": {
+          "status": "not_listed",
+          "rank": null,
+          "count": null
+        },
+        "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
+      }
+    },
+    {
+      "player_id": "5113",
+      "name": "Cedrick Wilson Jr.",
+      "position": "WR",
+      "nfl_team": "DET",
+      "nfl_team_source": "canonical_sleeper_team",
+      "population_reasons": [
+        "canonical_nfl_membership",
+        "canonical_nfl_recent_history"
+      ],
+      "ownership": {
+        "status": "fantasy_free_agent",
+        "teams": []
+      },
+      "app_data": {
+        "status": "Active",
+        "age": 31.1,
+        "years_experience": 9,
+        "salary": null,
+        "salary_projected": null,
+        "is_free_agent_source_field": false,
+        "espn_id": "4036335"
+      },
+      "injury": {
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
+        "reported_date": null,
+        "return_date": null,
+        "external_verification_priority": "routine",
+        "limitations": [
+          "A missing structured signal is not proof of full health.",
+          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
+        ]
+      },
+      "role": {
+        "sleeper_depth_chart_position": null,
+        "sleeper_depth_chart_order": null,
+        "coverage_status": "not_available",
+        "interpretation": "nominal_depth_chart_only_not_usage"
+      },
+      "source_signals": {
+        "fantasypros-dynasty-superflex-ppr": {
+          "source_id": "fantasypros-dynasty-superflex-ppr",
+          "source_kind": "expert_consensus",
+          "provider": "fantasypros",
+          "dataset_id": "dynasty-superflex-ppr",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "overall_rank": null,
+            "percentile": null,
+            "position_rank": null,
+            "tier": null
+          },
+          "format_context": {
+            "horizon": "dynasty",
+            "scoring": "ppr",
+            "quarterback_mode": "superflex"
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-18T04:46:37.766017Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fantasycalc-dynasty-superflex-ppr-8-team": {
+          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
+          "source_kind": "market_value",
+          "provider": "fantasycalc",
+          "dataset_id": "dynasty-superflex-ppr-8-team",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "overall_rank": null,
+            "percentile": null,
+            "position_rank": null,
+            "tier": null,
+            "value": null,
+            "trend_30_day": null,
+            "roster_percent": null,
+            "trade_frequency": null
+          },
+          "format_context": {
+            "horizon": "dynasty",
+            "scoring": "ppr",
+            "quarterback_mode": "superflex",
+            "team_count": 8
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-18T04:46:36.226718Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "ffc-redraft-ppr-8-team": {
+          "source_id": "ffc-redraft-ppr-8-team",
+          "source_kind": "adp",
+          "provider": "fantasy-football-calculator",
+          "dataset_id": "redraft-ppr-8-team",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "adp": null,
+            "times_drafted": null,
+            "stdev": null,
+            "sample_total_drafts": null,
+            "sample_start_date": null,
+            "sample_end_date": null
+          },
+          "format_context": {
+            "horizon": "redraft",
+            "scoring": "ppr",
+            "quarterback_mode": "one_qb",
+            "team_count": 8,
+            "actual_league_team_count": 6
+          },
+          "freshness": {
+            "source_timestamp": "2026-09-20T03:49:19.235854Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 2136.96,
+            "status": "stale"
+          }
+        },
+        "ffc-redraft-2qb-10-team": {
+          "source_id": "ffc-redraft-2qb-10-team",
+          "source_kind": "adp",
+          "provider": "fantasy-football-calculator",
+          "dataset_id": "redraft-2qb-10-team",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "adp": null,
+            "times_drafted": null,
+            "stdev": null,
+            "sample_total_drafts": null,
+            "sample_start_date": null,
+            "sample_end_date": null
+          },
+          "format_context": {
+            "horizon": "redraft",
+            "scoring": "source_default",
+            "quarterback_mode": "two_qb",
+            "team_count": 10,
+            "actual_league_team_count": 6
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:21.834404Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-kicker-preseason": {
+          "source_id": "fftoday-redraft-kicker-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-kicker-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "bye": null,
+            "fgm": null,
+            "fga": null,
+            "fg_pct": null,
+            "epm": null,
+            "epa": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "K",
+            "scoring": "provider_default"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.383370Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-kicker-preseason": {
+          "source_id": "cbs-sports-redraft-kicker-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-kicker-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "games_played": null,
+            "fgm": null,
+            "fga": null,
+            "longest_field_goal": null,
+            "fg_1_19_made": null,
+            "fg_1_19_attempts": null,
+            "fg_20_29_made": null,
+            "fg_20_29_attempts": null,
+            "fg_30_39_made": null,
+            "fg_30_39_attempts": null,
+            "fg_40_49_made": null,
+            "fg_40_49_attempts": null,
+            "fg_50_plus_made": null,
+            "fg_50_plus_attempts": null,
+            "xpm": null,
+            "xpa": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "K",
+            "scoring": "provider_default",
+            "source_format": "nonppr"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:12.634491Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-qb-preseason": {
+          "source_id": "fftoday-redraft-qb-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-qb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "pass_completions": null,
+            "pass_attempts": null,
+            "pass_yards": null,
+            "pass_touchdowns": null,
+            "interceptions": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "QB",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-qb-preseason": {
+          "source_id": "cbs-sports-redraft-qb-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-qb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "pass_completions": null,
+            "pass_attempts": null,
+            "pass_yards": null,
+            "pass_touchdowns": null,
+            "interceptions": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "QB",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:13.110612Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-rb-preseason": {
+          "source_id": "fftoday-redraft-rb-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-rb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "RB",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-rb-preseason": {
+          "source_id": "cbs-sports-redraft-rb-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-rb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "RB",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:13.110612Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-wr-preseason": {
+          "source_id": "fftoday-redraft-wr-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-wr-preseason",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "WR",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-wr-preseason": {
+          "source_id": "cbs-sports-redraft-wr-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-wr-preseason",
+          "applicable": true,
+          "coverage_status": "not_listed",
+          "listed": false,
+          "join_method": "missing",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "WR",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:13.110612Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        },
+        "fftoday-redraft-te-preseason": {
+          "source_id": "fftoday-redraft-te-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-te-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "TE",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1585.36,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-te-preseason": {
+          "source_id": "cbs-sports-redraft-te-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-te-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "TE",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-11-22T04:22:13.110612Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 624.41,
+            "status": "stale"
+          }
+        }
+      },
+      "market": {
+        "fantasypros": {
+          "source_id": "fantasypros-dynasty-superflex-ppr",
+          "coverage_status": "not_listed",
+          "applicable": true,
+          "listed": false,
+          "join_method": "missing",
+          "overall_rank": null,
+          "percentile": null,
+          "position_rank": null,
+          "tier": null,
           "freshness": {
             "source_timestamp": "2026-12-18T04:46:37.766017Z",
             "max_age_hours": 48,
@@ -373987,7 +375549,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -374769,7 +376331,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": 10,
+        "sleeper_depth_chart_order": 11,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -384200,7 +385762,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -384972,7 +386534,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "Out",
         "description": "Knee",
         "reported_date": null,
         "return_date": null,
@@ -384984,7 +386546,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 8,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -389871,13 +391433,13 @@
         "espn_id": "2580216"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Abdomen",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -391450,7 +393012,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -393002,13 +394564,13 @@
         "espn_id": "4427095"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Ankle",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -394683,7 +396245,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -397083,7 +398645,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -397917,7 +399479,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 9,
+        "sleeper_depth_chart_order": 7,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -398700,7 +400262,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -401046,7 +402608,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -401829,7 +403391,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -402664,7 +404226,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 7,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -404281,7 +405843,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -406625,7 +408187,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -409754,7 +411316,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -413663,7 +415225,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 1,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -415212,13 +416774,13 @@
         "espn_id": "3929636"
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Concussion",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -416896,7 +418458,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -424913,13 +426475,13 @@
         "espn_id": "4575665"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -440017,6 +441579,7 @@
       "nfl_team": "LV",
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
+        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -441664,7 +443227,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": 9,
+        "sleeper_depth_chart_order": 10,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -444952,7 +446515,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -448080,7 +449643,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 7,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -448862,7 +450425,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -452044,7 +453607,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "KR",
-        "sleeper_depth_chart_order": 9,
+        "sleeper_depth_chart_order": 10,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -452880,7 +454443,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -454497,7 +456060,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 8,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -460802,7 +462365,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 11,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -462471,7 +464034,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -463254,7 +464817,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -464871,7 +466434,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -472066,7 +473629,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -479102,9 +480665,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "RWR",
+        "sleeper_depth_chart_order": 5,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -479886,7 +481449,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "PR",
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 9,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -481555,7 +483118,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -482338,7 +483901,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -483922,6 +485485,7 @@
       "nfl_team": "WAS",
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
+        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -488696,7 +490260,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 8,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -494171,7 +495735,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 9,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -497298,7 +498862,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -505383,7 +506947,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -507051,7 +508615,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -515081,7 +516645,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 1,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -515916,7 +517480,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 9,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -522224,7 +523788,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -523027,6 +524591,7 @@
       "nfl_team": "LAC",
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
+        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -524621,7 +526186,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -527844,7 +529409,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "Out",
         "description": "Back",
         "reported_date": null,
         "return_date": null,
@@ -527856,7 +529421,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 8,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -538390,7 +539955,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -543241,7 +544806,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -546514,13 +548079,13 @@
         "espn_id": "4870612"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Hamstring",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
