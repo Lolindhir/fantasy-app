@@ -73,8 +73,8 @@
     "earliestSeason": 2000,
     "latestSeason": 2026,
     "recordCount": 8968,
-    "resolvedIdentityCount": 7086,
-    "unresolvedIdentityCount": 1882,
+    "resolvedIdentityCount": 7090,
+    "unresolvedIdentityCount": 1878,
     "ambiguousIdentityRecordCount": 6,
     "ambiguousIdentitySourceCount": 3,
     "ambiguousIdentitySources": [
@@ -136,8 +136,8 @@
     "withoutPfrIdCount": 1531,
     "canonicalDraftLinkedCount": 5571,
     "currentAppResolvedPlayerCount": 890,
-    "currentAppPlayersWithCombine": 591,
-    "currentAppPlayersWithoutCombine": 299,
+    "currentAppPlayersWithCombine": 592,
+    "currentAppPlayersWithoutCombine": 298,
     "draftLinkConflictCount": 0,
     "draftLinkConflicts": [],
     "bySeason": {
@@ -325,8 +325,8 @@
       },
       "2026": {
         "records": 319,
-        "resolvedIdentity": 243,
-        "unresolvedIdentity": 76,
+        "resolvedIdentity": 247,
+        "unresolvedIdentity": 72,
         "ambiguousIdentityRecords": 0,
         "canonicalDraftLinked": 194
       }
@@ -736,12 +736,13 @@
     "Rotowire": 7,
     "Sportradar": 1
   },
-  "identitySourceMappingConflictCount": 465,
+  "identitySourceMappingConflictCount": 471,
   "identitySourceMappingConflictsByReason": {
     "reviewed_birthdate_correction": 2,
     "birthdate_conflict_with_nflverse_players": 460,
-    "upstream_claim_overridden_by_current_adjudication": 2,
-    "provider_id_maps_to_multiple_people": 1
+    "upstream_claim_overridden_by_current_adjudication": 1,
+    "provider_id_maps_to_multiple_people": 1,
+    "new-secondary-provider-bridge-held": 7
   },
   "identitySourceMappingConflicts": [
     {
@@ -19562,16 +19563,6 @@
     {
       "Source": "identity-resolution",
       "Reason": "upstream_claim_overridden_by_current_adjudication",
-      "Provider": "PFR",
-      "ExternalID": "GrahJe00",
-      "UpstreamSource": "nflverse.players",
-      "GSIS": "00-0006209",
-      "CanonicalPlayerID": "NFLP-c4e94374e843807b9c35",
-      "Provenance": "manual.current-identity-adjudication:2026-issue1756-00-0006209"
-    },
-    {
-      "Source": "identity-resolution",
-      "Reason": "upstream_claim_overridden_by_current_adjudication",
       "Provider": "Sleeper",
       "ExternalID": "11376",
       "UpstreamSource": "nflverse.ff-player-ids",
@@ -19595,9 +19586,119 @@
           "nflverse.ff-player-ids"
         ]
       }
+    },
+    {
+      "Source": "nflverse.players",
+      "Reason": "new-secondary-provider-bridge-held",
+      "QuarantineScope": "single-current-crosswalk-edge",
+      "Provider": "PFR",
+      "ExternalID": "BantBr00",
+      "GSIS": "00-0000727",
+      "MFLID": "1032",
+      "ClaimedCanonicalPlayerID": "NFLP-c503bae0b38760930061",
+      "RetainedCanonicalPlayerID": "NFLP-8a3b7176c682874d6409",
+      "AffectedCanonicalPlayerIDs": [
+        "NFLP-8a3b7176c682874d6409",
+        "NFLP-c503bae0b38760930061"
+      ]
+    },
+    {
+      "Source": "nflverse.players",
+      "Reason": "new-secondary-provider-bridge-held",
+      "QuarantineScope": "single-current-crosswalk-edge",
+      "Provider": "PFR",
+      "ExternalID": "GoddJo20",
+      "GSIS": "00-0023638",
+      "MFLID": "8018",
+      "ClaimedCanonicalPlayerID": "NFLP-23ae85fd7faae63e2c8e",
+      "RetainedCanonicalPlayerID": "NFLP-f20ffdfb020b1d014b4c",
+      "AffectedCanonicalPlayerIDs": [
+        "NFLP-23ae85fd7faae63e2c8e",
+        "NFLP-f20ffdfb020b1d014b4c"
+      ]
+    },
+    {
+      "Source": "nflverse.players",
+      "Reason": "new-secondary-provider-bridge-held",
+      "QuarantineScope": "single-current-crosswalk-edge",
+      "Provider": "PFR",
+      "ExternalID": "GrahJe00",
+      "GSIS": "00-0006210",
+      "MFLID": "1253",
+      "ClaimedCanonicalPlayerID": "NFLP-1f0b641b9d54928eb556",
+      "RetainedCanonicalPlayerID": "NFLP-5a9f92fae351053f79a4",
+      "AffectedCanonicalPlayerIDs": [
+        "NFLP-1f0b641b9d54928eb556",
+        "NFLP-5a9f92fae351053f79a4"
+      ],
+      "PreservedReviewedSuppression": {
+        "AdjudicationID": "2026-issue1756-00-0006209",
+        "TargetCanonicalPlayerID": "NFLP-c4e94374e843807b9c35",
+        "GSIS": "00-0006209"
+      }
+    },
+    {
+      "Source": "nflverse.players",
+      "Reason": "new-secondary-provider-bridge-held",
+      "QuarantineScope": "single-current-crosswalk-edge",
+      "Provider": "PFR",
+      "ExternalID": "HarrBr99",
+      "GSIS": "00-0025531",
+      "MFLID": "8824",
+      "ClaimedCanonicalPlayerID": "NFLP-808276fde9c019c99810",
+      "RetainedCanonicalPlayerID": "NFLP-de4c78f1a82da1e96ac2",
+      "AffectedCanonicalPlayerIDs": [
+        "NFLP-808276fde9c019c99810",
+        "NFLP-de4c78f1a82da1e96ac2"
+      ]
+    },
+    {
+      "Source": "nflverse.players",
+      "Reason": "new-secondary-provider-bridge-held",
+      "QuarantineScope": "single-current-crosswalk-edge",
+      "Provider": "PFR",
+      "ExternalID": "ReynRo20",
+      "GSIS": "00-0022758",
+      "MFLID": "7555",
+      "ClaimedCanonicalPlayerID": "NFLP-2fd107347bca180a4200",
+      "RetainedCanonicalPlayerID": "NFLP-35aae06e1e61d3800fbf",
+      "AffectedCanonicalPlayerIDs": [
+        "NFLP-2fd107347bca180a4200",
+        "NFLP-35aae06e1e61d3800fbf"
+      ]
+    },
+    {
+      "Source": "nflverse.players",
+      "Reason": "new-secondary-provider-bridge-held",
+      "QuarantineScope": "single-current-crosswalk-edge",
+      "Provider": "PFR",
+      "ExternalID": "ThomHe00",
+      "GSIS": "00-0016269",
+      "MFLID": "2266",
+      "ClaimedCanonicalPlayerID": "NFLP-9411ce99c43381640f44",
+      "RetainedCanonicalPlayerID": "NFLP-7d47b0b3ea5260d696a3",
+      "AffectedCanonicalPlayerIDs": [
+        "NFLP-7d47b0b3ea5260d696a3",
+        "NFLP-9411ce99c43381640f44"
+      ]
+    },
+    {
+      "Source": "nflverse.players",
+      "Reason": "new-secondary-provider-bridge-held",
+      "QuarantineScope": "single-current-crosswalk-edge",
+      "Provider": "PFR",
+      "ExternalID": "WillKe00",
+      "GSIS": "00-0017860",
+      "MFLID": "1726",
+      "ClaimedCanonicalPlayerID": "NFLP-d8c1c253d331dc664802",
+      "RetainedCanonicalPlayerID": "NFLP-d220c3d5c5ceadd9532a",
+      "AffectedCanonicalPlayerIDs": [
+        "NFLP-d220c3d5c5ceadd9532a",
+        "NFLP-d8c1c253d331dc664802"
+      ]
     }
   ],
-  "providerMappingConflictCount": 359,
+  "providerMappingConflictCount": 360,
   "providerMappingConflictsByProvider": {
     "CBS": 12,
     "ESB": 5,
@@ -19607,7 +19708,7 @@
     "KTC": 1,
     "MFL": 323,
     "NFLCom": 3,
-    "PFR": 2,
+    "PFR": 3,
     "Rotowire": 2,
     "Sleeper": 5
   },
@@ -25286,6 +25387,22 @@
     },
     {
       "Provider": "PFR",
+      "ExternalID": "MoorMi20",
+      "CanonicalPlayerIDs": [
+        "NFLP-74a20d4de45192d26584",
+        "NFLP-9852d49043ceb0273856"
+      ],
+      "FirstObservedSeason": 2026,
+      "LastObservedSeason": 2026,
+      "Status": "ambiguous",
+      "SourcesByCanonicalPlayerID": {
+        "NFLP-9852d49043ceb0273856": [
+          "nflverse.players"
+        ]
+      }
+    },
+    {
+      "Provider": "PFR",
       "ExternalID": "WashTo00",
       "CanonicalPlayerIDs": [
         "NFLP-0b9621efba7d0d6da87f",
@@ -25434,18 +25551,18 @@
     "conflictingPlayerCount": 0,
     "externalSnapshotSeasonCount": 7,
     "externalSnapshotCount": 14,
-    "externalSnapshotPlayerCount": 142946,
-    "externalResolvedPlayerCount": 61002,
-    "externalUnresolvedPlayerCount": 81774,
-    "externalInsufficientCorroborationCount": 81774,
+    "externalSnapshotPlayerCount": 142948,
+    "externalResolvedPlayerCount": 61005,
+    "externalUnresolvedPlayerCount": 81773,
+    "externalInsufficientCorroborationCount": 81773,
     "externalConflictingPlayerCount": 170,
-    "externalHistoricalClaimCount": 145087,
-    "externalSleeperClaimCount": 31832,
-    "historicalClaimCount": 145087
+    "externalHistoricalClaimCount": 145109,
+    "externalSleeperClaimCount": 31835,
+    "historicalClaimCount": 145109
   },
-  "historicalResolutionConflictCount": 291,
+  "historicalResolutionConflictCount": 298,
   "historicalResolutionConflictsByReason": {
-    "historical_crosswalk_provider_disagreement": 291
+    "historical_crosswalk_provider_disagreement": 298
   },
   "historicalResolutionConflicts": [
     {
@@ -28749,6 +28866,25 @@
         "PFF": "NFLP-63b55e435b64ec80c9b6",
         "PFR": "NFLP-63b55e435b64ec80c9b6"
       },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@daff0e532957"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "1773",
+      "ProviderIDs": {
+        "ESPN": "15256",
+        "GSIS": "00-0029112",
+        "PFF": "7281",
+        "PFR": "DaviBr01",
+        "Sleeper": "1773"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-63b55e435b64ec80c9b6",
+        "GSIS": "NFLP-10f761166d419572f3e3",
+        "PFF": "NFLP-63b55e435b64ec80c9b6",
+        "PFR": "NFLP-63b55e435b64ec80c9b6"
+      },
       "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@f83b7a905ed8"
     },
     {
@@ -29069,6 +29205,25 @@
         "PFF": "NFLP-5fc57ceeb86a2280f9cf",
         "PFR": "NFLP-5fc57ceeb86a2280f9cf"
       },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@daff0e532957"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "1930",
+      "ProviderIDs": {
+        "ESPN": "16094",
+        "GSIS": "00-0031059",
+        "PFF": "8058",
+        "PFR": "MillSt00",
+        "Sleeper": "1930"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-5fc57ceeb86a2280f9cf",
+        "GSIS": "NFLP-c98065bcc60c6c5c5fbe",
+        "PFF": "NFLP-5fc57ceeb86a2280f9cf",
+        "PFR": "NFLP-5fc57ceeb86a2280f9cf"
+      },
       "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@f83b7a905ed8"
     },
     {
@@ -29354,6 +29509,25 @@
         "PFF": "NFLP-51d619a7ab1cff06874d",
         "PFR": "NFLP-dc9141d944e4447170d4"
       },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@daff0e532957"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "1952",
+      "ProviderIDs": {
+        "ESPN": "10411",
+        "GSIS": "00-0031087",
+        "PFF": "8850",
+        "PFR": "HallAn01",
+        "Sleeper": "1952"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-dc9141d944e4447170d4",
+        "GSIS": "NFLP-51d619a7ab1cff06874d",
+        "PFF": "NFLP-51d619a7ab1cff06874d",
+        "PFR": "NFLP-dc9141d944e4447170d4"
+      },
       "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@f83b7a905ed8"
     },
     {
@@ -29621,6 +29795,25 @@
         "PFR": "NFLP-6019fda812386996a26a"
       },
       "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@d78f87cf9f69"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "2507",
+      "ProviderIDs": {
+        "ESPN": "2574010",
+        "GSIS": "00-0031612",
+        "PFF": "9926",
+        "PFR": "HarrAl00",
+        "Sleeper": "2507"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-6019fda812386996a26a",
+        "GSIS": "NFLP-1a350c6817ac38266e2c",
+        "PFF": "NFLP-6019fda812386996a26a",
+        "PFR": "NFLP-6019fda812386996a26a"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@daff0e532957"
     },
     {
       "Reason": "historical_crosswalk_provider_disagreement",
@@ -29977,6 +30170,25 @@
         "PFF": "NFLP-526098e197b83beda15c",
         "PFR": "NFLP-ea4fce97c143ae79f773"
       },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@daff0e532957"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "2642",
+      "ProviderIDs": {
+        "ESPN": "2516049",
+        "GSIS": "00-0032181",
+        "PFF": "10073",
+        "PFR": "BateHo00",
+        "Sleeper": "2642"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-526098e197b83beda15c",
+        "GSIS": "NFLP-ea4fce97c143ae79f773",
+        "PFF": "NFLP-526098e197b83beda15c",
+        "PFR": "NFLP-ea4fce97c143ae79f773"
+      },
       "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@f83b7a905ed8"
     },
     {
@@ -30244,6 +30456,25 @@
         "PFR": "NFLP-a15e0185c49aa0056f54"
       },
       "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@d78f87cf9f69"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "3344",
+      "ProviderIDs": {
+        "ESPN": "2582138",
+        "GSIS": "00-0032430",
+        "PFF": "10977",
+        "PFR": "CartKy01",
+        "Sleeper": "3344"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-a15e0185c49aa0056f54",
+        "GSIS": "NFLP-42576532019be29ed0cc",
+        "PFF": "NFLP-a15e0185c49aa0056f54",
+        "PFR": "NFLP-a15e0185c49aa0056f54"
+      },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@daff0e532957"
     },
     {
       "Reason": "historical_crosswalk_provider_disagreement",
@@ -30596,6 +30827,25 @@
         "PFF": "NFLP-0b2feabca17425b83186",
         "PFR": "NFLP-a0da942e1b72e369eacf"
       },
+      "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@daff0e532957"
+    },
+    {
+      "Reason": "historical_crosswalk_provider_disagreement",
+      "Season": 2026,
+      "SleeperID": "8435",
+      "ProviderIDs": {
+        "ESPN": "4035912",
+        "GSIS": "00-0037420",
+        "PFF": "23226",
+        "PFR": "LassKw20",
+        "Sleeper": "8435"
+      },
+      "ResolvedByProvider": {
+        "ESPN": "NFLP-0b2feabca17425b83186",
+        "GSIS": "NFLP-0b2feabca17425b83186",
+        "PFF": "NFLP-0b2feabca17425b83186",
+        "PFR": "NFLP-a0da942e1b72e369eacf"
+      },
       "EvidenceSource": "dynastyprocess.ff-player-ids-history.git.2026.closing@f83b7a905ed8"
     },
     {
@@ -30736,16 +30986,16 @@
       "latestSeason": 2026
     },
     "gameFinality": {
-      "releasedEvidenceCount": 7482,
+      "releasedEvidenceCount": 7483,
       "scheduleGameCount": 7548,
-      "finalGameCount": 7482,
+      "finalGameCount": 7483,
       "weekFinalCount": 584,
       "unknownReleasedGameIDs": []
     },
     "rosters": {
       "partitionCount": 28,
-      "recordCount": 69523,
-      "resolvedIdentityCount": 69523,
+      "recordCount": 69524,
+      "resolvedIdentityCount": 69524,
       "unresolvedIdentityCount": 0,
       "missingProviderIDRowCount": 26,
       "equivalentDuplicateRowCount": 31,
@@ -30753,19 +31003,19 @@
     },
     "weeklyRosters": {
       "partitionCount": 524,
-      "recordCount": 925357,
-      "resolvedIdentityCount": 925357,
+      "recordCount": 925383,
+      "resolvedIdentityCount": 925383,
       "unresolvedIdentityCount": 0,
       "missingProviderIDRowCount": 162,
       "equivalentDuplicateRowCount": 17456,
       "legacyWeeklyStatusSuppressedRowCount": 440082
     },
     "playerStats": {
-      "partitionCount": 586,
-      "recordCount": 490034,
-      "resolvedIdentityCount": 489992,
+      "partitionCount": 587,
+      "recordCount": 490105,
+      "resolvedIdentityCount": 490063,
       "unresolvedIdentityCount": 42,
-      "missingProviderIDRowCount": 544
+      "missingProviderIDRowCount": 530
     },
     "specialTeamsFumbleEvents": {
       "partitionCount": 586,
@@ -30782,35 +31032,35 @@
     },
     "playerGameLongGains": {
       "partitionCount": 1,
-      "coveredGameCount": 208,
-      "recordCount": 4619,
+      "coveredGameCount": 209,
+      "recordCount": 4644,
       "recordTypeCounts": {
-        "LongReception": 2959,
-        "LongRush": 1660
+        "LongReception": 2974,
+        "LongRush": 1670
       },
-      "resolvedIdentityCount": 4619,
+      "resolvedIdentityCount": 4644,
       "unresolvedIdentityCount": 0,
       "unresolvedGSISIDs": []
     },
     "snapCounts": {
-      "partitionCount": 292,
-      "recordCount": 344027,
-      "resolvedIdentityCount": 344026,
+      "partitionCount": 293,
+      "recordCount": 344120,
+      "resolvedIdentityCount": 344119,
       "unresolvedIdentityCount": 1,
       "missingProviderIDRowCount": 0
     },
     "qbrWeek": {
       "partitionCount": 1,
-      "recordCount": 554,
-      "resolvedIdentityCount": 554,
+      "recordCount": 556,
+      "resolvedIdentityCount": 556,
       "unresolvedIdentityCount": 0,
-      "publishedGameCount": 208,
-      "notYetAvailableGameCount": 64
+      "publishedGameCount": 209,
+      "notYetAvailableGameCount": 63
     },
     "sleeperPlayers": {
       "recordCount": 12229,
-      "resolvedIdentityCount": 6611,
-      "unresolvedIdentityCount": 5618
+      "resolvedIdentityCount": 6613,
+      "unresolvedIdentityCount": 5616
     },
     "playerProfiles": {
       "sourceRowCount": 26513,
@@ -30837,6 +31087,6 @@
       "nflverse.weekly-rosters",
       "sleeper.players"
     ],
-    "canonicalOutputFileCount": 2105
+    "canonicalOutputFileCount": 2107
   }
 }
