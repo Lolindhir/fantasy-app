@@ -172,6 +172,28 @@ class ForecastTraceTests(unittest.TestCase):
         actual = {**expected, CONSUMER_EXCLUDED_AUDIT: (0o644, "different-audit")}
         assert_consumer_inventory(self, actual, expected)
         self.assertEqual(consumer_inventory_digest(expected), consumer_inventory_digest(actual))
+        # An independently materialized V1 reference may have a regular
+        # source refresh before it is projected. It must not be hidden by a
+        # stale original-tree fixture or be inferred from the V2 result.
+        refresh = str(Path(DATA_SOURCE_ROOT, "nfl", "player-stats", "2026", "01.json"))
+        self.put(refresh, {"Records": [{"actual": 1}]})
+        refreshed_primary = {**primary, "Name": "refreshed V1 fact"}
+        self.put(PLAYERS, {"Players": [refreshed_primary, unrelated]})
+        refreshed_inventory = {**inventory, **{
+            path: (0o644, hashlib.sha256((self.root / path).read_bytes()).hexdigest())
+            for path in (refresh, PLAYERS.as_posix())}}
+        with patch("test_nfl_source_reviewed_migration_replay.EXPECTED_CONSUMER_HOLDS", (hold,)), \
+                patch("nfl_source_data_lib.common.current_source_season", return_value=2026):
+            with self.assertRaisesRegex(AssertionError, "V1 projection baseline inventory mismatch"):
+                projected_consumer_input(self, self.root, candidate, inventory)
+            refreshed_changes, refreshed_expected = projected_consumer_input(
+                self, self.root, candidate, refreshed_inventory)
+        self.assertEqual(refreshed_inventory[refresh], refreshed_expected[refresh])
+        self.assertEqual("refreshed V1 fact", json.loads(refreshed_changes[PLAYERS.as_posix()])["Players"][0]["Name"])
+        self.assertNotEqual(consumer_inventory_digest(expected), consumer_inventory_digest(refreshed_expected))
+        with self.assertRaisesRegex(AssertionError, "Consumer input equivalence failed"):
+            assert_consumer_inventory(self, refreshed_expected, expected)
+        assert_consumer_inventory(self, refreshed_expected, refreshed_expected)
         for drift in ({**actual, "unexpected-file": (0o644, "hash")},
                       {**actual, PLAYERS.as_posix(): (0o644, "stale-primary")},
                       {**actual, shard.as_posix(): (0o755, expected[shard.as_posix()][1])},
