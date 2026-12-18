@@ -651,6 +651,8 @@ def _materialize(
         checks = ((hold["Provider"], hold["ExternalID"], hold["RetainedCanonicalPlayerID"]),
                   ("GSIS", hold["GSIS"], hold["ClaimedCanonicalPlayerID"]),
                   ("MFL", hold["MFLID"], hold["RetainedCanonicalPlayerID"]))
+        if reviewed := hold.get("PreservedReviewedSuppression"):
+            checks += (("GSIS", reviewed["GSIS"], reviewed["TargetCanonicalPlayerID"]),)
         if any(provider_mapping_lookup(provider_mapping_payload, provider, external, observation_season) != owner
                for provider, external, owner in checks):
             raise IdentityRedirectError("new bridge hold mapping ownership changed after historical replay")

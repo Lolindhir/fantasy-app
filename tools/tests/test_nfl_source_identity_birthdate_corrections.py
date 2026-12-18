@@ -251,6 +251,12 @@ class NflSourceIdentityBirthdateCorrectionTests(unittest.TestCase):
 
 class SharedNewProviderBridgeMaterializerTests(unittest.TestCase):
     def test_v1_real_materializer_preserves_owners_and_converges_with_new_bridge(self):
+        self._shared_materializer_with_new_bridge(reviewed=False)
+
+    def test_reviewed_old_suppression_remains_active_through_v1_and_v2(self):
+        self._shared_materializer_with_new_bridge(reviewed=True)
+
+    def _shared_materializer_with_new_bridge(self, *, reviewed):
         from nfl_source_data_lib.canonical_identity import provider_mapping_lookup
         from nfl_source_data_lib.identity import build_identities
         from nfl_source_data_lib.identity_redirect import IdentityRedirectError
@@ -273,6 +279,15 @@ class SharedNewProviderBridgeMaterializerTests(unittest.TestCase):
                 "birthdate": "2003-03-10", "position": "OT",
             })
             write_csv(ff_path, rows, fields)
+            if reviewed:
+                with datasets["nflverse.players"].raw_path.open(encoding="utf-8", newline="") as handle:
+                    reader = csv.DictReader(handle)
+                    fields, rows = reader.fieldnames, list(reader)
+                rows.append(dict.fromkeys(fields, "") | {
+                    "gsis_id": "00-0006209", "display_name": "Different Reviewed Player",
+                    "birth_date": "1966-02-05", "position": "QB",
+                })
+                write_csv(datasets["nflverse.players"].raw_path, rows, fields)
             self.assertTrue(materialize(root, datasets)["converged"])
             player_path = root / "data-source/nfl/identities/players.json"
             ledger_path = root / "data-source/nfl/identities/redirects.json"
@@ -282,6 +297,31 @@ class SharedNewProviderBridgeMaterializerTests(unittest.TestCase):
             target = next(row["CanonicalPlayerID"] for row in initial_players if row["IDs"].get("GSIS") == "00-0041330")
             retained = next(row["CanonicalPlayerID"] for row in initial_players if row["IDs"].get("PFR") == "Bridge00")
             self.assertNotEqual(target, retained)
+            if reviewed:
+                old_target = next(row["CanonicalPlayerID"] for row in initial_players
+                                  if row["IDs"].get("GSIS") == "00-0006209")
+                decision_path = player_path.with_name("current-identity-adjudications.json")
+                common_mod.write_json_if_changed(decision_path, {"SchemaVersion": 1, "Adjudications": [{
+                    "AdjudicationID": "2026-existing-suppression",
+                    "Season": 2026, "Status": "confirmed",
+                    "DecisionAuthority": "repository-owner-approved-review",
+                    "DecisionDate": "2026-11-30",
+                    "TargetCanonicalPlayerID": old_target, "SourceCanonicalPlayerIDs": [retained],
+                    "SubjectLabel": "Different Reviewed Player",
+                    "ResolutionKind": "upstream-claim-suppression",
+                    "ConflictPolicy": "suppress-exact-upstream-claim",
+                    "ProviderAssignments": [],
+                    "SuppressedUpstreamClaim": {
+                        "Source": "nflverse.players", "GSIS": "00-0006209",
+                        "Provider": "PFR", "ExternalID": "Bridge00",
+                    },
+                    "Rationale": "Suppress only the now-absent wrong claim on the old GSIS row.",
+                    "Evidence": [{"Source": "test", "Summary": "Distinct GSIS, no PFR transfer."}],
+                }]})
+                self.assertTrue(materialize(root, datasets)["converged"])
+                decision_bytes = decision_path.read_bytes()
+                from nfl_source_data_lib.identity import current_identity_adjudication_state
+                self.assertEqual("active", current_identity_adjudication_state(root, 2026)[1][0]["Status"])
             ledger_bytes = ledger_path.read_bytes()
             self.assertEqual(1, json.loads(ledger_bytes)["SchemaVersion"])
 
@@ -318,6 +358,14 @@ class SharedNewProviderBridgeMaterializerTests(unittest.TestCase):
             self.assertEqual("new-secondary-provider-bridge-held", hold["Kind"])
             self.assertEqual(target, hold["ClaimedCanonicalPlayerID"])
             self.assertEqual(retained, hold["RetainedCanonicalPlayerID"])
+            if reviewed:
+                self.assertEqual({"AdjudicationID": "2026-existing-suppression",
+                                  "TargetCanonicalPlayerID": old_target, "GSIS": "00-0006209"},
+                                 hold["PreservedReviewedSuppression"])
+                self.assertEqual(old_target, provider_mapping_lookup(
+                    load_provider_mappings(root), "GSIS", "00-0006209", 2026))
+                self.assertEqual(decision_bytes, decision_path.read_bytes())
+                self.assertEqual("active", current_identity_adjudication_state(root, 2026)[1][0]["Status"])
             self.assertEqual(initial_players, json.loads(player_path.read_text())["Players"])
             self.assertEqual(ledger_bytes, ledger_path.read_bytes())
             self.assertEqual(initial_mapping, load_provider_mappings(root))
@@ -370,6 +418,9 @@ class SharedNewProviderBridgeMaterializerTests(unittest.TestCase):
             v2_accepted = snapshot()
             self.assertTrue(materialize(root, datasets, expected_schema=2)["converged"])
             self.assertEqual(v2_accepted, snapshot())
+            if reviewed:
+                self.assertEqual(decision_bytes, decision_path.read_bytes())
+                self.assertEqual("active", current_identity_adjudication_state(root, 2026)[1][0]["Status"])
 
 
 class ReviewedIsolationMaterializerTests(unittest.TestCase):

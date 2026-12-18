@@ -575,7 +575,17 @@ conflictPreflight:
       Only a direct new nflverse.players PFR/ESPN/PFF edge between two persisted
       identities with distinct verified anchor ownership may be held. The provider-only
       owner requires unique current FF and MFL evidence; reviewed, Sleeper, third-owner,
-      ambiguous and multi-edge cases remain hard failures. All eligible disjoint components
+      ambiguous and multi-edge cases remain hard failures, except for one narrowly proven
+      owner-preserving active current-season exact nflverse.players PFR suppression:
+      its retained source owner and token must be exactly the held edge's existing owner
+      and token; the old target must be an independent persisted GSIS identity outside
+      all colliding components, with a unique current NFL row whose old claim is absent.
+      No other declaration may reference the bridge anchors, participants or old target
+      and GSIS. The existing suppression is never excluded or altered; the normal
+      reviewed checks run on the fresh graph, with additional proof of unchanged old
+      target tokens and current GSIS mapping after historical replay. A rejected hold
+      reports the actual rejecting component and reason, not only the first graph collision.
+      All eligible disjoint components
       are retried together once using fresh candidates, with only the exact in-memory edge
       suppressed before anchor normalization. Existing tokens, identity owners and
       current GSIS/provider/MFL ownership must survive graph and historical replay; forced

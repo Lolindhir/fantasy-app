@@ -1255,6 +1255,155 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
                     components.append(deepcopy(components[0]))
                 self.assertEqual(self.plan(components, players, nfl, ff, mappings, protected), [])
 
+    def test_reviewed_suppression_protects_only_its_original_owner_and_row(self):
+        import json
+        from copy import deepcopy
+        components, players, nfl, ff = self.fixture()
+        target, retained = (r["CanonicalPlayerID"] for r in players)
+        old_target = "NFLP-" + "c" * 20
+        old_gsis = "00-0000003"
+        players.append({"CanonicalPlayerID": old_target, "IDs": {"GSIS": old_gsis}})
+        nfl.append({"gsis_id": old_gsis})
+        decision = {
+            "AdjudicationID": "old-suppression", "Season": 2026,
+            "Status": "confirmed", "ResolutionKind": "upstream-claim-suppression",
+            "ConflictPolicy": "suppress-exact-upstream-claim",
+            "SourceCanonicalPlayerIDs": [retained], "TargetCanonicalPlayerID": old_target,
+            "ProviderAssignments": [],
+            "SuppressedUpstreamClaim": {"Source": "nflverse.players", "GSIS": old_gsis,
+                                        "Provider": "PFR", "ExternalID": "Test00"},
+        }
+
+        def plan(pl=players, raw=nfl, declarations=None, active=None, mappings=None, groups=components,
+                 rejections=None):
+            return _plan_new_bridge_holds(
+                groups, pl, raw, ff, mappings or {}, 2026,
+                json.dumps({"SchemaVersion": 1, "Adjudications": declarations if declarations is not None else [decision]}),
+                adjudications=[decision] if active is None else active, rejections=rejections,
+            )
+
+        plans = plan()
+        self.assertEqual(len(plans), 1)
+        self.assertEqual({"AdjudicationID": "old-suppression", "TargetCanonicalPlayerID": old_target, "GSIS": old_gsis},
+                         plans[0]["PreservedReviewedSuppression"])
+        claims = [{"Provider": key, "ExternalID": value, "CanonicalPlayerID": row["CanonicalPlayerID"]}
+                  for row in players for key, value in row["IDs"].items()]
+        _verify_new_bridge_holds(plans, players, players, claims, [])
+        changed = deepcopy(players)
+        changed[-1]["IDs"]["GSIS"] = "00-0000004"
+        with self.assertRaises(ValueError):
+            _verify_new_bridge_holds(plans, players, changed, claims, [])
+        enriched = deepcopy(players)
+        enriched[-1]["IDs"]["PFR"] = "New00"
+        with self.assertRaises(ValueError):
+            _verify_new_bridge_holds(plans, players, enriched, claims, [])
+        with self.assertRaises(ValueError):
+            _verify_new_bridge_holds(plans, players, players, claims[:-1], [])
+
+        for label, kwargs in (
+            ("excluded or inactive review", {"active": []}),
+            ("other review mentions owner", {"declarations": [decision, {"TargetCanonicalPlayerID": retained}]}),
+            ("other review mentions token", {"declarations": [decision, {"ExternalID": "Test00"}]}),
+            ("other review mentions old target", {"declarations": [decision, {"TargetCanonicalPlayerID": old_target}]}),
+            ("other review mentions old GSIS", {"declarations": [decision, {"GSIS": old_gsis}]}),
+            ("changed declaration", {"declarations": [dict(decision, Season=2025)]}),
+            ("wrong reviewed target", {"declarations": [dict(decision, TargetCanonicalPlayerID=target)],
+                                       "active": [dict(decision, TargetCanonicalPlayerID=target)]}),
+            ("wrong reviewed source", {"declarations": [dict(decision, SourceCanonicalPlayerIDs=[target])],
+                                       "active": [dict(decision, SourceCanonicalPlayerIDs=[target])]}),
+            ("reviewed transfer", {"declarations": [dict(decision, ResolutionKind="current-provider-reassignment")],
+                                  "active": [dict(decision, ResolutionKind="current-provider-reassignment")]}),
+            ("old raw absent", {"raw": nfl[:-1]}),
+            ("old raw duplicate", {"raw": nfl + [nfl[-1]]}),
+            ("old raw PFR reappeared", {"raw": nfl[:-1] + [dict(nfl[-1], pfr_id="Test00")]}),
+            ("old raw new PFR", {"raw": nfl[:-1] + [dict(nfl[-1], pfr_id="Other00")]}),
+            ("old GSIS changed", {"pl": changed}),
+            ("old GSIS mapping conflict", {"mappings": {"Conflicts": [
+                {"Provider": "GSIS", "ExternalID": old_gsis, "FirstObservedSeason": 2026, "LastObservedSeason": 2026}]}}),
+        ):
+            with self.subTest(label=label):
+                rejected = []
+                self.assertEqual([], plan(**kwargs, rejections=rejected))
+                self.assertIn("protected reviewed decision for PFR/Test00", rejected[0])
+
+    def test_six_real_bridge_shapes_with_reviewed_suppression(self):
+        import csv
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        from nfl_source_data_lib.identity import build_identities, current_identity_adjudication_state, IdentityComponentCollision
+
+        # Reduced current-input reproducer, pinned to the six conflicting groups
+        # on Deep 50153078601. Only independent IDs / DOB / names / positions.
+        pairs = [
+            ("Brad Banta", "Bradford Banta", "00-0000727", "BantBr00", "1032", "1970-12-14", "1970-12-14", "TE", "TE"),
+            ("Johnathan Goddard", "Jonathan Goddard", "00-0023638", "GoddJo20", "8018", "1981-05-11", "", "LB", "DE"),
+            ("Jeff Graham", "Jeff Graham", "00-0006210", "GrahJe00", "1253", "1969-02-14", "", "WR", "WR"),
+            ("Rob Reynolds", "Robert Reynolds", "00-0022758", "ReynRo20", "7555", "1981-05-20", "1981-05-20", "LB", "LB"),
+            ("Henry Thomas", "Henry Thomas", "00-0016269", "ThomHe00", "2266", "1965-01-12", "", "NT", "DT"),
+            ("Kevin R. Williams", "Kevin Williams", "00-0017860", "WillKe00", "1726", "1971-01-25", "1971-01-25", "WR", "WR"),
+        ]
+        players, nfl_rows, ff_rows = [], [], []
+        for i, (name, ff_name, gsis, pfr, mfl, dob, ff_dob, pos, ff_pos) in enumerate(pairs):
+            ids = {"GSIS": gsis}
+            ff_ids = {"PFR": pfr, "MFL": mfl}
+            for offset, n, tokens, date, position in ((0, name, ids, dob, pos), (1, ff_name, ff_ids, ff_dob, ff_pos)):
+                players.append({"CanonicalPlayerID": "NFLP-" + format(2 * i + offset + 1, "020x"),
+                                "Name": n, "BirthDate": date or None, "Position": position, "IDs": tokens})
+            nfl_rows.append({"gsis_id": gsis, "pfr_id": pfr, "display_name": name, "birth_date": dob, "position": pos})
+            ff_rows.append({"mfl_id": mfl, "pfr_id": pfr, "name": ff_name, "birthdate": ff_dob, "position": ff_pos})
+        old_target = "NFLP-" + "f" * 20
+        retained = players[5]["CanonicalPlayerID"]
+        players.append({"CanonicalPlayerID": old_target, "Name": "Jeff Graham", "BirthDate": "1966-02-05",
+                        "Position": "QB", "IDs": {"GSIS": "00-0006209"}})
+        nfl_rows.append({"gsis_id": "00-0006209", "pfr_id": "", "display_name": "Jeff Graham",
+                         "birth_date": "1966-02-05", "position": "QB"})
+        decision = {
+            "AdjudicationID": "2026-issue1756-00-0006209", "Season": 2026, "Status": "confirmed",
+            "DecisionAuthority": "repository-owner-approved-review", "DecisionDate": "2026-11-30",
+            "TargetCanonicalPlayerID": old_target, "SourceCanonicalPlayerIDs": [retained], "SubjectLabel": "Jeff Graham",
+            "ResolutionKind": "upstream-claim-suppression", "ConflictPolicy": "suppress-exact-upstream-claim",
+            "ProviderAssignments": [], "SuppressedUpstreamClaim": {"Source": "nflverse.players", "GSIS": "00-0006209",
+                                                                  "Provider": "PFR", "ExternalID": "GrahJe00"},
+            "Rationale": "Retain WR PFR, suppress only the old QB row.",
+            "Evidence": [{"Source": "2026-issue1756-00-0006209", "Summary": "The original QB GSIS differs from the WR."}],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            persisted = root / "data-source/nfl/identities/players.json"
+            persisted.parent.mkdir(parents=True)
+            persisted.write_text(json.dumps({"Players": players}), encoding="utf-8")
+            declarations = persisted.with_name("current-identity-adjudications.json")
+            declarations.write_text(json.dumps({"SchemaVersion": 1, "Adjudications": [decision]}), encoding="utf-8")
+            datasets = {}
+            for name, rows in (("nflverse.players", nfl_rows), ("nflverse.ff-player-ids", ff_rows)):
+                path = root / (name + ".csv")
+                with path.open("w", encoding="utf-8", newline="") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                    writer.writeheader()
+                    writer.writerows(rows)
+                datasets[name] = SimpleNamespace(raw_path=path)
+            snapshot = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            results = []
+            for isolate in (False, True):
+                warnings = []
+                result = build_identities(root, datasets, 2026, warnings=warnings, _isolate_reviewed_drift=isolate)
+                held = [w for w in warnings if w["Kind"] == "new-secondary-provider-bridge-held"]
+                self.assertEqual({pair[3] for pair in pairs}, {w["ExternalID"] for w in held})
+                self.assertEqual([decision["AdjudicationID"]],
+                                 [w["PreservedReviewedSuppression"]["AdjudicationID"] for w in held
+                                  if w.get("PreservedReviewedSuppression")])
+                self.assertEqual({p["CanonicalPlayerID"] for p in players}, {p["CanonicalPlayerID"] for p in result[0]})
+                self.assertEqual("active", current_identity_adjudication_state(root, 2026)[1][0]["Status"])
+                results.append((result, warnings))
+            self.assertEqual(results[0], results[1])
+            self.assertEqual(snapshot, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
+            # Excluding the decision remains a hard stop, and the message
+            # identifies the rejecting group rather than only the first Banta pair.
+            with self.assertRaisesRegex(IdentityComponentCollision, "protected reviewed decision for PFR/GrahJe00"):
+                build_identities(root, datasets, 2026, _isolate_reviewed_drift=True,
+                                 _excluded_reviewed_decisions=frozenset({decision["AdjudicationID"]}))
+
     def test_final_owner_check_rejects_reassignment_and_gsis_change(self):
         from copy import deepcopy
         components, players, nfl, ff = self.fixture()
