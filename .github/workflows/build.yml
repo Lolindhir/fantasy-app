@@ -237,25 +237,55 @@ jobs:
     needs: selector
     if: ${{ needs.selector.outputs.deep_nfl == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # The migration transaction is sequential (reference, V2, no-op, rollback).
+    # Run it on its own runner with a bounded larger budget; all other shards
+    # keep the previous timeout and report independently.
+    timeout-minutes: ${{ matrix.shard == 'migration-rollback' && 180 || 120 }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [canonical-replay, historical-replay, reviewed-merge-replay, builders]
+        shard:
+          - canonical-legacy
+          - canonical-transition
+          - historical-replay
+          - historical-roster
+          - migration-rollback
+          - season-rollover
+          - builder-adjudications
+          - builder-coverage
+          - builder-app-bridge
+          - builder-placeholder
+          - reviewed-population
+          - reviewed-provider-graph
+          - reviewed-merge-replay
+          - reviewed-v2-application
+          - builders
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      # Only the reviewed-merge replay shard needs historical fixture trees; do not
-      # unshallow the repository or add network work to the other shards.
-      - name: Fetch pinned reviewed-merge and provider replay fixture commits
-        if: ${{ matrix.shard == 'reviewed-merge-replay' }}
-        run: git fetch --no-tags --no-recurse-submodules --depth=1 origin b8d5c23e4b3147f3286257a0c1f1bded29ac726d 08843afc64052b85c371ed8b4669238517fa6ca6 f38d30dae1c91d6357e0b31a470e8ac15ff12314 6d15457a0d3dedce6a995315aa4c6f2d23350646
+      # Fetch only the exact immutable fixture pair needed by the selected case.
+      - name: Fetch pinned reviewed-merge fixture commits
+        if: ${{ matrix.shard == 'reviewed-merge-replay' || matrix.shard == 'reviewed-v2-application' }}
+        run: git fetch --no-tags --no-recurse-submodules --depth=1 origin b8d5c23e4b3147f3286257a0c1f1bded29ac726d 08843afc64052b85c371ed8b4669238517fa6ca6
+      - name: Fetch pinned provider replay fixture commits
+        if: ${{ matrix.shard == 'reviewed-provider-graph' }}
+        run: git fetch --no-tags --no-recurse-submodules --depth=1 origin f38d30dae1c91d6357e0b31a470e8ac15ff12314 6d15457a0d3dedce6a995315aa4c6f2d23350646
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
       - run: python tools/ci_suite_runner.py deep nfl-identity-replay --shard ${{ matrix.shard }}
+        env:
+          NFL_CANONICAL_REPLAY_REPORT: ${{ runner.temp }}/${{ matrix.shard }}.json
+      - name: Store canonical parity evidence
+        if: ${{ startsWith(matrix.shard, 'canonical-') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nfl-${{ matrix.shard }}
+          path: ${{ runner.temp }}/${{ matrix.shard }}.json
+          if-no-files-found: error
+          overwrite: true
 
   deep-league:
     name: CI Deep • League PWF & TWP
@@ -318,6 +348,25 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+      # The two canonical routing arms are only a pass together after the
+      # original complete inventory/result comparison. A failed/missing
+      # report is a gate failure; previous successful jobs on a failed-job
+      # rerun are reusable only on the same checked-out Git head.
+      - name: Download canonical legacy parity evidence
+        if: ${{ needs.selector.outputs.deep_nfl == 'true' && needs.deep-nfl.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: nfl-canonical-legacy
+          path: ${{ runner.temp }}/nfl-parity/legacy
+      - name: Download canonical transition parity evidence
+        if: ${{ needs.selector.outputs.deep_nfl == 'true' && needs.deep-nfl.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: nfl-canonical-transition
+          path: ${{ runner.temp }}/nfl-parity/transition
+      - name: Verify complete canonical replay parity
+        if: ${{ needs.selector.outputs.deep_nfl == 'true' && needs.deep-nfl.result == 'success' }}
+        run: python tools/tests/test_nfl_source_canonical_migration_replay.py --compare-reports "$RUNNER_TEMP/nfl-parity/legacy/canonical-legacy.json" "$RUNNER_TEMP/nfl-parity/transition/canonical-transition.json"
       - name: Validate Core, selected Fast and audit results
         env:
           CI_NEEDS_JSON: ${{ toJSON(needs) }}

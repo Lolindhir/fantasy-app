@@ -21,17 +21,30 @@ from tools import ci_test_impact as ci
 
 COVERED = {"build", "build-indirect"}
 LANES = ("core", "fast", "deep")
-# Optional parallel shards of the long Deep NFL identity replay (job timeout).
-# "builders" is the remainder, so a newly registered module always lands in a shard.
+# Partition the complete registered NFL Deep suite. Named expensive modules
+# run separately, while "builders" covers all remaining (including new) modules.
+# For reviewed merge, run exact unittest IDs; for Canonical, run the two
+# independent arms and require their complete same-tree parity at Merge Gate.
 SHARD_MODULES = {
-    "canonical-replay": ("test_nfl_source_canonical_migration_replay.py",),
-    "historical-replay": (
-        "test_nfl_source_historical_identity_replay.py",
-        "test_nfl_source_historical_weekly_roster_identity.py",
-    ),
-    "reviewed-merge-replay": ("test_nfl_source_reviewed_merge_replay.py",),
+    "historical-replay": ("test_nfl_source_historical_identity_replay.py",),
+    "historical-roster": ("test_nfl_source_historical_weekly_roster_identity.py",),
+    "migration-rollback": ("test_nfl_source_reviewed_migration_replay.py",),
+    "season-rollover": ("test_nfl_source_identity_season_rollover.py",),
+    "builder-adjudications": ("test_nfl_source_current_adjudication_builder.py",),
+    "builder-coverage": ("test_nfl_source_historical_identity_coverage.py",),
+    "builder-app-bridge": ("test_nfl_source_app_espn_identity_bridge_repository.py",),
+    "builder-placeholder": ("test_nfl_source_placeholder_gsis_upgrade.py",),
 }
-SHARDS = (*SHARD_MODULES, "builders")
+CANONICAL_MODULE = "test_nfl_source_canonical_migration_replay.py"
+CANONICAL_ARMS = {"canonical-legacy": "legacy", "canonical-transition": "transition"}
+REVIEWED_MODULE = "test_nfl_source_reviewed_merge_replay.py"
+REVIEWED_CASES = {
+    "reviewed-population": "CurrentReviewedMigrationPopulation.test_migration_candidate_from_independent_historical_evidence",
+    "reviewed-provider-graph": "HistoricalProviderGraphReplay.test_pinned_provider_update_1756_graph_comparison",
+    "reviewed-merge-replay": "HistoricalReviewedMergeReplay.test_historical_desrosiers_full_shadow_and_second_no_op",
+    "reviewed-v2-application": "HistoricalReviewedMergeReplay.test_historical_v2_writer_real_application_and_second_noop",
+}
+SHARDS = (*CANONICAL_ARMS, *SHARD_MODULES, *REVIEWED_CASES, "builders")
 
 
 def apply_shard(modules: list[str], shard: str | None) -> list[str]:
@@ -40,10 +53,14 @@ def apply_shard(modules: list[str], shard: str | None) -> list[str]:
     if shard not in SHARDS:
         raise ValueError(f"Unknown shard: {shard}")
     named = {f"tools/tests/{name}" for names in SHARD_MODULES.values() for name in names}
+    named.update(f"tools/tests/{name}" for name in (CANONICAL_MODULE, REVIEWED_MODULE))
     if shard == "builders":
         chosen = [m for m in modules if m not in named]
     else:
-        chosen = [m for m in modules if m in {f"tools/tests/{n}" for n in SHARD_MODULES[shard]}]
+        shard_modules = ((CANONICAL_MODULE,) if shard in CANONICAL_ARMS
+                         else (REVIEWED_MODULE,) if shard in REVIEWED_CASES
+                         else SHARD_MODULES[shard])
+        chosen = [m for m in modules if m in {f"tools/tests/{n}" for n in shard_modules}]
     if not chosen:
         raise ValueError(f"Empty shard: {shard}")
     return chosen
@@ -78,6 +95,8 @@ def main() -> int:
     parser.add_argument("group", nargs="?", choices=ci.GROUPS)
     parser.add_argument("--shard", choices=SHARDS, default=None)
     args = parser.parse_args()
+    if args.shard and (args.lane != "deep" or args.group != "nfl-identity-replay"):
+        parser.error("--shard is only valid for deep nfl-identity-replay")
     inventory = ci.read_inventory()
     ci.validate(ci.ROOT, inventory)
     selected = apply_shard(modules_for_lane(inventory, args.lane, args.group), args.shard)
@@ -96,13 +115,27 @@ def main() -> int:
         # modified it as a global side-effect. Make that prerequisite explicit
         # for every isolated subprocess, irrespective of execution order.
         env = os.environ.copy()
+        # A partial canonical arm is admitted only by its explicit Deep shard;
+        # ordinary local/full unsharded runs still perform both arms and compare.
+        env.pop("NFL_CANONICAL_REPLAY_ARM", None)
+        report = env.pop("NFL_CANONICAL_REPLAY_REPORT", None)
+        if args.shard in CANONICAL_ARMS:
+            if not report:
+                raise ValueError("Canonical shard requires an explicit parity report path")
+            env["NFL_CANONICAL_REPLAY_ARM"] = CANONICAL_ARMS[args.shard]
+            env["NFL_CANONICAL_REPLAY_REPORT"] = report
+        if args.shard in REVIEWED_CASES:
+            module = REVIEWED_MODULE.removesuffix(".py")
+            cmd = [sys.executable, "-m", "unittest", "-v",
+                   f"{module}.{REVIEWED_CASES[args.shard]}"]
         if args.lane == "fast":
             env["CI_TEST_TIER"] = "fast"  # deep_only cases are skipped, see tools/ci_tier.py
         else:
             env.pop("CI_TEST_TIER", None)
-        env["PYTHONPATH"] = os.pathsep.join(
-            [str(ci.ROOT / "tools"), str(ci.ROOT), env.get("PYTHONPATH", "")]
-        )
+        paths = [str(ci.ROOT / "tools"), str(ci.ROOT)]
+        if args.shard in REVIEWED_CASES:
+            paths.insert(0, str(ci.ROOT / "tools/tests"))
+        env["PYTHONPATH"] = os.pathsep.join([*paths, env.get("PYTHONPATH", "")])
         result = subprocess.run(cmd, cwd=ci.ROOT, env=env, check=False)
         if result.returncode:
             failed.append((path, result.returncode))
