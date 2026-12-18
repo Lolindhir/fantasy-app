@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from .common import (
     Dataset,
     clean,
     load_json,
+    iter_csv,
     normalize_legacy_canonical_player_fields,
     stable_internal_id,
 )
@@ -1603,11 +1605,13 @@ def _verify_reviewed_final_owners(
 class IdentityComponentCollision(ValueError):
     """Hard graph rejection with all conflicting components from this attempt."""
 
-    def __init__(self, first_ids: list[str], components: list[dict[str, Any]]):
+    def __init__(self, first_ids: list[str], components: list[dict[str, Any]],
+                 adjudications: list[dict[str, Any]] | None = None):
         super().__init__(
             f"Identity component merges multiple existing CanonicalPlayerIDs: {first_ids}"
         )
         self.components = components
+        self.adjudications = tuple(adjudications or ())
 
 
 def _component_collision_evidence(components, candidates):
@@ -1633,6 +1637,437 @@ def _component_collision_evidence(components, candidates):
     return sorted(evidence, key=lambda row: row["CanonicalPlayerIDs"])
 
 
+_NEW_BRIDGE_FIELDS = {"PFR": "pfr_id", "ESPN": "espn_id", "PFF": "pff_id"}
+
+
+def _identity_tokens(row):
+    return {(key, value) for key, value in (row.get("IDs") or {}).items() if value} | {
+        (key, value) for key, values in (row.get("IDAliases") or {}).items()
+        for value in values if value
+    }
+
+
+def _token_owners(players, token):
+    return {row[CANONICAL_PLAYER_ID_FIELD] for row in players if token in _identity_tokens(row)}
+
+
+def _unambiguous_bridge_mapping(mappings, token, owner, season, *, require=False):
+    """The persisted current interval must not contradict a proposed hold."""
+    active = []
+    for key in ("Mappings", "Conflicts"):
+        for row in mappings.get(key, []):
+            if (row.get("Provider"), row.get("ExternalID")) != token:
+                continue
+            first, last = row.get("FirstObservedSeason"), row.get("LastObservedSeason")
+            if type(first) is not int or type(last) is not int or first > last:
+                return False
+            if first <= season <= last:
+                if key == "Conflicts" or row.get(CANONICAL_PLAYER_ID_FIELD) != owner:
+                    return False
+                active.append(row)
+    if any((row.get("Provider"), row.get("ExternalID")) == token
+           and row.get("Season") in (None, season)
+           for row in mappings.get("HistoricalResolutionConflicts", [])):
+        return False
+    return len(active) <= 1 and (bool(active) or not require)
+
+
+def _references_bridge_scope(payload, canonical_ids, tokens):
+    """Protect reviewed identities and provider-scoped tokens, not bare numbers.
+
+    Known typed references use their declared namespace (including cross-
+    provider anchors). Unrecognized/untyped fields remain conservative: an
+    exact value match protects the scope, rather than assuming irrelevance.
+    The ordinary adjudication loader validates the declaration schema first.
+    """
+    external_values = {value for _, value in tokens}
+
+    def references(value, providers=None):
+        if isinstance(value, str):
+            if value in canonical_ids:
+                return True
+            if providers:
+                return any((provider, value) in tokens for provider in providers)
+            return value in external_values
+        if isinstance(value, list):
+            return any(references(item, providers) for item in value)
+        if not isinstance(value, dict):
+            return False
+        def namespace(*keys):
+            result = {value[key] for key in keys if isinstance(value.get(key), str)}
+            return result if result and result <= set(IDENTITY_ID_KEYS) else None
+        for key, item in value.items():
+            typed = None
+            if key == "ExternalID":
+                typed = namespace("Provider", "TargetProvider", "DuplicateProvider")
+            elif key in {"TargetExternalID", "DuplicateExternalID"}:
+                typed = namespace("Provider")
+            elif key in IDENTITY_ID_KEYS:
+                typed = {key}
+            if references(item, typed):
+                return True
+        return False
+
+    return references(payload)
+
+
+def _protected_bridge_scope(text, canonical_ids, tokens):
+    if not text:
+        return False
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        # Preserve protection even for unparseable evidence (the declaration
+        # loader also rejects it in the real producer).
+        return any(json.dumps(value) in text for value in canonical_ids | {v for _, v in tokens})
+    return _references_bridge_scope(payload, canonical_ids, tokens)
+
+
+def _preserved_bridge_suppression(protected, owners, tokens, adjudications, players, nfl, mappings,
+                                  season, gsis, token, retained, collision_owners):
+    """Allow only an effective exact PFR suppression whose owner is preserved.
+
+    The ordinary adjudication loader/state validator already carries exact
+    suppression decisions forward and revalidates them for each season. Do not
+    independently expire, extend, or apply a declaration here. Excluded and
+    inactive decisions remain protected.
+    """
+    try:
+        payload = json.loads(protected)
+    except ValueError:
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("Adjudications"), list):
+        return None
+    if _references_bridge_scope({k: v for k, v in payload.items() if k != "Adjudications"}, owners, tokens):
+        return None
+    referenced = [d for d in payload["Adjudications"]
+                  if _references_bridge_scope(d, owners, tokens)]
+    if len(referenced) != 1 or not isinstance(referenced[0], dict):
+        return None
+    declared = referenced[0]
+    active = [d for d in adjudications if d["AdjudicationID"] == declared.get("AdjudicationID")]
+    if len(active) != 1:
+        return None
+    decision = active[0]
+    # Compare the exact active decision and all its effect-bearing fields.
+    suppression = decision.get("SuppressedUpstreamClaim")
+    if (decision.get("ResolutionKind") != "upstream-claim-suppression"
+            or type(decision.get("Season")) is not int or decision["Season"] > season
+            or token[0] != "PFR"
+            or decision.get("SourceCanonicalPlayerIDs") != [retained]
+            or decision.get("ProviderAssignments") != []
+            or not isinstance(suppression, dict)
+            or set(suppression) != {"Source", "GSIS", "Provider", "ExternalID"}
+            or suppression["Source"] != "nflverse.players"
+            or (suppression["Provider"], suppression["ExternalID"]) != token
+            or not all(declared.get(key) == decision.get(key) for key in (
+                "AdjudicationID", "Season", "ResolutionKind", "SourceCanonicalPlayerIDs",
+                "TargetCanonicalPlayerID", "ProviderAssignments", "SuppressedUpstreamClaim"))
+            or declared.get("Status") != "confirmed"
+            or declared.get("ConflictPolicy") != "suppress-exact-upstream-claim"):
+        return None
+    old_gsis = suppression["GSIS"]
+    old_target = decision["TargetCanonicalPlayerID"]
+    if (old_gsis == gsis or old_target in collision_owners
+            or not VALID_GSIS_RE.fullmatch(old_gsis)
+            or not _exclusive_primary_owner(players, ("GSIS", old_gsis), old_target)
+            or not _unambiguous_bridge_mapping(mappings, ("GSIS", old_gsis), old_target, season)):
+        return None
+    old_ids, old_tokens = {old_target}, {("GSIS", old_gsis)}
+    if _references_bridge_scope({k: v for k, v in payload.items() if k != "Adjudications"}, old_ids, old_tokens):
+        return None
+    if any(d is not declared and _references_bridge_scope(d, old_ids, old_tokens)
+           for d in payload["Adjudications"]):
+        return None
+    # The earlier wrong claim is absent from its original, still-unique NFL row.
+    # A new claim on that row or a second raw GSIS witness is not this case.
+    old_raw = [ids for ids in nfl if ids.get("GSIS") == old_gsis]
+    if len(old_raw) != 1 or old_raw[0].get("PFR"):
+        return None
+    # Only the retained owner and exact suppressed token may be referenced by
+    # this declaration; any extra involvement of either bridge participant fails.
+    remainder = {k: v for k, v in declared.items()
+                 if k not in {"SourceCanonicalPlayerIDs", "SuppressedUpstreamClaim"}}
+    if _references_bridge_scope(remainder, owners, tokens):
+        return None
+    return {"AdjudicationID": decision["AdjudicationID"],
+            "TargetCanonicalPlayerID": old_target, "GSIS": old_gsis}
+
+
+def _plan_new_bridge_holds(components, players, nfl_rows, ff_rows, mappings, season, protected,
+                           *, adjudications=(), rejections=None):
+    """Prove ownership for a complete set of independently discovered groups.
+
+    Groups are raw witnesses, not results from an already rejected graph.
+    Only a direct new secondary NFL crosswalk edge into an independently
+    anchored FF identity can be held. The final graph must prove preservation.
+    """
+    by_id = {row[CANONICAL_PLAYER_ID_FIELD]: row for row in players}
+    nfl = [ids_from_players(row) for row in nfl_rows]
+    ff = [ids_from_ff(row) for row in ff_rows]
+    plans = []
+    seen = set()
+    collision_owners = {owner for c in components for owner in c["CanonicalPlayerIDs"]}
+    for component in components:
+        owners = set(component["CanonicalPlayerIDs"])
+        members = component["Members"]
+
+        def reject(reason):
+            if rejections is not None:
+                rejections.append(f"{sorted(owners)}: {reason}")
+            return []
+        if len(owners) != 2 or owners & seen or not owners <= by_id.keys():
+            return reject("not exactly two distinct persisted owners")
+        if any(m["IDs"].get("Sleeper") or m.get("BridgeApplied") or m.get("BridgeGSIS") for m in members):
+            return reject("Sleeper or existing bridge evidence")
+        gsises = {m["IDs"]["GSIS"] for m in members if m["IDs"].get("GSIS")}
+        if len(gsises) != 1:
+            return reject("not exactly one GSIS")
+        gsis = next(iter(gsises))
+        if not VALID_GSIS_RE.fullmatch(gsis):
+            return reject("invalid GSIS")
+        targets = [owner for owner in owners if _exclusive_primary_owner(players, ("GSIS", gsis), owner)]
+        if len(targets) != 1:
+            return reject("GSIS is not an exclusive persisted anchor")
+        target = targets[0]
+        retained = next(iter(owners - {target}))
+        prior_target, prior_retained = by_id[target], by_id[retained]
+        if any(key in {"GSIS", "Sleeper"} for key, _ in _identity_tokens(prior_retained)):
+            return reject("retained owner has GSIS or Sleeper")
+        if any(key == "Sleeper" for key, _ in _identity_tokens(prior_target)):
+            return reject("GSIS owner has Sleeper")
+        raw = [ids for ids in nfl if ids.get("GSIS") == gsis]
+        if len(raw) != 1:
+            return reject("not exactly one raw NFL GSIS row")
+        raw = raw[0]
+        # Exactly one new link from the GSIS row to the other owner.
+        bridges = [(key, value) for key, value in raw.items()
+                   if key in LINK_ID_KEYS and key != "GSIS"
+                   and retained in _token_owners(players, (key, value))]
+        if len(bridges) != 1:
+            return reject("not exactly one new secondary edge")
+        provider, external = bridges[0]
+        if provider not in _NEW_BRIDGE_FIELDS or any(
+                key == provider for key, _ in _identity_tokens(prior_target)):
+            return reject("unsupported provider or previous provider value")
+        token = (provider, external)
+        mfl = (prior_retained.get("IDs") or {}).get("MFL")
+        if not mfl or not _exclusive_primary_owner(players, token, retained) or not (
+                _exclusive_primary_owner(players, ("MFL", mfl), retained)):
+            return reject("missing or nonexclusive retained PFR/ESPN/PFF or MFL anchor")
+        anchors = [(("GSIS", gsis), target), (token, retained), (("MFL", mfl), retained)]
+        if any(not _unambiguous_bridge_mapping(mappings, item, owner, season)
+               for item, owner in anchors):
+            return reject("ambiguous current anchor mapping")
+        protected_tokens = {("GSIS", gsis), token, ("MFL", mfl)}
+        reviewed = None
+        if _protected_bridge_scope(protected, owners, protected_tokens):
+            reviewed = _preserved_bridge_suppression(
+                protected, owners, protected_tokens, adjudications, players, nfl, mappings,
+                season, gsis, token, retained, collision_owners,
+            )
+            if reviewed is None:
+                return reject(f"protected reviewed decision for {provider}/{external}, GSIS {gsis}")
+        if sum(ids.get(provider) == external for ids in nfl) != 1:
+            return reject("nonunique raw NFL provider edge")
+        ff_matches = [ids for ids in ff if ids.get(provider) == external]
+        if (len(ff_matches) != 1 or ff_matches[0].get("MFL") != mfl
+                or ff_matches[0].get("GSIS") or ff_matches[0].get("Sleeper")
+                or sum(ids.get("MFL") == mfl for ids in ff) != 1):
+            return reject("nonunique or nonindependent FF witness")
+        if sum(m["Source"] == "nflverse.players" and m["IDs"].get("GSIS") == gsis
+               and m["IDs"].get(provider) == external for m in members) != 1:
+            return reject("missing or repeated NFL component witness")
+        if sum(m["Source"] == "nflverse.ff-player-ids" and m["IDs"].get(provider) == external
+               and m["IDs"].get("MFL") == mfl for m in members) != 1:
+            return reject("missing or repeated FF component witness")
+        # No additional raw/link carrier for the disputed token (including
+        # historical candidates); no other affected primary GSIS.
+        if any(m["IDs"].get(provider) == external and m["Source"] not in
+               {"canonical-existing", "nflverse.players", "nflverse.ff-player-ids"} for m in members):
+            return reject("additional source carrier in component")
+        plans.append({"Provider": provider, "ExternalID": external, "GSIS": gsis,
+                      "MFLID": mfl, "ClaimedCanonicalPlayerID": target,
+                      "RetainedCanonicalPlayerID": retained,
+                      "AffectedCanonicalPlayerIDs": sorted(owners),
+                      **({"PreservedReviewedSuppression": reviewed} if reviewed else {})})
+        seen.update(owners)
+    return sorted(plans, key=lambda row: (row["Provider"], row["ExternalID"], row["GSIS"]))
+
+
+def _raw_bridge_hold_groups(players, nfl_rows, ff_rows):
+    """Inventory conflicting *new* strong links before DOB/FF normalization.
+
+    Neither attributes nor source ordering choose an owner. Build the scope
+    from the accepted GSIS and provider token owners and all related raw link
+    witnesses. Include competing and overlapping groups; the proof can reject
+    them without preventing evaluation of independent groups. Weak provider
+    ambiguity is still handled by the existing mapping layer.
+    """
+    owners = defaultdict(set)
+    by_id = {row[CANONICAL_PLAYER_ID_FIELD]: row for row in players}
+    for owner, row in by_id.items():
+        for token in _identity_tokens(row):
+            owners[token].add(owner)
+    raw_by_token = defaultdict(set)
+    raw = []
+    for source, rows, extract in (("nflverse.players", nfl_rows, ids_from_players),
+                                  ("nflverse.ff-player-ids", ff_rows, ids_from_ff)):
+        for row in rows:
+            ids = extract(row)
+            index = len(raw)
+            raw.append({"Source": source, "IDs": ids})
+            for provider, external in ids.items():
+                if provider in LINK_ID_KEYS or provider == "MFL":
+                    raw_by_token[(provider, external)].add(index)
+    groups = []
+    for index, member in enumerate(raw):
+        if member["Source"] != "nflverse.players":
+            continue
+        ids = member["IDs"]
+        gsis = ids.get("GSIS")
+        targets = owners.get(("GSIS", gsis), set())
+        if not gsis or len(targets) != 1:
+            continue
+        target = next(iter(targets))
+        # Look at every supported secondary anchor, even when a DOB veto
+        # would prevent a component collision and leave a new weak-only ID.
+        contested = [(provider, value) for provider, value in ids.items()
+                     if provider in _NEW_BRIDGE_FIELDS
+                     and owners.get((provider, value), set()) - {target}]
+        if not contested:
+            continue
+        participants = set(targets)
+        for provider, value in ids.items():
+            if provider in LINK_ID_KEYS or provider == "MFL":
+                participants.update(owners.get((provider, value), ()))
+        related_indexes = {index}
+        for owner in participants:
+            for token in _identity_tokens(by_id[owner]):
+                related_indexes.update(raw_by_token.get(token, ()))
+        for provider, value in contested:
+            related_indexes.update(raw_by_token[(provider, value)])
+        # Any additional persisted owner witnessed by a related row belongs
+        # to this proof scope, not to an independently isolatable pair.
+        for j in related_indexes:
+            for provider, value in raw[j]["IDs"].items():
+                if provider in LINK_ID_KEYS or provider == "MFL":
+                    participants.update(owners.get((provider, value), ()))
+        members = [{"Source": "canonical-existing", "CanonicalPlayerID": owner,
+                    "IDs": by_id[owner].get("IDs", {})} for owner in sorted(participants)]
+        members += sorted((raw[j] for j in related_indexes), key=lambda row: (row["Source"], sorted(row["IDs"].items())))
+        groups.append({"CanonicalPlayerIDs": sorted(participants), "Members": members})
+    return sorted(groups, key=lambda group: (group["CanonicalPlayerIDs"], json.dumps(group["Members"], sort_keys=True)))
+
+
+def _preflight_new_bridge_holds(repo_root, datasets, season, adjudications):
+    """Plan disjoint safe claims once, before the graph or any output write.
+
+    A rejected proposal is not permission to change the ordinary graph. An
+    actual later hard graph collision retains its original hard guard. Do not
+    expand the hold set after a failure or choose a conflicting owner by rank.
+    """
+    root = repo_root / DATA_SOURCE_ROOT / "nfl/identities"
+    before = normalize_legacy_canonical_player_fields(load_json(root / "players.json", {}) or {}).get("Players", [])
+    if not before or not {"nflverse.players", "nflverse.ff-player-ids"} <= datasets.keys():
+        return before, [], [], []
+    nfl = list(iter_csv(datasets["nflverse.players"].raw_path))
+    ff = list(iter_csv(datasets["nflverse.ff-player-ids"].raw_path))
+    groups = _raw_bridge_hold_groups(before, nfl, ff)
+    if not groups:
+        return before, [], [], []
+    declarations = root / "current-identity-adjudications.json"
+    protected = declarations.read_text(encoding="utf-8-sig") if declarations.is_file() else ""
+    mappings = load_provider_mappings(repo_root, {}) or {}
+    counts = defaultdict(int)
+    for group in groups:
+        for owner in group["CanonicalPlayerIDs"]:
+            counts[owner] += 1
+    plans, rejected = [], []
+    for group in groups:
+        parties = group["CanonicalPlayerIDs"]
+        if any(counts[owner] != 1 for owner in parties):
+            rejected.append(f"{parties}: overlapping raw bridge scopes")
+            continue
+        plans.extend(_plan_new_bridge_holds([group], before, nfl, ff, mappings, season,
+                                           protected, adjudications=adjudications, rejections=rejected))
+    # A previous suppression target must also be outside every proposed
+    # component, even if independently classified. No overlapping hold proof.
+    for hold in list(plans):
+        reviewed = hold.get("PreservedReviewedSuppression")
+        if reviewed and counts[reviewed["TargetCanonicalPlayerID"]]:
+            rejected.append(f"{hold['AffectedCanonicalPlayerIDs']}: previous review target overlaps another scope")
+            plans.remove(hold)
+    return before, sorted(plans, key=lambda row: (row["Provider"], row["ExternalID"], row["GSIS"])), rejected, groups
+
+
+def _verify_no_new_disputed_shells(before, after, groups, claims, conflicts):
+    """Never turn unresolved raw bridge evidence into a new ambiguous person.
+
+    This is the runtime boundary for a preflight group that could not safely
+    be held: ordinary validated adjudications may still resolve it, and an
+    existing-owner ambiguity may remain quarantined, but a new shell may not
+    acquire a previously persisted token from the disputed scope.
+    """
+    if not groups:
+        return
+    prior = {row[CANONICAL_PLAYER_ID_FIELD]: row for row in before}
+    new_ids = {row[CANONICAL_PLAYER_ID_FIELD] for row in after} - prior.keys()
+    if not new_ids:
+        return
+    affected = {owner for group in groups for owner in group["CanonicalPlayerIDs"]}
+    tokens = {token for owner in affected for token in _identity_tokens(prior[owner])}
+    for row in after:
+        if row[CANONICAL_PLAYER_ID_FIELD] in new_ids and _identity_tokens(row) & tokens:
+            raise ValueError(f"new identity in disputed raw bridge scope: {row[CANONICAL_PLAYER_ID_FIELD]}")
+    for row in claims + conflicts:
+        parties = set(row.get(CANONICAL_PLAYER_IDS_FIELD) or ())
+        if row.get(CANONICAL_PLAYER_ID_FIELD):
+            parties.add(row[CANONICAL_PLAYER_ID_FIELD])
+        if (row["Provider"], row["ExternalID"]) in tokens and parties & new_ids:
+            raise ValueError(f"new identity in disputed raw bridge claim: {row['Provider']}/{row['ExternalID']}")
+
+
+def _verify_new_bridge_holds(plans, before, after, claims, conflicts):
+    by_before = {row[CANONICAL_PLAYER_ID_FIELD]: row for row in before}
+    by_after = {row[CANONICAL_PLAYER_ID_FIELD]: row for row in after}
+    for plan in plans:
+        target, retained = plan["ClaimedCanonicalPlayerID"], plan["RetainedCanonicalPlayerID"]
+        token = (plan["Provider"], plan["ExternalID"])
+        reviewed = plan.get("PreservedReviewedSuppression")
+        owners = [target, retained]
+        if reviewed:
+            owners.append(reviewed["TargetCanonicalPlayerID"])
+        for owner in owners:
+            if owner not in by_after:
+                raise ValueError("new bridge hold retired a persisted identity")
+            old, new = by_before[owner], by_after[owner]
+            if not _identity_tokens(old) <= _identity_tokens(new):
+                raise ValueError("new bridge hold lost a persisted token")
+            if reviewed and owner == reviewed["TargetCanonicalPlayerID"] and _identity_tokens(old) != _identity_tokens(new):
+                raise ValueError("new bridge hold changed the previous reviewed suppression target")
+            for old_token in _identity_tokens(old) | _identity_tokens(new):
+                old_owners = _token_owners(before, old_token)
+                new_owners = _token_owners(after, old_token)
+                if old_owners and old_owners != new_owners:
+                    raise ValueError("new bridge hold changed persisted token ownership")
+            if {t for t in _identity_tokens(old) if t[0] in {"GSIS", "Sleeper"}} != {
+                    t for t in _identity_tokens(new) if t[0] in {"GSIS", "Sleeper"}}:
+                raise ValueError("new bridge hold changed GSIS or Sleeper ownership")
+        anchors = [(token, retained), (("GSIS", plan["GSIS"]), target),
+                   (("MFL", plan["MFLID"]), retained)]
+        if reviewed:
+            anchors.append((("GSIS", reviewed["GSIS"]), reviewed["TargetCanonicalPlayerID"]))
+        for (provider, external), owner in anchors:
+            if not _exclusive_primary_owner(after, (provider, external), owner):
+                raise ValueError("new bridge hold changed independent primary owner")
+            matching = [c for c in claims if (c["Provider"], c["ExternalID"]) == (provider, external)]
+            if ({c[CANONICAL_PLAYER_ID_FIELD] for c in matching} != {owner}
+                    or any(c.get("TransferredFromCanonicalPlayerIDs") for c in matching)
+                    or any((c.get("Provider"), c.get("ExternalID")) == (provider, external) for c in conflicts)):
+                raise ValueError("new bridge hold changed current independent claims")
+
+
 def build_identities(
     repo_root: Path,
     datasets: dict[str, Dataset],
@@ -1648,6 +2083,55 @@ def build_identities(
     _effective_decisions: list[dict[str, Any]] | None = None,
     _completed_reviewed_decisions: frozenset[str] | None = None,
     _secondary_holds: list[dict[str, Any]] | None = None,
+) -> tuple[
+    list[dict[str, Any]],
+    list[dict[str, str]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+]:
+    # Both ledger modes and read-only audits use the same raw preflight.
+    # Only V2 may isolate reviewed-decision drift; the new raw claim hold
+    # independently protects persisted owner and anchor evidence.
+    kwargs = dict(_isolate_reviewed_drift=_isolate_reviewed_drift,
+                  _excluded_reviewed_decisions=_excluded_reviewed_decisions,
+                  _declared_decisions=_declared_decisions,
+                  _effective_decisions=_effective_decisions,
+                  _completed_reviewed_decisions=_completed_reviewed_decisions,
+                  _secondary_holds=_secondary_holds)
+    if observation_season is None:
+        from .materialize import _observation_season
+        observation_season = _observation_season(repo_root)
+    local_auto, local_warnings, local_reviewed = [], [], []
+    result = _build_identities_attempt(
+        repo_root, datasets, observation_season, _held_sleeper_ids,
+        local_auto if auto_merges is not None else None,
+        local_warnings if warnings is not None else None,
+        local_reviewed if reviewed_merges is not None else None,
+        _preflight_bridges=True, **kwargs)
+    for sink, rows in ((auto_merges, local_auto), (warnings, local_warnings), (reviewed_merges, local_reviewed)):
+        if sink is not None:
+            sink.extend(rows)
+    return result
+
+
+def _build_identities_attempt(
+    repo_root: Path,
+    datasets: dict[str, Dataset],
+    observation_season: int | None = None,
+    _held_sleeper_ids: frozenset[str] = frozenset(),
+    auto_merges: list[dict[str, str]] | None = None,
+    warnings: list[dict[str, Any]] | None = None,
+    reviewed_merges: list[dict[str, str]] | None = None,
+    *,
+    _isolate_reviewed_drift: bool = False,
+    _excluded_reviewed_decisions: frozenset[str] = frozenset(),
+    _declared_decisions: list[dict[str, Any]] | None = None,
+    _effective_decisions: list[dict[str, Any]] | None = None,
+    _completed_reviewed_decisions: frozenset[str] | None = None,
+    _secondary_holds: list[dict[str, Any]] | None = None,
+    _new_bridge_holds: tuple[dict[str, Any], ...] | None = None,
+    _preflight_bridges: bool = False,
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, str]],
@@ -1674,8 +2158,20 @@ def build_identities(
         adjudications, _ = current_identity_adjudication_state(repo_root, observation_season)
     if _isolate_reviewed_drift:
         validate_reviewed_source_gsis_anchors(datasets, adjudications)
+    bridge_before, bridge_rejections, bridge_groups = [], [], []
+    if _preflight_bridges:
+        bridge_before, plans, bridge_rejections, bridge_groups = _preflight_new_bridge_holds(
+            repo_root, datasets, observation_season, adjudications)
+        if _new_bridge_holds is not None and tuple(plans) != _new_bridge_holds:
+            raise ValueError("new bridge hold set changed during graph convergence")
+        _new_bridge_holds = tuple(plans)
+    if _new_bridge_holds is None:
+        _new_bridge_holds = ()
     reviewed_dob = [d for d in adjudications if d.get("ReviewedBirthDateCorrection")]
-    if reviewed_dob:
+    if _new_bridge_holds:
+        raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(
+            repo_root, datasets, reviewed_dob, new_bridge_holds=_new_bridge_holds)
+    elif reviewed_dob:
         raw_candidates, ff_rows, ff_candidates, source_conflicts = raw_identity_candidates(
             repo_root, datasets, reviewed_dob,
         )
@@ -1771,7 +2267,9 @@ def build_identities(
             candidates,
             _auto_pair_decisions_from_components(
                 uf, candidates, adjudications, load_pair_vetoes(repo_root),
-                load_decision_ids_any_season(repo_root),
+                load_decision_ids_any_season(repo_root) | {
+                    owner for hold in _new_bridge_holds for owner in hold["AffectedCanonicalPlayerIDs"]
+                },
             ),
             applied=auto_merges,
         )
@@ -1783,9 +2281,12 @@ def build_identities(
         members = [candidates[idx] for idx in indexes]
         existing_ids = {member.existing_internal_id for member in members if member.existing_internal_id}
         if len(existing_ids) > 1:
-            raise IdentityComponentCollision(
-                sorted(existing_ids), _component_collision_evidence(components, candidates)
+            collision = IdentityComponentCollision(
+                sorted(existing_ids), _component_collision_evidence(components, candidates), adjudications
             )
+            if bridge_rejections:
+                collision.args = (f"{collision}; new bridge hold rejected: {'; '.join(bridge_rejections)}",)
+            raise collision
         root_internal[root] = (
             next(iter(existing_ids))
             if existing_ids
@@ -2143,11 +2644,13 @@ def build_identities(
             auto_merges.clear()
         if warnings is not None:
             warnings.clear()
-        return build_identities(
+        return _build_identities_attempt(
             repo_root,
             datasets,
             observation_season,
             _held_sleeper_ids=held_sleeper_ids,
+            _new_bridge_holds=_new_bridge_holds,
+            _preflight_bridges=_preflight_bridges,
             auto_merges=auto_merges,
             warnings=warnings,
             reviewed_merges=reviewed_merges,
@@ -2158,6 +2661,17 @@ def build_identities(
             _completed_reviewed_decisions=_completed_reviewed_decisions,
             _secondary_holds=_secondary_holds,
         )
+    if _preflight_bridges:
+        _verify_no_new_disputed_shells(bridge_before, canonical, bridge_groups, provider_claims, mapping_conflicts)
+    if _preflight_bridges and _new_bridge_holds:
+        _verify_new_bridge_holds(_new_bridge_holds, bridge_before, canonical,
+                                 provider_claims, mapping_conflicts)
+        for plan in _new_bridge_holds:
+            if warnings is not None:
+                warnings.append({"Kind": "new-secondary-provider-bridge-held", **plan})
+            source_conflicts.append({"Source": "nflverse.players",
+                                     "Reason": "new-secondary-provider-bridge-held",
+                                     "QuarantineScope": "single-current-crosswalk-edge", **plan})
     if _secondary_holds is not None:
         _secondary_holds[:] = hold_results
     if _effective_decisions is not None:
@@ -2257,3 +2771,4 @@ def _group(rows: list[dict[str, Any]], key: str) -> dict[str, list[dict[str, Any
     for row in rows:
         result[row[key]].append(row)
     return result
+

@@ -541,14 +541,24 @@ class FastLaneContractTests(unittest.TestCase):
                     str(s.get("run", "")) for s in job["steps"]))
 
     def test_deep_nfl_shards_partition_the_group_and_the_job_runs_every_shard(self):
+        from collections import Counter
         from tools import ci_suite_runner as runner
         modules = runner.modules_for_lane(ci.read_inventory(), "deep", "nfl-identity-replay")
         parts = [runner.apply_shard(modules, shard) for shard in runner.SHARDS]
-        self.assertEqual(sorted(modules), sorted(sum(parts, [])))
+        expected = Counter(modules)
+        expected[f"tools/tests/{runner.CANONICAL_MODULE}"] = len(runner.CANONICAL_ARMS)
+        expected[f"tools/tests/{runner.REVIEWED_MODULE}"] = len(runner.REVIEWED_CASES)
+        self.assertEqual(expected, Counter(sum(parts, [])))
         self.assertTrue(all(parts))
+        self.assertEqual({"legacy", "transition"}, set(runner.CANONICAL_ARMS.values()))
+        self.assertEqual(2, len(runner.CANONICAL_ARMS))
+        self.assertEqual(["tools/tests/test_nfl_source_reviewed_migration_replay.py"],
+                         runner.apply_shard(modules, "migration-rollback"))
         job = self.jobs["deep-nfl"]
         self.assertEqual(list(runner.SHARDS), job["strategy"]["matrix"]["shard"])
         self.assertFalse(job["strategy"]["fail-fast"])
+        self.assertNotIn("max-parallel", job["strategy"])
+        self.assertEqual("${{ matrix.shard == 'migration-rollback' && 180 || 120 }}", job["timeout-minutes"])
         self.assertIn("--shard ${{ matrix.shard }}", " ".join(str(x.get("run", "")) for x in job["steps"]))
 
     def test_reviewed_merge_replay_is_deep_only_and_fetch_is_shard_scoped(self):
@@ -564,12 +574,18 @@ class FastLaneContractTests(unittest.TestCase):
                 self.assertNotIn(path, runner.modules_for_lane(inventory, "fast", group))
                 self.assertEqual(group == "nfl-identity-replay",
                                  path in runner.modules_for_lane(inventory, "deep", group))
-        self.assertEqual([path], runner.apply_shard(
-            runner.modules_for_lane(inventory, "deep", "nfl-identity-replay"),
-            "reviewed-merge-replay"))
-        # The test owns the immutable fixture pins; verify that Actions
-        # fetches exactly those fixture trees, not the repository history.
+        for shard in runner.REVIEWED_CASES:
+            self.assertEqual([path], runner.apply_shard(
+                runner.modules_for_lane(inventory, "deep", "nfl-identity-replay"), shard))
         tree = ast.parse((ci.ROOT / path).read_text(encoding="utf-8"))
+        # Every discovered test method must be selected by exactly one explicit
+        # unittest ID. A new reviewed case must be deliberately allocated.
+        cases = {f"{cls.name}.{method.name}"
+                 for cls in tree.body if isinstance(cls, ast.ClassDef)
+                 for method in cls.body if isinstance(method, ast.FunctionDef)
+                 and method.name.startswith("test_")}
+        self.assertEqual(cases, set(runner.REVIEWED_CASES.values()))
+        self.assertEqual(len(cases), len(runner.REVIEWED_CASES))
         pins = {}
         for node in tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1:
@@ -581,13 +597,79 @@ class FastLaneContractTests(unittest.TestCase):
         self.assertEqual(4, len(set(pins.values())))
         job = self.jobs["deep-nfl"]
         fetches = [step for step in job["steps"] if "git fetch" in step.get("run", "")]
-        self.assertEqual(1, len(fetches))
-        self.assertEqual("${{ matrix.shard == 'reviewed-merge-replay' }}", fetches[0]["if"])
-        self.assertEqual("git fetch --no-tags --no-recurse-submodules --depth=1 origin "
-                         + " ".join(pins[key] for key in ("PRE_COMMIT", "POST_COMMIT",
-                                                          "PROVIDER_PRE_COMMIT", "PROVIDER_POST_COMMIT")),
-                         fetches[0]["run"])
+        self.assertEqual(2, len(fetches))
+        self.assertEqual("${{ matrix.shard == 'reviewed-merge-replay' || matrix.shard == 'reviewed-v2-application' }}", fetches[0]["if"])
+        self.assertEqual("${{ matrix.shard == 'reviewed-provider-graph' }}", fetches[1]["if"])
+        for step, keys in zip(fetches, (("PRE_COMMIT", "POST_COMMIT"),
+                                        ("PROVIDER_PRE_COMMIT", "PROVIDER_POST_COMMIT"))):
+            self.assertEqual("git fetch --no-tags --no-recurse-submodules --depth=1 origin "
+                             + " ".join(pins[key] for key in keys), step["run"])
         self.assertEqual({"contents": "read"}, job["permissions"])
+
+    def test_canonical_shards_require_complete_report_comparison_at_existing_merge_gate(self):
+        import ast
+        from tools import ci_suite_runner as runner
+        path = ci.ROOT / "tools/tests" / runner.CANONICAL_MODULE
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        cases = [m.name for cls in tree.body if isinstance(cls, ast.ClassDef)
+                 for m in cls.body if isinstance(m, ast.FunctionDef) and m.name.startswith("test_")]
+        self.assertEqual(["test_real_full_materializer_routing_parity_and_recovery"], cases)
+        deep = self.jobs["deep-nfl"]
+        uploads = [s for s in deep["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")]
+        self.assertEqual(1, len(uploads))
+        self.assertEqual("${{ startsWith(matrix.shard, 'canonical-') }}", uploads[0]["if"])
+        self.assertEqual({"name": "nfl-${{ matrix.shard }}",
+                          "path": "${{ runner.temp }}/${{ matrix.shard }}.json",
+                          "if-no-files-found": "error", "overwrite": True}, uploads[0]["with"])
+        gate = self.jobs["merge-gate"]
+        downloads = [s for s in gate["steps"] if s.get("uses", "").startswith("actions/download-artifact@")]
+        self.assertEqual(["nfl-canonical-legacy", "nfl-canonical-transition"],
+                         [s["with"]["name"] for s in downloads])
+        comparison = [s for s in gate["steps"] if "--compare-reports" in s.get("run", "")]
+        self.assertEqual(1, len(comparison))
+        for step in downloads + comparison:
+            self.assertEqual("${{ needs.selector.outputs.deep_nfl == 'true' && needs.deep-nfl.result == 'success' }}", step["if"])
+            self.assertNotIn("continue-on-error", step)
+        self.assertIn("canonical-legacy.json", comparison[0]["run"])
+        self.assertIn("canonical-transition.json", comparison[0]["run"])
+        self.assertLess(gate["steps"].index(comparison[0]), next(
+            i for i, step in enumerate(gate["steps"]) if "tools/ci_merge_gate.py" in step.get("run", "")))
+
+    def test_canonical_report_comparison_rejects_wrong_base_missing_or_drifting_evidence(self):
+        from copy import deepcopy
+        from tools.tests.test_nfl_source_canonical_migration_replay import (
+            LEGACY_PILOT, compare_arm_reports,
+        )
+        base = "a" * 40
+        inventory = {LEGACY_PILOT.as_posix(): [0o644, "b" * 64],
+                     "data-source/example.json": [0o644, "c" * 64]}
+        old = {"version": 1, "arm": "legacy", "base": base, "observation": 2026,
+               "pilotBlob": "d" * 40, "inventories": [deepcopy(inventory) for _ in range(3)],
+               "results": ["e" * 64, "f" * 64]}
+        new = dict(deepcopy(old), arm="transition")
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "legacy.json", Path(tmp) / "transition.json"
+            a.write_text(json.dumps(old), encoding="utf-8")
+            b.write_text(json.dumps(new), encoding="utf-8")
+            compare_arm_reports(a, b, base)
+            for label, change in (
+                ("wrong base", lambda x: x.update(base="0" * 40)),
+                ("wrong arm", lambda x: x.update(arm="legacy")),
+                ("wrong pilot", lambda x: x.update(pilotBlob="0" * 40)),
+                ("missing inventory", lambda x: x["inventories"].pop()),
+                ("missing path", lambda x: x["inventories"][0].pop("data-source/example.json")),
+                ("mode mismatch", lambda x: x["inventories"][0]["data-source/example.json"].__setitem__(0, 0o600)),
+                ("digest mismatch", lambda x: x["results"].__setitem__(0, "0" * 64)),
+                ("second drift", lambda x: x["inventories"][2]["data-source/example.json"].__setitem__(1, "0" * 64)),
+            ):
+                candidate = deepcopy(new)
+                change(candidate)
+                b.write_text(json.dumps(candidate), encoding="utf-8")
+                with self.subTest(label=label), self.assertRaises(AssertionError):
+                    compare_arm_reports(a, b, base)
+            b.unlink()
+            with self.assertRaises(FileNotFoundError):
+                compare_arm_reports(a, b, base)
 
     def test_dispatch_scope_options_cover_full_and_every_deep_group(self):
         options = self.workflow[True]["workflow_dispatch"]["inputs"]["scope"]["options"]

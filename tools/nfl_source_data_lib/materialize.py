@@ -348,6 +348,16 @@ def _materialize_converged(
     # second materialization. A changed exclusion set fails before writes.
     first_pass_suspensions: frozenset[str] | None = None
     first_pass_holds: list[dict[str, Any]] | None = None
+    first_pass_bridge_holds: list[dict[str, Any]] | None = None
+
+    def check_bridge_holds(result: dict[str, Any]) -> dict[str, Any]:
+        nonlocal first_pass_bridge_holds
+        bridge_holds = result.get("newBridgeHolds", [])
+        if first_pass_bridge_holds is None:
+            first_pass_bridge_holds = bridge_holds
+        elif first_pass_bridge_holds != bridge_holds:
+            raise IdentityRedirectError("new bridge hold set changed; discard candidate")
+        return result
 
     def run_pass() -> dict[str, Any]:
         nonlocal receipts, initial_migration, first_pass_suspensions, first_pass_holds
@@ -356,15 +366,18 @@ def _materialize_converged(
             if initial_migration is not None:
                 result = _materialize(repo_root, datasets, persist_reviewed=True,
                                       _reviewed_suspensions=suspended,
-                                      _migration_receipts=initial_migration)
+                                      _migration_receipts=initial_migration,
+                                      _first_pass_bridge_holds=first_pass_bridge_holds)
                 initial_migration = None
             elif suspended is None:
-                result = _materialize(repo_root, datasets, persist_reviewed=True)
+                result = _materialize(repo_root, datasets, persist_reviewed=True,
+                                      _first_pass_bridge_holds=first_pass_bridge_holds)
             else:
                 result = _materialize(repo_root, datasets, persist_reviewed=True,
                                       _reviewed_suspensions=suspended, force=force,
                                       _first_pass_suspensions=first_pass_suspensions,
-                                      _first_pass_secondary_holds=first_pass_holds)
+                                      _first_pass_secondary_holds=first_pass_holds,
+                                      _first_pass_bridge_holds=first_pass_bridge_holds)
             # Defend the invocation boundary as well as the pre-write check.
             if suspended is not None:
                 _require_stable_reviewed_suspensions(suspended, first_pass_suspensions)
@@ -376,14 +389,17 @@ def _materialize_converged(
                 elif first_pass_holds != holds:
                     raise IdentityRedirectError("reviewed secondary hold set changed; discard candidate")
             receipts = result.pop("_reviewedMergeReceipts")
-            return result
+            return check_bridge_holds(result)
         if receipts is None:
-            return _materialize(repo_root, datasets, force=force)
-        result = _materialize(repo_root, datasets, force=force, reviewed_previous=receipts)
+            return check_bridge_holds(_materialize(
+                repo_root, datasets, force=force,
+                _first_pass_bridge_holds=first_pass_bridge_holds))
+        result = _materialize(repo_root, datasets, force=force, reviewed_previous=receipts,
+                              _first_pass_bridge_holds=first_pass_bridge_holds)
         # A pass may report nothing new once the duplicate has disappeared.
         # Only the validated whole receipts, never absence, carry forward.
         receipts = result.pop("_reviewedMergeReceipts")
-        return result
+        return check_bridge_holds(result)
 
     result = run_pass()
     # Identity resolution reads its own persisted state, so a run that changed the identity,
@@ -425,6 +441,7 @@ def _materialize(
     _migration_receipts: list[dict[str, Any]] | None = None,
     _first_pass_suspensions: frozenset[str] | None = None,
     _first_pass_secondary_holds: list[dict[str, Any]] | None = None,
+    _first_pass_bridge_holds: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """One full materializer pass; callers own convergence and publication.
 
@@ -492,6 +509,11 @@ def _materialize(
     _require_stable_reviewed_suspensions(_reviewed_suspensions, _first_pass_suspensions)
     if _first_pass_secondary_holds is not None and _first_pass_secondary_holds != secondary_holds:
         raise IdentityRedirectError("reviewed secondary hold set changed; discard candidate")
+    bridge_holds = [w for w in identity_warnings if w.get("Kind") == "new-secondary-provider-bridge-held"]
+    if _first_pass_bridge_holds is not None and _first_pass_bridge_holds != bridge_holds:
+        raise IdentityRedirectError("new bridge hold set changed; discard candidate")
+    if force and bridge_holds:
+        raise IdentityRedirectError("forced repair has disputed new provider bridges; resolve before writing")
     if force and secondary_holds:
         raise IdentityRedirectError("forced repair has disputed secondary tokens; resolve before writing")
     if _reviewed_suspensions:
@@ -625,6 +647,15 @@ def _materialize(
         historical_claims,
     )
     provider_mapping_payload = _retire_all(provider_mapping_payload)
+    for hold in bridge_holds:
+        checks = ((hold["Provider"], hold["ExternalID"], hold["RetainedCanonicalPlayerID"]),
+                  ("GSIS", hold["GSIS"], hold["ClaimedCanonicalPlayerID"]),
+                  ("MFL", hold["MFLID"], hold["RetainedCanonicalPlayerID"]))
+        if reviewed := hold.get("PreservedReviewedSuppression"):
+            checks += (("GSIS", reviewed["GSIS"], reviewed["TargetCanonicalPlayerID"]),)
+        if any(provider_mapping_lookup(provider_mapping_payload, provider, external, observation_season) != owner
+               for provider, external, owner in checks):
+            raise IdentityRedirectError("new bridge hold mapping ownership changed after historical replay")
     for hold in secondary_holds:
         token = (hold["Provider"], hold["ExternalID"])
         # A later replay or reconciliation must not recreate the held interval.
@@ -773,6 +804,7 @@ def _materialize(
         # the workflow Job Summary; kept in the JSON result like the counters around it).
         "identityWarnings": identity_warnings,
         **({"reviewedSecondaryHolds": secondary_holds} if _reviewed_suspensions is not None else {}),
+        **({"newBridgeHolds": bridge_holds} if bridge_holds or _reviewed_suspensions is not None else {}),
         "redirectLedgerCount": len(redirect_ledger),
         # Entries whose merge already converged in the persisted identities (informational, kept in
         # the JSON result because the workflow parses the whole log as one JSON document).
@@ -799,3 +831,4 @@ def _materialize(
         "auditChanged": audit_changed,
         "audit": audit,
     }
+

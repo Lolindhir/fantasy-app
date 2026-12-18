@@ -55,6 +55,44 @@ class ConvergenceVisibilityTests(unittest.TestCase):
         self.assertTrue(result["converged"])
         self.assertEqual([WARNING], result["identityWarnings"])
 
+    def test_bridge_hold_set_is_frozen_across_all_convergence_modes(self):
+        hold = {"Kind": "new-secondary-provider-bridge-held", "Provider": "PFR",
+                "ExternalID": "Test00", "GSIS": "00-0000001", "MFLID": "300",
+                "ClaimedCanonicalPlayerID": "A", "RetainedCanonicalPlayerID": "B",
+                "AffectedCanonicalPlayerIDs": ["A", "B"]}
+        modes = ({}, {"reviewed_previous": []}, {"persist_reviewed": True},
+                 {"persist_reviewed": True, "isolate_reviewed_drift": True},
+                 {"persist_reviewed": True, "isolate_reviewed_drift": True, "migration_receipts": []})
+        for mode in modes:
+            for initial, later in (([hold], [hold]), ([], [hold]), ([hold], [])):
+                with self.subTest(mode=mode, initial=initial, later=later):
+                    calls = []
+                    def pass_result(root, datasets, **kwargs):
+                        self.assertEqual(None if not calls else initial, kwargs["_first_pass_bridge_holds"])
+                        first = not calls
+                        calls.append(kwargs)
+                        result = dict(CHANGED if first else SETTLED,
+                                      newBridgeHolds=initial if first else later)
+                        if "reviewed_previous" in mode or mode.get("persist_reviewed"):
+                            result["_reviewedMergeReceipts"] = []
+                        return result
+                    with mock.patch.object(materialize_module, "_materialize", side_effect=pass_result), \
+                         mock.patch.object(materialize_module, "_final_reviewed_candidate", return_value={}) as shadow, \
+                         mock.patch.object(materialize_module, "_final_persisted_reviewed_ledger", return_value={}) as v2:
+                        if initial != later:
+                            with self.assertRaisesRegex(ir.IdentityRedirectError, "new bridge hold set changed"):
+                                materialize_module._materialize_converged(ROOT, {}, **mode)
+                            shadow.assert_not_called()
+                            v2.assert_not_called()
+                        else:
+                            result = materialize_module._materialize_converged(ROOT, {}, **mode)
+                            self.assertTrue(result["converged"])
+                            self.assertEqual(initial, result["newBridgeHolds"])
+                    self.assertEqual(2, len(calls))
+                    if not mode:
+                        self.assertNotIn("reviewed_previous", calls[1])
+                        self.assertNotIn("persist_reviewed", calls[1])
+
     def test_state_that_never_settles_is_not_converged(self):
         result, calls = run([dict(CHANGED, identityWarnings=[]) for _ in range(10)])
         self.assertEqual(1 + materialize_module._CONVERGENCE_EXTRA_PASSES, calls)
@@ -110,8 +148,9 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
         )
 
     def test_exact_receipt_survives_later_pass_without_observations(self):
-        def pass_result(root, datasets, *, force, reviewed_previous):
+        def pass_result(root, datasets, *, force, reviewed_previous, _first_pass_bridge_holds):
             first = not reviewed_previous
+            self.assertEqual(None if first else [], _first_pass_bridge_holds)
             receipts = self.collect(self.applications if first else [], reviewed_previous)
             return dict(CHANGED if first else SETTLED, _reviewedMergeReceipts=receipts)
 
@@ -269,7 +308,7 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
                 mock.patch.object(materialize_module, "_materialize", return_value=dict(SETTLED)) as run_pass, \
                 mock.patch.object(materialize_module, "_final_reviewed_candidate") as final:
             result = materialize_module.materialize(ROOT, {})
-        run_pass.assert_called_once_with(ROOT, {}, force=False)
+        run_pass.assert_called_once_with(ROOT, {}, force=False, _first_pass_bridge_holds=None)
         self.assertNotIn("reviewedLedgerCandidate", result)
         final.assert_not_called()
 

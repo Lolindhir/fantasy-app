@@ -106,19 +106,25 @@ def consumer_inventory_digest(files):
                                      separators=(",", ":")).encode()).hexdigest()
 
 
+def inventory_differences(actual, expected):
+    return sorted(path for path in actual.keys() | expected.keys()
+                  if actual.get(path) != expected.get(path))
+
+
 def assert_consumer_inventory(self, actual, expected):
-    actual, expected = consumer_inventory(actual), consumer_inventory(expected)
-    differences = sorted(path for path in actual.keys() | expected.keys()
-                         if actual.get(path) != expected.get(path))
+    differences = inventory_differences(consumer_inventory(actual), consumer_inventory(expected))
     self.assertFalse(differences,
                      f"Consumer input equivalence failed: {len(differences)}: {differences[:25]}")
 
 
 def projected_consumer_input(self, root, candidate, files):
-    """Test-only fixture from the same accepted V1 commit, not a producer.
+    """Project exact approved V2 deltas from a pinned, independently built V1 inventory.
 
-    The full independent migration must prove exact equivalence before this
-    fixture counts as consumer validation. Changed source evidence fails closed.
+    This is test-only projection, not a producer or admission grant. The caller
+    may supply the original accepted tree (Consumer Restore) or the real V1
+    reference result (migration parity). Match every projected input byte to
+    that inventory and leave all other paths/modes/hashes untouched. Consumer
+    Restore evidence only counts for an identical actual consumer inventory.
     """
     from nfl_source_data_lib.common import current_source_season
 
@@ -127,6 +133,11 @@ def projected_consumer_input(self, root, candidate, files):
         for hold in EXPECTED_CONSUMER_HOLDS
     }
     baseline_bytes = {path: (root / path).read_bytes() for path in paths}
+    baseline_ledger = (root / LEDGER).read_bytes()
+    for path, raw in {**baseline_bytes, LEDGER.as_posix(): baseline_ledger}.items():
+        self.assertIn(path, files)
+        self.assertEqual(files[path][1], hashlib.sha256(raw).hexdigest(),
+                         f"V1 projection baseline inventory mismatch: {path}")
     _, changes = predict_secondary_hold_bytes(
         self, root, baseline_bytes, EXPECTED_CONSUMER_HOLDS, current_source_season(root),
     )
@@ -223,7 +234,10 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             print(f"#1768 committed V2 full writer strict no-op/reader parity: PASS base={base}", flush=True)
             return
         candidate = verified_current_migration_candidate(self, SOURCE)
-        _, consumer_expected = projected_consumer_input(self, SOURCE, candidate, original[0])
+        # Keep the existing original-tree Consumer Restore projection as a
+        # separate evidence basis. It is not necessarily the output of normal
+        # V1 refresh on this raw tree (e.g. accepted raw ahead of generated data).
+        _, original_consumer_expected = projected_consumer_input(self, SOURCE, candidate, original[0])
         expected_receipts = candidate["ReviewedMergeReceipts"]
         self.assertEqual(45, len(expected_receipts))
         self.assertEqual(65, sum(len(row["Duplicates"]) for row in expected_receipts))
@@ -282,6 +296,26 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             from nfl_source_data_lib.common import current_source_season
             reference_mapping_evidence = capture_persisted_mapping_evidence(root)
             observation_season = current_source_season(root)
+            # The migration receipt/redirect grant remains pinned to the original
+            # ledger. A normal refresh may change source products, but must not
+            # silently change the approved migration/redirect population.
+            self.assertEqual(load_ledger(SOURCE), reference_automatic)
+            self.assertEqual(original_effective, reference_effective)
+            self.assertEqual((SOURCE / LEDGER).read_bytes(), reference_ledger_bytes)
+            # Independently predict the output from the actual V1 reference,
+            # BEFORE V2 is run. Never derive an approved digest from V2 output.
+            _, consumer_expected = projected_consumer_input(self, root, candidate, reference[0])
+            refreshed_consumer_paths = inventory_differences(
+                consumer_inventory(consumer_expected), consumer_inventory(original_consumer_expected))
+            print("MIGRATION_REFERENCE_BASELINE " + json.dumps({
+                "InputCommit": base,
+                "V1RefreshPaths": inventory_differences(reference[0], initial[0]),
+                "OriginalConsumerProjection": consumer_inventory_digest(original_consumer_expected),
+                "ReferenceConsumerProjection": consumer_inventory_digest(consumer_expected),
+                "ConsumerFixtureMatchesReference": not refreshed_consumer_paths,
+                "DivergingConsumerPaths": refreshed_consumer_paths,
+                "ExpectedMigrationOutputSHA256": migration_inventory_sha256(consumer_expected),
+            }, sort_keys=True), flush=True)
             print(f"#1768 current V1 full reference: PASS "
                   f"elapsed={time.monotonic()-first_start:.1f}s "
                   f"changed={len(changed_paths(root))}", flush=True)
@@ -327,6 +361,10 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
                         }, sort_keys=True), flush=True)
                     print("MIGRATION_REJECTION_CHANGED_PATHS " + json.dumps(
                         sorted(changed_paths(root))), flush=True)
+                    print("MIGRATION_REJECTION_OUTPUT_DIFF " + json.dumps({
+                        "ExpectedSHA256": migration_inventory_sha256(consumer_expected),
+                        "DifferingPaths": inventory_differences(shadow_snapshot(root)[0], consumer_expected),
+                    }, sort_keys=True), flush=True)
                     raise
             self.assertIs(first["converged"], True)
             # A migration on accepted inputs must not silently change existing
@@ -352,6 +390,17 @@ class CurrentReviewedMigrationReplay(unittest.TestCase):
             assert_consumer_inventory(self, once[0], consumer_expected)
             print(f"#1768 actual migrated consumer input base={base} "
                   f"sha256={consumer_inventory_digest(once[0])}", flush=True)
+            # The complete independent V1/V2 parity is mandatory and exact.
+            # A Consumer Restore run on a different projected tree is NOT
+            # activation evidence. Track this separately from migration parity:
+            # the real cutover still requires matching actual consumer proof
+            # on a freshly accepted/reviewed V1 basis. Never waive that gate.
+            if refreshed_consumer_paths:
+                print("MIGRATION_CONSUMER_EVIDENCE_PENDING: original-tree projection differs; "
+                      "requires matching actual Consumer Restore proof before activation", flush=True)
+            else:
+                assert_consumer_inventory(self, once[0], original_consumer_expected)
+                print("MIGRATION_CONSUMER_EVIDENCE_BASIS_MATCH: original-tree projection equals actual migration", flush=True)
             impact = compare_persisted_mapping_evidence(
                 reference_mapping_evidence, capture_persisted_mapping_evidence(root),
                 observation_season=observation_season,
