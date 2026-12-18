@@ -570,34 +570,45 @@ conflictPreflight:
       are separate, separately approved steps.
   newCrosswalkBridgeHold:
     issue: 1895
-    status: shared-v1-v2-approved-review-required
+    status: shared-v1-v2-raw-preflight-approved-review-required
     rule: >
-      Only a direct new nflverse.players PFR/ESPN/PFF edge between two persisted
-      identities with distinct verified anchor ownership may be held. The provider-only
-      owner requires unique current FF and MFL evidence; reviewed, Sleeper, third-owner,
-      ambiguous and multi-edge cases remain hard failures, except for one narrowly proven
-      owner-preserving active current-season exact nflverse.players PFR suppression:
-      its retained source owner and token must be exactly the held edge's existing owner
-      and token; the old target must be an independent persisted GSIS identity outside
-      all colliding components, with a unique current NFL row whose old claim is absent.
-      No other declaration may reference the bridge anchors, participants or old target
-      and GSIS. The existing suppression is never excluded or altered; the normal
-      reviewed checks run on the fresh graph, with additional proof of unchanged old
-      target tokens and current GSIS mapping after historical replay. A rejected hold
-      reports the actual rejecting component and reason, not only the first graph collision.
-      All eligible disjoint components
-      are retried together once using fresh candidates, with only the exact in-memory edge
-      suppressed before anchor normalization. Existing tokens, identity owners and
-      current GSIS/provider/MFL ownership must survive graph and historical replay; forced
-      repairs and unstable holds fail closed. No raw or reviewed decision is changed.
-      Robert approved the shared graph rule for V1 and V2; the same bounded retry applies
-      to production materialization, preflight and the population audit. V1 retains its
-      ledger schema and strict reviewed-decision handling. V2 activation remains
-      separately gated; merge and production use require CI, Deep and independent review.
+      Inventory disputed new strong secondary claims (PFR, ESPN, PFF) of all
+      nflverse.players rows against persisted GSIS and provider ownership before
+      FF/DOB normalization or component construction. A graph exception is not
+      a prerequisite: a DOB veto can otherwise create a new weak-only shell.
+      Classify independent raw witness scopes together. Hold only an exact new
+      edge between two persisted identities with distinct verified anchor
+      ownership, unique current FF/MFL witness for the provider-only owner,
+      noncontradictory seasonal mappings, and no competing GSIS/Sleeper/third
+      owner, overlapping scope or other protected evidence. A rejected proposal
+      never bypasses the normal graph/decision guards; a genuine unresolved
+      component collision or a new identity claiming a persisted token within
+      a disputed scope must fail closed. Existing-owner ambiguities already
+      safely handled by the ordinary mapping layer need not stop unrelated work.
+      Protect reviewed IDs and typed (Provider, ExternalID) references; equal
+      external digits across unrelated provider namespaces are not evidence of
+      involvement. Unknown/untyped references remain conservatively protected.
+      Permit the already validated effective exact owner-preserving PFR
+      suppression only when its retained owner/token and old independent GSIS
+      target/source-claim absence are re-proven. Use the existing carry-forward
+      decision validator across observation seasons; do not extend or exclude
+      any declaration. A rejected hold reports the actual rejecting scope(s).
+      Apply eligible disjoint holds in one fresh graph, never expand the hold set
+      in response to a failure. Only the exact in-memory source field is held.
+      Verify existing tokens, identity owners and current GSIS/provider/MFL
+      ownership across graph and historical replay, stable convergence, strict
+      no-op and unchanged raw files; forced repairs or changed holds fail closed.
+      All holds emit deterministic review evidence. Fantasy relevance only sets
+      review urgency and cannot prove identity or allow guessing/transfers;
+      incomplete relevance evidence is unknown. This approved bounded preflight
+      is shared by V1/V2, preflight and population audit, not a blanket exception
+      for every provider or ambiguity. V1 ledger and ordinary reviewed guards
+      remain unchanged; merge and V2 activation separately gated by CI, Deep,
+      independent review and required matching consumer evidence.
   notYetApproved:
     - automatic application of proposals
     - publication of the shared crosswalk bridge rule before CI, Deep and independent review pass
-    - quarantine of any other single conflict instead of a global stop
+    - broadening quarantine beyond independently proven source-claim or existing reviewed/mapping isolation boundaries
 
 boundaries:
   - data-source/nfl owns provider-independent NFL-domain identities and historical provider mappings; the path name does not imply NFL-issued identifiers.

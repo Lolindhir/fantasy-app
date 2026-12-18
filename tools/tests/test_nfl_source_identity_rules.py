@@ -12,6 +12,7 @@ from nfl_source_data_lib.identity import (
     _can_merge_on_anchor,
     _seed_for_component,
     _plan_new_bridge_holds,
+    _raw_bridge_hold_groups,
     _verify_new_bridge_holds,
 )
 
@@ -1226,6 +1227,114 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
                 self.assertEqual(results[0], results[1])
             self.assertEqual(raw_before, (nfl.read_bytes(), ff.read_bytes(), persisted.read_bytes()))
 
+    def test_raw_inventory_precedes_dob_veto_and_is_provider_independent(self):
+        import csv
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from nfl_source_data_lib.identity import build_identities, _build_identities_attempt
+
+        # Actual Brandon Harrison-shaped failure: the unheld contradiction
+        # strips the FF anchor and creates an ambiguous weak-only shell.
+        for provider, external, field in (("PFR", "HarrBr99", "pfr_id"),
+                                          ("ESPN", "100001", "espn_id"),
+                                          ("PFF", "100002", "pff_id")):
+            with self.subTest(provider=provider), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                persisted = root / "data-source/nfl/identities/players.json"
+                persisted.parent.mkdir(parents=True)
+                target, retained = "NFLP-" + "a" * 20, "NFLP-" + "b" * 20
+                gsis, mfl = "00-0025531", "8824"
+                players = [{"CanonicalPlayerID": target, "Name": "Brandon Harrison", "BirthDate": "1984-04-29",
+                            "Position": "DB", "IDs": {"GSIS": gsis}},
+                           {"CanonicalPlayerID": retained, "Name": "Brandon Harrison", "BirthDate": "1985-04-29",
+                            "Position": "DB", "IDs": {provider: external, "MFL": mfl}}]
+                persisted.write_text(json.dumps({"Players": players}), encoding="utf-8")
+                nfl = [{"gsis_id": gsis, field: external, "display_name": "Brandon Harrison",
+                        "birth_date": "1984-04-29", "position": "DB"}]
+                ff = [{field: external, "mfl_id": mfl, "name": "Brandon Harrison",
+                       "birthdate": "1985-04-29", "position": "DB"}]
+                self.assertEqual(1, len(_raw_bridge_hold_groups(players, nfl, ff)))
+                datasets = {}
+                for name, rows in (("nflverse.players", nfl), ("nflverse.ff-player-ids", ff)):
+                    path = root / (name + ".csv")
+                    with path.open("w", encoding="utf-8", newline="") as handle:
+                        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                        writer.writeheader()
+                        writer.writerows(rows)
+                    datasets[name] = SimpleNamespace(raw_path=path)
+                snapshot = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+                with (patch("nfl_source_data_lib.identity.historical_weekly_roster_identity_candidates", return_value=[]),
+                      patch("nfl_source_data_lib.identity.sleeper_player_candidates", return_value=([], []))):
+                    unheld = _build_identities_attempt(root, datasets, 2026)
+                    self.assertGreater(len(unheld[0]), 2)
+                    self.assertTrue(any(c["Provider"] == "MFL" and c["ExternalID"] == mfl
+                                        and c["CanonicalPlayerID"] not in {target, retained} for c in unheld[3]))
+                    for season in (2026, 2027):
+                        for isolate in (False, True):
+                            warnings = []
+                            result = build_identities(root, datasets, season, warnings=warnings,
+                                                      _isolate_reviewed_drift=isolate)
+                            self.assertEqual({target, retained}, {row["CanonicalPlayerID"] for row in result[0]})
+                            self.assertFalse(result[4])
+                            self.assertEqual([provider], [w["Provider"] for w in warnings])
+                            self.assertEqual({retained}, {c["CanonicalPlayerID"] for c in result[3] if c["Provider"] == "MFL" and c["ExternalID"] == mfl})
+                            self.assertEqual(result, build_identities(root, datasets, season,
+                                                                     _isolate_reviewed_drift=isolate))
+                self.assertEqual(snapshot, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
+
+    def test_review_protection_uses_provider_namespace_and_keeps_untyped_guard(self):
+        import json
+        groups, players, nfl, ff = self.fixture()
+        players[1]["IDs"]["MFL"] = ff[0]["mfl_id"] = "8824"
+        groups = _raw_bridge_hold_groups(players, nfl, ff)
+        # A reviewed assignment of the same digits in another namespace
+        # does not protect unrelated MFL ownership (real Nacua/Harrison case).
+        def plan(entry):
+            return self.plan(groups, players, nfl, ff,
+                             protected=json.dumps({"Adjudications": [entry]}))
+        self.assertEqual(1, len(plan({"ProviderAssignments": [{"Provider": "Sleeper", "ExternalID": "8824"}]})))
+        for entry in ({"ProviderAssignments": [{"Provider": "MFL", "ExternalID": "8824"}]},
+                      {"ExternalID": "8824"},
+                      {"Provider": "unknown-provider", "ExternalID": "8824"},
+                      {"IndependentAnchors": [{"TargetProvider": "ESPN", "DuplicateProvider": "MFL", "ExternalID": "8824"}]},
+                      {"ReviewedBirthDateCorrection": {"MFL": "8824"}},
+                      {"TargetCanonicalPlayerID": players[1]["CanonicalPlayerID"]}):
+            with self.subTest(entry=entry):
+                self.assertEqual([], plan(entry))
+
+    def test_unisolatable_disputed_scope_cannot_create_new_shell(self):
+        from nfl_source_data_lib.identity import _verify_no_new_disputed_shells
+        groups, players, _, _ = self.fixture()
+        # Existing ambiguity may remain; never publish a new shell carrying
+        # the previous owner's token, even if it is only a temporal claim.
+        new = {"CanonicalPlayerID": "NFLP-" + "c" * 20, "IDs": {}}
+        _verify_no_new_disputed_shells(players, players, groups, [], [])
+        claim = {"Provider": "MFL", "ExternalID": "200", "CanonicalPlayerID": new["CanonicalPlayerID"]}
+        with self.assertRaisesRegex(ValueError, "new identity in disputed raw bridge claim"):
+            _verify_no_new_disputed_shells(players, players + [new], groups, [claim], [])
+        with self.assertRaisesRegex(ValueError, "new identity in disputed raw bridge scope"):
+            _verify_no_new_disputed_shells(players, players + [dict(new, IDs={"MFL": "200"})], groups, [], [])
+        _verify_no_new_disputed_shells(players, players + [dict(new, IDs={"MFL": "201"})], groups, [], [])
+
+    def test_raw_preflight_includes_third_owner_and_overlapping_groups(self):
+        _, players, nfl, ff = self.fixture()
+        third = {"CanonicalPlayerID": "NFLP-" + "c" * 20, "IDs": {"GSIS": "00-0000003", "PFF": "333"}}
+        players.append(third)
+        nfl[0]["pff_id"] = "333"
+        groups = _raw_bridge_hold_groups(players, nfl, ff)
+        self.assertEqual(3, len(groups[0]["CanonicalPlayerIDs"]))
+        self.assertEqual([], self.plan(groups, players, nfl, ff))
+        nfl[0].pop("pff_id")
+        nfl.append({"gsis_id": "00-0000003", "pfr_id": "Test00"})
+        groups = _raw_bridge_hold_groups(players, nfl, ff)
+        self.assertEqual(2, len(groups))
+        # Even if the groups are independent in input order they share a
+        # retained token, and the original proof must refuse their effects.
+        self.assertEqual([], self.plan(groups, players, nfl, ff))
+        self.assertEqual(groups, _raw_bridge_hold_groups(players, list(reversed(nfl)), ff))
+
     def test_hard_rejections(self):
         from copy import deepcopy
         for reason in ("third-owner", "duplicate-raw", "missing-mfl", "sleeper",
@@ -1397,6 +1506,15 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
                 self.assertEqual("active", current_identity_adjudication_state(root, 2026)[1][0]["Status"])
                 results.append((result, warnings))
             self.assertEqual(results[0], results[1])
+            # Suppression is already a carry-forward decision under the ordinary
+            # current-state loader. Holding the distinct new claim must not
+            # impose a competing artificial exact-year expiration.
+            self.assertEqual("active", current_identity_adjudication_state(root, 2027)[1][0]["Status"])
+            for isolate in (False, True):
+                warnings = []
+                rollover = build_identities(root, datasets, 2027, warnings=warnings,
+                                            _isolate_reviewed_drift=isolate)
+                self.assertEqual(results[0], (rollover, warnings))
             self.assertEqual(snapshot, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
             # Excluding the decision remains a hard stop, and the message
             # identifies the rejecting group rather than only the first Banta pair.
