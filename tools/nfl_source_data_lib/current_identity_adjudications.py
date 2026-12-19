@@ -390,7 +390,20 @@ def _validate_pair_rule_merge(
         normalized.append({"Provider": token[0], "ExternalID": token[1]})
     if item.get("ContaminatedTokens") is not None:
         raise ValueError(f"{context}.ContaminatedTokens is not allowed for a '{PAIR_RULE}' merge")
+    extra: dict[str, Any] = {}
+    shells = item.get("ReviewedEmptyShells")
+    if shells is not None:
+        # An app-era shell (no provider ID, no birth date) that only holds a stale mapping of the
+        # pair's token may be merged with the pair; the state check verifies it is really empty.
+        if (not isinstance(shells, list) or not shells
+                or not all(isinstance(v, str) and v in normalized_duplicates for v in shells)
+                or len(set(shells)) != len(shells)):
+            raise ValueError(
+                f"{context}.ReviewedEmptyShells must list distinct IDs that are also DuplicateCanonicalPlayerIDs"
+            )
+        extra["ReviewedEmptyShells"] = sorted(shells)
     return {
+        **extra,
         "DuplicateCanonicalPlayerIDs": sorted(normalized_duplicates),
         "IndependentAnchors": [
             {"Kind": _MERGE_ANCHOR_ATTRIBUTES, "Fields": sorted(str(v) for v in anchors[0]["Fields"]),
