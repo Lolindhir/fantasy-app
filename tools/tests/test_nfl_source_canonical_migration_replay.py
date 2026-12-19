@@ -29,6 +29,7 @@ from canonical_routing import (COMBINE_DATASET, COMBINE_ROUTING, FamilyRouting,
 from ci_tier import deep_only
 from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 from nfl_source_data_lib.common import current_source_season, load_registry
+from nfl_source_data_lib.identity_redirect import identity_ledger_schema
 from nfl_source_data_lib.materialize import _materialize, materialize
 from nfl_source_data_lib.publication_shadow import (
     assert_shadow_noop, shadow_snapshot, validate_shadow_write_set,
@@ -99,7 +100,9 @@ def scratch_checkout(base: str):
 
 # The public entry point wraps _materialize in the convergence loop (Issue #1779) and adds these
 # call-level fields; the routed arm calls _materialize directly. Compare only the shared result.
-_WRAPPER_ONLY_KEYS = ("converged", "convergencePasses")
+# reviewedLedgerCandidate is added only by the converging wrapper; the ledger
+# bytes themselves are compared through the complete file inventory.
+_WRAPPER_ONLY_KEYS = ("converged", "convergencePasses", "reviewedLedgerCandidate")
 
 
 def digest_result(result: dict) -> str:
@@ -168,6 +171,15 @@ class CanonicalMigrationReplay(unittest.TestCase):
             def replay(commit):
                 if legacy_reference and COMBINE_ROUTING.mode is RouteMode.LEGACY:
                     return materialize(root, datasets, force=False)
+                if identity_ledger_schema(root) == 2:
+                    # Persisted V2 (#1768): the public writer always selects
+                    # isolated V2, so the routed shadow must use the same mode.
+                    result = _materialize(root, datasets, shadow_commit=commit,
+                                          shadow_routing=routing, force=False,
+                                          persist_reviewed=True, _reviewed_suspensions={})
+                    # Internal receipt hand-off, popped by the converging wrapper too.
+                    result.pop("_reviewedMergeReceipts", None)
+                    return result
                 return _materialize(root, datasets, shadow_commit=commit,
                                     shadow_routing=routing, force=False)
 

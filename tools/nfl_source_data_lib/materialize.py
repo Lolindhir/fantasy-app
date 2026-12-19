@@ -448,9 +448,12 @@ def _materialize(
     The routing shadow and V1 receipt collection remain test-only. V2 uses
     the same writer through the isolated, version-checked public entry.
     """
-    if persist_reviewed and (reviewed_previous is not None or shadow_commit is not None
+    # The Combine routing shadow (#1618) is test-only. Under persisted V2 it is
+    # permitted only on the isolated V2 path, exactly like the public writer.
+    if persist_reviewed and (reviewed_previous is not None
+                             or (shadow_commit is not None and _reviewed_suspensions is None)
                              or (force and _reviewed_suspensions is None)):
-        raise ValueError("V2 persistence shadow cannot combine with supplied receipts, unisolated force or routing shadow")
+        raise ValueError("V2 persistence shadow cannot combine with supplied receipts, unisolated force or unisolated routing shadow")
     if _migration_receipts is not None and force:
         raise ValueError("reviewed migration cannot combine with force")
     if reviewed_previous is not None and (shadow_commit is not None or force):
