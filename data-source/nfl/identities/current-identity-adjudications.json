@@ -8594,6 +8594,58 @@
       "ReviewedEmptyShells": [
         "NFLP-38088bd99442e6de6368"
       ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-roc-taylor-mfl-17085",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-086689fb7232091d55fd",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-00663e404b517e85b49d",
+        "NFLP-d114c8d6c49fabd6c1b6"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Roc Taylor (duplicate record)",
+      "Rationale": "The MFL-only record of Roc Taylor carries MFL 17085 like the target record, same name, position and birth date (2002-08-26). The empty app-era shell without birth date holds only a stale Tank01 mapping and is merged with the pair.",
+      "IndependentAnchors": [
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "BirthDate",
+            "NormalizedName"
+          ],
+          "Summary": "Roc Taylor: same normalized name and birth date, no contradicting provider key."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-086689fb7232091d55fd: birth date 2002-08-26, GSIS 00-0040531, MFL 17085. Duplicate NFLP-00663e404b517e85b49d: birth date 2002-08-26, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell NFLP-d114c8d6c49fabd6c1b6 (no birth date, no provider IDs) holds the stale Tank01 4431597 mapping and is merged with the pair."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-d114c8d6c49fabd6c1b6"
+      ],
+      "PairRule": "name-birthdate-no-contradiction",
+      "DuplicateTokens": [
+        {
+          "Provider": "MFL",
+          "ExternalID": "17085"
+        }
+      ]
     }
   ]
 }
