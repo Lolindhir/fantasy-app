@@ -7948,6 +7948,554 @@
           "Summary": "Audit fails: Canonical Sleeper player identity mismatch for 2563: platform=NFLP-773..., identity=None. Counterfactual: with the 2026-12-09 raw data the audit passes."
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-david-sills-mfl-14110",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-9de71a4427881b70c3fb",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-4435cff7729b2305d152",
+        "NFLP-fdb6fa5014dbd7579f3f"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "David Sills (duplicate record)",
+      "Rationale": "The MFL-only record of David Sills carries MFL 14110 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "14110",
+          "Summary": "Both records carry MFL 14110 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: David Sills, WR."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-9de71a4427881b70c3fb: birth date 1995-05-29, IDs ['CBS', 'ESB', 'ESPN', 'FantasyData', 'FantasyPros', 'GSIS', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01', 'Yahoo']. Duplicate NFLP-4435cff7729b2305d152: birth date 1996-05-29, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-fdb6fa5014dbd7579f3f"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1995-05-29",
+        "DuplicateBirthDate": "1996-05-29",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      },
+      "ReviewedEmptyShells": [
+        "NFLP-fdb6fa5014dbd7579f3f"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-james-proche-mfl-14848",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-900dbd4f6c37c7c56ee0",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-44ad02f49790afaa502f",
+        "NFLP-708b805d6ebd87ef2c0f"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "James Proche (duplicate record)",
+      "Rationale": "The MFL-only record of James Proche carries MFL 14848 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "14848",
+          "Summary": "Both records carry MFL 14848 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: James Proche, WR."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-900dbd4f6c37c7c56ee0: birth date 1996-09-20, IDs ['CBS', 'CFBRef', 'ESB', 'ESPN', 'FantasyData', 'FantasyPros', 'GSIS', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01', 'Yahoo']. Duplicate NFLP-44ad02f49790afaa502f: birth date 1996-09-21, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-708b805d6ebd87ef2c0f"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1996-09-20",
+        "DuplicateBirthDate": "1996-09-21",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      },
+      "ReviewedEmptyShells": [
+        "NFLP-708b805d6ebd87ef2c0f"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-colby-parkinson-mfl-14871",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-2d41f6dc8ceabc77226b",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-1a98ed69dfd54239fb7f",
+        "NFLP-d327ec06bbbad0b1916a"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Colby Parkinson (duplicate record)",
+      "Rationale": "The MFL-only record of Colby Parkinson carries MFL 14871 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "14871",
+          "Summary": "Both records carry MFL 14871 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Colby Parkinson, TE."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-2d41f6dc8ceabc77226b: birth date 1999-01-07, IDs ['CBS', 'CFBRef', 'ESB', 'ESPN', 'FantasyData', 'FantasyPros', 'GSIS', 'KTC', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01', 'Yahoo']. Duplicate NFLP-1a98ed69dfd54239fb7f: birth date 1999-01-08, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-d327ec06bbbad0b1916a"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-01-07",
+        "DuplicateBirthDate": "1999-01-08",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      },
+      "ReviewedEmptyShells": [
+        "NFLP-d327ec06bbbad0b1916a"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-sam-hartman-mfl-16587",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-4b3c97f8876389e5541c",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-7fa8ff89887143c98603"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Sam Hartman (duplicate record)",
+      "Rationale": "The MFL-only record of Sam Hartman carries MFL 16587 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16587",
+          "Summary": "Both records carry MFL 16587 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Sam Hartman, QB."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-4b3c97f8876389e5541c: birth date 1999-07-29, IDs ['CBS', 'ESB', 'ESPN', 'FantasyData', 'GSIS', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01']. Duplicate NFLP-7fa8ff89887143c98603: birth date 1998-10-15, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-d15e6f4152f34c0f177c"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "1999-07-29",
+        "DuplicateBirthDate": "1998-10-15",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      }
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-terrell-jennings-mfl-16957",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-0610fe3950eec1f2e67f",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-f9e8884f3b51b824d4ad",
+        "NFLP-0c5a211ff2858fb8dd2e"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Terrell Jennings (duplicate record)",
+      "Rationale": "The MFL-only record of Terrell Jennings carries MFL 16957 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "16957",
+          "Summary": "Both records carry MFL 16957 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Terrell Jennings, RB."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-0610fe3950eec1f2e67f: birth date 2001-01-03, IDs ['CBS', 'ESB', 'ESPN', 'FantasyData', 'FantasyPros', 'GSIS', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01']. Duplicate NFLP-f9e8884f3b51b824d4ad: birth date 2001-03-01, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-0c5a211ff2858fb8dd2e"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2001-01-03",
+        "DuplicateBirthDate": "2001-03-01",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      },
+      "ReviewedEmptyShells": [
+        "NFLP-0c5a211ff2858fb8dd2e"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-josh-williams-mfl-17359",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-316c9b73ab533ff5bd77",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-d8cc238933d3f8e36a9c",
+        "NFLP-e57578bef3318bfc3d60"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Josh Williams (duplicate record)",
+      "Rationale": "The MFL-only record of Josh Williams carries MFL 17359 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17359",
+          "Summary": "Both records carry MFL 17359 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Josh Williams, RB."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-316c9b73ab533ff5bd77: birth date 2000-06-09, IDs ['CBS', 'ESB', 'ESPN', 'FantasyData', 'FantasyPros', 'GSIS', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01']. Duplicate NFLP-d8cc238933d3f8e36a9c: birth date 2001-06-09, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-e57578bef3318bfc3d60"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2000-06-09",
+        "DuplicateBirthDate": "2001-06-09",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      },
+      "ReviewedEmptyShells": [
+        "NFLP-e57578bef3318bfc3d60"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-j-mari-taylor-mfl-17487",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-38a2c647aaceaa748d88",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-0302928f1e4d00cca39c",
+        "NFLP-a0ad415ecccce04a0eb2"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "J'Mari Taylor (duplicate record)",
+      "Rationale": "The MFL-only record of J'Mari Taylor carries MFL 17487 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17487",
+          "Summary": "Both records carry MFL 17487 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: J'Mari Taylor, RB."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-38a2c647aaceaa748d88: birth date 2002-03-15, IDs ['CBS', 'ESB', 'ESPN', 'FantasyData', 'FantasyPros', 'GSIS', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01']. Duplicate NFLP-0302928f1e4d00cca39c: birth date 2002-02-06, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-a0ad415ecccce04a0eb2"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2002-03-15",
+        "DuplicateBirthDate": "2002-02-06",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      },
+      "ReviewedEmptyShells": [
+        "NFLP-a0ad415ecccce04a0eb2"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-tanner-koziol-mfl-17644",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-03add1a5258d5b46ec01",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-6b968dc1e49810046910",
+        "NFLP-fdca22a3ad3a7d18e231"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Tanner Koziol (duplicate record)",
+      "Rationale": "The MFL-only record of Tanner Koziol carries MFL 17644 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17644",
+          "Summary": "Both records carry MFL 17644 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Tanner Koziol, TE."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-03add1a5258d5b46ec01: birth date 2004-01-28, IDs ['CBS', 'CFBRef', 'ESB', 'ESPN', 'FantasyData', 'FantasyPros', 'GSIS', 'KTC', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01']. Duplicate NFLP-6b968dc1e49810046910: birth date 2003-01-28, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-fdca22a3ad3a7d18e231"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2004-01-28",
+        "DuplicateBirthDate": "2003-01-28",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      },
+      "ReviewedEmptyShells": [
+        "NFLP-fdca22a3ad3a7d18e231"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-c-j-williams-mfl-17671",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-9c9d9b4c2faa3647cb2c",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-b863472b8298ca3c3e10",
+        "NFLP-23417ff0eeeb96137467"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "C.J. Williams (duplicate record)",
+      "Rationale": "The MFL-only record of C.J. Williams carries MFL 17671 like the target record, same name and position; the birth date differs only in the source data of the single-token record.",
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17671",
+          "Summary": "Both records carry MFL 17671 (the token that created the ambiguous conflict)."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: C.J. Williams, WR."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-9c9d9b4c2faa3647cb2c: birth date 2002-10-23, IDs ['CBS', 'ESB', 'ESPN', 'FantasyData', 'FantasyPros', 'GSIS', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar', 'Tank01']. Duplicate NFLP-b863472b8298ca3c3e10: birth date 2003-10-23, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-23417ff0eeeb96137467"
+        }
+      ],
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2002-10-23",
+        "DuplicateBirthDate": "2003-10-23",
+        "Basis": "Target carries GSIS and Sleeper; the single-token record is an MFL/ff-player-ids shell with a deviating birth date."
+      },
+      "ReviewedEmptyShells": [
+        "NFLP-23417ff0eeeb96137467"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-rohan-jones-mfl-17729",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-cba068350814eee48346",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-ad4ac627f06187a4a10c"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Rohan Jones (duplicate record)",
+      "Rationale": "The MFL-only record of Rohan Jones carries MFL 17729 like the target record, same name and position; birth date, name and position agree.",
+      "IndependentAnchors": [
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "BirthDate",
+            "NormalizedName"
+          ],
+          "Summary": "Rohan Jones: same normalized name and birth date, no contradicting provider key."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-cba068350814eee48346: birth date 2005-01-01, IDs ['CBS', 'ESB', 'ESPN', 'FantasyData', 'GSIS', 'MFL', 'NFL', 'NFLCom', 'OTC', 'PFF', 'PFR', 'Rotowire', 'Sleeper', 'Sportradar']. Duplicate NFLP-ad4ac627f06187a4a10c: birth date 2005-01-01, IDs ['MFL']."
+        },
+        {
+          "Source": "review 2026-12-19",
+          "Summary": "Owner approved the review proposal for this pair (thread 'Identity-Issue 1768 komplett abschließen'); no provider key contradicts."
+        },
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Empty app-era shell(s) with the same name and no provider ID hold stale Tank01 mappings and are merged with the pair: NFLP-60af69d11def45b210a0"
+        }
+      ],
+      "PairRule": "name-birthdate-no-contradiction",
+      "DuplicateTokens": [
+        {
+          "Provider": "MFL",
+          "ExternalID": "17729"
+        }
+      ]
     }
   ]
 }
