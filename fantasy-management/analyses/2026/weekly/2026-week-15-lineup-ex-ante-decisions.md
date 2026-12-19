@@ -1,0 +1,145 @@
+# Mighty Giants – Week 15 (2026): Ex-ante-Lineup-Entscheidungen gegen Flo (Halbfinale, Rückspiel)
+
+**Erfasst:** Samstag, 19.12.2026, ca. 22:45 MEZ (Europe/Berlin), vor SEA@PHI (Sa. 23:00). **Status:** laufende, vom Nutzer angeforderte Ex-ante-Akte, **noch nicht final**. Sie wird bis zum persönlichen Eingriffsschluss (Sonntag 19:00 MEZ, spätere Locks nur falls tatsächlich genutzt) als neue datierte Epoche ergänzt; frühere Epochen werden nicht überschrieben. Kein versiegelter Decision Record. Keine Sleeper-Mutation durch den Assistenten.
+
+**Outcome-Firewall:** Bereits beendete Spiele (u. a. McConkey, McCaffrey) gehen nur als Matchup-State ein, nicht als Begründung früherer Calls. Keine Aussagen über noch ausstehende Ergebnisse. Rankings sind als Stand zum jeweiligen Abruf gekennzeichnet; spätere Revisionen nicht still als Lock-Snapshot ausgeben.
+
+**Strategie-Abgleich:** Laut `fantasy-management/decisions/MIGHTY_GIANTS_STRATEGY.md` (v1.0) ist die Saison 2026 strategisch abgeschlossen; das betrifft Transaktionen, nicht die Aufstellung. Weekly-Ziel bleibt die beste legale Aufstellung für das tatsächliche Matchup. Keine Waiver-/Trade-Entscheidung in dieser Akte.
+
+## 1. Liga, Snapshot und Provenienz
+
+NFL Reise, 6 Teams, Full PPR (Rec 1,0, kein TE-Premium, Pass-TD 4), 13 Starter: 2 QB, 2 RB, 2 WR, 2 TE, 4 RB/WR/TE-FLEX, 1 K. Sleeper max_subs 3 (AutoSubs). Halbfinale über zwei Wochen gegen TeamID 3 (Flo); Hinspiel W14 mit 58,9 Punkten Rückstand verloren.
+
+| Quelle (origin/main 87c5253, 19.12. 21:41 UTC) | Blob-SHA | Zweck |
+|---|---|---|
+| public/data/League.json | b6c413ee9f8eaaf765780f4138e018ecd8caf8e8 | Roster, Settings |
+| public/data/FantasyGameContext.json | 2dbd82f8fdc8d930006b4fe6116f4f12084d01dc | W15-Kontext, Kickoffs |
+| public/data/DecisionWindows.json | 24276bdbebe1694485cb9465d9043b368441f39d | Locks |
+| public/data/PlayerWeekFantasy.json | 859aee9dd4788cab6f9fcd27eb949780a1f9601b | V4-C, nur Sanity Check |
+| data-source/leagues/nfl-reise/seasons/2026/matchups/week-15.json | 3229d196684bd1c68a59ffdac1729e39f0830875 | kanonische Matchup-Partition |
+| Sleeper API live `/league/1354177383984267264/matchups/15` | Abruf 19.12. 21:47 UTC | tatsächliche Starter und bisherige Punkte |
+
+## 2. Aktuelle Aufstellung (Sleeper live, 21:47 UTC)
+
+| Slot | Spieler (Sleeper-ID) | NFL-Spiel | Lock MEZ | Status |
+|---|---|---|---|---|
+| QB1 | Patrick Mahomes (4046) | NE @ KC | Di. 02:15 | START, Hamstring Grad 1, voll trainiert, finaler Report offen |
+| QB2 | Jayden Daniels (11566) | ATL @ WSH | So. 19:00 | START, **offen** (Sanders-Alternative) |
+| RB1 | Chase Brown (9224) | CIN @ CAR | So. 19:00 | START |
+| RB2 | D'Andre Swift (6790) | CHI @ BUF | So. 02:20 | START |
+| WR1 | Ladd McConkey (11635) | – | gelockt | final 4,3 |
+| WR2 | Tetairoa McMillan (12526) | CIN @ CAR | So. 19:00 | START |
+| TE1 | Trey McBride (8130) | – | So. 19:00 laut Repo | START |
+| TE2 | Harold Fannin Jr. (12506) | CLE @ NYG | So. 19:00 | START, voll trainiert, nicht mehr auf Report |
+| FLEX1 | George Pickens (8137) | DAL @ LAR | So. 22:25 | START |
+| FLEX2 | Malik Nabers (11632) | CLE @ NYG | So. 19:00 | START, nicht mehr auf Report |
+| FLEX3 | Pat Bryant (12492) | DEN @ LV | So. 22:25 | START, **offen** (Hall-Alternative) |
+| FLEX4 | Kenneth Walker III (8151) | NE @ KC | Di. 02:15 | START |
+| K | Ka'imi Fairbairn (3451) | JAX @ HOU | So. 19:00 | START |
+
+Die empfohlene Umstellung Walker → FLEX, Brown → RB-Slot (spät spielender Walker hält späte Tauschoptionen offen) ist in Sleeper bereits umgesetzt. Exakte Ausführungsminute unbekannt.
+
+Bank (u. a.): Breece Hall (NYJ @ ARI, So. 22:05), Kyle Monangai (CHI @ BUF, So. 02:20), Saquon Barkley (SEA @ PHI, Sa. 23:00), Cam Skattebo, Dylan Sampson, Tyler Warren, Jaylen Waddle, Jakobi Meyers, Shedeur Sanders, Tyler Shough, Germie Bernard, Adonai Mitchell, Brian Thomas Jr., Marvin Harrison Jr., Jonathon Brooks, Colston Loveland; Puka Nacua inaktiv. IR: Dart, Love, Stribling, Adams, Pierce. Taxi: Antonio Williams, Chris Bell (Taxi-Promotion nicht Teil des Pools).
+
+## 3. Matchup-State und Risikobudget
+
+| | Mighty Giants | Flo |
+|---|---:|---:|
+| Punkte W15 bisher | 4,3 (McConkey final) | 28,2 (McCaffrey) |
+| Rückstand inkl. Hinspiel | ca. 82,8 | – |
+
+Flos Starter: Goff, Cousins, Hubbard, McCaffrey, St. Brown, Olave, Bowers, Okonkwo, Cook, Matthew Golden, Bijan Robinson, Parker Washington, McManus; Bucky Irving auf der Bank. Bei ca. 83 Punkten Rückstand ist ein Upside-/Ceiling-Bias bei engen Boundary-Entscheidungen vertretbar; das ersetzt nicht den Expertenkonsens als Basis, sondern bricht nur enge Gleichstände. Keine numerische Siegwahrscheinlichkeit behauptet.
+
+## 4. Decision-Opportunity-Timeline
+
+| Epoche (MEZ) | Evidenz und Empfehlung | Ausführung |
+|---|---|---|
+| Sa. 19.12. vor Recherche | Nutzer-Lineup aus ChatGPT-Verlauf übernommen; Frage, ob Pickens/Nabers verfügbar sind | Beide im Lineup, nicht verletzt gemeldet |
+| Sa. ca. 21:30 | FantasyPros-ECR, CBS, Athlon, Injury News geprüft (Abschnitt 5) | Bestätigung: Lineup passt; Barkley und Monangai bleiben Bank |
+| Sa. ca. 22:30 | Beide Stoned-Lack-Folgen einbezogen (Abschnitt 6) | Walker/Brown-Slottausch empfohlen und umgesetzt; neue Leans Sanders > Daniels, Bryant > Hall |
+| Sa. 23:00 | SEA@PHI-Lock (Barkley) | Barkley Bank, Lock verstreicht bewusst |
+| So. 02:20 | CHI@BUF-Lock (Swift, Monangai) | Swift START, Monangai Bank |
+| **So. ca. 18:00** | **geplanter Re-Check:** finale Sonntagsrankings, Antonio-Williams-Status, Daniels/Sanders, Mahomes-Report, Wind KC (Montag) | _offen – hier ergänzen_ |
+| So. 19:00 | persönlicher Eingriffsschluss, erste Sonntagsspiele | _offen_ |
+| So. 22:05 / 22:25, Di. 02:15 | Hall vs Bryant (Hall lockt 22:05), Pickens, Mahomes/Walker | _offen_ |
+
+## 5. Externe Pregame-Evidenz (Abruf Sa. 19.12.)
+
+**FantasyPros ECR, PPR FLEX** (Stand 19.12., 39 Experten, per Seiten-JSON `ecrData` abgerufen, Status pre_lock_captured):
+
+| Spieler | FLEX-Rang | Spieler | FLEX-Rang |
+|---|---:|---|---:|
+| Walker | 6 | Bryant | 59 |
+| Brown | 24 | Fannin | 61 |
+| McMillan | 26 | Skattebo | 67 |
+| McBride | 27 | Monangai | 70 |
+| Pickens | 32 | Warren | 71 |
+| Nabers | 36 | Sampson | 75 |
+| Swift | 46 | Waddle | 76 |
+| Hall | 50 | Meyers | 78 |
+| – | – | Barkley | 86 |
+
+Weitere FantasyPros-Positionsränge: TE McBride TE2 (13,8), Fannin TE7 (11,7), Warren TE8 (11,0); QB Mahomes QB10 (18,4), Daniels QB12 (17,8), Sanders QB18 (16,3); K Fairbairn K1.
+
+| Quelle | Aussage | Grenze |
+|---|---|---|
+| CBS, Dave Richard (18.12.) | Swift und Brown Start; Monangai und Barkley nur FLEX | Non-PPR, URL nicht archiviert |
+| Athlon RB-Rankings | Hall RB21, Monangai RB24, Barkley RB31 (FLEX 95) | Abrufzeit ca. Sa. Abend |
+| NBC/Rotoworld (18.12.) | Fannin voll trainiert, vom Report gestrichen | – |
+| FantasyPros News | Nabers vom Report gestrichen | – |
+| Yahoo / The Big Lead | Mahomes Hamstring Grad 1, voll trainiert, Einsatz erwartet | finaler Report vor Montag offen |
+
+Hinweis: Websuche lieferte mehrfach Artikel älterer Saisons (z. B. Pickens bei PIT); diese wurden verworfen. Das interne V4-C-Modell wurde nicht als Entscheidungsgrundlage verwendet.
+
+## 6. Stoned-Lack-Evidenz
+
+Zwei vom Nutzer bereitgestellte Transkripte: Mittwochs-Hauptfolge (Datei-Upload) und Samstag „The Aftermath“ (im Chat eingefügt). Original-URL und exakter Veröffentlichungszeitpunkt nicht verfügbar; ASR-Namen teils fehlerhaft. Takes paraphrasiert, kein Volltext gespeichert. Status pre_lock_captured.
+
+| Spieler | Take | Konsequenz |
+|---|---|---|
+| Daniels | beide Hosts sitzen ihn: QB19, „Klassensitz“; Ellbogen, Antonio Williams fraglich, zuletzt dreimal nicht besser als QB20 | Gegenhypothese zu FantasyPros QB12 |
+| Shedeur Sanders | QB12, „start with confidence“ (PFF QB18) | Lean Sanders > Daniels |
+| Mahomes | QB9, Tony skeptisch | START |
+| Bryant | WR16, beide klar dafür, würden ihn sogar vor Pickens spielen | Lean Bryant > Hall |
+| Hall | Flex, Top-30, nicht Top-20 | Bank-Lean |
+| Pickens | „up and down“ | START, Volumen-/Ceiling-Argument |
+| Nabers | „gehört ins Lineup“ | START |
+| Brown | „Traummatchup“ | START |
+| McMillan | WR10 seit Week 11 | START |
+| Walker | „easy start“ | START |
+| McBride / Fannin | Tier über Warren | beide START |
+| Monangai | Stony RB18, Tony nur „4. Option“ (PFF RB30); erwartet 50/50-Split im Shootout | Bank |
+| Barkley | RB33, Sit | Bank |
+| Skattebo | RB21–23 | Bank |
+
+## 7. Offene Boundary-Entscheidungen
+
+| Frage | Stand Sa. 22:45 | Für A | Für B | Deadline |
+|---|---|---|---|---|
+| **Daniels vs Sanders** (QB2) | Lean Sanders, Konfidenz niedrig–mittel | Daniels: FantasyPros QB12 vs Sanders QB18, Rushing-Ceiling | Sanders: Stoned Lack QB12 vs Daniels QB19, Daniels-Ellbogen, Antonio-Williams-Status, schwache letzte drei Spiele | So. 19:00 (beide früh) |
+| **Bryant vs Hall** (FLEX3) | Lean Bryant | Bryant: Stoned Lack WR16, Volumen; Ceiling bei Rückstand | Hall: FantasyPros FLEX50 vor Bryant FLEX59; Athlon RB21 | So. 22:05 (Hall lockt zuerst) |
+| **Mahomes** | START | voller Trainingsteilnehmer, Einsatz erwartet | finaler Report, Wind in KC am Montag noch zu prüfen | Di. 02:15; manueller Ersatz nur mit früher spielendem Bankspieler vor dessen Lock möglich |
+
+Bereits entschieden: Barkley Bank (RB33/FLEX86), Monangai Bank (FLEX70, Committee), Swift START, Walker auf FLEX, Brown auf RB-Slot.
+
+## 8. AutoSubs (vorgeschlagen, Ausführung unbestätigt)
+
+| Starter | Ersatz | Anmerkung |
+|---|---|---|
+| Swift | Monangai | gleiches Spiel, gleicher Lock |
+| Fannin | Warren | TE-Absicherung |
+| Mahomes | Sanders | vermutlich wirkungslos, weil Sanders vor Mahomes spielt und lockt; in Sleeper nicht verifiziert |
+
+Ob und welche AutoSubs tatsächlich gesetzt sind: `unconfirmed`.
+
+## 9. Datenqualität und Lücken
+
+- Kein harmonisierter Usage-Snapshot (Snaps, Routes, Targets, Carries) für die Boundary-Kandidaten erstellt; nachholen beim Re-Check, sofern Zeit.
+- Kein Wetter-/Venue-Check bislang (Pflicht laut `MONITORING_AND_WEEKLY_DECISIONS.md`); offen für den Sonntag-Re-Check, insbesondere Montag in KC und offene Stadien der Boundary-Spieler.
+- Einzelne Quellen-URLs und Abrufminuten nicht archiviert; Werte stammen aus dem Gesprächsstand.
+
+## 10. Prüfpunkte für den Re-Check und das Postmortem
+
+- Finale Inactives und Sonntagsrankings für Daniels/Sanders und Bryant/Hall.
+- Wurde das ca. 83-Punkte-Defizit bei den Boundary-Entscheidungen angemessen als Upside-Argument gewichtet, ohne den Konsens zu übergehen?
+- Stoned Lack vs FantasyPros bei Daniels und Bryant: welche Quelle lag näher, getrennt nach Decision und Outcome Regret.
