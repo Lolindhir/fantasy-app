@@ -602,7 +602,18 @@ conflictPreflight:
       no-op and unchanged raw files; forced repairs or changed holds fail closed.
       All holds emit deterministic review evidence. Fantasy relevance only sets
       review urgency and cannot prove identity or allow guessing/transfers;
-      incomplete relevance evidence is unknown. This approved bounded preflight
+      incomplete relevance evidence is unknown. Review relevance (AR16, #1768)
+      is recomputed in every report from data: R1 = the person is on a
+      configured league roster (Sleeper token or canonical season roster);
+      R2 = not rostered but in the app population rule (canonical NFL roster of
+      the season, previous season while unpublished, or NFL draft) with a
+      fantasy position or without any position evidence; R3 (irrelevant) only
+      when configured-league coverage is complete (no evidence gap, complete
+      roster snapshots), freshness is proven by a live read-only Sleeper roster
+      comparison equal to the persisted snapshot, and every affected person has
+      a live identity and population evidence; otherwise unknown. No fixed
+      players, thresholds or leagues; positive evidence is always honoured and
+      no case is merged or dismissed by relevance. This approved bounded preflight
       is shared by V1/V2, preflight and population audit, not a blanket exception
       for every provider or ambiguity. V1 ledger and ordinary reviewed guards
       remain unchanged; merge and V2 activation separately gated by CI, Deep,

@@ -695,7 +695,7 @@ class ReviewQueueTests(unittest.TestCase):
             "ConfiguredLeagues": {"new": "101"}, "ObservedConfiguredLeagues": []}
         text = "\n".join(pf.review_queue_summary(report))
         self.assertIn("0/1", text)
-        self.assertIn("freshness not certified", text)
+        self.assertIn("live freshness verified=None", text)
         self.assertIn("test.json", text)
 
 
