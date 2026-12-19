@@ -26,7 +26,6 @@ LANES = ("core", "fast", "deep")
 # For reviewed merge, run exact unittest IDs; for Canonical, run the two
 # independent arms and require their complete same-tree parity at Merge Gate.
 SHARD_MODULES = {
-    "historical-replay": ("test_nfl_source_historical_identity_replay.py",),
     "historical-roster": ("test_nfl_source_historical_weekly_roster_identity.py",),
     "migration-rollback": ("test_nfl_source_reviewed_migration_replay.py",),
     "season-rollover": ("test_nfl_source_identity_season_rollover.py",),
@@ -44,7 +43,14 @@ REVIEWED_CASES = {
     "reviewed-merge-replay": "HistoricalReviewedMergeReplay.test_historical_desrosiers_full_shadow_and_second_no_op",
     "reviewed-v2-application": "HistoricalReviewedMergeReplay.test_historical_v2_writer_real_application_and_second_noop",
 }
-SHARDS = (*CANONICAL_ARMS, *SHARD_MODULES, *REVIEWED_CASES, "builders")
+REPLAY_MODULE = "test_nfl_source_historical_identity_replay.py"
+# The replay module has two sequential halves that run as parallel shards:
+# materialization + second no-op, and PWF/TWP on the persisted source.
+REPLAY_CASES = {
+    "historical-replay": "HistoricalIdentityIsolatedFullReplay.test_real_source_materialization_and_second_no_op",
+    "historical-replay-downstream": "HistoricalIdentityIsolatedFullReplay.test_downstream_pwf_twp_on_persisted_source",
+}
+SHARDS = (*CANONICAL_ARMS, *SHARD_MODULES, *REPLAY_CASES, *REVIEWED_CASES, "builders")
 
 
 def apply_shard(modules: list[str], shard: str | None) -> list[str]:
@@ -53,12 +59,13 @@ def apply_shard(modules: list[str], shard: str | None) -> list[str]:
     if shard not in SHARDS:
         raise ValueError(f"Unknown shard: {shard}")
     named = {f"tools/tests/{name}" for names in SHARD_MODULES.values() for name in names}
-    named.update(f"tools/tests/{name}" for name in (CANONICAL_MODULE, REVIEWED_MODULE))
+    named.update(f"tools/tests/{name}" for name in (CANONICAL_MODULE, REVIEWED_MODULE, REPLAY_MODULE))
     if shard == "builders":
         chosen = [m for m in modules if m not in named]
     else:
         shard_modules = ((CANONICAL_MODULE,) if shard in CANONICAL_ARMS
                          else (REVIEWED_MODULE,) if shard in REVIEWED_CASES
+                         else (REPLAY_MODULE,) if shard in REPLAY_CASES
                          else SHARD_MODULES[shard])
         chosen = [m for m in modules if m in {f"tools/tests/{n}" for n in shard_modules}]
     if not chosen:
@@ -124,16 +131,20 @@ def main() -> int:
                 raise ValueError("Canonical shard requires an explicit parity report path")
             env["NFL_CANONICAL_REPLAY_ARM"] = CANONICAL_ARMS[args.shard]
             env["NFL_CANONICAL_REPLAY_REPORT"] = report
-        if args.shard in REVIEWED_CASES:
-            module = REVIEWED_MODULE.removesuffix(".py")
+        exact = (
+            (REVIEWED_MODULE, REVIEWED_CASES[args.shard]) if args.shard in REVIEWED_CASES
+            else (REPLAY_MODULE, REPLAY_CASES[args.shard]) if args.shard in REPLAY_CASES
+            else None
+        )
+        if exact:
             cmd = [sys.executable, "-m", "unittest", "-v",
-                   f"{module}.{REVIEWED_CASES[args.shard]}"]
+                   f"{exact[0].removesuffix('.py')}.{exact[1]}"]
         if args.lane == "fast":
             env["CI_TEST_TIER"] = "fast"  # deep_only cases are skipped, see tools/ci_tier.py
         else:
             env.pop("CI_TEST_TIER", None)
         paths = [str(ci.ROOT / "tools"), str(ci.ROOT)]
-        if args.shard in REVIEWED_CASES:
+        if exact:
             paths.insert(0, str(ci.ROOT / "tools/tests"))
         env["PYTHONPATH"] = os.pathsep.join([*paths, env.get("PYTHONPATH", "")])
         result = subprocess.run(cmd, cwd=ci.ROOT, env=env, check=False)

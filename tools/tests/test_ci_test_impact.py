@@ -548,6 +548,7 @@ class FastLaneContractTests(unittest.TestCase):
         expected = Counter(modules)
         expected[f"tools/tests/{runner.CANONICAL_MODULE}"] = len(runner.CANONICAL_ARMS)
         expected[f"tools/tests/{runner.REVIEWED_MODULE}"] = len(runner.REVIEWED_CASES)
+        expected[f"tools/tests/{runner.REPLAY_MODULE}"] = len(runner.REPLAY_CASES)
         self.assertEqual(expected, Counter(sum(parts, [])))
         self.assertTrue(all(parts))
         self.assertEqual({"legacy", "transition"}, set(runner.CANONICAL_ARMS.values()))
@@ -560,6 +561,21 @@ class FastLaneContractTests(unittest.TestCase):
         self.assertNotIn("max-parallel", job["strategy"])
         self.assertEqual("${{ matrix.shard == 'migration-rollback' && 180 || 120 }}", job["timeout-minutes"])
         self.assertIn("--shard ${{ matrix.shard }}", " ".join(str(x.get("run", "")) for x in job["steps"]))
+
+    def test_historical_replay_cases_split_the_module_and_name_real_tests(self):
+        import ast
+        from tools import ci_suite_runner as runner
+        tree = ast.parse((ci.ROOT / "tools/tests" / runner.REPLAY_MODULE).read_text(encoding="utf-8"))
+        methods = {(c.name, f.name) for c in ast.walk(tree) if isinstance(c, ast.ClassDef)
+                   for f in c.body if isinstance(f, ast.FunctionDef)}
+        self.assertEqual(2, len(runner.REPLAY_CASES))
+        for case in runner.REPLAY_CASES.values():
+            self.assertIn(tuple(case.split(".")), methods)
+        path = f"tools/tests/{runner.REPLAY_MODULE}"
+        modules = runner.modules_for_lane(ci.read_inventory(), "deep", "nfl-identity-replay")
+        for shard in runner.REPLAY_CASES:
+            self.assertEqual([path], runner.apply_shard(modules, shard))
+        self.assertNotIn(path, runner.apply_shard(modules, "builders"))
 
     def test_reviewed_merge_replay_is_deep_only_and_fetch_is_shard_scoped(self):
         import ast
