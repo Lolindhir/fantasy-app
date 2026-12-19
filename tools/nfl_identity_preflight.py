@@ -729,7 +729,13 @@ def review_cases(conflicts, warnings, pairs, season, *, source_conflicts=(), ide
             "mapping-conflict", affected, row, provider=row.get("Provider"),
             external=row.get("ExternalID"), seasons=interval)
     for row in warnings:
-        parties = row.get("AffectedCanonicalPlayerIDs") or []
+        # Warnings name their owners in different shapes: suspensions list
+        # AffectedCanonicalPlayerIDs, a reviewed secondary hold names its single
+        # CanonicalPlayerID. Attribute every named owner (AR15, #1768).
+        parties = set(row.get("AffectedCanonicalPlayerIDs") or [])
+        parties.update(row.get("CanonicalPlayerIDs") or [])
+        if row.get("CanonicalPlayerID"):
+            parties.add(row["CanonicalPlayerID"])
         # Keep distinct legacy vanished-token observations; suspensions have
         # whole-decision identity and may name more than one affected token.
         kind = row.get("Kind") or "unrecognized-warning"

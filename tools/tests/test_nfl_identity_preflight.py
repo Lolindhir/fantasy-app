@@ -551,6 +551,15 @@ class ReviewQueueTests(unittest.TestCase):
         self.assertEqual(len(cases[0]["Evidence"]), 2)
 
 
+    def test_reviewed_secondary_hold_warning_is_attributed_to_its_owner(self):
+        # AR15 (#1768): the hold names a singular CanonicalPlayerID.
+        warning = {"Kind": "reviewed-secondary-token-held", "AdjudicationID": "decision-x",
+                   "Provider": "Yahoo", "ExternalID": "900", "CanonicalPlayerID": "NFLP-target"}
+        cases = pf.review_cases([], [warning], [], 2026)
+        self.assertEqual(1, len(cases))
+        self.assertEqual(["NFLP-target"], cases[0]["AffectedCanonicalPlayerIDs"])
+        self.assertEqual(("Yahoo", "900"), (cases[0]["Provider"], cases[0]["ExternalID"]))
+
     def test_exact_case_deduplication_does_not_merge_different_intervals(self):
         conflict = {"Provider": "ESPN", "ExternalID": "9", "CanonicalPlayerIDs": ["A", "B"],
                     "Seasons": [2025, 2025], "Class": "token-reuse-candidate"}
