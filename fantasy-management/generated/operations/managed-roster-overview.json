@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
-  "generated_at": "2026-12-18T04:46:37.766017Z",
-  "input_fingerprint": "e0cc941c974442f68ceb4f97a4bf4b3bea4bcca2a64b49cd14aa39136ac3f147",
+  "generated_at": "2026-12-19T04:21:59.808865Z",
+  "input_fingerprint": "75c6a4e1069337bb3f982b465ad428b17aed86ba4f47d730d65375d94c0b676d",
   "sources": [
     {
       "id": "canonical_league_settings",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "4b689049c7196a5a02a82784a4755e1155d39650186721d8ae0bb7762ef5a28a"
+      "content_sha256": "a18da64e33b9d2121e342d4859e573d7a64a46521e83eec6f51b2faef6088d60"
     },
     {
       "id": "roster_evaluation_state",
@@ -28,7 +28,7 @@
   "evaluation": {
     "mode": "hybrid_manual_v1",
     "seed_as_of": "2026-11-14",
-    "classification_age_days": 34,
+    "classification_age_days": 35,
     "automatic_fields": [
       "roster_membership",
       "roster_area",
@@ -1407,13 +1407,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Groin",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
