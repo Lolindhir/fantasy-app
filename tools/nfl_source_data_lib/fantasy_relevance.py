@@ -144,6 +144,10 @@ def suspended_decision_relevance(
     mapping_payload: Mapping[str, Any],
     redirect: Mapping[str, str],
     evidence_issues: Iterable[Mapping[str, str]] = (),
+    population: Any = None,
+    canonical_rostered: frozenset[str] | None = None,
+    coverage_verified: bool = False,
+    freshness_verified: bool = False,
 ) -> dict[str, Any]:
     """Classify a review case from accepted identity evidence, never join evidence.
 
@@ -151,8 +155,10 @@ def suspended_decision_relevance(
     observation season. Earlier/later league seasons require their own mapping
     intervals. Conflict parties are included as affected witnesses, not resolved
     owners. No name, NFL roster, scoring, Derived or App input is consulted.
-    The current Source manifest inventory/freshness is not yet certified for
-    every configured league, so negative R3 cannot suppress review at this seam.
+    Irrelevance (R3) is only returned when the caller certifies configured-league
+    coverage and live roster freshness and the population evidence is complete
+    for every affected person (AR16, #1768); otherwise the result stays unknown.
+    Positive evidence (R1 roster, R2 NFL population) is always honoured.
     """
     leagues = tuple(leagues)
     affected = {redirect.get(cid, cid) for cid in warning["AffectedCanonicalPlayerIDs"]}
@@ -183,12 +189,35 @@ def suspended_decision_relevance(
                 if first <= season <= last:
                     values.add(str(external))
     result = classify_fantasy_relevance(leagues, tokens, catalog)
-    # A missing configured league or stale source can never justify R3.
-    # Preserve positive observed R1/R2 and make their scope explicit.
     issues = [dict(issue) for issue in evidence_issues]
-    # Observed positive membership remains useful even with invalid evidence
-    # elsewhere. An observed R2 cannot rule out R1 when any league is unknown.
-    classification = result.classification if result.classification == "R1" else "unknown"
+    # Relevance is derived every run from data (AR16, #1768). Positive evidence
+    # always counts; irrelevance (R3) needs verified coverage AND freshness plus
+    # complete identity/population evidence for every affected person.
+    #   R1  rostered in a configured league (Sleeper token or canonical roster)
+    #   R2  not rostered, but in the app population (NFL roster/draft of the
+    #       season) with a fantasy position or without position evidence
+    #   R3  proven neither, evidence complete and fresh
+    #   unknown otherwise (fail-closed)
+    rostered_canonical = sorted(affected & canonical_rostered) if canonical_rostered is not None else []
+    population_witnesses = []
+    population_complete = population is not None
+    if population is not None:
+        for cid in sorted(affected):
+            if cid not in live_identities:
+                population_complete = False
+            elif population.is_relevant(cid):
+                population_witnesses.append({
+                    "CanonicalPlayerID": cid, "Reasons": sorted(population.reasons[cid]),
+                    "FantasyPosition": population.fantasy_position.get(cid)})
+    if result.classification == "R1" or rostered_canonical:
+        classification = "R1"
+    elif population_witnesses:
+        classification = "R2"
+    elif (coverage_verified and freshness_verified and population_complete
+          and canonical_rostered is not None and affected and not issues):
+        classification = "R3"
+    else:
+        classification = "unknown"
 
     def witnesses(values):
         return [{"CanonicalLeagueID": league, "Season": season} for league, season in values]
@@ -196,9 +225,14 @@ def suspended_decision_relevance(
     return {
         "Classification": classification,
         "ObservedClassification": result.classification,
-        "CoverageVerified": False,
+        "CoverageVerified": bool(coverage_verified),
+        "FreshnessVerified": bool(freshness_verified),
         "EvidenceIssues": issues,
-        "EvidenceScope": "current-source-manifests-not-completeness-or-freshness-certified",
+        "EvidenceScope": ("verified-configured-league-coverage-and-live-roster-freshness"
+                          if coverage_verified and freshness_verified
+                          else "current-source-manifests-not-completeness-or-freshness-certified"),
+        "RosteredCanonicalPlayerIDs": rostered_canonical,
+        "PopulationWitnesses": population_witnesses,
         "SleeperIDsBySeason": {str(season): sorted(values) for season, values in sorted(tokens.items())},
         "RosteredLeagues": witnesses(result.rostered_leagues),
         "EligibleLeagues": witnesses(result.eligible_leagues),

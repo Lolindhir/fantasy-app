@@ -823,14 +823,22 @@ def historical_crosswalk_evidence(payload: dict[str, Any]) -> dict[str, Any]:
             "Records": rows}
 
 
-def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) -> dict[str, Any]:
-    """Read-only review of the accepted Source attempt, not a new canonical product."""
+def build_review_queue(repo_root: Path, materialization_result: dict[str, Any], *,
+                       live_fetch=None) -> dict[str, Any]:
+    """Read-only review of the accepted Source attempt, not a new canonical product.
+
+    Relevance is derived on every run (AR16, #1768) from current league rosters,
+    the app population rule and, for irrelevance, verified coverage plus a live
+    roster comparison (live_fetch). Without proof a case stays unknown.
+    """
     from nfl_near_duplicate_report import build_report as near_report
     from nfl_source_data_lib.common import current_source_season, load_json, load_registry
     from nfl_source_data_lib.fantasy_roster_evidence import current_fantasy_roster_evidence
     from nfl_source_data_lib.fantasy_relevance import (ReviewCatalogEvidenceError,
                                                       index_sleeper_catalog, suspended_decision_relevance)
     from nfl_source_data_lib.identity_redirect import load_redirect_map
+    from nfl_source_data_lib.review_population_evidence import (
+        ReviewPopulationEvidenceError, canonical_league_roster_ids, population_evidence, verify_live_rosters)
 
     if materialization_result.get("converged") is not True:
         raise ValueError("identity review requires a converged materialization result")
@@ -848,6 +856,32 @@ def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) 
         except (ReviewCatalogEvidenceError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
             diagnostics.append({"Kind": "invalid-review-catalog-evidence",
                                 "Path": dataset.raw_path.relative_to(repo_root).as_posix(), "Detail": str(exc)})
+    population = None
+    try:
+        population = population_evidence(repo_root, season)
+    except (ReviewPopulationEvidenceError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+        diagnostics.append({"Kind": "invalid-review-population-evidence", "Detail": str(exc).replace(str(repo_root), ".")})
+    canonical_rostered = set()
+    canonical_complete = True
+    for league in leagues:
+        try:
+            canonical_rostered |= canonical_league_roster_ids(repo_root, league.league_id, league.season)
+        except (ReviewPopulationEvidenceError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+            canonical_complete = False
+            diagnostics.append({"Kind": "invalid-review-canonical-roster-evidence",
+                                "CanonicalLeagueID": league.league_id, "Detail": str(exc).replace(str(repo_root), ".")})
+    # Coverage: every configured league observed with a complete roster snapshot
+    # for the review season, a usable catalog, no gap diagnostics at all.
+    coverage_verified = bool(
+        leagues and not diagnostics and canonical_complete and catalog is not None
+        and set(configured) == {row.league_id for row in leagues}
+        and all(row.sleeper_ids is not None and not row.partial_sleeper_ids and row.season == season
+                for row in leagues))
+    live = verify_live_rosters(leagues, live_fetch)
+    freshness_verified = bool(coverage_verified and live and all(live.values()))
+    if coverage_verified and not freshness_verified:
+        diagnostics.append({"Kind": "live-roster-freshness-not-verified",
+                            "Detail": "persisted league rosters differ from, or could not be compared with, the live provider read"})
     payload = load_provider_mappings(repo_root) or {}
     identities = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
     live = {row["CanonicalPlayerID"]: row for row in identities["Players"]}
@@ -881,13 +915,16 @@ def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) 
         case["ReviewRelevance"] = suspended_decision_relevance(
             {"AffectedCanonicalPlayerIDs": sorted(affected), "AffectedSleeperIDs": sorted(direct)},
             leagues, catalog, observation_season=season, live_identities=live,
-            mapping_payload=subset, redirect=redirect,
+            mapping_payload=subset, redirect=redirect, population=population,
+            canonical_rostered=frozenset(canonical_rostered) if canonical_complete and leagues else None,
+            coverage_verified=coverage_verified, freshness_verified=freshness_verified,
         )
     priority = {"R1": 0, "unknown": 1, "R2": 2, "R3": 3}
     cases.sort(key=lambda case: (priority[case["ReviewRelevance"]["Classification"]], case["CaseID"]))
     return {"ReportVersion": 1, "ReadOnly": True, "Season": season,
             "ConfiguredLeagues": configured, "ObservedConfiguredLeagues": [row.league_id for row in leagues],
-            "CoverageVerified": False, "FreshnessVerified": False, "EvidenceIssues": diagnostics,
+            "CoverageVerified": coverage_verified, "FreshnessVerified": freshness_verified,
+            "EvidenceIssues": diagnostics,
             "ByRelevance": dict(Counter(case["ReviewRelevance"]["Classification"] for case in cases)),
             "HistoricalCrosswalkEvidence": historical_crosswalk_evidence(payload),
             "Cases": cases}
@@ -896,9 +933,11 @@ def build_review_queue(repo_root: Path, materialization_result: dict[str, Any]) 
 def review_queue_summary(report: dict[str, Any]) -> list[str]:
     from nfl_source_data_lib.identity_review_summary import _plain, _markdown
     lines = ["### Identity review queue (read-only)",
-             f"- Cases: {len(report['Cases'])}; observed R1={report['ByRelevance'].get('R1', 0)}, "
+             f"- Cases: {len(report['Cases'])}; relevant R1={report['ByRelevance'].get('R1', 0)}, "
+             f"R2={report['ByRelevance'].get('R2', 0)}; irrelevant R3={report['ByRelevance'].get('R3', 0)}; "
              f"unknown={report['ByRelevance'].get('unknown', 0)}",
-             "- Post-source review snapshot; league evidence may differ from the accepted writer input; freshness not certified; no case is automatically dismissed or merged.",
+             f"- Evidence: coverage verified={report.get('CoverageVerified')}, live freshness verified={report.get('FreshnessVerified')}; "
+             "relevance is recomputed every run; no case is automatically merged, and R3 only lowers review urgency.",
              f"- Configured leagues observed: {len(report['ObservedConfiguredLeagues'])}/{len(report['ConfiguredLeagues'])}"]
     historical = report.get("HistoricalCrosswalkEvidence")
     if historical is not None:
@@ -925,10 +964,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--output")
     parser.add_argument("--review-result", help="Converged materializer JSON from accepted Source attempt")
+    parser.add_argument("--no-live-freshness", action="store_true",
+                        help="skip the live Sleeper roster comparison (relevance then stays unknown instead of irrelevant)")
     parser.add_argument("--summary-file", default=os.environ.get("GITHUB_STEP_SUMMARY"))
     args = parser.parse_args(argv)
     if args.review_result:
-        report = build_review_queue(Path(args.repo_root), json.loads(Path(args.review_result).read_text(encoding="utf-8")))
+        from nfl_source_data_lib.review_population_evidence import fetch_sleeper_rosters
+        report = build_review_queue(Path(args.repo_root), json.loads(Path(args.review_result).read_text(encoding="utf-8")),
+                                    live_fetch=None if args.no_live_freshness else fetch_sleeper_rosters)
         text = json.dumps(report, ensure_ascii=False, sort_keys=True)
         if args.output:
             Path(args.output).write_text(text + "\n", encoding="utf-8")
@@ -936,8 +979,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.summary_file:
             with open(args.summary_file, "a", encoding="utf-8") as handle:
                 handle.write("\n".join(review_queue_summary(report)) + "\n")
-        if report["Cases"] or report["EvidenceIssues"]:
-            print("::warning title=Identity review queue::Unresolved identity review cases or coverage gaps; see Job Summary and report.", file=sys.stderr)
+        open_cases = [c for c in report["Cases"] if c["ReviewRelevance"]["Classification"] != "R3"]
+        if open_cases or report["EvidenceIssues"]:
+            print(f"::warning title=Identity review queue::{len(open_cases)} relevant or unproven identity review cases "
+                  f"(of {len(report['Cases'])}) or coverage gaps; see Job Summary and report.", file=sys.stderr)
         return 0
     report = build_report(Path(args.repo_root))
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
