@@ -147,3 +147,53 @@ class KeyDisagreementTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+POS_DISAGREEMENT = {"TargetPosition": "K", "DuplicatePosition": "PK",
+                    "Basis": "PK is the MFL spelling of the kicker position K."}
+POS_ANCHOR = {"Kind": "attribute-agreement", "Fields": ["BirthDate", "NormalizedName"],
+              "Summary": "Equal name and birth date."}
+
+
+def pos_decision(**overrides):
+    base = merge_decision(
+        DUP, ReviewedAttributeDisagreement=dict(POS_DISAGREEMENT),
+        IndependentAnchors=[MFL_ANCHOR, POS_ANCHOR],
+    )
+    base.update(overrides)
+    return base
+
+
+def pos_records():
+    target = candidate({"GSIS": "00-0039915", "MFL": "16627"}, source="canonical-existing",
+                       existing=TARGET, name="Lenny Krieg", birth=TARGET_BIRTH, position="K")
+    dup = candidate({"MFL": "16627"}, source="nflverse.ff-player-ids", existing=DUP,
+                    name="Lenny Krieg", birth=TARGET_BIRTH, position="PK")
+    return [target, dup]
+
+
+class PositionDisagreementTests(unittest.TestCase):
+    def test_pinned_position_disagreement_merges(self) -> None:
+        cands = pos_records()
+        uf, _ = run_merge(cands, loaded(pos_decision(), {TARGET, PHANTOM}))
+        self.assertEqual(1, len(_component_members(uf, cands)))
+
+    def test_malformed_position_pins_are_rejected(self) -> None:
+        cases = {
+            "single position": {"ReviewedAttributeDisagreement": {"TargetPosition": "K", "Basis": "x"}},
+            "equal positions": {"ReviewedAttributeDisagreement": {**POS_DISAGREEMENT, "DuplicatePosition": "k"}},
+        }
+        for label, overrides in cases.items():
+            with self.subTest(label), self.assertRaises(ValueError):
+                loaded(pos_decision(**overrides), {TARGET, PHANTOM})
+
+    def test_position_drift_fails_closed(self) -> None:
+        for label, change in {
+            "duplicate position moved": lambda c: setattr(c[1], "position", "QB"),
+            "target position moved": lambda c: setattr(c[0], "position", "P"),
+        }.items():
+            with self.subTest(label):
+                cands = pos_records()
+                change(cands)
+                with self.assertRaises(ValueError):
+                    run_merge(cands, loaded(pos_decision(), {TARGET, PHANTOM}))

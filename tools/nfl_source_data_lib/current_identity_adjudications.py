@@ -39,7 +39,10 @@ _MERGE_REQUIRED_ATTRIBUTES = frozenset({"BirthDate", "NormalizedName", "Position
 # Issue #1768 (Opus review 2026-12-07): a reviewed merge may declare that one source carries a wrong
 # birth date or a name variant. The exact values of both records are pinned, so the check stays
 # fail-closed on any other change; MFL then counts as shared-token anchor next to the attributes.
-_DISAGREEMENT_FIELDS = frozenset({"TargetBirthDate", "DuplicateBirthDate", "TargetName", "DuplicateName", "Basis"})
+_DISAGREEMENT_FIELDS = frozenset({
+    "TargetBirthDate", "DuplicateBirthDate", "TargetName", "DuplicateName",
+    "TargetPosition", "DuplicatePosition", "Basis",
+})
 _DISAGREEMENT_SHARED_PROVIDERS = _MERGE_SHARED_PROVIDERS | {"MFL"}
 
 
@@ -138,7 +141,8 @@ def _validate_attribute_disagreement(item: dict[str, Any], *, context: str) -> d
     result = {k: _required_text(value, k, context=place) for k in value}
     dates = ("TargetBirthDate", "DuplicateBirthDate")
     names = ("TargetName", "DuplicateName")
-    for pair in (dates, names):
+    positions = ("TargetPosition", "DuplicatePosition")
+    for pair in (dates, names, positions):
         if (pair[0] in result) != (pair[1] in result):
             raise ValueError(f"{place}.{pair[0]} and {pair[1]} must be given together")
     if "TargetBirthDate" in result:
@@ -148,8 +152,10 @@ def _validate_attribute_disagreement(item: dict[str, Any], *, context: str) -> d
         result["DuplicateName"]
     ):
         raise ValueError(f"{place} names must differ")
-    if not (set(result) & {"TargetBirthDate", "TargetName"}):
-        raise ValueError(f"{place} must declare a birth date or name disagreement")
+    if "TargetPosition" in result and result["TargetPosition"].strip().upper() == result["DuplicatePosition"].strip().upper():
+        raise ValueError(f"{place} positions must differ")
+    if not (set(result) & {"TargetBirthDate", "TargetName", "TargetPosition"}):
+        raise ValueError(f"{place} must declare a birth date, name or position disagreement")
     return result
 # Issue #1768 (owner approved 2026-12-05): a reviewed pair with equal normalized name and equal
 # birth date, no contradicting provider key and the GSIS-bearing record as target may be merged
@@ -451,6 +457,8 @@ def _validate_duplicate_merge(
             required_attributes.discard("BirthDate")
         if "TargetName" in disagreement:
             required_attributes.discard("NormalizedName")
+        if "TargetPosition" in disagreement:
+            required_attributes.discard("Position")
     anchors = item.get("IndependentAnchors")
     if not isinstance(anchors, list) or len(anchors) < 2:
         raise ValueError(
@@ -614,6 +622,7 @@ def verify_duplicate_pair(
     pinned = {
         "BirthDate": ("TargetBirthDate", "DuplicateBirthDate", str),
         "name": ("TargetName", "DuplicateName", normalize_person_name),
+        "Position": ("TargetPosition", "DuplicatePosition", str),
     }
     for field, key in checked:
         target_values = {str(v) for v in target_view.get(key) or set() if str(v or "").strip()}

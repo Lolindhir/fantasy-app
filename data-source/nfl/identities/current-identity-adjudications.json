@@ -8496,6 +8496,104 @@
           "ExternalID": "17729"
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-lenny-krieg-mfl-17133",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-bbc23272c16b6bccbaa7",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-272db0a512960025129b",
+        "NFLP-1584b82b093be812ad43"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Lenny Krieg (duplicate record)",
+      "Rationale": "MFL-only record of the same kicker; birth date and position spelling deviate in the source.",
+      "ReviewedAttributeDisagreement": {
+        "Basis": "MFL shell spells the position PK and shows a different birth date.",
+        "TargetBirthDate": "2002-03-08",
+        "DuplicateBirthDate": "2002-08-05",
+        "TargetPosition": "K",
+        "DuplicatePosition": "PK"
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17133",
+          "Summary": "Both carry MFL 17133."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName"
+          ],
+          "Summary": "Both: Lenny Krieg."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "target K 2002-03-08, duplicate PK 2002-08-05"
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-1584b82b093be812ad43"
+      ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-andy-borregales-mfl-17220",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-19",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-3865580e0a039a8daddb",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-01da9c5467b7f734c541",
+        "NFLP-38088bd99442e6de6368"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Andy Borregales (duplicate record)",
+      "Rationale": "MFL-only record 'Andres Borregales' of the same kicker; name variant, birth date and position spelling deviate in the source.",
+      "ReviewedAttributeDisagreement": {
+        "Basis": "MFL record spells the name Andres, the position PK and shows a different birth date.",
+        "TargetBirthDate": "2003-01-02",
+        "DuplicateBirthDate": "2002-01-02",
+        "TargetPosition": "K",
+        "DuplicatePosition": "PK",
+        "TargetName": "Andy Borregales",
+        "DuplicateName": "Andres Borregales"
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "shared-provider-token",
+          "Provider": "MFL",
+          "ExternalID": "17220",
+          "Summary": "Both carry MFL 17220."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [],
+          "Summary": "Both records are the Patriots kicker Borregales."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "target Andy Borregales K 2003-01-02; duplicate Andres Borregales PK 2002-01-02."
+        }
+      ],
+      "ReviewedEmptyShells": [
+        "NFLP-38088bd99442e6de6368"
+      ]
     }
   ]
 }
