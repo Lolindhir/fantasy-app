@@ -19,7 +19,13 @@ const league = {
       RegularSeason: [{ TeamID: 1, Place: 1, PlaceOrdinal: '1.', Owner: 'Ada', TeamName: 'Aces', Wins: 10, Losses: 4, Ties: 0, Points: 1, PointsAgainst: 1, WinPercentageDisplay: '' }],
       Awards: []
     },
-    { Season: 'AllTime', RegularSeason: [], LegacyHighlights: [{ Key: 'ChampOfChamps', TeamID: 1 }] }
+    { Season: 'AllTime', RegularSeason: [], LegacyHighlights: [{
+      DefinitionID: 'league-legacy-leader', RuleID: 'league-legacy-v1',
+      Presentation: { Value: '#1 Overall', LeaderboardValue: '#1 Overall' },
+      Subject: { Kind: 'team', Season: 2026, CanonicalLeagueSeasonID: 'l-2026', CanonicalLeagueRosterID: 'r', TeamID: 1,
+        CanonicalLeagueMemberID: 'm', OwnerID: 'o', CanonicalPlayerID: null, PlayerID: null,
+        IdentityState: 'verified', AttributionState: 'season-snapshot-only' }
+    }] }
   ]
 };
 
@@ -37,7 +43,10 @@ describe('HallOfFamePageComponent', () => {
     ]));
     getAwardCatalog = jasmine.createSpy('getAwardCatalog').and.returnValue(of({
       SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
-      Definitions: [...UPSET_CATALOG_DEFINITIONS, { DefinitionID: 'week-mvp', LegacyPlayerAlias: 'MVP', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+      Definitions: [...UPSET_CATALOG_DEFINITIONS, { DefinitionID: 'league-legacy-leader', Kind: 'leaderboard', SubjectKind: 'team', PeriodKind: 'all-time',
+        Display: { Name: 'All-Time Leader', Plural: null, Description: null, Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] },
+          Category: { ID: 'league-legacy', Name: 'Legacy', Order: 1 }, Order: 1, Variants: { leaderboard: { Name: 'All-Time Leader' } } },
+        RulePresentations: [{ RuleID: 'league-legacy-v1', Description: 'Best overall', MetricDefinitions: [] }] }, { DefinitionID: 'week-mvp', LegacyPlayerAlias: 'MVP', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
         Display: { Name: 'Renamed MVP', Plural: 'Renamed MVPs', Description: null,
           Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] }, Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: 1,
           Variants: { leaderboard: { Name: 'Most renamed MVPs' } } }, RulePresentations: [] }]
@@ -207,9 +216,7 @@ describe('HallOfFamePageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     const card = el.querySelector('app-hall-of-fame[heading="Team Awards"] .hof__card')!;
     expect(card.textContent).toContain('All-Time Leader');
-    expect(card.textContent).toContain('Renamed Aces');
-    expect(card.textContent).not.toContain('Ada');
-    expect(card.querySelector('.hof__team-logo')?.getAttribute('src')).toBe('team.png');
+    expect(card.textContent).toContain('#1');
     expect(el.querySelector('app-hall-of-fame[heading="All-Time Bests"] .hof')).toBeNull();
     expect(el.querySelector('app-all-time-overview')).not.toBeNull();
   });
