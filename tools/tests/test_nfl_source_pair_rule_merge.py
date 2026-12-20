@@ -120,3 +120,59 @@ class PairRuleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwoDuplicatesSameProviderTests(unittest.TestCase):
+    """Two duplicates that each carry a different MFL ID (the Hodgins/Reid shape).
+
+    One decision names exactly one duplicate (all listed tokens must sit on it), so each duplicate gets its
+    own decision against the same target. Different MFL IDs on the two duplicates must not count as a
+    contradiction between them.
+    """
+
+    def decision(self, mfl_id, adjudication_id, **extra):
+        return loaded(
+            pair_decision(
+                AdjudicationID=adjudication_id, DuplicateTokens=[{"Provider": "MFL", "ExternalID": mfl_id}], **extra),
+            {TARGET, PHANTOM},
+        )
+
+    PIN = {"Provider": "MFL", "TargetExternalID": "55001", "DuplicateExternalID": "55002",
+           "Basis": "MFL lists the same person under two IDs; the first duplicate already moved its ID to the target."}
+
+    def build(self, decisions):
+        first = candidate({"MFL": "55001"}, source="nflverse.ff-player-ids", position="DE")
+        second = candidate({"MFL": "55002"}, source="nflverse.ff-player-ids", position="DE")
+        cands = [target_candidate(), first, second]
+        uf = _build_components(cands)
+        return cands, uf, _apply_duplicate_merges(uf, cands, decisions)
+
+    def test_second_mfl_id_without_a_pin_contradicts_the_first(self):
+        with self.assertRaises(ValueError):
+            self.build([self.decision("55001", "dup-a"), self.decision("55002", "dup-b")])
+
+    def test_pinned_second_mfl_id_merges_both_duplicates(self):
+        cands, uf, transfers = self.build([
+            self.decision("55001", "dup-a"),
+            self.decision("55002", "dup-b", ReviewedProviderKeyDisagreement=dict(self.PIN)),
+        ])
+        self.assertEqual(1, len(_component_members(uf, cands)))
+        self.assertEqual(TARGET, transfers[("MFL", "55001")][0])
+        self.assertEqual(TARGET, transfers[("MFL", "55002")][0])
+
+    def test_pin_with_other_ids_is_rejected(self):
+        pin = dict(self.PIN, TargetExternalID="99999")
+        with self.assertRaises(ValueError):
+            self.build([
+                self.decision("55001", "dup-a"),
+                self.decision("55002", "dup-b", ReviewedProviderKeyDisagreement=pin),
+            ])
+
+    def test_a_decision_listing_tokens_of_two_duplicates_is_rejected(self):
+        decision = loaded(pair_decision(DuplicateTokens=[
+            {"Provider": "MFL", "ExternalID": "55001"}, {"Provider": "MFL", "ExternalID": "55002"}]), {TARGET, PHANTOM})
+        first = candidate({"MFL": "55001"}, source="nflverse.ff-player-ids", position="DE")
+        second = candidate({"MFL": "55002"}, source="nflverse.ff-player-ids", position="DE")
+        cands = [target_candidate(), first, second]
+        with self.assertRaises(ValueError):
+            _apply_duplicate_merges(_build_components(cands), cands, [decision])
