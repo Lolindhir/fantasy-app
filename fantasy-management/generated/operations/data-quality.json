@@ -2,14 +2,14 @@
   "schema_version": 1,
   "report_id": "fantasy-operations-data-quality",
   "generated_at": "2026-12-20T04:46:55.539916Z",
-  "input_fingerprint": "d9b6acd782883adee6b02db1e8c3abc4b5fc854e7ed026f2fca851a45ffd0b1c",
+  "input_fingerprint": "e45dcde5896ee6c78542c83b274b24386dca3e47867f3294f57f6db573571564",
   "status": "warning",
   "coverage": {
     "managed_roster_ids": 37,
     "resolved_players": 37,
     "players_with_current_injury_signal": 10,
-    "primary_adp_applicable": 5,
-    "primary_adp_listed": 3,
+    "primary_adp_applicable": 0,
+    "primary_adp_listed": 0,
     "sources": {
       "fantasypros-dynasty-superflex-ppr": {
         "applicable_players": 36,
@@ -22,13 +22,6 @@
         "applicable_players": 36,
         "listed_players": 36,
         "not_listed_players": 0,
-        "not_applicable_players": 1,
-        "ambiguous_players": 0
-      },
-      "ffc-redraft-2qb-10-team": {
-        "applicable_players": 36,
-        "listed_players": 23,
-        "not_listed_players": 13,
         "not_applicable_players": 1,
         "ambiguous_players": 0
       },
@@ -98,6 +91,29 @@
         "observed_rows": 2,
         "minimum_usable_rows": 50,
         "expected_minimum_rows": 50,
+        "sample_age_status": "current",
+        "sample_age_days": 1,
+        "sample_age_days_basis": "observation",
+        "sample_end_date": "2026-11-21",
+        "max_sample_age_days": 45,
+        "checked_at": "2026-11-22T04:22:21.834404Z"
+      }
+    },
+    {
+      "severity": "warning",
+      "kind": "current_source_observation_unusable",
+      "source": "ffc-redraft-2qb-10-team",
+      "details": {
+        "dataset_id": "redraft-2qb-10-team",
+        "coverage_status": "usable",
+        "observed_rows": 123,
+        "minimum_usable_rows": 50,
+        "expected_minimum_rows": 50,
+        "sample_age_status": "stale",
+        "sample_age_days": 45,
+        "sample_age_days_basis": "observation",
+        "sample_end_date": "2026-10-08",
+        "max_sample_age_days": 45,
         "checked_at": "2026-11-22T04:22:21.834404Z"
       }
     }
@@ -262,16 +278,6 @@
       "id": "fantasycalc-dynasty-superflex-ppr-8-team_ranking",
       "path": "data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/snapshots/2026-12-18/ranking.csv",
       "source_timestamp": "2026-12-18T04:46:36.226718Z"
-    },
-    {
-      "id": "ffc-redraft-2qb-10-team_pointer",
-      "path": "data-source/market/adp/fantasy-football-calculator/redraft-2qb-10-team/latest.json",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
-    },
-    {
-      "id": "ffc-redraft-2qb-10-team_ranking",
-      "path": "data-source/market/adp/fantasy-football-calculator/redraft-2qb-10-team/snapshots/2026-11-22/ranking.csv",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
     },
     {
       "id": "fftoday-redraft-kicker-preseason_pointer",

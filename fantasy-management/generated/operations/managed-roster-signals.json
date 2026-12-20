@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-signals",
   "generated_at": "2026-12-20T04:46:46.561964Z",
-  "input_fingerprint": "64d1a3ab4af071e76bc10bb213a90521e03780575a0f74b7674c57bbed82611c",
+  "input_fingerprint": "83f7dadd44f25f61484e464066e1dc97c4aa82da26c98d0a9951507df0640724",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants",
@@ -203,18 +203,6 @@
       "source_timestamp": "2026-12-18T04:46:36.226718Z"
     },
     {
-      "id": "ffc-redraft-2qb-10-team_pointer",
-      "path": "data-source/market/adp/fantasy-football-calculator/redraft-2qb-10-team/latest.json",
-      "content_sha256": "f307028b116e517f2608879710e63c8a76cc7196c26d7d3106e6da7496b38a1e",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
-    },
-    {
-      "id": "ffc-redraft-2qb-10-team_ranking",
-      "path": "data-source/market/adp/fantasy-football-calculator/redraft-2qb-10-team/snapshots/2026-11-22/ranking.csv",
-      "content_sha256": "b27e9d534eeb768f4d399e9cf353d97aaade8198ef70457432a99bd436457f3d",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
-    },
-    {
       "id": "fftoday-redraft-kicker-preseason_pointer",
       "path": "data-source/market/projection/fftoday/redraft-kicker-preseason/latest.json",
       "content_sha256": "72aa50b59a87c81073b02f0a5e90e9dd6461fd5eac43956faac5207a62639ddb",
@@ -319,33 +307,6 @@
             "team_count": 8
           }
         },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
-          }
-        },
         "fftoday-redraft-kicker-preseason": {
           "source_id": "fftoday-redraft-kicker-preseason",
           "source_kind": "projection",
@@ -446,39 +407,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -565,33 +495,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -694,39 +597,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_applicable",
-            "applicable": false,
-            "listed": false,
-            "join_method": "not_applicable",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_applicable",
-          "applicable": false,
-          "listed": false,
-          "join_method": "not_applicable",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -812,33 +684,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 22,
-            "percentile": 82.79,
-            "adp": 23.9,
-            "times_drafted": 12,
-            "stdev": 2.6,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -936,58 +781,13 @@
         }
       },
       "redraft_adp": {
-        "primary_format": "two_qb_10_team",
-        "primary_source_id": "ffc-redraft-2qb-10-team",
-        "primary_applicability": "applicable",
-        "primary_listed": true,
-        "primary": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 22,
-          "percentile": 82.79,
-          "adp": 23.9,
-          "times_drafted": 12,
-          "stdev": 2.6,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        },
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 22,
-            "percentile": 82.79,
-            "adp": 23.9,
-            "times_drafted": 12,
-            "stdev": 2.6,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 22,
-          "percentile": 82.79,
-          "adp": 23.9,
-          "times_drafted": 12,
-          "stdev": 2.6,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "primary_format": null,
+        "primary_source_id": null,
+        "primary_applicability": "not_applicable",
+        "primary_listed": false,
+        "primary": null,
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -1073,33 +873,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 25,
-            "percentile": 80.33,
-            "adp": 26.5,
-            "times_drafted": 33,
-            "stdev": 4.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -1202,39 +975,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 25,
-            "percentile": 80.33,
-            "adp": 26.5,
-            "times_drafted": 33,
-            "stdev": 4.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 25,
-          "percentile": 80.33,
-          "adp": 26.5,
-          "times_drafted": 33,
-          "stdev": 4.8,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -1321,33 +1063,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 98,
-            "percentile": 20.49,
-            "adp": 112,
-            "times_drafted": 6,
-            "stdev": 6.1,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -1450,39 +1165,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 98,
-            "percentile": 20.49,
-            "adp": 112,
-            "times_drafted": 6,
-            "stdev": 6.1,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 98,
-          "percentile": 20.49,
-          "adp": 112,
-          "times_drafted": 6,
-          "stdev": 6.1,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -1568,33 +1252,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 53,
-            "percentile": 57.38,
-            "adp": 57.8,
-            "times_drafted": 11,
-            "stdev": 8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -1697,39 +1354,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 53,
-            "percentile": 57.38,
-            "adp": 57.8,
-            "times_drafted": 11,
-            "stdev": 8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 53,
-          "percentile": 57.38,
-          "adp": 57.8,
-          "times_drafted": 11,
-          "stdev": 8,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -1815,33 +1441,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 62,
-            "percentile": 50.0,
-            "adp": 69,
-            "times_drafted": 19,
-            "stdev": 4.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -1944,39 +1543,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 62,
-            "percentile": 50.0,
-            "adp": 69,
-            "times_drafted": 19,
-            "stdev": 4.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 62,
-          "percentile": 50.0,
-          "adp": 69,
-          "times_drafted": 19,
-          "stdev": 4.8,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -2062,33 +1630,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 56,
-            "percentile": 54.92,
-            "adp": 63.2,
-            "times_drafted": 18,
-            "stdev": 11.7,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -2191,39 +1732,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 56,
-            "percentile": 54.92,
-            "adp": 63.2,
-            "times_drafted": 18,
-            "stdev": 11.7,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 56,
-          "percentile": 54.92,
-          "adp": 63.2,
-          "times_drafted": 18,
-          "stdev": 11.7,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -2309,33 +1819,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 34,
-            "percentile": 72.95,
-            "adp": 39.9,
-            "times_drafted": 11,
-            "stdev": 3.3,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -2438,39 +1921,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 34,
-            "percentile": 72.95,
-            "adp": 39.9,
-            "times_drafted": 11,
-            "stdev": 3.3,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 34,
-          "percentile": 72.95,
-          "adp": 39.9,
-          "times_drafted": 11,
-          "stdev": 3.3,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -2557,33 +2009,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -2686,39 +2111,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -2805,33 +2199,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 29,
-            "percentile": 77.05,
-            "adp": 31.8,
-            "times_drafted": 32,
-            "stdev": 6.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -2934,39 +2301,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 29,
-            "percentile": 77.05,
-            "adp": 31.8,
-            "times_drafted": 32,
-            "stdev": 6.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 29,
-          "percentile": 77.05,
-          "adp": 31.8,
-          "times_drafted": 32,
-          "stdev": 6.8,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -3052,33 +2388,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -3181,39 +2490,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -3299,33 +2577,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 31,
-            "percentile": 75.41,
-            "adp": 35.2,
-            "times_drafted": 35,
-            "stdev": 5.1,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -3428,39 +2679,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 31,
-            "percentile": 75.41,
-            "adp": 35.2,
-            "times_drafted": 35,
-            "stdev": 5.1,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 31,
-          "percentile": 75.41,
-          "adp": 35.2,
-          "times_drafted": 35,
-          "stdev": 5.1,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -3546,33 +2766,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 9,
-            "percentile": 93.44,
-            "adp": 6.7,
-            "times_drafted": 17,
-            "stdev": 1.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -3675,39 +2868,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 9,
-            "percentile": 93.44,
-            "adp": 6.7,
-            "times_drafted": 17,
-            "stdev": 1.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 9,
-          "percentile": 93.44,
-          "adp": 6.7,
-          "times_drafted": 17,
-          "stdev": 1.8,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -3794,33 +2956,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -3918,58 +3053,13 @@
         }
       },
       "redraft_adp": {
-        "primary_format": "two_qb_10_team",
-        "primary_source_id": "ffc-redraft-2qb-10-team",
-        "primary_applicability": "applicable",
+        "primary_format": null,
+        "primary_source_id": null,
+        "primary_applicability": "not_applicable",
         "primary_listed": false,
-        "primary": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        },
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "primary": null,
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -4055,33 +3145,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 100,
-            "percentile": 18.85,
-            "adp": 113.8,
-            "times_drafted": 6,
-            "stdev": 16,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -4184,39 +3247,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 100,
-            "percentile": 18.85,
-            "adp": 113.8,
-            "times_drafted": 6,
-            "stdev": 16,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 100,
-          "percentile": 18.85,
-          "adp": 113.8,
-          "times_drafted": 6,
-          "stdev": 16,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -4302,33 +3334,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -4431,39 +3436,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -4549,33 +3523,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 73,
-            "percentile": 40.98,
-            "adp": 86.6,
-            "times_drafted": 21,
-            "stdev": 7.4,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -4678,39 +3625,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 73,
-            "percentile": 40.98,
-            "adp": 86.6,
-            "times_drafted": 21,
-            "stdev": 7.4,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 73,
-          "percentile": 40.98,
-          "adp": 86.6,
-          "times_drafted": 21,
-          "stdev": 7.4,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -4796,33 +3712,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 76,
-            "percentile": 38.52,
-            "adp": 90.8,
-            "times_drafted": 9,
-            "stdev": 6,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -4925,39 +3814,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 76,
-            "percentile": 38.52,
-            "adp": 90.8,
-            "times_drafted": 9,
-            "stdev": 6,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 76,
-          "percentile": 38.52,
-          "adp": 90.8,
-          "times_drafted": 9,
-          "stdev": 6,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -5043,33 +3901,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 46,
-            "percentile": 63.11,
-            "adp": 53.1,
-            "times_drafted": 21,
-            "stdev": 4.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -5172,39 +4003,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 46,
-            "percentile": 63.11,
-            "adp": 53.1,
-            "times_drafted": 21,
-            "stdev": 4.8,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 46,
-          "percentile": 63.11,
-          "adp": 53.1,
-          "times_drafted": 21,
-          "stdev": 4.8,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -5290,33 +4090,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 61,
-            "percentile": 50.82,
-            "adp": 66.1,
-            "times_drafted": 28,
-            "stdev": 5.3,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -5419,39 +4192,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 61,
-            "percentile": 50.82,
-            "adp": 66.1,
-            "times_drafted": 28,
-            "stdev": 5.3,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 61,
-          "percentile": 50.82,
-          "adp": 66.1,
-          "times_drafted": 28,
-          "stdev": 5.3,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -5537,33 +4279,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -5666,39 +4381,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -5784,33 +4468,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 51,
-            "percentile": 59.02,
-            "adp": 56.8,
-            "times_drafted": 9,
-            "stdev": 5.7,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -5913,39 +4570,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 51,
-            "percentile": 59.02,
-            "adp": 56.8,
-            "times_drafted": 9,
-            "stdev": 5.7,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 51,
-          "percentile": 59.02,
-          "adp": 56.8,
-          "times_drafted": 9,
-          "stdev": 5.7,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -6031,33 +4657,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -6160,39 +4759,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -6278,33 +4846,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -6407,39 +4948,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -6526,33 +5036,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 28,
-            "percentile": 77.87,
-            "adp": 29.4,
-            "times_drafted": 20,
-            "stdev": 6.1,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -6650,58 +5133,13 @@
         }
       },
       "redraft_adp": {
-        "primary_format": "two_qb_10_team",
-        "primary_source_id": "ffc-redraft-2qb-10-team",
-        "primary_applicability": "applicable",
-        "primary_listed": true,
-        "primary": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 28,
-          "percentile": 77.87,
-          "adp": 29.4,
-          "times_drafted": 20,
-          "stdev": 6.1,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        },
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 28,
-            "percentile": 77.87,
-            "adp": 29.4,
-            "times_drafted": 20,
-            "stdev": 6.1,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 28,
-          "percentile": 77.87,
-          "adp": 29.4,
-          "times_drafted": 20,
-          "stdev": 6.1,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "primary_format": null,
+        "primary_source_id": null,
+        "primary_applicability": "not_applicable",
+        "primary_listed": false,
+        "primary": null,
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -6788,33 +5226,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 75,
-            "percentile": 39.34,
-            "adp": 87.1,
-            "times_drafted": 15,
-            "stdev": 6.2,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -6917,39 +5328,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 75,
-            "percentile": 39.34,
-            "adp": 87.1,
-            "times_drafted": 15,
-            "stdev": 6.2,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 75,
-          "percentile": 39.34,
-          "adp": 87.1,
-          "times_drafted": 15,
-          "stdev": 6.2,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -7036,33 +5416,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 83,
-            "percentile": 32.79,
-            "adp": 95.5,
-            "times_drafted": 13,
-            "stdev": 4.3,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -7165,39 +5518,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 83,
-            "percentile": 32.79,
-            "adp": 95.5,
-            "times_drafted": 13,
-            "stdev": 4.3,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 83,
-          "percentile": 32.79,
-          "adp": 95.5,
-          "times_drafted": 13,
-          "stdev": 4.3,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -7283,33 +5605,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -7407,58 +5702,13 @@
         }
       },
       "redraft_adp": {
-        "primary_format": "two_qb_10_team",
-        "primary_source_id": "ffc-redraft-2qb-10-team",
-        "primary_applicability": "applicable",
+        "primary_format": null,
+        "primary_source_id": null,
+        "primary_applicability": "not_applicable",
         "primary_listed": false,
-        "primary": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        },
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "primary": null,
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -7544,33 +5794,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -7673,39 +5896,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -7791,33 +5983,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 95,
-            "percentile": 22.95,
-            "adp": 110.1,
-            "times_drafted": 9,
-            "stdev": 9.7,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -7920,39 +6085,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 95,
-            "percentile": 22.95,
-            "adp": 110.1,
-            "times_drafted": 9,
-            "stdev": 9.7,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 95,
-          "percentile": 22.95,
-          "adp": 110.1,
-          "times_drafted": 9,
-          "stdev": 9.7,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -8038,33 +6172,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 41,
-            "percentile": 67.21,
-            "adp": 45.9,
-            "times_drafted": 15,
-            "stdev": 10,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -8162,58 +6269,13 @@
         }
       },
       "redraft_adp": {
-        "primary_format": "two_qb_10_team",
-        "primary_source_id": "ffc-redraft-2qb-10-team",
-        "primary_applicability": "applicable",
-        "primary_listed": true,
-        "primary": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 41,
-          "percentile": 67.21,
-          "adp": 45.9,
-          "times_drafted": 15,
-          "stdev": 10,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        },
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 41,
-            "percentile": 67.21,
-            "adp": 45.9,
-            "times_drafted": 15,
-            "stdev": 10,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 41,
-          "percentile": 67.21,
-          "adp": 45.9,
-          "times_drafted": 15,
-          "stdev": 10,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "primary_format": null,
+        "primary_source_id": null,
+        "primary_applicability": "not_applicable",
+        "primary_listed": false,
+        "primary": null,
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -8300,33 +6362,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -8429,39 +6464,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -8548,33 +6552,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 48,
-            "percentile": 61.48,
-            "adp": 53.6,
-            "times_drafted": 18,
-            "stdev": 6.3,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -8677,39 +6654,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 48,
-            "percentile": 61.48,
-            "adp": 53.6,
-            "times_drafted": 18,
-            "stdev": 6.3,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 48,
-          "percentile": 61.48,
-          "adp": 53.6,
-          "times_drafted": 18,
-          "stdev": 6.3,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -8797,33 +6743,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -8926,39 +6845,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -9046,33 +6934,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -9175,39 +7036,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "adp": null,
-            "times_drafted": null,
-            "stdev": null,
-            "sample_total_drafts": null,
-            "sample_start_date": null,
-            "sample_end_date": null
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "rank": null,
-          "percentile": null,
-          "adp": null,
-          "times_drafted": null,
-          "stdev": null,
-          "sample_total_drafts": null,
-          "sample_start_date": null,
-          "sample_end_date": null
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "routine",
@@ -9294,33 +7124,6 @@
             "scoring": "ppr",
             "quarterback_mode": "superflex",
             "team_count": 8
-          }
-        },
-        "ffc-redraft-2qb-10-team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "source_kind": "adp",
-          "provider": "fantasy-football-calculator",
-          "dataset_id": "redraft-2qb-10-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 111,
-            "percentile": 9.84,
-            "adp": 131.7,
-            "times_drafted": 13,
-            "stdev": 13.9,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          },
-          "format_context": {
-            "horizon": "redraft",
-            "scoring": "source_default",
-            "quarterback_mode": "two_qb",
-            "team_count": 10,
-            "actual_league_team_count": 6
           }
         },
         "fftoday-redraft-kicker-preseason": {
@@ -9423,39 +7226,8 @@
         "primary_applicability": "not_applicable",
         "primary_listed": false,
         "primary": null,
-        "formats": {
-          "two_qb_10_team": {
-            "source_id": "ffc-redraft-2qb-10-team",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 111,
-            "percentile": 9.84,
-            "adp": 131.7,
-            "times_drafted": 13,
-            "stdev": 13.9,
-            "sample_total_drafts": 187,
-            "sample_start_date": "2026-09-08",
-            "sample_end_date": "2026-10-08"
-          }
-        },
-        "format_gap": null,
-        "two_qb_10_team": {
-          "source_id": "ffc-redraft-2qb-10-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "rank": 111,
-          "percentile": 9.84,
-          "adp": 131.7,
-          "times_drafted": 13,
-          "stdev": 13.9,
-          "sample_total_drafts": 187,
-          "sample_start_date": "2026-09-08",
-          "sample_end_date": "2026-10-08"
-        }
+        "formats": {},
+        "format_gap": null
       },
       "external_research": {
         "injury_priority": "high",
@@ -9469,7 +7241,7 @@
   ],
   "quality": {
     "status": "warning",
-    "issue_count": 1,
+    "issue_count": 2,
     "issues": [
       {
         "severity": "warning",
@@ -9481,6 +7253,29 @@
           "observed_rows": 2,
           "minimum_usable_rows": 50,
           "expected_minimum_rows": 50,
+          "sample_age_status": "current",
+          "sample_age_days": 1,
+          "sample_age_days_basis": "observation",
+          "sample_end_date": "2026-11-21",
+          "max_sample_age_days": 45,
+          "checked_at": "2026-11-22T04:22:21.834404Z"
+        }
+      },
+      {
+        "severity": "warning",
+        "kind": "current_source_observation_unusable",
+        "source": "ffc-redraft-2qb-10-team",
+        "details": {
+          "dataset_id": "redraft-2qb-10-team",
+          "coverage_status": "usable",
+          "observed_rows": 123,
+          "minimum_usable_rows": 50,
+          "expected_minimum_rows": 50,
+          "sample_age_status": "stale",
+          "sample_age_days": 45,
+          "sample_age_days_basis": "observation",
+          "sample_end_date": "2026-10-08",
+          "max_sample_age_days": 45,
           "checked_at": "2026-11-22T04:22:21.834404Z"
         }
       }
@@ -9489,8 +7284,8 @@
       "managed_roster_ids": 37,
       "resolved_players": 37,
       "players_with_current_injury_signal": 10,
-      "primary_adp_applicable": 5,
-      "primary_adp_listed": 3,
+      "primary_adp_applicable": 0,
+      "primary_adp_listed": 0,
       "sources": {
         "fantasypros-dynasty-superflex-ppr": {
           "applicable_players": 36,
@@ -9503,13 +7298,6 @@
           "applicable_players": 36,
           "listed_players": 36,
           "not_listed_players": 0,
-          "not_applicable_players": 1,
-          "ambiguous_players": 0
-        },
-        "ffc-redraft-2qb-10-team": {
-          "applicable_players": 36,
-          "listed_players": 23,
-          "not_listed_players": 13,
           "not_applicable_players": 1,
           "ambiguous_players": 0
         },
