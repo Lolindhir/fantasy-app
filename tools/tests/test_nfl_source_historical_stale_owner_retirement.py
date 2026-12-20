@@ -101,6 +101,21 @@ class StaleOwnerRetirementTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "held by the stale owner"):
             self._load([_entry()], same)
 
+    def test_anchor_assigned_by_another_adjudication_of_the_same_season_is_circular(self) -> None:
+        espn_decision = _entry(
+            AdjudicationID="t-2025-espn-11", Provider="ESPN", ExternalID="11",
+            RetiresStaleOwner={"CanonicalPlayerID": STALE, "Anchors": [
+                {"Provider": "GSIS", "ExternalID": "00-1"}, {"Provider": "NFL", "ExternalID": "21"}]},
+        )
+        with self.assertRaisesRegex(ValueError, "must not depend on another decision"):
+            self._load([_entry(), espn_decision])
+        # A different season does not make the anchor an outcome of this season's decision.
+        self.assertEqual(2, len(self._load([_entry(Season=2026), dict(espn_decision, Season=2025)])))
+        # Independent anchors (not assigned by any decision) are accepted next to the same decision.
+        independent = _entry(RetiresStaleOwner={"CanonicalPlayerID": STALE, "Anchors": [
+            {"Provider": "GSIS", "ExternalID": "00-1"}, {"Provider": "NFL", "ExternalID": "21"}]})
+        self.assertEqual(2, len(self._load([independent, espn_decision])))
+
     def _payload(self, mappings, conflicts=None):
         return {"SchemaVersion": 2, "TemporalResolution": "season",
                 "Mappings": copy.deepcopy(mappings), "Conflicts": copy.deepcopy(conflicts or []),

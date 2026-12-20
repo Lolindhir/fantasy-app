@@ -110,6 +110,7 @@ def load_identity_adjudication_claims(
     claims: list[dict[str, Any]] = []
     adjudication_ids: set[str] = set()
     token_seasons: dict[tuple[str, str, int], str] = {}
+    stale_owner_anchors: list[tuple[str, int, set[tuple[str, str]]]] = []
 
     for index, item in enumerate(entries):
         context = f"Adjudications[{index}]"
@@ -161,6 +162,13 @@ def load_identity_adjudication_claims(
             provider=provider, external_id=external_id, context=context,
         )
 
+        if stale_owner:
+            stale_owner_anchors.append((
+                adjudication_id,
+                season,
+                {(str(a["Provider"]), str(a["ExternalID"])) for a in item["RetiresStaleOwner"]["Anchors"]},
+            ))
+
         token_season = (provider, external_id, season)
         previous = token_seasons.get(token_season)
         if previous is not None:
@@ -180,6 +188,18 @@ def load_identity_adjudication_claims(
                 **({"RetiresStaleOwner": stale_owner} if stale_owner else {}),
             }
         )
+
+    # An anchor must be evidence that does not depend on another decision: a token that another adjudication of
+    # the same season assigns is itself an outcome of review and would make the proof circular (a clean rebuild
+    # would need the first decision's result to validate the second).
+    for adjudication_id, season, anchor_pairs in stale_owner_anchors:
+        for provider, external_id in sorted(anchor_pairs):
+            other = token_seasons.get((provider, external_id, season))
+            if other is not None and other != adjudication_id:
+                raise ValueError(
+                    f"Identity adjudication {adjudication_id} uses anchor {provider}/{external_id}, which "
+                    f"adjudication {other} assigns in the same season; anchors must not depend on another decision"
+                )
 
     claims.sort(
         key=lambda item: (
