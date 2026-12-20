@@ -262,22 +262,6 @@
     },
     {
       "Provider": "ESB",
-      "ExternalID": "KPE415291",
-      "CanonicalPlayerIDs": [
-        "NFLP-91709673b7d598537cb3",
-        "NFLP-efd9d23dc82af6afd99c"
-      ],
-      "FirstObservedSeason": 2026,
-      "LastObservedSeason": 2026,
-      "Status": "ambiguous",
-      "SourcesByCanonicalPlayerID": {
-        "NFLP-efd9d23dc82af6afd99c": [
-          "nflverse.players"
-        ]
-      }
-    },
-    {
-      "Provider": "ESB",
       "ExternalID": "RIC070406",
       "CanonicalPlayerIDs": [
         "NFLP-9bcd4521373258e843af",
@@ -22461,6 +22445,26 @@
       },
       "Sources": [
         "manual.current-identity-adjudication:2026-issue1779-gsis-split-jones",
+        "nflverse.players"
+      ],
+      "Status": "reconciled",
+      "Reason": "current_identity_adjudication_transfers_current_claim"
+    },
+    {
+      "Provider": "ESB",
+      "ExternalID": "KPE415291",
+      "ObservedSeason": 2026,
+      "CanonicalPlayerID": "NFLP-efd9d23dc82af6afd99c",
+      "RetiredCanonicalPlayerIDs": [
+        "NFLP-91709673b7d598537cb3"
+      ],
+      "RetiredSourcesByCanonicalPlayerID": {
+        "NFLP-91709673b7d598537cb3": [
+          "nflverse.players"
+        ]
+      },
+      "Sources": [
+        "manual.current-identity-adjudication:2026-pair-merge-barika-kpeenu",
         "nflverse.players"
       ],
       "Status": "reconciled",
