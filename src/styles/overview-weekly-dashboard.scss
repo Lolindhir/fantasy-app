@@ -1037,18 +1037,22 @@ app-league-matchups {
   font-weight: 750;
 }
 
-.matchup-series-line {
+.matchup-series-head {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 10px;
-  margin-top: 6px;
-  color: var(--weekly-muted);
-  font-size: 0.72rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
 
-  strong { color: var(--weekly-text); font-weight: 850; }
+  .matchup-series-chip { margin: 0; }
+}
+
+.matchup-series-lead {
+  color: var(--weekly-text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .matchup-series-chance-label {
