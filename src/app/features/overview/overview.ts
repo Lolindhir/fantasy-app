@@ -9,7 +9,6 @@ import { catchError, map, switchMap } from 'rxjs/operators';
 import { combineLatest, forkJoin, of } from 'rxjs';
 import { DataService } from '../../core/services/data.service';
 import { TeamSeasonService } from '../../shared/services/team-season.service';
-import { isSeasonAwardOccurrence } from '../../core/models/league.models';
 import { PlayoffBracketComponent } from '../../shared/components/playoff-bracket/playoff-bracket';
 import { resolvePlayoffPresentation } from '../../shared/utils/playoff-bracket-view.util';
 
@@ -168,7 +167,7 @@ export class OverviewComponent {
     switchMap(context => {
       const current = context.league.Standings.find(standing => standing.Season === context.league.Season);
       // Season Awards are visible on this page only after the season ends.
-      const presentation = context.league.IsFinished && current?.Awards?.some(isSeasonAwardOccurrence)
+      const presentation = context.league.IsFinished && current?.Awards?.length
         ? forkJoin({
             catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null))),
             lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))

@@ -1,7 +1,6 @@
 import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
 import type { DraftPick, RawDraft } from '../models/draft.models';
 import type {
-  StandingAward,
   FantasyTeam,
   FantasyTeamSummary,
   League,
@@ -9,7 +8,6 @@ import type {
   RawFantasyTeam,
   RawLeague
 } from '../models/league.models';
-import { isSeasonAwardOccurrence } from '../models/league.models';
 import type { Player } from '../models/player.models';
 import { getDefendingChampionTeamId } from '../../shared/utils/championship.util';
 import { sortFantasyTeamsByNeutralOrder } from '../../shared/utils/fantasy-team-order.util';
@@ -57,10 +55,7 @@ export function mapRawLeagueSummary(leagueRaw: RawLeague): LeagueSummary {
 
   return {
     ...leagueRaw,
-    Standings: leagueRaw.Standings.map(standing => ({
-      ...standing,
-      Awards: standing.Awards?.map(award => mapStandingAward(award))
-    })),
+    Standings: leagueRaw.Standings,
     Teams: sortFantasyTeamsByNeutralOrder(teams),
     SalaryCap: leagueRaw.SalaryCap,
     SalaryCapDisplay: formatSalaryDollars(leagueRaw.SalaryCap),
@@ -134,18 +129,4 @@ function rosterIdsToPlayers(rosterIds: string[], allPlayers: Player[]): Player[]
     .filter((player): player is Player => !!player);
 }
 
-function mapStandingAward(raw: StandingAward): StandingAward {
-  if (isSeasonAwardOccurrence(raw)) return raw;
-  return {
-    ...raw,
-    Icon: unicodeToEmoji(raw.IconUnicode)
-  };
-}
-
-function unicodeToEmoji(unicode: string): string {
-  return unicode
-    .split(' ')
-    .map(code => String.fromCodePoint(parseInt(code, 16)))
-    .join('');
-}
 

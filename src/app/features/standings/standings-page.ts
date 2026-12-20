@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { isSeasonAwardOccurrence } from '../../core/models/league.models';
 import { forkJoin, of, type Observable } from 'rxjs';
 
 import { currentStatisticsByTeam } from '../../shared/utils/season-statistics-view.util';
@@ -47,7 +46,7 @@ export class StandingsPageComponent {
     switchMap(context => {
       const hasArchiveAwards = context.league.Standings.some(standing =>
         /^\d{4}$/.test(standing.Season) && standing.Season !== context.league.Season
-        && standing.Playoffs?.some(row => row.Place === 1) && standing.Awards?.some(isSeasonAwardOccurrence));
+        && standing.Playoffs?.some(row => row.Place === 1) && standing.Awards?.length);
       const presentation = hasArchiveAwards
         ? forkJoin({
             catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null))),

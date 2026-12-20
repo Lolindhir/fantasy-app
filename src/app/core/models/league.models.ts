@@ -71,29 +71,6 @@ export interface RegularSeasonTeam {
   RegularSeasonWins?: number;
 }
 
-export interface AwardType {
-  Name: string;
-  DisplayText: string;
-  Order: number;
-}
-
-export interface RawAward {
-  Name: string;
-  Type: AwardType;
-  IconUnicode: string;
-  StatDisplay: string;
-}
-
-export interface Award extends RawAward {
-  Icon: string;
-}
-
-export interface AwardInStanding extends Award {
-  TeamID: string | number;
-  Owner: string;
-  TeamName: string | null;
-}
-
 /** C4 neutral result identity; provider TeamID is scoped to the recorded season. */
 export interface SeasonAwardSubject {
   Kind: 'team';
@@ -121,11 +98,7 @@ export interface SeasonAwardOccurrence {
   Order: number;
 }
 
-/** Old deployed snapshots remain readable during the paired product cutover. */
-export type StandingAward = AwardInStanding | SeasonAwardOccurrence;
-export function isSeasonAwardOccurrence(award: StandingAward): award is SeasonAwardOccurrence {
-  return 'DefinitionID' in award;
-}
+export type StandingAward = SeasonAwardOccurrence;
 
 /** Validated and centrally ranked regular-season standing after one scored week. */
 export interface StandingWeekTeam {
