@@ -624,7 +624,7 @@ def verify_duplicate_pair(
         if not (duplicate_view.get("Names") or set()) <= allowed_names or not duplicate_view.get("Names"):
             reject(f"shell name {sorted(duplicate_view.get('Names') or [])} does not match the pair")
         positions = {str(v) for v in duplicate_view.get("Positions") or set()}
-        if positions and positions != {str(v) for v in target_view.get("Positions") or set()}:
+        if positions and not positions <= {str(v) for v in target_view.get("Positions") or set()}:
             reject(f"shell position {sorted(positions)} differs from the target")
         return
     pair_rule = adjudication.get("PairRule") == PAIR_RULE
