@@ -219,6 +219,15 @@ class IdentityTests(unittest.TestCase):
         index = ident.MappingIndex.load(REPO_ROOT)
         self.assertIsInstance(index.candidates("Sleeper", "0", 2026), list)
 
+    def test_market_identity_follows_redirect_and_blocks_active_conflict(self) -> None:
+        """Issue #1768: same quarantine contract as the other resolvers (redirect followed, conflict never resolved)."""
+        mapping = {"Provider": "fp", "ExternalID": "1", "CanonicalPlayerID": "old", "FirstObservedSeason": 2024, "LastObservedSeason": 2026}
+        other = {"Provider": "fp", "ExternalID": "2", "CanonicalPlayerID": "x", "FirstObservedSeason": 2024, "LastObservedSeason": 2026}
+        conflict = {"Provider": "fp", "ExternalID": "2", "FirstObservedSeason": 2026, "LastObservedSeason": 2026}
+        index = ident.MappingIndex([mapping, other], {"old": "new"}, [conflict])
+        self.assertEqual(ident.resolve_entry("fp", "1", "player", 2025, index)["CanonicalPlayerID"], "new")
+        self.assertEqual(ident.resolve_entry("fp", "2", "player", 2026, index)["Status"], "ambiguous")
+        self.assertEqual(ident.resolve_entry("fp", "2", "player", 2025, index)["CanonicalPlayerID"], "x")
 
 
 class SnapshotPlanTests(unittest.TestCase):
@@ -541,14 +550,3 @@ class NeutralObservationProjectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-def test_market_identity_follows_redirect_and_blocks_active_conflict():
-    """Issue #1768: same quarantine contract as the other resolvers (redirect followed, conflict never resolved)."""
-    mapping = {"Provider": "fp", "ExternalID": "1", "CanonicalPlayerID": "old", "FirstObservedSeason": 2024, "LastObservedSeason": 2026}
-    other = {"Provider": "fp", "ExternalID": "2", "CanonicalPlayerID": "x", "FirstObservedSeason": 2024, "LastObservedSeason": 2026}
-    conflict = {"Provider": "fp", "ExternalID": "2", "FirstObservedSeason": 2026, "LastObservedSeason": 2026}
-    index = ident.MappingIndex([mapping, other], {"old": "new"}, [conflict])
-    assert ident.resolve_entry("fp", "1", "player", 2025, index)["CanonicalPlayerID"] == "new"
-    assert ident.resolve_entry("fp", "2", "player", 2026, index)["Status"] == "ambiguous"
-    assert ident.resolve_entry("fp", "2", "player", 2025, index)["CanonicalPlayerID"] == "x"

@@ -904,6 +904,7 @@ jobs:
               print(f"- Identity quarantine: {len(rows)} player/season combination(s) unresolved (resolved per player, run continues)")
               for league, q in rows[:20]:
                   print(f"  - {league}: {q['Provider']} {q['ExternalID']} season {q['Season']}: {q['Reason']}")
+              print(f"::warning title=Identity quarantine::{len(rows)} player/season combination(s) unresolved (resolved per player, run continues)", file=sys.stderr)
           PY
 
             noop_log="$(mktemp)"

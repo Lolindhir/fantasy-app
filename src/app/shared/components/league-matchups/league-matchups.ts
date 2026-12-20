@@ -60,6 +60,15 @@ import { ordinal, playoffLockedPlace, playoffMarker, resolvePlayoffOdds, type Pl
 import type { ScheduleOutlookReadModel } from '../../../core/models/schedule-outlook.models';
 import { formatProjectionPoints } from '../../utils/projection-range.util';
 import { WinChanceBarComponent } from '../win-chance-bar/win-chance-bar';
+import { PlayoffBracketComponent } from '../playoff-bracket/playoff-bracket';
+import {
+  describeSeriesLead,
+  formatPlayoffPoints,
+  resolvePlayoffPresentation,
+  type PlayoffBracketView,
+  type PlayoffSeriesView,
+  type PlayoffSideView
+} from '../../utils/playoff-bracket-view.util';
 import {
   type FantasyGameContextDialogData
 } from '../fantasy-game-context-dialog/fantasy-game-context-dialog';
@@ -116,7 +125,8 @@ interface FantasyContextState {
     TeamIdentityComponent,
     WeekRecapContentComponent,
     ChampionBadgeComponent,
-    WinChanceBarComponent
+    WinChanceBarComponent,
+    PlayoffBracketComponent
   ],
   templateUrl: './league-matchups.html',
   styleUrls: [
@@ -202,6 +212,92 @@ export class LeagueMatchupsComponent {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
   });
+
+  private playoffMemo: { model: MatchupsReadModel | null; teams: League['Teams']; season: string; value: PlayoffBracketView | null } | null = null;
+
+  /** Generated bracket while the active week is a playoff week; null otherwise (regular season, no bracket data). */
+  get playoffBracket(): PlayoffBracketView | null {
+    const model = this.currentMatchupsReadModel();
+    const teams = this.league?.Teams ?? [];
+    const season = this.league?.Season;
+    if (!this.playoffMemo || this.playoffMemo.model !== model || this.playoffMemo.teams !== teams || this.playoffMemo.season !== season) {
+      const resolved = resolvePlayoffPresentation(model, teams, season);
+      this.playoffMemo = { model, teams, season, value: resolved.mode === 'none' ? null : resolved.view };
+    }
+    return this.playoffMemo.value;
+  }
+
+  /** Series that a matchup card of the displayed week belongs to (every leg has its own matchup ID). */
+  seriesView(matchup: LeagueMatchupView): PlayoffSeriesView | null {
+    return this.playoffBracket?.seriesByMatchupId.get(matchup.matchupID) ?? null;
+  }
+
+  /** Series side of one card team; seed and totals are generator facts. */
+  seriesSide(matchup: LeagueMatchupView, side: 'left' | 'right'): PlayoffSideView | null {
+    const series = this.seriesView(matchup);
+    const teamId = Number(matchup[side].team.TeamID);
+    return series?.sides.find(candidate => candidate.teamId === teamId) ?? null;
+  }
+
+  /** "Semifinal · Leg 1/2" chip text. */
+  seriesChip(matchup: LeagueMatchupView): string | null {
+    const series = this.seriesView(matchup);
+    if (!series) return null;
+    const leg = series.legs.findIndex(candidate => candidate.week === this.week);
+    return series.legCount > 1 && leg >= 0 ? `${series.title} · Leg ${leg + 1}/${series.legCount}` : series.title;
+  }
+
+  /** Earlier legs (one row per leg) and the live series lead, shown from the second leg on. */
+  seriesRunningLine(matchup: LeagueMatchupView): { legs: { label: string; left: string; right: string }[]; lead: string | null } | null {
+    const series = this.seriesView(matchup);
+    const left = this.seriesSide(matchup, 'left');
+    const right = this.seriesSide(matchup, 'right');
+    const leg = series ? series.legs.findIndex(candidate => candidate.week === this.week) : -1;
+    if (!series || !left || !right || leg < 1) return null;
+    const earlier = Array.from({ length: leg }, (_, index) => ({
+      label: `Leg ${index + 1}`,
+      left: formatPlayoffPoints(left.legPoints[index]),
+      right: formatPlayoffPoints(right.legPoints[index])
+    }));
+    const nameOf = (team: PlayoffSideView['team'], id: number) =>
+      team ? this.teamShortName(team as FantasyTeam) : `Team ${id}`;
+    return { legs: earlier, lead: describeSeriesLead(series, nameOf) };
+  }
+
+  /** Chance of the series, oriented like the card; null when unknown (never 50 percent). */
+  seriesChance(matchup: LeagueMatchupView): {
+    left: number; right: number; leftRaw: number | null; rightRaw: number | null; deterministic: boolean; label: string;
+  } | null {
+    const series = this.seriesView(matchup);
+    const left = this.seriesSide(matchup, 'left');
+    const right = this.seriesSide(matchup, 'right');
+    if (!series || !series.chanceKnown || left?.chance == null || right?.chance == null) return null;
+    return {
+      left: left.chance,
+      right: right.chance,
+      leftRaw: left.chanceRaw,
+      rightRaw: right.chanceRaw,
+      deterministic: series.chanceDeterministic,
+      label: series.stakes.some(stake => stake.who === 'W' && stake.advance)
+        ? 'Chance to advance'
+        : series.legCount > 1 ? 'Chance to win series' : 'Chance to win'
+    };
+  }
+
+  /** Heading note, for example "Playoffs · Leg 1 of 2 · Combined score over W14–15"; null in the regular season. */
+  get playoffSubtitle(): string | null {
+    if (!this.playoffBracket) return null;
+    const views = this.matchups.map(matchup => this.seriesView(matchup)).filter((series): series is PlayoffSeriesView => !!series);
+    if (views.length === 0) return null;
+    const legIndex = (series: PlayoffSeriesView) => series.legs.findIndex(leg => leg.week === this.week);
+    const first = views[0];
+    const sameWindow = views.every(series => series.legCount === first.legCount && legIndex(series) === legIndex(first)
+      && series.weeksLabel === first.weeksLabel);
+    if (sameWindow && first.legCount > 1 && legIndex(first) >= 0) {
+      return `Playoffs · Leg ${legIndex(first) + 1} of ${first.legCount} · Combined score over ${first.weeksLabel}`;
+    }
+    return 'Playoffs';
+  }
 
   get weeklyDashboardEnabled(): boolean {
     return !this.league?.Status || ['Pre-Season', 'In-Season', 'Playoffs'].includes(this.league.Status);
@@ -337,13 +433,6 @@ export class LeagueMatchupsComponent {
     return record ? formatRivalryRecord(record) : null;
   }
 
-  /** Tone of the all-time record from the left team's view: lead (green), trail (red) or tie. */
-  headToHeadTone(matchup: LeagueMatchupView): 'lead' | 'trail' | 'tie' | null {
-    const record = this.rivalryLookupSignal()?.headToHead(Number(matchup.left.team.TeamID), Number(matchup.right.team.TeamID));
-    if (!record) return null;
-    return record.wins > record.losses ? 'lead' : record.wins < record.losses ? 'trail' : 'tie';
-  }
-
   currentContext(context: FantasyGameContextReadModel | null): FantasyGameContextReadModel | null {
     return this.interactiveWeekReady && isFantasyGameContextForLeagueWeek(context, this.league.Season, this.week) ? context : null;
   }
@@ -360,7 +449,17 @@ export class LeagueMatchupsComponent {
   matchupProjection(
     matchup: LeagueMatchupView,
     context: FantasyGameContextReadModel | null
-  ): { left: string; right: string; leftFallback: boolean; rightFallback: boolean } | null {
+  ): { left: string; right: string; leftFallback: boolean; rightFallback: boolean; series?: boolean } | null {
+    // Playoff series: score, status, projection and chance all describe the series; the data product publishes the projected total.
+    const series = this.seriesView(matchup);
+    if (series) {
+      if (series.state === 'final') return null;
+      const left = this.seriesSide(matchup, 'left')?.projectedTotal ?? null;
+      const right = this.seriesSide(matchup, 'right')?.projectedTotal ?? null;
+      return left !== null && right !== null
+        ? { left: formatProjectionPoints(left), right: formatProjectionPoints(right), leftFallback: false, rightFallback: false, series: true }
+        : null;
+    }
     if (matchup.completionState === 'final') return null;
     const teams = this.matchupContext(matchup, context)?.Projection?.Teams;
     if (!teams) return null;
@@ -386,7 +485,8 @@ export class LeagueMatchupsComponent {
     matchup: LeagueMatchupView,
     context: FantasyGameContextReadModel | null
   ): { left: number; right: number; leftRaw: number | null; rightRaw: number | null; deterministic: boolean; live: boolean; estimated: boolean } | null {
-    if (matchup.completionState === 'final') return null;
+    // A playoff series shows the series chance instead of the single-week chance.
+    if (matchup.completionState === 'final' || this.seriesView(matchup)) return null;
     const teams = this.matchupContext(matchup, context)?.Projection?.Teams;
     if (!teams) return null;
     const find = (teamID: string | number) => teams.find(team => String(team.FantasyTeamID) === String(teamID));
@@ -408,7 +508,17 @@ export class LeagueMatchupsComponent {
     };
   }
 
+  /** Score of one card side: the series total for a playoff series, otherwise the matchup points. */
+  scoreDisplay(matchup: LeagueMatchupView, side: 'left' | 'right'): string {
+    const total = this.seriesSide(matchup, side)?.total ?? null;
+    return this.seriesView(matchup) && total !== null ? formatPlayoffPoints(total) : matchup[side].pointsDisplay;
+  }
+
   scoreboardState(matchup: LeagueMatchupView): MatchupScoreboardState {
+    const series = this.seriesView(matchup);
+    if (series?.state === 'final') return 'final';
+    if (series?.state === 'unknown') return 'unknown';
+    if (series?.state === 'in-progress') return 'active';
     const decisionWindows = this.currentDecisionWindows();
     return buildMatchupScoreboardState(matchup.completionState, [
       findFantasyRelevanceTeam(decisionWindows, matchup.left.team.TeamID),
@@ -577,8 +687,7 @@ export class LeagueMatchupsComponent {
       nflTeams: state.nflTeams,
       league: this.league,
       fantasyMatchupId: resolved.FantasyMatchupID,
-      headToHead: this.headToHead(matchup),
-      headToHeadTone: this.headToHeadTone(matchup)
+      headToHead: this.headToHead(matchup)
     });
   }
 

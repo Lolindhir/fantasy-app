@@ -221,8 +221,6 @@ export interface FantasyGameContextDialogData {
   fantasyMatchupId?: string;
   /** Optional all-time head-to-head label such as "ABC 3-2 XYZ". */
   headToHead?: string | null;
-  /** Record from the left team's view: lead (green), trail (red) or tie (neutral). */
-  headToHeadTone?: 'lead' | 'trail' | 'tie' | null;
   /** Complete player list used to name the optimal lineup (the rosters only hold today's players). */
   players?: Player[];
   /** Generator lineup efficiency of this week (final weeks only); the optimal lineup section is hidden without it. */

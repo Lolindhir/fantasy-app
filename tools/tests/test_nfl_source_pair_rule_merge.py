@@ -106,6 +106,17 @@ class PairRuleTests(unittest.TestCase):
         self.assertEqual("name-birthdate-no-contradiction", loaded(pair_decision())["PairRule"])
         self.assertEqual([], loaded(pair_decision(DuplicateTokens=[]))["DuplicateTokens"])
 
+    def test_reviewed_empty_shells_are_kept_and_validated(self):
+        ok = loaded(pair_decision(DuplicateCanonicalPlayerIDs=["NFLP-shell"],
+                                  ReviewedEmptyShells=["NFLP-shell"]))
+        self.assertEqual(["NFLP-shell"], ok["ReviewedEmptyShells"])
+        for label, shells in {"not a list": "NFLP-shell", "empty": [],
+                              "not a duplicate": ["NFLP-other"],
+                              "repeated": ["NFLP-shell", "NFLP-shell"]}.items():
+            with self.subTest(label), self.assertRaises(ValueError):
+                loaded(pair_decision(DuplicateCanonicalPlayerIDs=["NFLP-shell"],
+                                     ReviewedEmptyShells=shells))
+
 
 if __name__ == "__main__":
     unittest.main()
