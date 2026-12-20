@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:857d7f9a44a48bd35c7dca03ef3a04f8c590592fd05c387ec656b4bd53cd1f24",
+  "CatalogRevision": "sha256:c86dc0099be54e5a7c2c9ccc9f1536cd68bc4be8593e955122a952273060a20c",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -1008,7 +1008,8 @@
           ],
           "Templates": {
             "Value": "{ChanceWholePercent}% win chance",
-            "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance."
+            "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance.",
+            "SeasonChance": "{ChanceWholePercent}% pregame win chance"
           }
         }
       ]
@@ -1034,7 +1035,16 @@
         {
           "RuleID": "weekly-underdog-summary-v1",
           "Description": null,
-          "MetricDefinitions": []
+          "MetricDefinitions": [],
+          "Templates": {
+            "Beat": "beat",
+            "UpsetTag": "Upset",
+            "Chance": "{Chance} %",
+            "FavoriteFallback": "the favorite",
+            "Aria": "{Name}: {Winner} beat {Loser}",
+            "AriaUpset": "{Name} (upset): {Winner} beat {Loser}",
+            "AriaChanceSuffix": " with a {Chance} percent pregame chance"
+          }
         }
       ]
     },
