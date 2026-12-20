@@ -1,6 +1,6 @@
 # Mighty Giants – Week 15 (2026): Ex-ante-Lineup-Entscheidungen gegen Flo (Halbfinale, Rückspiel)
 
-**Erfasst:** Samstag, 19.12.2026, ca. 22:45 MEZ (Europe/Berlin), vor SEA@PHI (Sa. 23:00). **Status:** laufende, vom Nutzer angeforderte Ex-ante-Akte, **noch nicht final**. Sie wird bis zum persönlichen Eingriffsschluss (Sonntag 19:00 MEZ, spätere Locks nur falls tatsächlich genutzt) als neue datierte Epoche ergänzt; frühere Epochen werden nicht überschrieben. Kein versiegelter Decision Record. Keine Sleeper-Mutation durch den Assistenten.
+**Erfasst:** Samstag, 19.12.2026, ca. 22:45 MEZ (Europe/Berlin), vor SEA@PHI (Sa. 23:00). **Status:** **final**, vom Nutzer am So. 20.12. ca. 17:16 MEZ zur Finalisierung und Persistierung freigegeben. Letzte dokumentierte Entscheidungsepoche: So. ca. 17:05 MEZ (Abschnitt 11). Spätere Ergänzungen nur als separater datierter Nachtrag; frühere Epochen werden nicht überschrieben. Kein versiegelter Decision Record. Keine Sleeper-Mutation durch den Assistenten.
 
 **Outcome-Firewall:** Bereits beendete Spiele (u. a. McConkey, McCaffrey) gehen nur als Matchup-State ein, nicht als Begründung früherer Calls. Keine Aussagen über noch ausstehende Ergebnisse. Rankings sind als Stand zum jeweiligen Abruf gekennzeichnet; spätere Revisionen nicht still als Lock-Snapshot ausgeben.
 
@@ -60,9 +60,10 @@ Flos Starter: Goff, Cousins, Hubbard, McCaffrey, St. Brown, Olave, Bowers, Okonk
 | Sa. 23:00 | SEA@PHI-Lock (Barkley) | Barkley Bank, Lock verstreicht bewusst |
 | So. 02:20 | CHI@BUF-Lock (Swift, Monangai) | Swift START, Monangai Bank |
 | So. 20.12. ca. 17:05 | Re-Check vorgezogen (Abschnitt 11): Daniels und Mahomes vom Injury Report, Sunday-ECR, Wetter | Empfehlung: aktuelle Aufstellung unverändert lassen; **Reversal Sanders-Lean → Daniels** |
-| So. ca. 17:30 | offizielle Inactives der 19:00-Spiele | _Kontrolle offen_ |
-| So. 19:00 | persönlicher Eingriffsschluss, erste Sonntagsspiele | _offen_ |
-| So. 22:05 / 22:25, Di. 02:15 | Hall vs Bryant (Hall lockt 22:05), Pickens, Mahomes/Walker | _offen_ |
+| So. ca. 17:16 | Nutzer: Aufstellung abschließend, AutoSubs werden **nicht** gesetzt; Ex-ante final | Live-Lineup erneut gelesen, unverändert |
+| So. ca. 17:30 | offizielle Inactives der 19:00-Spiele | Assistent prüft um ca. 17:38; Ergebnis nicht Teil dieser Akte (ggf. Nachtrag) |
+| So. 19:00 | persönlicher Eingriffsschluss, erste Sonntagsspiele | keine weitere manuelle Änderung geplant |
+| So. 22:05 / 22:25, Di. 02:15 | Bryant, Pickens, Mahomes/Walker | keine manuelle Reaktion und keine AutoSubs; Inactive-Risiko bewusst offen |
 
 ## 5. Externe Pregame-Evidenz (Abruf Sa. 19.12.)
 
@@ -131,7 +132,7 @@ Bereits entschieden: Barkley Bank (RB33/FLEX86), Monangai Bank (FLEX70, Committe
 | Fannin | Warren | TE-Absicherung |
 | Mahomes | Sanders | vermutlich wirkungslos, weil Sanders vor Mahomes spielt und lockt; in Sleeper nicht verifiziert |
 
-Ob und welche AutoSubs tatsächlich gesetzt sind: `unconfirmed`.
+Samstagsstand: unbestätigt. Finaler Stand: laut Nutzer keine AutoSubs gesetzt (Abschnitt 11).
 
 ## 9. Datenqualität und Lücken
 
@@ -169,6 +170,10 @@ Ob und welche AutoSubs tatsächlich gesetzt sind: `unconfirmed`.
 - **Mahomes START.** Kein Report-Status mehr; 20 mph Wind in KC dämpft das Passspiel leicht, aber keine Alternative ist besser (Sanders QB18). Kein fixer Abschlag.
 - Restliche Slots unverändert; keine Bankoption übertrifft die Starter im Konsens.
 
-**AutoSub-Vorschlag (max. 3, Mechanik nicht in Sleeper verifiziert):** Fannin → Warren, Nabers → Skattebo (gleiches Spiel), Bryant → Waddle (gleiches Spiel). Swift → Monangai entfällt (beide gespielt).
+**AutoSub-Vorschlag (max. 3, Mechanik nicht in Sleeper verifiziert):** Fannin → Warren, Nabers → Skattebo (gleiches Spiel), Bryant → Waddle (gleiches Spiel). Swift → Monangai entfällt (beide gespielt). **Nutzerentscheidung 17:16: keine AutoSubs gesetzt.** Ein überraschender Inactive nach 19:00 bleibt damit ungedeckt; im Postmortem als bewusste Ausführungsentscheidung werten, nicht als Decision Regret der Lineup-Wahl.
 
 **Offen:** Inactives der 19:00-Spiele ab ca. 17:30, der späten Spiele ab ca. 20:35/20:55 (nach dem persönlichen Eingriffsschluss, nur über AutoSubs abgedeckt). Antonio-Williams-Status (WSH) nicht gefunden. Usage-Tabelle nur qualitativ aus News, nicht harmonisiert.
+
+## 12. Finale Aufstellung (Sleeper live, So. 20.12. ca. 17:16 MEZ)
+
+QB Mahomes, Daniels · RB Brown, Swift · WR McConkey, McMillan · TE McBride, Fannin · FLEX Pickens, Nabers, Bryant, Walker · K Fairbairn. Identisch mit Abschnitt 2. Keine AutoSubs.
