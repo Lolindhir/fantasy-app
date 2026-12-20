@@ -1,15 +1,17 @@
 import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
-import { TeamIdentityComponent } from '../../shared/components/team-identity/team-identity';
+import { TeamIdentityComponent, type TeamIdentityElement } from '../../shared/components/team-identity/team-identity';
 import { GlyphComponent } from '../../shared/components/glyph/glyph';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { forkJoin, of } from 'rxjs';
+import { combineLatest, forkJoin, of } from 'rxjs';
 import { DataService } from '../../core/services/data.service';
 import { TeamSeasonService } from '../../shared/services/team-season.service';
 import { isSeasonAwardOccurrence } from '../../core/models/league.models';
+import { PlayoffBracketComponent } from '../../shared/components/playoff-bracket/playoff-bracket';
+import { resolvePlayoffPresentation } from '../../shared/utils/playoff-bracket-view.util';
 
 import type {
   DraftPick,
@@ -117,6 +119,7 @@ interface SeasonLeaderCard {
   selector: 'app-overview',
   imports: [
     CommonModule,
+    PlayoffBracketComponent,
     GlyphComponent,
     TeamIdentityComponent,
     RouterLink,
@@ -135,10 +138,23 @@ interface SeasonLeaderCard {
   styleUrls: ['./overview.scss', './active-overview.scss']
 })
 export class OverviewComponent {
+  readonly championIdentity: readonly TeamIdentityElement[] = ['logo', 'name'];
 
   private readonly dataScope = inject(OverviewDataScope);
   private readonly dataService = inject(DataService);
   private readonly teamSeasons = inject(TeamSeasonService);
+
+  /** Finished bracket of the season after the last playoff game; the Overview then shows the final state with the champion. */
+  readonly finalPlayoffs$ = combineLatest([
+    this.dataScope.context$,
+    this.dataService.getMatchups().pipe(catchError(() => of(null)))
+  ]).pipe(
+    map(([{ league, teams }, matchups]) => {
+      if (!league.IsFinished) return null;
+      const resolved = resolvePlayoffPresentation(matchups, teams, league.Season);
+      return resolved.mode === 'final' ? resolved.view : null;
+    })
+  );
   private dialog = inject(MatDialog);
   readonly moveCategory = getMoveCategory;
   expandedTeamId: number | null = null;

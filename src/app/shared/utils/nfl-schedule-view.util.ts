@@ -2,10 +2,11 @@ import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game
 import type { NflScheduleGame, NflScheduleReadModel, NflScheduleWeek } from '../../core/models/nfl-schedule.models';
 import type { NFLTeam } from '../../core/models/player.models';
 import { findNflTeam } from './nfl-team-key.util';
+import { resolveNflGameStatus, type NflGameStatusLabel } from './nfl-game-status.util';
 
 /**
- * Pure presentation helpers of the NFL tab on the Schedule page (Issue #1760). They only select, group and label what
- * NflSchedule.json and the FantasyGameContext already contain; no score, status or starter count is derived here.
+ * Pure presentation helpers of the NFL tab on the Schedule page (Issue #1760). They select and group delivered facts; the shared kickoff-based presentation status uses the supplied clock.
+ * No score, canonical finality or starter count is derived here.
  */
 
 export interface NflWeekChip {
@@ -34,7 +35,7 @@ export interface NflGameTile {
   homeWon: boolean;
   /** Local kickoff time for games without a score; null when the kickoff is unknown. */
   kickoffLabel: string | null;
-  statusLabel: 'Final' | 'Upcoming';
+  statusLabel: NflGameStatusLabel;
   /** Fantasy starters in this game; null when no fantasy context exists for the week. */
   starterCount: number | null;
   /** Opens the existing game dialog; only possible when the fantasy context contains the game. */
@@ -96,7 +97,8 @@ function buildTile(
   game: NflScheduleGame,
   nflTeams: readonly NFLTeam[],
   context: FantasyGameContextReadModel | null,
-  timeZone: string | undefined
+  timeZone: string | undefined,
+  now: Date
 ): NflGameTile {
   const contextGame = context?.Games.find(candidate => candidate.GameID === game.AppGameID) ?? null;
   const awayScore = game.Final ? game.AwayScore : null;
@@ -117,7 +119,7 @@ function buildTile(
     kickoffLabel: !game.Final && validKickoff
       ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone }).format(validKickoff)
       : null,
-    statusLabel: game.Final ? 'Final' : 'Upcoming',
+    statusLabel: resolveNflGameStatus(game.Final, game.KickoffUtc, now),
     starterCount: context ? contextGame?.Relevance.StarterCount ?? 0 : null,
     clickable: !!contextGame
   };
@@ -128,7 +130,8 @@ export function buildNflWeekView(
   week: number | null,
   nflTeams: readonly NFLTeam[],
   context: FantasyGameContextReadModel | null,
-  timeZone?: string
+  timeZone?: string,
+  now: Date = new Date()
 ): NflWeekView | null {
   const model: NflScheduleWeek | undefined = schedule?.Weeks.find(candidate => candidate.Week === week);
   if (!model) return null;
@@ -142,7 +145,7 @@ export function buildNflWeekView(
     const key = valid ? dayKey(kickoff, timeZone) : game.GameDay;
     const label = valid ? dayLabel.format(kickoff) : game.GameDay;
     const group = groups.get(key) ?? { key, label, tiles: [] };
-    group.tiles.push(buildTile(game, nflTeams, context, timeZone));
+    group.tiles.push(buildTile(game, nflTeams, context, timeZone, now));
     groups.set(key, group);
   }
   return {

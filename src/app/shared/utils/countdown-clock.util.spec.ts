@@ -2,6 +2,7 @@ import { Subscription } from 'rxjs';
 
 import {
   createAdaptiveCountdownClock,
+  nflGameStatusClock$,
   shouldEmitAdaptiveCountdownTick
 } from './countdown-clock.util';
 
@@ -16,6 +17,27 @@ describe('countdown clock util', () => {
     subscription?.unsubscribe();
     subscription = null;
     jasmine.clock().uninstall();
+  });
+
+  it('shares an aligned 30-second NFL status clock and stops when unsubscribed', () => {
+    jasmine.clock().mockDate(new Date('2026-09-04T10:00:29Z'));
+    const observed: string[] = [];
+    subscription = nflGameStatusClock$.subscribe(now => observed.push(now.toISOString()));
+    const second: string[] = [];
+    const other = nflGameStatusClock$.subscribe(now => second.push(now.toISOString()));
+    try {
+      jasmine.clock().tick(999);
+      expect(observed).toEqual([]);
+      jasmine.clock().tick(1);
+      expect(observed).toEqual(['2026-09-04T10:00:30.000Z']);
+      expect(second).toEqual(observed);
+      jasmine.clock().tick(30_000);
+      expect(observed[1]).toBe('2026-09-04T10:01:00.000Z');
+    } finally {
+      other.unsubscribe();
+      subscription?.unsubscribe();
+      subscription = null;
+    }
   });
 
   it('emits visibly every second when a relevant target is under one hour away', () => {

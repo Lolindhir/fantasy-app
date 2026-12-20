@@ -123,6 +123,7 @@ Manual input lives in `data-meta/**`; no workflow or generator writes into it.
 
 ## Execution checkpoints
 
+- Use the GitHub connector as the normal repository execution path when working through ChatGPT, including authorized reads, implementation, commits and pull requests; use existing GitHub Actions for required runtime validation. A local Git checkout, local DNS access or local test runtime is optional, not a prerequisite. Do not treat its absence as a general blocker, repeatedly retry it, or hand off work solely for that reason. Track concrete missing capabilities or mandatory validation evidence only; never bypass connector security restrictions or required CI, review and publication gates.
 - For complex or longer-running authorized work, use checkpointed execution: split the work into small, independently verifiable and reversible steps that leave a stable persisted state whenever practical.
 - Prefer several small commits, pull requests or merges over a large monolithic change when the work can be separated cleanly.
 - A specifically authorized single step ends at its checkpoint; an explicitly authorized complete Issue or work package permits continuous in-scope execution through validated steps, PRs and merges. Report meaningful checkpoints without requiring routine re-approval, and stop on completion, scope expansion, unsafe risk escalation or an unresolved blocker.

@@ -504,7 +504,7 @@
 }
 
 .nfl-kickoff {
-  color: #2563eb;
+  color: var(--lifecycle-neutral-fg);
   font-size: 0.9rem;
 }
 
@@ -524,11 +524,19 @@
 }
 
 .nfl-status {
-  color: #2563eb;
+  color: var(--lifecycle-neutral-fg);
+}
+
+.nfl-status--live {
+  color: var(--lifecycle-active-fg);
 }
 
 .nfl-status--final {
-  color: #15803d;
+  color: var(--lifecycle-final-fg);
+}
+
+.nfl-status--unknown {
+  color: var(--lifecycle-review-fg);
 }
 
 .nfl-stars {
@@ -563,3 +571,9 @@
   font-size: 0.72rem;
   font-weight: 800;
 }
+
+.schedule-planned { list-style: none; margin: 0; padding: 4px 2px; display: flex; flex-direction: column; gap: 6px; }
+.schedule-planned-game { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 0.78rem; }
+.schedule-planned-title { font-weight: 800; color: #334155; }
+.schedule-planned-title small { font-weight: 700; color: var(--weekly-muted); }
+.schedule-planned-sides { display: inline-flex; gap: 6px; font-style: italic; color: var(--weekly-muted); }

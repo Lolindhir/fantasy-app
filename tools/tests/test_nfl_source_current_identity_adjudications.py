@@ -14,6 +14,7 @@ sys.path.insert(0, str(TOOLS))
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 from nfl_source_data_lib.current_identity_adjudications import (
     CARRY_FORWARD_KINDS,  # noqa: E402
+    ReviewedDecisionDrift,
     load_current_identity_adjudications,
     validate_current_identity_adjudications_against_state,
 )
@@ -141,6 +142,64 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         validate_current_identity_adjudications_against_state(
             [decision], [{**target, "IDs": {**target["IDs"], "PFR": "WhitCo05"}}], [], 2026
         )
+
+    def test_unowned_pfr_drift_reports_outsider_but_gsis_guard_precedes_it(self) -> None:
+        decision = load_one(self._unowned())
+        target = {"CanonicalPlayerID": "NFLP-target",
+                  "IDs": {"GSIS": "00-0035891", "PFF": "61448"}}
+        third = {"CanonicalPlayerID": "third", "IDs": {"PFR": "WhitCo05"}}
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state([decision], [target, third], [], 2026)
+        self.assertEqual("reviewed-unowned-token-owner", caught.exception.reason)
+        self.assertEqual(["NFLP-target", "third"], caught.exception.affected_ids)
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], [{**target, "IDs": {"GSIS": "00-9999999"}}, third], [], 2026,
+                _isolate_reviewed_drift=True)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        # Preserve the legacy anchor-via-alias contract until coordinated
+        # activation; only isolation introduces the stricter primary guard.
+        aliased = {**target, "IDs": {"PFF": "61448"},
+                   "IDAliases": {"GSIS": ["00-0035891"]}}
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], [aliased], [], 2026)[0]["Status"])
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], [aliased], [], 2026, _isolate_reviewed_drift=True)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
+    def test_unowned_pfr_gsis_mapping_guard_precedes_local_drift(self) -> None:
+        decision = load_one(self._unowned())
+        target = {"CanonicalPlayerID": "NFLP-target",
+                  "IDs": {"GSIS": "00-0035891", "PFF": "61448"}}
+        third = {"CanonicalPlayerID": "third", "IDs": {"PFR": "WhitCo05"}}
+        mapping = {"Provider": "GSIS", "ExternalID": "00-0035891",
+                   "CanonicalPlayerID": "third",
+                   "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+        # A local PFR conflict must not hide a contradictory active GSIS
+        # interval, even when the canonical primary owner is still correct.
+        for players in ([target], [target, third]):
+            with self.subTest(players=players), self.assertRaisesRegex(
+                    ValueError, "missing verified target anchor GSIS") as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], players, [], 2026, mapping_claims=[mapping],
+                    _isolate_reviewed_drift=True)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        # Neither an earlier-only interval nor an exact target interval is
+        # an active contradictory GSIS claim in the observation season.
+        for valid in ({**mapping, "LastObservedSeason": 2025},
+                      {**mapping, "CanonicalPlayerID": "NFLP-target"}):
+            self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                [decision], [target], [], 2026, mapping_claims=[valid],
+                _isolate_reviewed_drift=True)[0]["Status"])
+            with self.assertRaises(ReviewedDecisionDrift) as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], [target, third], [], 2026, mapping_claims=[valid],
+                    _isolate_reviewed_drift=True)
+            self.assertEqual("reviewed-unowned-token-owner", caught.exception.reason)
+        # The inactive guard must not change the legacy contract.
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], [target], [], 2026, mapping_claims=[mapping])[0]["Status"])
 
     def test_confirmed_decision_is_bounded_to_exact_observation_season(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -600,6 +659,85 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
                 decisions, wrong_position, [], 2026
             )
 
+    def test_override_local_drift_reports_both_sleeper_tokens_and_outsider(self) -> None:
+        decision = load_one(self._override_entry())
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {"Sleeper": "11558"}}
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], self._override_state() + [third], [], 2026)
+        self.assertEqual("reviewed-override-replacement-owner", caught.exception.reason)
+        self.assertEqual(["11376", "11558"], caught.exception.sleeper_tokens)
+        self.assertEqual(["NFLP-provisional", "NFLP-target", "NFLP-third"],
+                         caught.exception.affected_ids)
+
+        state = self._override_state()
+        state[1]["IDs"]["Tank01"] = "changed"
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state([decision], state, [], 2026)
+        self.assertEqual("reviewed-override-source-anchor-changed", caught.exception.reason)
+
+        # A SourceProvider GSIS is itself a transfer token, never a
+        # suspendable override. Missing GSIS evidence must remain hard.
+        gsis_decision = {**decision, "IndependentAnchors": [
+            {"Provider": "ESPN", "SourceProvider": "GSIS", "ExternalID": "4361994"}]}
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [gsis_decision], self._override_state() + [third], [], 2026,
+                _isolate_reviewed_drift=True)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
+    def test_isolated_override_rejects_third_party_anchor_ownership(self) -> None:
+        decision = load_one(self._override_entry())
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {}}
+        for provider in ("ESPN", "Tank01"):
+            mapping = {"Provider": provider, "ExternalID": "4361994",
+                       "CanonicalPlayerID": "NFLP-third",
+                       "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+            for players, conflicts, claims in (
+                (self._override_state() + [{**third, "IDs": {provider: "4361994"}}], [], []),
+                (self._override_state() + [third], [], [mapping]),
+                (self._override_state() + [third], [
+                    {**mapping, "CanonicalPlayerIDs": ["NFLP-third", "NFLP-target"]}
+                ], []),
+            ):
+                with self.subTest(provider=provider, claims=claims, conflicts=conflicts):
+                    with self.assertRaises(ReviewedDecisionDrift) as caught:
+                        validate_current_identity_adjudications_against_state(
+                            [decision], players, conflicts, 2026, mapping_claims=claims,
+                            _isolate_reviewed_drift=True)
+                    self.assertEqual("reviewed-override-anchor-owner-changed", caught.exception.reason)
+                    self.assertIn("NFLP-third", caught.exception.affected_ids)
+            # A prior-season mapping is not current counterevidence.
+            for valid in ({**mapping, "LastObservedSeason": 2025},
+                          {**mapping, "CanonicalPlayerID": "NFLP-provisional"}):
+                self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                    [decision], self._override_state(), [], 2026, mapping_claims=[valid],
+                    _isolate_reviewed_drift=True)[0]["Status"])
+            # Preserve the current V1 behavior until separate activation.
+            self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                [decision], self._override_state(), [], 2026, mapping_claims=[mapping])[0]["Status"])
+
+    def test_isolated_override_gsis_mapping_precedes_local_replacement_drift(self) -> None:
+        decision = load_one(self._override_entry())
+        decision["IndependentAnchors"] = [
+            {"Provider": "GSIS", "SourceProvider": "Tank01", "ExternalID": "00-0039677"}
+        ]
+        state = self._override_state()
+        state[1]["IDs"]["Tank01"] = "00-0039677"
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {"Sleeper": "11558"}}
+        mapping = {"Provider": "GSIS", "ExternalID": "00-0039677",
+                   "CanonicalPlayerID": "NFLP-third",
+                   "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+        for players in (state, state + [third]):
+            with self.assertRaisesRegex(ValueError, "override GSIS anchor/owner changed") as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], players, [], 2026, mapping_claims=[mapping],
+                    _isolate_reviewed_drift=True)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], state, [], 2026, mapping_claims=[{**mapping, "LastObservedSeason": 2025}],
+            _isolate_reviewed_drift=True)[0]["Status"])
+
     # --- Issue #1779: stale-temporal-mapping-retirement (mapping-only) ---------
     @classmethod
     def _stale(cls, provider: str = "ESPN") -> dict[str, Any]:
@@ -706,6 +844,34 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         for label, mutate in mutations.items():
             with self.subTest(label), self.assertRaises(ValueError):
                 run(mutate)
+
+    def test_isolated_stale_mapping_local_drift_preserves_structural_guards(self) -> None:
+        decision = self._stale_decision()
+        players, conflicts, claims = self._stale_state()
+        players[0]["IDs"]["ESPN"] = "556"
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims,
+                _isolate_reviewed_drift=True,
+            )
+        self.assertEqual("reviewed-stale-mapping-target-changed", caught.exception.reason)
+        # Simultaneous historical interval drift may not be hidden by that
+        # local conflict. The materializer must fail rather than retire it.
+        claims[0]["FirstObservedSeason"] = 2025
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims,
+                _isolate_reviewed_drift=True,
+            )
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        players, conflicts, claims = self._stale_state(conflict=False)
+        players[0]["IDs"]["ESPN"] = "556"
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=[],
+                _isolate_reviewed_drift=True,
+            )
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
 
     def test_stale_mapping_builder_keeps_graph_and_retires_only_the_stale_interval(self) -> None:
         from nfl_source_data_lib.identity import _apply_current_adjudications

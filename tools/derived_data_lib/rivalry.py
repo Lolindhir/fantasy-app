@@ -1,7 +1,7 @@
 """Pure assembly of the league-rivalry product (Issue #1455, .ai-context/manual/league-rivalry.yaml).
 
 Reads only the computed matchup context of every season (canonical matchups with the bracket label, ADR-075), the canonical season status and
-data-meta; no App file. The counting rules are the chosen immutable ``rivalry-v1`` or ``rivalry-v2``; this module collects the final matchups per season, applies the model of
+data-meta; no App file. The counting rules are the chosen immutable ``rivalry-v1``, ``rivalry-v2`` or ``rivalry-v3`` (series as one duel); this module collects the final matchups per season, applies the model of
 the season and builds the per-team, per-opponent records for the filters ``all``, ``regular`` and ``playoffs``.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Any
 from data_roots import DATA_SOURCE_ROOT
 from league_metadata import data_meta_root, load_league_metadata, model_for, validate_against_manifest
 
-from .matchup_context import MatchupContextError, resolve_matchups
+from .matchup_context import MatchupContextError, resolve_matchups, resolve_playoffs
 from .models.registry import get_model
 
 PRODUCT = "league-rivalry"
@@ -25,13 +25,17 @@ class RivalryError(ValueError):
     """Incomplete or contradicting evidence (fail closed)."""
 
 
-def season_games(matchups: dict[str, Any], model: Any, season_complete: bool) -> tuple[list[dict[str, Any]], dict[str, int]]:
+def season_games(matchups: dict[str, Any], model: Any, season_complete: bool, playoffs: dict[str, Any] | None = None) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Counted games of one season as directional rows plus the counters of excluded playoff games.
 
     A directional row is ``(TeamID, OpponentID, game)`` per participant. Final matchups without a result or without exactly two participants
     are skipped, like the former frontend util.
     """
     rows: list[dict[str, Any]] = []
+    collapse = bool(getattr(model, "COLLAPSE_SERIES", False))
+    if collapse and playoffs is None:
+        raise RivalryError(f"{getattr(model, 'MODEL_ID', 'model')} counts playoff series and needs the playoff block of the season")
+    series_ids = _series_leg_ids(playoffs) if collapse else set()
     stats = {"CountedRegular": 0, "CountedPlayoffs": 0, "ExcludedConsolation": 0, "ExcludedUnclassified": 0, "ExcludedSeasonIncomplete": 0}
     season = str(matchups["Season"])
     for week in matchups["Weeks"]:
@@ -42,6 +46,8 @@ def season_games(matchups: dict[str, Any], model: Any, season_complete: bool) ->
             participants = matchup["Participants"]
             if len(participants) != 2:
                 continue
+            if stage == "playoffs" and matchup["FantasyMatchupID"] in series_ids:
+                continue  # counted once as its series below
             bracket = matchup.get("Bracket")
             if not model.counts(stage, bracket, season_complete):
                 if stage == "playoffs":
@@ -62,7 +68,42 @@ def season_games(matchups: dict[str, Any], model: Any, season_complete: bool) ->
                     "Game": model.game_record(season, int(week["Week"]), matchup["FantasyMatchupID"], stage, bracket, outcome,
                                               own["Points"], other["Points"]),
                 })
+    if collapse:
+        for series in playoffs.get("Series") or []:
+            if series.get("State") != "final":
+                continue
+            rows_added = _series_rows(series, str(matchups["Season"]), model)
+            if rows_added:
+                rows.extend(rows_added)
+                stats["CountedPlayoffs"] += 1
     return rows, stats
+
+
+def _series_leg_ids(playoffs: dict[str, Any]) -> set[str]:
+    return {leg["FantasyMatchupID"] for series in playoffs.get("Series") or [] for leg in series.get("Legs") or [] if leg.get("FantasyMatchupID")}
+
+
+def _series_rows(series: dict[str, Any], season: str, model: Any) -> list[dict[str, Any]]:
+    """The two directional rows of one final series; none without two known teams, bracket winner and totals (never inferred)."""
+    participants = series.get("Participants") or []
+    legs = series.get("Legs") or []
+    totals = series.get("Totals") or []
+    if len(participants) != 2 or not legs or len(totals) != 2:
+        return []
+    team_ids = [p.get("TeamID") for p in participants]
+    winner = series.get("WinnerTeamID")
+    if None in team_ids or winner not in team_ids:
+        return []
+    last = legs[-1]
+    rows = []
+    for index, other in ((0, 1), (1, 0)):
+        rows.append({
+            "TeamID": team_ids[index],
+            "OpponentID": team_ids[other],
+            "Game": model.game_record(season, int(last["Week"]), last["FantasyMatchupID"], "playoffs", series.get("Category"),
+                                      "win" if winner == team_ids[index] else "loss", totals[index], totals[other], len(legs)),
+        })
+    return rows
 
 
 def build_records(rows: list[dict[str, Any]], model: Any) -> list[dict[str, Any]]:
@@ -135,7 +176,13 @@ def resolve(repo_root: Path, league_id: str, at_utc: datetime) -> dict[str, Any]
         import json
         status = json.loads(status_path.read_text(encoding="utf-8")).get("Status")
         complete = season < current or status == "complete"
-        season_rows, stats = season_games(matchups, model, complete)
+        playoffs = None
+        if getattr(model, "COLLAPSE_SERIES", False):
+            try:
+                playoffs = resolve_playoffs(repo_root, league_id, season, matchups)
+            except (MatchupContextError, ValueError, OSError) as exc:
+                raise RivalryError(f"{league_id} season {season}: playoff series unavailable: {exc}") from exc
+        season_rows, stats = season_games(matchups, model, complete, playoffs)
         rows.extend(season_rows)
         season_summaries.append({"Season": str(season), "PlayoffsComplete": complete, **stats})
     return {

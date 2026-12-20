@@ -1,7 +1,9 @@
 """Deep-only full real-data routing parity for #1618.
 
 No network acquisition, push, workflow or live-checkout output writes. Replays
-the exact same accepted Git tree in sequential disposable detached worktrees.
+the exact same accepted Git tree in independent disposable detached worktrees.
+The full local test compares arms directly; CI shards produce complete parity
+evidence for the same mandatory comparison in the existing Merge Gate.
 Local fixture commits re-pin the first-pass outputs; they are never published.
 """
 from __future__ import annotations
@@ -27,6 +29,7 @@ from canonical_routing import (COMBINE_DATASET, COMBINE_ROUTING, FamilyRouting,
 from ci_tier import deep_only
 from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 from nfl_source_data_lib.common import current_source_season, load_registry
+from nfl_source_data_lib.identity_redirect import identity_ledger_schema
 from nfl_source_data_lib.materialize import _materialize, materialize
 from nfl_source_data_lib.publication_shadow import (
     assert_shadow_noop, shadow_snapshot, validate_shadow_write_set,
@@ -95,8 +98,18 @@ def scratch_checkout(base: str):
             git(SOURCE, "worktree", "remove", "--force", str(root))
 
 
+# The public entry point wraps _materialize in the convergence loop (Issue #1779) and adds these
+# call-level fields; the routed arm calls _materialize directly. Compare only the shared result.
+# reviewedLedgerCandidate is added only by the converging wrapper; the ledger
+# bytes themselves are compared through the complete file inventory.
+_WRAPPER_ONLY_KEYS = ("converged", "convergencePasses", "reviewedLedgerCandidate")
+
+
 def digest_result(result: dict) -> str:
-    return hashlib.sha256(json.dumps(result, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    if "converged" in result:
+        assert result["converged"] is True, "Identity materialization did not converge"
+    shared = {key: value for key, value in result.items() if key not in _WRAPPER_ONLY_KEYS}
+    return hashlib.sha256(json.dumps(shared, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def logical_inventory(snapshot: tuple) -> dict:
@@ -158,6 +171,15 @@ class CanonicalMigrationReplay(unittest.TestCase):
             def replay(commit):
                 if legacy_reference and COMBINE_ROUTING.mode is RouteMode.LEGACY:
                     return materialize(root, datasets, force=False)
+                if identity_ledger_schema(root) == 2:
+                    # Persisted V2 (#1768): the public writer always selects
+                    # isolated V2, so the routed shadow must use the same mode.
+                    result = _materialize(root, datasets, shadow_commit=commit,
+                                          shadow_routing=routing, force=False,
+                                          persist_reviewed=True, _reviewed_suspensions={})
+                    # Internal receipt hand-off, popped by the converging wrapper too.
+                    result.pop("_reviewedMergeReceipts", None)
+                    return result
                 return _materialize(root, datasets, shadow_commit=commit,
                                     shadow_routing=routing, force=False)
 
@@ -224,15 +246,80 @@ class CanonicalMigrationReplay(unittest.TestCase):
         transition = FamilyRouting(RouteMode.TRANSITION, frozenset(original.keys() - {PILOT_SEASON}))
         print(f"#1618 base={base} observationSeason={observation} "
               f"pilotBlob={accepted.partitions[PILOT_SEASON].blob}", flush=True)
+        arm = os.environ.get("NFL_CANONICAL_REPLAY_ARM")
+        report_path = os.environ.get("NFL_CANONICAL_REPLAY_REPORT")
+        self.assertEqual(bool(arm), bool(report_path), "Partial canonical replay requires a report")
+        if arm:
+            self.assertIn(arm, {"legacy", "transition"})
+            destination = Path(report_path).resolve()
+            self.assertFalse(destination.is_relative_to(SOURCE.resolve()),
+                             "Parity report must remain outside the checked-out repository")
+            self.assertFalse(destination.exists(), "Refusing to overwrite an existing parity report")
+            result = self.run_arm(base, original, legacy if arm == "legacy" else transition,
+                                  observation, legacy_reference=arm == "legacy")
+            self.assertEqual(base, head(SOURCE))
+            self.assertEqual(initial_status, status(SOURCE))
+            payload = {"version": 1, "arm": arm, "base": base, "observation": observation,
+                       "pilotBlob": accepted.partitions[PILOT_SEASON].blob,
+                       "inventories": list(result[:3]), "results": list(result[3:])}
+            destination.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+            print(f"#1618 {arm} replay strict no-op: PASS; cross-arm parity pending", flush=True)
+            return
         old = self.run_arm(base, original, legacy, observation, legacy_reference=True)
         new = self.run_arm(base, original, transition, observation, legacy_reference=False)
-        for label, left, right in zip(("seed", "first pass", "second pass"), old[:3], new[:3]):
-            self.assert_inventory_equal(left, right, label)
-        self.assertEqual(old[3:], new[3:], "Full materializer result differs by route")
+        self.assert_arm_parity(old[:3], new[:3], old[3:], new[3:])
         self.assertEqual(base, head(SOURCE))
         self.assertEqual(initial_status, status(SOURCE))
         print("#1618 full real-source routing parity, two strict no-ops and Git recovery: PASS", flush=True)
 
+    def assert_arm_parity(self, old, new, old_results, new_results):
+        self.assertEqual(len(old), 3)
+        self.assertEqual(len(new), 3)
+        for label, left, right in zip(("seed", "first pass", "second pass"), old, new):
+            self.assert_inventory_equal(left, right, label)
+        self.assertEqual(old_results, new_results, "Full materializer result differs by route")
+
+
+def compare_arm_reports(legacy_path: Path, transition_path: Path, expected_base: str) -> None:
+    """Compare the complete per-path evidence, not just successful shard statuses."""
+    case = CanonicalMigrationReplay()
+    reports = []
+    for path, arm in ((legacy_path, "legacy"), (transition_path, "transition")):
+        report = json.loads(path.read_text(encoding="utf-8"))
+        case.assertEqual({"version", "arm", "base", "observation", "pilotBlob", "inventories", "results"}, set(report))
+        case.assertEqual(1, report["version"])
+        case.assertEqual(arm, report["arm"])
+        case.assertEqual(expected_base, report["base"])
+        case.assertIs(type(report["observation"]), int)
+        case.assertGreater(report["observation"], PILOT_SEASON)
+        case.assertRegex(report["pilotBlob"], r"^[0-9a-f]{40,64}$")
+        inventories, results = report["inventories"], report["results"]
+        case.assertEqual(3, len(inventories))
+        case.assertEqual(2, len(results))
+        for inventory in inventories:
+            case.assertIsInstance(inventory, dict)
+            case.assertIn(LEGACY_PILOT.as_posix(), inventory)
+            case.assertNotIn(CANONICAL_PILOT.as_posix(), inventory)
+            for value in inventory.values():
+                case.assertIsInstance(value, list)
+                case.assertEqual(2, len(value))
+                case.assertIs(type(value[0]), int)
+                case.assertRegex(value[1], r"^[0-9a-f]{64}$")
+        case.assert_inventory_equal(inventories[1], inventories[2], f"{arm} second no-op")
+        for digest in results:
+            case.assertRegex(digest, r"^[0-9a-f]{64}$")
+        reports.append(report)
+    old, new = reports
+    case.assertEqual(old["observation"], new["observation"])
+    case.assertEqual(old["pilotBlob"], new["pilotBlob"])
+    case.assert_arm_parity(old["inventories"], new["inventories"], old["results"], new["results"])
+
 
 if __name__ == "__main__":
-    unittest.main()
+    if len(sys.argv) > 1 and sys.argv[1] == "--compare-reports":
+        if len(sys.argv) != 4:
+            raise SystemExit("usage: --compare-reports LEGACY_REPORT TRANSITION_REPORT")
+        compare_arm_reports(Path(sys.argv[2]), Path(sys.argv[3]), head(SOURCE))
+        print("#1618 full real-source routing parity, two strict no-ops and Git recovery: PASS", flush=True)
+    else:
+        unittest.main()
