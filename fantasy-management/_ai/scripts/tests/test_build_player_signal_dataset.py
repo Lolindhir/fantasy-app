@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 import jsonschema
@@ -591,6 +592,77 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             self.assertEqual(projections["providers"]["fftoday"]["projected_fantasy_points"], 150)
             self.assertEqual(projections["providers"]["cbs_sports"]["projected_fantasy_points"], 145)
             self.assertNotIn("projected_fantasy_points", projections["summary"])
+
+    def test_catalog_observation_excludes_unusable_adp_without_losing_other_signals(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config_path = self.prepare_root(root)
+            catalog_path = root / "fantasy-management/_ai/operations-source-catalog.json"
+            catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+            definition = next(source for source in catalog["sources"] if source["source_id"] == "ffc-k")
+            observation_relative = "fantasy-management/sources/test/ffc/observation.json"
+            definition["access"]["observation"] = {
+                "path": observation_relative,
+                "dataset_id": "ffc-k",
+                "usable_statuses": ["usable", "reduced_coverage"],
+            }
+            catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
+            observation = {
+                "schema_version": 1,
+                "source_id": "fantasy-football-calculator",
+                "technical_status": "success",
+                "checked_at": "2026-08-08T05:42:00Z",
+                "datasets": {
+                    "ffc-k": {
+                        "dataset_id": "ffc-k", "technical_status": "valid",
+                        "sample": {"start_date": "2026-06-01", "end_date": "2026-06-24", "age_days": 45},
+                        "coverage_status": "usable",
+                        "observed_rows": 2,
+                        "minimum_usable_rows": 1,
+                        "expected_minimum_rows": 2,
+                    }
+                },
+            }
+            self.write_json(root, observation_relative, observation)
+            as_of = datetime.fromisoformat("2026-08-08T12:00:00+00:00")
+            next_day = datetime.fromisoformat("2026-08-09T12:00:00+00:00")
+            before = MODULE.build(root, config_path, source_as_of=as_of)
+            before_players = {player["player_id"]: player for player in before["players"]}
+            self.assertEqual(90, before_players["2"]["redraft_adp"]["primary"]["adp"])
+
+            aged = MODULE.build(root, config_path, source_as_of=next_day)
+            aged_players = {player["player_id"]: player for player in aged["players"]}
+            self.assertIsNone(aged_players["2"]["redraft_adp"]["primary"])
+            self.assertNotEqual(before["input_fingerprint"], aged["input_fingerprint"])
+            self.assertEqual(before, MODULE.build(root, config_path, source_as_of=as_of))
+            observation["datasets"]["ffc-k"].update({
+                "coverage_status": "insufficient_coverage",
+                "observed_rows": 0,
+            })
+            self.write_json(root, observation_relative, observation)
+            after = MODULE.build(root, config_path, source_as_of=as_of)
+            after_players = {player["player_id"]: player for player in after["players"]}
+            self.assertEqual(set(before_players), set(after_players))
+            self.assertIsNone(after_players["2"]["redraft_adp"]["primary"])
+            self.assertNotIn("ffc-k", after_players["2"]["source_signals"])
+            self.assertEqual(
+                before_players["2"]["projections"], after_players["2"]["projections"]
+            )
+            self.assertEqual(before_players["2"]["ownership"], after_players["2"]["ownership"])
+            self.assertEqual(before_players["2"]["activity"], after_players["2"]["activity"])
+            self.assertNotEqual(before["input_fingerprint"], after["input_fingerprint"])
+            sources = {source["id"]: source for source in after["sources"]}
+            self.assertIn("ffc-k_observation", sources)
+            self.assertEqual(observation_relative, sources["ffc-k_observation"]["path"])
+            self.assertNotIn("ffc-k_ranking", sources)
+            self.assertTrue(any(
+                issue["kind"] == "current_source_observation_unusable"
+                and issue["source"] == "ffc-k"
+                for issue in after["quality"]["issues"]
+            ))
+            # An explicitly unusable dataset never requires its retained ranking.
+            (root / "fantasy-management/sources/test/ffc/ranking.csv").unlink()
+            self.assertEqual(after, MODULE.build(root, config_path, source_as_of=as_of))
 
     def test_legacy_league_rosters_do_not_control_player_signal_ownership(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -1009,3 +1009,9 @@ jobs:
             fi
             echo "main advanced during League canonical publish; rebuilding from latest main."
           done
+
+      # Execution-scope evidence only. A successful targeted publication is
+      # not equivalent to the daily full scheduler slot.
+      - name: Witness full League Source scope
+        if: ${{ success() && (inputs.materialization_scope == 'full' || !inputs.materialization_scope) }}
+        run: echo "Full League Source validation and publication completed."

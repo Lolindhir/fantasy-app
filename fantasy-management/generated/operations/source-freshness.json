@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "dataset_id": "source-freshness-gate",
-  "generated_at": "2026-12-20T13:06:40.556847Z",
+  "generated_at": "2026-12-20T15:02:12.045074Z",
   "berlin_date": "2026-12-20",
   "timezone": "Europe/Berlin",
   "domain_context": {
@@ -55,7 +55,8 @@
   },
   "morning_cycle": {
     "refresh_window_start": "05:00",
-    "catch_up_time": "06:45",
+    "refresh_target_time": "05:20",
+    "catch_up_time": null,
     "monitoring_time": "07:00"
   },
   "population": {
@@ -64,7 +65,8 @@
     "stale_count": 3,
     "missing_count": 0,
     "failed_count": 0,
-    "invalid_count": 0
+    "invalid_count": 0,
+    "unusable_count": 0
   },
   "overall_status": "degraded",
   "monitoring": {
@@ -103,7 +105,7 @@
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
       "checked_at": "2026-12-20T04:46:48.148708Z",
-      "age_minutes": 499.87,
+      "age_minutes": 615.4,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -121,7 +123,7 @@
       "status": "stale",
       "reason": "heartbeat_exceeds_max_age",
       "checked_at": "2026-12-18T04:46:37.514629Z",
-      "age_minutes": 3380.05,
+      "age_minutes": 3495.58,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -138,9 +140,12 @@
       "status": "stale",
       "reason": "heartbeat_exceeds_max_age",
       "checked_at": "2026-11-22T04:22:23.389986Z",
-      "age_minutes": 40844.29,
+      "age_minutes": 40959.81,
       "content_changed": true,
-      "trigger": "repository_dispatch"
+      "trigger": "repository_dispatch",
+      "quality_observation": null,
+      "refresh_status": "stale",
+      "quality_status": "not_evaluated"
     },
     {
       "id": "fftoday",
@@ -155,7 +160,7 @@
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
       "checked_at": "2026-12-20T04:46:52.455902Z",
-      "age_minutes": 499.8,
+      "age_minutes": 615.33,
       "content_changed": false,
       "trigger": "repository_dispatch"
     },
@@ -172,7 +177,7 @@
       "status": "stale",
       "reason": "heartbeat_exceeds_max_age",
       "checked_at": "2026-11-22T04:22:21.330038Z",
-      "age_minutes": 40844.32,
+      "age_minutes": 40959.85,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -189,14 +194,14 @@
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
       "checked_at": "2026-12-20T04:46:56.444895Z",
-      "age_minutes": 499.74,
+      "age_minutes": 615.26,
       "content_changed": true,
       "trigger": "repository_dispatch"
     }
   ],
   "quality": {
     "status": "degraded",
-    "freshness_basis": "successful current-cycle refresh heartbeats for all monitored morning sources",
-    "unchanged_content_policy": "a successful current-cycle heartbeat is fresh even when content_changed is false"
+    "freshness_basis": "successful current-cycle refresh heartbeats plus configured current usable dataset observations",
+    "unchanged_content_policy": "a successful current-cycle heartbeat with usable required observations is fresh even when content_changed is false"
   }
 }

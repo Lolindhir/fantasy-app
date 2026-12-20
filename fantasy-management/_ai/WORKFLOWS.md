@@ -364,7 +364,7 @@ league/source refreshes
 → scheduled monitoring
 ```
 
-Ranking and signal refreshes should finish shortly before the scheduled monitoring run so monitoring reads the newest successful inputs. Keep independent source refreshes failure-isolated, preserve their last good states and let the monitoring freshness gate decide whether a missing or stale required input blocks, limits or merely annotates the run.
+Ranking and signal refreshes should finish shortly before the scheduled monitoring run so monitoring reads the newest successful inputs. Keep independent source refreshes failure-isolated, preserve their last good states and let the monitoring freshness gate decide whether a missing, stale or unusable required input blocks, limits or merely annotates the run. A technical heartbeat does not override configured dataset-quality evidence (FFC PPR/2QB); an unusable observation cannot be interpreted as a fresh current ranking. Season-specific source relevance remains the existing policy.
 
 GitHub Actions schedules and dependency changes follow the root scope-based authorization and risk rules. Standard in-scope changes are included in an explicitly authorized delivery package; newly activated writers, expanded persistence or other elevated/critical effects need the relevant concrete approval. Qualitative manual baseline persistence remains separately controlled.
 
