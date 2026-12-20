@@ -2,7 +2,7 @@ schemaVersion: 1
 status: accepted-contract-v1
 trackingIssue: 1910
 architectureDecision: ADR-106
-implementationState: 'Issue #1910 PR 1 (merged): central model trade-review-v1, pure function, matchup roster loader, tenure library and materializer. PR 2 (prepared, elevated, merge only after Robert approved): consumer generator tools/trade_review_app_publish.py (public/data/TradeReview.json, the product document unchanged, Timestamps key TradeReview) and the write prefix data-derived/league-trade-review in update-history.yml only (fail-soft, weekly). No product file is published until PR 2 is merged and update-history ran.'
+implementationState: 'Issue #1910 PR 1 and PR 2 merged and first publication done (update-history run 2026-12-20): central model trade-review-v1, product data-derived/league-trade-review, consumer generator tools/trade_review_app_publish.py (public/data/TradeReview.json, product document unchanged, Timestamps key TradeReview), write prefix only in update-history.yml. Frontend (PR 3) not started.'
 
 purpose: >
   Define the Shared Derived Data product LeagueTradeReview: for one league the neutral points balance of every completed trade. For each side of a trade the
