@@ -52,7 +52,7 @@ from league_metadata import (  # noqa: E402
 import player_valuation_sources as sources  # noqa: E402
 from derived_data_lib.league_history import build_history, drafts_document, transactions_document  # noqa: E402
 from league_history_sources import LeagueHistorySourceError, load_inputs  # noqa: E402
-from derived_data_lib.league_standings import build_season  # noqa: E402
+from derived_data_lib.league_standings import build_season, build_season_facts  # noqa: E402
 from derived_data_lib.season_statistics import resolve as resolve_season_statistics  # noqa: E402
 from derived_data_lib.rivalry import resolve as resolve_league_rivalry  # noqa: E402
 from derived_data_lib.league_teams import LeagueTeamsError, resolve as resolve_league_teams  # noqa: E402
@@ -241,8 +241,8 @@ def read_season_statistics(out_root: Path, league_id: str, season: int) -> dict[
     return json.loads(text) if text.strip() else None
 
 
-def build_league_standings(repo_root: Path, league_id: str) -> dict[int, dict[str, Any]]:
-    """Product documents of every manifest season, built chronologically (Most Improved and all-time chain on earlier seasons)."""
+def build_league_standings(repo_root: Path, league_id: str, *, facts_only: bool = True) -> dict[int, dict[str, Any]]:
+    """Standings facts of all manifest seasons; V1 is an explicit historical parity control only."""
     manifest = standings_sources.manifest(repo_root, league_id)
     metadata = load_league_metadata(league_id, data_meta_root(repo_root))
     validate_against_manifest(metadata, manifest)
@@ -253,12 +253,15 @@ def build_league_standings(repo_root: Path, league_id: str) -> dict[int, dict[st
     for season in standings_sources.manifest_seasons(manifest):
         inputs = standings_sources.load_season_inputs(repo_root, league_id, season, current)
         standings_model = get_model(model_for(metadata, season, "Standings"), "standings")
-        awards_model = get_model(model_for(metadata, season, "Awards"), "awards")
-        statistics = (
-            read_season_statistics(data_derived_dir(repo_root), league_id, season)
-            if getattr(awards_model, "NEEDS_SEASON_STATISTICS", False) else None
-        )
-        document = build_season(inputs, standings_model, awards_model, previous, completed_newest_first, statistics)
+        if facts_only:
+            document = build_season_facts(inputs, standings_model, completed_newest_first)
+        else:
+            awards_model = get_model(model_for(metadata, season, "Awards"), "awards")
+            statistics = (
+                read_season_statistics(data_derived_dir(repo_root), league_id, season)
+                if getattr(awards_model, "NEEDS_SEASON_STATISTICS", False) else None
+            )
+            document = build_season(inputs, standings_model, awards_model, previous, completed_newest_first, statistics)
         documents[season] = document
         previous = document
         if document["IsCompleted"]:
@@ -268,12 +271,16 @@ def build_league_standings(repo_root: Path, league_id: str) -> dict[int, dict[st
 
 def materialize_league_standings(
     repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
+    *, facts_only: bool = True,
 ) -> dict[str, Any]:
-    documents = build_league_standings(repo_root, league_id)
+    """Materialize all standings facts; explicit legacy mode is reserved for historical parity tests."""
+    documents = build_league_standings(repo_root, league_id, facts_only=facts_only)
     unknown = [s for s in (seasons or []) if s not in documents]
     if unknown:
         raise standings_sources.StandingsSourceError(f"Seasons not in the league manifest: {unknown}; available: {sorted(documents)}")
     wanted = set(seasons or documents)
+    if facts_only and wanted != set(documents):
+        raise ValueError("Facts-only standings materialization requires all manifest seasons")
 
     summary: dict[str, Any] = {"Product": LEAGUE_STANDINGS, "CanonicalLeagueID": league_id, "Seasons": []}
     for season, document in sorted(documents.items()):
@@ -290,7 +297,7 @@ def materialize_league_standings(
             "Models": document["Models"],
             "CompletedWeeks": document["AsOf"]["CompletedWeeks"],
             "Weeks": len(document["Weeks"]),
-            "Awards": len(document["Awards"]),
+            **({"Awards": len(document["Awards"])} if not facts_only else {}),
             "Bytes": len(text.encode("utf-8")),
             "Unchanged": 1 if unchanged else 0,
             "Written" if not check_only else "WouldWrite": 0 if unchanged else 1,
@@ -435,7 +442,9 @@ def main() -> int:
         leagues = [args.league] if args.league else list_league_ids(data_meta_root(args.repo_root))
         if args.scope and args.season:
             raise ValueError("--scope and --season are exclusive")
-        if args.scope and args.product not in (LEAGUE_RIVALRY, LEAGUE_TEAMS):
+        if args.product == LEAGUE_STANDINGS and args.scope in ("current", "history"):
+            raise ValueError("Standings v2 requires all manifest seasons")
+        if args.scope and args.product not in (LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_STANDINGS):
             # per league because the current season differs by league; a scope maps to one season list per league
             per_league = {league: seasons_for_scope(args.repo_root, league, args.scope) for league in leagues}
             leagues = [league for league in leagues if per_league[league]]  # an empty list would mean all seasons

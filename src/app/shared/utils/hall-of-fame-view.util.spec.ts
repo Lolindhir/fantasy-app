@@ -1,7 +1,8 @@
 import type { PlayerIdentitySummary } from '../../core/models/player.models';
 import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award-history.models';
 import type { LeagueRecordsReadModel } from '../../core/models/league-records.models';
-import type { FantasyTeam, League } from '../../core/models/league.models';
+import type { FantasyTeam, League, LeagueLegacyOccurrence } from '../../core/models/league.models';
+import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { TeamSeasonsReadModel } from '../../core/models/team-season.models';
 import { TeamSeasonLookup } from '../services/team-season.service';
 import { buildHallOfFameChampions, buildHallOfFameSections } from './hall-of-fame-view.util';
@@ -137,5 +138,45 @@ describe('hall of fame view util', () => {
   it('builds empty sections when nothing is available', () => {
     const sections = buildHallOfFameSections(leagueWith([], '2026', false), [], null, null);
     expect(sections).toEqual({ legacy: [], bests: [], playerLegends: [] });
+  });
+});
+
+describe('C4 Hall of Fame legacy result projection', () => {
+  const fact: LeagueLegacyOccurrence = {
+    DefinitionID: 'league-legacy-award-collector', RuleID: 'league-legacy-v1', Count: 9,
+    Presentation: { Value: '9 Awards', LeaderboardValue: '9 Season awards' },
+    Subject: { Kind: 'team', Season: 2024, CanonicalLeagueSeasonID: 'l-2024',
+      CanonicalLeagueRosterID: 'r', TeamID: 1, CanonicalLeagueMemberID: 'm', OwnerID: 'o',
+      CanonicalPlayerID: null, PlayerID: null, IdentityState: 'verified', AttributionState: 'season-snapshot-only' }
+  };
+  const catalog: AwardCatalogReadModel = {
+    SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+    Definitions: [{ DefinitionID: fact.DefinitionID, Kind: 'leaderboard', SubjectKind: 'team', PeriodKind: 'all-time',
+      Display: { Name: 'Collector', Plural: null, Description: null, Icon: { Kind: 'unicode', CodePoints: ['1F396', 'FE0F'] },
+        Category: { ID: 'league-legacy', Name: 'Legacy', Order: 1 }, Order: 1,
+        Variants: { leaderboard: { Name: 'Award Collector (catalogue)' } } },
+      RulePresentations: [{ RuleID: fact.RuleID, Description: 'Catalogue reason', MetricDefinitions: [] }] }]
+  };
+  const league = leagueWith([{ Season: 'AllTime', RegularSeason: [], LegacyHighlights: [fact] }], '2026', false);
+  const teams = [{ TeamID: 1, OwnerID: 'now', Owner: 'New owner', Team: 'New team', Avatar: 'new.png',
+    Placements: { AllTime: { Playoffs: { Place: 999 }, Regular: { Place: 999 } } } }] as unknown as FantasyTeam[];
+
+  it('uses the exact historical award subject and published result text, not the current manager', () => {
+    const [item] = buildHallOfFameSections(league, teams, null, null, [], new TeamSeasonLookup(teamSeasons), catalog).legacy;
+    expect(item.title).toBe('Award Collector (catalogue)');
+    expect(item.valueDisplay).toBe('9 Season awards');
+    expect(item.reason).toBe('Catalogue reason');
+    expect(item.team?.Team).toBe('Season Team');
+    expect(item.teamInteractive).toBeFalse();
+    expect(item.owner).toBe('Season Owner');
+  });
+
+  it('keeps the result with neutral identity and presentation when optional files are missing', () => {
+    const [item] = buildHallOfFameSections(league, teams, null, null).legacy;
+    expect(item.title).toBe('Award');
+    expect(item.valueDisplay).toBe('9 Season awards');
+    expect(item.owner).toBe('Team 1');
+    expect(item.team).toBeUndefined();
+    expect(item.teamInteractive).toBeFalse();
   });
 });

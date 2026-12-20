@@ -1,7 +1,7 @@
 import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
 import type { DraftPick, RawDraft } from '../models/draft.models';
 import type {
-  AwardInStanding,
+  StandingAward,
   FantasyTeam,
   FantasyTeamSummary,
   League,
@@ -9,6 +9,7 @@ import type {
   RawFantasyTeam,
   RawLeague
 } from '../models/league.models';
+import { isSeasonAwardOccurrence } from '../models/league.models';
 import type { Player } from '../models/player.models';
 import { getDefendingChampionTeamId } from '../../shared/utils/championship.util';
 import { sortFantasyTeamsByNeutralOrder } from '../../shared/utils/fantasy-team-order.util';
@@ -133,7 +134,8 @@ function rosterIdsToPlayers(rosterIds: string[], allPlayers: Player[]): Player[]
     .filter((player): player is Player => !!player);
 }
 
-function mapStandingAward(raw: AwardInStanding): AwardInStanding {
+function mapStandingAward(raw: StandingAward): StandingAward {
+  if (isSeasonAwardOccurrence(raw)) return raw;
   return {
     ...raw,
     Icon: unicodeToEmoji(raw.IconUnicode)

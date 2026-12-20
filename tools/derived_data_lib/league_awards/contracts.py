@@ -331,6 +331,9 @@ def weekly_eligibility_source(document: Mapping[str, Any]) -> str:
     return "weekly-recaps" if legacy else WEEKLY_ELIGIBILITY_SOURCE
 
 
+SEASON_FACTS_PROJECTION = "season-awards-standings-facts-v2"
+
+
 def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                                 selected_models: Mapping[str, str] | None = None,
                                 expected_weeks: list[int] | None = None,
@@ -359,11 +362,13 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
     eligibility_source = weekly_eligibility_source(document) if weekly else None
     source_based = eligibility_source == WEEKLY_ELIGIBILITY_SOURCE
     product = "weekly-recaps" if weekly else "league-standings"
+    facts_source = not weekly and any(r["Role"] == product and r["ProjectionID"] == SEASON_FACTS_PROJECTION for r in receipts)
     required = {
         "scored-week-bounds": (f"{source_base}/league.json", "scored-week-bounds-v1"),
         "nfl-finality": (f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json", "league-scored-finality-v1"),
         "same-season-roster-identity": (f"{source_base}/rosters.json", "season-team-identity-v1"),
-        product: (f"{DATA_DERIVED_ROOT}/{product}/{scope.league}/{scope.season}.json", "awards-consumed-v1"),
+        product: (f"{DATA_DERIVED_ROOT}/{product}/{scope.league}/{scope.season}.json",
+                  SEASON_FACTS_PROJECTION if facts_source else "awards-consumed-v1"),
     }
     if source_based:
         del required["weekly-recaps"]
@@ -501,6 +506,12 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                  and all(results[key]["RuleID"] == models["Standings"] for key in placements),
                  "Season result/model mismatch")
         _require({w for w, _ in gaps} == set(expected) - set(evaluated), "Contradictory season coverage summary")
+        if facts_source:
+            standing_sources = [s for s in coverage["Sources"] if s["Product"] == "league-standings"]
+            _require(len(standing_sources) == 1 and standing_sources[0]["Season"] == scope.season and
+                     standing_sources[0]["State"] == "facts-v2" and standing_sources[0].get("SchemaVersion") == 2 and
+                     standing_sources[0]["ModelIDs"] == {"Standings": models["Standings"]},
+                     "Contradictory standings facts source")
         if models["Awards"] != "awards-v1":
             _require(roles.count("season-statistics") == 1, "Missing season-statistics receipt")
 

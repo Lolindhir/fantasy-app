@@ -6,7 +6,7 @@ import type { AwardCatalogReadModel } from '../../core/models/award-catalog.mode
 import type { LeagueRecordsReadModel } from '../../core/models/league-records.models';
 import type { TeamSeasonLookup } from '../services/team-season.service';
 import { DEFAULT_TEAM_AVATAR_SRC, getSeasonRingSrc } from './championship.util';
-import { buildLeagueLegacy, buildSeasonHistory, type LeagueLegacyHighlight } from './league-standings-view.util';
+import { buildLeagueLegacy, buildSeasonHistory, resolveSeasonAwardIdentity, type LeagueLegacyHighlight } from './league-standings-view.util';
 import { buildPlayerAwardHighlights } from './player-award-view.util';
 import { formatDecimal } from './season-statistics-view.util';
 
@@ -62,9 +62,19 @@ export function buildHallOfFameSections(
 ): HallOfFameSections {
   const teamById = new Map(teams.map(team => [String(team.TeamID), team]));
   const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.LegacyHighlights ?? [];
-  const legacy = buildLeagueLegacy(league, teams).highlights.map(item => {
-    const fact = facts.find(candidate => candidate.Key === item.key);
-    const team = fact ? teamById.get(String(fact.TeamID)) : undefined;
+  const legacy = buildLeagueLegacy(league, teams, { catalog, lookup }, 'leaderboard').highlights.map(item => {
+    if (item.subject) {
+      const subject = item.subject;
+      const identity = resolveSeasonAwardIdentity(subject, lookup);
+      const current = teamById.get(String(subject.TeamID));
+      const interactive = !!identity && !!subject.OwnerID && lookup?.currentSeason === String(league.Season)
+        && String(subject.Season) === String(league.Season) && current?.OwnerID === subject.OwnerID;
+      return { ...item, team: identity ?? undefined, teamInteractive: interactive };
+    }
+    // Old deployed snapshots only. New results contain their own presentation
+    // and scoped subject, so none of these old name-specific branches are used.
+    const fact = facts.find(candidate => 'Key' in candidate && candidate.Key === item.key);
+    const team = fact && 'TeamID' in fact ? teamById.get(String(fact.TeamID)) : undefined;
     const display = item.key === 'ChampOfChamps'
       ? { title: 'All-Time Leader', valueDisplay: '#1 Overall standings' }
       : item.key === 'RegularSeasonKing'

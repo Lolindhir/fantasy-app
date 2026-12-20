@@ -5,9 +5,11 @@ import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
-import { catchError, map } from 'rxjs/operators';
-import { combineLatest, of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { combineLatest, forkJoin, of } from 'rxjs';
 import { DataService } from '../../core/services/data.service';
+import { TeamSeasonService } from '../../shared/services/team-season.service';
+import { isSeasonAwardOccurrence } from '../../core/models/league.models';
 import { PlayoffBracketComponent } from '../../shared/components/playoff-bracket/playoff-bracket';
 import { resolvePlayoffPresentation } from '../../shared/utils/playoff-bracket-view.util';
 
@@ -140,6 +142,7 @@ export class OverviewComponent {
 
   private readonly dataScope = inject(OverviewDataScope);
   private readonly dataService = inject(DataService);
+  private readonly teamSeasons = inject(TeamSeasonService);
 
   /** Finished bracket of the season after the last playoff game; the Overview then shows the final state with the champion. */
   readonly finalPlayoffs$ = combineLatest([
@@ -162,7 +165,18 @@ export class OverviewComponent {
   }
 
   vm$ = this.dataScope.context$.pipe(
-    map(({ league, teams, drafts, players, transactions }) => {
+    switchMap(context => {
+      const current = context.league.Standings.find(standing => standing.Season === context.league.Season);
+      // Season Awards are visible on this page only after the season ends.
+      const presentation = context.league.IsFinished && current?.Awards?.some(isSeasonAwardOccurrence)
+        ? forkJoin({
+            catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null))),
+            lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
+          })
+        : of({ catalog: null, lookup: null });
+      return presentation.pipe(map(awardContext => ({ ...context, awardContext })));
+    }),
+    map(({ league, teams, drafts, players, transactions, awardContext }) => {
 
       const offSeason = league.Status === 'Off-Season';
       const draftSeason = league.Status === 'Draft-Season';
@@ -199,7 +213,9 @@ export class OverviewComponent {
       const lastWaiverPickAt = buildLastWaiverPickByTeam(transactions, currentSeason);
       const awards = buildSeasonAwardItems(
         getCurrentSeasonAwards(league),
-        league.Standings.find(standing => standing.Season === league.Season)?.Playoffs
+        league.Standings.find(standing => standing.Season === league.Season)?.Playoffs,
+        league.Season,
+        awardContext
       );
       const deadline = this.parseDeadline(league.CapDeadline);
       const deadlineDisplay = deadline.toLocaleDateString();

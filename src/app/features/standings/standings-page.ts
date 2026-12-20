@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { catchError, map, switchMap } from 'rxjs/operators';
+import { isSeasonAwardOccurrence } from '../../core/models/league.models';
 import { forkJoin, of, type Observable } from 'rxjs';
 
 import { currentStatisticsByTeam } from '../../shared/utils/season-statistics-view.util';
@@ -38,12 +39,24 @@ import {
 export class StandingsPageComponent {
   readonly championIdentity: readonly TeamIdentityElement[] = ['logo', 'name'];
   private dataService = inject(DataService);
-  private teamSeasons = inject(TeamSeasonService);
+  private readonly teamSeasons = inject(TeamSeasonService);
 
   /** The regular-season table stays reachable while the bracket leads; the user can fold it away. */
 
   vm$ = forkJoin({ league: this.dataService.getLeagueSummary(), outlook: this.dataService.getScheduleOutlook().pipe(catchError(() => of(null))), stats: this.dataService.getSeasonStatistics().pipe(catchError(() => of(null))), injury: this.dataService.getInjuryImpact(), matchups: this.dataService.getMatchups().pipe(catchError(() => of(null))), pastBrackets: this.loadPastBrackets() }).pipe(
-    map(({ league, outlook, stats, injury, matchups, pastBrackets }) => {
+    switchMap(context => {
+      const hasArchiveAwards = context.league.Standings.some(standing =>
+        /^\d{4}$/.test(standing.Season) && standing.Season !== context.league.Season
+        && standing.Playoffs?.some(row => row.Place === 1) && standing.Awards?.some(isSeasonAwardOccurrence));
+      const presentation = hasArchiveAwards
+        ? forkJoin({
+            catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null))),
+            lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
+          })
+        : of({ catalog: null, lookup: null });
+      return presentation.pipe(map(awardContext => ({ ...context, awardContext })));
+    }),
+    map(({ league, outlook, stats, injury, matchups, pastBrackets, awardContext }) => {
       const teams = league.Teams;
       const configuredPlayoffTeams = league.Settings?.['playoff_teams'];
       const playoffTeams = typeof configuredPlayoffTeams === 'number'
@@ -54,7 +67,7 @@ export class StandingsPageComponent {
         : null;
 
       const playoff = resolvePlayoffPresentation(matchups, teams, league.Season);
-      const history = buildSeasonHistory(league);
+      const history = buildSeasonHistory(league, awardContext);
       const currentSeason = String(league.Season);
       // A finished bracket turns the page into the archive view of this season, as soon as the season has its champion.
       const archivedCurrent = playoff.mode === 'final'

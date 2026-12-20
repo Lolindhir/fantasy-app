@@ -1,11 +1,11 @@
 schemaVersion: 1
 trackingIssue: 1672
-status: weekly-cutover-season-shadow
+status: weekly-and-season-cutover
 logicalLayer: Shared Derived Data
 purpose: >
   Consumer-neutral award partitions and cross-season history. C2b shadow
   publication uses the existing legacy winners and rules. C3 transfers weekly
-  award selection and history delivery without changing any rule, model or historical winner.
+  award selection and history delivery; C4 transfers season award selection and history delivery without changing any rule or model.
 products:
   season-awards:
     paths:
@@ -14,7 +14,8 @@ products:
       - data-derived/season-awards/<CanonicalLeagueID>/catalog.json
     inputs: [canonical league manifest, season-specific roster and member facts, week finality, league-standings, season-statistics]
     scope: All manifest seasons through the current season; prior standings provide Most Improved evidence.
-    legacyOwner: league-standings
+    owner: season-awards (dynamic season selection, placement achievements and cross-season history)
+    previousOwner: league-standings schema 1 (historical parity control only)
     writers: [league-live.yml standings, update-standings.yml update]
   weekly-awards:
     paths:
@@ -105,3 +106,13 @@ weeklyCutoverC3:
   publication: Both existing weekly writers use the same materializer and existing path allowances; no additional workflow, permission or schedule. Contradictions abort publication.
   restore: One paired rebuild per pass, independent byte digests and write counts for both products; no exemption for either product.
   rollback: Revert C3 writer and consumer changes and regenerate with the previous C2b owners; retain generated files, no destructive deletion.
+
+seasonCutoverC4:
+  activation: Authorized under Issue #1672 D1-D7; requires independent review, green CI, merge and first successful existing-writer publication.
+  inputContract: league-standings schema 2 contains only selected Standings model, no Awards field or award annotations. Select the existing Awards model once in the season-awards builder; no model ID changes.
+  dependencies: All manifest facts first; preceding season facts for Most Improved and independently cut-off season-statistics for awards-v2/v3. Preserve the existing statistics-lag semantics.
+  delivery: Standings.json and RequestLeague use the same validated persisted facts, season partitions and history; no selection, aggregation or legacy App input. Season results and achievements are neutral occurrences; AllTime LegacyHighlights and AwardLegend are persisted aggregate projections. The same-commit catalogue supplies display labels and icons.
+  consistency: Validate every season and selected model, facts and predecessor receipts, cutoff, season-specific roster witness, summary coverage and occurrence references before App writes. Missing, V1 or mixed sibling inputs fail closed and retain existing App bytes and timestamps.
+  scope: The existing standings writer transaction builds all facts, season partitions/history/catalogue, App Standings and AwardCatalog. No new writer, path prefix, permission or schedule.
+  restore: Same V2 defaults in the clean-root probe; statistics and facts precede season awards. Exact historical parity controls explicitly invoke legacy helpers; never a productive fallback.
+  rollback: Revert paired producer, readers and contract together and regenerate using existing writers. No generated-file deletion.

@@ -357,7 +357,7 @@ dataSources:
 
   standings:
     path: public/data/Standings.json
-    generator: tools/league_standings_app_publish.py write (renders the league-standings product; the former RequestStandings.ps1 and CanonicalStandingUtils.psm1 were removed in Issue #987 step 5)
+    generator: tools/league_standings_app_publish.py write (renders validated league-standings schema 2 and season-awards/history; the former RequestStandings.ps1 and CanonicalStandingUtils.psm1 were removed in Issue #987 step 5)
     helpers:
       - public/requests/utils/league/StandingUtils.psm1 (comparison helpers and Get-LeagueStandingsProduct consumer adapter only)
       - public/requests/utils/league/TeamUtils.psm1
@@ -368,8 +368,10 @@ dataSources:
       productively from Canonical League data-source under
       data-source/leagues/<CanonicalLeagueID>/seasons/<season> using league, member,
       roster and playoff-bracket facts. Current inputs are kept fresh by the bounded
-      League Core producer before app consumers run. Shared Derived league-standings (standings-v1 and awards-v1)
-      owns Regular Season standings, Playoffs, Awards and AllTime.
+      League Core producer before app consumers run. Shared Derived league-standings (schema 2, standings-v1)
+      owns Regular Season standings, Playoffs and AllTime. Season-awards owns season selection,
+      achievements and cross-season history from standings facts and required statistics. The shared renderer
+      validates the persisted family and delivers neutral award occurrences and history without reselecting winners.
       Only the current-season Standings section additionally publishes Weeks[],
       a copy of completed, validated league-standings product snapshots including
       TeamID, Place, Wins/Losses/Ties, Points, PointsAgainst and as-of Streak.
@@ -912,4 +914,4 @@ leagueAwardsShadow:
   materializer: tools/awards_materialize.py
   inputs: Canonical league and season identity, selected legacy models, persisted standings and shared recap eligibility/player selection inputs, independent team-week-performance, season-statistics as required by the existing model.
   delivery: public/data/AwardCatalog.json via tools/award_catalog_app_publish.py (code-owned definitions, no result ownership).
-  ownership: C3 weekly awards and history are the shared owner; recaps are paired compatibility projections. Season awards remain C2b shadows. No consumer file is an input.
+  ownership: C3 weekly awards and history are the shared owner; recaps are paired compatibility projections. C4 season-awards owns season selection and history; standings schema 2 owns facts only. No consumer file is an input.
