@@ -2,17 +2,17 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-signals",
   "generated_at": "2026-12-20T04:46:55.539916Z",
-  "input_fingerprint": "26051ed690081cdaad9a0834a4d22d52efa377591867f6dde58d9b095ecdf19c",
+  "input_fingerprint": "7134cf2ad59c7a0bee72811a349cbdb79e0283f77f6c5088c046cd76730c5a37",
   "source": {
     "free_agent_signals": {
       "path": "fantasy-management/generated/operations/free-agent-signals.json",
       "dataset_id": "free-agent-signals",
-      "input_fingerprint": "8b08e17a6d1987fb79fce882cb9a8a43839c47224eaf554f75b305ff7605ed97"
+      "input_fingerprint": "067bbdbe60ed012a52182ba8d5910b0028504aa0d4864c7e3ef701c0d7da7429"
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
       "dataset_id": "player-signals",
-      "input_fingerprint": "e7d8778344d6dc7c2b543385b6391f29aacbfc95b0db6b691cb261377ee94ac5"
+      "input_fingerprint": "a966b13fc2ec4a0959b9b974dcbf91f36f369997b63e266d3c308b7397ff812f"
     },
     "canonical_league_scoring": {
       "canonical_league_id": "nfl-reise",
@@ -34,7 +34,7 @@
     "comparison_anchor_policy": "calendar windows are anchored to the evaluation date; each source uses the last available snapshot at or before the cutoff",
     "previous_free_agent_signals": {
       "status": "available",
-      "input_fingerprint": "85e576bce518982fad60c349752f34099bd20f0759b3a225c36a41708a6b2047"
+      "input_fingerprint": "8b08e17a6d1987fb79fce882cb9a8a43839c47224eaf554f75b305ff7605ed97"
     },
     "ranking_histories": {
       "cbs-sports-redraft-kicker-preseason": {
@@ -422,11 +422,11 @@
         }
       },
       "RB": {
-        "league_owned_player_count": 56,
+        "league_owned_player_count": 57,
         "families": {
           "dynasty_market": {
-            "owned_player_count": 56,
-            "boundary_percentile": 52.2,
+            "owned_player_count": 57,
+            "boundary_percentile": 50.89,
             "owned_floor_percentile": 12.79
           },
           "redraft_adp": {
@@ -435,8 +435,8 @@
             "owned_floor_percentile": 0.0
           },
           "season_projection": {
-            "owned_player_count": 56,
-            "boundary_percentile": 42.98,
+            "owned_player_count": 57,
+            "boundary_percentile": 38.85,
             "owned_floor_percentile": 0.51
           }
         }
@@ -485,7 +485,7 @@
     "policy": "family percentiles remain separate; dynasty market, redraft ADP and season projections are not averaged into one player value"
   },
   "population": {
-    "free_agent_count": 686,
+    "free_agent_count": 685,
     "positions": [
       "K",
       "QB",
@@ -493,20 +493,20 @@
       "TE",
       "WR"
     ],
-    "discovery_count": 211,
+    "discovery_count": 210,
     "discovery_position_counts": {
       "K": 3,
       "QB": 34,
-      "RB": 54,
+      "RB": 53,
       "TE": 44,
       "WR": 76
     },
     "priority_counts": {
-      "high": 74,
-      "medium": 137
+      "high": 75,
+      "medium": 135
     },
     "material_family_counts": {
-      "dynasty_market": 205,
+      "dynasty_market": 204,
       "season_projection": 5
     },
     "selection_rule": "all current fantasy free agents QB/RB/WR/TE/K are evaluated; only research-relevant movement discoveries are emitted"
@@ -5105,9 +5105,9 @@
           "season_projection": 46.11
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -11.97,
+          "dynasty_market": -10.66,
           "redraft_adp": null,
-          "season_projection": 3.13
+          "season_projection": 7.26
         },
         "near_families": [
           "season_projection"
@@ -5561,9 +5561,9 @@
           "season_projection": 54.55
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -24.27,
+          "dynasty_market": -22.96,
           "redraft_adp": null,
-          "season_projection": 11.57
+          "season_projection": 15.7
         },
         "near_families": [
           "season_projection"
@@ -6022,6 +6022,520 @@
       }
     },
     {
+      "player_id": "8122",
+      "name": "Bam Knight",
+      "position": "RB",
+      "nfl_team": "ARI",
+      "nfl_team_source": "canonical_sleeper_team",
+      "ownership": {
+        "status": "fantasy_free_agent",
+        "teams": []
+      },
+      "replacement_relevance": {
+        "classification": "near_rostered_boundary",
+        "family_percentiles": {
+          "dynasty_market": 18.91,
+          "redraft_adp": null,
+          "season_projection": 29.29
+        },
+        "distance_to_owned_boundary": {
+          "dynasty_market": -31.98,
+          "redraft_adp": null,
+          "season_projection": -9.56
+        },
+        "near_families": [
+          "season_projection"
+        ]
+      },
+      "movement": {
+        "redraft_adp": {
+          "source_id": "ffc-redraft-ppr-8-team",
+          "current_snapshot_date": "2026-09-20",
+          "current_listed": false,
+          "current_percentile": null,
+          "current_adp": null,
+          "current_times_drafted": null,
+          "windows": {
+            "1": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            },
+            "3": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            },
+            "7": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            },
+            "14": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            },
+            "30": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            }
+          }
+        },
+        "dynasty_market": {
+          "current_consensus_percentile": 18.91,
+          "providers": {
+            "fantasypros-dynasty-superflex-ppr": {
+              "source_kind": "expert_consensus",
+              "provider": "fantasypros",
+              "current_snapshot_date": "2026-12-20",
+              "current_listed": true,
+              "current_overall_rank": 287,
+              "current_position_rank": "RB79",
+              "current_percentile": 29.73,
+              "current_tier": "14",
+              "current_value": null,
+              "windows": {
+                "1": {
+                  "baseline_snapshot_date": "2026-12-19",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 0.0,
+                  "standardized_overall_rank_delta": -0.0,
+                  "delta_position_rank": 0.0,
+                  "standardized_position_rank_delta": -0.0,
+                  "delta_percentile": 0.0,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": false
+                },
+                "3": {
+                  "baseline_snapshot_date": "2026-12-17",
+                  "baseline_listed": true,
+                  "delta_overall_rank": -10.0,
+                  "standardized_overall_rank_delta": 10.0,
+                  "delta_position_rank": -7.0,
+                  "standardized_position_rank_delta": 7.0,
+                  "delta_percentile": 1.93,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": false
+                },
+                "7": {
+                  "baseline_snapshot_date": "2026-12-13",
+                  "baseline_listed": true,
+                  "delta_overall_rank": -22.0,
+                  "standardized_overall_rank_delta": 22.0,
+                  "delta_position_rank": -11.0,
+                  "standardized_position_rank_delta": 11.0,
+                  "delta_percentile": -11.83,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": true
+                },
+                "14": {
+                  "baseline_snapshot_date": "2026-12-06",
+                  "baseline_listed": true,
+                  "delta_overall_rank": -21.0,
+                  "standardized_overall_rank_delta": 21.0,
+                  "delta_position_rank": -11.0,
+                  "standardized_position_rank_delta": 11.0,
+                  "delta_percentile": -12.02,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": true
+                },
+                "30": {
+                  "baseline_snapshot_date": "2026-11-20",
+                  "baseline_listed": true,
+                  "delta_overall_rank": -70.0,
+                  "standardized_overall_rank_delta": 70.0,
+                  "delta_position_rank": -24.0,
+                  "standardized_position_rank_delta": 24.0,
+                  "delta_percentile": -4.83,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": false
+                }
+              }
+            },
+            "fantasycalc-dynasty-superflex-ppr-8-team": {
+              "source_kind": "market_value",
+              "provider": "fantasycalc",
+              "current_snapshot_date": "2026-12-18",
+              "current_listed": true,
+              "current_overall_rank": 388,
+              "current_position_rank": 98,
+              "current_percentile": 8.08,
+              "current_tier": "39",
+              "current_value": 66,
+              "windows": {
+                "1": {
+                  "baseline_snapshot_date": "2026-12-18",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 0.0,
+                  "standardized_overall_rank_delta": -0.0,
+                  "delta_position_rank": 0.0,
+                  "standardized_position_rank_delta": -0.0,
+                  "delta_percentile": 0.0,
+                  "delta_value": 0.0,
+                  "value_percent_change": 0.0,
+                  "tier_changed": false
+                },
+                "3": {
+                  "baseline_snapshot_date": "2026-12-17",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 12.0,
+                  "standardized_overall_rank_delta": -12.0,
+                  "delta_position_rank": 3.0,
+                  "standardized_position_rank_delta": -3.0,
+                  "delta_percentile": -2.85,
+                  "delta_value": -20.0,
+                  "value_percent_change": -23.26,
+                  "tier_changed": false
+                },
+                "7": {
+                  "baseline_snapshot_date": "2026-12-13",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 62.0,
+                  "standardized_overall_rank_delta": -62.0,
+                  "delta_position_rank": 16.0,
+                  "standardized_position_rank_delta": -16.0,
+                  "delta_percentile": -14.91,
+                  "delta_value": -147.0,
+                  "value_percent_change": -69.01,
+                  "tier_changed": true
+                },
+                "14": {
+                  "baseline_snapshot_date": "2026-12-06",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 69.0,
+                  "standardized_overall_rank_delta": -69.0,
+                  "delta_position_rank": 19.0,
+                  "standardized_position_rank_delta": -19.0,
+                  "delta_percentile": -16.21,
+                  "delta_value": -153.0,
+                  "value_percent_change": -69.86,
+                  "tier_changed": true
+                },
+                "30": {
+                  "baseline_snapshot_date": "2026-11-20",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 95.0,
+                  "standardized_overall_rank_delta": -95.0,
+                  "delta_position_rank": 24.0,
+                  "standardized_position_rank_delta": -24.0,
+                  "delta_percentile": -22.56,
+                  "delta_value": -286.0,
+                  "value_percent_change": -81.25,
+                  "tier_changed": true
+                }
+              }
+            }
+          }
+        },
+        "season_projection": {
+          "current_consensus_percentile": null,
+          "current_provider_count": 0,
+          "current_percentile_spread": null,
+          "providers": {
+            "fftoday": {
+              "sources": [
+                {
+                  "source_id": "fftoday-redraft-rb-preseason",
+                  "provider": "fftoday",
+                  "current_snapshot_date": "2026-09-07",
+                  "current_listed": false,
+                  "current_percentile": null,
+                  "current_core_points": null,
+                  "windows": {
+                    "1": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "3": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "7": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "14": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "30": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    }
+                  }
+                }
+              ]
+            },
+            "cbs_sports": {
+              "sources": [
+                {
+                  "source_id": "cbs-sports-redraft-rb-preseason",
+                  "provider": "cbs-sports",
+                  "current_snapshot_date": "2026-11-22",
+                  "current_listed": false,
+                  "current_percentile": null,
+                  "current_core_points": null,
+                  "windows": {
+                    "1": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "3": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "7": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "14": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    },
+                    "30": {
+                      "baseline_snapshot_date": "2026-11-20",
+                      "baseline_listed": false,
+                      "delta_percentile": null,
+                      "baseline_core_points": null,
+                      "delta_core_points": null
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "windows": {
+            "1": {
+              "baseline_consensus_percentile": null,
+              "delta_consensus_percentile": null,
+              "baseline_provider_count": 0,
+              "baseline_percentile_spread": null
+            },
+            "3": {
+              "baseline_consensus_percentile": null,
+              "delta_consensus_percentile": null,
+              "baseline_provider_count": 0,
+              "baseline_percentile_spread": null
+            },
+            "7": {
+              "baseline_consensus_percentile": null,
+              "delta_consensus_percentile": null,
+              "baseline_provider_count": 0,
+              "baseline_percentile_spread": null
+            },
+            "14": {
+              "baseline_consensus_percentile": null,
+              "delta_consensus_percentile": null,
+              "baseline_provider_count": 0,
+              "baseline_percentile_spread": null
+            },
+            "30": {
+              "baseline_consensus_percentile": null,
+              "delta_consensus_percentile": null,
+              "baseline_provider_count": 0,
+              "baseline_percentile_spread": null
+            }
+          }
+        },
+        "cross_signal_patterns": [],
+        "structural_day_over_day": {
+          "comparison_status": "compared",
+          "team_comparison_status": "compared",
+          "previous_nfl_team_source": "canonical_sleeper_team",
+          "current_nfl_team_source": "canonical_sleeper_team",
+          "changes": [],
+          "activity_changes": []
+        }
+      },
+      "activity": {
+        "listed": false,
+        "add_rank": null,
+        "add_count": null,
+        "drop_rank": null,
+        "drop_count": null,
+        "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
+      },
+      "materiality": {
+        "research_priority": "high",
+        "material_families": [
+          "dynasty_market"
+        ],
+        "thresholds_crossed": [
+          {
+            "family": "dynasty_market",
+            "kind": "overall_rank_movement",
+            "severity": "medium",
+            "window_days": 7,
+            "delta": -22.0,
+            "threshold": 20,
+            "source_id": "fantasypros-dynasty-superflex-ppr"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "position_rank_movement",
+            "severity": "medium",
+            "window_days": 7,
+            "delta": -11.0,
+            "threshold": 8,
+            "source_id": "fantasypros-dynasty-superflex-ppr"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "tier_change",
+            "severity": "high",
+            "window_days": 7,
+            "source_id": "fantasypros-dynasty-superflex-ppr",
+            "from": "13",
+            "to": "14"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "overall_rank_movement",
+            "severity": "medium",
+            "window_days": 14,
+            "delta": -21.0,
+            "threshold": 20,
+            "source_id": "fantasypros-dynasty-superflex-ppr"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "position_rank_movement",
+            "severity": "medium",
+            "window_days": 14,
+            "delta": -11.0,
+            "threshold": 8,
+            "source_id": "fantasypros-dynasty-superflex-ppr"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "tier_change",
+            "severity": "high",
+            "window_days": 14,
+            "source_id": "fantasypros-dynasty-superflex-ppr",
+            "from": "13",
+            "to": "14"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "overall_rank_movement",
+            "severity": "medium",
+            "window_days": 30,
+            "delta": -70.0,
+            "threshold": 20,
+            "source_id": "fantasypros-dynasty-superflex-ppr"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "position_rank_movement",
+            "severity": "medium",
+            "window_days": 30,
+            "delta": -24.0,
+            "threshold": 8,
+            "source_id": "fantasypros-dynasty-superflex-ppr"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "fantasycalc_percentile_movement",
+            "severity": "medium",
+            "window_days": 7,
+            "delta": -14.91,
+            "threshold": 10.0,
+            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "fantasycalc_percentile_movement",
+            "severity": "high",
+            "window_days": 14,
+            "delta": -16.21,
+            "threshold": 15.0,
+            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "fantasycalc_percentile_movement",
+            "severity": "high",
+            "window_days": 30,
+            "delta": -22.56,
+            "threshold": 15.0,
+            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "fantasycalc_value_movement",
+            "severity": "medium",
+            "window_days": 30,
+            "delta": -286.0,
+            "value_percent_change": -81.25,
+            "threshold": {
+              "absolute_value_delta": 250.0,
+              "absolute_percent_change": 20.0
+            },
+            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
+          }
+        ],
+        "coverage_changes": [],
+        "reasons": [
+          "material_movement_threshold"
+        ],
+        "final_roster_recommendation": null
+      }
+    },
+    {
       "player_id": "8154",
       "name": "Brian Robinson",
       "position": "RB",
@@ -6039,9 +6553,9 @@
           "season_projection": 44.55
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -7.22,
+          "dynasty_market": -5.91,
           "redraft_adp": null,
-          "season_projection": 1.57
+          "season_projection": 5.7
         },
         "near_families": [
           "dynasty_market",
@@ -6458,16 +6972,16 @@
         "teams": []
       },
       "replacement_relevance": {
-        "classification": "near_rostered_boundary",
+        "classification": "at_or_above_rostered_boundary",
         "family_percentiles": {
           "dynasty_market": 29.88,
           "redraft_adp": null,
           "season_projection": 41.41
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -22.32,
+          "dynasty_market": -21.01,
           "redraft_adp": null,
-          "season_projection": -1.57
+          "season_projection": 2.56
         },
         "near_families": [
           "season_projection"
@@ -6943,12 +7457,13 @@
           "season_projection": 31.11
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -9.11,
+          "dynasty_market": -7.8,
           "redraft_adp": null,
-          "season_projection": -11.87
+          "season_projection": -7.74
         },
         "near_families": [
-          "dynasty_market"
+          "dynasty_market",
+          "season_projection"
         ]
       },
       "movement": {
@@ -7391,6 +7906,461 @@
       }
     },
     {
+      "player_id": "11643",
+      "name": "Jaylen Wright",
+      "position": "RB",
+      "nfl_team": "MIA",
+      "nfl_team_source": "canonical_sleeper_team",
+      "ownership": {
+        "status": "fantasy_free_agent",
+        "teams": []
+      },
+      "replacement_relevance": {
+        "classification": "near_rostered_boundary",
+        "family_percentiles": {
+          "dynasty_market": 39.14,
+          "redraft_adp": null,
+          "season_projection": 30.0
+        },
+        "distance_to_owned_boundary": {
+          "dynasty_market": -11.75,
+          "redraft_adp": null,
+          "season_projection": -8.85
+        },
+        "near_families": [
+          "season_projection"
+        ]
+      },
+      "movement": {
+        "redraft_adp": {
+          "source_id": "ffc-redraft-ppr-8-team",
+          "current_snapshot_date": "2026-09-20",
+          "current_listed": false,
+          "current_percentile": null,
+          "current_adp": null,
+          "current_times_drafted": null,
+          "windows": {
+            "1": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            },
+            "3": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            },
+            "7": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            },
+            "14": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            },
+            "30": {
+              "baseline_snapshot_date": "2026-09-20",
+              "baseline_listed": false,
+              "baseline_percentile": null,
+              "delta_percentile": null,
+              "baseline_adp": null,
+              "delta_adp": null,
+              "listing_changed": false
+            }
+          }
+        },
+        "dynasty_market": {
+          "current_consensus_percentile": 39.14,
+          "providers": {
+            "fantasypros-dynasty-superflex-ppr": {
+              "source_kind": "expert_consensus",
+              "provider": "fantasypros",
+              "current_snapshot_date": "2026-12-20",
+              "current_listed": true,
+              "current_overall_rank": 244,
+              "current_position_rank": "RB68",
+              "current_percentile": 40.29,
+              "current_tier": "13",
+              "current_value": null,
+              "windows": {
+                "1": {
+                  "baseline_snapshot_date": "2026-12-19",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 0.0,
+                  "standardized_overall_rank_delta": -0.0,
+                  "delta_position_rank": 0.0,
+                  "standardized_position_rank_delta": -0.0,
+                  "delta_percentile": 0.0,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": false
+                },
+                "3": {
+                  "baseline_snapshot_date": "2026-12-17",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 2.0,
+                  "standardized_overall_rank_delta": -2.0,
+                  "delta_position_rank": 0.0,
+                  "standardized_position_rank_delta": -0.0,
+                  "delta_percentile": -0.93,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": false
+                },
+                "7": {
+                  "baseline_snapshot_date": "2026-12-13",
+                  "baseline_listed": true,
+                  "delta_overall_rank": -11.0,
+                  "standardized_overall_rank_delta": 11.0,
+                  "delta_position_rank": 0.0,
+                  "standardized_position_rank_delta": -0.0,
+                  "delta_percentile": -11.51,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": true
+                },
+                "14": {
+                  "baseline_snapshot_date": "2026-12-06",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 2.0,
+                  "standardized_overall_rank_delta": -2.0,
+                  "delta_position_rank": 2.0,
+                  "standardized_position_rank_delta": -2.0,
+                  "delta_percentile": -13.98,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": true
+                },
+                "30": {
+                  "baseline_snapshot_date": "2026-11-20",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 1.0,
+                  "standardized_overall_rank_delta": -1.0,
+                  "delta_position_rank": -1.0,
+                  "standardized_position_rank_delta": 1.0,
+                  "delta_percentile": -15.22,
+                  "delta_value": null,
+                  "value_percent_change": null,
+                  "tier_changed": true
+                }
+              }
+            },
+            "fantasycalc-dynasty-superflex-ppr-8-team": {
+              "source_kind": "market_value",
+              "provider": "fantasycalc",
+              "current_snapshot_date": "2026-12-18",
+              "current_listed": true,
+              "current_overall_rank": 262,
+              "current_position_rank": 64,
+              "current_percentile": 38,
+              "current_tier": "35",
+              "current_value": 646,
+              "windows": {
+                "1": {
+                  "baseline_snapshot_date": "2026-12-18",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 0.0,
+                  "standardized_overall_rank_delta": -0.0,
+                  "delta_position_rank": 0.0,
+                  "standardized_position_rank_delta": -0.0,
+                  "delta_percentile": 0.0,
+                  "delta_value": 0.0,
+                  "value_percent_change": 0.0,
+                  "tier_changed": false
+                },
+                "3": {
+                  "baseline_snapshot_date": "2026-12-17",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 3.0,
+                  "standardized_overall_rank_delta": -3.0,
+                  "delta_position_rank": 0.0,
+                  "standardized_position_rank_delta": -0.0,
+                  "delta_percentile": -0.72,
+                  "delta_value": -8.0,
+                  "value_percent_change": -1.22,
+                  "tier_changed": true
+                },
+                "7": {
+                  "baseline_snapshot_date": "2026-12-13",
+                  "baseline_listed": true,
+                  "delta_overall_rank": 2.0,
+                  "standardized_overall_rank_delta": -2.0,
+                  "delta_position_rank": 2.0,
+                  "standardized_position_rank_delta": -2.0,
+                  "delta_percentile": -0.63,
+                  "delta_value": -21.0,
+                  "value_percent_change": -3.15,
+                  "tier_changed": true
+                },
+                "14": {
+                  "baseline_snapshot_date": "2026-12-06",
+                  "baseline_listed": true,
+                  "delta_overall_rank": -39.0,
+                  "standardized_overall_rank_delta": 39.0,
+                  "delta_position_rank": -13.0,
+                  "standardized_position_rank_delta": 13.0,
+                  "delta_percentile": 9.43,
+                  "delta_value": 351.0,
+                  "value_percent_change": 118.98,
+                  "tier_changed": false
+                },
+                "30": {
+                  "baseline_snapshot_date": "2026-11-20",
+                  "baseline_listed": true,
+                  "delta_overall_rank": -30.0,
+                  "standardized_overall_rank_delta": 30.0,
+                  "delta_position_rank": -9.0,
+                  "standardized_position_rank_delta": 9.0,
+                  "delta_percentile": 7.12,
+                  "delta_value": 289.0,
+                  "value_percent_change": 80.95,
+                  "tier_changed": true
+                }
+              }
+            }
+          }
+        },
+        "season_projection": {
+          "current_consensus_percentile": 30.0,
+          "current_provider_count": 2,
+          "current_percentile_spread": 6.66,
+          "providers": {
+            "fftoday": {
+              "sources": [
+                {
+                  "source_id": "fftoday-redraft-rb-preseason",
+                  "provider": "fftoday",
+                  "current_snapshot_date": "2026-09-07",
+                  "current_listed": true,
+                  "current_percentile": 26.67,
+                  "current_core_points": 53.7,
+                  "windows": {
+                    "1": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 53.7,
+                      "delta_core_points": 0.0
+                    },
+                    "3": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 53.7,
+                      "delta_core_points": 0.0
+                    },
+                    "7": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 53.7,
+                      "delta_core_points": 0.0
+                    },
+                    "14": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 53.7,
+                      "delta_core_points": 0.0
+                    },
+                    "30": {
+                      "baseline_snapshot_date": "2026-09-07",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 53.7,
+                      "delta_core_points": 0.0
+                    }
+                  }
+                }
+              ]
+            },
+            "cbs_sports": {
+              "sources": [
+                {
+                  "source_id": "cbs-sports-redraft-rb-preseason",
+                  "provider": "cbs-sports",
+                  "current_snapshot_date": "2026-11-22",
+                  "current_listed": true,
+                  "current_percentile": 33.33,
+                  "current_core_points": 29.0,
+                  "windows": {
+                    "1": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 29.0,
+                      "delta_core_points": 0.0
+                    },
+                    "3": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 29.0,
+                      "delta_core_points": 0.0
+                    },
+                    "7": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 29.0,
+                      "delta_core_points": 0.0
+                    },
+                    "14": {
+                      "baseline_snapshot_date": "2026-11-22",
+                      "baseline_listed": true,
+                      "delta_percentile": 0.0,
+                      "baseline_core_points": 29.0,
+                      "delta_core_points": 0.0
+                    },
+                    "30": {
+                      "baseline_snapshot_date": "2026-11-20",
+                      "baseline_listed": true,
+                      "delta_percentile": 1.01,
+                      "baseline_core_points": 29.0,
+                      "delta_core_points": 0.0
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "windows": {
+            "1": {
+              "baseline_consensus_percentile": 30.0,
+              "delta_consensus_percentile": 0.0,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 6.66
+            },
+            "3": {
+              "baseline_consensus_percentile": 30.0,
+              "delta_consensus_percentile": 0.0,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 6.66
+            },
+            "7": {
+              "baseline_consensus_percentile": 30.0,
+              "delta_consensus_percentile": 0.0,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 6.66
+            },
+            "14": {
+              "baseline_consensus_percentile": 30.0,
+              "delta_consensus_percentile": 0.0,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 6.66
+            },
+            "30": {
+              "baseline_consensus_percentile": 29.5,
+              "delta_consensus_percentile": 0.5,
+              "baseline_provider_count": 2,
+              "baseline_percentile_spread": 5.65
+            }
+          }
+        },
+        "cross_signal_patterns": [],
+        "structural_day_over_day": {
+          "comparison_status": "compared",
+          "team_comparison_status": "compared",
+          "previous_nfl_team_source": "canonical_sleeper_team",
+          "current_nfl_team_source": "canonical_sleeper_team",
+          "changes": [],
+          "activity_changes": []
+        }
+      },
+      "activity": {
+        "listed": false,
+        "add_rank": null,
+        "add_count": null,
+        "drop_rank": null,
+        "drop_count": null,
+        "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
+      },
+      "materiality": {
+        "research_priority": "high",
+        "material_families": [
+          "dynasty_market"
+        ],
+        "thresholds_crossed": [
+          {
+            "family": "dynasty_market",
+            "kind": "tier_change",
+            "severity": "high",
+            "window_days": 7,
+            "source_id": "fantasypros-dynasty-superflex-ppr",
+            "from": "12",
+            "to": "13"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "tier_change",
+            "severity": "high",
+            "window_days": 14,
+            "source_id": "fantasypros-dynasty-superflex-ppr",
+            "from": "12",
+            "to": "13"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "tier_change",
+            "severity": "high",
+            "window_days": 30,
+            "source_id": "fantasypros-dynasty-superflex-ppr",
+            "from": "12",
+            "to": "13"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "fantasycalc_value_movement",
+            "severity": "medium",
+            "window_days": 14,
+            "delta": 351.0,
+            "value_percent_change": 118.98,
+            "threshold": {
+              "absolute_value_delta": 250.0,
+              "absolute_percent_change": 20.0
+            },
+            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
+          },
+          {
+            "family": "dynasty_market",
+            "kind": "fantasycalc_value_movement",
+            "severity": "medium",
+            "window_days": 30,
+            "delta": 289.0,
+            "value_percent_change": 80.95,
+            "threshold": {
+              "absolute_value_delta": 250.0,
+              "absolute_percent_change": 20.0
+            },
+            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
+          }
+        ],
+        "coverage_changes": [],
+        "reasons": [
+          "material_movement_threshold"
+        ],
+        "final_roster_recommendation": null
+      }
+    },
+    {
       "player_id": "12504",
       "name": "Kaleb Johnson",
       "position": "RB",
@@ -7408,9 +8378,9 @@
           "season_projection": 35.35
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -7.0,
+          "dynasty_market": -5.69,
           "redraft_adp": null,
-          "season_projection": -7.63
+          "season_projection": -3.5
         },
         "near_families": [
           "dynasty_market",
@@ -7860,11 +8830,12 @@
           "season_projection": 46.77
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -11.25,
+          "dynasty_market": -9.94,
           "redraft_adp": null,
-          "season_projection": 3.79
+          "season_projection": 7.92
         },
         "near_families": [
+          "dynasty_market",
           "season_projection"
         ]
       },
@@ -8302,9 +9273,9 @@
           "season_projection": 47.52
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -16.7,
+          "dynasty_market": -15.39,
           "redraft_adp": null,
-          "season_projection": 4.54
+          "season_projection": 8.67
         },
         "near_families": [
           "season_projection"
@@ -8728,16 +9699,16 @@
         "teams": []
       },
       "replacement_relevance": {
-        "classification": "near_rostered_boundary",
+        "classification": "at_or_above_rostered_boundary",
         "family_percentiles": {
           "dynasty_market": 14.0,
           "redraft_adp": null,
           "season_projection": 38.89
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -38.2,
+          "dynasty_market": -36.89,
           "redraft_adp": null,
-          "season_projection": -4.09
+          "season_projection": 0.04
         },
         "near_families": [
           "season_projection"
@@ -9182,9 +10153,9 @@
           "season_projection": 61.52
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -7.82,
+          "dynasty_market": -6.51,
           "redraft_adp": null,
-          "season_projection": 18.54
+          "season_projection": 22.67
         },
         "near_families": [
           "dynasty_market",
@@ -9634,9 +10605,9 @@
           "season_projection": 44.29
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -12.92,
+          "dynasty_market": -11.61,
           "redraft_adp": null,
-          "season_projection": 1.31
+          "season_projection": 5.44
         },
         "near_families": [
           "season_projection"
@@ -10069,502 +11040,6 @@
       }
     },
     {
-      "player_id": "9506",
-      "name": "Sean Tucker",
-      "position": "RB",
-      "nfl_team": "TB",
-      "nfl_team_source": "canonical_sleeper_team",
-      "ownership": {
-        "status": "fantasy_free_agent",
-        "teams": []
-      },
-      "replacement_relevance": {
-        "classification": "near_rostered_boundary",
-        "family_percentiles": {
-          "dynasty_market": 50.33,
-          "redraft_adp": null,
-          "season_projection": 22.48
-        },
-        "distance_to_owned_boundary": {
-          "dynasty_market": -1.87,
-          "redraft_adp": null,
-          "season_projection": -20.5
-        },
-        "near_families": [
-          "dynasty_market"
-        ]
-      },
-      "movement": {
-        "redraft_adp": {
-          "source_id": "ffc-redraft-ppr-8-team",
-          "current_snapshot_date": "2026-09-20",
-          "current_listed": false,
-          "current_percentile": null,
-          "current_adp": null,
-          "current_times_drafted": null,
-          "windows": {
-            "1": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "3": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "7": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "14": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "30": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            }
-          }
-        },
-        "dynasty_market": {
-          "current_consensus_percentile": 50.33,
-          "providers": {
-            "fantasypros-dynasty-superflex-ppr": {
-              "source_kind": "expert_consensus",
-              "provider": "fantasypros",
-              "current_snapshot_date": "2026-12-20",
-              "current_listed": true,
-              "current_overall_rank": 268,
-              "current_position_rank": "RB75",
-              "current_percentile": 34.4,
-              "current_tier": "13",
-              "current_value": null,
-              "windows": {
-                "1": {
-                  "baseline_snapshot_date": "2026-12-19",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 0.0,
-                  "standardized_overall_rank_delta": -0.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": 0.0,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": false
-                },
-                "3": {
-                  "baseline_snapshot_date": "2026-12-17",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 16.0,
-                  "standardized_overall_rank_delta": -16.0,
-                  "delta_position_rank": 4.0,
-                  "standardized_position_rank_delta": -4.0,
-                  "delta_percentile": -4.38,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": false
-                },
-                "7": {
-                  "baseline_snapshot_date": "2026-12-13",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -3.0,
-                  "standardized_overall_rank_delta": 3.0,
-                  "delta_position_rank": 2.0,
-                  "standardized_position_rank_delta": -2.0,
-                  "delta_percentile": -14.37,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": false
-                },
-                "14": {
-                  "baseline_snapshot_date": "2026-12-06",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 18.0,
-                  "standardized_overall_rank_delta": -18.0,
-                  "delta_position_rank": 7.0,
-                  "standardized_position_rank_delta": -7.0,
-                  "delta_percentile": -18.35,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": true
-                },
-                "30": {
-                  "baseline_snapshot_date": "2026-11-20",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 23.0,
-                  "standardized_overall_rank_delta": -23.0,
-                  "delta_position_rank": 5.0,
-                  "standardized_position_rank_delta": -5.0,
-                  "delta_percentile": -20.75,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": true
-                }
-              }
-            },
-            "fantasycalc-dynasty-superflex-ppr-8-team": {
-              "source_kind": "market_value",
-              "provider": "fantasycalc",
-              "current_snapshot_date": "2026-12-18",
-              "current_listed": true,
-              "current_overall_rank": 143,
-              "current_position_rank": 41,
-              "current_percentile": 66.27,
-              "current_tier": "27",
-              "current_value": 1531,
-              "windows": {
-                "1": {
-                  "baseline_snapshot_date": "2026-12-18",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 0.0,
-                  "standardized_overall_rank_delta": -0.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": 0.0,
-                  "delta_value": 0.0,
-                  "value_percent_change": 0.0,
-                  "tier_changed": false
-                },
-                "3": {
-                  "baseline_snapshot_date": "2026-12-17",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -11.0,
-                  "standardized_overall_rank_delta": 11.0,
-                  "delta_position_rank": -1.0,
-                  "standardized_position_rank_delta": 1.0,
-                  "delta_percentile": 2.61,
-                  "delta_value": 103.0,
-                  "value_percent_change": 7.21,
-                  "tier_changed": true
-                },
-                "7": {
-                  "baseline_snapshot_date": "2026-12-13",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -125.0,
-                  "standardized_overall_rank_delta": 125.0,
-                  "delta_position_rank": -22.0,
-                  "standardized_position_rank_delta": 22.0,
-                  "delta_percentile": 29.54,
-                  "delta_value": 933.0,
-                  "value_percent_change": 156.02,
-                  "tier_changed": true
-                },
-                "14": {
-                  "baseline_snapshot_date": "2026-12-06",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -111.0,
-                  "standardized_overall_rank_delta": 111.0,
-                  "delta_position_rank": -20.0,
-                  "standardized_position_rank_delta": 20.0,
-                  "delta_percentile": 26.51,
-                  "delta_value": 826.0,
-                  "value_percent_change": 117.16,
-                  "tier_changed": true
-                },
-                "30": {
-                  "baseline_snapshot_date": "2026-11-20",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -189.0,
-                  "standardized_overall_rank_delta": 189.0,
-                  "delta_position_rank": -41.0,
-                  "standardized_position_rank_delta": 41.0,
-                  "delta_percentile": 44.89,
-                  "delta_value": 1344.0,
-                  "value_percent_change": 718.72,
-                  "tier_changed": true
-                }
-              }
-            }
-          }
-        },
-        "season_projection": {
-          "current_consensus_percentile": 22.48,
-          "current_provider_count": 2,
-          "current_percentile_spread": 10.61,
-          "providers": {
-            "fftoday": {
-              "sources": [
-                {
-                  "source_id": "fftoday-redraft-rb-preseason",
-                  "provider": "fftoday",
-                  "current_snapshot_date": "2026-09-07",
-                  "current_listed": true,
-                  "current_percentile": 27.78,
-                  "current_core_points": 56.4,
-                  "windows": {
-                    "1": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 56.4,
-                      "delta_core_points": 0.0
-                    },
-                    "3": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 56.4,
-                      "delta_core_points": 0.0
-                    },
-                    "7": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 56.4,
-                      "delta_core_points": 0.0
-                    },
-                    "14": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 56.4,
-                      "delta_core_points": 0.0
-                    },
-                    "30": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 56.4,
-                      "delta_core_points": 0.0
-                    }
-                  }
-                }
-              ]
-            },
-            "cbs_sports": {
-              "sources": [
-                {
-                  "source_id": "cbs-sports-redraft-rb-preseason",
-                  "provider": "cbs-sports",
-                  "current_snapshot_date": "2026-11-22",
-                  "current_listed": true,
-                  "current_percentile": 17.17,
-                  "current_core_points": 9.2,
-                  "windows": {
-                    "1": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 9.2,
-                      "delta_core_points": 0.0
-                    },
-                    "3": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 9.2,
-                      "delta_core_points": 0.0
-                    },
-                    "7": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 9.2,
-                      "delta_core_points": 0.0
-                    },
-                    "14": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 9.2,
-                      "delta_core_points": 0.0
-                    },
-                    "30": {
-                      "baseline_snapshot_date": "2026-11-20",
-                      "baseline_listed": true,
-                      "delta_percentile": 1.01,
-                      "baseline_core_points": 9.2,
-                      "delta_core_points": 0.0
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          "windows": {
-            "1": {
-              "baseline_consensus_percentile": 22.48,
-              "delta_consensus_percentile": 0.0,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 10.61
-            },
-            "3": {
-              "baseline_consensus_percentile": 22.48,
-              "delta_consensus_percentile": 0.0,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 10.61
-            },
-            "7": {
-              "baseline_consensus_percentile": 22.48,
-              "delta_consensus_percentile": 0.0,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 10.61
-            },
-            "14": {
-              "baseline_consensus_percentile": 22.48,
-              "delta_consensus_percentile": 0.0,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 10.61
-            },
-            "30": {
-              "baseline_consensus_percentile": 21.97,
-              "delta_consensus_percentile": 0.51,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 11.62
-            }
-          }
-        },
-        "cross_signal_patterns": [],
-        "structural_day_over_day": {
-          "comparison_status": "compared",
-          "team_comparison_status": "compared",
-          "previous_nfl_team_source": "canonical_sleeper_team",
-          "current_nfl_team_source": "canonical_sleeper_team",
-          "changes": [],
-          "activity_changes": []
-        }
-      },
-      "activity": {
-        "listed": true,
-        "add_rank": 8,
-        "add_count": 64350,
-        "drop_rank": null,
-        "drop_count": null,
-        "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
-      },
-      "materiality": {
-        "research_priority": "high",
-        "material_families": [
-          "dynasty_market"
-        ],
-        "thresholds_crossed": [
-          {
-            "family": "dynasty_market",
-            "kind": "tier_change",
-            "severity": "high",
-            "window_days": 14,
-            "source_id": "fantasypros-dynasty-superflex-ppr",
-            "from": "12",
-            "to": "13"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "overall_rank_movement",
-            "severity": "medium",
-            "window_days": 30,
-            "delta": 23.0,
-            "threshold": 20,
-            "source_id": "fantasypros-dynasty-superflex-ppr"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "tier_change",
-            "severity": "high",
-            "window_days": 30,
-            "source_id": "fantasypros-dynasty-superflex-ppr",
-            "from": "12",
-            "to": "13"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_percentile_movement",
-            "severity": "high",
-            "window_days": 7,
-            "delta": 29.54,
-            "threshold": 15.0,
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_value_movement",
-            "severity": "high",
-            "window_days": 7,
-            "delta": 933.0,
-            "value_percent_change": 156.02,
-            "threshold": {
-              "absolute_value_delta": 500.0,
-              "absolute_percent_change": 30.0
-            },
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_percentile_movement",
-            "severity": "high",
-            "window_days": 14,
-            "delta": 26.51,
-            "threshold": 15.0,
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_value_movement",
-            "severity": "high",
-            "window_days": 14,
-            "delta": 826.0,
-            "value_percent_change": 117.16,
-            "threshold": {
-              "absolute_value_delta": 500.0,
-              "absolute_percent_change": 30.0
-            },
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_percentile_movement",
-            "severity": "high",
-            "window_days": 30,
-            "delta": 44.89,
-            "threshold": 15.0,
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_value_movement",
-            "severity": "high",
-            "window_days": 30,
-            "delta": 1344.0,
-            "value_percent_change": 718.72,
-            "threshold": {
-              "absolute_value_delta": 500.0,
-              "absolute_percent_change": 30.0
-            },
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          }
-        ],
-        "coverage_changes": [],
-        "reasons": [
-          "material_movement_threshold",
-          "activity_near_replacement_boundary"
-        ],
-        "final_roster_recommendation": null
-      }
-    },
-    {
       "player_id": "13424",
       "name": "Seth McGowan",
       "position": "RB",
@@ -10575,16 +11050,16 @@
         "teams": []
       },
       "replacement_relevance": {
-        "classification": "near_rostered_boundary",
+        "classification": "at_or_above_rostered_boundary",
         "family_percentiles": {
           "dynasty_market": 51.33,
           "redraft_adp": null,
           "season_projection": 35.71
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -0.87,
+          "dynasty_market": 0.44,
           "redraft_adp": null,
-          "season_projection": -7.27
+          "season_projection": -3.14
         },
         "near_families": [
           "dynasty_market",
@@ -11013,9 +11488,9 @@
           "season_projection": 37.02
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -6.12,
+          "dynasty_market": -4.81,
           "redraft_adp": null,
-          "season_projection": -5.96
+          "season_projection": -1.83
         },
         "near_families": [
           "dynasty_market",
@@ -11443,9 +11918,9 @@
           "season_projection": 43.33
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -24.4,
+          "dynasty_market": -23.09,
           "redraft_adp": null,
-          "season_projection": 0.35
+          "season_projection": 4.48
         },
         "near_families": [
           "season_projection"
@@ -11908,11 +12383,12 @@
           "season_projection": 33.13
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -10.37,
+          "dynasty_market": -9.06,
           "redraft_adp": null,
-          "season_projection": -9.85
+          "season_projection": -5.72
         },
         "near_families": [
+          "dynasty_market",
           "season_projection"
         ]
       },
@@ -12373,9 +12849,9 @@
           "season_projection": 37.98
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -5.73,
+          "dynasty_market": -4.42,
           "redraft_adp": null,
-          "season_projection": -5.0
+          "season_projection": -0.87
         },
         "near_families": [
           "dynasty_market",
@@ -45299,9 +45775,9 @@
           "season_projection": 4.04
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -16.88,
+          "dynasty_market": -15.57,
           "redraft_adp": null,
-          "season_projection": -38.94
+          "season_projection": -34.81
         },
         "near_families": []
       },
@@ -45735,7 +46211,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -41.73,
+          "dynasty_market": -40.42,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -46162,18 +46638,20 @@
         "teams": []
       },
       "replacement_relevance": {
-        "classification": "below_rostered_boundary",
+        "classification": "near_rostered_boundary",
         "family_percentiles": {
           "dynasty_market": 20.26,
           "redraft_adp": null,
           "season_projection": 31.31
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -31.94,
+          "dynasty_market": -30.63,
           "redraft_adp": null,
-          "season_projection": -11.67
+          "season_projection": -7.54
         },
-        "near_families": []
+        "near_families": [
+          "season_projection"
+        ]
       },
       "movement": {
         "redraft_adp": {
@@ -46597,518 +47075,6 @@
       }
     },
     {
-      "player_id": "8122",
-      "name": "Bam Knight",
-      "position": "RB",
-      "nfl_team": "ARI",
-      "nfl_team_source": "canonical_sleeper_team",
-      "ownership": {
-        "status": "fantasy_free_agent",
-        "teams": []
-      },
-      "replacement_relevance": {
-        "classification": "below_rostered_boundary",
-        "family_percentiles": {
-          "dynasty_market": 18.91,
-          "redraft_adp": null,
-          "season_projection": 29.29
-        },
-        "distance_to_owned_boundary": {
-          "dynasty_market": -33.29,
-          "redraft_adp": null,
-          "season_projection": -13.69
-        },
-        "near_families": []
-      },
-      "movement": {
-        "redraft_adp": {
-          "source_id": "ffc-redraft-ppr-8-team",
-          "current_snapshot_date": "2026-09-20",
-          "current_listed": false,
-          "current_percentile": null,
-          "current_adp": null,
-          "current_times_drafted": null,
-          "windows": {
-            "1": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "3": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "7": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "14": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "30": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            }
-          }
-        },
-        "dynasty_market": {
-          "current_consensus_percentile": 18.91,
-          "providers": {
-            "fantasypros-dynasty-superflex-ppr": {
-              "source_kind": "expert_consensus",
-              "provider": "fantasypros",
-              "current_snapshot_date": "2026-12-20",
-              "current_listed": true,
-              "current_overall_rank": 287,
-              "current_position_rank": "RB79",
-              "current_percentile": 29.73,
-              "current_tier": "14",
-              "current_value": null,
-              "windows": {
-                "1": {
-                  "baseline_snapshot_date": "2026-12-19",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 0.0,
-                  "standardized_overall_rank_delta": -0.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": 0.0,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": false
-                },
-                "3": {
-                  "baseline_snapshot_date": "2026-12-17",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -10.0,
-                  "standardized_overall_rank_delta": 10.0,
-                  "delta_position_rank": -7.0,
-                  "standardized_position_rank_delta": 7.0,
-                  "delta_percentile": 1.93,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": false
-                },
-                "7": {
-                  "baseline_snapshot_date": "2026-12-13",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -22.0,
-                  "standardized_overall_rank_delta": 22.0,
-                  "delta_position_rank": -11.0,
-                  "standardized_position_rank_delta": 11.0,
-                  "delta_percentile": -11.83,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": true
-                },
-                "14": {
-                  "baseline_snapshot_date": "2026-12-06",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -21.0,
-                  "standardized_overall_rank_delta": 21.0,
-                  "delta_position_rank": -11.0,
-                  "standardized_position_rank_delta": 11.0,
-                  "delta_percentile": -12.02,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": true
-                },
-                "30": {
-                  "baseline_snapshot_date": "2026-11-20",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -70.0,
-                  "standardized_overall_rank_delta": 70.0,
-                  "delta_position_rank": -24.0,
-                  "standardized_position_rank_delta": 24.0,
-                  "delta_percentile": -4.83,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": false
-                }
-              }
-            },
-            "fantasycalc-dynasty-superflex-ppr-8-team": {
-              "source_kind": "market_value",
-              "provider": "fantasycalc",
-              "current_snapshot_date": "2026-12-18",
-              "current_listed": true,
-              "current_overall_rank": 388,
-              "current_position_rank": 98,
-              "current_percentile": 8.08,
-              "current_tier": "39",
-              "current_value": 66,
-              "windows": {
-                "1": {
-                  "baseline_snapshot_date": "2026-12-18",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 0.0,
-                  "standardized_overall_rank_delta": -0.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": 0.0,
-                  "delta_value": 0.0,
-                  "value_percent_change": 0.0,
-                  "tier_changed": false
-                },
-                "3": {
-                  "baseline_snapshot_date": "2026-12-17",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 12.0,
-                  "standardized_overall_rank_delta": -12.0,
-                  "delta_position_rank": 3.0,
-                  "standardized_position_rank_delta": -3.0,
-                  "delta_percentile": -2.85,
-                  "delta_value": -20.0,
-                  "value_percent_change": -23.26,
-                  "tier_changed": false
-                },
-                "7": {
-                  "baseline_snapshot_date": "2026-12-13",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 62.0,
-                  "standardized_overall_rank_delta": -62.0,
-                  "delta_position_rank": 16.0,
-                  "standardized_position_rank_delta": -16.0,
-                  "delta_percentile": -14.91,
-                  "delta_value": -147.0,
-                  "value_percent_change": -69.01,
-                  "tier_changed": true
-                },
-                "14": {
-                  "baseline_snapshot_date": "2026-12-06",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 69.0,
-                  "standardized_overall_rank_delta": -69.0,
-                  "delta_position_rank": 19.0,
-                  "standardized_position_rank_delta": -19.0,
-                  "delta_percentile": -16.21,
-                  "delta_value": -153.0,
-                  "value_percent_change": -69.86,
-                  "tier_changed": true
-                },
-                "30": {
-                  "baseline_snapshot_date": "2026-11-20",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 95.0,
-                  "standardized_overall_rank_delta": -95.0,
-                  "delta_position_rank": 24.0,
-                  "standardized_position_rank_delta": -24.0,
-                  "delta_percentile": -22.56,
-                  "delta_value": -286.0,
-                  "value_percent_change": -81.25,
-                  "tier_changed": true
-                }
-              }
-            }
-          }
-        },
-        "season_projection": {
-          "current_consensus_percentile": null,
-          "current_provider_count": 0,
-          "current_percentile_spread": null,
-          "providers": {
-            "fftoday": {
-              "sources": [
-                {
-                  "source_id": "fftoday-redraft-rb-preseason",
-                  "provider": "fftoday",
-                  "current_snapshot_date": "2026-09-07",
-                  "current_listed": false,
-                  "current_percentile": null,
-                  "current_core_points": null,
-                  "windows": {
-                    "1": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    },
-                    "3": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    },
-                    "7": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    },
-                    "14": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    },
-                    "30": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    }
-                  }
-                }
-              ]
-            },
-            "cbs_sports": {
-              "sources": [
-                {
-                  "source_id": "cbs-sports-redraft-rb-preseason",
-                  "provider": "cbs-sports",
-                  "current_snapshot_date": "2026-11-22",
-                  "current_listed": false,
-                  "current_percentile": null,
-                  "current_core_points": null,
-                  "windows": {
-                    "1": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    },
-                    "3": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    },
-                    "7": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    },
-                    "14": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    },
-                    "30": {
-                      "baseline_snapshot_date": "2026-11-20",
-                      "baseline_listed": false,
-                      "delta_percentile": null,
-                      "baseline_core_points": null,
-                      "delta_core_points": null
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          "windows": {
-            "1": {
-              "baseline_consensus_percentile": null,
-              "delta_consensus_percentile": null,
-              "baseline_provider_count": 0,
-              "baseline_percentile_spread": null
-            },
-            "3": {
-              "baseline_consensus_percentile": null,
-              "delta_consensus_percentile": null,
-              "baseline_provider_count": 0,
-              "baseline_percentile_spread": null
-            },
-            "7": {
-              "baseline_consensus_percentile": null,
-              "delta_consensus_percentile": null,
-              "baseline_provider_count": 0,
-              "baseline_percentile_spread": null
-            },
-            "14": {
-              "baseline_consensus_percentile": null,
-              "delta_consensus_percentile": null,
-              "baseline_provider_count": 0,
-              "baseline_percentile_spread": null
-            },
-            "30": {
-              "baseline_consensus_percentile": null,
-              "delta_consensus_percentile": null,
-              "baseline_provider_count": 0,
-              "baseline_percentile_spread": null
-            }
-          }
-        },
-        "cross_signal_patterns": [],
-        "structural_day_over_day": {
-          "comparison_status": "compared",
-          "team_comparison_status": "compared",
-          "previous_nfl_team_source": "canonical_sleeper_team",
-          "current_nfl_team_source": "canonical_sleeper_team",
-          "changes": [],
-          "activity_changes": []
-        }
-      },
-      "activity": {
-        "listed": false,
-        "add_rank": null,
-        "add_count": null,
-        "drop_rank": null,
-        "drop_count": null,
-        "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
-      },
-      "materiality": {
-        "research_priority": "medium",
-        "material_families": [
-          "dynasty_market"
-        ],
-        "thresholds_crossed": [
-          {
-            "family": "dynasty_market",
-            "kind": "overall_rank_movement",
-            "severity": "medium",
-            "window_days": 7,
-            "delta": -22.0,
-            "threshold": 20,
-            "source_id": "fantasypros-dynasty-superflex-ppr"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "position_rank_movement",
-            "severity": "medium",
-            "window_days": 7,
-            "delta": -11.0,
-            "threshold": 8,
-            "source_id": "fantasypros-dynasty-superflex-ppr"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "tier_change",
-            "severity": "high",
-            "window_days": 7,
-            "source_id": "fantasypros-dynasty-superflex-ppr",
-            "from": "13",
-            "to": "14"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "overall_rank_movement",
-            "severity": "medium",
-            "window_days": 14,
-            "delta": -21.0,
-            "threshold": 20,
-            "source_id": "fantasypros-dynasty-superflex-ppr"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "position_rank_movement",
-            "severity": "medium",
-            "window_days": 14,
-            "delta": -11.0,
-            "threshold": 8,
-            "source_id": "fantasypros-dynasty-superflex-ppr"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "tier_change",
-            "severity": "high",
-            "window_days": 14,
-            "source_id": "fantasypros-dynasty-superflex-ppr",
-            "from": "13",
-            "to": "14"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "overall_rank_movement",
-            "severity": "medium",
-            "window_days": 30,
-            "delta": -70.0,
-            "threshold": 20,
-            "source_id": "fantasypros-dynasty-superflex-ppr"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "position_rank_movement",
-            "severity": "medium",
-            "window_days": 30,
-            "delta": -24.0,
-            "threshold": 8,
-            "source_id": "fantasypros-dynasty-superflex-ppr"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_percentile_movement",
-            "severity": "medium",
-            "window_days": 7,
-            "delta": -14.91,
-            "threshold": 10.0,
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_percentile_movement",
-            "severity": "high",
-            "window_days": 14,
-            "delta": -16.21,
-            "threshold": 15.0,
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_percentile_movement",
-            "severity": "high",
-            "window_days": 30,
-            "delta": -22.56,
-            "threshold": 15.0,
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_value_movement",
-            "severity": "medium",
-            "window_days": 30,
-            "delta": -286.0,
-            "value_percent_change": -81.25,
-            "threshold": {
-              "absolute_value_delta": 250.0,
-              "absolute_percent_change": 20.0
-            },
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          }
-        ],
-        "coverage_changes": [],
-        "reasons": [
-          "material_movement_threshold"
-        ],
-        "final_roster_recommendation": null
-      }
-    },
-    {
       "player_id": "12455",
       "name": "Brashard Smith",
       "position": "RB",
@@ -47126,7 +47092,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -42.32,
+          "dynasty_market": -41.01,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -47623,9 +47589,9 @@
           "season_projection": 21.11
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -37.66,
+          "dynasty_market": -36.35,
           "redraft_adp": null,
-          "season_projection": -21.87
+          "season_projection": -17.74
         },
         "near_families": []
       },
@@ -48090,7 +48056,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -49.5,
+          "dynasty_market": -48.19,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -48544,9 +48510,9 @@
           "season_projection": 10.0
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -25.36,
+          "dynasty_market": -24.05,
           "redraft_adp": null,
-          "season_projection": -32.98
+          "season_projection": -28.85
         },
         "near_families": []
       },
@@ -49025,7 +48991,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -32.3,
+          "dynasty_market": -30.99,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -49515,9 +49481,9 @@
           "season_projection": 6.67
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -29.74,
+          "dynasty_market": -28.43,
           "redraft_adp": null,
-          "season_projection": -36.31
+          "season_projection": -32.18
         },
         "near_families": []
       },
@@ -49969,9 +49935,9 @@
           "season_projection": 16.16
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -49.99,
+          "dynasty_market": -48.68,
           "redraft_adp": null,
-          "season_projection": -26.82
+          "season_projection": -22.69
         },
         "near_families": []
       },
@@ -50423,9 +50389,9 @@
           "season_projection": 5.05
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -36.24,
+          "dynasty_market": -34.93,
           "redraft_adp": null,
-          "season_projection": -37.93
+          "season_projection": -33.8
         },
         "near_families": []
       },
@@ -50877,9 +50843,9 @@
           "season_projection": 25.56
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -32.09,
+          "dynasty_market": -30.78,
           "redraft_adp": null,
-          "season_projection": -17.42
+          "season_projection": -13.29
         },
         "near_families": []
       },
@@ -51335,9 +51301,9 @@
           "season_projection": 26.26
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -39.18,
+          "dynasty_market": -37.87,
           "redraft_adp": null,
-          "season_projection": -16.72
+          "season_projection": -12.59
         },
         "near_families": []
       },
@@ -51798,9 +51764,9 @@
           "season_projection": 13.18
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -17.06,
+          "dynasty_market": -15.75,
           "redraft_adp": null,
-          "season_projection": -29.8
+          "season_projection": -25.67
         },
         "near_families": []
       },
@@ -52207,7 +52173,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -44.26,
+          "dynasty_market": -42.95,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -52677,9 +52643,9 @@
           "season_projection": 23.23
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -45.07,
+          "dynasty_market": -43.76,
           "redraft_adp": null,
-          "season_projection": -19.75
+          "season_projection": -15.62
         },
         "near_families": []
       },
@@ -53095,9 +53061,9 @@
           "season_projection": 13.33
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -31.35,
+          "dynasty_market": -30.04,
           "redraft_adp": null,
-          "season_projection": -29.65
+          "season_projection": -25.52
         },
         "near_families": []
       },
@@ -53594,9 +53560,9 @@
           "season_projection": 18.18
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -47.17,
+          "dynasty_market": -45.86,
           "redraft_adp": null,
-          "season_projection": -24.8
+          "season_projection": -20.67
         },
         "near_families": []
       },
@@ -54071,459 +54037,6 @@
       }
     },
     {
-      "player_id": "11643",
-      "name": "Jaylen Wright",
-      "position": "RB",
-      "nfl_team": "MIA",
-      "nfl_team_source": "canonical_sleeper_team",
-      "ownership": {
-        "status": "fantasy_free_agent",
-        "teams": []
-      },
-      "replacement_relevance": {
-        "classification": "below_rostered_boundary",
-        "family_percentiles": {
-          "dynasty_market": 39.14,
-          "redraft_adp": null,
-          "season_projection": 30.0
-        },
-        "distance_to_owned_boundary": {
-          "dynasty_market": -13.06,
-          "redraft_adp": null,
-          "season_projection": -12.98
-        },
-        "near_families": []
-      },
-      "movement": {
-        "redraft_adp": {
-          "source_id": "ffc-redraft-ppr-8-team",
-          "current_snapshot_date": "2026-09-20",
-          "current_listed": false,
-          "current_percentile": null,
-          "current_adp": null,
-          "current_times_drafted": null,
-          "windows": {
-            "1": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "3": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "7": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "14": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            },
-            "30": {
-              "baseline_snapshot_date": "2026-09-20",
-              "baseline_listed": false,
-              "baseline_percentile": null,
-              "delta_percentile": null,
-              "baseline_adp": null,
-              "delta_adp": null,
-              "listing_changed": false
-            }
-          }
-        },
-        "dynasty_market": {
-          "current_consensus_percentile": 39.14,
-          "providers": {
-            "fantasypros-dynasty-superflex-ppr": {
-              "source_kind": "expert_consensus",
-              "provider": "fantasypros",
-              "current_snapshot_date": "2026-12-20",
-              "current_listed": true,
-              "current_overall_rank": 244,
-              "current_position_rank": "RB68",
-              "current_percentile": 40.29,
-              "current_tier": "13",
-              "current_value": null,
-              "windows": {
-                "1": {
-                  "baseline_snapshot_date": "2026-12-19",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 0.0,
-                  "standardized_overall_rank_delta": -0.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": 0.0,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": false
-                },
-                "3": {
-                  "baseline_snapshot_date": "2026-12-17",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 2.0,
-                  "standardized_overall_rank_delta": -2.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": -0.93,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": false
-                },
-                "7": {
-                  "baseline_snapshot_date": "2026-12-13",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -11.0,
-                  "standardized_overall_rank_delta": 11.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": -11.51,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": true
-                },
-                "14": {
-                  "baseline_snapshot_date": "2026-12-06",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 2.0,
-                  "standardized_overall_rank_delta": -2.0,
-                  "delta_position_rank": 2.0,
-                  "standardized_position_rank_delta": -2.0,
-                  "delta_percentile": -13.98,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": true
-                },
-                "30": {
-                  "baseline_snapshot_date": "2026-11-20",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 1.0,
-                  "standardized_overall_rank_delta": -1.0,
-                  "delta_position_rank": -1.0,
-                  "standardized_position_rank_delta": 1.0,
-                  "delta_percentile": -15.22,
-                  "delta_value": null,
-                  "value_percent_change": null,
-                  "tier_changed": true
-                }
-              }
-            },
-            "fantasycalc-dynasty-superflex-ppr-8-team": {
-              "source_kind": "market_value",
-              "provider": "fantasycalc",
-              "current_snapshot_date": "2026-12-18",
-              "current_listed": true,
-              "current_overall_rank": 262,
-              "current_position_rank": 64,
-              "current_percentile": 38,
-              "current_tier": "35",
-              "current_value": 646,
-              "windows": {
-                "1": {
-                  "baseline_snapshot_date": "2026-12-18",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 0.0,
-                  "standardized_overall_rank_delta": -0.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": 0.0,
-                  "delta_value": 0.0,
-                  "value_percent_change": 0.0,
-                  "tier_changed": false
-                },
-                "3": {
-                  "baseline_snapshot_date": "2026-12-17",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 3.0,
-                  "standardized_overall_rank_delta": -3.0,
-                  "delta_position_rank": 0.0,
-                  "standardized_position_rank_delta": -0.0,
-                  "delta_percentile": -0.72,
-                  "delta_value": -8.0,
-                  "value_percent_change": -1.22,
-                  "tier_changed": true
-                },
-                "7": {
-                  "baseline_snapshot_date": "2026-12-13",
-                  "baseline_listed": true,
-                  "delta_overall_rank": 2.0,
-                  "standardized_overall_rank_delta": -2.0,
-                  "delta_position_rank": 2.0,
-                  "standardized_position_rank_delta": -2.0,
-                  "delta_percentile": -0.63,
-                  "delta_value": -21.0,
-                  "value_percent_change": -3.15,
-                  "tier_changed": true
-                },
-                "14": {
-                  "baseline_snapshot_date": "2026-12-06",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -39.0,
-                  "standardized_overall_rank_delta": 39.0,
-                  "delta_position_rank": -13.0,
-                  "standardized_position_rank_delta": 13.0,
-                  "delta_percentile": 9.43,
-                  "delta_value": 351.0,
-                  "value_percent_change": 118.98,
-                  "tier_changed": false
-                },
-                "30": {
-                  "baseline_snapshot_date": "2026-11-20",
-                  "baseline_listed": true,
-                  "delta_overall_rank": -30.0,
-                  "standardized_overall_rank_delta": 30.0,
-                  "delta_position_rank": -9.0,
-                  "standardized_position_rank_delta": 9.0,
-                  "delta_percentile": 7.12,
-                  "delta_value": 289.0,
-                  "value_percent_change": 80.95,
-                  "tier_changed": true
-                }
-              }
-            }
-          }
-        },
-        "season_projection": {
-          "current_consensus_percentile": 30.0,
-          "current_provider_count": 2,
-          "current_percentile_spread": 6.66,
-          "providers": {
-            "fftoday": {
-              "sources": [
-                {
-                  "source_id": "fftoday-redraft-rb-preseason",
-                  "provider": "fftoday",
-                  "current_snapshot_date": "2026-09-07",
-                  "current_listed": true,
-                  "current_percentile": 26.67,
-                  "current_core_points": 53.7,
-                  "windows": {
-                    "1": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 53.7,
-                      "delta_core_points": 0.0
-                    },
-                    "3": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 53.7,
-                      "delta_core_points": 0.0
-                    },
-                    "7": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 53.7,
-                      "delta_core_points": 0.0
-                    },
-                    "14": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 53.7,
-                      "delta_core_points": 0.0
-                    },
-                    "30": {
-                      "baseline_snapshot_date": "2026-09-07",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 53.7,
-                      "delta_core_points": 0.0
-                    }
-                  }
-                }
-              ]
-            },
-            "cbs_sports": {
-              "sources": [
-                {
-                  "source_id": "cbs-sports-redraft-rb-preseason",
-                  "provider": "cbs-sports",
-                  "current_snapshot_date": "2026-11-22",
-                  "current_listed": true,
-                  "current_percentile": 33.33,
-                  "current_core_points": 29.0,
-                  "windows": {
-                    "1": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 29.0,
-                      "delta_core_points": 0.0
-                    },
-                    "3": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 29.0,
-                      "delta_core_points": 0.0
-                    },
-                    "7": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 29.0,
-                      "delta_core_points": 0.0
-                    },
-                    "14": {
-                      "baseline_snapshot_date": "2026-11-22",
-                      "baseline_listed": true,
-                      "delta_percentile": 0.0,
-                      "baseline_core_points": 29.0,
-                      "delta_core_points": 0.0
-                    },
-                    "30": {
-                      "baseline_snapshot_date": "2026-11-20",
-                      "baseline_listed": true,
-                      "delta_percentile": 1.01,
-                      "baseline_core_points": 29.0,
-                      "delta_core_points": 0.0
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          "windows": {
-            "1": {
-              "baseline_consensus_percentile": 30.0,
-              "delta_consensus_percentile": 0.0,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 6.66
-            },
-            "3": {
-              "baseline_consensus_percentile": 30.0,
-              "delta_consensus_percentile": 0.0,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 6.66
-            },
-            "7": {
-              "baseline_consensus_percentile": 30.0,
-              "delta_consensus_percentile": 0.0,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 6.66
-            },
-            "14": {
-              "baseline_consensus_percentile": 30.0,
-              "delta_consensus_percentile": 0.0,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 6.66
-            },
-            "30": {
-              "baseline_consensus_percentile": 29.5,
-              "delta_consensus_percentile": 0.5,
-              "baseline_provider_count": 2,
-              "baseline_percentile_spread": 5.65
-            }
-          }
-        },
-        "cross_signal_patterns": [],
-        "structural_day_over_day": {
-          "comparison_status": "compared",
-          "team_comparison_status": "compared",
-          "previous_nfl_team_source": "canonical_sleeper_team",
-          "current_nfl_team_source": "canonical_sleeper_team",
-          "changes": [],
-          "activity_changes": []
-        }
-      },
-      "activity": {
-        "listed": false,
-        "add_rank": null,
-        "add_count": null,
-        "drop_rank": null,
-        "drop_count": null,
-        "policy": "activity is corroboration/research context, not a discovery prerequisite or player-quality score"
-      },
-      "materiality": {
-        "research_priority": "medium",
-        "material_families": [
-          "dynasty_market"
-        ],
-        "thresholds_crossed": [
-          {
-            "family": "dynasty_market",
-            "kind": "tier_change",
-            "severity": "high",
-            "window_days": 7,
-            "source_id": "fantasypros-dynasty-superflex-ppr",
-            "from": "12",
-            "to": "13"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "tier_change",
-            "severity": "high",
-            "window_days": 14,
-            "source_id": "fantasypros-dynasty-superflex-ppr",
-            "from": "12",
-            "to": "13"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "tier_change",
-            "severity": "high",
-            "window_days": 30,
-            "source_id": "fantasypros-dynasty-superflex-ppr",
-            "from": "12",
-            "to": "13"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_value_movement",
-            "severity": "medium",
-            "window_days": 14,
-            "delta": 351.0,
-            "value_percent_change": 118.98,
-            "threshold": {
-              "absolute_value_delta": 250.0,
-              "absolute_percent_change": 20.0
-            },
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          },
-          {
-            "family": "dynasty_market",
-            "kind": "fantasycalc_value_movement",
-            "severity": "medium",
-            "window_days": 30,
-            "delta": 289.0,
-            "value_percent_change": 80.95,
-            "threshold": {
-              "absolute_value_delta": 250.0,
-              "absolute_percent_change": 20.0
-            },
-            "source_id": "fantasycalc-dynasty-superflex-ppr-8-team"
-          }
-        ],
-        "coverage_changes": [],
-        "reasons": [
-          "material_movement_threshold"
-        ],
-        "final_roster_recommendation": null
-      }
-    },
-    {
       "player_id": "8143",
       "name": "Jerome Ford",
       "position": "RB",
@@ -54541,7 +54054,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -37.7,
+          "dynasty_market": -36.39,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -54986,7 +54499,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -35.34,
+          "dynasty_market": -34.03,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -55408,9 +54921,9 @@
           "season_projection": 16.67
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -30.61,
+          "dynasty_market": -29.3,
           "redraft_adp": null,
-          "season_projection": -26.31
+          "season_projection": -22.18
         },
         "near_families": []
       },
@@ -55878,7 +55391,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -13.25,
+          "dynasty_market": -11.94,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -56310,9 +55823,9 @@
           "season_projection": 45.45
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -8.31,
+          "dynasty_market": -7.0,
           "redraft_adp": null,
-          "season_projection": 2.47
+          "season_projection": 6.6
         },
         "near_families": [
           "dynasty_market",
@@ -56731,9 +56244,9 @@
           "season_projection": 7.12
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -17.46,
+          "dynasty_market": -16.15,
           "redraft_adp": null,
-          "season_projection": -35.86
+          "season_projection": -31.73
         },
         "near_families": []
       },
@@ -57185,9 +56698,9 @@
           "season_projection": 11.11
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -31.72,
+          "dynasty_market": -30.41,
           "redraft_adp": null,
-          "season_projection": -31.87
+          "season_projection": -27.74
         },
         "near_families": []
       },
@@ -57693,9 +57206,9 @@
           "season_projection": 0.0
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -31.07,
+          "dynasty_market": -29.76,
           "redraft_adp": null,
-          "season_projection": -42.98
+          "season_projection": -38.85
         },
         "near_families": []
       },
@@ -58163,9 +57676,9 @@
           "season_projection": 22.22
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -41.98,
+          "dynasty_market": -40.67,
           "redraft_adp": null,
-          "season_projection": -20.76
+          "season_projection": -16.63
         },
         "near_families": []
       },
@@ -58646,18 +58159,20 @@
         "teams": []
       },
       "replacement_relevance": {
-        "classification": "below_rostered_boundary",
+        "classification": "near_rostered_boundary",
         "family_percentiles": {
           "dynasty_market": 18.18,
           "redraft_adp": null,
           "season_projection": 32.22
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -34.02,
+          "dynasty_market": -32.71,
           "redraft_adp": null,
-          "season_projection": -10.76
+          "season_projection": -6.63
         },
-        "near_families": []
+        "near_families": [
+          "season_projection"
+        ]
       },
       "movement": {
         "redraft_adp": {
@@ -59089,9 +58604,9 @@
           "season_projection": 38.38
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": 11.96,
+          "dynasty_market": 13.27,
           "redraft_adp": null,
-          "season_projection": -4.6
+          "season_projection": -0.47
         },
         "near_families": [
           "dynasty_market",
@@ -59510,9 +59025,9 @@
           "season_projection": 25.96
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -18.11,
+          "dynasty_market": -16.8,
           "redraft_adp": null,
-          "season_projection": -17.02
+          "season_projection": -12.89
         },
         "near_families": []
       },
@@ -59928,9 +59443,9 @@
           "season_projection": 12.27
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -33.04,
+          "dynasty_market": -31.73,
           "redraft_adp": null,
-          "season_projection": -30.71
+          "season_projection": -26.58
         },
         "near_families": []
       },
@@ -60373,9 +59888,9 @@
           "season_projection": 1.11
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -37.6,
+          "dynasty_market": -36.29,
           "redraft_adp": null,
-          "season_projection": -41.87
+          "season_projection": -37.74
         },
         "near_families": []
       },
@@ -60831,9 +60346,9 @@
           "season_projection": 4.44
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -33.4,
+          "dynasty_market": -32.09,
           "redraft_adp": null,
-          "season_projection": -38.54
+          "season_projection": -34.41
         },
         "near_families": []
       },
@@ -61303,7 +60818,7 @@
           "season_projection": null
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -33.45,
+          "dynasty_market": -32.14,
           "redraft_adp": null,
           "season_projection": null
         },
@@ -61766,9 +61281,9 @@
           "season_projection": 15.56
         },
         "distance_to_owned_boundary": {
-          "dynasty_market": -19.93,
+          "dynasty_market": -18.62,
           "redraft_adp": null,
-          "season_projection": -27.42
+          "season_projection": -23.29
         },
         "near_families": []
       },
@@ -94860,6 +94375,6 @@
     "fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db"
   },
   "evidence": {
-    "input_fingerprint": "781feaf01223718ea2d1a57292535cc2fed16cd577ea4573a74690eb926dca00"
+    "input_fingerprint": "ac75a46f0c1c577138827b77a83b5f7d5837bf117cee7f997ac165eb48d803cf"
   }
 }
