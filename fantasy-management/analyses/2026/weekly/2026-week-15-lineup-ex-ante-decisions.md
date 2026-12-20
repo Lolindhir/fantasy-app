@@ -59,7 +59,8 @@ Flos Starter: Goff, Cousins, Hubbard, McCaffrey, St. Brown, Olave, Bowers, Okonk
 | Sa. ca. 22:30 | Beide Stoned-Lack-Folgen einbezogen (Abschnitt 6) | Walker/Brown-Slottausch empfohlen und umgesetzt; neue Leans Sanders > Daniels, Bryant > Hall |
 | Sa. 23:00 | SEA@PHI-Lock (Barkley) | Barkley Bank, Lock verstreicht bewusst |
 | So. 02:20 | CHI@BUF-Lock (Swift, Monangai) | Swift START, Monangai Bank |
-| **So. ca. 18:00** | **geplanter Re-Check:** finale Sonntagsrankings, Antonio-Williams-Status, Daniels/Sanders, Mahomes-Report, Wind KC (Montag) | _offen – hier ergänzen_ |
+| So. 20.12. ca. 17:05 | Re-Check vorgezogen (Abschnitt 11): Daniels und Mahomes vom Injury Report, Sunday-ECR, Wetter | Empfehlung: aktuelle Aufstellung unverändert lassen; **Reversal Sanders-Lean → Daniels** |
+| So. ca. 17:30 | offizielle Inactives der 19:00-Spiele | _Kontrolle offen_ |
 | So. 19:00 | persönlicher Eingriffsschluss, erste Sonntagsspiele | _offen_ |
 | So. 22:05 / 22:25, Di. 02:15 | Hall vs Bryant (Hall lockt 22:05), Pickens, Mahomes/Walker | _offen_ |
 
@@ -143,3 +144,31 @@ Ob und welche AutoSubs tatsächlich gesetzt sind: `unconfirmed`.
 - Finale Inactives und Sonntagsrankings für Daniels/Sanders und Bryant/Hall.
 - Wurde das ca. 83-Punkte-Defizit bei den Boundary-Entscheidungen angemessen als Upside-Argument gewichtet, ohne den Konsens zu übergehen?
 - Stoned Lack vs FantasyPros bei Daniels und Bryant: welche Quelle lag näher, getrennt nach Decision und Outcome Regret.
+
+## 11. Epoche Sonntag, 20.12., ca. 17:05 MEZ (Re-Check)
+
+**Matchup-State (Sleeper live, 16:05 UTC):** Mighty Giants 20,8 (McConkey 4,3, Swift 16,5), Flo 39,7. Rückstand inkl. Hinspiel ca. 77,8. Barkley (Bank) 7,6 und Monangai (Bank) 12,9 sind Outcomes und keine Begründung früherer Calls. Aufstellung gegenüber Samstag unverändert.
+
+**Neue Evidenz seit Samstag:**
+
+| Quelle (Abruf So. ca. 17:00) | Aussage |
+|---|---|
+| FantasyPros News, 18.12. | Daniels (Ellbogen) die ganze Woche voll trainiert, vom Injury Report gestrichen |
+| FantasyPros News (Schefter/Pelissero), 19.12. | Mahomes (Hamstring) vom Report gestrichen, startet Montag |
+| FantasyPros News | Nabers (Finger) vom Report gestrichen; Fannin (Leiste) Mi./Do. limitiert, laut NBC 18.12. danach voll und ohne Designation |
+| FantasyPros News (RotoUnderworld) | Bryant: 12 Rec, 194 Yds, 3 TD in den letzten zwei Spielen, „WR2 consideration“; Hall: 14 Touches gegen 17 von Braelon Allen, Split begrenzt Upside |
+| FantasyPros ECR 20.12., FLEX PPR (34 Experten) | Walker 6, Brown 19, McBride 24, McMillan 26, Pickens 29, Nabers 38, Hall 48, Bryant 58, Fannin 59, Skattebo 61, Sampson 71, Waddle 74, Warren 79, Meyers 84 |
+| FantasyPros ECR 20.12., QB (38) | Daniels QB10 (18,4), Mahomes QB12 (17,8), Sanders QB18 (16,3) |
+| FantasyPros ECR 20.12., TE (32) | McBride TE1, Fannin TE6, Warren TE8 |
+| NWS Hourly Forecast (api.weather.gov), Abruf So. ca. 17:00 | MetLife 13 Uhr ET 5 °C, 9 mph, sonnig; Charlotte 10 °C, 7 mph, sonnig; Landover 8 °C, 7 mph; Kansas City Mo. 19 Uhr CT 14 °C, **Wind 20 mph**, trocken. LV, LAR indoor. |
+
+**Entscheidungen:**
+
+- **QB2 Daniels statt Sanders (Reversal des Samstag-Leans).** Delta: Daniels ohne Designation und voll trainiert, FantasyPros hob ihn von QB12 auf QB10; Sanders unverändert QB18. Stoned Lack (QB19) bleibt Gegenhypothese, ist aber vor dem Wegfall des Injury-Risikos entstanden. Bei ca. 78 Punkten Rückstand spricht auch Daniels’ Rushing-Ceiling für ihn. Konfidenz mittel.
+- **FLEX3 Bryant statt Hall bleibt.** FantasyPros sieht Hall knapp vorne (48 vs 58), aber Halls Rolle schrumpft im Split mit Allen, Bryant ist im Aufwärtstrend und Stoned Lack (WR16) klar für ihn. Bei Rückstand zählt Ceiling. Konfidenz niedrig–mittel, echter Grenzfall.
+- **Mahomes START.** Kein Report-Status mehr; 20 mph Wind in KC dämpft das Passspiel leicht, aber keine Alternative ist besser (Sanders QB18). Kein fixer Abschlag.
+- Restliche Slots unverändert; keine Bankoption übertrifft die Starter im Konsens.
+
+**AutoSub-Vorschlag (max. 3, Mechanik nicht in Sleeper verifiziert):** Fannin → Warren, Nabers → Skattebo (gleiches Spiel), Bryant → Waddle (gleiches Spiel). Swift → Monangai entfällt (beide gespielt).
+
+**Offen:** Inactives der 19:00-Spiele ab ca. 17:30, der späten Spiele ab ca. 20:35/20:55 (nach dem persönlichen Eingriffsschluss, nur über AutoSubs abgedeckt). Antonio-Williams-Status (WSH) nicht gefunden. Usage-Tabelle nur qualitativ aus News, nicht harmonisiert.
