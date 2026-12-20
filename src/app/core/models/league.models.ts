@@ -144,13 +144,6 @@ export interface StandingWeek {
   Teams: StandingWeekTeam[];
 }
 
-export interface LegacyHighlightFact {
-  Key: 'ChampOfChamps' | 'RegularSeasonKing' | 'PodiumMachine' | 'AwardCollector';
-  TeamID: string | number;
-  /** Only for podium or award count. */
-  Count?: number;
-}
-
 export interface LeagueLegacyOccurrence {
   DefinitionID: string;
   RuleID: string;
@@ -166,16 +159,8 @@ export interface AwardLegendOccurrence {
   Occurrences: number;
 }
 
-export type StandingLegacyHighlight = LegacyHighlightFact | LeagueLegacyOccurrence;
-export type StandingAwardLegend = AwardLegendFact | AwardLegendOccurrence;
-
-export interface AwardLegendFact {
-  Key: string;
-  DisplayText: string;
-  IconUnicode: string;
-  Order: number;
-  Occurrences: number;
-}
+export type StandingLegacyHighlight = LeagueLegacyOccurrence;
+export type StandingAwardLegend = AwardLegendOccurrence;
 
 export interface Standing {
   Season: string;

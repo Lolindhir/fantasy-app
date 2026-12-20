@@ -1,5 +1,5 @@
 import type { AwardInStanding, FantasyTeam, League } from '../../core/models/fantasy.models';
-import { isSeasonAwardOccurrence, type FantasyTeamSummary, type LegacyHighlightFact, type Standing,
+import { isSeasonAwardOccurrence, type FantasyTeamSummary, type Standing,
   type StandingAward, type SeasonAwardSubject, type LeagueLegacyOccurrence } from '../../core/models/league.models';
 import { awardCategoryPresentation, awardPresentation, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { TeamSeasonLookup, TeamSeasonIdentity } from '../services/team-season.service';
@@ -303,24 +303,12 @@ export function buildAllTimeRegularSeasonStandings<T extends FantasyTeamSummary>
 /** UI-only projection of the generator-owned legend; no aggregation of season awards. */
 export function buildAwardLegend(league: Pick<League, 'Standings'>, catalog?: AwardCatalogReadModel | null): AwardLegendItem[] {
   const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.AwardLegend ?? [];
-  if (facts.some(fact => 'CategoryID' in fact)) {
-    return facts.flatMap(fact => {
-      if (!('CategoryID' in fact)) return [];
-      const presentation = awardCategoryPresentation(catalog, fact.CategoryID);
-      return [{ key: fact.CategoryID, icon: presentation.icon, name: presentation.label,
-        displayText: presentation.label, tooltip: buildAwardTooltip(presentation.label, fact.Occurrences),
-        order: presentation.order, occurrences: fact.Occurrences }];
-    });
-  }
-  return facts.flatMap(fact => 'Key' in fact ? [{
-    key: fact.Key,
-    icon: unicodeToEmoji(fact.IconUnicode),
-    name: fact.DisplayText,
-    displayText: fact.DisplayText,
-    tooltip: buildAwardTooltip(fact.DisplayText, fact.Occurrences),
-    order: fact.Order,
-    occurrences: fact.Occurrences
-  }] : []);
+  return facts.map(fact => {
+    const presentation = awardCategoryPresentation(catalog, fact.CategoryID);
+    return { key: fact.CategoryID, icon: presentation.icon, name: presentation.label,
+      displayText: presentation.label, tooltip: buildAwardTooltip(presentation.label, fact.Occurrences),
+      order: presentation.order, occurrences: fact.Occurrences };
+  });
 }
 
 export function buildLeagueLegacy<T extends FantasyTeamSummary>(league: Pick<League, 'Standings'>, teams: T[],
@@ -328,15 +316,10 @@ export function buildLeagueLegacy<T extends FantasyTeamSummary>(league: Pick<Lea
   const overallStandings = buildAllTimeStandings(teams);
   const regularSeasonStandings = buildAllTimeRegularSeasonStandings(teams);
   const awardLegend = buildAwardLegend(league, context?.catalog);
-  const teamById = new Map(teams.map(team => [String(team.TeamID), team]));
   const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.LegacyHighlights ?? [];
 
   return {
-    highlights: facts
-      .map(fact => 'DefinitionID' in fact
-        ? projectNormalizedLegacyHighlight(fact, context, variant)
-        : projectLegacyHighlight(fact, teamById))
-      .filter((highlight): highlight is LeagueLegacyHighlight => highlight !== null),
+    highlights: facts.map(fact => projectNormalizedLegacyHighlight(fact, context, variant)),
     overallStandings,
     regularSeasonStandings,
     awardLegend
@@ -491,35 +474,6 @@ export function seasonAwardLabelsForTeam(standing: Standing, teamId: string | nu
   return awards.filter((award): award is AwardInStanding => !isSeasonAwardOccurrence(award))
     .filter(award => String(award.TeamID) === String(teamId))
     .map(award => award.Type.DisplayText || award.Name);
-}
-
-/** The source publishes winner identity and counts; Angular owns labels and visual styling only. */
-function projectLegacyHighlight(
-  fact: LegacyHighlightFact,
-  teamById: ReadonlyMap<string, FantasyTeamSummary>
-): LeagueLegacyHighlight | null {
-  const owner = teamById.get(String(fact.TeamID))?.Owner ?? `Team ${fact.TeamID}`;
-  switch (fact.Key) {
-    case 'ChampOfChamps':
-      return { key: fact.Key, icon: '🏆', title: 'Champ of Champs', owner,
-        valueDisplay: '#1 Overall', reason: 'Best all-time overall placement' };
-    case 'RegularSeasonKing':
-      return { key: fact.Key, icon: '👑', title: 'Regular Season King', owner,
-        valueDisplay: '#1 Regular Season', reason: 'Best all-time regular-season table' };
-    case 'PodiumMachine':
-      return typeof fact.Count === 'number' && Number.isInteger(fact.Count) && fact.Count >= 0
-        ? { key: fact.Key, icon: '🥇', title: 'Podium Machine', owner,
-            valueDisplay: `${fact.Count} Podium${fact.Count === 1 ? '' : 's'}`,
-            reason: 'Most top-3 playoff finishes' }
-        : null;
-    case 'AwardCollector':
-      return typeof fact.Count === 'number' && Number.isInteger(fact.Count) && fact.Count >= 0
-        ? { key: fact.Key, icon: '🎖️', title: 'Award Collector', owner,
-            valueDisplay: `${fact.Count} Awards`, reason: 'Most historical season awards' }
-        : null;
-    default:
-      return null;
-  }
 }
 
 function mapSeasonHistoryAward(
