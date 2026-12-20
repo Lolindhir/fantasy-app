@@ -11,6 +11,9 @@ import { DraftPickContextPopoverComponent } from '../draft-pick-context/draft-pi
 import type { DraftPickContext } from '../draft-pick-context/draft-pick-context.models';
 import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
+import { TradeReviewComponent } from '../trade-review/trade-review';
+import { buildTradeReviewView, type TradeReviewView } from '../../utils/trade-review-view.util';
+import type { TradeReviewTrade, TradeReviewWeek } from '../../../core/models/trade-review.models';
 import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
 import {
@@ -26,7 +29,7 @@ import {
 @Component({
   selector: 'app-transaction-card',
   standalone: true,
-  imports: [CommonModule, MatIconModule, MatMenuModule, PositionStylePipe, TeamIdentityComponent, DraftPickContextPopoverComponent],
+  imports: [CommonModule, MatIconModule, MatMenuModule, PositionStylePipe, TeamIdentityComponent, DraftPickContextPopoverComponent, TradeReviewComponent],
   templateUrl: './transaction-card.html',
   styleUrl: './transaction-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -37,6 +40,10 @@ export class TransactionCardComponent {
   @Input() density: TransactionDisplayDensity = 'compact';
   @Input() drafts: readonly RawDraft[] = [];
   @Input() teams: readonly FantasyTeam[] = [];
+  /** Persisted trade review of this transaction (Moves only); null or missing hides the section. */
+  @Input() set tradeReview(value: TradeReviewTrade | null) { this.review = value; this.reviewView = null; }
+  @Input() reviewThroughWeek: TradeReviewWeek | null = null;
+  @Input() reviewOpen = false;
 
   private readonly dialog = inject(MatDialog);
   private readonly playerDetail = inject(PlayerDetailDialogService);
@@ -46,6 +53,24 @@ export class TransactionCardComponent {
   }>();
 
   expanded = false;
+  private review: TradeReviewTrade | null = null;
+  private reviewView: TradeReviewView | null = null;
+
+  get hasReview(): boolean { return this.category === 'trade' && this.review !== null; }
+
+  get reviewModel(): TradeReviewView | null {
+    if (!this.review) return null;
+    return this.reviewView ??= buildTradeReviewView(this.review, this.reviewThroughWeek);
+  }
+
+  /** One-line collapsed summary, e.g. "147.8 pts · 149.9 pts" in the card's participant order. */
+  get reviewSummary(): string {
+    const view = this.reviewModel;
+    if (!view) return '';
+    return view.sides.map(side => `${side.total === '–' ? side.total : side.total + ' pts'}`).join(' · ');
+  }
+
+  toggleReview(): void { this.reviewOpen = !this.reviewOpen; }
 
   get icon(): string {
     switch (this.category) {

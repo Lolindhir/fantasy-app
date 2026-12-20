@@ -1,0 +1,62 @@
+<section class="trade-review" aria-label="Trade review">
+  <div class="trade-review__sides">
+    @for (side of view.sides; track side.rosterId) {
+      <article class="trade-review__side">
+        <header class="trade-review__team">
+          @if (participant(side.rosterId)?.Team; as team) {
+            <app-team-identity [team]="team" size="small" [elements]="['logo', 'name']" [season]="season" />
+          } @else {
+            <span>Team {{ side.rosterId }}</span>
+          }
+        </header>
+
+        <dl class="trade-review__totals">
+          <div>
+            <dt>Total points</dt>
+            <dd>{{ side.total }}</dd>
+          </div>
+          <div>
+            <dt>Starter points</dt>
+            <dd>{{ side.starter }}</dd>
+          </div>
+          @if (side.sparkline) {
+            <svg class="trade-review__spark" viewBox="0 0 60 18" role="img" aria-label="Weekly total points since the trade">
+              <polyline [attr.points]="side.sparkline" />
+            </svg>
+          }
+        </dl>
+
+        <ul class="trade-review__rows">
+          @for (row of side.rows; track row.key) {
+            <li>
+              <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: row }" />
+            </li>
+          }
+        </ul>
+      </article>
+    }
+  </div>
+  @if (view.throughLabel) {
+    <p class="trade-review__through">{{ view.throughLabel }}</p>
+  }
+</section>
+
+<ng-template #rowTpl let-row>
+  <div class="trade-review__row">
+    <span class="trade-review__row-copy">
+      <strong>{{ row.label }}</strong>
+      @if (row.detail) { <small>{{ row.detail }}</small> }
+    </span>
+    <span class="trade-review__row-points">
+      <b>{{ row.total }}</b>
+      @if (row.starter !== "–") { <small>{{ row.starter }} as starter</small> }
+    </span>
+  </div>
+  @if (row.children.length) {
+    <ul class="trade-review__rows trade-review__rows--nested">
+      @for (child of row.children; track child.key) {
+        <li><ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: child }" /></li>
+      }
+    </ul>
+  }
+</ng-template>
