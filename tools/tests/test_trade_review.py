@@ -191,6 +191,30 @@ class TradeReviewRules(unittest.TestCase):
         self.assertEqual([(r["Kind"], r["PickKey"]) for r in onward["Returned"]], [("pick", "pick-2")])
         self.assertEqual((onward["ShareBasis"], onward["Share"]), ("single", 1.0))
 
+    def test_tree_has_no_fixed_depth_across_picks_and_players(self):
+        # pick-1 -> player d1 -> traded for pick-2 -> player d2 -> traded for pick-3 (open): four levels, alternating pick and player
+        spec = {
+            3: {1: {"d1": (2.0, True)}, 2: {}, 3: {}, 4: {}},
+            4: {1: {"d1": (2.0, True)}, 2: {}, 3: {}, 4: {}},
+            5: {1: {}, 2: {}, 3: {"d1": (6.0, True)}, 4: {}},
+            6: {1: {"d2": (3.0, True)}, 2: {}, 3: {"d1": (6.0, True)}, 4: {}},
+            7: {1: {"d2": (3.0, True)}, 2: {}, 3: {"d1": (6.0, True)}, 4: {}},
+            8: {1: {}, 2: {}, 3: {"d1": (6.0, True)}, 4: {"d2": (5.0, True)}},
+        }
+        picks = {
+            "pick-1": {"PickKey": "pick-1", "Season": str(S), "Round": 1, "Status": "Picked", "PlayerID": "d1", "PlayerName": "One", "CurrentOwnerRosterID": 1},
+            "pick-2": {"PickKey": "pick-2", "Season": str(S), "Round": 2, "Status": "Picked", "PlayerID": "d2", "PlayerName": "Two", "CurrentOwnerRosterID": 1},
+        }
+        txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),
+               trade("20", 5, {"d1": (1, 3)}, picks=[("pick-2", 3, 1)]),
+               trade("30", 8, {"d2": (1, 4)}, picks=[("pick-3", 4, 1)])]
+        first = side(run(txs, spec, scored=[(S, w) for w in range(3, 9)], picks=picks), "10", 1)["Received"][0]
+        second = first["Onward"]["Returned"][0]
+        third = second["Onward"]["Returned"][0]
+        self.assertEqual((first["PickKey"], first["DraftedPlayer"]["PlayerID"]), ("pick-1", "d1"))
+        self.assertEqual((second["PickKey"], second["DraftedPlayer"]["PlayerID"]), ("pick-2", "d2"))
+        self.assertEqual((third["PickKey"], third["PickState"], third["Onward"]), ("pick-3", "open", None))
+
     def test_pick_traded_on_follows_the_tree(self):
         spec = {w: {1: {"r": (3.0, True)}, 2: {}, 3: {}} for w in (2, 3, 4)}
         txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),
