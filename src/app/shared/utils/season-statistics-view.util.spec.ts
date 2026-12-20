@@ -56,7 +56,7 @@ describe('season statistics view util', () => {
   it('builds the season upset card from the generator-chosen game and hides it without one', () => {
     const upset = { Week: 4, WinnerTeamID: 1, LoserTeamID: 2, WinnerPoints: 100.5, LoserPoints: 90, WinnerPregameWinProbability: 0.0954 };
     expect(buildSeasonUpsetCard(doc(2025, { BiggestUpset: upset }))).toEqual({
-      week: 4, winnerName: 'Team 1', loserName: 'Team 2', scoreDisplay: '100.50–90.00', chanceDisplay: '10%'
+      week: 4, winnerName: 'Team 1', loserName: 'Team 2', scoreDisplay: '100.50–90.00', chanceDisplay: '10%', chanceWholePercent: 10
     });
     expect(buildSeasonUpsetCard(doc(2025))).toBeNull();
     expect(buildSeasonUpsetCard(doc(2025, { BiggestUpset: { ...upset, LoserTeamID: 99 } }))).toBeNull();

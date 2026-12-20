@@ -12,13 +12,15 @@ describe('SeasonTabComponent summary loading', () => {
   for (const stale of [false, true]) {
   it('uses season-specific validated statistics; stale current=' + stale, async () => {
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
-      'getLeagueSummary', 'getLeagueWithPlayers', 'getInjuryImpact', 'getNflTeams', 'getAllSeasonStatistics'
+      'getLeagueSummary', 'getLeagueWithPlayers', 'getInjuryImpact', 'getNflTeams', 'getAllSeasonStatistics', 'getAwardCatalog', 'getLeagueRecords'
     ]);
     const standings = (season: string, name: string) => ({
       Season: season,
       RegularSeason: [{ TeamID: 1, Place: 1, Owner: 'Owner', TeamName: name, Wins: 2, Losses: 1, Ties: 0, Points: 300, PointsAgainst: 280 }],
       Playoffs: [], Awards: []
     });
+    dataService.getAwardCatalog.and.returnValue(of(null));
+    dataService.getLeagueRecords.and.returnValue(of(null));
     dataService.getLeagueSummary.and.returnValue(of({
       Season: '2026', FinalScoredWeek: stale ? 4 : 3, PlayoffStartWeek: 14,
       Teams: [{ TeamID: 1, Team: 'Current team', TeamAbbr: 'CUR', Avatar: 'current.png', Owner: 'Owner',

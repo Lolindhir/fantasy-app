@@ -3,6 +3,11 @@ import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award
 import type { LeagueRecordsReadModel } from '../../core/models/league-records.models';
 import type { FantasyTeam, League, LeagueLegacyOccurrence } from '../../core/models/league.models';
 import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import { UPSET_CATALOG_DEFINITIONS } from '../../testing/award-catalog.fixture';
+
+const upsetCatalog: AwardCatalogReadModel = {
+  SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test', Definitions: UPSET_CATALOG_DEFINITIONS
+};
 import type { TeamSeasonsReadModel } from '../../core/models/team-season.models';
 import { TeamSeasonLookup } from '../services/team-season.service';
 import { buildHallOfFameChampions, buildHallOfFameSections } from './hall-of-fame-view.util';
@@ -79,11 +84,11 @@ describe('hall of fame view util', () => {
   });
 
   it('uses the historical identity for a historical upset, not a current team logo', () => {
-    const records = { CanonicalLeagueID: 'l', Records: { BiggestUpset: { Season: 2024, Week: 3, WinnerTeamID: 1, LoserTeamID: 2,
+    const records = { CanonicalLeagueID: 'l', Model: 'league-records-v1', Records: { BiggestUpset: { Season: 2024, Week: 3, WinnerTeamID: 1, LoserTeamID: 2,
       WinnerPoints: 100, LoserPoints: 90, WinnerPregameWinProbability: 0.1,
       WinnerCanonicalLeagueRosterID: 'r', LoserCanonicalLeagueRosterID: 'r2' } } } as LeagueRecordsReadModel;
     const standings = [{ Season: '2024', Playoffs: [playoff(2, 2, 'Other Team', null)] }];
-    const [award] = buildHallOfFameSections(leagueWith(standings, '2026', false), [], records, null, [], new TeamSeasonLookup(teamSeasons)).bests;
+    const [award] = buildHallOfFameSections(leagueWith(standings, '2026', false), [], records, null, [], new TeamSeasonLookup(teamSeasons), upsetCatalog).bests;
     expect(award.team?.Team).toBe('Season Team');
     expect(award.team?.Avatar).toBe('assets/default-team-avatar.png');
     expect(award.valueDisplay).toBe('10% win chance');
@@ -98,7 +103,7 @@ describe('hall of fame view util', () => {
   });
 
   it('requires canonical roster identity and matching current manager before linking a record', () => {
-    const records = { CanonicalLeagueID: 'l', Records: { BiggestUpset: { Season: 2026, Week: 3, WinnerTeamID: 1, LoserTeamID: 2,
+    const records = { CanonicalLeagueID: 'l', Model: 'league-records-v1', Records: { BiggestUpset: { Season: 2026, Week: 3, WinnerTeamID: 1, LoserTeamID: 2,
       WinnerPoints: 100, LoserPoints: 90, WinnerPregameWinProbability: 0.1,
       WinnerCanonicalLeagueRosterID: 'r-current', LoserCanonicalLeagueRosterID: 'r2' } } } as LeagueRecordsReadModel;
     const snapshot = { ...teamSeasons.Seasons[0].Teams[0], CanonicalLeagueRosterID: 'r-current', TeamName: 'Current snapshot' };
@@ -107,7 +112,7 @@ describe('hall of fame view util', () => {
       Placements: { AllTime: { Playoffs: { Place: 999 }, Regular: { Place: 999 } } } }] as unknown as FantasyTeam[];
     const league = leagueWith([], '2026', false);
     const side = (input: LeagueRecordsReadModel, teams = current, evidence = lookup) =>
-      buildHallOfFameSections(league, teams, input, null, [], evidence).bests[0].upset!.winner;
+      buildHallOfFameSections(league, teams, input, null, [], evidence, upsetCatalog).bests[0].upset!.winner;
     expect(side(records).interactive).toBeTrue();
     expect(side(records).team.Team).toBe('Current snapshot');
     expect(side(records, [{ ...current[0], OwnerID: 'new-manager' }]).interactive).toBeFalse();
