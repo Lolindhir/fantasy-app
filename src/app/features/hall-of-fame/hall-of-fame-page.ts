@@ -53,7 +53,8 @@ export class HallOfFamePageComponent {
       const allTime = context.league.Standings.find(standing => standing.Season === 'AllTime');
       const hasSeasonAwards = allTime?.LegacyHighlights?.some(fact => 'DefinitionID' in fact)
         || allTime?.AwardLegend?.some(fact => 'CategoryID' in fact);
-      const presentation = context.playerAwards.hasPlayerAwards || hasSeasonAwards
+      const hasRecords = !!context.records?.Records?.BiggestUpset;
+      const presentation = context.playerAwards.hasPlayerAwards || hasSeasonAwards || hasRecords
         ? this.dataService.getAwardCatalog().pipe(catchError(() => of(null))) : of(null);
       return presentation.pipe(map(catalog => ({ ...context, catalog })));
     }),

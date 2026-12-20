@@ -2,7 +2,7 @@ import type { PlayerIdentitySummary } from '../../core/models/player.models';
 import type { TeamIdentitySubject } from '../components/team-identity/team-identity';
 import type { FantasyTeamSummary, LeagueSummary } from '../../core/models/league.models';
 import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award-history.models';
-import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import { awardPresentation, renderAwardRuleTemplate, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { LeagueRecordsReadModel } from '../../core/models/league-records.models';
 import type { TeamSeasonLookup } from '../services/team-season.service';
 import { DEFAULT_TEAM_AVATAR_SRC, getSeasonRingSrc } from './championship.util';
@@ -113,12 +113,21 @@ export function buildHallOfFameSections(
     };
     const winner = side(upsetFact.WinnerTeamID, upsetFact.WinnerCanonicalLeagueRosterID, upsetFact.WinnerPoints);
     const loser = side(upsetFact.LoserTeamID, upsetFact.LoserCanonicalLeagueRosterID, upsetFact.LoserPoints);
-    const chance = Math.round(upsetFact.WinnerPregameWinProbability * 100);
-    bests.push({
-      key: 'biggest-upset', icon: '💥', title: 'Biggest Upset', owner: winner.team.Owner || '',
-      valueDisplay: `${chance}% win chance`,
-      reason: `${season} Week ${upsetFact.Week}: ${winner.team.Team} beat ${loser.team.Team} `
-        + `${formatDecimal(upsetFact.WinnerPoints, 2)}-${formatDecimal(upsetFact.LoserPoints, 2)} with a ${formatDecimal(upsetFact.WinnerPregameWinProbability * 100, 2)}% pregame win chance.`,
+    const rule = records?.Model ?? '';
+    const chancePercent = upsetFact.WinnerPregameWinProbability * 100;
+    const values = {
+      Season: season, Week: upsetFact.Week, WinnerTeam: winner.team.Team ?? '', LoserTeam: loser.team.Team ?? '',
+      WinnerPoints: formatDecimal(upsetFact.WinnerPoints, 2), LoserPoints: formatDecimal(upsetFact.LoserPoints, 2),
+      ChancePercent: formatDecimal(chancePercent, 2), ChanceWholePercent: Math.round(chancePercent)
+    };
+    const valueDisplay = renderAwardRuleTemplate(catalog, 'biggest-upset', rule, 'Value', values);
+    const reason = renderAwardRuleTemplate(catalog, 'biggest-upset', rule, 'Reason', values);
+    const presentation = awardPresentation(catalog, 'biggest-upset', rule);
+    // Without the catalogue text the card is omitted rather than rebuilt locally.
+    if (valueDisplay !== null && reason !== null) bests.push({
+      key: 'biggest-upset', icon: presentation.icon, title: presentation.label, owner: winner.team.Owner || '',
+      valueDisplay,
+      reason,
       team: winner.team, teamInteractive: winner.interactive,
       upset: { season, week: upsetFact.Week, winner, loser,
         pregameProbability: upsetFact.WinnerPregameWinProbability } });

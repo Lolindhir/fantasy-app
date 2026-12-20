@@ -1,3 +1,4 @@
+import { UPSET_CATALOG_DEFINITIONS } from '../../testing/award-catalog.fixture';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
@@ -36,7 +37,7 @@ describe('HallOfFamePageComponent', () => {
     ]));
     getAwardCatalog = jasmine.createSpy('getAwardCatalog').and.returnValue(of({
       SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
-      Definitions: [{ DefinitionID: 'week-mvp', LegacyPlayerAlias: 'MVP', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+      Definitions: [...UPSET_CATALOG_DEFINITIONS, { DefinitionID: 'week-mvp', LegacyPlayerAlias: 'MVP', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
         Display: { Name: 'Renamed MVP', Plural: 'Renamed MVPs', Description: null,
           Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] }, Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: 1,
           Variants: { leaderboard: { Name: 'Most renamed MVPs' } } }, RulePresentations: [] }]
@@ -231,7 +232,8 @@ describe('HallOfFamePageComponent with several champions', () => {
     const dataService = {
       getLeagueSummary: () => of({ ...multi, Teams: [] }),
       getPlayerIdentitySummaries: () => of([]),
-      getLeagueRecords: () => of({ Records: { BiggestUpset: { Season: 2024, Week: 10, WinnerTeamID: 1, LoserTeamID: 2, WinnerPoints: 163.08, LoserPoints: 139.92, WinnerPregameWinProbability: 0.0954, WinnerCanonicalLeagueRosterID: 'r1', LoserCanonicalLeagueRosterID: 'r2' } } }),
+      getAwardCatalog: () => of({ SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test', Definitions: UPSET_CATALOG_DEFINITIONS }),
+      getLeagueRecords: () => of({ Model: 'league-records-v1', Records: { BiggestUpset: { Season: 2024, Week: 10, WinnerTeamID: 1, LoserTeamID: 2, WinnerPoints: 163.08, LoserPoints: 139.92, WinnerPregameWinProbability: 0.0954, WinnerCanonicalLeagueRosterID: 'r1', LoserCanonicalLeagueRosterID: 'r2' } } }),
       getPlayerAwardHistory: () => of(null),
       getTeamSeasons: () => throwError(() => new Error('unavailable'))
     };

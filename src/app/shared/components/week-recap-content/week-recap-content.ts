@@ -16,7 +16,7 @@ import type {
   WeeklyRecapTeamAwards
 } from '../../../core/models/weekly-recap.models';
 import { weeklyRecapPlayerAwardGroups } from '../../../core/models/weekly-recap.models';
-import { awardPresentation, legacyWeeklyPlayerAwardPresentations, type AwardCatalogReadModel, type AwardPresentation, type WeeklyPlayerAwardPresentation } from '../../../core/models/award-catalog.models';
+import { awardPresentation, legacyWeeklyPlayerAwardPresentations, renderAwardRuleTemplate, type AwardCatalogReadModel, type AwardPresentation, type WeeklyPlayerAwardPresentation } from '../../../core/models/award-catalog.models';
 import { DataService } from '../../../core/services/data.service';
 import { findNflTeam } from '../../utils/nfl-team-key.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -96,7 +96,8 @@ export class WeekRecapContentComponent implements OnChanges {
   /** Only a visible recap with available award data needs the optional catalogue. */
   ngOnChanges(): void {
     if (this.catalogRequested || (this.recap?.awards?.State !== 'available'
-        && this.recap?.playerAwards?.State !== 'available')) return;
+        && this.recap?.playerAwards?.State !== 'available'
+        && !this.recap?.underdog && !this.recap?.allFavoritesWon)) return;
     this.catalogRequested = true;
     defer(() => this.injector.get(DataService).getAwardCatalog()).pipe(
       catchError(() => of(null)), take(1), takeUntilDestroyed(this.destroyRef)
@@ -331,11 +332,40 @@ export class WeekRecapContentComponent implements OnChanges {
   }
 
 
+  private readonly underdogRule = 'weekly-underdog-summary-v1';
+
+  /** Catalogue title of a weekly summary; null until the catalogue is available. */
+  summaryTitle(definitionID: 'biggest-underdog-win' | 'all-favorites-won'): string | null {
+    const catalog = this.catalog();
+    return catalog?.Definitions.some(item => item.DefinitionID === definitionID)
+      ? awardPresentation(catalog, definitionID, this.underdogRule).label : null;
+  }
+
+  underdogText(templateID: 'Beat' | 'UpsetTag'): string {
+    return renderAwardRuleTemplate(this.catalog(), 'biggest-underdog-win', this.underdogRule, templateID, {}) ?? '';
+  }
+
+  underdogChanceText(upset: WeekRecapUpset): string {
+    return upset.winnerChance === null ? ''
+      : renderAwardRuleTemplate(this.catalog(), 'biggest-underdog-win', this.underdogRule, 'Chance', { Chance: upset.winnerChance }) ?? '';
+  }
+
   upsetAriaLabel(upset: WeekRecapUpset): string {
-    const winner = this.teamLabel(upset.winnerTeamID);
-    const loser = upset.loserTeamID === null ? 'the favorite' : this.teamLabel(upset.loserTeamID);
-    const chance = upset.winnerChance === null ? '' : ` with a ${upset.winnerChance} percent pregame chance`;
-    return `Biggest underdog win${upset.level === 'upset' ? ' (upset)' : ''}: ${winner} beat ${loser}${chance}`;
+    const catalog = this.catalog();
+    const name = this.summaryTitle('biggest-underdog-win');
+    if (name === null) return '';
+    const fallback = renderAwardRuleTemplate(catalog, 'biggest-underdog-win', this.underdogRule, 'FavoriteFallback', {}) ?? '';
+    const values = {
+      Name: name,
+      Winner: this.teamLabel(upset.winnerTeamID),
+      Loser: upset.loserTeamID === null ? fallback : this.teamLabel(upset.loserTeamID),
+      Chance: upset.winnerChance ?? ''
+    };
+    const base = renderAwardRuleTemplate(catalog, 'biggest-underdog-win', this.underdogRule,
+      upset.level === 'upset' ? 'AriaUpset' : 'Aria', values) ?? '';
+    const suffix = upset.winnerChance === null ? ''
+      : renderAwardRuleTemplate(catalog, 'biggest-underdog-win', this.underdogRule, 'AriaChanceSuffix', values) ?? '';
+    return base + suffix;
   }
 
   /** Neutral legacy-file fallbacks; no award-specific sentence reconstruction. */

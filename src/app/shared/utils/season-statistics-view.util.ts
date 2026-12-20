@@ -107,6 +107,7 @@ export interface SeasonUpsetCard {
   loserName: string;
   scoreDisplay: string;
   chanceDisplay: string;
+  chanceWholePercent: number;
 }
 
 /** Biggest-upset card of one season; the generator chose the game, this only renders it. Null when the season has none or its teams are unknown. */
@@ -122,6 +123,7 @@ export function buildSeasonUpsetCard(doc: SeasonStatisticsReadModel | null | und
     winnerName: winner.TeamName || winner.Owner,
     loserName: loser.TeamName || loser.Owner,
     scoreDisplay: `${formatDecimal(upset.WinnerPoints, 2)}–${formatDecimal(upset.LoserPoints, 2)}`,
-    chanceDisplay: `${Math.round(upset.WinnerPregameWinProbability * 100)}%`
+    chanceDisplay: `${Math.round(upset.WinnerPregameWinProbability * 100)}%`,
+    chanceWholePercent: Math.round(upset.WinnerPregameWinProbability * 100)
   };
 }

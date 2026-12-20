@@ -191,3 +191,41 @@ export function legacyWeeklyPlayerAwardPresentations(
       : presentation;
   });
 }
+
+/**
+ * Safe scalar substitution of a catalogue template (same rules as the Python
+ * format_text): only {Identifier} fields over string/number values. Returns null
+ * when a field is missing or unsupported so callers can hide instead of guess.
+ */
+export function renderAwardTemplate(template: string, values: Readonly<Record<string, string | number>>): string | null {
+  let failed = false;
+  const text = template.replace(/\{([^{}]*)\}/g, (_match, field: string) => {
+    const value = /^[A-Za-z_][A-Za-z0-9_]*$/.test(field) ? values[field] : undefined;
+    if (typeof value !== 'string' && typeof value !== 'number') { failed = true; return ''; }
+    return String(value);
+  });
+  return failed || /[{}]/.test(text) ? null : text;
+}
+
+/** Raw template of one exact definition and rule; null when the catalogue does not carry it. */
+export function awardRuleTemplate(
+  catalog: AwardCatalogReadModel | null | undefined,
+  definitionID: string,
+  ruleID: string,
+  templateID: string
+): string | null {
+  const rule = catalog?.Definitions.find(item => item.DefinitionID === definitionID)
+    ?.RulePresentations.find(item => item.RuleID === ruleID);
+  return rule?.Templates?.[templateID] ?? null;
+}
+
+export function renderAwardRuleTemplate(
+  catalog: AwardCatalogReadModel | null | undefined,
+  definitionID: string,
+  ruleID: string,
+  templateID: string,
+  values: Readonly<Record<string, string | number>>
+): string | null {
+  const template = awardRuleTemplate(catalog, definitionID, ruleID, templateID);
+  return template === null ? null : renderAwardTemplate(template, values);
+}

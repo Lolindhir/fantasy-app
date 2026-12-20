@@ -200,11 +200,23 @@ def definitions() -> list[dict[str, Any]]:
             **_rule("player-award-history-v1"),
             "Templates": {"LeaderReason": "{Description}. {LeaderNames} {HoldVerb} the record with {Count}."},
         })
-    for key in ("biggest-underdog-win", "all-favorites-won"):
-        by_id[key]["RulePresentations"] = [_rule("weekly-underdog-summary-v1")]
+    # Presentation text of the weekly summaries; the recap view fills the fields.
+    underdog_templates = {
+        "Beat": "beat",
+        "UpsetTag": "Upset",
+        "Chance": "{Chance} %",
+        "FavoriteFallback": "the favorite",
+        "Aria": "{Name}: {Winner} beat {Loser}",
+        "AriaUpset": "{Name} (upset): {Winner} beat {Loser}",
+        "AriaChanceSuffix": " with a {Chance} percent pregame chance",
+    }
+    by_id["biggest-underdog-win"]["RulePresentations"] = [
+        {**_rule("weekly-underdog-summary-v1"), "Templates": underdog_templates}]
+    by_id["all-favorites-won"]["RulePresentations"] = [_rule("weekly-underdog-summary-v1")]
     by_id["biggest-upset"]["RulePresentations"][0]["Templates"] = {
         "Value": "{ChanceWholePercent}% win chance",
         "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance.",
+        "SeasonChance": "{ChanceWholePercent}% pregame win chance",
     }
     return result
 

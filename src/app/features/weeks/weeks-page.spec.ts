@@ -11,6 +11,7 @@ import type { Player, PlayerIdentitySummary } from '../../core/models/player.mod
 import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../../core/models/fantasy-game-context.models';
 import type { MatchupsReadModel } from '../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
+import { UPSET_CATALOG_DEFINITIONS } from '../../testing/award-catalog.fixture';
 import { parseAwardCatalog } from '../../core/models/award-catalog.models';
 import { DataService, type LeagueWithPlayers } from '../../core/services/data.service';
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
@@ -166,7 +167,9 @@ describe('WeeksPageComponent', () => {
       { week: 3, stage: 'regular-season', state: 'open' }
     ])));
     dataService.getWeeklyRecaps.and.returnValue(of(recaps('2026', [1, 2])));
-    dataService.getAwardCatalog.and.returnValue(of(null));
+    dataService.getAwardCatalog.and.returnValue(of(parseAwardCatalog({
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test', Definitions: UPSET_CATALOG_DEFINITIONS
+    })));
     dataService.getPlayerAwardHistory.and.returnValue(of(null));
     dataService.getPastMatchupsRaw.and.returnValue(of(matchups('2025', [
       { week: 1, stage: 'regular-season', state: 'final' },
