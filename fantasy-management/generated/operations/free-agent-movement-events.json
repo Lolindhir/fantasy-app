@@ -2,16 +2,16 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-events",
   "generated_at": "2026-12-20T04:46:55.539916Z",
-  "input_fingerprint": "51e4802e62a9d774e1fd675613df4b2e037516c32cb890c5f9c63543ad5742c1",
+  "input_fingerprint": "90ef9838e37ba52daa825fa0fbba2fe50a96b3ce8fdabaf674c9b149fa86900f",
   "source": {
     "movement_signals": {
       "path": "fantasy-management/generated/operations/free-agent-movement-signals.json",
       "dataset_id": "free-agent-movement-signals",
-      "input_fingerprint": "86adb58f4ec72d4af53e0316907c65ab250969021fbc68d51b10b9cf3e0c7f91"
+      "input_fingerprint": "d8ee9d25c679b9d1b5b293dbd2f4f15000509c152dad01013d52422fd13081c7"
     },
     "previous_movement_signals": {
       "status": "available",
-      "input_fingerprint": "86dcd5f9a6beeb06dc024378393e92cee2a52975ac897f86bb233b210b4ad138"
+      "input_fingerprint": "86adb58f4ec72d4af53e0316907c65ab250969021fbc68d51b10b9cf3e0c7f91"
     },
     "comparison_policy": "stable material state ignores window churn; pure materiality-contract migrations with identical evidence are silently rebaselined; contract plus evidence changes fail open"
   },
@@ -25,81 +25,24 @@
     ],
     "current_discovery_count": 210,
     "previous_discovery_count": 210,
-    "event_count": 1,
-    "event_type_counts": {
-      "changed": 1
-    },
-    "event_priority_counts": {
-      "medium": 1
-    },
+    "event_count": 0,
+    "event_type_counts": {},
+    "event_priority_counts": {},
     "baseline_mode": "comparison"
   },
   "contract_migration": {
     "status": "not_needed",
     "current_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
     "previous_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
-    "current_evidence_fingerprint": "5af130da5e4efe10d69a6ed180ade8f3941ff3992eb293627949e47a7450ebb2",
-    "previous_evidence_fingerprint": "b8f36f024cb22f326691e3e7456e100e91e3249ab9d1f08be3aa9c8d2e33e3f0",
+    "current_evidence_fingerprint": "d05fcb80cd598634f5ddc0c2752df4c3cd9ebe0acd46e4d5f4e2c35a19f8ad2e",
+    "previous_evidence_fingerprint": "5af130da5e4efe10d69a6ed180ade8f3941ff3992eb293627949e47a7450ebb2",
     "contract_changed": false,
     "evidence_changed": true,
-    "comparison_event_count_before_suppression": 1,
+    "comparison_event_count_before_suppression": 0,
     "suppressed_event_count": 0,
     "suppressed_event_type_counts": {}
   },
-  "events": [
-    {
-      "player_id": "5849",
-      "name": "Kyler Murray",
-      "position": "QB",
-      "event_type": "changed",
-      "event_priority": "medium",
-      "current_research_priority": "medium",
-      "previous_research_priority": "high",
-      "current_state_hash": "697d4189d9559f9f9b40e94e8b024f846b81a801db37e89eab4b71881a45ce07",
-      "previous_state_hash": "5f014472c00da60b994a0991723af75f627b3dcc627f2034b07b93a4d203a850",
-      "changed_dimensions": [
-        "replacement_classification",
-        "research_priority"
-      ],
-      "current_material_families": [
-        "dynasty_market"
-      ],
-      "previous_material_families": [
-        "dynasty_market"
-      ],
-      "current_replacement_classification": "below_rostered_boundary",
-      "previous_replacement_classification": "at_or_above_rostered_boundary",
-      "threshold_summary": [
-        {
-          "family": "dynasty_market",
-          "kind": "fantasycalc_percentile_movement",
-          "severity": "medium",
-          "direction": "down"
-        },
-        {
-          "family": "dynasty_market",
-          "kind": "fantasycalc_value_movement",
-          "severity": "medium",
-          "direction": "down"
-        },
-        {
-          "family": "dynasty_market",
-          "kind": "overall_rank_movement",
-          "severity": "medium",
-          "direction": "down"
-        },
-        {
-          "family": "dynasty_market",
-          "kind": "tier_change",
-          "severity": "high",
-          "direction": null
-        }
-      ],
-      "cross_signal_summary": [],
-      "structural_changes": [],
-      "final_roster_recommendation": null
-    }
-  ],
+  "events": [],
   "quality": {
     "status": "warning",
     "movement_quality_status": "warning",
