@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "phase": "materialize",
+  "exitCode": 1,
+  "recordedAtUtc": "2026-12-20T02:10:01Z",
+  "workflow": "Data • NFL Source Sync",
+  "runId": "50549186690",
+  "runAttempt": "1",
+  "datasetInput": "nflverse.schedule-odds",
+  "seasonInput": null,
+  "historicalBackfillLimitInput": "0",
+  "forceInput": false,
+  "errorTail": [
+    "Traceback (most recent call last):",
+    "  File \"/home/runner/work/fantasy-app/fantasy-app/tools/nfl_source_data.py\", line 301, in <module>",
+    "    raise SystemExit(main())",
+    "                     ^^^^^^",
+    "  File \"/home/runner/work/fantasy-app/fantasy-app/tools/nfl_source_data.py\", line 261, in main",
+    "    result = materialize_schedule_odds(repo_root, scoped_datasets, force=args.force)",
+    "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "  File \"/home/runner/work/fantasy-app/fantasy-app/tools/nfl_source_data_lib/schedule_odds_materialize.py\", line 50, in materialize_schedule_odds",
+    "    raise ValueError(",
+    "ValueError: Canonical NFL schedule is missing or stale relative to raw schedule evidence: data-source/nfl/schedules/2026.json; run the full NFL Source Sync before publishing odds"
+  ],
+  "materializationScope": "schedule-odds"
+}
