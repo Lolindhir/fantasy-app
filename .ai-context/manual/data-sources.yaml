@@ -640,6 +640,17 @@ dataSources:
       (ADR-100, Issue #1672); written only on semantic difference by existing
       League Live and History writers. No consumer-side record selection.
 
+  tradeReview:
+    path: public/data/TradeReview.json
+    generator: tools/trade_review_app_publish.py
+    contract: .ai-context/manual/league-trade-review.yaml
+    category: generated-output
+    role: Neutral points balance of every completed trade (all seasons)
+    description: >
+      Direct App delivery of the persisted Shared Derived league-trade-review product (ADR-106, Issue #1910); joined by TransactionID, team name and logo
+      come from TeamSeasons.json in the version of the trade season. Written only on semantic difference by the weekly update-history run; no consumer-side
+      selection, grade or winner.
+
   playerAwardHistory:
     path: public/data/PlayerAwardHistory.json
     generator: tools/weekly_recaps_app_publish.py
