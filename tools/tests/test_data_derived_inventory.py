@@ -16,9 +16,9 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # Own materializer with consistency guard and its own tests; not part of the restore probe (Issue #1519; team-cap-outlook is a
 # current-season snapshot of the live rosters, Issue #1571; team-injury-impact depends on the current PlayerWeekFantasy partition, Issue #1584).
 # First-fill exception of #1672 C2b is complete: both awards products are published.
-PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset()
+PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset({"league-trade-review"})
 
-OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact"})
+OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact", "league-trade-review"})
 
 
 def _readme_rows() -> dict[str, tuple[str, str, list[str]]]:
