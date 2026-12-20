@@ -50,7 +50,7 @@ rules:
   picks:
     open: the pick is not drafted yet; Direct is null, the value is null (0 when it is part of a tree)
     traded: the pick is traded on (tree)
-    drafted: the pick was used; the drafted player counts from the draft by the same tenure rules (DraftedPlayer names him)
+    drafted: the pick was used; the drafted player counts from the draft by the same tenure rules (DraftedPlayer names him); when the team trades him on, the trade tree continues from that trade (the drafted player is matched in the follow-up package like any player)
     identity: PickKey of the transaction pick (fallback Season, Round and original owner)
   output:
     - Points are rounded half up to two digits and shares to four digits at the output only; internal sums use exact hundredths.
@@ -77,5 +77,5 @@ limitations:
   - The product measures points only; it does not judge roster fit, salary or future value.
 
 validation:
-  - Fast tests with constructed trades (tools/tests/test_trade_review.py) pin every rule (simple trade, drop, return, trade tree, package weighting, open pick, all-zero shares, missing week, unscored week, playoff week, drafted pick) plus a read-only structural guard on the committed league data.
+  - Fast tests with constructed trades (tools/tests/test_trade_review.py) pin every rule (simple trade, drop, return, trade tree, package weighting, open pick, all-zero shares, missing week, unscored week, playoff week, drafted pick, drafted player traded on) plus a read-only structural guard on the committed league data.
   - Publication (own step): the write prefix data-derived/league-trade-review only in update-history.yml, classified in workflow-publication.yaml; until then the product is not part of the restore probe (README marker pending first publication).
