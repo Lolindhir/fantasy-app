@@ -175,6 +175,22 @@ class TradeReviewRules(unittest.TestCase):
         series = side(run(txs, spec, scored=scored, picks=picks), "10", 1)["Series"]
         self.assertEqual([x["TotalPoints"] for x in series], [None, 6.0, 11.0])
 
+    def test_drafted_player_traded_on_follows_the_tree(self):
+        # the pick becomes player "d" in the draft of the same season; the team then trades "d" for another pick
+        spec = {w: {1: {}, 2: {}, 3: {"d": (6.0, True)}} for w in (3, 4, 5)}
+        picks = {"pick-1": {"PickKey": "pick-1", "Season": str(S), "Round": 1, "Status": "Picked", "PlayerID": "d", "PlayerName": "Drafted",
+                            "CurrentOwnerRosterID": 1}}
+        txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),
+               trade("20", 4, {"d": (1, 3)}, picks=[("pick-2", 3, 1)])]
+        pick = side(run(txs, spec, scored=[(S, 3), (S, 4), (S, 5)], picks=picks), "10", 1)["Received"][0]
+        self.assertEqual((pick["PickState"], pick["Fate"]), ("drafted", "traded"))
+        self.assertEqual(pick["DraftedPlayer"]["PlayerID"], "d")
+        onward = pick["Onward"]
+        self.assertIsNotNone(onward)
+        self.assertEqual(onward["TransactionID"], "20")
+        self.assertEqual([(r["Kind"], r["PickKey"]) for r in onward["Returned"]], [("pick", "pick-2")])
+        self.assertEqual((onward["ShareBasis"], onward["Share"]), ("single", 1.0))
+
     def test_pick_traded_on_follows_the_tree(self):
         spec = {w: {1: {"r": (3.0, True)}, 2: {}, 3: {}} for w in (2, 3, 4)}
         txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),

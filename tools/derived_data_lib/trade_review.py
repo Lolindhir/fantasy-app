@@ -130,7 +130,8 @@ class _Reviewer:
         return False
 
     # --- player tenure -----------------------------------------------------------------------------------------------------------------------
-    def _player(self, roster: int, player_id: str, start: WeekKey, after: int, kind_ident: tuple[str, str]) -> _Node:
+    def _player(self, roster: int, player_id: str, start: WeekKey, after: int, kind_ident: tuple[str, str],
+                drafted: dict[str, Any] | None = None) -> _Node:
         leave = self._leave_player(roster, player_id, after)
         until = _week_key(leave) if leave is not None else None
         result = tenure(player_id, roster, self.inputs.scored_weeks, self.inputs.lookup, start, until, self.through)
@@ -143,6 +144,7 @@ class _Reviewer:
         else:
             fate = FATE_HELD
         link = _Node(kind_ident[0], kind_ident[1], fate)
+        link.drafted = drafted  # set before the trade tree: a traded drafted player is matched through his own player id
         if result.started:
             total, started, weeks, started_weeks, unknown = sum_points(result.weeks)
             link.direct = {"TotalPoints": total, "StarterPoints": started, "RosteredWeeks": weeks, "StartedWeeks": started_weeks, "UnknownPointWeeks": unknown}
@@ -183,9 +185,9 @@ class _Reviewer:
                 return link
             if self.through is None or (draft_season, 0) <= self.through:
                 player_id = str(drafted["PlayerID"])
-                link = self._player(roster, player_id, (draft_season, 0), after, (PICK, pick_key))
+                link = self._player(roster, player_id, (draft_season, 0), after, (PICK, pick_key),
+                                    {"PlayerID": player_id, "Name": drafted.get("PlayerName")})
                 link.pick_state = STATE_DRAFTED
-                link.drafted = {"PlayerID": player_id, "Name": drafted.get("PlayerName")}
                 return link
         link = _Node(PICK, pick_key, FATE_OPEN, pick_state=STATE_OPEN)
         self._finish(link)
@@ -217,7 +219,10 @@ class _Reviewer:
             counterparty = self.chain(receiver, kind, ident, j)
             weights.append(counterparty.direct["TotalPoints"] if counterparty.direct else None)
         values, basis = self.model.shares(weights)
-        position = next((i for i, a in enumerate(package) if (a[0], a[1]) == (link.kind, link.ident)), None)
+        identities = {(link.kind, link.ident)}
+        if link.drafted:  # a pick that became a player is handed on as that player
+            identities.add((PLAYER, str(link.drafted["PlayerID"])))
+        position = next((i for i, a in enumerate(package) if (a[0], a[1]) in identities), None)
         if position is None or not returned:
             return
         share = values[position]
