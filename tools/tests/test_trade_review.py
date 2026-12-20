@@ -1,7 +1,9 @@
 """Fast tests of the league-trade-review rules and the tenure library with constructed trades (Issue #1910); no real player is hard-wired."""
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -286,6 +288,40 @@ class PersistedStateInvariants(unittest.TestCase):
                 if not any(a["Onward"] for a in side_doc["Received"]):   # shares of a follow-up package can move values both ways
                     totals = [s["TotalPoints"] for s in series if s["TotalPoints"] is not None]
                     self.assertEqual(totals, sorted(totals))
+
+
+class AppPublisher(unittest.TestCase):
+    """tools/trade_review_app_publish.py renders the persisted product unchanged and only on a semantic difference."""
+
+    def test_writes_unchanged_document_once_then_no_op(self) -> None:
+        import trade_review_app_publish as publisher
+
+        document = {"SchemaVersion": 1, "Product": "league-trade-review", "CanonicalLeagueID": "x", "Trades": []}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            product = root / "data-derived" / "league-trade-review"
+            product.mkdir(parents=True)
+            (product / "x.json").write_text(json.dumps(document), encoding="utf-8")
+            (root / "public" / "data").mkdir(parents=True)
+            args = publisher.parse_args(["--repo-root", str(root), "write", "--league", "x"])
+            self.assertEqual(publisher.run_write(args), 0)
+            self.assertEqual(json.loads((root / "public/data/TradeReview.json").read_text(encoding="utf-8")), document)
+            self.assertIn("TradeReview", json.loads((root / "public/data/Timestamps.json").read_text(encoding="utf-8")))
+            before = (root / "public/data/Timestamps.json").read_text(encoding="utf-8")
+            self.assertEqual(publisher.run_write(args), 0)
+            self.assertEqual((root / "public/data/Timestamps.json").read_text(encoding="utf-8"), before)
+
+    def test_missing_product_warns_and_fails_only_on_request(self) -> None:
+        import trade_review_app_publish as publisher
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "public" / "data").mkdir(parents=True)
+            soft = publisher.parse_args(["--repo-root", str(root), "write", "--league", "x"])
+            hard = publisher.parse_args(["--repo-root", str(root), "write", "--league", "x", "--fail-on-error"])
+            self.assertEqual(publisher.run_write(soft), 0)
+            self.assertEqual(publisher.run_write(hard), 1)
+            self.assertFalse((root / "public/data/TradeReview.json").exists())
 
 
 if __name__ == "__main__":
