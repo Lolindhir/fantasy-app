@@ -261,5 +261,6 @@ shortContext:
   src/app/shared/utils/league-standings-view.util.ts: Gemeinsame Frontend-ViewModel-Utility für Current Standings, Season Results, Hall of Fame und Season Archive
   src/app/shared/utils/draft-ui.util.ts: Gemeinsame Frontend-Utility für Draft-Round-Farben und Draft-Status-Klassen
   src/app/shared/utils/draft-capital.util.ts: Gemeinsame Frontend-Utility für Draft-Pick-Reihenfolge, Pick-Strength-Sortierung, RoundCounts und BestPick; aktuell display-/ranking-orientiert, bis generierte Draft-Capital-Werte existieren
+  src/app/shared/components/trade-review/trade-review.ts: Anzeige der Trade-Bilanz (Issue #1910, ADR-106) als aufklappbarer Bereich an der Trade-Karte der Moves-Seite; konsumiert nur TradeReview.json (Join ueber TransactionID, fail-soft ohne Datei), rechnet nichts, kein Sieger/Note; Aufbereitung in src/app/shared/utils/trade-review-view.util.ts
   src/app/features/league-activity/league-activity.ts: Geroutete Moves-Seite mit chronologischer Current-Season-Timeline, Summary-Kacheln und participant-bezogener Asset-Darstellung
   src/app/features/league-activity/moves-view-model.util.ts: Frontend-ViewModel- und Display-Utility für Moves; kennzeichnet Draft-Picks eindeutig über ihren Originalbesitzer

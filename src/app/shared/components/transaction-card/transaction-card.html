@@ -148,6 +148,17 @@
     }
   </div>
 
+  @if (hasReview && reviewModel; as view) {
+    <button type="button" class="transaction-card__review-toggle" [attr.aria-expanded]="reviewOpen" (click)="toggleReview()">
+      <mat-icon aria-hidden="true">{{ reviewOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+      <strong>Trade review</strong>
+      @if (!reviewOpen) { <small>{{ reviewSummary }}</small> }
+    </button>
+    @if (reviewOpen) {
+      <app-trade-review [view]="view" [participants]="transaction.Participants" [season]="transaction.Season" />
+    }
+  }
+
   @if (expanded && density !== 'detail') {
     <button type="button" class="transaction-card__collapse" (click)="toggleExpanded()">Show less</button>
   }
