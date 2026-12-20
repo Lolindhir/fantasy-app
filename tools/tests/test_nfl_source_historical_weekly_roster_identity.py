@@ -405,7 +405,16 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
         previous_ids = {row["CanonicalPlayerID"] for row in previous}
         rebuilt_ids = {row["CanonicalPlayerID"] for row in rebuilt}
         new_only = rebuilt_ids - previous_ids
-        lost = previous_ids - rebuilt_ids - set(redirect)
+        # Reviewed duplicate merges retire their duplicates too; they only become redirects/receipts
+        # once the Source Sync has materialized them, so the persisted state may still list them.
+        adjudicated = json.loads((root / "data-source/nfl/identities/current-identity-adjudications.json")
+                                 .read_text(encoding="utf-8"))["Adjudications"]
+        reviewed_duplicates = {
+            dup for item in adjudicated
+            if item.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
+            for dup in item.get("DuplicateCanonicalPlayerIDs") or []
+        }
+        lost = previous_ids - rebuilt_ids - set(redirect) - reviewed_duplicates
         reassigned_gsis = {
             token: (sorted(owners), sorted(new_owners.get(token, set())))
             for token, owners in old_owners.items()
