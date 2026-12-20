@@ -407,6 +407,12 @@ def _validate_pair_rule_merge(
                 f"{context}.ReviewedEmptyShells must list distinct IDs that are also DuplicateCanonicalPlayerIDs"
             )
         extra["ReviewedEmptyShells"] = sorted(shells)
+    # A second duplicate of the same person that carries another ID of the same provider (an MFL double
+    # listing) contradicts the ID the first duplicate already moved to the target; the reviewed pin names
+    # both IDs exactly and is re-checked on every run.
+    key_disagreement = _validate_key_disagreement(item, context=context)
+    if key_disagreement:
+        extra["ReviewedProviderKeyDisagreement"] = key_disagreement
     return {
         **extra,
         "DuplicateCanonicalPlayerIDs": sorted(normalized_duplicates),
