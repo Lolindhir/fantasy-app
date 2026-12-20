@@ -1037,19 +1037,36 @@ app-league-matchups {
   font-weight: 750;
 }
 
-.matchup-series-line {
+.matchup-series-head {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 10px;
-  margin-top: 6px;
-  color: var(--weekly-muted);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+
+  .matchup-series-chip { margin: 0; }
+}
+
+.matchup-series-lead {
+  color: var(--weekly-text);
   font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Earlier playoff legs: quiet extra rows of the score plate (Value - Label - Value). */
+.matchup-leg-value,
+.matchup-leg-label {
+  color: #94a3b8;
+  font-size: 0.62rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-
-  strong { color: var(--weekly-text); font-weight: 850; }
+  line-height: 1;
+  white-space: nowrap;
 }
+.matchup-leg-value--left { text-align: right; }
+.matchup-leg-label { padding: 0 1px; font-size: 0.5rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
 
 .matchup-series-chance-label {
   margin: 8px 0 2px;

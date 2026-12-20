@@ -247,22 +247,21 @@ export class LeagueMatchupsComponent {
     return series.legCount > 1 && leg >= 0 ? `${series.title} · Leg ${leg + 1}/${series.legCount}` : series.title;
   }
 
-  /** Earlier legs and the running total, shown from the second leg on. */
-  seriesRunningLine(matchup: LeagueMatchupView): { legs: string; total: string; lead: string | null } | null {
+  /** Earlier legs (one row per leg) and the live series lead, shown from the second leg on. */
+  seriesRunningLine(matchup: LeagueMatchupView): { legs: { label: string; left: string; right: string }[]; lead: string | null } | null {
     const series = this.seriesView(matchup);
     const left = this.seriesSide(matchup, 'left');
     const right = this.seriesSide(matchup, 'right');
     const leg = series ? series.legs.findIndex(candidate => candidate.week === this.week) : -1;
     if (!series || !left || !right || leg < 1) return null;
-    const earlier = Array.from({ length: leg }, (_, index) =>
-      `Leg ${index + 1} ${formatPlayoffPoints(left.legPoints[index])} – ${formatPlayoffPoints(right.legPoints[index])}`);
+    const earlier = Array.from({ length: leg }, (_, index) => ({
+      label: `Leg ${index + 1}`,
+      left: formatPlayoffPoints(left.legPoints[index]),
+      right: formatPlayoffPoints(right.legPoints[index])
+    }));
     const nameOf = (team: PlayoffSideView['team'], id: number) =>
       team ? this.teamShortName(team as FantasyTeam) : `Team ${id}`;
-    return {
-      legs: earlier.join(' · '),
-      total: `Total ${formatPlayoffPoints(left.total)} – ${formatPlayoffPoints(right.total)}`,
-      lead: describeSeriesLead(series, nameOf)
-    };
+    return { legs: earlier, lead: describeSeriesLead(series, nameOf) };
   }
 
   /** Chance of the series, oriented like the card; null when unknown (never 50 percent). */

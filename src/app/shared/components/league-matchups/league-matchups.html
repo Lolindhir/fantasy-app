@@ -95,7 +95,10 @@
           (keydown.space)="interactiveWeekReady && $event.preventDefault(); openMatchupDetailFromOverview(matchup)"
         >
           <div class="matchup-primary">
-            <p *ngIf="seriesChip(matchup) as chip" class="matchup-series-chip" data-series-chip>{{ chip }}</p>
+            <div *ngIf="seriesChip(matchup) as chip" class="matchup-series-head">
+              <p class="matchup-series-chip" data-series-chip>{{ chip }}</p>
+              <span *ngIf="seriesRunningLine(matchup)?.lead as lead" class="matchup-series-lead" data-series-lead title="Live series lead (combined score)">{{ lead }}</span>
+            </div>
             <div class="matchup-scoreboard">
               <div class="matchup-team matchup-team--left">
                 <app-team-identity
@@ -143,6 +146,13 @@
                     >{{ projection.right }}</span>
                   </ng-container>
                 </ng-container>
+                <ng-container *ngIf="seriesRunningLine(matchup) as running">
+                  <ng-container *ngFor="let leg of running.legs">
+                    <span class="matchup-leg-value matchup-leg-value--left" data-series-line>{{ leg.left }}</span>
+                    <span class="matchup-leg-label">{{ leg.label }}</span>
+                    <span class="matchup-leg-value">{{ leg.right }}</span>
+                  </ng-container>
+                </ng-container>
               </div>
 
               <div class="matchup-team matchup-team--right">
@@ -173,10 +183,6 @@
               <mat-icon *ngIf="interactiveWeekReady" class="matchup-primary-chevron" aria-hidden="true">chevron_right</mat-icon>
             </div>
 
-            <div *ngIf="seriesRunningLine(matchup) as running" class="matchup-series-line" data-series-line>
-              <span>{{ running.legs }}</span>
-              <span *ngIf="running.lead">{{ running.lead }}</span>
-            </div>
             <ng-container *ngIf="seriesChance(matchup) as seriesChance">
               <p class="matchup-series-chance-label" data-series-chance-label>{{ seriesChance.label }}</p>
               <app-win-chance-bar

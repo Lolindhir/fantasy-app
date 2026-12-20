@@ -364,12 +364,12 @@ export function resolvePlayoffPresentation(
   return live ? { mode: 'live', view } : { mode: 'none', view: null };
 }
 
-/** Text under a series card: the leader of an unfinished series, oriented by team abbreviation. */
+/** Compact live lead of an unfinished series next to the series chip, for example "RVP +114.66". */
 export function describeSeriesLead(series: PlayoffSeriesView, nameOf: (team: PlayoffTeam | null, id: number) => string): string | null {
   if (series.state !== 'in-progress' || series.leaderTeamId === null || series.margin === null || series.margin <= 0) return null;
   const leader = series.sides.find(side => side.teamId === series.leaderTeamId);
   if (!leader) return null;
-  return `${nameOf(leader.team, series.leaderTeamId)} leads the series by ${formatPlayoffPoints(series.margin)}`;
+  return `${nameOf(leader.team, series.leaderTeamId)} +${formatPlayoffPoints(series.margin)}`;
 }
 
 export interface PlayoffTeamChip {
