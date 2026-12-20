@@ -9,7 +9,6 @@ import type { DecisionWindow, DecisionWindowsReadModel } from '../../../core/mod
 import type { DraftPick, FantasyTeam, League, Player, RawDraft } from '../../../core/models/fantasy.models';
 import type { NFLTeam } from '../../../core/models/player.models';
 import { DataService } from '../../../core/services/data.service';
-import { isSeasonAwardOccurrence } from '../../../core/models/league.models';
 import type { AwardCatalogReadModel } from '../../../core/models/award-catalog.models';
 import { seasonAwardLabelsForTeam } from '../../utils/league-standings-view.util';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
@@ -208,7 +207,7 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
   onTabSelected(label: string): void {
     if (label === 'Drafts') this.loadDraftHistory();
     if (label === 'History' && !this.seasonAwardCatalogRequested
-        && this.league.Standings.some(standing => standing.Awards?.some(isSeasonAwardOccurrence))) {
+        && this.league.Standings.some(standing => standing.Awards?.length)) {
       this.seasonAwardCatalogRequested = true;
       this.subscriptions.add(this.dataService.getAwardCatalog().pipe(catchError(() => of(null))).subscribe(catalog => {
         this.seasonAwardCatalog = catalog;

@@ -15,15 +15,14 @@ import {
   seasonAwardLabelsForTeam
 } from './league-standings-view.util';
 
-const award = (name: string, teamId: number) => ({
-  Name: name,
-  TeamID: teamId,
-  Owner: 'Owner ' + teamId,
-  TeamName: 'Team ' + teamId,
-  Type: { Name: 'Special', DisplayText: 'Special', Order: 1 },
-  IconUnicode: '1F3AF',
-  Icon: '🎯',
-  StatDisplay: 'A season statistic'
+const award = (definitionID: string, teamId: number): SeasonAwardOccurrence => ({
+  DefinitionID: definitionID, RuleID: 'awards-v3', Finality: 'final', Order: 0,
+  Period: { Kind: 'season', Season: 2025, Scope: 'mixed' },
+  Subject: { Kind: 'team', Season: 2025, CanonicalLeagueSeasonID: 'test-2025',
+    CanonicalLeagueRosterID: 'roster-2025-' + teamId, TeamID: teamId, CanonicalLeagueMemberID: 'member-' + teamId,
+    OwnerID: 'owner-' + teamId, CanonicalPlayerID: null, PlayerID: null,
+    IdentityState: 'verified', AttributionState: 'season-snapshot-only' },
+  Metrics: [], StatDisplay: 'A season statistic'
 });
 
 function league(isFinished: boolean): League {
@@ -40,7 +39,7 @@ function league(isFinished: boolean): League {
         { TeamID: 4, Place: 1, PlaceOrdinal: '1st', Owner: 'Owner 4', TeamName: 'Team 4', Wins: 10, Losses: 3, Ties: 0, Points: 2472.16 },
         { TeamID: 2, Place: 2, PlaceOrdinal: '2nd', Owner: 'Owner 2', TeamName: 'Team 2', Wins: 9, Losses: 4, Ties: 0, Points: 2200 }
       ],
-      Awards: [award('Regular Season King', 4), award('Clutch Peaker', 2)]
+      Awards: [award('clutch-peaker', 2)]
     }]
   } as unknown as League;
 }
@@ -144,7 +143,7 @@ describe('Regular Season Champion achievement', () => {
     expect(history.regularSeasonWinner?.points).toBe(2472.16);
     expect(history.regularSeasonWinner?.teamAvatar).toBe('historic-team-4.png');
     expect(history.regularSeasonWinner?.ownerAvatar).toBe('historic-owner-4.png');
-    expect(history.awards.map(row => row.name)).toEqual(['Clutch Peaker']);
+    expect(history.awards.map(row => row.name)).toEqual(['Award']);
 
     const outcome = buildSeasonResults([team(2, 1), team(4, 4)], league(true));
     expect(outcome.regularSeasonChampion?.teamId).toBe(4);
@@ -169,8 +168,8 @@ describe('Regular Season Champion achievement', () => {
     expect(buildSeasonResults([team(2, 1), team(4, 4)], source).regularSeasonChampion).toBeUndefined();
   });
 
-  it('filters only the legacy placement award, leaving other special/dynamic awards intact', () => {
-    expect(getCurrentSeasonAwards(league(true)).map(row => 'Name' in row ? row.Name : row.DefinitionID)).toEqual(['Clutch Peaker']);
+  it('returns the published season award occurrences unchanged', () => {
+    expect(getCurrentSeasonAwards(league(true)).map(row => row.DefinitionID)).toEqual(['clutch-peaker']);
   });
 });
 
