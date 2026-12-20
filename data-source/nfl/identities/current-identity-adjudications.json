@@ -8646,6 +8646,57 @@
           "ExternalID": "17085"
         }
       ]
+    },
+    {
+      "AdjudicationID": "2026-pair-merge-barika-kpeenu",
+      "Season": 2026,
+      "Status": "confirmed",
+      "DecisionAuthority": "repository-owner-approved-review",
+      "DecisionDate": "2026-12-20",
+      "ResolutionKind": "confirmed-canonical-duplicate-merge",
+      "ConflictPolicy": "reject-conflict-outside-declared-pair",
+      "TargetCanonicalPlayerID": "NFLP-efd9d23dc82af6afd99c",
+      "DuplicateCanonicalPlayerIDs": [
+        "NFLP-91709673b7d598537cb3"
+      ],
+      "SourceCanonicalPlayerIDs": [],
+      "ProviderAssignments": [],
+      "SubjectLabel": "Barika Kpeenu (duplicate record)",
+      "Rationale": "The duplicate stores the ESB ID KPE415291 under GSIS and has no birth date. The real record (GSIS 00-0041595, PFR KpeeBa00, NFL 63659) carries the same value as ESB. Same name, position RB and team TB; the target birth date is 2002-12-05. The wrongly filed GSIS key and the missing birth date are pinned as reviewed disagreements.",
+      "ReviewedAttributeDisagreement": {
+        "TargetBirthDate": "2002-12-05",
+        "DuplicateBirthDate": "unknown",
+        "Basis": "The duplicate has no birth date; the target carries 2002-12-05."
+      },
+      "ReviewedProviderKeyDisagreement": {
+        "Provider": "GSIS",
+        "TargetExternalID": "00-0041595",
+        "DuplicateExternalID": "KPE415291",
+        "Basis": "KPE415291 is the ESB ID of the target (ESB KPE415291); the duplicate filed it under GSIS."
+      },
+      "IndependentAnchors": [
+        {
+          "Kind": "cross-provider-id-equality",
+          "TargetProvider": "ESB",
+          "DuplicateProvider": "GSIS",
+          "ExternalID": "KPE415291",
+          "Summary": "Target ESB KPE415291 equals the value the duplicate holds as GSIS."
+        },
+        {
+          "Kind": "attribute-agreement",
+          "Fields": [
+            "NormalizedName",
+            "Position"
+          ],
+          "Summary": "Both records: Barika Kpeenu, RB, TB."
+        }
+      ],
+      "Evidence": [
+        {
+          "Source": "data-source/nfl/identities/players.json",
+          "Summary": "Target NFLP-efd9d23dc82af6afd99c: GSIS 00-0041595, ESB KPE415291, birth date 2002-12-05. Duplicate NFLP-91709673b7d598537cb3: GSIS KPE415291, ESB KPE415291, no birth date, no source."
+        }
+      ]
     }
   ]
 }
