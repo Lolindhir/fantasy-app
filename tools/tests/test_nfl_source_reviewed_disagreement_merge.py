@@ -210,3 +210,19 @@ class ShellPositionTests(unittest.TestCase):
         target["Positions"] = {"WR"}
         with self.assertRaises(ValueError):
             verify_duplicate_pair(adjudication, target, shell, duplicate_id=SHELL)
+
+
+class NameVariantTests(unittest.TestCase):
+    def test_target_may_carry_extra_name_variant_but_duplicate_must_be_covered(self) -> None:
+        from nfl_source_data_lib.current_identity_adjudications import verify_duplicate_pair
+        adjudication = {"AdjudicationID": "x", "TargetCanonicalPlayerID": TARGET, "PairRule": "name-birthdate-no-contradiction"}
+        duplicate = {"IDs": {"MFL": {"1"}}, "BirthDates": {"1995-05-29"}, "Positions": {"WR"}, "Names": {"davidsills"}}
+        target = {"IDs": {"GSIS": {"1"}, "MFL": {"1"}}, "BirthDates": {"1995-05-29"}, "Positions": {"WR"},
+                  "Names": {"davidsills", "davidsillsv"}}
+        try:
+            verify_duplicate_pair(adjudication, target, duplicate, duplicate_id=DUP)
+        except ValueError as exc:
+            self.assertNotIn("name is missing", str(exc))
+        target["Names"] = {"otherperson"}
+        with self.assertRaisesRegex(ValueError, "name is missing or differs"):
+            verify_duplicate_pair(adjudication, target, duplicate, duplicate_id=DUP)
