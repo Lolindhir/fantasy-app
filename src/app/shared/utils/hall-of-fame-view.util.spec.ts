@@ -125,16 +125,6 @@ describe('hall of fame view util', () => {
     expect(side(historical).interactive).toBeFalse();
   });
 
-  it('uses the current team identity for season-spanning team awards', () => {
-    const league = leagueWith([{ Season: 'AllTime', LegacyHighlights: [{ Key: 'ChampOfChamps', TeamID: 1 }] }], '2026', false);
-    const teams = [{ TeamID: 1, Team: 'Renamed Team', Owner: 'Manager One', OwnerAvatar: 'manager.png', Avatar: 'team.png', Placements: { AllTime: { Playoffs: { Place: 999 }, Regular: { Place: 999 } } } }] as unknown as FantasyTeam[];
-    const [award] = buildHallOfFameSections(league, teams, null, null).legacy;
-    expect(award.team?.Team).toBe('Renamed Team');
-    expect(award.title).toBe('All-Time Leader');
-    expect(award.valueDisplay).toBe('#1 Overall standings');
-    expect(award.team?.Avatar).toBe('team.png');
-  });
-
   it('does not manufacture a record when the shared product has no qualifying upset', () => {
     const records = { Records: { BiggestUpset: null } } as LeagueRecordsReadModel;
     expect(buildHallOfFameSections(leagueWith([], '2026', false), [], records, null).bests).toEqual([]);

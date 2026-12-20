@@ -61,7 +61,6 @@ export function buildHallOfFameSections(
   catalog: AwardCatalogReadModel | null = null
 ): HallOfFameSections {
   const teamById = new Map(teams.map(team => [String(team.TeamID), team]));
-  const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.LegacyHighlights ?? [];
   const legacy = buildLeagueLegacy(league, teams, { catalog, lookup }, 'leaderboard').highlights.map(item => {
     if (item.subject) {
       const subject = item.subject;
@@ -71,20 +70,7 @@ export function buildHallOfFameSections(
         && String(subject.Season) === String(league.Season) && current?.OwnerID === subject.OwnerID;
       return { ...item, team: identity ?? undefined, teamInteractive: interactive };
     }
-    // Old deployed snapshots only. New results contain their own presentation
-    // and scoped subject, so none of these old name-specific branches are used.
-    const fact = facts.find(candidate => 'Key' in candidate && candidate.Key === item.key);
-    const team = fact && 'TeamID' in fact ? teamById.get(String(fact.TeamID)) : undefined;
-    const display = item.key === 'ChampOfChamps'
-      ? { title: 'All-Time Leader', valueDisplay: '#1 Overall standings' }
-      : item.key === 'RegularSeasonKing'
-        ? { valueDisplay: '#1 Regular season standings' }
-        : item.key === 'PodiumMachine'
-          ? { valueDisplay: item.valueDisplay.replace(/Podium(s?)$/, 'Playoff podium$1') }
-          : item.key === 'AwardCollector'
-            ? { valueDisplay: item.valueDisplay.replace(/Awards$/, 'Season awards') }
-            : {};
-    return { ...item, ...display, team, teamInteractive: !!team };
+    return { ...item, teamInteractive: false };
   });
 
   const upsetFact = records?.Records?.BiggestUpset;
