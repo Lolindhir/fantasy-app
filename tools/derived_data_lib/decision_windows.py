@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import DATA_SOURCE_ROOT
+from sleeper_slot_eligibility import slot_eligible
 from league_metadata import LeagueMetadataError, data_meta_root, load_league_metadata, model_for
 from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError
 from derived_data_lib.nfl_schedule_games import ScheduleArchiveError, build_schedule
@@ -438,12 +439,6 @@ def build_base_model(
 # ---------------------------------------------------------------------------------------------------------------------
 # Fantasy Relevance and participant scoring path (port of FantasyRelevanceV2Utils / ParticipantScoringPathDecisionUtils)
 
-_FLEX_ELIGIBILITY = {
-    "FLEX": ("RB", "WR", "TE"),
-    "SUPER_FLEX": ("QB", "RB", "WR", "TE"),
-    "WRRB_FLEX": ("WR", "RB"),
-    "REC_FLEX": ("WR", "TE"),
-}
 RELEVANCE_VERSION = 3
 
 
@@ -471,14 +466,6 @@ def slot_definitions(roster_positions: Any) -> list[dict[str, Any]]:
     return result
 
 
-def slot_eligible(position: str | None, slot_type: str) -> bool:
-    if _blank(position):
-        return False
-    key = str(position).strip().upper()
-    slot = slot_type.strip().upper()
-    if slot in _FLEX_ELIGIBILITY:
-        return key in _FLEX_ELIGIBILITY[slot]
-    return key == slot
 
 
 def game_state(lock: dict[str, Any] | None, game_status: str | None, at_utc: datetime) -> str:

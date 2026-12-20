@@ -54,6 +54,22 @@ function matchups(season: string, weeks: Array<{ week: number; stage: 'regular-s
   };
 }
 
+/** Published playoff series (matchup-context product): the titles are data, so the page only formats them. */
+function withSeries(model: MatchupsReadModel, series: Array<{ match: number; round: number; title: string; legs: Array<[number, string]> }>): void {
+  model.Playoffs = {
+    SchemaVersion: 1,
+    Format: null,
+    Byes: [],
+    Series: series.map(item => ({
+      BracketSide: 'winners' as const, Match: item.match, Round: item.round, RoundCount: 2, RoundWeeks: item.legs.map(leg => leg[0]),
+      Category: 'championship' as const, Title: item.title, ShortTitle: item.title, RoundTitle: item.title, Placement: null, OverallPlaces: null,
+      Participants: [], Legs: item.legs.map(([week, id]) => ({ Week: week, FantasyMatchupID: id, CompletionState: 'final' as const, Points: [1, 2] as [number, number] })),
+      Totals: [null, null] as [number | null, number | null], LeaderTeamID: null, Margin: null, State: 'final' as const, WinnerTeamID: null, LoserTeamID: null,
+      SeriesWinProbability: null, SeriesWinProbabilityRaw: null, SeriesWinProbabilityIsDeterministic: null
+    }))
+  };
+}
+
 function recaps(season: string, weeks: number[]): WeeklyRecapsReadModel {
   return {
     SchemaVersion: 1,
@@ -391,15 +407,10 @@ describe('WeeksPageComponent', () => {
       { week: 16, stage: 'playoffs', state: 'final' },
       { week: 17, stage: 'playoffs', state: 'final' }
     ]);
-    for (const week of season.Weeks) {
-      const fixture = week.Matchups[0];
-      fixture.Bracket = 'championship';
-      fixture.PlayoffRound = week.Week <= 15 ? 1 : 2;
-      fixture.PlayoffRoundCount = 2;
-      fixture.PlayoffPlacement = week.Week <= 15 ? null : 1;
-      fixture.PlayoffRoundWeek = week.Week % 2 === 0 ? 1 : 2;
-      fixture.PlayoffRoundWeeks = 2;
-    }
+    withSeries(season, [
+      { match: 1, round: 1, title: 'Semifinal', legs: [[14, '2025-14'], [15, '2025-15']] },
+      { match: 2, round: 2, title: 'Final', legs: [[16, '2025-16'], [17, '2025-17']] }
+    ]);
     dataService.getPastMatchupsRaw.and.returnValue(of(season));
     const host = await create({ season: '2025' }, 'overview');
     const labels = Array.from(host.querySelectorAll('.schedule-played .week-matchup-playoff-label'))
@@ -424,10 +435,6 @@ describe('WeeksPageComponent', () => {
     ]);
     for (const [index, week] of season.Weeks.entries()) {
       const first = week.Matchups[0];
-      Object.assign(first, {
-        Bracket: 'championship', PlayoffRound: 1, PlayoffRoundCount: 2, PlayoffPlacement: null,
-        PlayoffRoundWeek: index + 1, PlayoffRoundWeeks: 2
-      });
       const second = {
         ...first,
         FantasyMatchupID: `other-${week.Week}`,
@@ -439,6 +446,10 @@ describe('WeeksPageComponent', () => {
       };
       week.Matchups = index === 0 ? [first, second] : [second, first];
     }
+    withSeries(season, [
+      { match: 1, round: 1, title: 'Semifinal', legs: [[14, '2025-14'], [15, '2025-15']] },
+      { match: 2, round: 1, title: 'Semifinal', legs: [[14, 'other-14'], [15, 'other-15']] }
+    ]);
     dataService.getPastMatchupsRaw.and.returnValue(of(season));
     const host = await create({ season: '2025' }, 'overview');
     const weeks = Array.from(host.querySelectorAll('.schedule-played .schedule-week'));
@@ -455,13 +466,13 @@ describe('WeeksPageComponent', () => {
       .map(node => node.textContent?.trim())).toEqual(['Semifinal II · 2/2', 'Semifinal I · 2/2']);
   });
 
-  it('does not display an exact playoff label for legacy or unclassified evidence', async () => {
+  it('does not display a playoff label without a published series title', async () => {
     const season = matchups('2025', [
       { week: 14, stage: 'playoffs', state: 'final' },
       { week: 15, stage: 'playoffs', state: 'final' }
     ]);
     season.Weeks[0].Matchups[0].Bracket = 'unclassified';
-    season.Weeks[1].Matchups[0].Bracket = 'championship'; // legacy label without exact round facts
+    season.Weeks[1].Matchups[0].Bracket = 'championship'; // legacy bracket metadata alone never produces a label
     dataService.getPastMatchupsRaw.and.returnValue(of(season));
     const host = await create({ season: '2025' }, 'overview');
     expect(host.querySelectorAll('.week-matchup-playoff-label').length).toBe(0);

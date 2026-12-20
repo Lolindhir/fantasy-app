@@ -72,6 +72,7 @@ bodyContract:
     - relevant context
     - scope and relevant non-goals
     - applicable rules and guardrails
+    - current Execution Contract at the beginning of the body
     - current checklist/progress
     - acceptance criteria
     - validation state
@@ -84,6 +85,48 @@ bodyContract:
     - If an older comment conflicts with a later updated body, the current body wins unless explicitly documented otherwise.
     - The instruction to keep routine Issue bookkeeping invisible to the user changes reporting only; it never permits skipping the synchronization itself.
     - Native GitHub open/closed state does not replace the body contract; after merge or auto-closure, reconcile the Issue body and native state before treating the lifecycle transition as complete.
+
+executionContract:
+  heading: Execution Contract
+  placement: first substantive section of the current Issue body
+  purpose: >-
+    Preserve the agreed execution objective, method, validation and authorization
+    across chats, agents and phases. Separate this stable operative agreement from
+    changing progress, evidence, temporary workarounds and blockers.
+  authority: >-
+    A scope-specific application of current canonical repository contracts and
+    actual user authorization, never an override of either. Keep references
+    concise instead of copying whole governance documents. No implied new
+    approval, permission, test waiver or safety exception.
+  fields:
+    - objective and expected deliverable
+    - scope, non-goals and applicable canonical guardrails
+    - execution method, checkpoints, and supported tooling route
+    - validation strategy, Fast/Deep cadence, concrete acceptance boundaries and residual evidence gaps
+    - authorization, autonomy, protected effects and required approvals
+    - stop conditions and escalation or unblock criteria
+    - definition of done and required review, release or live acceptance as applicable
+  rules:
+    - Create one concise current Execution Contract for each new tracked Issue, including analysis or backlog work; scale detail to risk and complexity. Mark unresolved decisions explicitly, not as approved. Do not apply to tracking:excluded artifacts.
+    - When an existing active Issue is next taken up or materially edited, add or reconcile the contract before substantive work. No bulk rewrite of untouched backlog or historical closed Issues is required.
+    - Read and compare the contract with current canonical governance, actual user authorization, repository state and current handoff at takeover, new chat, resumption after a substantial pause, material phase/scope change and handoff.
+    - Keep the current contract at the top even as checkpoints accumulate. Older procedural notes, historical approvals, failed attempts and temporary blockers are evidence, not new requirements or authority; explicitly supersede conflicting stale instructions while preserving meaningful history.
+    - Revise the contract only for a material change in objective, constraints, agreed method, validation, risk or approval; record the reason, date and authorization basis when applicable. Routine progress or a new commit does not change it.
+    - For technical work apply ai-guidance ciMaintenance and ADR-067/077. Specify Core/selected Fast as default, when optional Deep is recommended or deferred, and the actual required acceptance boundary; do not invent per-checkpoint gates. Retain the tested basis of earlier evidence and mark unexecuted or deferred tests honestly.
+    - A temporary missing tool or access path is a blocker only if no supported route can meet an actual requirement; document the concrete effect and unblock condition separately from the durable execution method.
+    - Keep the contract and current state synchronized at existing lifecycle gates. This is semantic agent guidance, not a new machine-enforced heading, label, workflow or merge gate.
+
+definitionOfReady:
+  checks:
+    - Clear objective and expected outcome.
+    - Scope, non-goals, applicable canonical rules and meaningful dependencies identified.
+    - Current scope-proportionate Execution Contract with execution method, supported tooling and autonomy/authorization boundary.
+    - Validation strategy and required integration, review and acceptance boundaries identified.
+    - Stop conditions and definition of done explicit.
+    - No unresolved fundamental decision prevents the intended next implementation step.
+  rules:
+    - Use status:ready only when these checks are satisfied. Analysis may identify open questions and provisional methods without claiming implementation readiness.
+    - Do not promote an Issue to ready or in-progress solely because its contract was added; preserve the real lifecycle and authorization state.
 
 architectureReviewHandoff:
   contract: .ai-context/manual/architecture-review.yaml
@@ -113,8 +156,10 @@ lifecycle:
     - Otherwise perform the issueRelationshipGovernance creation gate before choosing or creating the owning Work Package.
     - Reuse one appropriate existing Issue when possible; create a new one only when the semantic relationship check shows no existing Issue can correctly own the independently meaningful work.
     - Bring the body, relevant Issue relationships and labels up to date before or while beginning non-trivial implementation.
+    - Create or reconcile the Execution Contract at the beginning of the Issue body and assess Definition of Ready before the intended implementation; do not treat historical checkpoint notes as current instructions.
   progress:
     - Update the body after meaningful technical findings, completed logical subtasks, scope changes, blockers or significant phase changes.
+    - Keep progress and blockers separate from the Execution Contract; explicitly reconcile material changes and superseded operational guidance before continuing.
   postCommit:
     - Treat Issue-body synchronization as a mandatory lifecycle gate for every commit associated with active Issue-tracked work.
     - Do not create or update a Pull Request, start another work package, hand off the work, or report the commit/work step as complete until the relevant Issue body reflects the committed state.
@@ -362,4 +407,5 @@ driftGovernance:
     - Treat any Issue label not documented by this contract as drift rather than as an implicit exception.
     - When creating or materially reframing an Issue, perform the semantic relationship check even if a full portfolio audit is not otherwise due.
     - Periodic portfolio reviews should include semantic Issue-relationship drift in addition to priority/status/blocker plausibility.
+    - During normal Issue work, check Execution Contract drift against current canonical guidance and recorded authorization; update the current block rather than perpetuating stale procedural notes.
     - A full label audit is not required after every normal commit.

@@ -9,7 +9,7 @@ from .identity_adjudications import (
     apply_identity_adjudications,
     load_identity_adjudication_claims,
 )
-from .identity_model import ANCHOR_ID_KEYS
+from .identity_model import ANCHOR_ID_KEYS, VALID_GSIS_RE
 from .provisional_reconciliation import _without_season
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
@@ -154,7 +154,18 @@ def build_provider_mapping_payload(
         external_id = str(item.get("ExternalID") or "")
         internal_id = str(item.get("CanonicalPlayerID") or "")
         current_values = current_values_by_owner_provider.get((internal_id, provider))
-        if provider not in ANCHOR_ID_KEYS or not current_values or external_id in current_values:
+        if (
+            provider not in ANCHOR_ID_KEYS
+            or not current_values
+            or external_id in current_values
+            # Same rule as the identity builder (Issue #1779): a real GSIS is not
+            # retired by a placeholder-shaped current value.
+            or (
+                provider == "GSIS"
+                and VALID_GSIS_RE.fullmatch(external_id)
+                and not any(VALID_GSIS_RE.fullmatch(value) for value in current_values)
+            )
+        ):
             reconciled_mappings.append(item)
             continue
 
@@ -410,6 +421,38 @@ def build_provider_mapping_payload(
         known_canonical_ids,
     )
     return apply_identity_adjudications(payload, adjudication_claims)
+
+
+def hold_reviewed_secondary_intervals(payload, holds, observation_season):
+    """Withdraw only the current interval of an independently proven disputed link.
+
+    Prior/later intervals and transfer reconciliations remain evidence.
+    No invented second owner, conflict record, or new interval is created.
+    Rechecking an already-held token is a no-op.
+    """
+    holds_by_token = {(row["Provider"], row["ExternalID"]): row for row in holds}
+    if not holds_by_token:
+        return payload
+    if len(holds_by_token) != len(holds):
+        raise ValueError("duplicate reviewed secondary hold")
+    active = defaultdict(list)
+    for row in payload.get("Mappings", []):
+        token = (row["Provider"], row["ExternalID"])
+        if token in holds_by_token and row["FirstObservedSeason"] <= observation_season <= row["LastObservedSeason"]:
+            active[token].append(row)
+    for token, hold in holds_by_token.items():
+        rows = active[token]
+        if (len(rows) > 1 or any(row["CanonicalPlayerID"] != hold["CanonicalPlayerID"] or
+                f"{CURRENT_ADJUDICATION_SOURCE_PREFIX}{hold['AdjudicationID']}" not in row.get("Sources", [])
+                for row in rows)
+                or any((row["Provider"], row["ExternalID"]) == token and
+                       row["FirstObservedSeason"] <= observation_season <= row["LastObservedSeason"]
+                       for row in payload.get("Conflicts", []))):
+            raise ValueError(f"reviewed secondary hold has unexpected current mapping/conflict: {token}")
+    mappings = [part for row in payload.get("Mappings", [])
+                for part in (_without_season(row, observation_season)
+                             if (row["Provider"], row["ExternalID"]) in holds_by_token else [row])]
+    return {**payload, "Mappings": mappings}
 
 
 def retire_merged_duplicate_mappings(

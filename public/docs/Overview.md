@@ -27,6 +27,7 @@ Hier findest du unsere **Sonderregeln und eigenen Berechnungen** auf einen Blick
 
 ## 🎯 Playoff-Chancen & Gegnerstärke
 - Die neuen mathematischen Playoff-Chancen berücksichtigen alle möglichen Ergebnisse der Restspiele (Sieg, Unentschieden, Niederlage), ohne Teamstärke oder simulierte Punkte. Gleiche Endbilanzen teilen sich die betroffenen Plätze. Die stärkeabhängigen Spielprognosen bleiben separat; die Anzeige kennzeichnet, ob noch das frühere Simulationsmodell verwendet wird.
+- In den Playoffs zeigen wir bei mehrwöchigen Runden die **Gesamtpunkte der Serie** und eine **Chance to advance**, die erzielte Punkte und aktuelle Teamprognosen verbindet.
 - **Clinched** und **Eliminated** sind sicher: Das Team ist in jedem möglichen Ausgang dabei bzw. draußen.
 - Im Spielplan eines Teams ordnen wir kommende Gegner nach ihren **erzielten Punkten** ein. Je länger die Saison läuft, desto weniger zählt die Vorsaison.
 

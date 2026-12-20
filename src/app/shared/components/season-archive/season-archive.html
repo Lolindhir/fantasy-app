@@ -2,7 +2,7 @@
   <h2>Season Archive</h2>
 
   <mat-accordion multi>
-    <mat-expansion-panel *ngFor="let season of vm.seasons">
+    <mat-expansion-panel *ngFor="let season of vm.seasons" [expanded]="season.season === expandedSeason">
       <mat-expansion-panel-header>
         <mat-panel-title>{{ season.season }}</mat-panel-title>
         <mat-panel-description>
@@ -27,6 +27,11 @@
       ></app-season-results>
 
       <app-season-awards [awards]="season.awards"></app-season-awards>
+
+      <section *ngIf="bracketOf(season.season) as bracket" class="season-block season-bracket-block" data-archive-bracket>
+        <div class="season-block-heading"><h2>Playoff Bracket</h2></div>
+        <app-playoff-bracket [view]="bracket" variant="full" [interactive]="false"></app-playoff-bracket>
+      </section>
 
       <section class="season-block regular-season-block">
         <app-season-standings-table
