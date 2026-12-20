@@ -650,7 +650,13 @@ def verify_duplicate_pair(
                     f"duplicate {sorted(duplicate_values)})"
                 )
             continue
-        if len(target_values) != 1 or target_values != duplicate_values:
+        if field == "name":
+            # The target component may carry further spellings of the same name (for example a
+            # suffix variant from an older roster); the duplicate must be fully covered by them.
+            pair_ok = bool(duplicate_values) and duplicate_values <= target_values
+        else:
+            pair_ok = len(target_values) == 1 and target_values == duplicate_values
+        if not pair_ok:
             reject(
                 f"{field} is missing or differs (target {sorted(target_values)}, "
                 f"duplicate {sorted(duplicate_values)})"
