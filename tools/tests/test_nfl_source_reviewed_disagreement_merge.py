@@ -197,3 +197,16 @@ class PositionDisagreementTests(unittest.TestCase):
                 change(cands)
                 with self.assertRaises(ValueError):
                     run_merge(cands, loaded(pos_decision(), {TARGET, PHANTOM}))
+
+
+class ShellPositionTests(unittest.TestCase):
+    def test_shell_position_may_be_any_position_of_the_merged_target(self) -> None:
+        from nfl_source_data_lib.current_identity_adjudications import verify_duplicate_pair
+        adjudication = {"AdjudicationID": "x", "TargetCanonicalPlayerID": TARGET, "ReviewedEmptyShells": [SHELL]}
+        shell = {"IDs": {}, "BirthDates": set(), "Positions": {"K"}, "Names": {"lenny krieg"}}
+        target = {"IDs": {"GSIS": {"1"}}, "BirthDates": {"2002-03-08"}, "Positions": {"K", "PK"},
+                  "Names": {"lenny krieg"}}
+        verify_duplicate_pair(adjudication, target, shell, duplicate_id=SHELL)
+        target["Positions"] = {"WR"}
+        with self.assertRaises(ValueError):
+            verify_duplicate_pair(adjudication, target, shell, duplicate_id=SHELL)
