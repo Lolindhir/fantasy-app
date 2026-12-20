@@ -65,15 +65,30 @@
             @for (group of scheduleOverview().upcoming; track group.week) {
               <section class="schedule-week" [class.schedule-week--current]="group.week === activeOrNextWeek()">
                 <header class="schedule-week-header">
-                  <button type="button" class="schedule-week-link" (click)="openWeek(group.week)">Week {{ group.week }}</button>
+                  @if (group.plannedGames.length) {
+                    <span class="schedule-week-link">Week {{ group.week }}</span>
+                  } @else {
+                    <button type="button" class="schedule-week-link" (click)="openWeek(group.week)">Week {{ group.week }}</button>
+                  }
                   @if (group.isPlayoff) { <span class="week-stage">Playoffs</span> }
                   @if (group.week === activeOrNextWeek()) { <span class="schedule-current-label">Current / next</span> }
-                  <button type="button" class="schedule-week-action" (click)="openWeek(group.week)" [attr.aria-label]="'Open week ' + group.week">View week ›</button>
+                  @if (!group.plannedGames.length) {
+                    <button type="button" class="schedule-week-action" (click)="openWeek(group.week)" [attr.aria-label]="'Open week ' + group.week">View week ›</button>
+                  }
                 </header>
                 @if (group.matchups.length) {
                   <div class="week-scoreboards schedule-scoreboards">
                     <ng-container *ngTemplateOutlet="matchupRows; context: { $implicit: group.matchups, week: group.week, overview: true }"></ng-container>
                   </div>
+                } @else if (group.plannedGames.length) {
+                  <ul class="schedule-planned" aria-label="Planned playoff games">
+                    @for (game of group.plannedGames; track $index) {
+                      <li class="schedule-planned-game">
+                        <span class="schedule-planned-title">{{ game.title }}@if (game.legLabel) { <small> · {{ game.legLabel }}</small> }</span>
+                        <span class="schedule-planned-sides"><span>{{ game.sides[0] }}</span><span aria-hidden="true">vs</span><span>{{ game.sides[1] }}</span></span>
+                      </li>
+                    }
+                  </ul>
                 } @else {
                   <p class="schedule-week-empty">Matchups are not confirmed yet.</p>
                 }

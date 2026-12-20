@@ -54,9 +54,11 @@ identity:
       - awards-v2
       - awards-v3
       - lifecycle-v1
+      - lifecycle-v2
       - repairability-v1
       - team-range-v1
       - win-prob-v1
+      - win-prob-v2
       - season-stats-v1
       - schedule-outlook-v1
       - schedule-outlook-v2
@@ -281,6 +283,14 @@ models:
       - The result carries the instants at which its clock-dependent part may change (cap window end, season window start, next waiver run).
       - Known v1 quirks (CutsAllowed constant, trade deadline against CurrentWeek, UTC calendar days) are kept and listed in the contract for lifecycle-v2.
 
+  lifecycle-v2:
+    status: selected-2026
+    behaviour: lifecycle-v1 with exactly one changed rule (ADR-103) - Playoffs also when the provider reports post_season or playoffs, or when the last regular-season week (PlayoffStartWeek - 1) is scored (LeagueScoredWeek). Provider complete still wins; all other rules, fields and parameters equal v1 (the model delegates to v1).
+    contract: .ai-context/manual/league-lifecycle.yaml
+    rules:
+      - No hard-coded weeks or provider values beyond the two provider statuses; the weeks come from Settings.playoff_week_start and week finality.
+      - Selected from season 2026 in data-meta; earlier seasons keep lifecycle-v1 and stay reproducible.
+
   repairability-v1:
     status: productive-1199-section-2-step-5
     behaviour: exact port of LineupRepairabilityUtils.psm1, LineupRepairabilityEvidenceUtils.psm1, LineupRepairabilityDecisionUtils.psm1 and AcquisitionCapabilityUtils.psm1 (no new rule); contract in decision-windows.yaml
@@ -319,6 +329,17 @@ models:
       - Recap mark (Issue #1446, upset_level): a winner below 35 percent is an upset, a winner from 35 up to (excluding) 50 percent is an underdog win, every other winner has no mark; unknown chance and ties give null. The thresholds live only in this model, never in the frontend.
       - A better chance comes from a better projection model (a new team-range version chosen per season) or a new win-prob version chosen per season in data-meta (Models.WinProb), never from a silent change of the numbers.
 
+  win-prob-v2:
+    status: registered-p1-playoff-series
+    module: tools/derived_data_lib/models/win_prob/v2.py
+    behaviour: Same single-matchup functions as win-prob-v1 (re-exported unchanged) plus series_win_probability for playoff series over one or two legs - P(A advances) = Phi(D / sqrt(V)) from the scored leg differences and the open-leg projection differences and variances
+    contract: .ai-context/manual/matchup-context.yaml (playoffSeries)
+    parameters: As win-prob-v1 plus Series normal-difference-over-open-legs and OpenLegEstimate current-team-projection
+    rules:
+      - A pure function of scored leg points and the team projections of open legs; no file, no clock, no league configuration.
+      - Missing inputs give null, never 50 percent; no calibration factor.
+      - A different series estimate is a new version chosen per season in data-meta (Models.WinProb), never a silent change.
+
   season-stats-v1:
     status: registered-506
     module: tools/derived_data_lib/models/season_stats/v1.py
@@ -351,6 +372,18 @@ models:
       - Immutable successor to rivalry-v1, which is kept byte-unchanged; the v1 summary/formatting functions are shared.
       - The source Matchups finality and valid result/participants establish the actual duel, bracket labels are descriptive evidence only (not a filter).
       - Selected for all league seasons in data-meta (Models.Rivalry, #1470); never silently changes rivalry-v1.
+
+  rivalry-v3:
+    status: registered-1837
+    module: tools/derived_data_lib/models/rivalry/v3.py
+    behaviour: Like rivalry-v2, but a multi-week playoff round counts as one duel (series) instead of one duel per leg. A final series counts once with the bracket winner and the series totals; a series that is not final counts nothing yet. Final playoff matchups that belong to no series count individually like in v2.
+    contract: .ai-context/manual/league-rivalry.yaml
+    parameters: Filters all/regular/playoffs, playoff unit series (from the matchup-context playoff block), winner from provider bracket facts, points rounded half up to two decimals, no ranking
+    rules:
+      - Immutable successor to rivalry-v2, which is kept unchanged; v1 record, outcome and rounding functions are shared.
+      - The game of a series carries Legs, the week and FantasyMatchupID of its last leg and the series totals as points.
+      - The series come from tools/derived_data_lib/matchup_context.py resolve_playoffs (ADR-104); nothing about team count, rounds or legs is hard-coded.
+      - Selected for all league seasons in data-meta (Models.Rivalry); a missing playoff block fails closed.
 
   weekly-recap-v1:
     status: registered-499

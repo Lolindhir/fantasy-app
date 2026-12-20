@@ -1,8 +1,9 @@
 """Isolated H3 cutover contract for the Combine 2024 pilot (#1618 M2b).
 
-This read-only module has no CLI, production caller, write or publication
-capability. It describes prospective M3a validation and pathspecs; the active
-workflow must continue using publication_legacy.sh until separately approved.
+This read-only module has no CLI, write or publication capability.
+Pilot routing guards remain prospective M3a; the generic complete source
+inventory is also shared by the explicitly approved Identity cutover.
+The active workflow continues using publication_legacy.sh.
 """
 from __future__ import annotations
 

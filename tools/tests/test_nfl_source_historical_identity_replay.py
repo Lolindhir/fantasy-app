@@ -1270,8 +1270,20 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             )
             self.assertFalse(impact["lost_prior_mapping_intervals"],
                              "Existing provider mapping validity was lost in source replay")
-            self.assertFalse(impact["wrong_reviewed_mapping_owners"],
-                             f"Reviewed current transfers not reflected in mappings: {impact['wrong_reviewed_mapping_owners'][:10]}")
+            # Persisted V2 (#1768) deliberately holds an owner-approved reviewed
+            # secondary token instead of transferring it: the held token must have
+            # NO active owner. Only that exact hold is exempt; every other reviewed
+            # transfer must still be reflected in the mappings.
+            held_secondary = {
+                (str(h["Provider"]), str(h["ExternalID"]), str(h["CanonicalPlayerID"]))
+                for h in first.get("reviewedSecondaryHolds") or []
+            }
+            wrong_reviewed = [
+                row for row in impact["wrong_reviewed_mapping_owners"]
+                if not (tuple(str(v) for v in row[1]) in held_secondary and not row[2])
+            ]
+            self.assertFalse(wrong_reviewed,
+                             f"Reviewed current transfers not reflected in mappings: {wrong_reviewed[:10]}")
             self.assertFalse(impact["new_conflicts_involving_new_identity"],
                              "New canonical identity appears in ambiguous provider claim")
             self.assertFalse(impact["new_identity_season_valid_provider_overlap_count"],
@@ -1318,6 +1330,37 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             )
             self.assertFalse(drift, f"Second run not a no-op: {drift[:30]}")
             self.assertFalse(unexpected, f"Unexpected canonical outputs: {unexpected[:30]}")
+
+    @unittest.skipUnless(
+        (SOURCE / "data-source/nfl/identities/players.json").is_file(),
+        "Requires persisted canonical NFL sources",
+    )
+    def test_downstream_pwf_twp_on_persisted_source(self):
+        """PWF/TWP acceptance directly on the checked-in canonical source.
+
+        Split from the materialization replay so both run as parallel Deep
+        shards. The materialization replay (previous test) proves the persisted
+        source is a fixed point; here a fail-closed guard re-checks the
+        identity precondition PWF depends on instead of assuming it. The
+        source is only read (symlink); every write goes to the scratch root's
+        data-derived tree. Nothing leaves the scratch root.
+        """
+        with tempfile.TemporaryDirectory(prefix="nfl-1061-downstream-") as scratch:
+            root = Path(scratch)
+            (root / "data-source").symlink_to(SOURCE / "data-source", target_is_directory=True)
+            shutil.copytree(SOURCE / "data-meta", root / "data-meta")
+            shutil.copytree(SOURCE / "public/requests/utils", root / "public/requests/utils")
+            # Guard: PWF-relevant rows of the target weeks must be identity
+            # resolved in the persisted source, as the replay shard requires.
+            for year, week in TARGETS:
+                path = SOURCE / f"data-source/nfl/weekly-rosters/{year}/{week:02d}.json"
+                records = json.loads(path.read_text(encoding="utf-8"))["Records"]
+                unresolved = [
+                    r for r in records
+                    if r.get("Position") in POSITIONS and r.get("Status") != "RET"
+                    and not r.get("CanonicalPlayerID")
+                ]
+                self.assertFalse(unresolved, f"Persisted source not materialized: {path}")
 
             # Cross-PR acceptance: #1060's historical producer is not merged,
             # so exercise its existing PWF calculation/finality primitives on
