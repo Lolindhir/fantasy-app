@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "dataset_id": "managed-roster-signals",
-  "generated_at": "2026-12-19T04:46:46.686419Z",
-  "input_fingerprint": "de1adc3fca8bde990a5028074e62b4963f97797a8fdcadb0a779b0b82c5d9e35",
+  "generated_at": "2026-12-20T04:21:57.962105Z",
+  "input_fingerprint": "a36f59965fb1671396c2448396ed9c7b50a0d31cb0f04e5b8721fbaa2e466348",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants",
@@ -151,13 +151,13 @@
     {
       "id": "canonical_player_identities",
       "path": "data-source/nfl/identities/players.json",
-      "content_sha256": "3fed7795aa0a3acde6a11521c4c9f12c199157a945b4adc952545f2067572770",
+      "content_sha256": "9e37dc0a2ac0e79c207b7240ce476d77d2dfba3d4cdfd907f39f64c5dd0ffee5",
       "source_timestamp": null
     },
     {
       "id": "canonical_sleeper_players",
       "path": "data-source/nfl/platform/sleeper/players.json",
-      "content_sha256": "98bf82efa2c5041b9c0615d5fc5133119127a966c2f9619c8a0aed67f11c1fe9",
+      "content_sha256": "a877f56a285d055230268a0cc592bda9933446969045a75d162ac9fe6624347a",
       "source_timestamp": null
     },
     {
@@ -181,14 +181,14 @@
     {
       "id": "fantasypros-dynasty-superflex-ppr_pointer",
       "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/latest.json",
-      "content_sha256": "e54d30589fc5d4384d724be7c500df87fbfd1bcacaafe683581c500a7857d290",
-      "source_timestamp": "2026-12-19T04:46:46.686419Z"
+      "content_sha256": "20e7f5a63c7baeb5231c6725e4c8ad654fbc6615874cf3b23ae3ec1f6d840695",
+      "source_timestamp": "2026-12-20T04:21:57.962105Z"
     },
     {
       "id": "fantasypros-dynasty-superflex-ppr_ranking",
-      "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-12-19/ranking.csv",
-      "content_sha256": "25fc68cba58e25da4d79ef4b40eb20ee8e3674f3a19866489a1f2af8d091a353",
-      "source_timestamp": "2026-12-19T04:46:46.686419Z"
+      "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-12-20/ranking.csv",
+      "content_sha256": "b09c4706d6b04909a0f36b01db3cc277d7b28fb4ac3db75799067e5d93250588",
+      "source_timestamp": "2026-12-20T04:21:57.962105Z"
     },
     {
       "id": "fantasycalc-dynasty-superflex-ppr-8-team_pointer",
@@ -1015,13 +1015,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Stinger",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -1237,9 +1237,10 @@
         }
       },
       "external_research": {
-        "injury_priority": "routine",
+        "injury_priority": "high",
         "role_opportunity_priority": "routine",
         "reasons": [
+          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -8234,7 +8235,7 @@
       "is_starter": false,
       "app_data": {
         "status": "Active",
-        "age": 23,
+        "age": 23.1,
         "years_experience": 1,
         "salary": 0,
         "salary_projected": 2753422,
@@ -9487,7 +9488,7 @@
     "coverage": {
       "managed_roster_ids": 37,
       "resolved_players": 37,
-      "players_with_current_injury_signal": 9,
+      "players_with_current_injury_signal": 10,
       "primary_adp_applicable": 5,
       "primary_adp_listed": 3,
       "sources": {

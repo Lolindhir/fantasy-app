@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
-  "generated_at": "2026-12-19T04:46:46.686419Z",
-  "input_fingerprint": "29f0c34e116e9b8801fb53576f381f8a56cee8f3ac63cbeb4fe1a099d070a281",
+  "generated_at": "2026-12-20T04:21:57.962105Z",
+  "input_fingerprint": "1e94a0efb0c9ca10f341225393a1753ee4f9d27a464cc90416165249c6fcf667",
   "sources": [
     {
       "id": "canonical_league_settings",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "e114e9e3f254233f82909309663dc371e75c89d5881f7293b5e0e841779da514"
+      "content_sha256": "6b90ae86a6d58b854704aff17f920dc3e3255d5ec3cdaa66176d9ed40846a7b9"
     },
     {
       "id": "roster_evaluation_state",
@@ -28,7 +28,7 @@
   "evaluation": {
     "mode": "hybrid_manual_v1",
     "seed_as_of": "2026-11-14",
-    "classification_age_days": 35,
+    "classification_age_days": 36,
     "automatic_fields": [
       "roster_membership",
       "roster_area",
@@ -1281,13 +1281,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Stinger",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -2096,7 +2096,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 23,
+        "age": 23.1,
         "years_experience": 1,
         "salary": 0,
         "salary_projected": 2753422,
