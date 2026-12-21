@@ -24,6 +24,11 @@ export interface TradeReviewAssetBlock {
   /** Own points plus everything traded on from this asset; null without a follow-up trade. */
   chainTotal: string | null;
   chainStarter: string | null;
+  /** Further assets traded on in the same follow-up trade; shown in the same box as this block. */
+  mates: TradeReviewAssetBlock[];
+  /** Own points of this block and its mates plus the full return of the shared follow-up, counted once. */
+  groupChainTotal: string | null;
+  groupChainStarter: string | null;
   onward: TradeReviewFollowUpBlock | null;
 }
 
@@ -115,7 +120,8 @@ function toBlock(
   asset: TradeReviewAsset,
   path: string,
   followUps: ReadonlyMap<string, TradeReviewFollowUp>,
-  shown: Set<string>
+  shown: Set<string>,
+  standalone = true
 ): TradeReviewAssetBlock {
   const parts: string[] = [];
   const player = asset.Kind === 'player';
@@ -143,7 +149,7 @@ function toBlock(
 
   let onward: TradeReviewFollowUpBlock | null = null;
   const followUp = asset.OnwardTransactionID ? followUps.get(asset.OnwardTransactionID) : undefined;
-  if (followUp) {
+  if (followUp && standalone) {
     const repeated = shown.has(followUp.TransactionID);
     shown.add(followUp.TransactionID);
     onward = {
@@ -151,14 +157,12 @@ function toBlock(
       title: followUp.Week ? `Traded on · week ${followUp.Week}, ${followUp.Season}` : `Traded on · ${followUp.Season}`,
       handed: followUp.Package.map(packageItem),
       repeated,
-      returned: repeated
-        ? []
-        : followUp.Returned.map((child, i) => toBlock(child, `${path}>${followUp.TransactionID}:${i}`, followUps, shown))
+      returned: repeated ? [] : toBlocks(followUp.Returned, `${path}>${followUp.TransactionID}`, followUps, shown)
     };
   }
 
   const chain = { total: null as number | null, starter: null as number | null };
-  if (followUp) chainSums(asset, followUps, new Set(), chain);
+  if (followUp && standalone) chainSums(asset, followUps, new Set(), chain);
 
   return {
     key: path,
@@ -171,10 +175,47 @@ function toBlock(
     detail: parts.join(' · '),
     total: formatReviewPoints(asset.Direct?.TotalPoints),
     starter: formatReviewPoints(asset.Direct?.StarterPoints),
-    chainTotal: followUp ? formatReviewPoints(chain.total) : null,
-    chainStarter: followUp ? formatReviewPoints(chain.starter) : null,
+    chainTotal: followUp && standalone ? formatReviewPoints(chain.total) : null,
+    chainStarter: followUp && standalone ? formatReviewPoints(chain.starter) : null,
+    mates: [],
+    groupChainTotal: null,
+    groupChainStarter: null,
     onward
   };
+}
+
+/** Builds the blocks of a list of assets; assets handed over in the same follow-up trade share one block. */
+function toBlocks(
+  assets: readonly TradeReviewAsset[],
+  path: string,
+  followUps: ReadonlyMap<string, TradeReviewFollowUp>,
+  shown: Set<string>
+): TradeReviewAssetBlock[] {
+  const out: TradeReviewAssetBlock[] = [];
+  const lead = new Map<string, { block: TradeReviewAssetBlock; assets: TradeReviewAsset[] }>();
+  assets.forEach((asset, i) => {
+    const id = asset.OnwardTransactionID && followUps.has(asset.OnwardTransactionID) ? asset.OnwardTransactionID : null;
+    const head = id ? lead.get(id) : undefined;
+    if (head) {
+      head.block.mates.push(toBlock(asset, `${path}:${i}`, followUps, shown, false));
+      head.assets.push(asset);
+      return;
+    }
+    const block = toBlock(asset, `${path}:${i}`, followUps, shown);
+    if (id) lead.set(id, { block, assets: [asset] });
+    out.push(block);
+  });
+  for (const { block, assets: group } of lead.values()) {
+    if (!block.mates.length) continue;
+    const acc = { total: null as number | null, starter: null as number | null };
+    const seen = new Set<string>();
+    for (const asset of group) chainSums(asset, followUps, seen, acc);
+    block.chainTotal = null;
+    block.chainStarter = null;
+    block.groupChainTotal = formatReviewPoints(acc.total);
+    block.groupChainStarter = formatReviewPoints(acc.starter);
+  }
+  return out;
 }
 
 /** Polyline points (viewBox 0 0 60 18) of the weekly total-points progression; null with fewer than two known weeks. */
@@ -199,11 +240,12 @@ export function buildTradeReviewView(trade: TradeReviewTrade, throughWeek: Trade
       total: formatReviewPoints(side.Value?.TotalPoints),
       starter: formatReviewPoints(side.Value?.StarterPoints),
       sparkline: buildSparkline(side.Series),
-      blocks: (() => {
-        const followUps = new Map((side.FollowUps ?? []).map(f => [f.TransactionID, f] as const));
-        const shown = new Set<string>();
-        return side.Received.map((asset, i) => toBlock(asset, `${side.RosterID}:${i}`, followUps, shown));
-      })()
+      blocks: toBlocks(
+        side.Received,
+        `${side.RosterID}`,
+        new Map((side.FollowUps ?? []).map(f => [f.TransactionID, f] as const)),
+        new Set<string>()
+      )
     }))
   };
 }
