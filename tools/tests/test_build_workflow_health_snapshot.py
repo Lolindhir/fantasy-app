@@ -1297,5 +1297,106 @@ class RunVolumeTests(unittest.TestCase):
             module.count_cron_slots(target["cron"], target.get("timezone", "UTC"), NOW - timedelta(hours=1), NOW)
 
 
+class StuckRunTests(unittest.TestCase):
+    """Issue #1890: stuck non-terminal runs become a schedule-policy driven incident."""
+
+    PATH = ".github/workflows/sync-nfl-player-availability.yml"
+    LIVENESS = {"queuedAfterMinutes": 30, "activeAfterMinutes": 60, "recovery": "alert-only"}
+
+    def build(self, queued=(), in_progress=(), completed=(), liveness=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / self.PATH).write_text("name: x\n")
+            config = {"targets": [{"id": "availability", "path": self.PATH, "timezone": "UTC", "cron": ["*/10 * * * *"],
+                                   "liveness": {"queuedAfterMinutes": 30}}]}
+            if liveness:
+                config["livenessPolicy"] = {"recovery": "alert-only", "queuedAfterMinutes": 60, "activeAfterMinutes": 60}
+            (root / ".github" / "workflow-schedules.json").write_text(json.dumps(config))
+            policy = {
+                "ownership": {"canonicalFile": "p.yaml"},
+                "categories": {"important": CATEGORY},
+                "runEvaluation": {**EVALUATION, "runVolume": {**VOLUME_SETTINGS, "scheduleConfig": ".github/workflow-schedules.json"}},
+                "workflows": {self.PATH: {"category": "important", "relevantEvents": ["repository_dispatch"]}},
+            }
+            calls = []
+
+            def api_get(path):
+                calls.append(path)
+                if path.startswith("/actions/workflows?"):
+                    return {"workflows": [{"id": 10, "path": self.PATH, "state": "active"}]}
+                if "status=queued" in path:
+                    return {"workflow_runs": list(queued)}
+                if "status=in_progress" in path:
+                    return {"workflow_runs": list(in_progress)}
+                if "status=pending" in path:
+                    return {"workflow_runs": []}
+                return {"workflow_runs": list(completed)}
+
+            return module.build_snapshot(policy, "o/r", root, api_get, NOW), calls
+
+    def queued_run(self, run_id, age_minutes, event="repository_dispatch", status="queued"):
+        created = (NOW - timedelta(minutes=age_minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return run(run_id, None, created, event=event, status=status)
+
+    def test_old_queued_run_is_an_incident_even_when_outside_the_recent_window(self):
+        old = self.queued_run(47899668739, 7 * 24 * 60)
+        recent = [run(i, "success", (NOW - timedelta(minutes=10 * i)).strftime("%Y-%m-%dT%H:%M:%SZ"), event="repository_dispatch")
+                  for i in range(1, 101)]
+        snapshot, _ = self.build(queued=[old], completed=recent)
+        self.assertEqual(snapshot["overall"], "incident")
+        incident = snapshot["incidents"][0]
+        self.assertEqual(incident["type"], "stuck-run")
+        self.assertEqual(incident["stuckRuns"][0]["runId"], 47899668739)
+        self.assertEqual(incident["stuckRuns"][0]["thresholdMinutes"], 30)
+        self.assertEqual(snapshot["workflows"][self.PATH]["status"], "incident")
+
+    def test_run_inside_threshold_and_other_events_and_branches_are_ignored(self):
+        young = self.queued_run(1, 10)
+        manual = self.queued_run(2, 5000, event="workflow_dispatch")
+        other_branch = self.queued_run(3, 5000)
+        other_branch["head_branch"] = "feature"
+        snapshot, _ = self.build(queued=[young, manual, other_branch])
+        self.assertEqual(snapshot["incidents"], [])
+        self.assertEqual(snapshot["workflows"][self.PATH]["stuckRuns"], [])
+
+    def test_active_threshold_uses_run_started_at(self):
+        started = self.queued_run(4, 500, status="in_progress")
+        started["run_started_at"] = (NOW - timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        snapshot, _ = self.build(in_progress=[started])
+        self.assertEqual(snapshot["incidents"], [])
+        long_running = self.queued_run(5, 500, status="in_progress")
+        snapshot, _ = self.build(in_progress=[long_running])
+        self.assertEqual(snapshot["incidents"][0]["stuckRuns"][0]["reason"], "active-too-long")
+
+    def test_incident_key_is_stable_across_snapshots_and_disappears_when_resolved(self):
+        old = self.queued_run(6, 600)
+        first, _ = self.build(queued=[old])
+        second, _ = self.build(queued=[old])
+        self.assertEqual(first["incidents"][0]["incidentKey"], second["incidents"][0]["incidentKey"])
+        resolved, _ = self.build()
+        self.assertEqual(resolved["incidents"], [])
+        self.assertEqual(resolved["overall"], "healthy")
+
+    def test_no_liveness_policy_means_no_extra_reads_and_no_incident(self):
+        snapshot, calls = self.build(queued=[self.queued_run(7, 9999)], liveness=False)
+        self.assertEqual(snapshot["incidents"], [])
+        self.assertFalse(any("status=" in call for call in calls))
+
+    def test_unknown_timestamp_is_not_stuck(self):
+        broken = self.queued_run(8, 600)
+        broken["created_at"] = None
+        snapshot, _ = self.build(queued=[broken])
+        self.assertEqual(snapshot["incidents"], [])
+
+    def test_canonical_schedule_declares_a_valid_liveness_policy(self):
+        config = json.loads((REPOSITORY_ROOT / ".github/workflow-schedules.json").read_text(encoding="utf-8"))
+        policy = config["livenessPolicy"]
+        for target in config["targets"]:
+            resolved = module.resolve_liveness(policy, target)
+            self.assertGreater(resolved["queuedAfterMinutes"], 0)
+            self.assertGreater(resolved["activeAfterMinutes"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

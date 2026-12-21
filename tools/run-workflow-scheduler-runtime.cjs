@@ -52,6 +52,23 @@ function retryState(dueAt, attemptsDispatched, extra = {}) {
   };
 }
 
+// Issue #1890: with recovery mode `retry` a stuck run no longer blocks its slot and counts as one failed
+// attempt of the existing bounded retry cycle; with `alert-only` it keeps blocking but is reported.
+function livenessHelpers(target, now) {
+  const liveness = target.liveness || null;
+  const recover = liveness?.recovery === 'retry';
+  const stuckOf = (run) => base.classifyStuckRun(run, liveness, now);
+  const blocksSlot = (run) => Boolean(run.status) && run.status !== 'completed' && !(recover && stuckOf(run));
+  const attemptFailed = (run) => Boolean(run) && ((run.status === 'completed' && run.conclusion !== 'success')
+    || (recover && Boolean(stuckOf(run))));
+  const conclusionOf = (run) => run.conclusion || `stuck-${run.status}`;
+  const evidenceFor = (runs) => {
+    const stuckRuns = runs.map(stuckOf).filter(Boolean);
+    return stuckRuns.length ? { stuckRuns, livenessRecovery: liveness.recovery } : {};
+  };
+  return { blocksSlot, attemptFailed, conclusionOf, evidenceFor };
+}
+
 function mergeWorkflowRuns(...groups) {
   const byId = new Map();
   for (const runs of groups) {
@@ -169,6 +186,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
   }
   const latestDue = base.latestDueSlot(target.cron, target.timezone, now, lookbackMinutes);
   const baseResult = { id: target.id, workflow: target.workflow, profile: target.profile, healthBarrier: profile.healthBarrier };
+  const liveness = livenessHelpers(target, now);
   if (!latestDue) return { result: { ...baseResult, decision: 'no-due-slot-in-lookback' }, nextState: null };
 
   const latestSuccess = runs.find((run) => runSatisfiesScopedSlot(run, target, latestDue, ref));
@@ -219,11 +237,12 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
       const retryExhausted = state.circuitReason === 'retry-exhausted'
         || (!state.circuitReason && state.attemptsDispatched >= retryPolicy.maxAttempts);
       if (retryExhausted && latestDue.getTime() <= recoveryDue.getTime()) {
-        const inFlight = runs.find((run) => base.runIsInFlightForSlot(run, target, recoveryDue, ref));
+        const inFlight = runs.find((run) => base.runIsInFlightForSlot(run, target, recoveryDue, ref) && liveness.blocksSlot(run));
         if (inFlight) {
           return {
             result: {
               ...baseResult,
+              ...liveness.evidenceFor(runs.filter((run) => base.runIsInFlightForSlot(run, target, recoveryDue, ref))),
               decision: 'in-flight',
               dueAt: state.dueAt,
               inFlightRunId: inFlight.id,
@@ -296,7 +315,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
   const stateAttempts = state?.attemptsDispatched || 0;
   const attemptsDispatched = Math.max(0, Math.max(stateAttempts, observedAttempts) - base.countCancelledRuns(attemptRuns));
   const latestAttempt = attemptRuns.find((run) => !base.isCancelledRun(run)) || null;
-  const inFlight = cycleRuns.find((run) => Boolean(run.status) && run.status !== 'completed');
+  const inFlight = cycleRuns.find((run) => liveness.blocksSlot(run));
 
   if (inFlight) {
     const nextState = attemptsDispatched > 0
@@ -309,6 +328,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
     return {
       result: {
         ...baseResult,
+        ...liveness.evidenceFor(cycleRuns),
         decision: 'in-flight',
         dueAt: cycleDue.toISOString(),
         latestDueAt: cycleDue.getTime() === latestDue.getTime() ? undefined : latestDue.toISOString(),
@@ -329,9 +349,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
     return evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbackMinutes, runs, null, satisfiedSlot);
   }
 
-  const latestAttemptFailed = latestAttempt
-    && latestAttempt.status === 'completed'
-    && latestAttempt.conclusion !== 'success';
+  const latestAttemptFailed = liveness.attemptFailed(latestAttempt);
 
   if (attemptsDispatched >= retryPolicy.maxAttempts && latestAttemptFailed) {
     const anchorMs = Date.parse(latestAttempt.updated_at || latestAttempt.created_at || now.toISOString());
@@ -341,11 +359,12 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
       circuitOpenUntil,
       circuitReason: 'retry-exhausted',
       lastFailureRunId: latestAttempt.id,
-      lastFailureConclusion: latestAttempt.conclusion,
+      lastFailureConclusion: latestAttempt ? liveness.conclusionOf(latestAttempt) : null,
     });
     return {
       result: {
         ...baseResult,
+        ...liveness.evidenceFor(cycleRuns),
         decision: 'retry-exhausted',
         dueAt: cycleDue.toISOString(),
         latestDueAt: cycleDue.getTime() === latestDue.getTime() ? undefined : latestDue.toISOString(),
@@ -355,7 +374,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
         circuitReason: 'retry-exhausted',
         cooldownExpired: now.getTime() >= Date.parse(circuitOpenUntil),
         lastFailureRunId: latestAttempt.id,
-        lastFailureConclusion: latestAttempt.conclusion,
+        lastFailureConclusion: latestAttempt ? liveness.conclusionOf(latestAttempt) : null,
       },
       nextState,
     };
@@ -367,13 +386,14 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
     const retryNotBefore = new Date((Number.isFinite(anchorMs) ? anchorMs : now.getTime()) + backoffMinutes * 60000).toISOString();
     const common = {
       ...baseResult,
+      ...liveness.evidenceFor(cycleRuns),
       dueAt: cycleDue.toISOString(),
       latestDueAt: cycleDue.getTime() === latestDue.getTime() ? undefined : latestDue.toISOString(),
       attemptsDispatched,
       retryAttempt: attemptsDispatched + 1,
       maxAttempts: retryPolicy.maxAttempts,
       previousRunId: latestAttempt.id,
-      previousConclusion: latestAttempt.conclusion,
+      previousConclusion: liveness.conclusionOf(latestAttempt),
       retryNotBefore,
     };
     if (now.getTime() < Date.parse(retryNotBefore)) {
@@ -383,7 +403,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
           lastDispatchAt: state?.lastDispatchAt || null,
           retryNotBefore,
           lastFailureRunId: latestAttempt.id,
-          lastFailureConclusion: latestAttempt.conclusion,
+          lastFailureConclusion: latestAttempt ? liveness.conclusionOf(latestAttempt) : null,
         }),
       };
     }
@@ -808,6 +828,14 @@ function appendFallback(result, text) {
     : `${text} The unfiltered repository_dispatch fallback query also did not recover the expected run.`;
 }
 
+function stuckText(result) {
+  const detail = result.stuckRuns
+    .map((item) => `#${item.runId} ${item.status} for ${item.ageMinutes} min (limit ${item.thresholdMinutes})`).join(', ');
+  return result.livenessRecovery === 'retry'
+    ? `Stuck run(s) ${detail} no longer block this slot and count as a failed attempt.`
+    : `STUCK: ${detail}; still blocking this slot (recovery is alert-only).`;
+}
+
 function reasonForResult(result, timeZone) {
   let text;
   switch (result.decision) {
@@ -818,6 +846,7 @@ function reasonForResult(result, timeZone) {
       break;
     case 'in-flight':
       text = `Run #${result.inFlightRunId} is ${result.inFlightStatus || 'in flight'}.`;
+      if (result.stuckRuns?.length) text += ` ${stuckText(result)}`;
       break;
     case 'dispatch':
       if (result.starvationLimitExpired) {
@@ -937,6 +966,11 @@ function buildSummaryMarkdown(results, now, config) {
     markdown += '\n### Retry / circuit-breaker notes\n\n';
     for (const result of circuits) markdown += `- **${result.id}:** ${reasonForResult(result, timeZone)}\n`;
   }
+  const stuckResults = results.filter((result) => result.stuckRuns?.length);
+  if (stuckResults.length > 0) {
+    markdown += '\n### Stuck runs\n\n';
+    for (const result of stuckResults) markdown += `- **${result.id}:** ${stuckText(result)}\n`;
+  }
   const apiErrorResults = results.filter((result) => result.decision === 'api-error');
   if (apiErrorResults.length > 0) {
     markdown += '\n### GitHub API errors\n\n';
@@ -1007,7 +1041,7 @@ async function run({ github, context, core, configPath = '.github/workflow-sched
       const evaluation = await evaluateTargetFromGithub({
         github,
         context,
-        target: windowStatus ? { ...target, cron: windowStatus.cron } : target,
+        target: { ...(windowStatus ? { ...target, cron: windowStatus.cron } : target), liveness: base.resolveLiveness(config, target) },
         profile,
         retryPolicy,
         ref,
