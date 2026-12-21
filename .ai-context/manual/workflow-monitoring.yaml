@@ -189,8 +189,8 @@ scheduler:
       same policy; the resolution exists in both languages like the cron evaluation of ADR-053.
     schedulerRule: >-
       The scheduler reports stuck runs in the JSON decision (stuckRuns with runId, status, age, threshold, reason), a warning-free Job Summary
-      section `Stuck runs` and the in-flight reason text. recovery alert-only (default) keeps the stuck run blocking its slot exactly as before.
-      recovery retry (activated only by an explicit owner decision) makes a stuck run stop blocking and count as one failed attempt of the existing
+      section `Stuck runs` and the in-flight reason text. recovery alert-only keeps the stuck run blocking its slot exactly as before.
+      recovery retry (active since 2026-12-21 by explicit owner decision, Robert; rollback is the config value livenessPolicy.recovery back to alert-only) makes a stuck run stop blocking and count as one failed attempt of the existing
       bounded retry cycle (maxAttempts, backoff, cooldown circuit): at most the configured number of recovery dispatches per due slot, never a cancel,
       delete, state edit or blind re-dispatch. Publication safety holds because every dispatched target is a classified rebuild-and-retry or isolated writer
       under its existing concurrency group, so a late-starting old run is a redundant no-op; a late success of the old run still satisfies the slot.

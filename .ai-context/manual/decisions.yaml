@@ -3668,7 +3668,7 @@ decisions:
       and Workflow Health raises the incident type stuck-run from per-status run reads (independent of the recent-run window). Recovery mode alert-only
       is the default and changes no scheduling behaviour. Mode retry makes a stuck run stop blocking its slot and count as one failed attempt of the
       existing bounded retry cycle (maxAttempts, backoff, cooldown circuit); no cancellation, deletion, state reset or new writer or workflow.
-      Switching to retry is a separate owner approval because it is the first automatic action taken while an old run still exists.
+      Switching to retry was a separate owner approval because it is the first automatic action taken while an old run still exists; Robert approved it on 2026-12-21 and livenessPolicy.recovery is retry since then (rollback: config value back to alert-only).
     consequences:
       positive:
         - A run stuck for tens of minutes becomes a paged incident instead of silently blocking a target for days.
