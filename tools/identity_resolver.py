@@ -107,3 +107,23 @@ class IdentityResolver:
         if owners:
             return None, self.AMBIGUOUS
         return None, self.UNMAPPED
+
+
+def active_token_index(identities_payload: dict[str, Any], provider: str) -> dict[str, str]:
+    """Season-less token -> CanonicalPlayerID of the ACTIVE identity records (players.json IDs only).
+
+    Fails closed (ValueError) when one token is held by more than one canonical player.
+    """
+    index: dict[str, str] = {}
+    rows = identities_payload.get("Players")
+    if not isinstance(rows, list):
+        raise ValueError("canonical identity document must contain a Players array")
+    for row in rows:
+        token = (row.get("IDs") or {}).get(provider)
+        if not token:
+            continue
+        canonical = row.get("CanonicalPlayerID")
+        if index.get(str(token), canonical) != canonical:
+            raise ValueError(f"{provider} ID {token} maps to more than one CanonicalPlayerID")
+        index[str(token)] = canonical
+    return index
