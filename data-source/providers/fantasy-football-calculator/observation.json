@@ -2,13 +2,13 @@
   "schema_version": 1,
   "source_id": "fantasy-football-calculator",
   "technical_status": "success",
-  "checked_at": "2026-11-22T04:22:21.834404Z",
+  "checked_at": "2026-12-21T04:21:59.255563Z",
   "season_context": {
     "schema_version": 1,
     "season": 2026,
     "phase": "regular_season",
-    "as_of_date": "2026-11-22",
-    "current_week": 11,
+    "as_of_date": "2026-12-21",
+    "current_week": 15,
     "regular_season": {
       "first_game_date": "2026-09-09",
       "last_game_date": "2027-01-10"
@@ -26,53 +26,64 @@
     "redraft-ppr-8-team": {
       "dataset_id": "redraft-ppr-8-team",
       "technical_status": "valid",
-      "coverage_status": "insufficient_coverage",
-      "observed_rows": 2,
+      "coverage_status": "usable",
+      "observed_rows": 162,
       "minimum_usable_rows": 50,
       "expected_minimum_rows": 50,
       "publishable": false,
+      "sample_age_status": "stale",
+      "max_sample_age_days": 45,
       "sample": {
         "type": "PPR",
         "teams": 8,
         "rounds": 15,
-        "total_drafts": 121,
-        "start_date": "2026-11-14",
-        "end_date": "2026-11-21",
-        "age_days": 1,
-        "quality": "medium_sample"
+        "total_drafts": 733,
+        "start_date": "2026-09-08",
+        "end_date": "2026-09-15",
+        "age_days": 97,
+        "quality": "high_sample"
       },
       "diagnostics": {
-        "source_player_count": 2,
-        "normalized_player_count": 2,
+        "source_player_count": 193,
+        "normalized_player_count": 162,
         "source_position_counts": {
-          "QB": 1,
-          "WR": 1
+          "DEF": 17,
+          "PK": 14,
+          "QB": 24,
+          "RB": 51,
+          "TE": 17,
+          "WR": 70
         },
-        "excluded_position_counts": {},
+        "excluded_position_counts": {
+          "DEF": 17,
+          "PK": 14
+        },
         "normalized_rank_unique": true
       }
     },
     "redraft-ppr-8-team-kicker": {
       "dataset_id": "redraft-ppr-8-team-kicker",
       "technical_status": "valid",
-      "coverage_status": "insufficient_coverage",
-      "observed_rows": 0,
+      "coverage_status": "usable",
+      "observed_rows": 14,
       "minimum_usable_rows": 10,
       "expected_minimum_rows": 10,
       "publishable": false,
+      "sample_age_status": "stale",
+      "max_sample_age_days": 45,
       "sample": {
         "type": "PPR",
         "teams": 8,
         "rounds": 15,
-        "total_drafts": 121,
-        "start_date": "2026-11-14",
-        "end_date": "2026-11-21",
-        "age_days": 1,
-        "quality": "medium_sample"
+        "total_drafts": 733,
+        "start_date": "2026-09-08",
+        "end_date": "2026-09-15",
+        "age_days": 97,
+        "quality": "high_sample"
       },
       "diagnostics": {
-        "source_player_count": 2,
-        "normalized_player_count": 0,
+        "source_player_count": 193,
+        "normalized_player_count": 14,
         "normalized_position": "K",
         "source_position": "PK",
         "normalized_rank_unique": true,
@@ -83,34 +94,36 @@
       "dataset_id": "redraft-2qb-10-team",
       "technical_status": "valid",
       "coverage_status": "usable",
-      "observed_rows": 123,
+      "observed_rows": 152,
       "minimum_usable_rows": 50,
       "expected_minimum_rows": 50,
-      "publishable": true,
+      "publishable": false,
+      "sample_age_status": "stale",
+      "max_sample_age_days": 45,
       "sample": {
         "type": "2 QB",
         "teams": 10,
         "rounds": 15,
-        "total_drafts": 187,
-        "start_date": "2026-09-08",
-        "end_date": "2026-10-08",
-        "age_days": 45,
-        "quality": "medium_sample"
+        "total_drafts": 506,
+        "start_date": "2026-09-05",
+        "end_date": "2026-10-05",
+        "age_days": 77,
+        "quality": "high_sample"
       },
       "diagnostics": {
-        "source_player_count": 131,
-        "normalized_player_count": 123,
+        "source_player_count": 174,
+        "normalized_player_count": 152,
         "source_position_counts": {
-          "DEF": 5,
-          "PK": 3,
-          "QB": 30,
-          "RB": 38,
-          "TE": 8,
-          "WR": 47
+          "DEF": 13,
+          "PK": 9,
+          "QB": 34,
+          "RB": 45,
+          "TE": 12,
+          "WR": 61
         },
         "excluded_position_counts": {
-          "DEF": 5,
-          "PK": 3
+          "DEF": 13,
+          "PK": 9
         },
         "normalized_rank_unique": true
       }
