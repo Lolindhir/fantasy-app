@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from identity_resolver import IdentityResolver  # noqa: E402
+from identity_resolver import IdentityResolver, active_token_index  # noqa: E402
 
 IDENTITIES = {"Players": [
     {"CanonicalPlayerID": "A", "IDs": {"Sleeper": "s1", "Tank01": "t1"}},
@@ -41,6 +41,14 @@ class Kernel(unittest.TestCase):
 
     def test_redirect_first(self):
         self.assertEqual(IdentityResolver("Sleeper", MAPPINGS, IDENTITIES, {"A": "Z"}).resolve("s1", 2026), ("Z", "resolved"))
+
+
+class ActiveIndex(unittest.TestCase):
+    def test_index_and_duplicate_owner_fails_closed(self):
+        self.assertEqual(active_token_index(IDENTITIES, "Sleeper")["s1"], "A")
+        dup = {"Players": [{"CanonicalPlayerID": "A", "IDs": {"Sleeper": "x"}}, {"CanonicalPlayerID": "B", "IDs": {"Sleeper": "x"}}]}
+        with self.assertRaises(ValueError):
+            active_token_index(dup, "Sleeper")
 
 
 if __name__ == "__main__":
