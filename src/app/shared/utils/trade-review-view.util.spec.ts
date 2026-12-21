@@ -67,7 +67,7 @@ describe('trade review view', () => {
     expect(b2.onward?.returned.length).toBe(1);
   });
 
-  it('shows a shared follow-up trade fully once and as a reference below the other assets', () => {
+  it('groups assets handed over in the same follow-up trade into one block with a shared chain total', () => {
     const base: TradeReviewAsset = { Kind: 'pick', Season: '2031', DraftType: 'Rookie', Round: 2, PickState: 'traded', OnwardTransactionID: 't2' };
     const followUp: TradeReviewFollowUp = {
       TransactionID: 't2', Season: '2030', Week: 5, EffectiveAt: 2,
@@ -75,12 +75,25 @@ describe('trade review view', () => {
       Returned: [player()]
     };
     const side = buildTradeReviewView(trade([base, { ...base, Round: 3 }], [followUp]), null).sides[0];
-    expect(side.blocks[0].chainTotal).toBe('20.0');
-    expect(side.blocks[0].chainStarter).toBe('12.5');
+    expect(side.blocks.length).toBe(1);
+    expect(side.blocks[0].mates.length).toBe(1);
+    expect(side.blocks[0].mates[0].onward).toBeNull();
+    expect(side.blocks[0].chainTotal).toBeNull();
+    expect(side.blocks[0].groupChainTotal).toBe('20.0');
+    expect(side.blocks[0].groupChainStarter).toBe('12.5');
     expect(side.blocks[0].onward?.repeated).toBe(false);
     expect(side.blocks[0].onward?.returned.length).toBe(1);
-    expect(side.blocks[1].onward?.repeated).toBe(true);
-    expect(side.blocks[1].onward?.returned.length).toBe(0);
+  });
+
+  it('keeps a single traded-on asset with its own chain total', () => {
+    const one: TradeReviewAsset = { Kind: 'pick', Season: '2031', DraftType: 'Rookie', Round: 2, PickState: 'traded', OnwardTransactionID: 't2' };
+    const followUp: TradeReviewFollowUp = {
+      TransactionID: 't2', Season: '2030', Week: 5, EffectiveAt: 2, Package: [], Returned: [player()]
+    };
+    const block = buildTradeReviewView(trade([one], [followUp]), null).sides[0].blocks[0];
+    expect(block.mates.length).toBe(0);
+    expect(block.chainTotal).toBe('20.0');
+    expect(block.groupChainTotal).toBeNull();
   });
 
   it('builds a sparkline only with at least two known weeks', () => {
