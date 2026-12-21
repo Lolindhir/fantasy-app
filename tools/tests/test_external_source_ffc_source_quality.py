@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parents[1]
@@ -78,6 +79,40 @@ class FantasyFootballCalculatorSourceQualityTests(unittest.TestCase):
                 phase="pre_regular_season",
                 observed_rows=100,
             )
+
+    def test_persisted_sample_ages_without_new_provider_bytes(self):
+        dataset_id = "redraft-2qb-10-team"
+        observation = {
+            "schema_version": 1, "source_id": "fantasy-football-calculator",
+            "technical_status": "success", "checked_at": "2026-11-22T04:22:00Z",
+            "datasets": {dataset_id: {
+                "dataset_id": dataset_id, "technical_status": "valid",
+                "coverage_status": "usable", "observed_rows": 123,
+                "minimum_usable_rows": 50, "expected_minimum_rows": 50,
+                "publishable": True,
+                "sample": {"start_date": "2026-09-08", "end_date": "2026-10-08", "age_days": 45},
+            }},
+        }
+        def evaluate(day):
+            return module.evaluate_observation_quality(
+                observation, source_id="fantasy-football-calculator",
+                dataset_id=dataset_id, as_of=datetime(2026, 11, day, 12, tzinfo=timezone.utc),
+            )
+        for legacy in (True, False):
+            if not legacy:
+                observation["datasets"][dataset_id].update(
+                    sample_age_status="current", max_sample_age_days=45,
+                )
+            self.assertTrue(evaluate(22)["publishable"])
+            self.assertFalse(evaluate(23)["publishable"])
+            self.assertEqual(46, evaluate(23)["sample_age_days"])
+            self.assertEqual(45, evaluate(23)["observed_sample_age_days"])
+            self.assertTrue(evaluate(22)["publishable"])
+        with self.assertRaises(module.FantasyFootballCalculatorQualityError):
+            evaluate(21)
+        observation["datasets"][dataset_id]["sample"]["end_date"] = "2026-10-09"
+        with self.assertRaises(module.FantasyFootballCalculatorQualityError):
+            evaluate(23)
 
 
 if __name__ == "__main__":

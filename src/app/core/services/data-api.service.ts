@@ -21,6 +21,7 @@ import type { PlayerAwardHistoryReadModel } from '../models/player-award-history
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
+import type { TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
 import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
 
@@ -121,6 +122,10 @@ export class DataApiService {
 
   getRivalryRaw(): Observable<RivalryReadModel> {
     return this.http.get<RivalryReadModel>('data/Rivalry.json');
+  }
+
+  getTradeReviewRaw(): Observable<TradeReviewReadModel> {
+    return this.http.get<TradeReviewReadModel>('data/TradeReview.json');
   }
 
   getTeamSeasonsRaw(): Observable<TeamSeasonsReadModel> {

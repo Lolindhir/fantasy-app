@@ -1,0 +1,75 @@
+import type { TradeReviewAsset, TradeReviewTrade } from '../../core/models/trade-review.models';
+import { buildSparkline, buildTradeReviewView, formatReviewPoints } from './trade-review-view.util';
+
+const player = (over: Partial<TradeReviewAsset> = {}): TradeReviewAsset => ({
+  Kind: 'player', Fate: 'held', PlayerID: 'p1', PlayerRef: { Name: 'Test Player', Position: 'RB' },
+  Direct: { TotalPoints: 20, StarterPoints: 12.5, RosteredWeeks: 4, StartedWeeks: 2, UnknownPointWeeks: 0 },
+  Onward: null, Value: { TotalPoints: 20, StarterPoints: 12.5 }, ...over
+});
+
+const trade = (received: TradeReviewAsset[]): TradeReviewTrade => ({
+  TransactionID: 't1', Season: '2030', Week: 3, EffectiveAt: 1,
+  Sides: [{
+    RosterID: 7, Received: received, Gave: [],
+    Value: { TotalPoints: 20, StarterPoints: 12.5 },
+    Series: [
+      { Season: '2030', Week: 3, TotalPoints: 5, StarterPoints: 0 },
+      { Season: '2030', Week: 4, TotalPoints: 20, StarterPoints: 12.5 }
+    ],
+    ThroughWeek: { Season: '2030', Week: 4 }
+  }]
+});
+
+describe('trade review view', () => {
+  it('formats points with one decimal and shows unknown as a dash, never 0', () => {
+    expect(formatReviewPoints(1234.5)).toBe('1,234.5');
+    expect(formatReviewPoints(0)).toBe('0.0');
+    expect(formatReviewPoints(null)).toBe('–');
+  });
+
+  it('maps a held player with started weeks and the through label', () => {
+    const view = buildTradeReviewView(trade([player()]), null);
+    expect(view.throughLabel).toBe('Through week 4, 2030');
+    const row = view.sides[0].rows[0];
+    expect(row.label).toBe('Test Player');
+    expect(row.detail).toBe('Started 2 of 4 weeks');
+    expect(row.total).toBe('20.0');
+    expect(row.starter).toBe('12.5');
+  });
+
+  it('describes open, drafted and traded-on picks with share notes', () => {
+    const open: TradeReviewAsset = {
+      Kind: 'pick', Season: '2031', DraftType: 'Rookie', Round: 2, PickState: 'open',
+      Direct: null, Onward: null, Value: { TotalPoints: null, StarterPoints: null }
+    };
+    const drafted: TradeReviewAsset = {
+      ...open, DraftType: 'Free_Agent', PickState: 'drafted',
+      DraftedPlayer: { PlayerID: 'p9', Name: 'Rookie One' },
+      Direct: { TotalPoints: 3, StarterPoints: 0, RosteredWeeks: 1, StartedWeeks: 0, UnknownPointWeeks: 0 },
+      Value: { TotalPoints: 3, StarterPoints: 0 }
+    };
+    const traded: TradeReviewAsset = {
+      ...open, PickState: 'traded', Fate: 'traded',
+      Onward: {
+        TransactionID: 't2', Season: '2030', Week: 5, ShareBasis: 'weighted', Share: 0.42,
+        Package: [{ Kind: 'pick', Id: 'x', WeightTotalPoints: null }, { Kind: 'player', Id: 'y', WeightTotalPoints: 10 }],
+        Returned: [player()], ReturnTotals: { TotalPoints: 20, StarterPoints: 12.5 },
+        SharedTotals: { TotalPoints: 8.4, StarterPoints: 5.3 }
+      },
+      Value: { TotalPoints: 8.4, StarterPoints: 5.3 }
+    };
+    const rows = buildTradeReviewView(trade([open, drafted, traded]), null).sides[0].rows;
+    expect(rows[0].detail).toBe('Open');
+    expect(rows[0].total).toBe('–');
+    expect(rows[1].label).toBe('2031 FA · R2');
+    expect(rows[1].detail).toBe('Drafted → Rookie One · Started 0 of 1 week');
+    expect(rows[2].detail).toBe('Traded on · 42% share, open pick counts 0 until drafted');
+    expect(rows[2].children.length).toBe(1);
+  });
+
+  it('builds a sparkline only with at least two known weeks', () => {
+    expect(buildSparkline(null)).toBeNull();
+    expect(buildSparkline([{ Season: '1', Week: 1, TotalPoints: 1, StarterPoints: 1 }])).toBeNull();
+    expect(buildSparkline(trade([]).Sides[0].Series)).toBe('0.0,17.0 60.0,1.0');
+  });
+});

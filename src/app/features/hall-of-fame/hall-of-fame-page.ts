@@ -43,17 +43,25 @@ export class HallOfFamePageComponent {
         const ids = Object.values(awards?.Leaders ?? {}).flatMap(leaders => (leaders ?? []).map(leader => leader.PlayerID));
         return forkJoin({
           // Award facts and historical portraits remain available without current identity enrichment.
-          players: this.dataService.getPlayerIdentitySummaries(ids).pipe(catchError(() => of([]))),
-          catalog: ids.length > 0 ? this.dataService.getAwardCatalog().pipe(catchError(() => of(null))) : of(null)
-        }).pipe(map(({ players, catalog }) => ({ awards, players, catalog })));
+          players: this.dataService.getPlayerIdentitySummaries(ids).pipe(catchError(() => of([])))
+        }).pipe(map(({ players }) => ({ awards, players, hasPlayerAwards: ids.length > 0 })));
       })
     ),
     lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
   }).pipe(
-    map(({ league, records, playerAwards: { awards, players, catalog }, lookup }) => ({
+    switchMap(context => {
+      const allTime = context.league.Standings.find(standing => standing.Season === 'AllTime');
+      const hasSeasonAwards = allTime?.LegacyHighlights?.some(fact => !!fact.DefinitionID)
+        || allTime?.AwardLegend?.some(fact => !!fact.CategoryID);
+      const hasRecords = !!context.records?.Records?.BiggestUpset;
+      const presentation = context.playerAwards.hasPlayerAwards || hasSeasonAwards || hasRecords
+        ? this.dataService.getAwardCatalog().pipe(catchError(() => of(null))) : of(null);
+      return presentation.pipe(map(catalog => ({ ...context, catalog })));
+    }),
+    map(({ league, records, playerAwards: { awards, players }, lookup, catalog }) => ({
       champions: buildHallOfFameChampions(league, lookup),
       sections: buildHallOfFameSections(league, league.Teams, records, awards, players, lookup, catalog),
-      allTime: buildLeagueLegacy(league, league.Teams)
+      allTime: buildLeagueLegacy(league, league.Teams, { catalog, lookup })
     }))
   );
 

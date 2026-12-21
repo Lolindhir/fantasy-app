@@ -1,0 +1,26 @@
+:host { display: block; min-width: 0; }
+
+.trade-review { padding: 8px 10px 10px; border-top: 1px solid #edf1f6; background: #fafbfd; color: #1c293d; }
+.trade-review__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.trade-review__side { min-width: 0; padding: 8px; border: 1px solid #e3e9f1; border-radius: 10px; background: #fff; }
+.trade-review__team { margin-bottom: 6px; --team-identity-avatar-size: 22px; --team-identity-title-font-size: 0.7rem; }
+.trade-review__totals { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; }
+.trade-review__totals div { display: flex; flex-direction: column; }
+.trade-review__totals dt { color: #78879b; font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.trade-review__totals dd { margin: 0; font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.trade-review__spark { width: 60px; height: 18px; margin-left: auto; }
+.trade-review__spark polyline { fill: none; stroke: #3975db; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trade-review__rows { list-style: none; margin: 0; padding: 0; }
+.trade-review__rows li + li { margin-top: 4px; }
+.trade-review__rows--nested { margin: 4px 0 0 10px; padding-left: 8px; border-left: 2px solid #e3e9f1; }
+.trade-review__row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.trade-review__row-copy { display: flex; flex-direction: column; min-width: 0; }
+.trade-review__row-copy strong { font-size: 0.78rem; overflow-wrap: anywhere; }
+.trade-review__row-copy small, .trade-review__row-points small { color: #78879b; font-size: 0.64rem; }
+.trade-review__row-points { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.trade-review__row-points b { font-size: 0.8rem; }
+.trade-review__through { margin: 8px 0 0; color: #78879b; font-size: 0.66rem; }
+
+@media (max-width: 600px) {
+  .trade-review__sides { grid-template-columns: minmax(0, 1fr); }
+}

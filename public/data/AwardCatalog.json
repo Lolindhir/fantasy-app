@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:d1fd9ce7319cf88caaa2b051eb04f6c70efa8e25c64a4b7ad199257a2edf2ae2",
+  "CatalogRevision": "sha256:c86dc0099be54e5a7c2c9ccc9f1536cd68bc4be8593e955122a952273060a20c",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -22,7 +22,13 @@
         "Category": {
           "ID": "regular-season",
           "Name": "Regular Season",
-          "Order": 2
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
         },
         "Order": 1
       },
@@ -83,7 +89,13 @@
         "Category": {
           "ID": "regular-season",
           "Name": "Regular Season",
-          "Order": 2
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
         },
         "Order": 2
       },
@@ -144,7 +156,13 @@
         "Category": {
           "ID": "regular-season",
           "Name": "Regular Season",
-          "Order": 2
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
         },
         "Order": 3
       },
@@ -205,7 +223,13 @@
         "Category": {
           "ID": "regular-season",
           "Name": "Regular Season",
-          "Order": 2
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
         },
         "Order": 4
       },
@@ -266,7 +290,13 @@
         "Category": {
           "ID": "special",
           "Name": "Special",
-          "Order": 1
+          "Order": 1,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F3AF"
+            ]
+          }
         },
         "Order": 5
       },
@@ -336,7 +366,13 @@
         "Category": {
           "ID": "regular-season",
           "Name": "Regular Season",
-          "Order": 2
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
         },
         "Order": 6
       },
@@ -767,7 +803,7 @@
       "RulePresentations": [
         {
           "RuleID": "league-legacy-v1",
-          "Description": null,
+          "Description": "Best all-time overall placement",
           "MetricDefinitions": [],
           "Templates": {
             "Value": "#1 Overall",
@@ -801,7 +837,7 @@
       "RulePresentations": [
         {
           "RuleID": "league-legacy-v1",
-          "Description": null,
+          "Description": "Best all-time regular-season table",
           "MetricDefinitions": [],
           "Templates": {
             "Value": "#1 Regular Season",
@@ -835,7 +871,7 @@
       "RulePresentations": [
         {
           "RuleID": "league-legacy-v1",
-          "Description": null,
+          "Description": "Most top-3 playoff finishes",
           "MetricDefinitions": [],
           "Templates": {
             "ValueSingular": "{Count} Podium",
@@ -872,7 +908,7 @@
       "RulePresentations": [
         {
           "RuleID": "league-legacy-v1",
-          "Description": null,
+          "Description": "Most historical season awards",
           "MetricDefinitions": [],
           "Templates": {
             "ValueSingular": "{Count} Award",
@@ -972,7 +1008,8 @@
           ],
           "Templates": {
             "Value": "{ChanceWholePercent}% win chance",
-            "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance."
+            "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance.",
+            "SeasonChance": "{ChanceWholePercent}% pregame win chance"
           }
         }
       ]
@@ -998,7 +1035,16 @@
         {
           "RuleID": "weekly-underdog-summary-v1",
           "Description": null,
-          "MetricDefinitions": []
+          "MetricDefinitions": [],
+          "Templates": {
+            "Beat": "beat",
+            "UpsetTag": "Upset",
+            "Chance": "{Chance} %",
+            "FavoriteFallback": "the favorite",
+            "Aria": "{Name}: {Winner} beat {Loser}",
+            "AriaUpset": "{Name} (upset): {Winner} beat {Loser}",
+            "AriaChanceSuffix": " with a {Chance} percent pregame chance"
+          }
         }
       ]
     },

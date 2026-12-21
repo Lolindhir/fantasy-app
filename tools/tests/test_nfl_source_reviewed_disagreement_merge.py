@@ -226,3 +226,35 @@ class NameVariantTests(unittest.TestCase):
         target["Names"] = {"otherperson"}
         with self.assertRaisesRegex(ValueError, "name is missing or differs"):
             verify_duplicate_pair(adjudication, target, duplicate, duplicate_id=DUP)
+
+
+class UnknownBirthDatePinTests(unittest.TestCase):
+    PIN = {"TargetBirthDate": "2002-12-05", "DuplicateBirthDate": "unknown", "Basis": "x"}
+
+    def _views(self, duplicate_birth):
+        dup = {"IDs": {"GSIS": {"KPE"}, "ESB": {"KPE"}}, "BirthDates": duplicate_birth, "Positions": {"RB"},
+               "Names": {"barikakpeenu"}}
+        target = {"IDs": {"GSIS": {"00-1"}, "ESB": {"KPE"}}, "BirthDates": {"2002-12-05"}, "Positions": {"RB"},
+                  "Names": {"barikakpeenu"}}
+        return target, dup
+
+    def _adjudication(self):
+        return {"AdjudicationID": "x", "TargetCanonicalPlayerID": TARGET, "ReviewedAttributeDisagreement": self.PIN,
+                "ReviewedProviderKeyDisagreement": {"Provider": "GSIS", "TargetExternalID": "00-1",
+                                                    "DuplicateExternalID": "KPE", "Basis": "ESB filed as GSIS"},
+                "IndependentAnchors": [{"Kind": "cross-provider-id-equality", "TargetProvider": "ESB",
+                                        "DuplicateProvider": "GSIS", "ExternalID": "KPE"}]}
+
+    def test_duplicate_without_birth_date_is_accepted_only_when_pinned_unknown(self) -> None:
+        from nfl_source_data_lib.current_identity_adjudications import (
+            _validate_attribute_disagreement, verify_duplicate_pair)
+        self.assertEqual("unknown", _validate_attribute_disagreement(
+            {"ReviewedAttributeDisagreement": self.PIN}, context="t")["DuplicateBirthDate"])
+        target, dup = self._views(set())
+        verify_duplicate_pair(self._adjudication(), target, dup, duplicate_id=DUP)
+        target, dup = self._views({"2002-12-05"})
+        with self.assertRaisesRegex(ValueError, "no birth date"):
+            verify_duplicate_pair(self._adjudication(), target, dup, duplicate_id=DUP)
+        with self.assertRaises(ValueError):
+            _validate_attribute_disagreement({"ReviewedAttributeDisagreement": {
+                "TargetBirthDate": "nonsense", "DuplicateBirthDate": "unknown", "Basis": "x"}}, context="t")

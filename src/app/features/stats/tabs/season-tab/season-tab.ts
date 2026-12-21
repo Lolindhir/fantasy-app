@@ -5,6 +5,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import type { SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../../../core/models/season-statistics.models';
+import { awardPresentation, renderAwardRuleTemplate, type AwardPresentation } from '../../../../core/models/award-catalog.models';
 import { DataService } from '../../../../core/services/data.service';
 import { TeamIdentityComponent, type TeamIdentityElement, type TeamIdentitySubject } from '../../../../shared/components/team-identity/team-identity';
 import { TeamSeasonService } from '../../../../shared/services/team-season.service';
@@ -51,6 +52,9 @@ interface SeasonStatsViewModel {
   /** True when any season carries lineup efficiency; otherwise the group is hidden. */
   hasEfficiency: boolean;
   upset(season: string): SeasonUpsetCard | null;
+  /** Catalogue-owned title and icon of the Biggest Upset card. */
+  upsetPresentation: AwardPresentation;
+  upsetChanceText(upset: SeasonUpsetCard): string;
   rows(season: string): SeasonStatsRow[];
   /** NFL team logo by canonical abbreviation. */
   nflLogos: ReadonlyMap<string, string>;
@@ -89,9 +93,11 @@ export class SeasonTabComponent {
     injury: this.dataService.getInjuryImpact(),
     nflTeams: this.dataService.getNflTeams(),
     stats: this.dataService.getAllSeasonStatistics(),
-    teamSeasons: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
+    teamSeasons: this.teamSeasons.getLookup().pipe(catchError(() => of(null))),
+    catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null))),
+    records: this.dataService.getLeagueRecords().pipe(catchError(() => of(null)))
   }).pipe(
-    map(({ league, injury, nflTeams, stats, teamSeasons }): SeasonStatsViewModel => {
+    map(({ league, injury, nflTeams, stats, teamSeasons, catalog, records }): SeasonStatsViewModel => {
       const history = buildSeasonHistory(league).seasons.filter(season => season.regularSeasonStandings.length > 0);
       const currentSeason = String(league.Season);
       const statsDocs = new Map<string, SeasonStatisticsReadModel>();
@@ -113,6 +119,9 @@ export class SeasonTabComponent {
         hasInjuryImpact: injurySeasons.size > 0,
         hasEfficiency: [...statsDocs.values()].some(doc => doc.Teams.some(team => team.LineupEfficiencyActual != null || team.ProjectionDelta != null)),
         upset: season => buildSeasonUpsetCard(statsDocs.get(season)),
+        upsetPresentation: awardPresentation(catalog, 'biggest-upset', records?.Model ?? null),
+        upsetChanceText: upset => renderAwardRuleTemplate(catalog, 'biggest-upset', records?.Model ?? '', 'SeasonChance',
+          { ChanceWholePercent: upset.chanceWholePercent }) ?? '',
         nflLogos: new Map(nflTeams.filter(team => team.Logo).map(team => [team.ID, team.Logo])),
         rows: season => {
           const cached = cache.get(season);

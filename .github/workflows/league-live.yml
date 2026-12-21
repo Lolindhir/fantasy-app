@@ -106,8 +106,8 @@ jobs:
       # Timestamps.json, data-derived/league-standings). A forced regeneration in a sparse clone is
       # byte-identical to the complete tree (player-stats only feeds NflStatsComplete, not LeagueScoredWeek).
       # rebuild_and_publish.py fetches and resets the branch tip itself, which honors the sparse profile;
-      # the generated-commit script lives in .github/scripts. C2b adds only the approved
-      # season-awards shadow and AwardCatalog delivery; new outputs may be absent on first fill.
+      # the generated-commit script lives in .github/scripts. C4 publishes standings facts v2,
+      # season-awards/history and AwardCatalog in this same scope; outputs may be absent on first fill.
       - name: Checkout repository (sparse, blobless)
         uses: actions/checkout@v4
         with:

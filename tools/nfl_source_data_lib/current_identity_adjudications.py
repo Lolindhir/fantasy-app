@@ -109,6 +109,7 @@ def non_gsis_decision_drift(decision: dict[str, Any], reason: str, message: str,
     return ReviewedDecisionDrift(decision, reason, message, token=token, outsiders=outsiders)
 
 
+_UNKNOWN_BIRTH_DATE = "unknown"
 _KEY_DISAGREEMENT_FIELDS = frozenset({"Provider", "TargetExternalID", "DuplicateExternalID", "Basis"})
 
 
@@ -146,7 +147,11 @@ def _validate_attribute_disagreement(item: dict[str, Any], *, context: str) -> d
         if (pair[0] in result) != (pair[1] in result):
             raise ValueError(f"{place}.{pair[0]} and {pair[1]} must be given together")
     if "TargetBirthDate" in result:
-        if date.fromisoformat(result["TargetBirthDate"]) == date.fromisoformat(result["DuplicateBirthDate"]):
+        date.fromisoformat(result["TargetBirthDate"])
+        # "unknown" pins a duplicate that carries no birth date at all (re-checked on every run).
+        if result["DuplicateBirthDate"] != _UNKNOWN_BIRTH_DATE and date.fromisoformat(
+            result["DuplicateBirthDate"]
+        ) == date.fromisoformat(result["TargetBirthDate"]):
             raise ValueError(f"{place} birth dates must differ")
     if "TargetName" in result and normalize_person_name(result["TargetName"]) == normalize_person_name(
         result["DuplicateName"]
@@ -402,6 +407,12 @@ def _validate_pair_rule_merge(
                 f"{context}.ReviewedEmptyShells must list distinct IDs that are also DuplicateCanonicalPlayerIDs"
             )
         extra["ReviewedEmptyShells"] = sorted(shells)
+    # A second duplicate of the same person that carries another ID of the same provider (an MFL double
+    # listing) contradicts the ID the first duplicate already moved to the target; the reviewed pin names
+    # both IDs exactly and is re-checked on every run.
+    key_disagreement = _validate_key_disagreement(item, context=context)
+    if key_disagreement:
+        extra["ReviewedProviderKeyDisagreement"] = key_disagreement
     return {
         **extra,
         "DuplicateCanonicalPlayerIDs": sorted(normalized_duplicates),
@@ -642,6 +653,13 @@ def verify_duplicate_pair(
         duplicate_values = {str(v) for v in duplicate_view.get(key) or set() if str(v or "").strip()}
         if field in pinned and pinned[field][0] in disagreement:
             t_key, d_key, norm = pinned[field]
+            if field == "BirthDate" and disagreement[d_key] == _UNKNOWN_BIRTH_DATE:
+                if norm(disagreement[t_key]) not in target_values or duplicate_values:
+                    reject(
+                        f"reviewed {field} disagreement no longer matches (target {sorted(target_values)}, "
+                        f"duplicate {sorted(duplicate_values)}; the duplicate must have no birth date)"
+                    )
+                continue
             # The merged candidate component can carry further variants of the same person (for
             # example the suffix-less name of the duplicate), so each side must contain its pinned value.
             if norm(disagreement[t_key]) not in target_values or norm(disagreement[d_key]) not in duplicate_values:

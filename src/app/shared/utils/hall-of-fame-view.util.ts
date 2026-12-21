@@ -2,11 +2,11 @@ import type { PlayerIdentitySummary } from '../../core/models/player.models';
 import type { TeamIdentitySubject } from '../components/team-identity/team-identity';
 import type { FantasyTeamSummary, LeagueSummary } from '../../core/models/league.models';
 import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award-history.models';
-import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import { awardPresentation, renderAwardRuleTemplate, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { LeagueRecordsReadModel } from '../../core/models/league-records.models';
 import type { TeamSeasonLookup } from '../services/team-season.service';
 import { DEFAULT_TEAM_AVATAR_SRC, getSeasonRingSrc } from './championship.util';
-import { buildLeagueLegacy, buildSeasonHistory, type LeagueLegacyHighlight } from './league-standings-view.util';
+import { buildLeagueLegacy, buildSeasonHistory, resolveSeasonAwardIdentity, type LeagueLegacyHighlight } from './league-standings-view.util';
 import { buildPlayerAwardHighlights } from './player-award-view.util';
 import { formatDecimal } from './season-statistics-view.util';
 
@@ -61,20 +61,16 @@ export function buildHallOfFameSections(
   catalog: AwardCatalogReadModel | null = null
 ): HallOfFameSections {
   const teamById = new Map(teams.map(team => [String(team.TeamID), team]));
-  const facts = league.Standings?.find(standing => standing.Season === 'AllTime')?.LegacyHighlights ?? [];
-  const legacy = buildLeagueLegacy(league, teams).highlights.map(item => {
-    const fact = facts.find(candidate => candidate.Key === item.key);
-    const team = fact ? teamById.get(String(fact.TeamID)) : undefined;
-    const display = item.key === 'ChampOfChamps'
-      ? { title: 'All-Time Leader', valueDisplay: '#1 Overall standings' }
-      : item.key === 'RegularSeasonKing'
-        ? { valueDisplay: '#1 Regular season standings' }
-        : item.key === 'PodiumMachine'
-          ? { valueDisplay: item.valueDisplay.replace(/Podium(s?)$/, 'Playoff podium$1') }
-          : item.key === 'AwardCollector'
-            ? { valueDisplay: item.valueDisplay.replace(/Awards$/, 'Season awards') }
-            : {};
-    return { ...item, ...display, team, teamInteractive: !!team };
+  const legacy = buildLeagueLegacy(league, teams, { catalog, lookup }, 'leaderboard').highlights.map(item => {
+    if (item.subject) {
+      const subject = item.subject;
+      const identity = resolveSeasonAwardIdentity(subject, lookup);
+      const current = teamById.get(String(subject.TeamID));
+      const interactive = !!identity && !!subject.OwnerID && lookup?.currentSeason === String(league.Season)
+        && String(subject.Season) === String(league.Season) && current?.OwnerID === subject.OwnerID;
+      return { ...item, team: identity ?? undefined, teamInteractive: interactive };
+    }
+    return { ...item, teamInteractive: false };
   });
 
   const upsetFact = records?.Records?.BiggestUpset;
@@ -103,12 +99,21 @@ export function buildHallOfFameSections(
     };
     const winner = side(upsetFact.WinnerTeamID, upsetFact.WinnerCanonicalLeagueRosterID, upsetFact.WinnerPoints);
     const loser = side(upsetFact.LoserTeamID, upsetFact.LoserCanonicalLeagueRosterID, upsetFact.LoserPoints);
-    const chance = Math.round(upsetFact.WinnerPregameWinProbability * 100);
-    bests.push({
-      key: 'biggest-upset', icon: '💥', title: 'Biggest Upset', owner: winner.team.Owner || '',
-      valueDisplay: `${chance}% win chance`,
-      reason: `${season} Week ${upsetFact.Week}: ${winner.team.Team} beat ${loser.team.Team} `
-        + `${formatDecimal(upsetFact.WinnerPoints, 2)}-${formatDecimal(upsetFact.LoserPoints, 2)} with a ${formatDecimal(upsetFact.WinnerPregameWinProbability * 100, 2)}% pregame win chance.`,
+    const rule = records?.Model ?? '';
+    const chancePercent = upsetFact.WinnerPregameWinProbability * 100;
+    const values = {
+      Season: season, Week: upsetFact.Week, WinnerTeam: winner.team.Team ?? '', LoserTeam: loser.team.Team ?? '',
+      WinnerPoints: formatDecimal(upsetFact.WinnerPoints, 2), LoserPoints: formatDecimal(upsetFact.LoserPoints, 2),
+      ChancePercent: formatDecimal(chancePercent, 2), ChanceWholePercent: Math.round(chancePercent)
+    };
+    const valueDisplay = renderAwardRuleTemplate(catalog, 'biggest-upset', rule, 'Value', values);
+    const reason = renderAwardRuleTemplate(catalog, 'biggest-upset', rule, 'Reason', values);
+    const presentation = awardPresentation(catalog, 'biggest-upset', rule);
+    // Without the catalogue text the card is omitted rather than rebuilt locally.
+    if (valueDisplay !== null && reason !== null) bests.push({
+      key: 'biggest-upset', icon: presentation.icon, title: presentation.label, owner: winner.team.Owner || '',
+      valueDisplay,
+      reason,
       team: winner.team, teamInteractive: winner.interactive,
       upset: { season, week: upsetFact.Week, winner, loser,
         pregameProbability: upsetFact.WinnerPregameWinProbability } });

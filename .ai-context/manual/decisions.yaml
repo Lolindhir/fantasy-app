@@ -3522,6 +3522,18 @@ decisions:
       permission or write prefix. Season awards and records are unchanged. Revert the writer and
       reader together to roll back; merge requires independent review and full CI/restore evidence.
 
+    amendmentC4: >-
+      Robert authorized the paired season cutover under Issue #1672 D1-D7. League-standings
+      SchemaVersion 2 carries only selected Standings facts, without Awards or the two award-only
+      annotations. Season-awards selects the unchanged configured Awards model once using facts,
+      predecessor and independently cut-off statistics, and owns season results, placement achievements
+      and cross-season history. Standings.json and RequestLeague use the same validated persisted family;
+      reject V1, mixed or missing siblings before App writes. Existing bounded standings writers and
+      clean-root restore run the same chain, without new paths, schedules or permissions. Legacy helpers
+      are explicit parity controls only. Rollback reverts producer and reader together and regenerates
+      through existing writers; no deletion. Independent review, green CI/Full restore and productive
+      readback remain required.
+
   - id: ADR-102
     title: Canonical provider mappings are stored sharded per provider behind one loader
     status: accepted
@@ -3610,3 +3622,27 @@ decisions:
       negative:
         - Playoff records of seasons with multi-week rounds change (2025: 10 games become 5); published Rivalry.json changes once.
         - A season whose playoff block cannot be built fails closed for the whole product (fail-soft in League Live).
+
+  - id: ADR-106
+    title: Trade review is a Shared Derived product with the central model trade-review-v1, based only on points
+    status: accepted
+    context: >-
+      The Moves page shows trades but not what each side got out of them. Issue #1910 asks for a neutral balance for the managers. Salary and market values are no
+      real value in this league and would mix opinion into the numbers (Robert, 2026-12-20).
+    decision: >-
+      Robert decided on 2026-12-20 (Issue #1910): a persisted Shared Derived product data-derived/league-trade-review/<CanonicalLeagueID>.json, one file per league with every
+      season, computed by the pure function tools/derived_data_lib/trade_review.py and the central, league-independent, versioned model trade-review-v1 (chosen per season in
+      data-meta, Models.TradeReview; all seasons choose the same model). Only points count: Total points (all points while the asset is on the receiving team's canonical matchup
+      roster of a league-scored week) and Starter points, plus rostered and started weeks. Roster membership comes from the canonical matchup rosters through the single loader
+      tools/league_matchup_roster_sources.py (preparation for #1618), the reusable tenure calculation lives in tools/derived_data_lib/roster_tenure.py (later reused by the draft
+      review). Only league-scored weeks (ADR-071) count, playoffs included; a drop ends the chain and a later return never counts. Trade tree for players and picks: when a received asset is traded on, what the
+      team receives for it is added; a package is split by weights (the Total points each given asset scored for the other team afterwards, an open pick weighs 0, all weights 0
+      give equal shares), the full return and the share are stored apart. A pick is open, traded on or drafted (the drafted player counts from the draft). The weekly progression is part
+      of the product ("through week X"). Missing evidence is null, never 0; the product names no winner and no grade. The only input besides the canonical sources are the persisted league-transactions and league-drafts products. The App file and the existing-writer publication follow in a separate, separately approved step (write prefix only in update-history.yml).
+    consequences:
+      positive:
+        - One neutral, reproducible trade balance for App, Fantasy Management and chat analyses; the model choice per season keeps old numbers stable.
+        - The matchup-roster loader and the tenure library are reusable for the draft review.
+      negative:
+        - The point balance follows the weekly shares of a package, so the series of a traded-on asset can move both ways.
+        - A drafted player dropped before his first week and picked up again by the same team counts, because the draft time is not week based (documented limitation).

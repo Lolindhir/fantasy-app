@@ -156,11 +156,11 @@
     </p>
 
     <article class="stats-card" *ngIf="vm.upset(season) as upset">
-      <span class="stats-card__icon" aria-hidden="true">💥</span>
+      <span class="stats-card__icon" aria-hidden="true">{{ vm.upsetPresentation.icon }}</span>
       <div class="stats-card__body">
-        <h3 class="stats-card__title">Biggest Upset <span class="stats-card__week">Week {{ upset.week }}</span></h3>
+        <h3 class="stats-card__title">{{ vm.upsetPresentation.label }} <span class="stats-card__week">Week {{ upset.week }}</span></h3>
         <p class="stats-card__text"><strong>{{ upset.winnerName }}</strong> beat {{ upset.loserName }} {{ upset.scoreDisplay }}</p>
-        <p class="stats-card__meta">{{ upset.chanceDisplay }} pregame win chance</p>
+        <p class="stats-card__meta">{{ vm.upsetChanceText(upset) }}</p>
       </div>
     </article>
   </section>

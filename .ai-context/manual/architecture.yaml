@@ -739,34 +739,34 @@ leagueStandingsSharedDerived:
   trackingIssue: 987
   logicalLayer: Shared Derived Data
   physicalPath: data-derived/league-standings/<CanonicalLeagueID>/<season>.json
-  identity: CanonicalLeagueID + Season + selected model IDs (Standings, Awards) + AsOf.LeagueScoredWeek
+  identity: CanonicalLeagueID + Season + selected Standings model ID + AsOf.LeagueScoredWeek (schema 2)
   models:
     implementation: tools/derived_data_lib/models/<kind>/v<N>.py
     ids:
       - standings-v1
-      - awards-v1
   inputs:
     - data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups)
     - data-meta/<CanonicalLeagueID>/metadata.json (model choice per season)
     - week finality (tools/derived_data_lib/week_finality.py, LeagueScoredWeek)
-    - the product of the previous season (Most Improved, all-time chain)
+    - earlier completed standings facts (all-time chain; Most Improved belongs to season-awards)
   consumers:
-    - public/data/Standings.json and the League.json Standings and Placements (consumer generators, after the cutover)
+    - public/data/Standings.json and the League.json Standings and Placements (validated facts plus season-awards/history)
+    - season-awards (sole season award selection and history owner)
     - tools/derived_data_lib/weekly_recaps.py neutral team order (formerly RequestWeeklyRecaps.ps1) and tools/league_history_sources.py draft order (after the cutover)
     - Fantasy Operations and Fantasy Management later
   rules:
     - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054).
-    - public/data keeps its contract (ADR-020, ADR-040); until the cutover (#987 step 4) the PowerShell generators stay productive.
+    - Table and placement values remain unchanged; C4 (ADR-101) delivers neutral award occurrences and persisted history through the shared renderer.
 
 leagueAwardsSharedDerived:
   contract: .ai-context/manual/league-awards.yaml
   architectureDecision: ADR-101
   trackingIssue: 1672
   logicalLayer: Shared Derived Data
-  phase: C3 weekly cutover; season awards remain C2b shadows
+  phase: C3 weekly and C4 season cutover (activation subject to merge and successful publication)
   rules:
     - Season and weekly award partitions and league-wide histories are reproducible, consumer-neutral projections of canonical inputs and existing award rules.
     - Historical attribution uses season-specific canonical identifiers; presentation definitions come from the code-owned catalogue.
-    - Team-week-performance remains the independent official weekly team-award owner; weekly awards own player award selection and history, and recaps are their compatibility projection. Standings and record owners remain unchanged.
+    - Team-week-performance remains the independent official weekly team-award owner; weekly awards own player award selection and history, and recaps are their compatibility projection. Season-awards owns season selection, achievements and history; standings owns facts only. Record owner remains unchanged.
     - No App read-model feedback; no new model selection or award eligibility rules.
   publication: Existing scoped rebuild-and-retry writers only; see workflow-publication.yaml.

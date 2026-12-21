@@ -18,7 +18,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # First-fill exception of #1672 C2b is complete: both awards products are published.
 PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset()
 
-OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact"})
+OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact", "league-trade-review"})
 
 
 def _readme_rows() -> dict[str, tuple[str, str, list[str]]]:

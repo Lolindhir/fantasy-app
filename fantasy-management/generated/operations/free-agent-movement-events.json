@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "dataset_id": "free-agent-movement-events",
-  "generated_at": "2026-12-20T04:46:55.539916Z",
-  "input_fingerprint": "17b2a4cb65a4a0fa43151dbd39c9313a4d631a2022fc31d2bb75a2df5f4cb963",
+  "generated_at": "2026-12-21T04:46:53.157516Z",
+  "input_fingerprint": "c3746f61de6bfd933acee997d7f019397e32c9db2dc25d61a540c009c7446d18",
   "source": {
     "movement_signals": {
       "path": "fantasy-management/generated/operations/free-agent-movement-signals.json",
       "dataset_id": "free-agent-movement-signals",
-      "input_fingerprint": "68ffbce6e4e37751fc9a4b3a0320261f2222a3391a48aee3457b2d38cc5548f6"
+      "input_fingerprint": "1ca16e1fb1ec1c0be5c90f4440348f7f5a0c0b0753023b9f7dea117552d88933"
     },
     "previous_movement_signals": {
       "status": "available",
-      "input_fingerprint": "7134cf2ad59c7a0bee72811a349cbdb79e0283f77f6c5088c046cd76730c5a37"
+      "input_fingerprint": "5b59dc354bf4c7673090b26e205e3086503cd75d8eaec9db13636b9847e0a5a9"
     },
     "comparison_policy": "stable material state ignores window churn; pure materiality-contract migrations with identical evidence are silently rebaselined; contract plus evidence changes fail open"
   },
@@ -23,16 +23,14 @@
       "TE",
       "WR"
     ],
-    "current_discovery_count": 216,
-    "previous_discovery_count": 210,
-    "event_count": 7,
+    "current_discovery_count": 209,
+    "previous_discovery_count": 208,
+    "event_count": 1,
     "event_type_counts": {
-      "changed": 1,
-      "new": 6
+      "new": 1
     },
     "event_priority_counts": {
-      "high": 1,
-      "medium": 6
+      "medium": 1
     },
     "baseline_mode": "comparison"
   },
@@ -40,101 +38,19 @@
     "status": "not_needed",
     "current_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
     "previous_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
-    "current_evidence_fingerprint": "b8f36f024cb22f326691e3e7456e100e91e3249ab9d1f08be3aa9c8d2e33e3f0",
-    "previous_evidence_fingerprint": "ac75a46f0c1c577138827b77a83b5f7d5837bf117cee7f997ac165eb48d803cf",
+    "current_evidence_fingerprint": "43545cdabe471970761d0f16b1b50716be5993424580e67e58c3f81f55aa06b9",
+    "previous_evidence_fingerprint": "60e90ae033c613e6157dc88e1e1834b60a42f0bdde45604bba770baa88fc2d9f",
     "contract_changed": false,
     "evidence_changed": true,
-    "comparison_event_count_before_suppression": 7,
+    "comparison_event_count_before_suppression": 1,
     "suppressed_event_count": 0,
     "suppressed_event_type_counts": {}
   },
   "events": [
     {
-      "player_id": "12641",
-      "name": "Jaylin Lane",
-      "position": "WR",
-      "event_type": "changed",
-      "event_priority": "high",
-      "current_research_priority": "high",
-      "previous_research_priority": "medium",
-      "current_state_hash": "a9cb7a4e42d99f4b76cedbd93d92dd9ea8c7ccf8dd5ac649156dc1c3652dc94d",
-      "previous_state_hash": "d612b34a5b166f96ab8b4988f6d4742eb76546f6825874e8ac446302b885bbe9",
-      "changed_dimensions": [
-        "research_priority",
-        "structural_change"
-      ],
-      "current_material_families": [
-        "dynasty_market",
-        "role_opportunity"
-      ],
-      "previous_material_families": [
-        "dynasty_market"
-      ],
-      "current_replacement_classification": "below_rostered_boundary",
-      "previous_replacement_classification": "below_rostered_boundary",
-      "threshold_summary": [
-        {
-          "family": "dynasty_market",
-          "kind": "overall_rank_movement",
-          "severity": "medium",
-          "direction": "down"
-        },
-        {
-          "family": "dynasty_market",
-          "kind": "tier_change",
-          "severity": "high",
-          "direction": null
-        }
-      ],
-      "cross_signal_summary": [],
-      "structural_changes": [
-        {
-          "family": "role_opportunity",
-          "kind": "depth_chart_order_change",
-          "severity": "medium",
-          "from": 10,
-          "to": 11
-        }
-      ],
-      "final_roster_recommendation": null
-    },
-    {
-      "player_id": "5230",
-      "name": "Mike Badgley",
+      "player_id": "13545",
+      "name": "Trey Smack",
       "position": "K",
-      "event_type": "new",
-      "event_priority": "medium",
-      "current_research_priority": "medium",
-      "previous_research_priority": null,
-      "current_state_hash": "9554882cda149498f621141e011db1f46a3eb016bc1bda825d38c728d99db19f",
-      "previous_state_hash": null,
-      "changed_dimensions": [
-        "new_discovery",
-        "structural_change"
-      ],
-      "current_material_families": [
-        "role_opportunity"
-      ],
-      "previous_material_families": [],
-      "current_replacement_classification": "unknown",
-      "previous_replacement_classification": null,
-      "threshold_summary": [],
-      "cross_signal_summary": [],
-      "structural_changes": [
-        {
-          "family": "role_opportunity",
-          "kind": "depth_chart_order_change",
-          "severity": "medium",
-          "from": 2,
-          "to": 1
-        }
-      ],
-      "final_roster_recommendation": null
-    },
-    {
-      "player_id": "11647",
-      "name": "Kimani Vidal",
-      "position": "RB",
       "event_type": "new",
       "event_priority": "medium",
       "current_research_priority": "medium",
@@ -142,165 +58,15 @@
       "current_state_hash": "3e108c2681e3f6eb8056305bf39fcceae0ee3f0f625294a6f6f58a8f4630e706",
       "previous_state_hash": null,
       "changed_dimensions": [
-        "new_discovery",
-        "structural_change"
+        "new_discovery"
       ],
-      "current_material_families": [
-        "role_opportunity"
-      ],
+      "current_material_families": [],
       "previous_material_families": [],
       "current_replacement_classification": "at_or_above_rostered_boundary",
       "previous_replacement_classification": null,
       "threshold_summary": [],
       "cross_signal_summary": [],
-      "structural_changes": [
-        {
-          "family": "role_opportunity",
-          "kind": "depth_chart_order_change",
-          "severity": "medium",
-          "from": 6,
-          "to": 7
-        }
-      ],
-      "final_roster_recommendation": null
-    },
-    {
-      "player_id": "4274",
-      "name": "David Moore",
-      "position": "WR",
-      "event_type": "new",
-      "event_priority": "medium",
-      "current_research_priority": "medium",
-      "previous_research_priority": null,
-      "current_state_hash": "9554882cda149498f621141e011db1f46a3eb016bc1bda825d38c728d99db19f",
-      "previous_state_hash": null,
-      "changed_dimensions": [
-        "new_discovery",
-        "structural_change"
-      ],
-      "current_material_families": [
-        "role_opportunity"
-      ],
-      "previous_material_families": [],
-      "current_replacement_classification": "unknown",
-      "previous_replacement_classification": null,
-      "threshold_summary": [],
-      "cross_signal_summary": [],
-      "structural_changes": [
-        {
-          "family": "role_opportunity",
-          "kind": "depth_chart_order_change",
-          "severity": "medium",
-          "from": null,
-          "to": 5
-        },
-        {
-          "family": "role_opportunity",
-          "kind": "depth_chart_position_change",
-          "severity": "medium",
-          "from": null,
-          "to": "SWR"
-        }
-      ],
-      "final_roster_recommendation": null
-    },
-    {
-      "player_id": "7587",
-      "name": "Dyami Brown",
-      "position": "WR",
-      "event_type": "new",
-      "event_priority": "medium",
-      "current_research_priority": "medium",
-      "previous_research_priority": null,
-      "current_state_hash": "798ade1490e2932b9f4790e7c767ad93961be511c40834f1fce047b7c1a658a9",
-      "previous_state_hash": null,
-      "changed_dimensions": [
-        "new_discovery",
-        "structural_change"
-      ],
-      "current_material_families": [
-        "role_opportunity"
-      ],
-      "previous_material_families": [],
-      "current_replacement_classification": "near_rostered_boundary",
-      "previous_replacement_classification": null,
-      "threshold_summary": [],
-      "cross_signal_summary": [],
-      "structural_changes": [
-        {
-          "family": "role_opportunity",
-          "kind": "depth_chart_order_change",
-          "severity": "medium",
-          "from": 7,
-          "to": 8
-        }
-      ],
-      "final_roster_recommendation": null
-    },
-    {
-      "player_id": "13760",
-      "name": "Jaden Bradley",
-      "position": "WR",
-      "event_type": "new",
-      "event_priority": "medium",
-      "current_research_priority": "medium",
-      "previous_research_priority": null,
-      "current_state_hash": "9554882cda149498f621141e011db1f46a3eb016bc1bda825d38c728d99db19f",
-      "previous_state_hash": null,
-      "changed_dimensions": [
-        "new_discovery",
-        "structural_change"
-      ],
-      "current_material_families": [
-        "role_opportunity"
-      ],
-      "previous_material_families": [],
-      "current_replacement_classification": "unknown",
-      "previous_replacement_classification": null,
-      "threshold_summary": [],
-      "cross_signal_summary": [],
-      "structural_changes": [
-        {
-          "family": "role_opportunity",
-          "kind": "depth_chart_order_change",
-          "severity": "medium",
-          "from": 11,
-          "to": 5
-        }
-      ],
-      "final_roster_recommendation": null
-    },
-    {
-      "player_id": "11650",
-      "name": "Luke McCaffrey",
-      "position": "WR",
-      "event_type": "new",
-      "event_priority": "medium",
-      "current_research_priority": "medium",
-      "previous_research_priority": null,
-      "current_state_hash": "596e094c67d6ed9d08d668eaff5c2ab7ed064e8d2036b54186dcb23a98bc016a",
-      "previous_state_hash": null,
-      "changed_dimensions": [
-        "new_discovery",
-        "structural_change"
-      ],
-      "current_material_families": [
-        "role_opportunity"
-      ],
-      "previous_material_families": [],
-      "current_replacement_classification": "below_rostered_boundary",
-      "previous_replacement_classification": null,
-      "threshold_summary": [],
-      "cross_signal_summary": [],
-      "structural_changes": [
-        {
-          "family": "role_opportunity",
-          "kind": "depth_chart_order_change",
-          "severity": "medium",
-          "from": 9,
-          "to": 10
-        }
-      ],
+      "structural_changes": [],
       "final_roster_recommendation": null
     }
   ],

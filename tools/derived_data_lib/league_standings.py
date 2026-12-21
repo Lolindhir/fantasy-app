@@ -11,6 +11,7 @@ from typing import Any, Sequence
 
 PRODUCT = "league-standings"
 SCHEMA_VERSION = 1
+FACTS_SCHEMA_VERSION = 2  # C4 candidate; active v1 publication is unchanged.
 
 
 @dataclass(frozen=True)
@@ -61,19 +62,15 @@ def add_validated_weekly_streaks(
     return result
 
 
-def build_season(
+def build_season_facts(
     inputs: SeasonInputs,
     standings_model: Any,
-    awards_model: Any,
-    previous: dict[str, Any] | None,
     completed_before: Sequence[dict[str, Any]],
-    season_statistics: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Product document of one season.
+    """C4 candidate: assemble only standings facts, without selecting awards.
 
-    ``previous``: the document of the previous manifest season (Most Improved) or None. ``completed_before``:
-    the documents of all earlier completed seasons, newest first (all-time chain). ``season_statistics``: the persisted
-    season-statistics document of this season, given only to award models with ``NEEDS_SEASON_STATISTICS`` (awards-v2, awards-v3) or None.
+    The completed-season chain is consumed exclusively by the standings model.
+    SchemaVersion 2 is not written by any active producer in this checkpoint.
     """
     teams = sorted(inputs.teams, key=lambda t: t["TeamID"])
     completed_weeks = min(inputs.league_scored_week, inputs.regular_season_games)
@@ -88,19 +85,12 @@ def build_season(
         standings_model.weekly_movements(tables, team_ids),
     )
     playoffs = standings_model.playoff_standings(inputs.winners_bracket, inputs.losers_bracket, teams)
-    if getattr(awards_model, "NEEDS_SEASON_STATISTICS", False):
-        awards, annotations = awards_model.compute(rows, playoffs, previous, season_statistics)
-    else:
-        awards, annotations = awards_model.compute(rows, playoffs, previous)
-    for row in rows:
-        row.update(annotations.get(row["TeamID"], {}))
-
     document: dict[str, Any] = {
-        "SchemaVersion": SCHEMA_VERSION,
+        "SchemaVersion": FACTS_SCHEMA_VERSION,
         "Product": PRODUCT,
         "CanonicalLeagueID": inputs.league_id,
         "Season": inputs.season,
-        "Models": {"Standings": standings_model.MODEL_ID, "Awards": awards_model.MODEL_ID},
+        "Models": {"Standings": standings_model.MODEL_ID},
         "LeagueStatus": inputs.league_status,
         "IsCompleted": inputs.is_completed,
         "RegularSeasonGames": inputs.regular_season_games,
@@ -115,7 +105,6 @@ def build_season(
         "RegularSeason": rows,
         "Weeks": tables,
         "Playoffs": playoffs,
-        "Awards": awards,
     }
     chain = list(completed_before)
     through = chain[0]["Season"] if chain else None
@@ -126,6 +115,35 @@ def build_season(
     document["AllTime"] = {"ThroughSeason": through, "Playoffs": all_time["Playoffs"], "RegularSeason": all_time["RegularSeason"]}
     return document
 
+
+def build_season(
+    inputs: SeasonInputs,
+    standings_model: Any,
+    awards_model: Any,
+    previous: dict[str, Any] | None,
+    completed_before: Sequence[dict[str, Any]],
+    season_statistics: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Legacy v1 assembly until the atomic C4 writer/reader cutover.
+
+    Preserve the existing annotations, model metadata and serialized key order.
+    Award selection is still called here by the old producer; the facts-only
+    candidate is independently testable and has no production writer yet.
+    """
+    document = build_season_facts(inputs, standings_model, completed_before)
+    rows, playoffs = document["RegularSeason"], document["Playoffs"]
+    if getattr(awards_model, "NEEDS_SEASON_STATISTICS", False):
+        awards, annotations = awards_model.compute(rows, playoffs, previous, season_statistics)
+    else:
+        awards, annotations = awards_model.compute(rows, playoffs, previous)
+    for row in rows:
+        row.update(annotations.get(row["TeamID"], {}))
+    document["SchemaVersion"] = SCHEMA_VERSION
+    document["Models"]["Awards"] = awards_model.MODEL_ID
+    all_time = document.pop("AllTime")
+    document["Awards"] = awards
+    document["AllTime"] = all_time
+    return document
 
 def draft_order_placements(documents: dict[int, dict[str, Any]]) -> list[dict[str, Any]]:
     """Product-neutral placement view for the draft-order rules (Issue #1263 CP2, finding F3).

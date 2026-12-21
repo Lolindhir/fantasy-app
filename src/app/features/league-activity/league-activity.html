@@ -116,6 +116,9 @@
                   density="compact"
                   [drafts]="vm.Drafts"
                   [teams]="vm.Teams"
+                  [tradeReview]="vm.TradeReviews.get(transaction.TransactionID) ?? null"
+                  [reviewThroughWeek]="vm.ReviewThroughWeek"
+                  [reviewOpen]="openReviewOnLink && isLinkedTransaction(transaction.TransactionID)"
                 />
               }
             </div>

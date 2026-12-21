@@ -71,28 +71,34 @@ export interface RegularSeasonTeam {
   RegularSeasonWins?: number;
 }
 
-export interface AwardType {
-  Name: string;
-  DisplayText: string;
+/** C4 neutral result identity; provider TeamID is scoped to the recorded season. */
+export interface SeasonAwardSubject {
+  Kind: 'team';
+  Season: number;
+  CanonicalLeagueSeasonID: string;
+  CanonicalLeagueRosterID: string | null;
+  TeamID: number;
+  CanonicalLeagueMemberID: string | null;
+  OwnerID: string | null;
+  CanonicalPlayerID: null;
+  PlayerID: null;
+  IdentityState: 'verified' | 'unavailable' | 'ambiguous';
+  AttributionState: string;
+}
+
+export interface SeasonAwardOccurrence {
+  DefinitionID: string;
+  RuleID: string | null;
+  SourceRef?: Readonly<Record<string, unknown>>;
+  Finality: 'provisional' | 'final' | 'unknown';
+  Period: { Kind: 'season'; Season: number; Scope: string };
+  Subject: SeasonAwardSubject;
+  Metrics: Array<{ ID: string; Value: string | number | null; Unit: string; Precision?: number }>;
+  StatDisplay: string | null;
   Order: number;
 }
 
-export interface RawAward {
-  Name: string;
-  Type: AwardType;
-  IconUnicode: string;
-  StatDisplay: string;
-}
-
-export interface Award extends RawAward {
-  Icon: string;
-}
-
-export interface AwardInStanding extends Award {
-  TeamID: string | number;
-  Owner: string;
-  TeamName: string | null;
-}
+export type StandingAward = SeasonAwardOccurrence;
 
 /** Validated and centrally ranked regular-season standing after one scored week. */
 export interface StandingWeekTeam {
@@ -111,31 +117,35 @@ export interface StandingWeek {
   Teams: StandingWeekTeam[];
 }
 
-export interface LegacyHighlightFact {
-  Key: 'ChampOfChamps' | 'RegularSeasonKing' | 'PodiumMachine' | 'AwardCollector';
-  TeamID: string | number;
-  /** Only for podium or award count. */
+export interface LeagueLegacyOccurrence {
+  DefinitionID: string;
+  RuleID: string;
+  Subject: SeasonAwardSubject;
   Count?: number;
+  Presentation: { Value: string; LeaderboardValue: string };
 }
 
-export interface AwardLegendFact {
-  Key: string;
-  DisplayText: string;
-  IconUnicode: string;
-  Order: number;
+export interface AwardLegendOccurrence {
+  DefinitionID: string;
+  RuleID: string;
+  CategoryID: string;
   Occurrences: number;
 }
+
+export type StandingLegacyHighlight = LeagueLegacyOccurrence;
+export type StandingAwardLegend = AwardLegendOccurrence;
 
 export interface Standing {
   Season: string;
   Playoffs?: PlayoffTeam[] | null;
   RegularSeason: RegularSeasonTeam[];
-  Awards?: AwardInStanding[];
+  Awards?: StandingAward[];
+  Achievements?: SeasonAwardOccurrence[];
   /** Shared Derived current season only; absent in older App publications. */
   Weeks?: StandingWeek[];
   /** AllTime-only consumer projections; absent in older App publications. */
-  LegacyHighlights?: LegacyHighlightFact[];
-  AwardLegend?: AwardLegendFact[];
+  LegacyHighlights?: StandingLegacyHighlight[];
+  AwardLegend?: StandingAwardLegend[];
 }
 
 export interface RawLeague {
