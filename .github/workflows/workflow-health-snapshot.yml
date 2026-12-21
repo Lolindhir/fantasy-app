@@ -20,9 +20,15 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      # Issue #1263 G5 E6: the snapshot reads only the policy, the scheduler schedule, the workflow inventory and
-      # tools/, and writes only workflow-health.json on the isolated state branch. A sparse/blobless checkout skips
-      # the multi-gigabyte data trees (about 48 s of a 100 s run, 48 runs a day). /workflow-health.json keeps the
+      - name: Record source checkout cutoff
+        id: source-cutoff
+        shell: bash
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      # Issue #1263 G5 E6 / #1818: the snapshot reads the policy, schedule, workflow inventory, tools/,
+      # six provider heartbeats, one quality observation, the registry and canonical schedule partitions.
+      # It writes only workflow-health.json on the isolated state branch. Sparse/blobless checkout still skips
+      # the multi-gigabyte source, derived and App data trees. /workflow-health.json keeps the
       # state-branch switch of the publish step free of sparse-path conflicts. An incomplete profile falls back to a
       # complete checkout (verify step below). Token, concurrency, permissions and the publish step are unchanged.
       - name: Checkout main (sparse, blobless)
@@ -36,6 +42,15 @@ jobs:
             /.github/
             /tools/
             /.ai-context/manual/workflow-monitoring.yaml
+            /data-source/market/_status/fantasypros.json
+            /data-source/market/_status/fantasycalc.json
+            /data-source/market/_status/fantasy-football-calculator.json
+            /data-source/market/_status/fftoday.json
+            /data-source/market/_status/cbs-sports.json
+            /data-source/market/_status/sleeper.json
+            /data-source/providers/fantasy-football-calculator/observation.json
+            /data-source/external-registry.json
+            /data-source/nfl/schedules/
             /workflow-health.json
 
       - name: Verify sparse inputs (fall back to a complete checkout)
@@ -47,6 +62,16 @@ jobs:
           for path in tools/build_workflow_health_snapshot.py tools/tests/test_build_workflow_health_snapshot.py .ai-context/manual/workflow-monitoring.yaml .github/workflow-schedules.json .github/workflows; do
             [[ -e "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
+          # A truly absent provider file is evidence, not a reason to require
+          # a full checkout; a tracked file hidden by a broken sparse profile is.
+          for path in data-source/market/_status/{fantasypros,fantasycalc,fantasy-football-calculator,fftoday,cbs-sports,sleeper}.json data-source/providers/fantasy-football-calculator/observation.json data-source/external-registry.json; do
+            if git cat-file -e "HEAD:$path" 2>/dev/null && [[ ! -f "$path" ]]; then
+              echo "::warning::Missing tracked sparse provider input: $path"; missing=1
+            fi
+          done
+          if git cat-file -e HEAD:data-source/nfl/schedules 2>/dev/null && [[ ! -d data-source/nfl/schedules ]]; then
+            echo "::warning::Missing tracked canonical schedules"; missing=1
+          fi
           if (( missing != 0 )); then
             git sparse-checkout disable
             echo "- Snapshot checkout: sparse profile incomplete, complete checkout used" >> "$GITHUB_STEP_SUMMARY"
@@ -66,10 +91,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git fetch --depth=1 origin workflow-health-state:refs/remotes/origin/workflow-health-state; then
-            git show origin/workflow-health-state:workflow-health.json > /tmp/previous-workflow-health.json || true
+          state_ref=refs/heads/workflow-health-state
+          # Exit 2 is a positive no-matching-ref result. Transport/auth errors
+          # must not erase the previous snapshot's incident continuity.
+          if git ls-remote --exit-code --heads origin "$state_ref" >/dev/null; then
+            git fetch --depth=1 origin "$state_ref:refs/remotes/origin/workflow-health-state"
+            git show origin/workflow-health-state:workflow-health.json > /tmp/previous-workflow-health.json
           else
-            echo "workflow-health-state branch is missing; the publish step will initialize it."
+            status=$?
+            if [[ "$status" != 2 ]]; then
+              echo "::error::Could not establish whether workflow-health-state exists (exit $status)."
+              exit "$status"
+            fi
+            echo "workflow-health-state branch is confirmed absent; the publish step will initialize it."
           fi
 
       - name: Test snapshot logic
@@ -85,7 +119,8 @@ jobs:
             --repository "${GITHUB_REPOSITORY}"
             --policy .ai-context/manual/workflow-monitoring.yaml
             --output /tmp/workflow-health.json
-            --source-sha "${GITHUB_SHA}"
+            --source-sha "$(git rev-parse HEAD)"
+            --checkout-cutoff "${{ steps.source-cutoff.outputs.at }}"
           )
           if [[ -f /tmp/previous-workflow-health.json ]]; then
             args+=(--previous-snapshot /tmp/previous-workflow-health.json)
@@ -96,7 +131,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git fetch --depth=1 origin workflow-health-state:refs/remotes/origin/workflow-health-state; then
+          # Publish on exactly the previously read state, not a newer parent
+          # fetched after evaluation. A non-fast-forward push fails closed.
+          if [[ -f /tmp/previous-workflow-health.json ]]; then
             git switch -C workflow-health-state origin/workflow-health-state
           else
             git switch --orphan workflow-health-state
