@@ -231,22 +231,22 @@ class _Reviewer:
         order: list[_Node] = []
         stack = list(reversed(roots))
         while stack:
-            node = stack.pop()
-            if node.key in seen:
+            entry = stack.pop()
+            if entry.key in seen:
                 continue
-            seen.add(node.key)
-            order.append(node)
-            if node.onward:
-                stack.extend(reversed(node.onward["returned"]))
+            seen.add(entry.key)
+            order.append(entry)
+            if entry.onward:
+                stack.extend(reversed(entry.onward["returned"]))
         return order, [n for n in order if n.onward]
 
     @staticmethod
     def value_of(nodes: list[_Node]) -> tuple[float | None, float | None]:
         total: float | None = None
         starter: float | None = None
-        for node in nodes:
-            total = _add(total, node.direct["TotalPoints"] if node.direct else None)
-            starter = _add(starter, node.direct["StarterPoints"] if node.direct else None)
+        for entry in nodes:
+            total = _add(total, entry.direct["TotalPoints"] if entry.direct else None)
+            starter = _add(starter, entry.direct["StarterPoints"] if entry.direct else None)
         return total, starter
 
     # --- serialization -----------------------------------------------------------------------------------------------------------------------
@@ -278,17 +278,17 @@ class _Reviewer:
     def chain_docs(self, handed_on: list[_Node]) -> list[dict[str, Any]]:
         """The follow-up trades of one review, each once: the package (flagging what belongs to the review) and the full return."""
         by_tx: dict[str, list[_Node]] = {}
-        for node in handed_on:
-            by_tx.setdefault(node.onward["tx"]["TransactionID"], []).append(node)
+        for entry in handed_on:
+            by_tx.setdefault(entry.onward["tx"]["TransactionID"], []).append(entry)
         docs: list[dict[str, Any]] = []
         for tx_id in sorted(by_tx, key=lambda t: self.index[t]):
             nodes = by_tx[tx_id]
             first = nodes[0].onward
             members: set[tuple[str, str]] = set()
-            for node in nodes:
-                members.add((node.kind, node.ident))
-                if node.drafted:
-                    members.add((PLAYER, str(node.drafted["PlayerID"])))
+            for entry in nodes:
+                members.add((entry.kind, entry.ident))
+                if entry.drafted:
+                    members.add((PLAYER, str(entry.drafted["PlayerID"])))
             package = []
             for kind, ident, _g, _r in first["package"]:
                 item = _gave_doc(kind, ident, self.inputs, self.pick_index)
@@ -296,8 +296,8 @@ class _Reviewer:
                 package.append(item)
             returned: list[_Node] = []
             seen_keys: set[tuple[int, str, str, int]] = set()
-            for node in nodes:
-                for child in node.onward["returned"]:
+            for entry in nodes:
+                for child in entry.onward["returned"]:
                     if child.key not in seen_keys:
                         seen_keys.add(child.key)
                         returned.append(child)
