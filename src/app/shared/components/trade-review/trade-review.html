@@ -57,7 +57,7 @@
   }
 </ng-template>
 
-<ng-template #rowTpl let-block let-chain="chain">
+<ng-template #rowTpl let-block let-chain="chain" let-mate="mate">
   <div class="trade-review__row">
     <ng-container *ngTemplateOutlet="iconTpl; context: { kind: block.kind, playerId: block.playerId, pickRound: block.pickRound, position: block.position, draftedPlayerId: block.draftedPlayerId }" />
     <span class="trade-review__row-copy">
@@ -65,13 +65,15 @@
       @if (block.detail) { <small>{{ block.detail }}</small> }
     </span>
     <span class="trade-review__row-points">
-      @if (chain && block.total === "–" && block.chainTotal) {
-        <b>{{ block.chainTotal }}</b>
-        <small>{{ block.chainStarter }} as starter · chain</small>
+      @if (mate && block.total === "–") {
+        <!-- the shared chain total is shown on the first row of the group -->
+      } @else if (chain && block.total === "–" && (block.groupChainTotal || block.chainTotal)) {
+        <b>{{ block.groupChainTotal || block.chainTotal }}</b>
+        <small>{{ block.groupChainTotal ? block.groupChainStarter : block.chainStarter }} as starter · chain</small>
       } @else {
         <b>{{ block.total }}</b>
         @if (block.starter !== "–") { <small>{{ block.starter }} as starter</small> }
-        @if (chain && block.chainTotal) { <small>Chain {{ block.chainTotal }} · {{ block.chainStarter }} as starter</small> }
+        @if (chain && (block.groupChainTotal || block.chainTotal)) { <small>Chain {{ block.groupChainTotal || block.chainTotal }} · {{ block.groupChainTotal ? block.groupChainStarter : block.chainStarter }} as starter</small> }
       }
     </span>
   </div>
@@ -81,15 +83,12 @@
   <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: block, chain: true }" />
   @for (mate of block.mates; track mate.key) {
     <div class="trade-review__mate">
-      <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: mate, chain: false }" />
+      <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: mate, chain: false, mate: true }" />
     </div>
   }
   @if (block.onward; as onward) {
     <div class="trade-review__onward">
       <p class="trade-review__onward-title">{{ onward.title }}</p>
-      @if (block.groupChainTotal) {
-        <p class="trade-review__group-chain">Together traded on: chain {{ block.groupChainTotal }} · {{ block.groupChainStarter }} as starter</p>
-      }
       <p class="trade-review__handed">
         With:
         @for (item of onward.handed; track $index) {
