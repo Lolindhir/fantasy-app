@@ -58,9 +58,14 @@
       @if (block.detail) { <small>{{ block.detail }}</small> }
     </span>
     <span class="trade-review__row-points">
-      <b>{{ block.total }}</b>
-      @if (block.starter !== "–") { <small>{{ block.starter }} as starter</small> }
-      @if (block.chainTotal; as chain) { <small class="trade-review__chain">Chain {{ chain }} · {{ block.chainStarter }} as starter</small> }
+      @if (block.total === "–" && block.chainTotal) {
+        <b>{{ block.chainTotal }}</b>
+        <small>{{ block.chainStarter }} as starter · chain</small>
+      } @else {
+        <b>{{ block.total }}</b>
+        @if (block.starter !== "–") { <small>{{ block.starter }} as starter</small> }
+        @if (block.chainTotal) { <small>Chain {{ block.chainTotal }} · {{ block.chainStarter }} as starter</small> }
+      }
     </span>
   </div>
   @if (block.onward; as onward) {
