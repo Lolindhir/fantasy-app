@@ -249,6 +249,29 @@ class SharedSourceWriterQueueTests(unittest.TestCase):
                 self.assertIs(False, concurrency["cancel-in-progress"])
                 self.assertNotIn("queue", concurrency)
 
+    def test_scheduler_full_success_step_names_exist_in_workflows(self) -> None:
+        # Guard (Issue #1818): an unquoted "#" in a step name starts a YAML comment and
+        # silently shortens the name, so scheduler/health step evidence never matches.
+        import json
+
+        config = json.loads((ROOT / ".github" / "workflow-schedules.json").read_text(encoding="utf-8"))
+
+        for target in config.get("targets", []) if isinstance(config, dict) else []:
+            workflow = target.get("workflow")
+            full = target.get("fullSuccessJobs")
+            if not workflow or not isinstance(full, dict):
+                continue
+            names = set()
+            for job in (load_yaml(WORKFLOWS / workflow).get("jobs") or {}).values():
+                for step in job.get("steps") or []:
+                    if isinstance(step, dict) and step.get("name"):
+                        names.add(str(step["name"]))
+            for scope, jobs in full.items():
+                for job_name, steps in (jobs or {}).items():
+                    for step_name in steps if isinstance(steps, list) else []:
+                        with self.subTest(workflow=workflow, scope=scope, step=step_name):
+                            self.assertIn(step_name, names)
+
 
 if __name__ == "__main__":
     unittest.main()
