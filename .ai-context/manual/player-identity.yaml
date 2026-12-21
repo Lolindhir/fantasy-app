@@ -614,7 +614,7 @@ conflictPreflight:
       comparison equal to the persisted snapshot, and every affected person has
       a live identity and population evidence; otherwise unknown. No fixed
       players, thresholds or leagues; positive evidence is always honoured and
-      no case is merged or dismissed by relevance. This approved bounded preflight
+      no case is merged or dismissed by relevance. Stage 1 of the provider-update preflight (#1768, report only): the full Source job snapshots the mapping conflict keys before materialization (tools/nfl_identity_preflight.py --snapshot-conflicts) and the accepted review report marks conflicts new in the run (--base-conflicts) with a warning for relevant or unproven ones; nothing is blocked, merged or rewritten. This approved bounded preflight
       is shared by V1/V2, preflight and population audit, not a blanket exception
       for every provider or ambiguity. V1 ledger and ordinary reviewed guards
       remain unchanged; merge and V2 activation separately gated by CI, Deep,

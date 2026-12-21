@@ -923,6 +923,13 @@ jobs:
               fi
               attempt_materialize_args+=(--identity-schema "$expected_identity_schema")
             fi
+            # Issue #1768 (preflight stage 1, report only): remember the mapping
+            # conflicts before this run so the review report can name new ones.
+            identity_base_conflicts=""
+            if [[ "$materialization_scope" == "full" ]]; then
+              identity_base_conflicts="$(mktemp)"
+              python3 tools/nfl_identity_preflight.py --repo-root . --snapshot-conflicts "$identity_base_conflicts" || { echo "::warning::Identity conflict snapshot unavailable (report only)"; identity_base_conflicts=""; }
+            fi
             materialize_log="$(mktemp)"
             materialize_start="$(date +%s)"
             set +e
@@ -1094,7 +1101,7 @@ jobs:
             report_accepted_identity_review() {
               emit_accepted_materialization_summary || echo "::warning::Accepted materialization summary unavailable"
               if [[ "$materialization_scope" == "full" ]]; then
-                python3 tools/nfl_identity_preflight.py --repo-root . --review-result "$noop_log" || echo "::warning::Identity review queue failed (report only)"
+                python3 tools/nfl_identity_preflight.py --repo-root . --review-result "$noop_log" ${identity_base_conflicts:+--base-conflicts "$identity_base_conflicts"} || echo "::warning::Identity review queue failed (report only)"
               fi
             }
 

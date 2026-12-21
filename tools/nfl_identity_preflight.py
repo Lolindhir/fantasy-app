@@ -930,6 +930,33 @@ def build_review_queue(repo_root: Path, materialization_result: dict[str, Any], 
             "Cases": cases}
 
 
+def conflict_keys(repo_root: Path) -> set[tuple[str, str]]:
+    """(Provider, ExternalID) of every recorded mapping conflict, for before/after deltas."""
+    payload = load_provider_mappings(repo_root) or {}
+    return {(str(c.get("Provider")), str(c.get("ExternalID"))) for c in payload.get("Conflicts", [])}
+
+
+def annotate_new_conflicts(report: dict[str, Any], base_keys: set[tuple[str, str]],
+                           current_keys: set[tuple[str, str]]) -> None:
+    """Stage 1 provider-update preflight (#1768): report-only delta of conflicts new in this run.
+
+    Marks cases whose conflict key was absent before the run and lists those that are
+    relevant or unproven (not R3). Never blocks, merges or changes any Source data.
+    """
+    new_keys = current_keys - base_keys
+    for case in report["Cases"]:
+        case["NewSinceBase"] = (str(case.get("Provider")), str(case.get("ExternalID"))) in new_keys
+    flagged = [c for c in report["Cases"]
+               if c["NewSinceBase"] and c["ReviewRelevance"]["Classification"] != "R3"]
+    report["NewConflictDelta"] = {
+        "NewConflictKeys": len(new_keys),
+        "NewCases": sum(1 for c in report["Cases"] if c["NewSinceBase"]),
+        "NewRelevantOrUnprovenCases": [
+            {"CaseID": c["CaseID"], "Provider": c.get("Provider"), "ExternalID": c.get("ExternalID"),
+             "Relevance": c["ReviewRelevance"]["Classification"]} for c in flagged],
+    }
+
+
 def review_queue_summary(report: dict[str, Any]) -> list[str]:
     from nfl_source_data_lib.identity_review_summary import _plain, _markdown
     lines = ["### Identity review queue (read-only)",
@@ -967,11 +994,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-live-freshness", action="store_true",
                         help="skip the live Sleeper roster comparison (relevance then stays unknown instead of irrelevant)")
     parser.add_argument("--summary-file", default=os.environ.get("GITHUB_STEP_SUMMARY"))
+    parser.add_argument("--snapshot-conflicts", help="write the current mapping conflict keys (before a Source run) and exit")
+    parser.add_argument("--base-conflicts", help="conflict key snapshot from before the run; adds a new-conflict delta (report only)")
     args = parser.parse_args(argv)
+    if args.snapshot_conflicts:
+        keys = sorted(conflict_keys(Path(args.repo_root)))
+        Path(args.snapshot_conflicts).write_text(json.dumps(keys) + "\n", encoding="utf-8")
+        return 0
     if args.review_result:
         from nfl_source_data_lib.review_population_evidence import fetch_sleeper_rosters
         report = build_review_queue(Path(args.repo_root), json.loads(Path(args.review_result).read_text(encoding="utf-8")),
                                     live_fetch=None if args.no_live_freshness else fetch_sleeper_rosters)
+        if args.base_conflicts:
+            try:
+                base = {tuple(k) for k in json.loads(Path(args.base_conflicts).read_text(encoding="utf-8"))}
+                annotate_new_conflicts(report, base, conflict_keys(Path(args.repo_root)))
+            except (OSError, ValueError) as exc:
+                print(f"::warning title=Identity new-conflict delta::unavailable ({exc})", file=sys.stderr)
         text = json.dumps(report, ensure_ascii=False, sort_keys=True)
         if args.output:
             Path(args.output).write_text(text + "\n", encoding="utf-8")
@@ -979,6 +1018,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.summary_file:
             with open(args.summary_file, "a", encoding="utf-8") as handle:
                 handle.write("\n".join(review_queue_summary(report)) + "\n")
+        delta = report.get("NewConflictDelta")
+        if delta:
+            if args.summary_file:
+                with open(args.summary_file, "a", encoding="utf-8") as handle:
+                    handle.write(f"- New mapping conflicts in this run: {delta['NewConflictKeys']} "
+                                 f"(cases {delta['NewCases']}; relevant or unproven {len(delta['NewRelevantOrUnprovenCases'])})\n")
+            if delta["NewRelevantOrUnprovenCases"]:
+                print(f"::warning title=Identity new conflicts::{len(delta['NewRelevantOrUnprovenCases'])} new conflict case(s) "
+                      "for relevant or unproven players in this run (report only, nothing blocked).", file=sys.stderr)
         open_cases = [c for c in report["Cases"] if c["ReviewRelevance"]["Classification"] != "R3"]
         if open_cases or report["EvidenceIssues"]:
             print(f"::warning title=Identity review queue::{len(open_cases)} relevant or unproven identity review cases "

@@ -698,6 +698,27 @@ class ReviewQueueTests(unittest.TestCase):
         self.assertIn("live freshness verified=None", text)
         self.assertIn("test.json", text)
 
+class NewConflictDeltaTests(unittest.TestCase):
+    def _case(self, provider, external, relevance):
+        return {"CaseID": f"{provider}-{external}", "Provider": provider, "ExternalID": external,
+                "ReviewRelevance": {"Classification": relevance}}
+
+    def test_only_conflicts_absent_before_the_run_are_new_and_irrelevant_ones_are_not_flagged(self):
+        report = {"Cases": [self._case("MFL", "1", "R1"), self._case("MFL", "2", "R1"),
+                            self._case("CBS", "3", "R3"), self._case("CBS", "4", "unknown")]}
+        base = {("MFL", "1")}
+        current = {("MFL", "1"), ("MFL", "2"), ("CBS", "3"), ("CBS", "4")}
+        pf.annotate_new_conflicts(report, base, current)
+        self.assertEqual([False, True, True, True], [c["NewSinceBase"] for c in report["Cases"]])
+        delta = report["NewConflictDelta"]
+        self.assertEqual(3, delta["NewConflictKeys"])
+        self.assertEqual(["MFL-2", "CBS-4"], [c["CaseID"] for c in delta["NewRelevantOrUnprovenCases"]])
+
+    def test_no_new_conflicts_flags_nothing(self):
+        report = {"Cases": [self._case("MFL", "1", "R1")]}
+        pf.annotate_new_conflicts(report, {("MFL", "1")}, {("MFL", "1")})
+        self.assertEqual([], report["NewConflictDelta"]["NewRelevantOrUnprovenCases"])
+
 
 if __name__ == "__main__":
     unittest.main()
