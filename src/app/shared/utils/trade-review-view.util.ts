@@ -19,6 +19,9 @@ export interface TradeReviewAssetBlock {
   detail: string;
   total: string;
   starter: string;
+  /** Own points plus everything traded on from this asset; null without a follow-up trade. */
+  chainTotal: string | null;
+  chainStarter: string | null;
   onward: TradeReviewFollowUpBlock | null;
 }
 
@@ -87,6 +90,25 @@ function packageItem(item: TradeReviewPackageItem): TradeReviewHandedItem {
   };
 }
 
+function addKnown(sum: number | null, value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? (sum ?? 0) + value : sum;
+}
+
+/** Sums the asset's own points and the full return of every follow-up trade below it, each follow-up trade once. */
+function chainSums(
+  asset: TradeReviewAsset,
+  followUps: ReadonlyMap<string, TradeReviewFollowUp>,
+  seen: Set<string>,
+  acc: { total: number | null; starter: number | null }
+): void {
+  acc.total = addKnown(acc.total, asset.Direct?.TotalPoints);
+  acc.starter = addKnown(acc.starter, asset.Direct?.StarterPoints);
+  const followUp = asset.OnwardTransactionID ? followUps.get(asset.OnwardTransactionID) : undefined;
+  if (!followUp || seen.has(followUp.TransactionID)) return;
+  seen.add(followUp.TransactionID);
+  for (const child of followUp.Returned) chainSums(child, followUps, seen, acc);
+}
+
 function toBlock(
   asset: TradeReviewAsset,
   path: string,
@@ -133,6 +155,9 @@ function toBlock(
     };
   }
 
+  const chain = { total: null as number | null, starter: null as number | null };
+  if (followUp) chainSums(asset, followUps, new Set(), chain);
+
   return {
     key: path,
     kind: asset.Kind,
@@ -143,6 +168,8 @@ function toBlock(
     detail: parts.join(' · '),
     total: formatReviewPoints(asset.Direct?.TotalPoints),
     starter: formatReviewPoints(asset.Direct?.StarterPoints),
+    chainTotal: followUp ? formatReviewPoints(chain.total) : null,
+    chainStarter: followUp ? formatReviewPoints(chain.starter) : null,
     onward
   };
 }

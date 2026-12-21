@@ -75,6 +75,8 @@ describe('trade review view', () => {
       Returned: [player()]
     };
     const side = buildTradeReviewView(trade([base, { ...base, Round: 3 }], [followUp]), null).sides[0];
+    expect(side.blocks[0].chainTotal).toBe('20.0');
+    expect(side.blocks[0].chainStarter).toBe('12.5');
     expect(side.blocks[0].onward?.repeated).toBe(false);
     expect(side.blocks[0].onward?.returned.length).toBe(1);
     expect(side.blocks[1].onward?.repeated).toBe(true);

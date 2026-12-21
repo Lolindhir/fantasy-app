@@ -36,7 +36,7 @@
   </div>
   <p class="trade-review__through">
     @if (view.throughLabel) { {{ view.throughLabel }}. }
-    Totals are the yield of the connected trade chain, every acquisition counted once.
+    Totals are the yield of the connected trade chain, every acquisition counted once. Chain totals add everything traded on from an asset.
   </p>
 </section>
 
@@ -60,6 +60,7 @@
     <span class="trade-review__row-points">
       <b>{{ block.total }}</b>
       @if (block.starter !== "–") { <small>{{ block.starter }} as starter</small> }
+      @if (block.chainTotal; as chain) { <small class="trade-review__chain">Chain {{ chain }} · {{ block.chainStarter }} as starter</small> }
     </span>
   </div>
   @if (block.onward; as onward) {
