@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "dataset_id": "source-freshness-gate",
-  "generated_at": "2026-12-21T06:20:06.815368Z",
+  "generated_at": "2026-12-21T09:50:45.204980Z",
   "berlin_date": "2026-12-21",
   "timezone": "Europe/Berlin",
   "domain_context": {
@@ -34,7 +34,7 @@
         "reason": "phase_policy:regular_season",
         "runtime_status": "active_degraded",
         "execution_allowed": true,
-        "no_event_conclusion_allowed": false
+        "no_event_conclusion_allowed": true
       },
       {
         "id": "kicker-daily-monitoring",
@@ -43,7 +43,7 @@
         "reason": "phase_policy:regular_season",
         "runtime_status": "active_degraded",
         "execution_allowed": true,
-        "no_event_conclusion_allowed": false
+        "no_event_conclusion_allowed": true
       }
     ],
     "required_module_ids": [
@@ -61,8 +61,8 @@
   },
   "population": {
     "source_count": 6,
-    "fresh_count": 3,
-    "stale_count": 2,
+    "fresh_count": 5,
+    "stale_count": 0,
     "missing_count": 0,
     "failed_count": 0,
     "invalid_count": 0,
@@ -72,22 +72,14 @@
   "monitoring": {
     "decision": "proceed_degraded",
     "allowed": true,
-    "no_event_conclusion_allowed": false,
+    "no_event_conclusion_allowed": true,
     "unfresh_source_ids": [
-      "fantasycalc",
-      "fantasy-football-calculator",
-      "cbs-sports"
+      "fantasy-football-calculator"
     ],
     "blocking_source_ids": [],
-    "no_event_blocking_source_ids": [
-      "fantasycalc",
-      "cbs-sports"
-    ],
+    "no_event_blocking_source_ids": [],
     "affected_signal_families": [
-      "dynasty_market",
-      "redraft_adp",
-      "redraft_market",
-      "season_projection"
+      "redraft_adp"
     ]
   },
   "sources": [
@@ -104,10 +96,10 @@
       ],
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
-      "checked_at": "2026-12-21T04:46:54.861568Z",
-      "age_minutes": 93.2,
+      "checked_at": "2026-12-21T09:49:34.100103Z",
+      "age_minutes": 1.19,
       "content_changed": true,
-      "trigger": "repository_dispatch"
+      "trigger": "workflow_dispatch"
     },
     {
       "id": "fantasycalc",
@@ -120,12 +112,12 @@
         "dynasty_market",
         "redraft_market"
       ],
-      "status": "stale",
-      "reason": "heartbeat_exceeds_max_age",
-      "checked_at": "2026-12-18T04:46:37.514629Z",
-      "age_minutes": 4413.49,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2026-12-21T09:49:28.637096Z",
+      "age_minutes": 1.28,
       "content_changed": true,
-      "trigger": "repository_dispatch"
+      "trigger": "workflow_dispatch"
     },
     {
       "id": "fantasy-football-calculator",
@@ -139,17 +131,17 @@
       ],
       "status": "unusable",
       "reason": "successful_refresh_unusable_observations",
-      "checked_at": "2026-12-21T04:46:47.562421Z",
-      "age_minutes": 93.32,
+      "checked_at": "2026-12-21T09:49:44.687113Z",
+      "age_minutes": 1.01,
       "content_changed": false,
-      "trigger": "repository_dispatch",
+      "trigger": "workflow_dispatch",
       "quality_observation": {
-        "sha256": "111629c026095175469ff36f1b693b65684373fb0e8aaa7396903248359d1398",
-        "checked_at": "2026-12-21T04:46:46.984548Z"
+        "sha256": "c4ba84e87f572d1607d5093cb338d9d861a2042684bc69b5ed9b852800802823",
+        "checked_at": "2026-12-21T09:49:43.059408Z"
       },
       "refresh_status": "fresh",
       "quality_status": "unusable",
-      "quality_checked_at": "2026-12-21T04:46:46.984548Z",
+      "quality_checked_at": "2026-12-21T09:49:43.059408Z",
       "quality_datasets": {
         "redraft-ppr-8-team": {
           "usable": false,
@@ -177,10 +169,10 @@
       ],
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
-      "checked_at": "2026-12-21T04:46:52.358403Z",
-      "age_minutes": 93.24,
+      "checked_at": "2026-12-21T09:49:31.936749Z",
+      "age_minutes": 1.22,
       "content_changed": false,
-      "trigger": "repository_dispatch"
+      "trigger": "workflow_dispatch"
     },
     {
       "id": "cbs-sports",
@@ -192,12 +184,12 @@
       "affected_signal_families": [
         "season_projection"
       ],
-      "status": "stale",
-      "reason": "heartbeat_exceeds_max_age",
-      "checked_at": "2026-11-22T04:22:21.330038Z",
-      "age_minutes": 41877.76,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2026-12-21T09:49:51.942634Z",
+      "age_minutes": 0.89,
       "content_changed": true,
-      "trigger": "repository_dispatch"
+      "trigger": "workflow_dispatch"
     },
     {
       "id": "sleeper-trending",
@@ -211,10 +203,10 @@
       ],
       "status": "fresh",
       "reason": "successful_refresh_confirmed_for_current_morning_cycle",
-      "checked_at": "2026-12-21T04:46:45.998359Z",
-      "age_minutes": 93.35,
+      "checked_at": "2026-12-21T09:49:37.080451Z",
+      "age_minutes": 1.14,
       "content_changed": true,
-      "trigger": "repository_dispatch"
+      "trigger": "workflow_dispatch"
     }
   ],
   "quality": {
