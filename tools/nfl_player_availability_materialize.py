@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
 from derived_data_lib.nfl_player_availability import PRODUCT, derive_nfl_player_availability  # noqa: E402
+from identity_resolver import player_tokens  # noqa: E402
 
 EXIT_DIFFERENT = 3
 
@@ -48,13 +49,7 @@ def serialize(document: dict) -> str:
 
 def pfr_tokens(nfl: Path) -> dict[str, list[str]]:
     """CanonicalPlayerID -> sorted PFR tokens (IDs.PFR plus IDAliases.PFR) from the canonical identities."""
-    tokens: dict[str, list[str]] = {}
-    for player in _load(nfl / "identities" / "players.json").get("Players", []):
-        own = {player.get("IDs", {}).get("PFR"), *(player.get("IDAliases", {}).get("PFR") or [])}
-        own = {t for t in own if isinstance(t, str) and t}
-        if own and player.get("CanonicalPlayerID"):
-            tokens[player["CanonicalPlayerID"]] = sorted(own)
-    return tokens
+    return player_tokens(_load(nfl / "identities" / "players.json"), "PFR")
 
 
 def participation_plays(nfl: Path, season: int) -> dict[str, dict[str, int]]:
