@@ -719,6 +719,31 @@ class NewConflictDeltaTests(unittest.TestCase):
         pf.annotate_new_conflicts(report, {("MFL", "1")}, {("MFL", "1")})
         self.assertEqual([], report["NewConflictDelta"]["NewRelevantOrUnprovenCases"])
 
+    def _run_gate(self, relevance, gate=True):
+        import json, tempfile
+        from pathlib import Path
+        from unittest import mock
+        report = {"Cases": [self._case("MFL", "9", relevance)], "ByRelevance": {relevance: 1},
+                  "EvidenceIssues": [], "Season": 2026, "ConfiguredLeagues": [], "ObservedConfiguredLeagues": []}
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "base.json"
+            base.write_text("[]", encoding="utf-8")
+            result = Path(tmp) / "result.json"
+            result.write_text("{}", encoding="utf-8")
+            args = ["--repo-root", tmp, "--review-result", str(result), "--base-conflicts", str(base),
+                    "--no-live-freshness", "--summary-file", ""] + (["--gate-new-conflicts"] if gate else [])
+            with mock.patch.object(pf, "build_review_queue", return_value=report), \
+                    mock.patch.object(pf, "conflict_keys", return_value={("MFL", "9")}), \
+                    mock.patch.object(pf, "review_queue_summary", return_value=[]), \
+                    mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+                return pf.main(args)
+
+    def test_gate_blocks_new_conflict_of_relevant_or_unproven_player_only(self):
+        self.assertEqual(3, self._run_gate("R2"))
+        self.assertEqual(3, self._run_gate("unknown"))
+        self.assertEqual(0, self._run_gate("R3"))
+        self.assertEqual(0, self._run_gate("R2", gate=False))
+
 
 if __name__ == "__main__":
     unittest.main()

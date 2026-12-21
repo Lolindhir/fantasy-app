@@ -131,6 +131,7 @@ jobs:
     timeout-minutes: 90
     env:
       MATERIALIZATION_SCOPE: ${{ inputs.materialization_scope || 'full' }}
+      IDENTITY_NEW_CONFLICT_GATE: ${{ vars.IDENTITY_NEW_CONFLICT_GATE || 'on' }}
     outputs:
       main_before_sync: ${{ steps.base.outputs.main_before_sync }}
       injury_history_due: ${{ steps.injury_history_due.outputs.due }}
@@ -1137,6 +1138,23 @@ jobs:
               fi
             fi
             rm -f "$failure_diagnostic_file"
+            fi
+            # Issue #1768 stage 2: block publication of the canonical commit when this
+            # run introduced a mapping conflict for a relevant or unproven player.
+            # Irrelevant (R3) new conflicts only warn. Switch: repository variable
+            # IDENTITY_NEW_CONFLICT_GATE=off disables the gate (rollback without code change).
+            if [[ "$materialization_scope" == "full" && "$reviewed_migration" != "true" && -n "$identity_base_conflicts" && "${IDENTITY_NEW_CONFLICT_GATE:-on}" != "off" ]]; then
+              gate_status=0
+              python3 tools/nfl_identity_preflight.py --repo-root . --review-result "$noop_log" --base-conflicts "$identity_base_conflicts" --gate-new-conflicts --summary-file "" >/dev/null || gate_status=$?
+              if (( gate_status == 3 )); then
+                echo "- Identity new-conflict gate: BLOCKED, new conflict for a relevant or unproven player (canonical commit not published)" >> "$GITHUB_STEP_SUMMARY"
+                echo "Identity new-conflict gate blocked canonical publication; review the new conflict (rollback: IDENTITY_NEW_CONFLICT_GATE=off)." >&2
+                exit 1
+              elif (( gate_status != 0 )); then
+                echo "::warning::Identity new-conflict gate unavailable (exit $gate_status); not blocking"
+              else
+                echo "- Identity new-conflict gate: passed" >> "$GITHUB_STEP_SUMMARY"
+              fi
             fi
             assert_source_data_only
             assert_scoped_canonical_write_set
