@@ -67,5 +67,25 @@ class TokenViews(unittest.TestCase):
         self.assertEqual(player_tokens(self.P, "PFR"), {"A": ["p0", "p1"]})
 
 
+class PersistedParity(unittest.TestCase):
+    """Persisted-state guard: the kernel read views equal the builder-side identity_lookup (R1)."""
+
+    def test_token_owners_equal_identity_lookup_except_verified_legacy_gsis_aliases(self):
+        import json
+        from nfl_source_data_lib.canonical_identity import identity_lookup
+        from nfl_source_data_lib.historical_identity import PLAYER_STATS_VERIFIED_PROVIDER_ALIASES
+        from nfl_source_data_lib.identity_model import LINK_ID_KEYS
+        root = Path(__file__).resolve().parents[2]
+        payload = json.loads((root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8"))
+        lookup = identity_lookup(payload["Players"])
+        legacy = {("GSIS", token) for token in PLAYER_STATS_VERIFIED_PROVIDER_ALIASES}
+        for provider in sorted(LINK_ID_KEYS):
+            owners = token_owners(payload, provider)
+            self.assertEqual({(provider, t) for t in owners} | {k for k in legacy if k[0] == provider and k in lookup},
+                             {k for k in lookup if k[0] == provider}, provider)
+            for token, canonical in owners.items():
+                self.assertEqual({lookup[(provider, token)]}, canonical, (provider, token))
+
+
 if __name__ == "__main__":
     unittest.main()
