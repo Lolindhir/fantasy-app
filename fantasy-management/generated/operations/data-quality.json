@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "report_id": "fantasy-operations-data-quality",
-  "generated_at": "2026-12-20T04:46:55.539916Z",
-  "input_fingerprint": "105d22982956600566de86b540c5860010a76e527ecdd95248fc4f577c1cfd45",
+  "generated_at": "2026-12-21T04:22:10.940566Z",
+  "input_fingerprint": "e1471ea7a91ed13d070cad5e5fb0e12a01a3562580d239f8533051698b9d9d00",
   "status": "warning",
   "coverage": {
     "managed_roster_ids": 37,
     "resolved_players": 37,
-    "players_with_current_injury_signal": 10,
+    "players_with_current_injury_signal": 12,
     "primary_adp_applicable": 0,
     "primary_adp_listed": 0,
     "sources": {
@@ -42,14 +42,14 @@
     },
     "external_signals": {
       "sleeper-trending": {
-        "row_count": 150,
-        "materialized_entity_count": 135,
-        "resolved_players": 135,
+        "row_count": 146,
+        "materialized_entity_count": 153,
+        "resolved_players": 153,
         "unresolved_players": 0,
         "excluded_non_player_entities": {
-          "count": 16,
+          "count": 15,
           "by_type": {
-            "team_defense": 16
+            "team_defense": 15
           },
           "entity_ids": [
             "BAL",
@@ -65,15 +65,14 @@
             "NYG",
             "NYJ",
             "PIT",
-            "SEA",
             "TB",
             "WAS"
           ]
         },
         "ownership": {
-          "fantasy_free_agent": 58,
-          "mighty_giants": 11,
-          "opponent_rostered": 66
+          "fantasy_free_agent": 67,
+          "mighty_giants": 13,
+          "opponent_rostered": 73
         },
         "baseline": false,
         "material_event_eligible": true
@@ -87,16 +86,16 @@
       "source": "ffc-redraft-ppr-8-team",
       "details": {
         "dataset_id": "redraft-ppr-8-team",
-        "coverage_status": "insufficient_coverage",
-        "observed_rows": 2,
+        "coverage_status": "usable",
+        "observed_rows": 162,
         "minimum_usable_rows": 50,
         "expected_minimum_rows": 50,
-        "sample_age_status": "current",
-        "sample_age_days": 1,
+        "sample_age_status": "stale",
+        "sample_age_days": 97,
         "sample_age_days_basis": "observation",
-        "sample_end_date": "2026-11-21",
+        "sample_end_date": "2026-09-15",
         "max_sample_age_days": 45,
-        "checked_at": "2026-11-22T04:22:21.834404Z"
+        "checked_at": "2026-12-21T04:21:59.255563Z"
       }
     },
     {
@@ -106,15 +105,15 @@
       "details": {
         "dataset_id": "redraft-2qb-10-team",
         "coverage_status": "usable",
-        "observed_rows": 123,
+        "observed_rows": 152,
         "minimum_usable_rows": 50,
         "expected_minimum_rows": 50,
         "sample_age_status": "stale",
-        "sample_age_days": 45,
+        "sample_age_days": 77,
         "sample_age_days_basis": "observation",
-        "sample_end_date": "2026-10-08",
+        "sample_end_date": "2026-10-05",
         "max_sample_age_days": 45,
-        "checked_at": "2026-11-22T04:22:21.834404Z"
+        "checked_at": "2026-12-21T04:21:59.255563Z"
       }
     }
   ],
@@ -252,22 +251,22 @@
     {
       "id": "ffc-redraft-ppr-8-team_observation",
       "path": "data-source/providers/fantasy-football-calculator/observation.json",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
+      "source_timestamp": "2026-12-21T04:21:59.255563Z"
     },
     {
       "id": "ffc-redraft-2qb-10-team_observation",
       "path": "data-source/providers/fantasy-football-calculator/observation.json",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
+      "source_timestamp": "2026-12-21T04:21:59.255563Z"
     },
     {
       "id": "fantasypros-dynasty-superflex-ppr_pointer",
       "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/latest.json",
-      "source_timestamp": "2026-12-20T04:46:46.561964Z"
+      "source_timestamp": "2026-12-21T04:21:52.707506Z"
     },
     {
       "id": "fantasypros-dynasty-superflex-ppr_ranking",
-      "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-12-20/ranking.csv",
-      "source_timestamp": "2026-12-20T04:46:46.561964Z"
+      "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-12-21/ranking.csv",
+      "source_timestamp": "2026-12-21T04:21:52.707506Z"
     },
     {
       "id": "fantasycalc-dynasty-superflex-ppr-8-team_pointer",
@@ -302,7 +301,7 @@
     {
       "id": "external_signal_sleeper-trending",
       "path": "data-source/market/roster-activity/sleeper/latest.json",
-      "source_timestamp": "2026-12-20T04:46:55.539916Z"
+      "source_timestamp": "2026-12-21T04:22:10.940566Z"
     }
   ],
   "interpretation_limits": [
