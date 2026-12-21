@@ -189,6 +189,28 @@ class FantasyCalcFetcherTests(unittest.TestCase):
                         canonical_player_positions={"12530": "WR"},
                     )
 
+    def test_off_contract_position_is_quarantined_when_requested(self):
+        config = module.FORMAT_CONFIGS["redraft"]
+        payload = self.make_payload(dynasty=False)
+        payload[2]["player"].update({"name": "Off Contract", "position": "CB", "sleeperId": ""})
+        baseline = module.parse_assets(self.make_payload(dynasty=False), config)
+        quarantined = []
+        rows = module.parse_assets(payload * 1, config, quarantined=quarantined)
+        self.assertEqual(len(baseline) - 1, len(rows))
+        self.assertEqual(["CB"], [q["position"] for q in quarantined])
+        self.assertNotIn("Off Contract", [r["name"] for r in rows])
+        self.assertNotIn("CB", [r["position"] for r in rows])
+        with self.assertRaisesRegex(module.FantasyCalcFetchError, "Unexpected FantasyCalc position"):
+            module.parse_assets(payload, config)
+
+    def test_quarantine_is_bounded_by_payload_share(self):
+        config = module.FORMAT_CONFIGS["redraft"]
+        payload = self.make_payload(dynasty=False)
+        for index in range(len(payload)):
+            payload[index]["player"]["position"] = "CB"
+        with self.assertRaisesRegex(module.FantasyCalcFetchError, "Too many quarantined"):
+            module.parse_assets(payload, config, quarantined=[])
+
     def test_accepts_duplicate_source_ranks_and_assigns_unique_normalized_ranks(self):
         rows = module.parse_assets(
             self.make_payload(dynasty=True, duplicate_source_rank=True),
