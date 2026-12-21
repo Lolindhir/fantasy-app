@@ -67,6 +67,13 @@ SIGNED_FIELDS = {
 }
 
 
+# Safety policy: an off-position source row without any other evidence is
+# quarantined (excluded and reported) instead of failing the whole batch, but
+# only while such rows stay a tiny share of the page. A systematic position
+# shift therefore still fails closed.
+MAX_QUARANTINED_ROW_FRACTION = 0.02
+
+
 class ProjectionError(RuntimeError):
     pass
 
@@ -152,7 +159,8 @@ def _csv_number(value: Decimal) -> int | str:
     return int(value) if value == value.to_integral_value() else format(value.normalize(), "f")
 
 
-def parse_projection_html(html: str, *, position: str, season: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def _parse_projection_page(html: str, *, position: str, season: int,
+                           defer_cross_page_validation: bool = False) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     position = position.upper()
     config = POSITIONS.get(position)
     if not config:
@@ -182,6 +190,8 @@ def parse_projection_html(html: str, *, position: str, season: int) -> tuple[lis
                 if match and link["text"].strip():
                     matches.append((match.group(1), link["text"].strip()))
             if matches:
+                if len({value[0] for value in matches}) != 1:
+                    raise ProjectionError(f"Conflicting CBS player links on {position} page")
                 player_index = index
                 player_id = matches[0][0]
                 player_name = max((value[1] for value in matches), key=len)
@@ -196,9 +206,10 @@ def parse_projection_html(html: str, *, position: str, season: int) -> tuple[lis
         if not position_team_match:
             raise ProjectionError(f"CBS position/team could not be resolved for {player_name}: {player_cell_text!r}")
         source_position = position_team_match.group(1)
-        if source_position not in config["source_positions"]:
+        if source_position not in config["source_positions"] and not defer_cross_page_validation:
             raise ProjectionError(
-                f"Unexpected CBS source position {source_position} on {position} page for {player_name}"
+                f"Unexpected CBS source position {source_position} on {position} page "
+                f"for {player_name} (CBS ID {player_id})"
             )
         team = position_team_match.group(2)
         following = [str(cell["text"]).strip() for cell in cells[player_index + 1:]]
@@ -237,6 +248,97 @@ def parse_projection_html(html: str, *, position: str, season: int) -> tuple[lis
         row["Rank"] = rank
         row.pop("_points")
     return rows, {"row_count": len(rows), "source_update_timestamp_available": False, "pagination_detected": False, "projection_horizon": "rest_of_season"}
+
+
+def parse_projection_html(html: str, *, position: str, season: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Standalone parse remains strict; only a complete batch can prove a duplicate."""
+    return _parse_projection_page(html, position=position, season=season)
+
+
+def parse_projection_batch(pages: dict[str, str], *, season: int) -> dict[str, tuple[list[dict[str, Any]], dict[str, Any]]]:
+    """Accept an off-position row only when no unique data would be discarded.
+
+    Both public pages must independently pass the existing identity, shape and
+    numeric gates. Only a source-local duplicate with exactly the same ID,
+    displayed identity and *all* comparable fields on its proper page can be
+    excluded. No row is moved/relabelled and no canonical player mapping is used.
+    """
+    parsed = {
+        position: _parse_projection_page(html, position=position, season=season,
+                                         defer_cross_page_validation=True)
+        for position, html in pages.items()
+    }
+    by_id: dict[str, list[dict[str, Any]]] = {}
+    for rows, _ in parsed.values():
+        for row in rows:
+            by_id.setdefault(row["source_player_id"], []).append(row)
+    # Even individually valid page positions must not contradict a single
+    # provider identity. Keep the existing RB/TE fullback contract: identical
+    # source identity may legitimately appear on both position pages.
+    for player_id, occurrences in by_id.items():
+        valid = [row for row in occurrences
+                 if row["source_position"] in POSITIONS[row["position"]]["source_positions"]]
+        for field in ("source_position", "name", "team", "season"):
+            if len({row[field] for row in valid}) > 1:
+                raise ProjectionError(
+                    f"Conflicting CBS cross-page identity for CBS ID {player_id}: {field}"
+                )
+    result = {}
+    for position, (rows, diagnostics) in parsed.items():
+        kept = []
+        duplicates = []
+        quarantined = []
+        for row in rows:
+            actual = row["source_position"]
+            if actual in POSITIONS[position]["source_positions"]:
+                kept.append(row)
+                continue
+            prefix = (f"Unexpected CBS source position {actual} on {position} page "
+                      f"for {row['name']} (CBS ID {row['source_player_id']})")
+            if actual not in parsed:
+                raise ProjectionError(f"{prefix}: proper position page is not in this validated batch")
+            fields = set(POSITIONS[position]["fields"])
+            if fields != set(POSITIONS[actual]["fields"]):
+                raise ProjectionError(f"{prefix}: incompatible field sets; cannot prove lossless duplication")
+            occurrences = by_id[row["source_player_id"]]
+            owners = [candidate for candidate in occurrences if candidate["position"] == actual
+                      and candidate["source_position"] == actual]
+            if len(occurrences) == 1:
+                # Single contradictory provider row, no second page to compare:
+                # no data is discarded that another page could prove, and no
+                # position is relabelled. Quarantine this row only.
+                quarantined.append({
+                    "source_player_id": row["source_player_id"], "name": row["name"],
+                    "source_position": actual, "page": position,
+                    "source_rank": row["source_rank"],
+                    "reason": "off-position source row without proper-page evidence",
+                })
+                continue
+            if len(occurrences) != 2 or len(owners) != 1:
+                observed_pages = sorted(candidate["position"] for candidate in occurrences)
+                raise ProjectionError(f"{prefix}: no unique proper-page duplicate; observed pages={observed_pages}")
+            owner = owners[0]
+            compare = fields | {"name", "team", "source_position", "season"}
+            unequal = sorted(field for field in compare if owner[field] != row[field])
+            if unequal:
+                raise ProjectionError(f"{prefix}: proper-page duplicate disagrees in {unequal}")
+            duplicates.append({
+                "source_player_id": row["source_player_id"], "source_position": actual,
+                "excluded_page": position, "excluded_source_rank": row["source_rank"],
+                "retained_page": actual, "retained_source_rank": owner["source_rank"],
+            })
+        if len(quarantined) > max(1, int(len(rows) * MAX_QUARANTINED_ROW_FRACTION)):
+            raise ProjectionError(
+                f"Too many quarantined CBS {position} rows: {len(quarantined)} of {len(rows)}")
+        if len(kept) < 20:
+            raise ProjectionError(f"Too few CBS {position} projection rows after duplicate reconciliation: {len(kept)}")
+        for rank, row in enumerate(kept, start=1):
+            row["Rank"] = rank
+        result[position] = (kept, {**diagnostics, "row_count": len(kept),
+                                    "source_row_count": len(rows),
+                                    "reconciled_cross_page_duplicates": duplicates,
+                                    "quarantined_rows": quarantined})
+    return result
 
 
 def ranking_id(position: str) -> str:
@@ -349,12 +451,22 @@ def main() -> int:
     parser.add_argument("--skip-unchanged", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    positions = [value.strip().upper() for value in args.positions.split(",") if value.strip()]
+    if not positions or len(positions) != len(set(positions)) or any(position not in POSITIONS for position in positions):
+        raise ProjectionError(f"Invalid CBS requested positions: {positions}")
     fetched_at = datetime.now(timezone.utc)
-    for position in [value.strip().upper() for value in args.positions.split(",") if value.strip()]:
-        html, headers = fetch_html(source_url(position, args.season))
-        rows, diagnostics = parse_projection_html(html, position=position, season=args.season)
+    pages = {position: fetch_html(source_url(position, args.season)) for position in positions}
+    # Validate the entire requested batch before touching any last-good path.
+    validated = parse_projection_batch({position: page[0] for position, page in pages.items()}, season=args.season)
+    for position in positions:
+        html, headers = pages[position]
+        rows, diagnostics = validated[position]
+        for duplicate in diagnostics["reconciled_cross_page_duplicates"]:
+            print("CBS verified cross-page duplicate", json.dumps(duplicate, sort_keys=True))
+        for item in diagnostics["quarantined_rows"]:
+            print("::warning::CBS quarantined row", json.dumps(item, sort_keys=True))
         if args.dry_run:
-            print(position, len(rows))
+            print(position, len(rows), "source_rows", diagnostics["source_row_count"])
             continue
         paths, created = write_projection(repo_root=Path(args.repo_root), position=position, rows=rows, html=html, diagnostics=diagnostics, fetched_at=fetched_at, source_url_value=source_url(position, args.season), response_headers=headers, season=args.season, skip_unchanged=args.skip_unchanged)
         print(position, "snapshot" if created else "unchanged", *(str(path) for path in paths))

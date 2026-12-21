@@ -32,6 +32,10 @@ Der aktive Contract verwendet deshalb ausschließlich die explizite Rest-of-Seas
 
 Der Parser verlangt passend dazu die Source-Identität `Rest of Season Proj Fantasy Football <Position> Stats`. Eine Weekly-Seite wie `Week 1 Proj ...` ist semantisch ein anderer Datensatz und muss fail-closed abgewiesen werden; sie darf niemals stillschweigend in die Season-Projection-Contracts geschrieben werden.
 
+## Positionsanomalien (Quarantäne)
+
+Trägt eine Zeile eine Quellposition, die nicht zur Seite passt, gilt: Existiert exakt derselbe Spieler (gleiche ID, Name, Team und alle Werte) auf der passenden Seite, wird die Seitendublette ausgeschlossen. Existiert die ID nur auf dieser einen Seite, wird nur diese Zeile in Quarantäne gestellt (nicht ausgegeben, nicht umgelabelt, als `quarantined_rows` und Actions-Warnung sichtbar). Die Quarantäne ist auf einen kleinen Seitenanteil begrenzt; widersprüchliche oder mehrdeutige Evidenz und systematische Verschiebungen brechen weiterhin ab.
+
 ## Was die Quelle misst
 
 CBS veröffentlicht positionsbezogene Rest-of-Season-Projections. Für QB/RB/WR/TE werden die positionsspezifischen Offense-Statistiken sowie CBS-`FPTS`/`FPPG` separat erhalten. Die Kicker-Tabelle enthält unter anderem:
@@ -95,6 +99,7 @@ Jeder aktive Ranking-Ordner verwendet denselben Grundvertrag:
 - `source_player_id` wird aus dem offiziellen CBS-NFL-Spielerlink `/nfl/players/<id>/...` übernommen und ist eine CBS-ID, keine Sleeper-ID.
 - Für Kicker erfolgt die deterministische Sortierung nach `projected_fantasy_points`, danach FGM, XPM und `source_player_id`.
 - Für QB/RB/WR/TE erfolgt die deterministische Sortierung nach `projected_fantasy_points`, danach `source_player_id`.
+- Offense validiert alle angeforderten Seiten vor der ersten lokalen Veröffentlichung. Ein unerwarteter Source-Positionswert darf nur bei einem vollständig belegten, identischen Cross-Page-Duplikat (gleiche CBS-ID, Source-Position, Name, Team, Saison und sämtliche Felder bei identischer Feldmenge) als redundante Zeile entfallen; die korrekte Zeile muss auf ihrer eigentlichen Positionsseite im selben Batch vorhanden sein. Die Raw-Seiten bleiben unverändert, source_rank behält die Quellreihenfolge, Rank wird neu vergeben. Diagnose wird auch bei unverändertem Ranking ausgegeben. Kein Re-Labeling, kein Name-Override, keine Identity-Mapping-Änderung; bei fehlender oder widersprüchlicher Evidenz bleibt der gesamte Batch unveröffentlicht. Siehe SOURCE_AUDIT.md (#1818; Live-Validierung ausstehend).
 
 ## Qualitäts- und Completeness-Gates
 
@@ -103,7 +108,7 @@ Die Fetcher veröffentlichen nur, wenn unter anderem folgende Prüfungen bestehe
 - Source-Identität entspricht explizit `Rest of Season Proj Fantasy Football <Position> Stats`.
 - Non-PPR-Projection-Kontext ist vorhanden.
 - mindestens 20 Zeilen pro Position werden gefunden.
-- jede Zeile hat eine eindeutige CBS-Spieler-ID.
+- jede Zeile hat eine pro Tabelle eindeutige CBS-Spieler-ID; auch auf einzeln zulässigen Positionsseiten dürfen sich Source-Position, Name, Team und Saison derselben CBS-ID nicht widersprechen. Die bestehende RB-/TE-Zulässigkeit identischer Fullback-Identitäten bleibt erhalten; keine positionsübergreifende Eindeutigkeit aller IDs wird erzwungen.
 - Games Played liegt im plausiblen NFL-Bereich.
 - FPPG stimmt innerhalb der jeweiligen Rundung plausibel mit FPTS / Games Played überein.
 - eine unerwartete Pagination blockiert die Veröffentlichung.
