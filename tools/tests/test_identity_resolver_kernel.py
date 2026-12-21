@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from identity_resolver import IdentityResolver, active_token_index  # noqa: E402
+from identity_resolver import IdentityResolver, active_token_index, player_tokens, token_owners  # noqa: E402
 
 IDENTITIES = {"Players": [
     {"CanonicalPlayerID": "A", "IDs": {"Sleeper": "s1", "Tank01": "t1"}},
@@ -49,6 +49,22 @@ class ActiveIndex(unittest.TestCase):
         dup = {"Players": [{"CanonicalPlayerID": "A", "IDs": {"Sleeper": "x"}}, {"CanonicalPlayerID": "B", "IDs": {"Sleeper": "x"}}]}
         with self.assertRaises(ValueError):
             active_token_index(dup, "Sleeper")
+
+
+class TokenViews(unittest.TestCase):
+    P = {"Players": [
+        {"CanonicalPlayerID": "A", "IDs": {"GSIS": "g1", "PFR": "p1"}, "IDAliases": {"GSIS": ["g0"], "PFR": ["p0"]}},
+        {"CanonicalPlayerID": "B", "IDs": {"GSIS": "g1"}},
+        {"CanonicalPlayerID": "C"},
+    ]}
+
+    def test_token_owners_include_aliases_and_shared_tokens(self):
+        o = token_owners(self.P, "GSIS")
+        self.assertEqual(o["g1"], {"A", "B"})
+        self.assertEqual(o["g0"], {"A"})
+
+    def test_player_tokens_sorted_and_only_players_with_tokens(self):
+        self.assertEqual(player_tokens(self.P, "PFR"), {"A": ["p0", "p1"]})
 
 
 if __name__ == "__main__":

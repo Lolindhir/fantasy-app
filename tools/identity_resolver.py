@@ -127,3 +127,25 @@ def active_token_index(identities_payload: dict[str, Any], provider: str) -> dic
             raise ValueError(f"{provider} ID {token} maps to more than one CanonicalPlayerID")
         index[str(token)] = canonical
     return index
+
+
+def token_owners(identities_payload: dict[str, Any], provider: str) -> dict[str, set[str]]:
+    """Token -> all CanonicalPlayerIDs holding it on an ACTIVE record (IDs and IDAliases), season-less, never raises."""
+    owners: dict[str, set[str]] = defaultdict(set)
+    for player in identities_payload.get("Players") or []:
+        aliases = (player.get("IDAliases") or {}).get(provider) or []
+        for token in [(player.get("IDs") or {}).get(provider), *aliases]:
+            if token:
+                owners[token].add(player["CanonicalPlayerID"])
+    return owners
+
+
+def player_tokens(identities_payload: dict[str, Any], provider: str) -> dict[str, list[str]]:
+    """CanonicalPlayerID -> sorted tokens of the provider (IDs plus IDAliases) of the ACTIVE record."""
+    tokens: dict[str, list[str]] = {}
+    for player in identities_payload.get("Players") or []:
+        own = {(player.get("IDs") or {}).get(provider), *((player.get("IDAliases") or {}).get(provider) or [])}
+        own = {t for t in own if isinstance(t, str) and t}
+        if own and player.get("CanonicalPlayerID"):
+            tokens[player["CanonicalPlayerID"]] = sorted(own)
+    return tokens

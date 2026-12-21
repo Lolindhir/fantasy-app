@@ -31,6 +31,7 @@ import urllib.error
 from pathlib import Path
 from typing import Any, Iterable
 
+from identity_resolver import token_owners
 from data_roots import DATA_SOURCE_ROOT
 from nfl_source_data_lib.common import current_source_season, download, load_json, write_json_if_changed
 from nfl_pbp_source_auto import api_json
@@ -53,14 +54,7 @@ def attribution(season: int) -> str:
 
 
 def gsis_owners(identities: dict[str, Any]) -> dict[str, set[str]]:
-    owners: dict[str, set[str]] = collections.defaultdict(set)
-    for player in identities.get("Players") or []:
-        ids = player.get("IDs") or {}
-        aliases = (player.get("IDAliases") or {}).get("GSIS") or []
-        for gsis in [ids.get("GSIS"), *aliases]:
-            if gsis:
-                owners[gsis].add(player["CanonicalPlayerID"])
-    return owners
+    return token_owners(identities, "GSIS")
 
 
 def build_projection(
