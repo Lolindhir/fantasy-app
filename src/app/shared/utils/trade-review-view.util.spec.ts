@@ -1,16 +1,16 @@
-import type { TradeReviewAsset, TradeReviewTrade } from '../../core/models/trade-review.models';
+import type { TradeReviewAsset, TradeReviewFollowUp, TradeReviewTrade } from '../../core/models/trade-review.models';
 import { buildSparkline, buildTradeReviewView, formatReviewPoints } from './trade-review-view.util';
 
 const player = (over: Partial<TradeReviewAsset> = {}): TradeReviewAsset => ({
   Kind: 'player', Fate: 'held', PlayerID: 'p1', PlayerRef: { Name: 'Test Player', Position: 'RB' },
   Direct: { TotalPoints: 20, StarterPoints: 12.5, RosteredWeeks: 4, StartedWeeks: 2, UnknownPointWeeks: 0 },
-  Onward: null, Value: { TotalPoints: 20, StarterPoints: 12.5 }, ...over
+  ...over
 });
 
-const trade = (received: TradeReviewAsset[]): TradeReviewTrade => ({
+const trade = (received: TradeReviewAsset[], followUps: TradeReviewFollowUp[] = []): TradeReviewTrade => ({
   TransactionID: 't1', Season: '2030', Week: 3, EffectiveAt: 1,
   Sides: [{
-    RosterID: 7, Received: received, Gave: [],
+    RosterID: 7, Received: received, Gave: [], FollowUps: followUps,
     Value: { TotalPoints: 20, StarterPoints: 12.5 },
     Series: [
       { Season: '2030', Week: 3, TotalPoints: 5, StarterPoints: 0 },
@@ -37,34 +37,35 @@ describe('trade review view', () => {
     expect(row.starter).toBe('12.5');
   });
 
-  it('describes open, drafted and traded-on picks with share notes', () => {
+  it('describes open, drafted and traded-on assets and lists follow-up trades once', () => {
     const open: TradeReviewAsset = {
-      Kind: 'pick', Season: '2031', DraftType: 'Rookie', Round: 2, PickState: 'open',
-      Direct: null, Onward: null, Value: { TotalPoints: null, StarterPoints: null }
+      Kind: 'pick', Season: '2031', DraftType: 'Rookie', Round: 2, PickState: 'open', Direct: null
     };
     const drafted: TradeReviewAsset = {
       ...open, DraftType: 'Free_Agent', PickState: 'drafted',
       DraftedPlayer: { PlayerID: 'p9', Name: 'Rookie One' },
-      Direct: { TotalPoints: 3, StarterPoints: 0, RosteredWeeks: 1, StartedWeeks: 0, UnknownPointWeeks: 0 },
-      Value: { TotalPoints: 3, StarterPoints: 0 }
+      Direct: { TotalPoints: 3, StarterPoints: 0, RosteredWeeks: 1, StartedWeeks: 0, UnknownPointWeeks: 0 }
     };
-    const traded: TradeReviewAsset = {
-      ...open, PickState: 'traded', Fate: 'traded',
-      Onward: {
-        TransactionID: 't2', Season: '2030', Week: 5, ShareBasis: 'weighted', Share: 0.42,
-        Package: [{ Kind: 'pick', Id: 'x', WeightTotalPoints: null }, { Kind: 'player', Id: 'y', WeightTotalPoints: 10 }],
-        Returned: [player()], ReturnTotals: { TotalPoints: 20, StarterPoints: 12.5 },
-        SharedTotals: { TotalPoints: 8.4, StarterPoints: 5.3 }
-      },
-      Value: { TotalPoints: 8.4, StarterPoints: 5.3 }
+    const traded: TradeReviewAsset = { ...open, PickState: 'traded', Fate: 'traded', OnwardTransactionID: 't2' };
+    const followUp: TradeReviewFollowUp = {
+      TransactionID: 't2', Season: '2030', Week: 5, EffectiveAt: 2,
+      Package: [
+        { Kind: 'pick', Season: '2031', DraftType: 'Rookie', Round: 2, InReview: true },
+        { Kind: 'player', PlayerID: 'y', PlayerRef: { Name: 'Extra Guy', Position: 'WR' }, InReview: false }
+      ],
+      Returned: [player()]
     };
-    const rows = buildTradeReviewView(trade([open, drafted, traded]), null).sides[0].rows;
-    expect(rows[0].detail).toBe('Open');
-    expect(rows[0].total).toBe('–');
-    expect(rows[1].label).toBe('2031 FA · R2');
-    expect(rows[1].detail).toBe('Drafted → Rookie One · Started 0 of 1 week');
-    expect(rows[2].detail).toBe('Traded on · 42% share, open pick counts 0 until drafted');
-    expect(rows[2].children.length).toBe(1);
+    const side = buildTradeReviewView(trade([open, drafted, traded], [followUp]), null).sides[0];
+    expect(side.rows[0].detail).toBe('Open');
+    expect(side.rows[0].total).toBe('–');
+    expect(side.rows[1].label).toBe('2031 FA · R2');
+    expect(side.rows[1].detail).toBe('Drafted → Rookie One · Started 0 of 1 week');
+    expect(side.rows[2].detail).toBe('Traded on');
+    expect(side.followUps.length).toBe(1);
+    expect(side.followUps[0].title).toBe('Traded on · week 5, 2030');
+    expect(side.followUps[0].handed.map(h => h.inReview)).toEqual([true, false]);
+    expect(side.followUps[0].handed[1].label).toBe('Extra Guy');
+    expect(side.followUps[0].rows.length).toBe(1);
   });
 
   it('builds a sparkline only with at least two known weeks', () => {

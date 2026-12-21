@@ -125,8 +125,8 @@ identity:
       parameters: Digits (versioned PARAMS)
     trade-review:
       module: tools/derived_data_lib/models/trade_review/v1.py
-      produces: Neutral points balance of a trade (Issue #1910, ADR-106) - Total and Starter points of every received asset while it is on the receiving team's matchup roster of a league-scored week, trade tree for players and picks, package shares weighted by the points the given assets scored for the other team (open pick 0, all 0 equal), no winner, grade, salary or market value
-      parameters: Metrics, RosterSource, WeeksCounted, DropEndsTenure, ReturnCounts, TradeTree, PackageShare, OpenPickWeight, AllZeroShare, PointsDigits, ShareDigits (versioned PARAMS)
+      produces: Neutral points account of a trade (Issue #1910, ADR-106) - Total and Starter points of every received asset while it is on the receiving team's matchup roster of a league-scored week, trade chain for players and picks with the full return of every follow-up trade, every side independent, every acquisition once per review, no winner, grade, weighting, salary or market value
+      parameters: Metrics, RosterSource, WeeksCounted, DropEndsTenure, TradeChain, FollowUpCounts, SidesIndependent, CountedOncePerReview, PointsDigits, Winner (versioned PARAMS)
     team-range:
       module: tools/derived_data_lib/models/team_range/v1.py
       produces: Team projection (ProjectedFinalScore, StandardDeviation, 50/80/90 percent Ranges) from the starters' PlayerWeekFantasy projections (computed, not persisted, ADR-075)
@@ -144,6 +144,13 @@ immutability:
     naming only standings-v1 is therefore insufficient to distinguish the
     exceptional pre-/post-fix implementation. Rebuild and compare every affected
     league/season, preserve pre-fix Git history, and do not generalize this exception.
+    Second narrow exception: Robert decided on 2026-12-21 (Issue #1910) to finish the
+    initial trade-review-v1 product correction (package weighting removed, every side
+    independent, full follow-up return counted once per review) inside v1 instead of
+    creating trade-review-v2. It applies only to the initial product correction before
+    its first acceptance of the final semantics; the pre-correction algorithm is
+    recoverable at the repository commit before the merge of that correction, and the
+    published product is rebuilt completely. Do not generalize this exception.
   enforcement:
     - Each model module exposes MODEL_ID, KIND and an immutable PARAMS mapping.
     - A regression test pins the PARAMS content of every registered model.

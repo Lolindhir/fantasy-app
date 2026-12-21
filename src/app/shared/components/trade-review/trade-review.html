@@ -28,17 +28,33 @@
 
         <ul class="trade-review__rows">
           @for (row of side.rows; track row.key) {
-            <li>
-              <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: row }" />
-            </li>
+            <li><ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: row }" /></li>
           }
         </ul>
+
+        @for (followUp of side.followUps; track followUp.key) {
+          <div class="trade-review__followup">
+            <p class="trade-review__followup-title">{{ followUp.title }}</p>
+            <p class="trade-review__handed">
+              Handed over:
+              @for (item of followUp.handed; track $index) {
+                <span [class.trade-review__handed--added]="!item.inReview">{{ item.label }}@if (!item.inReview) { (added) }</span>@if (!$last) {, }
+              }
+            </p>
+            <ul class="trade-review__rows">
+              @for (row of followUp.rows; track row.key) {
+                <li><ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: row }" /></li>
+              }
+            </ul>
+          </div>
+        }
       </article>
     }
   </div>
-  @if (view.throughLabel) {
-    <p class="trade-review__through">{{ view.throughLabel }}</p>
-  }
+  <p class="trade-review__through">
+    @if (view.throughLabel) { {{ view.throughLabel }}. }
+    Totals are the yield of the connected trade chain, every acquisition counted once.
+  </p>
 </section>
 
 <ng-template #rowTpl let-row>
@@ -52,11 +68,4 @@
       @if (row.starter !== "–") { <small>{{ row.starter }} as starter</small> }
     </span>
   </div>
-  @if (row.children.length) {
-    <ul class="trade-review__rows trade-review__rows--nested">
-      @for (child of row.children; track child.key) {
-        <li><ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: child }" /></li>
-      }
-    </ul>
-  }
 </ng-template>

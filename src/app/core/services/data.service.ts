@@ -32,7 +32,7 @@ import { parseAwardCatalog, type AwardCatalogReadModel } from '../models/award-c
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
-import type { TradeReviewReadModel } from '../models/trade-review.models';
+import { TRADE_REVIEW_SCHEMA_VERSION, type TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
 import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
 import { enrichFantasyGameContextWithProjections } from '../utils/fantasy-context-projections.util';
@@ -345,7 +345,10 @@ export class DataService {
   /** Optional published all-time records; a missing file is not a null record. */
   /** Optional enrichment of Moves; a missing or unreadable file simply hides the review. */
   getTradeReview(): Observable<TradeReviewReadModel | null> {
-    return this.dataApiService.getTradeReviewRaw().pipe(catchError(() => of(null)));
+    return this.dataApiService.getTradeReviewRaw().pipe(
+      map(model => (model?.SchemaVersion === TRADE_REVIEW_SCHEMA_VERSION ? model : null)),
+      catchError(() => of(null))
+    );
   }
 
   getLeagueRecords(): Observable<LeagueRecordsReadModel | null> {

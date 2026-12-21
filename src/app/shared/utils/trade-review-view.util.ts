@@ -1,8 +1,9 @@
 import type {
   TradeReviewAsset,
+  TradeReviewFollowUp,
+  TradeReviewPackageItem,
   TradeReviewSide,
   TradeReviewTrade,
-  TradeReviewValue,
   TradeReviewWeek
 } from '../../core/models/trade-review.models';
 
@@ -13,7 +14,19 @@ export interface TradeReviewAssetRow {
   detail: string;
   total: string;
   starter: string;
-  children: TradeReviewAssetRow[];
+}
+
+export interface TradeReviewHandedItem {
+  label: string;
+  inReview: boolean;
+}
+
+/** A follow-up trade shown once: what was handed over (assets of the review and added ones) and what came back. */
+export interface TradeReviewFollowUpView {
+  key: string;
+  title: string;
+  handed: TradeReviewHandedItem[];
+  rows: TradeReviewAssetRow[];
 }
 
 export interface TradeReviewSideView {
@@ -22,6 +35,7 @@ export interface TradeReviewSideView {
   starter: string;
   sparkline: string | null;
   rows: TradeReviewAssetRow[];
+  followUps: TradeReviewFollowUpView[];
 }
 
 export interface TradeReviewView {
@@ -53,20 +67,15 @@ function weeksText(started: number, rostered: number): string {
   return `Started ${started} of ${rostered} week${rostered === 1 ? '' : 's'}`;
 }
 
-function shareNote(asset: TradeReviewAsset): string | null {
-  const onward = asset.Onward;
-  if (!onward || onward.Share === null || onward.Package.length < 2) return null;
-  const percent = `${Math.round(onward.Share * 100)}% share`;
-  if (onward.ShareBasis !== 'weighted') return `${percent}, package split equally`;
-  const hasOpen = onward.Package.some(item => item.WeightTotalPoints === null);
-  return hasOpen ? `${percent}, open pick counts 0 until drafted` : percent;
+function packageLabel(item: TradeReviewPackageItem): string {
+  return item.Kind === 'player'
+    ? item.PlayerRef?.Name || `Player ${item.PlayerID ?? ''}`.trim()
+    : pickLabel(item as TradeReviewAsset);
 }
 
 function toRow(asset: TradeReviewAsset, index: number): TradeReviewAssetRow {
-  const value: TradeReviewValue | undefined = asset.Value;
   const parts: string[] = [];
   let label: string;
-  let children: TradeReviewAssetRow[] = [];
 
   if (asset.Kind === 'player') {
     label = asset.PlayerRef?.Name || `Player ${asset.PlayerID ?? ''}`.trim();
@@ -83,11 +92,8 @@ function toRow(asset: TradeReviewAsset, index: number): TradeReviewAssetRow {
   if (asset.Direct) {
     parts.push(weeksText(asset.Direct.StartedWeeks, asset.Direct.RosteredWeeks));
   }
-  if (asset.Onward) {
+  if (asset.OnwardTransactionID) {
     parts.push('Traded on');
-    const note = shareNote(asset);
-    if (note) parts.push(note);
-    children = asset.Onward.Returned.map((returned, i) => toRow(returned, i));
   } else if (asset.Fate === 'dropped') {
     parts.push('Dropped');
   }
@@ -96,9 +102,17 @@ function toRow(asset: TradeReviewAsset, index: number): TradeReviewAssetRow {
     key: `${asset.PickKey ?? asset.PlayerID ?? 'asset'}:${index}`,
     label,
     detail: parts.join(' · '),
-    total: formatReviewPoints(value?.TotalPoints),
-    starter: formatReviewPoints(value?.StarterPoints),
-    children
+    total: formatReviewPoints(asset.Direct?.TotalPoints),
+    starter: formatReviewPoints(asset.Direct?.StarterPoints)
+  };
+}
+
+function toFollowUp(followUp: TradeReviewFollowUp): TradeReviewFollowUpView {
+  return {
+    key: followUp.TransactionID,
+    title: followUp.Week ? `Traded on · week ${followUp.Week}, ${followUp.Season}` : `Traded on · ${followUp.Season}`,
+    handed: followUp.Package.map(item => ({ label: packageLabel(item), inReview: item.InReview })),
+    rows: followUp.Returned.map((asset, i) => toRow(asset, i))
   };
 }
 
@@ -124,7 +138,8 @@ export function buildTradeReviewView(trade: TradeReviewTrade, throughWeek: Trade
       total: formatReviewPoints(side.Value?.TotalPoints),
       starter: formatReviewPoints(side.Value?.StarterPoints),
       sparkline: buildSparkline(side.Series),
-      rows: side.Received.map((asset, i) => toRow(asset, i))
+      rows: side.Received.map((asset, i) => toRow(asset, i)),
+      followUps: (side.FollowUps ?? []).map(toFollowUp)
     }))
   };
 }
