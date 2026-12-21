@@ -30,7 +30,7 @@ describe('trade review view', () => {
   it('maps a held player with started weeks and the through label', () => {
     const view = buildTradeReviewView(trade([player()]), null);
     expect(view.throughLabel).toBe('Through week 4, 2030');
-    const row = view.sides[0].rows[0];
+    const row = view.sides[0].blocks[0];
     expect(row.label).toBe('Test Player');
     expect(row.detail).toBe('Started 2 of 4 weeks');
     expect(row.total).toBe('20.0');
@@ -56,16 +56,29 @@ describe('trade review view', () => {
       Returned: [player()]
     };
     const side = buildTradeReviewView(trade([open, drafted, traded], [followUp]), null).sides[0];
-    expect(side.rows[0].detail).toBe('Open');
-    expect(side.rows[0].total).toBe('–');
-    expect(side.rows[1].label).toBe('2031 FA · R2');
-    expect(side.rows[1].detail).toBe('Drafted → Rookie One · Started 0 of 1 week');
-    expect(side.rows[2].detail).toBe('Traded on');
-    expect(side.followUps.length).toBe(1);
-    expect(side.followUps[0].title).toBe('Traded on · week 5, 2030');
-    expect(side.followUps[0].handed.map(h => h.inReview)).toEqual([true, false]);
-    expect(side.followUps[0].handed[1].label).toBe('Extra Guy');
-    expect(side.followUps[0].rows.length).toBe(1);
+    const [b0, b1, b2] = side.blocks;
+    expect(b0.detail).toBe('Open');
+    expect(b0.total).toBe('–');
+    expect(b1.label).toBe('2031 FA · R2');
+    expect(b1.detail).toBe('Drafted → Rookie One · Started 0 of 1 week');
+    expect(b2.onward?.title).toBe('Traded on · week 5, 2030');
+    expect(b2.onward?.handed.map(h => h.inReview)).toEqual([true, false]);
+    expect(b2.onward?.handed[1].label).toBe('Extra Guy');
+    expect(b2.onward?.returned.length).toBe(1);
+  });
+
+  it('shows a shared follow-up trade fully once and as a reference below the other assets', () => {
+    const base: TradeReviewAsset = { Kind: 'pick', Season: '2031', DraftType: 'Rookie', Round: 2, PickState: 'traded', OnwardTransactionID: 't2' };
+    const followUp: TradeReviewFollowUp = {
+      TransactionID: 't2', Season: '2030', Week: 5, EffectiveAt: 2,
+      Package: [{ Kind: 'pick', Season: '2031', DraftType: 'Rookie', Round: 2, InReview: true }],
+      Returned: [player()]
+    };
+    const side = buildTradeReviewView(trade([base, { ...base, Round: 3 }], [followUp]), null).sides[0];
+    expect(side.blocks[0].onward?.repeated).toBe(false);
+    expect(side.blocks[0].onward?.returned.length).toBe(1);
+    expect(side.blocks[1].onward?.repeated).toBe(true);
+    expect(side.blocks[1].onward?.returned.length).toBe(0);
   });
 
   it('builds a sparkline only with at least two known weeks', () => {

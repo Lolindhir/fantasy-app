@@ -8,25 +8,35 @@ import type {
 } from '../../core/models/trade-review.models';
 
 /** Presentation mapping of the persisted trade review. No points, shares or outcomes are computed here. */
-export interface TradeReviewAssetRow {
+/** One asset as its own block; a follow-up trade of this asset hangs directly below it, indented. */
+export interface TradeReviewAssetBlock {
   key: string;
+  kind: 'player' | 'pick';
   label: string;
+  playerId: string | null;
+  position: string | null;
+  pickRound: number | null;
   detail: string;
   total: string;
   starter: string;
+  onward: TradeReviewFollowUpBlock | null;
 }
 
 export interface TradeReviewHandedItem {
+  kind: 'player' | 'pick';
   label: string;
+  playerId: string | null;
+  pickRound: number | null;
   inReview: boolean;
 }
 
-/** A follow-up trade shown once: what was handed over (assets of the review and added ones) and what came back. */
-export interface TradeReviewFollowUpView {
+/** A follow-up trade; when the same trade already hangs below another asset of this side, only a reference is shown. */
+export interface TradeReviewFollowUpBlock {
   key: string;
   title: string;
   handed: TradeReviewHandedItem[];
-  rows: TradeReviewAssetRow[];
+  repeated: boolean;
+  returned: TradeReviewAssetBlock[];
 }
 
 export interface TradeReviewSideView {
@@ -34,8 +44,7 @@ export interface TradeReviewSideView {
   total: string;
   starter: string;
   sparkline: string | null;
-  rows: TradeReviewAssetRow[];
-  followUps: TradeReviewFollowUpView[];
+  blocks: TradeReviewAssetBlock[];
 }
 
 export interface TradeReviewView {
@@ -67,18 +76,31 @@ function weeksText(started: number, rostered: number): string {
   return `Started ${started} of ${rostered} week${rostered === 1 ? '' : 's'}`;
 }
 
-function packageLabel(item: TradeReviewPackageItem): string {
-  return item.Kind === 'player'
-    ? item.PlayerRef?.Name || `Player ${item.PlayerID ?? ''}`.trim()
-    : pickLabel(item as TradeReviewAsset);
+function packageItem(item: TradeReviewPackageItem): TradeReviewHandedItem {
+  const player = item.Kind === 'player';
+  return {
+    kind: item.Kind,
+    label: player ? item.PlayerRef?.Name || `Player ${item.PlayerID ?? ''}`.trim() : pickLabel(item as TradeReviewAsset),
+    playerId: player ? item.PlayerID ?? null : null,
+    pickRound: player ? null : item.Round ?? null,
+    inReview: item.InReview
+  };
 }
 
-function toRow(asset: TradeReviewAsset, index: number): TradeReviewAssetRow {
+function toBlock(
+  asset: TradeReviewAsset,
+  path: string,
+  followUps: ReadonlyMap<string, TradeReviewFollowUp>,
+  shown: Set<string>
+): TradeReviewAssetBlock {
   const parts: string[] = [];
+  const player = asset.Kind === 'player';
   let label: string;
+  let playerId: string | null = null;
 
-  if (asset.Kind === 'player') {
+  if (player) {
     label = asset.PlayerRef?.Name || `Player ${asset.PlayerID ?? ''}`.trim();
+    playerId = asset.PlayerID ?? null;
   } else {
     label = pickLabel(asset);
     if (asset.PickState === 'drafted') {
@@ -88,31 +110,40 @@ function toRow(asset: TradeReviewAsset, index: number): TradeReviewAssetRow {
       parts.push('Open');
     }
   }
-
   if (asset.Direct) {
     parts.push(weeksText(asset.Direct.StartedWeeks, asset.Direct.RosteredWeeks));
   }
-  if (asset.OnwardTransactionID) {
-    parts.push('Traded on');
-  } else if (asset.Fate === 'dropped') {
+  if (!asset.OnwardTransactionID && asset.Fate === 'dropped') {
     parts.push('Dropped');
   }
 
+  let onward: TradeReviewFollowUpBlock | null = null;
+  const followUp = asset.OnwardTransactionID ? followUps.get(asset.OnwardTransactionID) : undefined;
+  if (followUp) {
+    const repeated = shown.has(followUp.TransactionID);
+    shown.add(followUp.TransactionID);
+    onward = {
+      key: `${path}>${followUp.TransactionID}`,
+      title: followUp.Week ? `Traded on · week ${followUp.Week}, ${followUp.Season}` : `Traded on · ${followUp.Season}`,
+      handed: followUp.Package.map(packageItem),
+      repeated,
+      returned: repeated
+        ? []
+        : followUp.Returned.map((child, i) => toBlock(child, `${path}>${followUp.TransactionID}:${i}`, followUps, shown))
+    };
+  }
+
   return {
-    key: `${asset.PickKey ?? asset.PlayerID ?? 'asset'}:${index}`,
+    key: path,
+    kind: asset.Kind,
     label,
+    playerId,
+    position: player ? asset.PlayerRef?.Position ?? null : null,
+    pickRound: player ? null : asset.Round ?? null,
     detail: parts.join(' · '),
     total: formatReviewPoints(asset.Direct?.TotalPoints),
-    starter: formatReviewPoints(asset.Direct?.StarterPoints)
-  };
-}
-
-function toFollowUp(followUp: TradeReviewFollowUp): TradeReviewFollowUpView {
-  return {
-    key: followUp.TransactionID,
-    title: followUp.Week ? `Traded on · week ${followUp.Week}, ${followUp.Season}` : `Traded on · ${followUp.Season}`,
-    handed: followUp.Package.map(item => ({ label: packageLabel(item), inReview: item.InReview })),
-    rows: followUp.Returned.map((asset, i) => toRow(asset, i))
+    starter: formatReviewPoints(asset.Direct?.StarterPoints),
+    onward
   };
 }
 
@@ -138,8 +169,11 @@ export function buildTradeReviewView(trade: TradeReviewTrade, throughWeek: Trade
       total: formatReviewPoints(side.Value?.TotalPoints),
       starter: formatReviewPoints(side.Value?.StarterPoints),
       sparkline: buildSparkline(side.Series),
-      rows: side.Received.map((asset, i) => toRow(asset, i)),
-      followUps: (side.FollowUps ?? []).map(toFollowUp)
+      blocks: (() => {
+        const followUps = new Map((side.FollowUps ?? []).map(f => [f.TransactionID, f] as const));
+        const shown = new Set<string>();
+        return side.Received.map((asset, i) => toBlock(asset, `${side.RosterID}:${i}`, followUps, shown));
+      })()
     }))
   };
 }
