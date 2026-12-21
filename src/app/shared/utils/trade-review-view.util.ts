@@ -14,6 +14,8 @@ export interface TradeReviewAssetBlock {
   kind: 'player' | 'pick';
   label: string;
   playerId: string | null;
+  /** Player drafted with this pick; shown next to the pick shield. */
+  draftedPlayerId: string | null;
   position: string | null;
   pickRound: number | null;
   detail: string;
@@ -163,6 +165,7 @@ function toBlock(
     kind: asset.Kind,
     label,
     playerId,
+    draftedPlayerId: !player && asset.PickState === 'drafted' ? asset.DraftedPlayer?.PlayerID ?? null : null,
     position: player ? asset.PlayerRef?.Position ?? null : null,
     pickRound: player ? null : asset.Round ?? null,
     detail: parts.join(' · '),

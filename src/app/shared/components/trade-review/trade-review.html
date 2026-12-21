@@ -40,9 +40,16 @@
   </p>
 </section>
 
-<ng-template #iconTpl let-kind="kind" let-playerId="playerId" let-round="pickRound" let-position="position">
+<ng-template #iconTpl let-kind="kind" let-playerId="playerId" let-round="pickRound" let-position="position" let-drafted="draftedPlayerId">
   @if (kind === 'pick') {
     <span class="trade-review__shield" aria-hidden="true"><small>RD</small><strong>{{ round ?? '?' }}</strong></span>
+    @if (drafted) {
+      @if (portrait(drafted); as pick) {
+        <img class="trade-review__portrait trade-review__portrait--drafted" [src]="pick" alt="" loading="lazy" decoding="async" />
+      } @else {
+        <span class="trade-review__portrait trade-review__portrait--drafted trade-review__portrait--fallback">?</span>
+      }
+    }
   } @else if (portrait(playerId); as src) {
     <img class="trade-review__portrait" [src]="src" alt="" loading="lazy" decoding="async" />
   } @else {
@@ -52,7 +59,7 @@
 
 <ng-template #blockTpl let-block>
   <div class="trade-review__row">
-    <ng-container *ngTemplateOutlet="iconTpl; context: { kind: block.kind, playerId: block.playerId, pickRound: block.pickRound, position: block.position }" />
+    <ng-container *ngTemplateOutlet="iconTpl; context: { kind: block.kind, playerId: block.playerId, pickRound: block.pickRound, position: block.position, draftedPlayerId: block.draftedPlayerId }" />
     <span class="trade-review__row-copy">
       <strong>{{ block.label }}</strong>
       @if (block.detail) { <small>{{ block.detail }}</small> }
