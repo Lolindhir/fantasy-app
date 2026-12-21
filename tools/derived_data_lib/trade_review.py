@@ -217,7 +217,7 @@ class _Reviewer:
         weights: list[float | None] = []
         for kind, ident, _giver, receiver in package:
             counterparty = self.chain(receiver, kind, ident, j)
-            weights.append(counterparty.direct["TotalPoints"] if counterparty.direct else None)
+            weights.append(counterparty.total)  # direct points plus what the counterparty got by handing the asset on
         values, basis = self.model.shares(weights)
         identities = {(link.kind, link.ident)}
         if link.drafted:  # a pick that became a player is handed on as that player
