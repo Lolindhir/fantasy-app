@@ -3646,3 +3646,11 @@ decisions:
       negative:
         - The point balance follows the weekly shares of a package, so the series of a traded-on asset can move both ways.
         - A drafted player dropped before his first week and picked up again by the same team counts, because the draft time is not week based (documented limitation).
+
+    amendment20261221: >-
+      Robert decided on 2026-12-21 (Issue #1910): the trade review is a factual account, not a trade evaluation. The package weighting by the points the given assets scored for the
+      trade partner is removed completely. Every side is computed independently; the full return of every follow-up trade counts (also when further assets were added to the package);
+      within one review every acquisition (roster, asset, acquiring transaction) counts once, however many branches lead to it, while the same return counts in every different original
+      review. Aggregated points are the yield of the connected trade chain, not the causal value of the original decision. The correction is finished inside trade-review-v1 (no v2): a narrow,
+      documented exception to the model immutability, limited to this initial product correction (derived-models.yaml, immutability). The product document is SchemaVersion 2 (ShareBasis, Share,
+      Package weights, ReturnTotals, SharedTotals and Onward removed; FollowUps added); the Angular delivery is the only consumer and ignores other versions. No new writer, prefix or workflow.

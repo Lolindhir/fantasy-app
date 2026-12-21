@@ -15,22 +15,26 @@ export interface TradeReviewDirect extends TradeReviewValue {
   UnknownPointWeeks: number;
 }
 
+/** An asset handed over in a follow-up trade; InReview marks what belongs to the reviewed side's chain, the rest was added to the package. */
 export interface TradeReviewPackageItem {
   Kind: 'player' | 'pick';
-  Id: string;
-  WeightTotalPoints: number | null;
+  PlayerID?: string;
+  PlayerRef?: TradeReviewPlayerRef | null;
+  PickKey?: string;
+  Season?: string;
+  DraftType?: string;
+  Round?: number;
+  InReview: boolean;
 }
 
-export interface TradeReviewOnward {
+/** One follow-up trade of a review: shown once with its full package and its full return, however many assets of the review lead to it. */
+export interface TradeReviewFollowUp {
   TransactionID: string;
   Season: string;
-  Week: number;
-  ShareBasis: string;
-  Share: number | null;
+  Week: number | null;
+  EffectiveAt: number | null;
   Package: TradeReviewPackageItem[];
   Returned: TradeReviewAsset[];
-  ReturnTotals: TradeReviewValue;
-  SharedTotals: TradeReviewValue;
 }
 
 export interface TradeReviewPlayerRef {
@@ -57,14 +61,14 @@ export interface TradeReviewAsset {
   PickState?: 'open' | 'traded' | 'drafted';
   DraftedPlayer?: TradeReviewDraftedPlayer | null;
   Direct?: TradeReviewDirect | null;
-  Onward?: TradeReviewOnward | null;
-  Value?: TradeReviewValue;
+  OnwardTransactionID?: string | null;
 }
 
 export interface TradeReviewSide {
   RosterID: number;
   Received: TradeReviewAsset[];
   Gave: TradeReviewAsset[];
+  FollowUps: TradeReviewFollowUp[];
   Value: TradeReviewValue;
   Series: Array<TradeReviewValue & TradeReviewWeek> | null;
   ThroughWeek: TradeReviewWeek | null;
@@ -77,6 +81,9 @@ export interface TradeReviewTrade {
   EffectiveAt: number;
   Sides: TradeReviewSide[];
 }
+
+/** Product document version this frontend understands (2026-12-21: weighting removed, FollowUps added). */
+export const TRADE_REVIEW_SCHEMA_VERSION = 2;
 
 export interface TradeReviewReadModel {
   SchemaVersion: number;

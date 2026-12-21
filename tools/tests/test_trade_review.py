@@ -60,6 +60,20 @@ def side(result, tx_id, roster):
     return next(s for s in result[tx_id]["Sides"] if s["RosterID"] == roster)
 
 
+def follow_up(side_doc, tx_id):
+    return next(f for f in side_doc["FollowUps"] if f["TransactionID"] == tx_id)
+
+
+def holdings(table, scored_weeks, rosters=(1, 2, 3, 4, 9)):
+    """{player: [(first_week, last_week, roster, points_per_week)]} -> spec of weeks; every player counts as started."""
+    spec = {w: {r: {} for r in rosters} for w in scored_weeks}
+    for player, stints in table.items():
+        for first, last, roster, points in stints:
+            for w in range(first, last + 1):
+                spec[w][roster][player] = (points, True)
+    return spec
+
+
 class TradeReviewRules(unittest.TestCase):
     def test_simple_trade_total_and_starter_points(self):
         # b is traded 2 -> 1 in week 3; weeks before the trade do not count for the receiver
@@ -91,7 +105,7 @@ class TradeReviewRules(unittest.TestCase):
         node = side(run([trade("10", 2, {"p": (2, 1)})], spec), "10", 1)["Received"][0]
         self.assertEqual((node["Fate"], node["Direct"]["TotalPoints"]), ("left", 3.0))
 
-    def test_player_traded_on_adds_the_return(self):
+    def test_player_traded_on_adds_the_full_return(self):
         spec = {
             2: {1: {"p": (10.0, True)}, 2: {}, 3: {"x": (0.0, False)}},
             3: {1: {"p": (10.0, True)}, 2: {}, 3: {"x": (0.0, False)}},
@@ -99,61 +113,114 @@ class TradeReviewRules(unittest.TestCase):
             5: {1: {"y": (8.0, False)}, 2: {}, 3: {"p": (20.0, True)}},
         }
         txs = [trade("10", 2, {"p": (2, 1)}), trade("20", 4, {"p": (1, 3), "y": (3, 1)})]
-        node = side(run(txs, spec), "10", 1)["Received"][0]
-        self.assertEqual(node["Fate"], "traded")
+        result = run(txs, spec)
+        mine = side(result, "10", 1)
+        node = mine["Received"][0]
+        self.assertEqual((node["Fate"], node["OnwardTransactionID"]), ("traded", "20"))
         self.assertEqual(node["Direct"]["TotalPoints"], 20.0)
-        self.assertEqual(node["Onward"]["ShareBasis"], "single")
-        self.assertEqual(node["Onward"]["Returned"][0]["Value"]["TotalPoints"], 14.0)
-        self.assertEqual(node["Value"], {"TotalPoints": 34.0, "StarterPoints": 26.0})
+        chain = follow_up(mine, "20")
+        self.assertEqual([r["Direct"]["TotalPoints"] for r in chain["Returned"]], [14.0])
+        self.assertEqual(mine["Value"], {"TotalPoints": 34.0, "StarterPoints": 26.0})
         # the follow-up trade also reviews roster 3's side independently
-        self.assertEqual(side(run(txs, spec), "20", 3)["Value"]["TotalPoints"], 40.0)
+        self.assertEqual(side(result, "20", 3)["Value"]["TotalPoints"], 40.0)
 
-    def test_package_is_weighted_by_the_points_scored_for_the_other_team(self):
-        spec = {
-            2: {1: {"a": (1.0, True), "b": (1.0, True)}, 2: {}, 3: {"r": (0.0, False)}},
-            3: {1: {"a": (1.0, True), "b": (1.0, True)}, 2: {}, 3: {"r": (0.0, False)}},
-            4: {1: {"r": (10.0, True)}, 2: {}, 3: {"a": (30.0, True), "b": (10.0, True)}},
-        }
-        txs = [trade("10", 2, {"a": (2, 1), "b": (2, 1)}), trade("20", 4, {"a": (1, 3), "b": (1, 3), "r": (3, 1)})]
-        node_a, node_b = side(run(txs, spec), "10", 1)["Received"]
-        self.assertEqual(node_a["Onward"]["ShareBasis"], "weighted")
-        self.assertEqual((node_a["Onward"]["Share"], node_b["Onward"]["Share"]), (0.75, 0.25))
-        self.assertEqual(node_a["Onward"]["ReturnTotals"]["TotalPoints"], 10.0)      # full return stored apart from the share
-        self.assertEqual(node_a["Onward"]["SharedTotals"]["TotalPoints"], 7.5)
-        self.assertEqual(node_a["Value"]["TotalPoints"], 2.0 + 7.5)
+    def test_extra_assets_in_the_package_do_not_reduce_the_return(self):
+        # roster 1 hands the received player a and an extra player x (not from this review) over for r: the full return r counts
+        spec = holdings({"a": [(2, 3, 1, 1.0), (4, 5, 3, 30.0)], "x": [(2, 5, 1, 0.0)], "r": [(4, 5, 1, 10.0)]}, [2, 3, 4, 5])
+        spec[2][1]["x"] = (0.0, True)
+        txs = [trade("10", 2, {"a": (2, 1)}), trade("20", 4, {"a": (1, 3), "x": (1, 3), "r": (3, 1)})]
+        mine = side(run(txs, spec), "10", 1)
+        chain = follow_up(mine, "20")
+        self.assertEqual([(i.get("PlayerID") or i.get("PickKey"), i["InReview"]) for i in chain["Package"]], [("a", True), ("x", False)])
+        self.assertEqual(mine["Value"]["TotalPoints"], 2.0 + 20.0)
 
-    def test_all_zero_weights_split_equally(self):
+    def test_open_pick_has_no_points_in_the_chain(self):
         spec = {
-            2: {1: {"a": (1.0, True), "b": (1.0, True)}, 2: {}, 3: {}},
-            3: {1: {"r": (6.0, True)}, 2: {}, 3: {"a": (0.0, False), "b": (0.0, False)}},
-        }
-        txs = [trade("10", 2, {"a": (2, 1), "b": (2, 1)}), trade("20", 3, {"a": (1, 3), "b": (1, 3), "r": (3, 1)})]
-        node_a, node_b = side(run(txs, spec), "10", 1)["Received"]
-        self.assertEqual(node_a["Onward"]["ShareBasis"], "equal-all-zero")
-        self.assertEqual((node_a["Onward"]["Share"], node_b["Onward"]["Share"]), (0.5, 0.5))
-        self.assertEqual(node_a["Onward"]["SharedTotals"]["TotalPoints"], 3.0)
-
-    def test_open_pick_has_no_points_and_weight_zero(self):
-        spec = {
-            2: {1: {"a": (4.0, True)}, 2: {}, 3: {"r": (0.0, False)}},
-            3: {1: {"a": (4.0, True)}, 2: {}, 3: {"r": (0.0, False)}},
+            2: {1: {"a": (4.0, True)}, 2: {}, 3: {}},
+            3: {1: {"a": (4.0, True)}, 2: {}, 3: {}},
             4: {1: {"r": (9.0, True)}, 2: {}, 3: {"a": (5.0, True)}},
+            5: {1: {"r": (9.0, True)}, 2: {}, 3: {"a": (5.0, True)}},
         }
         txs = [trade("10", 2, {"a": (2, 1)}, picks=[("pick-1", 2, 1)]),
                trade("20", 4, {"a": (1, 3), "r": (3, 1)}, picks=[("pick-1", 1, 3)])]
-        received = side(run(txs, spec), "10", 1)["Received"]
-        player = next(r for r in received if r["Kind"] == "player")
-        pick = next(r for r in received if r["Kind"] == "pick")
-        self.assertEqual(pick["Onward"]["Share"], 0.0)           # open pick weighs 0
-        self.assertEqual(player["Onward"]["Share"], 1.0)         # the whole return goes to the other asset
+        mine = side(run(txs, spec), "10", 1)
+        pick = next(r for r in mine["Received"] if r["Kind"] == "pick")
         self.assertIsNone(pick["Direct"])
-        self.assertEqual(pick["Value"]["TotalPoints"], 0.0)
+        self.assertEqual(pick["OnwardTransactionID"], "20")
+        chain = follow_up(mine, "20")
+        self.assertEqual([(i["Kind"], i["InReview"]) for i in chain["Package"]], [("player", True), ("pick", True)])
+        self.assertEqual(mine["Value"]["TotalPoints"], 8.0 + 18.0)   # the shared follow-up trade counts its return once
+
+    def test_review_examples_of_the_decision_of_2026_12_21(self):
+        # 1: A (100) and B (150) come in separate trades, then A + B go for C (300): 400 and 450
+        table = {"a": [(2, 3, 1, 50.0), (4, 5, 4, 1.0)], "b": [(2, 3, 1, 75.0), (4, 5, 4, 1.0)], "c": [(4, 5, 1, 150.0)]}
+        spec = holdings(table, [2, 3, 4, 5])
+        txs = [trade("10", 2, {"a": (9, 1)}), trade("11", 2, {"b": (9, 1)}),
+               trade("20", 4, {"a": (1, 4), "b": (1, 4), "c": (4, 1)})]
+        result = run(txs, spec)
+        self.assertEqual(side(result, "10", 1)["Value"]["TotalPoints"], 400.0)
+        self.assertEqual(side(result, "11", 1)["Value"]["TotalPoints"], 450.0)
+        # 2: A and B come in the same trade: 550, not 850
+        txs = [trade("10", 2, {"a": (9, 1), "b": (9, 1)}), trade("20", 4, {"a": (1, 4), "b": (1, 4), "c": (4, 1)})]
+        mine = side(run(txs, spec), "10", 1)
+        self.assertEqual(mine["Value"]["TotalPoints"], 550.0)
+        chain = follow_up(mine, "20")
+        self.assertEqual(len(mine["FollowUps"]), 1)                       # the shared package is shown once
+        self.assertEqual([(i.get("PlayerID") or i.get("PickKey"), i["InReview"]) for i in chain["Package"]], [("a", True), ("b", True)])
+        self.assertEqual([r["PlayerID"] for r in chain["Returned"]], ["c"])
+
+    def test_converging_branches_on_different_levels_count_once(self):
+        # a -> c (level 1); b -> d (level 1) -> d2 (level 2); c + d2 -> f: f is reached from two levels and counts once
+        table = {
+            "a": [(2, 3, 1, 1.0)], "b": [(2, 3, 1, 2.0)],
+            "c": [(4, 7, 1, 3.0)], "d": [(4, 5, 1, 5.0)], "d2": [(6, 7, 1, 7.0)], "f": [(8, 9, 1, 20.0)],
+        }
+        spec = holdings(table, list(range(2, 10)))
+        txs = [trade("10", 2, {"a": (9, 1), "b": (9, 1)}),
+               trade("20", 4, {"a": (1, 9), "c": (9, 1)}),
+               trade("40", 4, {"b": (1, 9), "d": (9, 1)}),
+               trade("45", 6, {"d": (1, 9), "d2": (9, 1)}),
+               trade("50", 8, {"c": (1, 9), "d2": (1, 9), "f": (9, 1)})]
+        result = run(txs, spec)
+        mine = side(result, "10", 1)
+        self.assertEqual(mine["Value"]["TotalPoints"], 2 + 4 + 12 + 10 + 14 + 40)
+        self.assertEqual(sorted(f["TransactionID"] for f in mine["FollowUps"]), ["20", "40", "45", "50"])
+        returned = [r["PlayerID"] for f in mine["FollowUps"] for r in f["Returned"]]
+        self.assertEqual(sorted(returned), ["c", "d", "d2", "f"])        # every acquisition appears once
+        # the weekly series ends at the same value
+        self.assertEqual(mine["Series"][-1]["TotalPoints"], mine["Value"]["TotalPoints"])
+        # an own later trade is a separate review that counts its own return again
+        self.assertEqual(side(result, "50", 1)["Value"]["TotalPoints"], 40.0)
+
+    def test_the_same_player_is_not_deduplicated_across_different_tenures(self):
+        # p is received, handed on, and acquired again later in another trade: two tenures, both count in a review that leads to both
+        table = {"p": [(2, 3, 1, 5.0), (6, 7, 1, 8.0)], "q": [(4, 5, 1, 2.0)], "r": [(8, 9, 1, 1.0)]}
+        spec = holdings(table, list(range(2, 10)))
+        txs = [trade("10", 2, {"p": (9, 1)}),
+               trade("20", 4, {"p": (1, 9), "q": (9, 1)}),
+               trade("30", 6, {"q": (1, 9), "p": (9, 1)}),
+               trade("40", 8, {"p": (1, 9), "r": (9, 1)})]
+        mine = side(run(txs, spec), "10", 1)
+        self.assertEqual(mine["Value"]["TotalPoints"], 10.0 + 4.0 + 16.0 + 2.0)   # p 10, q 4, p again 16, r 2
+
+    def test_later_decisions_of_the_trade_partner_do_not_change_a_review(self):
+        # roster 1 gets a for p, later hands a and an extra x to roster 2 for c; what roster 2 does with them never enters roster 1's review
+        def values(partner_trades_on):
+            table = {"a": [(2, 3, 1, 5.0), (4, 5, 2 if not partner_trades_on else 3, 40.0)], "x": [(2, 5, 1, 0.0)], "c": [(4, 5, 1, 6.0)], "p": [(2, 5, 2, 1.0)]}
+            spec = holdings(table, [2, 3, 4, 5])
+            txs = [trade("10", 2, {"a": (2, 1), "p": (1, 2)}), trade("20", 4, {"a": (1, 2), "x": (1, 2), "c": (2, 1)})]
+            if partner_trades_on:
+                txs.append(trade("30", 5, {"a": (2, 3), "z": (3, 2)}))
+            return side(run(txs, spec), "10", 1)["Value"], side(run(txs, spec), "10", 1)["Series"]
+        self.assertEqual(values(False)[0], values(True)[0])
+        self.assertEqual(values(False)[1], values(True)[1])
+        self.assertEqual(values(False)[0]["TotalPoints"], 10.0 + 12.0)
 
     def test_open_pick_alone_is_unknown_not_zero(self):
         spec = {2: {1: {}, 2: {}}, 3: {1: {}, 2: {}}}
         pick = side(run([trade("10", 2, {}, picks=[("pick-1", 2, 1)])], spec), "10", 1)["Received"][0]
         self.assertEqual((pick["PickState"], pick["Fate"]), ("open", "open"))
-        self.assertEqual(pick["Value"], {"TotalPoints": None, "StarterPoints": None})
+        self.assertIsNone(pick["Direct"])
         self.assertEqual(side(run([trade("10", 2, {}, picks=[("pick-1", 2, 1)])], spec), "10", 1)["Value"]["TotalPoints"], None)
 
     def test_pick_chain_runs_to_the_drafted_player(self):
@@ -170,12 +237,12 @@ class TradeReviewRules(unittest.TestCase):
         self.assertEqual(pick["PickState"], "drafted")
         self.assertEqual(pick["DraftedPlayer"]["PlayerID"], "d")
         self.assertEqual(pick["Direct"]["TotalPoints"], 11.0)
-        self.assertEqual(pick["Value"]["TotalPoints"], 11.0)
+        self.assertEqual(side(run(txs, spec, scored=scored, picks=picks), "10", 1)["Value"]["TotalPoints"], 11.0)
         # before the draft week the pick is still open and has no value
         series = side(run(txs, spec, scored=scored, picks=picks), "10", 1)["Series"]
         self.assertEqual([x["TotalPoints"] for x in series], [None, 6.0, 11.0])
 
-    def test_drafted_player_traded_on_follows_the_tree(self):
+    def test_drafted_player_traded_on_follows_the_chain(self):
         # the pick becomes player "d" in the draft of the same season; the team then trades "d" for another pick
         spec = {w: {1: {}, 2: {}, 3: {"d": (6.0, True)}} for w in (3, 4, 5)}
         picks = {"pick-1": {"PickKey": "pick-1", "Season": str(S), "Round": 1, "Status": "Picked", "PlayerID": "d", "PlayerName": "Drafted",
@@ -185,13 +252,12 @@ class TradeReviewRules(unittest.TestCase):
         pick = side(run(txs, spec, scored=[(S, 3), (S, 4), (S, 5)], picks=picks), "10", 1)["Received"][0]
         self.assertEqual((pick["PickState"], pick["Fate"]), ("drafted", "traded"))
         self.assertEqual(pick["DraftedPlayer"]["PlayerID"], "d")
-        onward = pick["Onward"]
-        self.assertIsNotNone(onward)
-        self.assertEqual(onward["TransactionID"], "20")
-        self.assertEqual([(r["Kind"], r["PickKey"]) for r in onward["Returned"]], [("pick", "pick-2")])
-        self.assertEqual((onward["ShareBasis"], onward["Share"]), ("single", 1.0))
+        self.assertEqual(pick["OnwardTransactionID"], "20")
+        chain = follow_up(side(run(txs, spec, scored=[(S, 3), (S, 4), (S, 5)], picks=picks), "10", 1), "20")
+        self.assertEqual([(r["Kind"], r["PickKey"]) for r in chain["Returned"]], [("pick", "pick-2")])
+        self.assertEqual([(i.get("PlayerID") or i.get("PickKey"), i["InReview"]) for i in chain["Package"]], [("d", True)])
 
-    def test_tree_has_no_fixed_depth_across_picks_and_players(self):
+    def test_chain_has_no_fixed_depth_across_picks_and_players(self):
         # pick-1 -> player d1 -> traded for pick-2 -> player d2 -> traded for pick-3 (open): four levels, alternating pick and player
         spec = {
             3: {1: {"d1": (2.0, True)}, 2: {}, 3: {}, 4: {}},
@@ -208,27 +274,15 @@ class TradeReviewRules(unittest.TestCase):
         txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),
                trade("20", 5, {"d1": (1, 3)}, picks=[("pick-2", 3, 1)]),
                trade("30", 8, {"d2": (1, 4)}, picks=[("pick-3", 4, 1)])]
-        first = side(run(txs, spec, scored=[(S, w) for w in range(3, 9)], picks=picks), "10", 1)["Received"][0]
-        second = first["Onward"]["Returned"][0]
-        third = second["Onward"]["Returned"][0]
-        self.assertEqual((first["PickKey"], first["DraftedPlayer"]["PlayerID"]), ("pick-1", "d1"))
-        self.assertEqual((second["PickKey"], second["DraftedPlayer"]["PlayerID"]), ("pick-2", "d2"))
-        self.assertEqual((third["PickKey"], third["PickState"], third["Onward"]), ("pick-3", "open", None))
+        mine = side(run(txs, spec, scored=[(S, w) for w in range(3, 9)], picks=picks), "10", 1)
+        first = mine["Received"][0]
+        second = follow_up(mine, "20")["Returned"][0]
+        third = follow_up(mine, "30")["Returned"][0]
+        self.assertEqual((first["PickKey"], first["DraftedPlayer"]["PlayerID"], first["OnwardTransactionID"]), ("pick-1", "d1", "20"))
+        self.assertEqual((second["PickKey"], second["DraftedPlayer"]["PlayerID"], second["OnwardTransactionID"]), ("pick-2", "d2", "30"))
+        self.assertEqual((third["PickKey"], third["PickState"], third["OnwardTransactionID"]), ("pick-3", "open", None))
 
-    def test_package_weight_includes_the_value_the_other_team_got_by_trading_on(self):
-        # roster 1 hands pick-1 and player w to roster 3; roster 3 never rosters the pick but trades it on for player x
-        spec = {wk: {1: {}, 2: {}, 3: {"w": (10.0, True), "x": (8.0, True)}, 4: {}} for wk in (4, 5, 6)}
-        picks = {"pick-1": {"PickKey": "pick-1", "Season": str(S), "Round": 1, "Status": "Open", "CurrentOwnerRosterID": 4}}
-        txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),
-               trade("20", 3, {"w": (1, 3), "g": (3, 1)}, picks=[("pick-1", 1, 3)]),
-               trade("30", 4, {"x": (4, 3)}, picks=[("pick-1", 3, 4)])]
-        pick = side(run(txs, spec, scored=[(S, w) for w in (4, 5, 6)], picks=picks), "10", 1)["Received"][0]
-        package = {(e["Kind"], e["Id"]): e["WeightTotalPoints"] for e in pick["Onward"]["Package"]}
-        self.assertGreater(package[("pick", "pick-1")], 0)
-        self.assertGreater(pick["Onward"]["Share"], 0)
-        self.assertAlmostEqual(pick["Onward"]["Share"], package[("pick", "pick-1")] / sum(package.values()), places=3)
-
-    def test_pick_traded_on_follows_the_tree(self):
+    def test_pick_traded_on_follows_the_chain(self):
         spec = {w: {1: {"r": (3.0, True)}, 2: {}, 3: {}} for w in (2, 3, 4)}
         txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),
                trade("20", 3, {"r": (3, 1)}, picks=[("pick-1", 1, 3)])]
@@ -238,13 +292,13 @@ class TradeReviewRules(unittest.TestCase):
         pick = side(run(txs, spec), "10", 1)["Received"][0]
         self.assertEqual((pick["PickState"], pick["Fate"]), ("traded", "traded"))
         self.assertIsNone(pick["Direct"])
-        self.assertEqual(pick["Value"]["TotalPoints"], 7.0)
+        self.assertEqual(side(run(txs, spec), "10", 1)["Value"]["TotalPoints"], 7.0)
 
     def test_missing_evidence_is_null_not_zero(self):
         # no matchup partition for any week after the trade: nothing is known
         node = side(run([trade("10", 2, {"p": (2, 1)})], {1: {1: {}, 2: {}}}, scored=[(S, 1), (S, 2), (S, 3)]), "10", 1)["Received"][0]
         self.assertIsNone(node["Direct"])
-        self.assertEqual(node["Value"]["TotalPoints"], None)
+        self.assertEqual(side(run([trade("10", 2, {"p": (2, 1)})], {1: {1: {}, 2: {}}}, scored=[(S, 1), (S, 2), (S, 3)]), "10", 1)["Value"]["TotalPoints"], None)
         # rostered but no points row: the week is counted as rostered, the points stay unknown
         spec = {2: {1: {"p": (None, True)}}, 3: {1: {"p": (5.0, True)}}}
         direct = side(run([trade("10", 2, {"p": (2, 1)})], spec), "10", 1)["Received"][0]["Direct"]
@@ -278,13 +332,6 @@ class TradeReviewRules(unittest.TestCase):
 
 
 class ModelAndTenure(unittest.TestCase):
-    def test_shares(self):
-        self.assertEqual(MODEL.shares([]), ([], "single"))
-        self.assertEqual(MODEL.shares([7.0]), ([1.0], "single"))
-        self.assertEqual(MODEL.shares([3.0, 1.0]), ([0.75, 0.25], "weighted"))
-        self.assertEqual(MODEL.shares([None, 2.0]), ([0.0, 1.0], "weighted"))
-        self.assertEqual(MODEL.shares([0.0, None, -1.0]), ([1 / 3] * 3, "equal-all-zero"))
-
     def test_round_half_up_and_null(self):
         self.assertIsNone(MODEL.round_half_up(None))
         self.assertEqual(MODEL.round_half_up(2.675, 2), 2.68)
@@ -317,30 +364,24 @@ class PersistedStateInvariants(unittest.TestCase):
         document = resolve(root, "nfl-reise")
         self.assertEqual(document["Product"], "league-trade-review")
 
-        def walk(asset):
-            onward = asset["Onward"]
-            direct = (asset["Direct"] or {}).get("TotalPoints")
-            if onward:
-                self.assertAlmostEqual(sum(p["WeightTotalPoints"] or 0 for p in onward["Package"]) >= 0, True)
-                self.assertTrue(0.0 <= onward["Share"] <= 1.0)
-                shared = onward["SharedTotals"]["TotalPoints"]
-                if direct is not None or shared is not None:
-                    self.assertAlmostEqual(asset["Value"]["TotalPoints"], (direct or 0) + (shared or 0), delta=0.02)
-                for child in onward["Returned"]:
-                    walk(child)
-            elif direct is not None:
-                self.assertEqual(asset["Value"]["TotalPoints"], direct)
+        def points(asset):
+            return (asset["Direct"] or {}).get("TotalPoints")
 
+        dumped = json.dumps(document)
+        seen_weights = [k for k in ("Share", "ShareBasis", "WeightTotalPoints", "Onward", "ReturnTotals", "SharedTotals") if f'"{k}":' in dumped]
+        self.assertEqual(seen_weights, [])                                   # no weighting information anywhere
         for trade_doc in document["Trades"]:
             for side_doc in trade_doc["Sides"]:
-                for asset in side_doc["Received"]:
-                    walk(asset)
+                nodes = list(side_doc["Received"]) + [r for f in side_doc["FollowUps"] for r in f["Returned"]]
+                keys = [(a.get("PlayerID") or a.get("PickKey"), a["Kind"]) for a in nodes]
+                total = [points(a) for a in nodes if points(a) is not None]
+                if total and side_doc["Value"]["TotalPoints"] is not None:
+                    self.assertAlmostEqual(side_doc["Value"]["TotalPoints"], sum(total), delta=0.02 * max(1, len(total)))
+                self.assertEqual(len(side_doc["FollowUps"]), len({f["TransactionID"] for f in side_doc["FollowUps"]}))   # a shared package appears once
+                self.assertTrue(all(isinstance(k[0], (str, type(None))) for k in keys))
                 series = side_doc["Series"]
                 if series and side_doc["Value"]["TotalPoints"] is not None:
                     self.assertEqual(series[-1]["TotalPoints"], side_doc["Value"]["TotalPoints"])
-                if not any(a["Onward"] for a in side_doc["Received"]):   # shares of a follow-up package can move values both ways
-                    totals = [s["TotalPoints"] for s in series if s["TotalPoints"] is not None]
-                    self.assertEqual(totals, sorted(totals))
 
 
 class AppPublisher(unittest.TestCase):
@@ -349,7 +390,7 @@ class AppPublisher(unittest.TestCase):
     def test_writes_unchanged_document_once_then_no_op(self) -> None:
         import trade_review_app_publish as publisher
 
-        document = {"SchemaVersion": 1, "Product": "league-trade-review", "CanonicalLeagueID": "x", "Trades": []}
+        document = {"SchemaVersion": 2, "Product": "league-trade-review", "CanonicalLeagueID": "x", "Trades": []}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             product = root / "data-derived" / "league-trade-review"

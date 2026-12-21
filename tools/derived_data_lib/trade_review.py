@@ -1,8 +1,12 @@
 """Pure assembly of the league-trade-review product (Issue #1910, .ai-context/manual/league-trade-review.yaml).
 
 Neutral points balance of every completed trade of a league: for each side of a trade the assets it received (players and picks) are followed
-through the team's canonical matchup rosters ("points while on the roster", ``roster_tenure``), through follow-up trades (trade tree) and, for
-picks, through the draft to the drafted player. The rules (shares, rounding, what counts) are the central model ``trade-review-v1``.
+through the team's canonical matchup rosters ("points while on the roster", ``roster_tenure``), through follow-up trades (trade chain) and, for
+picks, through the draft to the drafted player. The rules (what counts, rounding) are the central model ``trade-review-v1``.
+
+The review is a factual account of what each side made of what it received, not an evaluation: every side is computed on its own (what a trade
+partner did later never enters it), the full return of every follow-up trade counts (also what was added to the package), and within one review
+every acquisition (roster, asset, acquiring transaction) counts once, however many branches of the chain lead to it.
 
 ``compute`` is a pure function of in-memory inputs; ``resolve`` reads the persisted league-transactions / league-drafts products, the canonical
 matchup rosters (through ``league_matchup_roster_sources`` only) and the week finality, and chooses the model per season from data-meta.
@@ -24,7 +28,7 @@ from .roster_tenure import RosterLookup, WeekKey, sum_points, tenure
 from .week_finality import resolve_week_finality
 
 PRODUCT = "league-trade-review"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MODEL_KIND = "TradeReview"
 MODEL_REGISTRY_KIND = "trade-review"
 
@@ -87,9 +91,8 @@ class _Node:
     pick_state: str | None = None
     drafted: dict[str, Any] | None = None
     direct: dict[str, Any] | None = None
-    onward: dict[str, Any] | None = None
-    total: float | None = None
-    starter: float | None = None
+    onward: dict[str, Any] | None = None  # {"tx": follow-up trade, "package": assets given, "returned": child nodes}
+    key: tuple[int, str, str, int] | None = None  # (roster, kind, ident, acquiring transaction index): one acquisition
 
 
 class _Reviewer:
@@ -144,7 +147,7 @@ class _Reviewer:
         else:
             fate = FATE_HELD
         link = _Node(kind_ident[0], kind_ident[1], fate)
-        link.drafted = drafted  # set before the trade tree: a traded drafted player is matched through his own player id
+        link.drafted = drafted  # set before the trade chain: a traded drafted player is matched through his own player id
         if result.started:
             total, started, weeks, started_weeks, unknown = sum_points(result.weeks)
             link.direct = {"TotalPoints": total, "StarterPoints": started, "RosteredWeeks": weeks, "StartedWeeks": started_weeks, "UnknownPointWeeks": unknown}
@@ -152,7 +155,6 @@ class _Reviewer:
             link.direct = {"TotalPoints": 0.0, "StarterPoints": 0.0, "RosteredWeeks": 0, "StartedWeeks": 0, "UnknownPointWeeks": 0}
         if fate in (FATE_TRADED,) and leave is not None:
             self._attach_onward(link, roster, leave)
-        self._finish(link)
         return link
 
     # --- chain -------------------------------------------------------------------------------------------------------------------------------
@@ -165,6 +167,7 @@ class _Reviewer:
             link = self._player(roster, ident, _week_key(start_tx), after, (PLAYER, ident))
         else:
             link = self._pick_chain(roster, ident, after)
+        link.key = memo_key
         self.memo[memo_key] = link
         return link
 
@@ -174,24 +177,19 @@ class _Reviewer:
             transaction, _ = left
             link = _Node(PICK, pick_key, FATE_TRADED, pick_state=STATE_TRADED)
             self._attach_onward(link, roster, transaction)
-            self._finish(link)
             return link
         drafted = self.inputs.picks.get(pick_key)
         if drafted is not None and drafted.get("Status") == "Picked" and drafted.get("PlayerID"):
             draft_season = int(drafted["Season"])
             if int(drafted.get("CurrentOwnerRosterID", -1)) != roster:
-                link = _Node(PICK, pick_key, FATE_LEFT, pick_state=STATE_UNRESOLVED)
-                self._finish(link)
-                return link
+                return _Node(PICK, pick_key, FATE_LEFT, pick_state=STATE_UNRESOLVED)
             if self.through is None or (draft_season, 0) <= self.through:
                 player_id = str(drafted["PlayerID"])
                 link = self._player(roster, player_id, (draft_season, 0), after, (PICK, pick_key),
                                     {"PlayerID": player_id, "Name": drafted.get("PlayerName")})
                 link.pick_state = STATE_DRAFTED
                 return link
-        link = _Node(PICK, pick_key, FATE_OPEN, pick_state=STATE_OPEN)
-        self._finish(link)
-        return link
+        return _Node(PICK, pick_key, FATE_OPEN, pick_state=STATE_OPEN)
 
     # --- trade tree --------------------------------------------------------------------------------------------------------------------------
     @staticmethod
@@ -207,53 +205,49 @@ class _Reviewer:
         return assets
 
     def _attach_onward(self, link: _Node, roster: int, follow_up: dict[str, Any]) -> None:
-        """What ``roster`` receives in the follow-up trade for the asset, weighted by the share the asset had in the package."""
+        """What ``roster`` receives in the follow-up trade in which it hands the asset on: the full return, whatever else was in the package."""
         if follow_up.get("Type") != "trade":
             return
         j = self.index[follow_up["TransactionID"]]
         assets = self._assets_of(follow_up)
         package = [a for a in assets if a[2] == roster]
         returned = [a for a in assets if a[3] == roster]
-        weights: list[float | None] = []
-        for kind, ident, _giver, receiver in package:
-            counterparty = self.chain(receiver, kind, ident, j)
-            weights.append(counterparty.total)  # direct points plus what the counterparty got by handing the asset on
-        values, basis = self.model.shares(weights)
         identities = {(link.kind, link.ident)}
         if link.drafted:  # a pick that became a player is handed on as that player
             identities.add((PLAYER, str(link.drafted["PlayerID"])))
-        position = next((i for i, a in enumerate(package) if (a[0], a[1]) in identities), None)
-        if position is None or not returned:
+        if not returned or not any((a[0], a[1]) in identities for a in package):
             return
-        share = values[position]
-        returned_nodes = [self.chain(roster, kind, ident, j) for kind, ident, _g, _r in returned]
-        full_total: float | None = None
-        full_starter: float | None = None
-        for child in returned_nodes:
-            full_total = _add(full_total, child.total)
-            full_starter = _add(full_starter, child.starter)
         link.onward = {
-            "TransactionID": follow_up["TransactionID"],
-            "Season": str(follow_up["Season"]),
-            "Week": follow_up.get("Week"),
-            "ShareBasis": basis,
-            "Share": share,
-            "Package": [{"Kind": k, "Id": i, "WeightTotalPoints": w} for (k, i, _g, _r), w in zip(package, weights)],
-            "Returned": returned_nodes,
-            "ReturnTotals": {"TotalPoints": full_total, "StarterPoints": full_starter},
-            "SharedTotals": {
-                "TotalPoints": None if full_total is None else full_total * share,
-                "StarterPoints": None if full_starter is None else full_starter * share,
-            },
+            "tx": follow_up,
+            "package": package,
+            "returned": [self.chain(roster, kind, ident, j) for kind, ident, _g, _r in returned],
         }
 
+    # --- one review: every acquisition once -----------------------------------------------------------------------------------------------------
     @staticmethod
-    def _finish(link: _Node) -> None:
-        direct_total = link.direct["TotalPoints"] if link.direct else None
-        direct_starter = link.direct["StarterPoints"] if link.direct else None
-        shared = link.onward["SharedTotals"] if link.onward else {"TotalPoints": None, "StarterPoints": None}
-        link.total = _add(direct_total, shared["TotalPoints"])
-        link.starter = _add(direct_starter, shared["StarterPoints"])
+    def reach(roots: list[_Node]) -> tuple[list[_Node], list[_Node]]:
+        """(every distinct acquisition reachable from the roots, those of them that were handed on), each once, in discovery order."""
+        seen: set[tuple[int, str, str, int]] = set()
+        order: list[_Node] = []
+        stack = list(reversed(roots))
+        while stack:
+            node = stack.pop()
+            if node.key in seen:
+                continue
+            seen.add(node.key)
+            order.append(node)
+            if node.onward:
+                stack.extend(reversed(node.onward["returned"]))
+        return order, [n for n in order if n.onward]
+
+    @staticmethod
+    def value_of(nodes: list[_Node]) -> tuple[float | None, float | None]:
+        total: float | None = None
+        starter: float | None = None
+        for node in nodes:
+            total = _add(total, node.direct["TotalPoints"] if node.direct else None)
+            starter = _add(starter, node.direct["StarterPoints"] if node.direct else None)
+        return total, starter
 
     # --- serialization -----------------------------------------------------------------------------------------------------------------------
     def asset_doc(self, link: _Node, pick_info: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -278,20 +272,42 @@ class _Reviewer:
                       "RosteredWeeks": link.direct["RosteredWeeks"], "StartedWeeks": link.direct["StartedWeeks"],
                       "UnknownPointWeeks": link.direct["UnknownPointWeeks"]}
         doc["Direct"] = direct
-        doc["Onward"] = None
-        if link.onward:
-            onward = link.onward
-            share_digits = self.model.SHARE_DIGITS
-            doc["Onward"] = {
-                "TransactionID": onward["TransactionID"], "Season": onward["Season"], "Week": onward["Week"],
-                "ShareBasis": onward["ShareBasis"], "Share": round_points(onward["Share"], share_digits),
-                "Package": [{"Kind": p["Kind"], "Id": p["Id"], "WeightTotalPoints": round_points(p["WeightTotalPoints"], digits)} for p in onward["Package"]],
-                "Returned": [self.asset_doc(child, self._pick_info(child)) for child in onward["Returned"]],
-                "ReturnTotals": {k: round_points(v, digits) for k, v in onward["ReturnTotals"].items()},
-                "SharedTotals": {k: round_points(v, digits) for k, v in onward["SharedTotals"].items()},
-            }
-        doc["Value"] = {"TotalPoints": round_points(link.total, digits), "StarterPoints": round_points(link.starter, digits)}
+        doc["OnwardTransactionID"] = link.onward["tx"]["TransactionID"] if link.onward else None
         return doc
+
+    def chain_docs(self, handed_on: list[_Node]) -> list[dict[str, Any]]:
+        """The follow-up trades of one review, each once: the package (flagging what belongs to the review) and the full return."""
+        by_tx: dict[str, list[_Node]] = {}
+        for node in handed_on:
+            by_tx.setdefault(node.onward["tx"]["TransactionID"], []).append(node)
+        docs: list[dict[str, Any]] = []
+        for tx_id in sorted(by_tx, key=lambda t: self.index[t]):
+            nodes = by_tx[tx_id]
+            first = nodes[0].onward
+            members: set[tuple[str, str]] = set()
+            for node in nodes:
+                members.add((node.kind, node.ident))
+                if node.drafted:
+                    members.add((PLAYER, str(node.drafted["PlayerID"])))
+            package = []
+            for kind, ident, _g, _r in first["package"]:
+                item = _gave_doc(kind, ident, self.inputs, self.pick_index)
+                item["InReview"] = (kind, ident) in members
+                package.append(item)
+            returned: list[_Node] = []
+            seen_keys: set[tuple[int, str, str, int]] = set()
+            for node in nodes:
+                for child in node.onward["returned"]:
+                    if child.key not in seen_keys:
+                        seen_keys.add(child.key)
+                        returned.append(child)
+            tx = first["tx"]
+            docs.append({
+                "TransactionID": tx_id, "Season": str(tx["Season"]), "Week": tx.get("Week"), "EffectiveAt": tx.get("EffectiveAt"),
+                "Package": package,
+                "Returned": [self.asset_doc(child, self._pick_info(child)) for child in returned],
+            })
+        return docs
 
     def _pick_info(self, link: _Node) -> dict[str, Any] | None:
         if link.kind != PICK:
@@ -308,12 +324,8 @@ def pick_identity(pick_key: str, pick: dict[str, Any] | None) -> dict[str, Any]:
             "OriginalOwnerRosterID": pick.get("OriginalOwnerRosterID")}
 
 
-def _side_value(chain_items: list[_Node], model: Any) -> dict[str, Any]:
-    total: float | None = None
-    starter: float | None = None
-    for link in chain_items:
-        total = _add(total, link.total)
-        starter = _add(starter, link.starter)
+def _side_value(nodes: list[_Node], model: Any) -> dict[str, Any]:
+    total, starter = _Reviewer.value_of(nodes)
     return {"TotalPoints": model.round_half_up(total, model.POINTS_DIGITS), "StarterPoints": model.round_half_up(starter, model.POINTS_DIGITS)}
 
 
@@ -349,19 +361,21 @@ def compute(inputs: Inputs, model: Any) -> list[dict[str, Any]]:
             received = [m for m in moved if m[3] == roster]
             gave = [m for m in moved if m[2] == roster]
             chain_items = [final.chain(roster, kind, ident, index) for kind, ident, _g, _r in received]
+            reached, handed_on = final.reach(chain_items)
             series: list[dict[str, Any]] = []
             for week in inputs.scored_weeks:
                 if week < start:
                     continue
                 r = reviewer(week)
-                week_nodes = [r.chain(roster, kind, ident, index) for kind, ident, _g, _r in received]
+                week_nodes, _ = r.reach([r.chain(roster, kind, ident, index) for kind, ident, _g, _r in received])
                 value = _side_value(week_nodes, model)
                 series.append({"Season": str(week[0]), "Week": week[1], **value})
             sides.append({
                 "RosterID": roster,
                 "Received": [final.asset_doc(n, pick_identity(n.ident, pick_index.get(n.ident)) if n.kind == PICK else None) for n in chain_items],
                 "Gave": [_gave_doc(kind, ident, inputs, pick_index) for kind, ident, _g, _r in gave],
-                "Value": _side_value(chain_items, model),
+                "FollowUps": final.chain_docs(handed_on),
+                "Value": _side_value(reached, model),
                 "Series": series,
                 "ThroughWeek": None if last is None else {"Season": str(last[0]), "Week": last[1]},
             })

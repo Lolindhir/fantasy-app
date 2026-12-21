@@ -35,7 +35,7 @@ Hier findest du unsere **Sonderregeln und eigenen Berechnungen** auf einen Blick
 - Fantasy-Leistung bildet die Grundlage unserer Spieler- und Positionsrankings.
 - Standings, Wochenrückblicke und weitere Statistiken machen die Entwicklung unserer Liga nachvollziehbar.
 - Die **Hall of Fame** hält fest, was bleibt: die Meister jeder Saison, Rekorde der Liga und die All-Time-Tabelle.
-- Die **Trade-Bilanz** (Moves, aufklappbar an jedem Trade) zeigt je Team nüchtern, wie viele Punkte die erhaltenen Spieler und Picks seitdem im Kader gebracht haben, insgesamt und als Starter. Weitergetauschte Spieler und Picks werden mitverfolgt. Es gibt **keinen Sieger und keine Note**; die Bilanz ist ein Zwischenstand und ändert sich jede Woche.
+- Die **Trade-Bilanz** (Moves, aufklappbar an jedem Trade) zeigt je Team nüchtern, wie viele Punkte die erhaltenen Spieler und Picks seitdem im Kader gebracht haben, insgesamt und als Starter. Wurde etwas weitergetauscht, zählt alles, was das Team in diesem Folge-Trade bekommen hat, und die Kette wird weiterverfolgt; derselbe Ertrag wird innerhalb einer Bilanz nur einmal gezählt. Die Bilanz zeigt nur, was ein Manager aus seinen Assets gemacht hat. Es gibt **keinen Sieger, keine Note und keine Gewichtung**; sie ist ein Zwischenstand und ändert sich jede Woche.
 - Der **Injury Impact** in den Stats zeigt, wie viele erwartete Punkte ein Team durch verletzte Spieler verloren hat. Er ist eine Auswertung im Nachhinein, keine Regel; unsichere Werte sind als Untergrenze gekennzeichnet.
 
 ## 🤝 Unsere Idee dahinter
