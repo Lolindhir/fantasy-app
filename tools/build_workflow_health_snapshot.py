@@ -252,6 +252,102 @@ def evaluate_run_volume(target: JsonDict, runs: list[JsonDict], settings: JsonDi
     }
 
 
+STUCK_QUEUE_STATUSES = ("queued", "in_progress", "pending")
+
+
+def load_liveness_policy(root: Path, config_path: str) -> JsonDict | None:
+    path = root / config_path
+    if not path.is_file():
+        return None
+    policy = json.loads(path.read_text(encoding="utf-8")).get("livenessPolicy")
+    return policy if isinstance(policy, dict) else None
+
+
+def resolve_liveness(policy: JsonDict | None, target: JsonDict | None) -> JsonDict | None:
+    """Thresholds of one scheduler target; same resolution as the scheduler (run-workflow-scheduler.cjs)."""
+    if not policy or not target:
+        return None
+    override = target.get("liveness") or {}
+    return {
+        "queuedAfterMinutes": override.get("queuedAfterMinutes", policy["queuedAfterMinutes"]),
+        "activeAfterMinutes": override.get("activeAfterMinutes", policy["activeAfterMinutes"]),
+        "recovery": policy.get("recovery", "alert-only"),
+    }
+
+
+def classify_stuck_run(run: JsonDict, liveness: JsonDict | None, now: datetime) -> JsonDict | None:
+    """A non-terminal run far beyond its threshold. Unknown timestamps are never stuck (issue #1890)."""
+    status = run.get("status")
+    if not liveness or not status or status == "completed":
+        return None
+    queued = status == "queued"
+    anchor = parse_time((run.get("run_started_at") or run.get("created_at")) if status == "in_progress" else run.get("created_at"))
+    if anchor is None:
+        return None
+    threshold = liveness["queuedAfterMinutes"] if queued else liveness["activeAfterMinutes"]
+    age = int((now - anchor).total_seconds() // 60)
+    if age < threshold:
+        return None
+    return {
+        "runId": run.get("id"),
+        "event": run.get("event"),
+        "status": status,
+        "createdAt": run.get("created_at"),
+        "reason": "queued-too-long" if queued else "active-too-long",
+        "ageMinutes": age,
+        "thresholdMinutes": threshold,
+        "htmlUrl": run.get("html_url"),
+    }
+
+
+def evaluate_stuck_runs(
+    path: str, entry: JsonDict, category: JsonDict, api_workflow: JsonDict, liveness: JsonDict,
+    evaluation: JsonDict, api_get: ApiGet, now: datetime, result: JsonDict,
+) -> list[JsonDict]:
+    """Stuck non-terminal runs of a scheduler target (issue #1890).
+
+    Reads each non-terminal status separately, so a stuck run is found even when newer completed runs
+    pushed it out of the bounded recent-run window (the 2026-12-07 incident class).
+    """
+    relevant = set(entry.get("relevantEvents") or [])
+    default_branch = evaluation.get("defaultBranch", "main")
+    found: dict[Any, JsonDict] = {}
+    for status in STUCK_QUEUE_STATUSES:
+        data = api_get(f"/actions/workflows/{api_workflow['id']}/runs?status={status}&per_page=100")
+        runs = data.get("workflow_runs")
+        if not isinstance(runs, list):
+            raise ValueError(f"Missing {status} run history for {path}")
+        for run in runs:
+            if relevant and run.get("event") not in relevant:
+                continue
+            branch = run.get("head_branch")
+            if branch and branch != default_branch:
+                continue
+            stuck = classify_stuck_run(run, liveness, now)
+            if stuck:
+                found[run.get("id")] = stuck
+    stuck_runs = sorted(found.values(), key=lambda item: item.get("createdAt") or "")
+    result["stuckRuns"] = stuck_runs
+    if not stuck_runs:
+        return []
+    if not category.get("notify", False):
+        return []
+    onset = stuck_runs[0].get("createdAt") or iso_time(now)
+    key = incident_key(path, "stuck-run", onset)
+    result.setdefault("incidentKeys", []).append(key)
+    if result.get("status") in (None, "healthy"):
+        result["status"] = "incident"
+    return [{
+        "incidentKey": key,
+        "type": "stuck-run",
+        "workflow": path,
+        "category": entry.get("category"),
+        "onset": onset,
+        "stuckRuns": stuck_runs,
+        "recovery": liveness.get("recovery"),
+    }]
+
+
 def run_summary(run: JsonDict | None) -> JsonDict | None:
     if not run:
         return None
@@ -1252,6 +1348,10 @@ def build_snapshot(
         else {}
     )
 
+    liveness_policy = (
+        load_liveness_policy(root, volume_settings["scheduleConfig"]) if volume_settings.get("scheduleConfig") else None
+    )
+
     for path in sorted(local_files - configured_files):
         key = incident_key(path, "unclassified-workflow", path)
         drift.append({"incidentKey": key, "type": "unclassified-workflow", "workflow": path, "onset": path})
@@ -1322,10 +1422,15 @@ def build_snapshot(
             result, workflow_incidents = evaluate_workflow(path, entry, category, api_workflow, runs, evaluation, now)
         if entry.get("providerEvidence") and api_workflow.get("state") == "active":
             workflow_incidents.extend(apply_provider_health(root, path, entry, result, now, previous, checkout_cutoff))
+        target = scheduler_targets.get(path)
+        liveness = resolve_liveness(liveness_policy, target)
+        if liveness and api_workflow.get("state") == "active" and (entry.get("relevantEvents") or []):
+            workflow_incidents.extend(evaluate_stuck_runs(
+                path, entry, category, api_workflow, liveness, evaluation, api_get, now, result,
+            ))
         workflow_results[path] = result
         incidents.extend(workflow_incidents)
 
-        target = scheduler_targets.get(path)
         if target and runs and api_workflow.get("state") == "active":
             volume_runs = runs
             if entry.get("executionPaths") or entry.get("schedulerFullScope"):

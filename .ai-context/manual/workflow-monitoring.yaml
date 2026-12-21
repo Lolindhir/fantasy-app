@@ -172,6 +172,37 @@ scheduler:
       A game-window target rests outside windows by design. Its workflow entry therefore uses failure streaks only and no staleAfterMinutes, like the seasonal finality workflow before it.
     slotRule: >-
       Satisfied-slot evidence and retry state are keyed by due slot and keep working across cron-set changes; a slot of the idle cron that was already satisfied is never dispatched again when a window ends.
+  stuckRuns:
+    issue: 1890
+    policyOwner: .github/workflow-schedules.json
+    policyKeys: livenessPolicy (queuedAfterMinutes, activeAfterMinutes, recovery) with optional per-target liveness overrides of the two thresholds
+    background: >-
+      2026-12-07 to 2026-12-14 two scheduler targets (NFL Player Availability, NFL Odds Refresh) each had one run reported queued for about a week
+      (no jobs, normal cancel failed, force-cancel returned 409). The scheduler kept that run as in-flight for the retained due slot and never
+      dispatched again; Health stayed healthy because no staleAfterMinutes applies to seasonal and game-window targets.
+    definition: >-
+      A non-terminal run is stuck when it stays `queued` longer than queuedAfterMinutes, or stays in any other non-terminal status
+      (in_progress, pending, waiting) longer than activeAfterMinutes. Age is measured from run_started_at for in_progress and from created_at
+      otherwise. Thresholds are policy data derived from observed runtimes (the 100-run baseline of 2026-12-21: largest successful runs 69 minutes
+      NFL Source, 75 minutes Full Audit, most targets under 15 minutes); concurrency-queued runs wait as `pending` and use the larger active
+      threshold. Missing or unparsable timestamps are unknown, never stuck. Both the scheduler (Node) and the snapshot builder (Python) resolve the
+      same policy; the resolution exists in both languages like the cron evaluation of ADR-053.
+    schedulerRule: >-
+      The scheduler reports stuck runs in the JSON decision (stuckRuns with runId, status, age, threshold, reason), a warning-free Job Summary
+      section `Stuck runs` and the in-flight reason text. recovery alert-only (default) keeps the stuck run blocking its slot exactly as before.
+      recovery retry (activated only by an explicit owner decision) makes a stuck run stop blocking and count as one failed attempt of the existing
+      bounded retry cycle (maxAttempts, backoff, cooldown circuit): at most the configured number of recovery dispatches per due slot, never a cancel,
+      delete, state edit or blind re-dispatch. Publication safety holds because every dispatched target is a classified rebuild-and-retry or isolated writer
+      under its existing concurrency group, so a late-starting old run is a redundant no-op; a late success of the old run still satisfies the slot.
+    healthRule: >-
+      For every scheduler target with a resolved policy the snapshot reads the non-terminal statuses (queued, in_progress, pending) per workflow
+      through the status filter of the runs API, so a stuck run is found even when newer runs pushed it out of the bounded recent-run window.
+      Runs outside the workflow's relevantEvents (for example manual dispatches) and non-main branches are ignored. A stuck run of a notifying
+      category becomes the incident type `stuck-run` (incident key from workflow, type and the creation time of the oldest stuck run, so the existing
+      deduplication and re-notification apply) and the workflow result carries stuckRuns. It resolves by itself when the run completes or is gone.
+    notCovered: >-
+      An overdue expected success without any run (dispatch lost, circuit open) stays with the existing signals: staleAfterMinutes where configured,
+      failure streaks and the scheduler's observation and retry circuits; seasonal and game-window targets deliberately have no fixed staleness timer.
   apiErrors:
     issue: 980
     policyOwner: .github/workflow-schedules.json

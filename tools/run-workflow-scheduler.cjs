@@ -111,6 +111,73 @@ function schedulerAttemptRuns(runs, target, dueAt, ref) {
     .sort((left, right) => Date.parse(right.created_at || '') - Date.parse(left.created_at || ''));
 }
 
+
+// Stuck-run liveness (Issue #1890). A run that stays non-terminal far beyond the observed runtime of its
+// workflow is not evidence of work in progress. Thresholds are policy data (livenessPolicy plus an optional
+// per-target `liveness` override), never constants of the decision code.
+const LIVENESS_RECOVERY_MODES = new Set(['alert-only', 'retry']);
+const QUEUED_STATUSES = new Set(['queued']);
+
+function validateLivenessBlock(block, label, { requireAll }) {
+  if (!block || typeof block !== 'object' || Array.isArray(block)) throw new Error(`Invalid ${label}`);
+  for (const key of ['queuedAfterMinutes', 'activeAfterMinutes']) {
+    if (block[key] === undefined) {
+      if (requireAll) throw new Error(`${label} missing ${key}`);
+      continue;
+    }
+    if (!Number.isInteger(block[key]) || block[key] <= 0) throw new Error(`${label}.${key} must be a positive integer`);
+  }
+  if (block.recovery !== undefined && !LIVENESS_RECOVERY_MODES.has(block.recovery)) {
+    throw new Error(`${label}.recovery must be one of ${[...LIVENESS_RECOVERY_MODES].join(', ')}`);
+  }
+}
+
+function validateLivenessConfig(config) {
+  if (config.livenessPolicy === undefined) {
+    if (config.targets.some((target) => target.liveness !== undefined)) throw new Error('Target liveness requires livenessPolicy');
+    return;
+  }
+  validateLivenessBlock(config.livenessPolicy, 'livenessPolicy', { requireAll: true });
+  for (const target of config.targets) {
+    if (target.liveness !== undefined) {
+      validateLivenessBlock(target.liveness, `liveness of ${target.id}`, { requireAll: false });
+      if (target.liveness.recovery !== undefined) throw new Error(`liveness of ${target.id} must not override recovery`);
+    }
+  }
+}
+
+// Resolved thresholds of one target, or null when no policy is configured (detection disabled).
+function resolveLiveness(config, target) {
+  if (!config.livenessPolicy) return null;
+  return {
+    recovery: config.livenessPolicy.recovery || 'alert-only',
+    queuedAfterMinutes: target.liveness?.queuedAfterMinutes ?? config.livenessPolicy.queuedAfterMinutes,
+    activeAfterMinutes: target.liveness?.activeAfterMinutes ?? config.livenessPolicy.activeAfterMinutes,
+  };
+}
+
+// Returns null for terminal runs, unknown timestamps or runs inside their threshold. Unknown is never stuck.
+function classifyStuckRun(run, liveness, now) {
+  if (!liveness || !run || !run.status || run.status === 'completed') return null;
+  const queued = QUEUED_STATUSES.has(run.status);
+  // A run that really started is measured from its start; a queued or waiting run from its creation.
+  const anchorRaw = run.status === 'in_progress' ? (run.run_started_at || run.created_at) : run.created_at;
+  const anchorMs = Date.parse(anchorRaw || '');
+  if (!Number.isFinite(anchorMs)) return null;
+  const thresholdMinutes = queued ? liveness.queuedAfterMinutes : liveness.activeAfterMinutes;
+  const ageMinutes = Math.floor((now.getTime() - anchorMs) / 60000);
+  if (ageMinutes < thresholdMinutes) return null;
+  return {
+    runId: run.id,
+    event: run.event || null,
+    status: run.status,
+    createdAt: run.created_at || null,
+    reason: queued ? 'queued-too-long' : 'active-too-long',
+    ageMinutes,
+    thresholdMinutes,
+  };
+}
+
 function validateConfig(config) {
   if (config.schemaVersion !== 2) throw new Error('Unsupported scheduler schemaVersion');
   if (!Number.isInteger(config.lookbackMinutes) || config.lookbackMinutes < 10080) {
@@ -159,6 +226,7 @@ function validateConfig(config) {
   }
 
   if (!Array.isArray(config.targets) || config.targets.length === 0) throw new Error('Scheduler config must contain targets');
+  validateLivenessConfig(config);
 
   const ids = new Set();
   const workflows = new Set();
@@ -975,8 +1043,10 @@ module.exports = {
   slotCoveredByState,
   buildSummaryMarkdown,
   createEmptySchedulerState,
+  classifyStuckRun,
   cronMatches,
   evaluateTarget,
+  resolveLiveness,
   evaluateTargetWithRetry,
   latestDueSlot,
   loadSchedulerState,

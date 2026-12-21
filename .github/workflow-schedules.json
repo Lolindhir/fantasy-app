@@ -10,6 +10,11 @@
   "apiErrorPolicy": {
     "failAfterConsecutiveTicks": 2
   },
+  "livenessPolicy": {
+    "recovery": "alert-only",
+    "queuedAfterMinutes": 60,
+    "activeAfterMinutes": 180
+  },
   "state": {
     "schemaVersion": 1,
     "branch": "workflow-scheduler-state",
@@ -83,6 +88,9 @@
         "league": [
           "Rebuild and publish League, PlayerWeekFantasy, MatchupProjections and current-season Derived"
         ]
+      },
+      "liveness": {
+        "queuedAfterMinutes": 30
       }
     },
     {
@@ -194,6 +202,9 @@
             "Audit frozen original Injury release revisions without repair"
           ]
         }
+      },
+      "liveness": {
+        "activeAfterMinutes": 360
       }
     },
     {
@@ -231,7 +242,10 @@
       "satisfyingEvents": [
         "repository_dispatch",
         "workflow_dispatch"
-      ]
+      ],
+      "liveness": {
+        "queuedAfterMinutes": 30
+      }
     },
     {
       "id": "nfl-odds-refresh",
@@ -254,7 +268,10 @@
       "satisfyingEvents": [
         "repository_dispatch",
         "workflow_dispatch"
-      ]
+      ],
+      "liveness": {
+        "queuedAfterMinutes": 30
+      }
     },
     {
       "id": "nfl-player-availability",
@@ -269,7 +286,11 @@
       "satisfyingEvents": [
         "repository_dispatch",
         "workflow_dispatch"
-      ]
+      ],
+      "liveness": {
+        "queuedAfterMinutes": 30,
+        "activeAfterMinutes": 60
+      }
     },
     {
       "id": "league-source",
@@ -398,6 +419,9 @@
         "CI / Merge Gate": [
           "Validate Core, selected Fast and audit results"
         ]
+      },
+      "liveness": {
+        "activeAfterMinutes": 360
       }
     }
   ]

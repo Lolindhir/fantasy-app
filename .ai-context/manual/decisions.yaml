@@ -3654,3 +3654,25 @@ decisions:
       review. Aggregated points are the yield of the connected trade chain, not the causal value of the original decision. The correction is finished inside trade-review-v1 (no v2): a narrow,
       documented exception to the model immutability, limited to this initial product correction (derived-models.yaml, immutability). The product document is SchemaVersion 2 (ShareBasis, Share,
       Package weights, ReturnTotals, SharedTotals and Onward removed; FollowUps added); the Angular delivery is the only consumer and ignores other versions. No new writer, prefix or workflow.
+
+  - id: ADR-107
+    title: Stuck non-terminal runs are detected from policy thresholds; recovery reuses the bounded retry cycle and is an explicit switch
+    status: accepted
+    amends: [ADR-033, ADR-034, ADR-052]
+    context: >-
+      On 2026-12-07 two runs stayed queued for a week; the scheduler treated them as in-flight for the retained due slot, never dispatched again,
+      and Health stayed healthy (Issue #1890). Normal cancel failed, force-cancel returned 409; the owner recovered by manual dispatch.
+    decision: >-
+      Robert released Issue #1890 on 2026-12-21. A central livenessPolicy in .github/workflow-schedules.json (queuedAfterMinutes, activeAfterMinutes,
+      per-target overrides, recovery mode) defines when a non-terminal run is stuck. The scheduler reports stuck runs in decisions and the Job Summary,
+      and Workflow Health raises the incident type stuck-run from per-status run reads (independent of the recent-run window). Recovery mode alert-only
+      is the default and changes no scheduling behaviour. Mode retry makes a stuck run stop blocking its slot and count as one failed attempt of the
+      existing bounded retry cycle (maxAttempts, backoff, cooldown circuit); no cancellation, deletion, state reset or new writer or workflow.
+      Switching to retry is a separate owner approval because it is the first automatic action taken while an old run still exists.
+    consequences:
+      positive:
+        - A run stuck for tens of minutes becomes a paged incident instead of silently blocking a target for days.
+        - Thresholds are data; seasonal and game-window targets need no staleness timer for this failure class.
+      negative:
+        - The policy resolution exists in Node and Python and is held equal by tests.
+        - A legitimately very long concurrency wait above the active threshold is reported as stuck until the threshold is tuned.
