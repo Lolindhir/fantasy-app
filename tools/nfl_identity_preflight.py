@@ -996,6 +996,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--summary-file", default=os.environ.get("GITHUB_STEP_SUMMARY"))
     parser.add_argument("--snapshot-conflicts", help="write the current mapping conflict keys (before a Source run) and exit")
     parser.add_argument("--base-conflicts", help="conflict key snapshot from before the run; adds a new-conflict delta (report only)")
+    parser.add_argument("--gate-new-conflicts", action="store_true",
+                        help="stage 2: exit 3 when a new mapping conflict concerns a relevant or unproven player (needs --base-conflicts)")
     args = parser.parse_args(argv)
     if args.snapshot_conflicts:
         keys = sorted(conflict_keys(Path(args.repo_root)))
@@ -1019,6 +1021,14 @@ def main(argv: list[str] | None = None) -> int:
             with open(args.summary_file, "a", encoding="utf-8") as handle:
                 handle.write("\n".join(review_queue_summary(report)) + "\n")
         delta = report.get("NewConflictDelta")
+        if args.gate_new_conflicts:
+            if delta is None:
+                print("::warning title=Identity new-conflict gate::no delta available, gate not evaluated", file=sys.stderr)
+            elif delta["NewRelevantOrUnprovenCases"]:
+                for item in delta["NewRelevantOrUnprovenCases"]:
+                    print(f"::error title=Identity new-conflict gate::new {item['Provider']} conflict {item['ExternalID']} "
+                          f"({item['Relevance']}) for a relevant or unproven player", file=sys.stderr)
+                return 3
         if delta:
             if args.summary_file:
                 with open(args.summary_file, "a", encoding="utf-8") as handle:
