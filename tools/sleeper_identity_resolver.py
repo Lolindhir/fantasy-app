@@ -9,7 +9,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from data_roots import DATA_SOURCE_ROOT
 from identity_resolver import IdentityResolver, read_json  # noqa: F401  (read_json kept for importers)
+from nfl_source_data_lib.identity_redirect import load_redirect_map
+from provider_mapping_store import load_provider_mappings
 
 
 class SleeperIdentityResolver(IdentityResolver):
@@ -19,9 +22,6 @@ class SleeperIdentityResolver(IdentityResolver):
 
     @classmethod
     def from_repo(cls, repo_root: Path) -> "SleeperIdentityResolver":  # type: ignore[override]
-        from data_roots import DATA_SOURCE_ROOT
-        from provider_mapping_store import load_provider_mappings
-        from nfl_source_data_lib.identity_redirect import load_redirect_map
         return cls(
             load_provider_mappings(repo_root),
             read_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json"),
