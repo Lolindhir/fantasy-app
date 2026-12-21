@@ -215,6 +215,19 @@ class TradeReviewRules(unittest.TestCase):
         self.assertEqual((second["PickKey"], second["DraftedPlayer"]["PlayerID"]), ("pick-2", "d2"))
         self.assertEqual((third["PickKey"], third["PickState"], third["Onward"]), ("pick-3", "open", None))
 
+    def test_package_weight_includes_the_value_the_other_team_got_by_trading_on(self):
+        # roster 1 hands pick-1 and player w to roster 3; roster 3 never rosters the pick but trades it on for player x
+        spec = {wk: {1: {}, 2: {}, 3: {"w": (10.0, True), "x": (8.0, True)}, 4: {}} for wk in (4, 5, 6)}
+        picks = {"pick-1": {"PickKey": "pick-1", "Season": str(S), "Round": 1, "Status": "Open", "CurrentOwnerRosterID": 4}}
+        txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),
+               trade("20", 3, {"w": (1, 3), "g": (3, 1)}, picks=[("pick-1", 1, 3)]),
+               trade("30", 4, {"x": (4, 3)}, picks=[("pick-1", 3, 4)])]
+        pick = side(run(txs, spec, scored=[(S, w) for w in (4, 5, 6)], picks=picks), "10", 1)["Received"][0]
+        package = {(e["Kind"], e["Id"]): e["WeightTotalPoints"] for e in pick["Onward"]["Package"]}
+        self.assertGreater(package[("pick", "pick-1")], 0)
+        self.assertGreater(pick["Onward"]["Share"], 0)
+        self.assertAlmostEqual(pick["Onward"]["Share"], package[("pick", "pick-1")] / sum(package.values()), places=3)
+
     def test_pick_traded_on_follows_the_tree(self):
         spec = {w: {1: {"r": (3.0, True)}, 2: {}, 3: {}} for w in (2, 3, 4)}
         txs = [trade("10", 2, {}, picks=[("pick-1", 2, 1)]),

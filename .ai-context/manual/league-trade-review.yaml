@@ -43,7 +43,7 @@ rules:
     - A player who was never on the roster in a scored week after the trade has 0 points (Fate not-rostered) when at least one week of evidence exists; without any scored week of evidence the values are null.
   tradeTree:
     - When a received asset is traded on (player or pick), what the team receives for it in the follow-up trade is added to the original asset (Onward.Returned, recursively).
-    - A package in the follow-up trade is split by weight: every given asset weighs the TotalPoints it scored afterwards for the other team (direct points). An open pick weighs 0. When all weights are 0 the shares are equal (ShareBasis equal-all-zero); a single asset takes the whole return (single).
+    - A package in the follow-up trade is split by weight: every given asset weighs its Total value for the other team: the TotalPoints it scored there plus what that team got by handing it on (its own trade tree). A pick the other team never rostered but traded on therefore weighs what it brought back; an open pick without any onward trade weighs 0. When all weights are 0 the shares are equal (ShareBasis equal-all-zero); a single asset takes the whole return (single).
     - The full return (Onward.ReturnTotals) and the share (Onward.Share, Onward.SharedTotals) are stored apart; the asset value is direct points plus the shared return.
     - Shares are evaluated as of the evaluated week, so the weekly series of an asset with a package can move in both directions.
     - Multi-team trades are supported; the receiver of every asset is taken from the transaction.
@@ -77,5 +77,5 @@ limitations:
   - The product measures points only; it does not judge roster fit, salary or future value.
 
 validation:
-  - Fast tests with constructed trades (tools/tests/test_trade_review.py) pin every rule (simple trade, drop, return, trade tree, package weighting, open pick, all-zero shares, missing week, unscored week, playoff week, drafted pick, drafted player traded on) plus a read-only structural guard on the committed league data.
+  - Fast tests with constructed trades (tools/tests/test_trade_review.py) pin every rule (simple trade, drop, return, trade tree, package weighting, open pick, all-zero shares, missing week, unscored week, playoff week, drafted pick, drafted player traded on, package weight including the other team's onward value) plus a read-only structural guard on the committed league data.
   - Publication (own step): the write prefix data-derived/league-trade-review only in update-history.yml, classified in workflow-publication.yaml; until then the product is not part of the restore probe (README marker pending first publication).
