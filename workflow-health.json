@@ -1,7 +1,53 @@
 {
   "configurationDrift": [],
-  "generatedAt": "2026-12-21T21:16:26.175731Z",
+  "generatedAt": "2026-12-21T21:46:09.664890Z",
   "incidents": [
+    {
+      "category": "important",
+      "firstObservedAt": "2026-12-21T21:46:09.664890Z",
+      "incidentKey": "2f0077f22e037bdd557e49e9",
+      "lastObservedAt": "2026-12-21T21:46:09.664890Z",
+      "notificationDue": true,
+      "onset": "2026-12-07T19:11:44Z",
+      "recovery": "alert-only",
+      "stuckRuns": [
+        {
+          "ageMinutes": 20314,
+          "createdAt": "2026-12-07T19:11:44Z",
+          "event": "repository_dispatch",
+          "htmlUrl": "https://github.com/Lolindhir/fantasy-app/actions/runs/47899481896",
+          "reason": "queued-too-long",
+          "runId": 47899481896,
+          "status": "queued",
+          "thresholdMinutes": 30
+        }
+      ],
+      "type": "stuck-run",
+      "workflow": ".github/workflows/odds-refresh.yml"
+    },
+    {
+      "category": "important",
+      "firstObservedAt": "2026-12-21T21:46:09.664890Z",
+      "incidentKey": "52bc8fb55eb398ef1169b190",
+      "lastObservedAt": "2026-12-21T21:46:09.664890Z",
+      "notificationDue": true,
+      "onset": "2026-12-07T19:13:37Z",
+      "recovery": "alert-only",
+      "stuckRuns": [
+        {
+          "ageMinutes": 20312,
+          "createdAt": "2026-12-07T19:13:37Z",
+          "event": "repository_dispatch",
+          "htmlUrl": "https://github.com/Lolindhir/fantasy-app/actions/runs/47899668739",
+          "reason": "queued-too-long",
+          "runId": 47899668739,
+          "status": "queued",
+          "thresholdMinutes": 30
+        }
+      ],
+      "type": "stuck-run",
+      "workflow": ".github/workflows/sync-nfl-player-availability.yml"
+    },
     {
       "category": "important",
       "details": {
@@ -36,7 +82,7 @@
           }
         },
         "executionState": "success",
-        "heartbeatAgeMinutes": 686,
+        "heartbeatAgeMinutes": 716,
         "heartbeatFreshness": "fresh",
         "heartbeatPath": "data-source/market/_status/fantasy-football-calculator.json",
         "phase": "regular_season",
@@ -55,7 +101,7 @@
       "firstObservedAt": "2026-12-21T05:36:10.186591Z",
       "incidentKey": "8b16f4efa20aa098e91cf0b0",
       "jobName": "Provider \u2022 ffc-adp",
-      "lastObservedAt": "2026-12-21T21:16:26.175731Z",
+      "lastObservedAt": "2026-12-21T21:46:09.664890Z",
       "lastSuccess": {
         "conclusion": "success",
         "createdAt": "2026-12-21T09:49:56Z",
@@ -90,6 +136,29 @@
       "onset": "2026-12-21T04:46:46.984548Z",
       "type": "provider-source-health",
       "workflow": ".github/workflows/fm-daily.yml"
+    },
+    {
+      "category": "important",
+      "firstObservedAt": "2026-12-21T21:46:09.664890Z",
+      "incidentKey": "4c2fb1967d12197cff0716b5",
+      "lastObservedAt": "2026-12-21T21:46:09.664890Z",
+      "notificationDue": true,
+      "onset": "2026-10-07T15:07:50Z",
+      "recovery": "alert-only",
+      "stuckRuns": [
+        {
+          "ageMinutes": 108398,
+          "createdAt": "2026-10-07T15:07:50Z",
+          "event": "repository_dispatch",
+          "htmlUrl": "https://github.com/Lolindhir/fantasy-app/actions/runs/37642370566",
+          "reason": "queued-too-long",
+          "runId": 37642370566,
+          "status": "queued",
+          "thresholdMinutes": 60
+        }
+      ],
+      "type": "stuck-run",
+      "workflow": ".github/workflows/update-players.yml"
     }
   ],
   "overall": "incident",
@@ -97,7 +166,7 @@
   "repository": "Lolindhir/fantasy-app",
   "schemaVersion": 1,
   "sourceRef": "main",
-  "sourceSha": "66b6510237b3c52335569031c421ad6a780f47a8",
+  "sourceSha": "47843615163a8ab4a11d73a999181dc9ab2b91d7",
   "warnings": [],
   "workflows": {
     ".github/workflows/build.yml": {
@@ -145,7 +214,8 @@
       },
       "staleAfterMinutes": 11520,
       "status": "healthy",
-      "successAgeMinutes": 6885
+      "stuckRuns": [],
+      "successAgeMinutes": 6915
     },
     ".github/workflows/clean-backups.yml": {
       "apiState": "active",
@@ -192,7 +262,8 @@
       },
       "staleAfterMinutes": 11520,
       "status": "healthy",
-      "successAgeMinutes": 7513
+      "stuckRuns": [],
+      "successAgeMinutes": 7543
     },
     ".github/workflows/deploy.yml": {
       "apiState": "active",
@@ -454,7 +525,7 @@
           "notify": true,
           "staleAfterMinutes": 1800,
           "status": "healthy",
-          "successAgeMinutes": 599
+          "successAgeMinutes": 628
         },
         "orchestration-push": {
           "apiState": "active",
@@ -583,7 +654,7 @@
           "sourceEvidence": {
             "checkedAt": "2026-12-21T09:49:51.942634Z",
             "contentChanged": true,
-            "heartbeatAgeMinutes": 686,
+            "heartbeatAgeMinutes": 716,
             "heartbeatFreshness": "fresh",
             "heartbeatPath": "data-source/market/_status/cbs-sports.json",
             "qualityState": "not-configured",
@@ -597,7 +668,7 @@
           },
           "staleAfterMinutes": 1800,
           "status": "healthy",
-          "successAgeMinutes": 686
+          "successAgeMinutes": 716
         },
         "provider-fantasycalc": {
           "apiState": "active",
@@ -661,7 +732,7 @@
           "sourceEvidence": {
             "checkedAt": "2026-12-21T09:49:28.637096Z",
             "contentChanged": true,
-            "heartbeatAgeMinutes": 686,
+            "heartbeatAgeMinutes": 716,
             "heartbeatFreshness": "fresh",
             "heartbeatPath": "data-source/market/_status/fantasycalc.json",
             "qualityState": "not-configured",
@@ -675,7 +746,7 @@
           },
           "staleAfterMinutes": 1800,
           "status": "healthy",
-          "successAgeMinutes": 686
+          "successAgeMinutes": 716
         },
         "provider-fantasypros": {
           "apiState": "active",
@@ -739,7 +810,7 @@
           "sourceEvidence": {
             "checkedAt": "2026-12-21T09:49:34.100103Z",
             "contentChanged": true,
-            "heartbeatAgeMinutes": 686,
+            "heartbeatAgeMinutes": 716,
             "heartbeatFreshness": "fresh",
             "heartbeatPath": "data-source/market/_status/fantasypros.json",
             "qualityState": "not-configured",
@@ -753,7 +824,7 @@
           },
           "staleAfterMinutes": 1800,
           "status": "healthy",
-          "successAgeMinutes": 686
+          "successAgeMinutes": 716
         },
         "provider-ffc-adp": {
           "apiState": "active",
@@ -847,7 +918,7 @@
                 "state": "unusable"
               }
             },
-            "heartbeatAgeMinutes": 686,
+            "heartbeatAgeMinutes": 716,
             "heartbeatFreshness": "fresh",
             "heartbeatPath": "data-source/market/_status/fantasy-football-calculator.json",
             "phase": "regular_season",
@@ -863,7 +934,7 @@
           },
           "staleAfterMinutes": 1800,
           "status": "incident",
-          "successAgeMinutes": 686
+          "successAgeMinutes": 716
         },
         "provider-fftoday": {
           "apiState": "active",
@@ -927,7 +998,7 @@
           "sourceEvidence": {
             "checkedAt": "2026-12-21T09:49:31.936749Z",
             "contentChanged": false,
-            "heartbeatAgeMinutes": 686,
+            "heartbeatAgeMinutes": 716,
             "heartbeatFreshness": "fresh",
             "heartbeatPath": "data-source/market/_status/fftoday.json",
             "qualityState": "not-configured",
@@ -941,7 +1012,7 @@
           },
           "staleAfterMinutes": 1800,
           "status": "healthy",
-          "successAgeMinutes": 686
+          "successAgeMinutes": 716
         },
         "provider-sleeper-trending": {
           "apiState": "active",
@@ -1005,7 +1076,7 @@
           "sourceEvidence": {
             "checkedAt": "2026-12-21T09:49:37.080451Z",
             "contentChanged": true,
-            "heartbeatAgeMinutes": 686,
+            "heartbeatAgeMinutes": 716,
             "heartbeatFreshness": "fresh",
             "heartbeatPath": "data-source/market/_status/sleeper.json",
             "qualityState": "not-configured",
@@ -1019,7 +1090,7 @@
           },
           "staleAfterMinutes": 1800,
           "status": "healthy",
-          "successAgeMinutes": 686
+          "successAgeMinutes": 716
         },
         "report": {
           "apiState": "active",
@@ -1131,7 +1202,8 @@
       },
       "staleAfterMinutes": 1800,
       "status": "incident",
-      "successAgeMinutes": 686,
+      "stuckRuns": [],
+      "successAgeMinutes": 716,
       "summaryBasis": "execution-paths"
     },
     ".github/workflows/league-live.yml": {
@@ -1142,28 +1214,28 @@
       "incidentKeys": [],
       "lastSuccess": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:11:09Z",
+        "createdAt": "2026-12-21T21:41:08Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900014021,
+        "headSha": "3c9b7df2efc856b844f2f62cb697ad894ac8240d",
+        "id": 50905759074,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:15:02Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900014021"
+        "updatedAt": "2026-12-21T21:44:10Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50905759074"
       },
       "latestRelevantInFlightRun": null,
       "latestRelevantRun": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:11:09Z",
+        "createdAt": "2026-12-21T21:41:08Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900014021,
+        "headSha": "3c9b7df2efc856b844f2f62cb697ad894ac8240d",
+        "id": 50905759074,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:15:02Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900014021"
+        "updatedAt": "2026-12-21T21:44:10Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50905759074"
       },
       "notify": true,
       "runVolume": {
@@ -1179,6 +1251,7 @@
       },
       "staleAfterMinutes": 45,
       "status": "healthy",
+      "stuckRuns": [],
       "successAgeMinutes": 1
     },
     ".github/workflows/nfl-live.yml": {
@@ -1217,46 +1290,49 @@
         "cancelled24h": 0,
         "cancelledWarning": false,
         "expected24h": 144,
-        "observed24h": 37,
-        "ratio": 0.26,
+        "observed24h": 35,
+        "ratio": 0.24,
         "truncated": false,
         "warning": false,
         "warningThreshold": 290.0,
         "windowHours": 24
       },
       "staleAfterMinutes": null,
-      "status": "healthy"
+      "status": "healthy",
+      "stuckRuns": []
     },
     ".github/workflows/odds-refresh.yml": {
       "apiState": "active",
       "category": "important",
       "consecutiveFailureThreshold": 1,
       "failureStreak": 0,
-      "incidentKeys": [],
+      "incidentKeys": [
+        "2f0077f22e037bdd557e49e9"
+      ],
       "lastSuccess": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:11:07Z",
+        "createdAt": "2026-12-21T21:41:08Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900007628,
+        "headSha": "3c9b7df2efc856b844f2f62cb697ad894ac8240d",
+        "id": 50905760172,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:11:24Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900007628"
+        "updatedAt": "2026-12-21T21:44:25Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50905760172"
       },
       "latestRelevantInFlightRun": null,
       "latestRelevantRun": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:11:07Z",
+        "createdAt": "2026-12-21T21:41:08Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900007628,
+        "headSha": "3c9b7df2efc856b844f2f62cb697ad894ac8240d",
+        "id": 50905760172,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:11:24Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900007628"
+        "updatedAt": "2026-12-21T21:44:25Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50905760172"
       },
       "notify": true,
       "runVolume": {
@@ -1271,7 +1347,19 @@
         "windowHours": 24
       },
       "staleAfterMinutes": null,
-      "status": "healthy"
+      "status": "incident",
+      "stuckRuns": [
+        {
+          "ageMinutes": 20314,
+          "createdAt": "2026-12-07T19:11:44Z",
+          "event": "repository_dispatch",
+          "htmlUrl": "https://github.com/Lolindhir/fantasy-app/actions/runs/47899481896",
+          "reason": "queued-too-long",
+          "runId": 47899481896,
+          "status": "queued",
+          "thresholdMinutes": 30
+        }
+      ]
     },
     ".github/workflows/scheduler.yml": {
       "apiState": "active",
@@ -1281,28 +1369,28 @@
       "incidentKeys": [],
       "lastSuccess": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:15:11Z",
+        "createdAt": "2026-12-21T21:45:11Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900798916,
+        "headSha": "47843615163a8ab4a11d73a999181dc9ab2b91d7",
+        "id": 50906525805,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:16:17Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900798916"
+        "updatedAt": "2026-12-21T21:46:02Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50906525805"
       },
       "latestRelevantInFlightRun": null,
       "latestRelevantRun": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:15:11Z",
+        "createdAt": "2026-12-21T21:45:11Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900798916,
+        "headSha": "47843615163a8ab4a11d73a999181dc9ab2b91d7",
+        "id": 50906525805,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:16:17Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900798916"
+        "updatedAt": "2026-12-21T21:46:02Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50906525805"
       },
       "notify": true,
       "staleAfterMinutes": 20,
@@ -1354,7 +1442,8 @@
       },
       "staleAfterMinutes": 1800,
       "status": "healthy",
-      "successAgeMinutes": 1028
+      "stuckRuns": [],
+      "successAgeMinutes": 1057
     },
     ".github/workflows/sync-league-source-data.yml": {
       "apiState": "active",
@@ -1401,7 +1490,8 @@
       },
       "staleAfterMinutes": 1800,
       "status": "healthy",
-      "successAgeMinutes": 948
+      "stuckRuns": [],
+      "successAgeMinutes": 978
     },
     ".github/workflows/sync-nfl-injuries.yml": {
       "apiState": "active",
@@ -1863,7 +1953,8 @@
       },
       "staleAfterMinutes": null,
       "status": "healthy",
-      "successAgeMinutes": 759,
+      "stuckRuns": [],
+      "successAgeMinutes": 789,
       "summaryBasis": "execution-paths"
     },
     ".github/workflows/sync-nfl-player-availability.yml": {
@@ -1871,31 +1962,33 @@
       "category": "important",
       "consecutiveFailureThreshold": 2,
       "failureStreak": 0,
-      "incidentKeys": [],
+      "incidentKeys": [
+        "52bc8fb55eb398ef1169b190"
+      ],
       "lastSuccess": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:11:07Z",
+        "createdAt": "2026-12-21T21:41:09Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900008708,
+        "headSha": "3c9b7df2efc856b844f2f62cb697ad894ac8240d",
+        "id": 50905762207,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:11:21Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900008708"
+        "updatedAt": "2026-12-21T21:41:22Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50905762207"
       },
       "latestRelevantInFlightRun": null,
       "latestRelevantRun": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:11:07Z",
+        "createdAt": "2026-12-21T21:41:09Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900008708,
+        "headSha": "3c9b7df2efc856b844f2f62cb697ad894ac8240d",
+        "id": 50905762207,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:11:21Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900008708"
+        "updatedAt": "2026-12-21T21:41:22Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50905762207"
       },
       "notify": true,
       "runVolume": {
@@ -1910,7 +2003,19 @@
         "windowHours": 24
       },
       "staleAfterMinutes": null,
-      "status": "healthy"
+      "status": "incident",
+      "stuckRuns": [
+        {
+          "ageMinutes": 20312,
+          "createdAt": "2026-12-07T19:13:37Z",
+          "event": "repository_dispatch",
+          "htmlUrl": "https://github.com/Lolindhir/fantasy-app/actions/runs/47899668739",
+          "reason": "queued-too-long",
+          "runId": 47899668739,
+          "status": "queued",
+          "thresholdMinutes": 30
+        }
+      ]
     },
     ".github/workflows/sync-nfl-source-data.yml": {
       "apiState": "active",
@@ -1979,7 +2084,7 @@
           "notify": true,
           "staleAfterMinutes": 1800,
           "status": "healthy",
-          "successAgeMinutes": 142
+          "successAgeMinutes": 172
         },
         "monday": {
           "apiState": "active",
@@ -2074,7 +2179,8 @@
       },
       "staleAfterMinutes": 1800,
       "status": "healthy",
-      "successAgeMinutes": 142,
+      "stuckRuns": [],
+      "successAgeMinutes": 172,
       "summaryBasis": "execution-paths"
     },
     ".github/workflows/sync-project-fields.yml": {
@@ -2085,28 +2191,28 @@
       "incidentKeys": [],
       "lastSuccess": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:11:12Z",
+        "createdAt": "2026-12-21T21:41:13Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900022998,
+        "headSha": "3c9b7df2efc856b844f2f62cb697ad894ac8240d",
+        "id": 50905776516,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:11:34Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900022998"
+        "updatedAt": "2026-12-21T21:41:36Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50905776516"
       },
       "latestRelevantInFlightRun": null,
       "latestRelevantRun": {
         "conclusion": "success",
-        "createdAt": "2026-12-21T21:11:12Z",
+        "createdAt": "2026-12-21T21:41:13Z",
         "event": "repository_dispatch",
         "headBranch": "main",
-        "headSha": "66b6510237b3c52335569031c421ad6a780f47a8",
-        "id": 50900022998,
+        "headSha": "3c9b7df2efc856b844f2f62cb697ad894ac8240d",
+        "id": 50905776516,
         "runAttempt": 1,
         "status": "completed",
-        "updatedAt": "2026-12-21T21:11:34Z",
-        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50900022998"
+        "updatedAt": "2026-12-21T21:41:36Z",
+        "url": "https://github.com/Lolindhir/fantasy-app/actions/runs/50905776516"
       },
       "notify": true,
       "staleAfterMinutes": null,
@@ -2170,14 +2276,17 @@
       },
       "staleAfterMinutes": 11520,
       "status": "healthy",
-      "successAgeMinutes": 7928
+      "stuckRuns": [],
+      "successAgeMinutes": 7957
     },
     ".github/workflows/update-players.yml": {
       "apiState": "active",
       "category": "important",
       "consecutiveFailureThreshold": 2,
       "failureStreak": 0,
-      "incidentKeys": [],
+      "incidentKeys": [
+        "4c2fb1967d12197cff0716b5"
+      ],
       "lastSuccess": {
         "conclusion": "success",
         "createdAt": "2026-12-21T18:31:05Z",
@@ -2216,8 +2325,20 @@
         "windowHours": 24
       },
       "staleAfterMinutes": 840,
-      "status": "healthy",
-      "successAgeMinutes": 163
+      "status": "incident",
+      "stuckRuns": [
+        {
+          "ageMinutes": 108398,
+          "createdAt": "2026-10-07T15:07:50Z",
+          "event": "repository_dispatch",
+          "htmlUrl": "https://github.com/Lolindhir/fantasy-app/actions/runs/37642370566",
+          "reason": "queued-too-long",
+          "runId": 37642370566,
+          "status": "queued",
+          "thresholdMinutes": 60
+        }
+      ],
+      "successAgeMinutes": 192
     },
     ".github/workflows/update-standings.yml": {
       "apiState": "active",
@@ -2264,7 +2385,8 @@
       },
       "staleAfterMinutes": 11520,
       "status": "healthy",
-      "successAgeMinutes": 7934
+      "stuckRuns": [],
+      "successAgeMinutes": 7963
     },
     ".github/workflows/update-teams.yml": {
       "apiState": "active",
@@ -2311,7 +2433,8 @@
       },
       "staleAfterMinutes": 11520,
       "status": "healthy",
-      "successAgeMinutes": 7899
+      "stuckRuns": [],
+      "successAgeMinutes": 7928
     },
     ".github/workflows/workflow-health-snapshot.yml": {
       "apiState": "active",
