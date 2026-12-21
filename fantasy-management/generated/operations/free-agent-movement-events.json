@@ -2,16 +2,16 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-events",
   "generated_at": "2026-12-21T04:46:53.157516Z",
-  "input_fingerprint": "c3746f61de6bfd933acee997d7f019397e32c9db2dc25d61a540c009c7446d18",
+  "input_fingerprint": "be8b5819a491033e8affdc0e2ec8b8430652edc390e0a3ea25ba52cfb6594f97",
   "source": {
     "movement_signals": {
       "path": "fantasy-management/generated/operations/free-agent-movement-signals.json",
       "dataset_id": "free-agent-movement-signals",
-      "input_fingerprint": "1ca16e1fb1ec1c0be5c90f4440348f7f5a0c0b0753023b9f7dea117552d88933"
+      "input_fingerprint": "17470de3f246ca9543337d870fb945a2c024d4addc1af7e042f09887ac278cd7"
     },
     "previous_movement_signals": {
       "status": "available",
-      "input_fingerprint": "5b59dc354bf4c7673090b26e205e3086503cd75d8eaec9db13636b9847e0a5a9"
+      "input_fingerprint": "1ca16e1fb1ec1c0be5c90f4440348f7f5a0c0b0753023b9f7dea117552d88933"
     },
     "comparison_policy": "stable material state ignores window churn; pure materiality-contract migrations with identical evidence are silently rebaselined; contract plus evidence changes fail open"
   },
@@ -24,13 +24,13 @@
       "WR"
     ],
     "current_discovery_count": 209,
-    "previous_discovery_count": 208,
+    "previous_discovery_count": 209,
     "event_count": 1,
     "event_type_counts": {
-      "new": 1
+      "changed": 1
     },
     "event_priority_counts": {
-      "medium": 1
+      "high": 1
     },
     "baseline_mode": "comparison"
   },
@@ -38,8 +38,8 @@
     "status": "not_needed",
     "current_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
     "previous_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
-    "current_evidence_fingerprint": "43545cdabe471970761d0f16b1b50716be5993424580e67e58c3f81f55aa06b9",
-    "previous_evidence_fingerprint": "60e90ae033c613e6157dc88e1e1834b60a42f0bdde45604bba770baa88fc2d9f",
+    "current_evidence_fingerprint": "592960fb6553a5d7e6b839f91a2dbdccbd9449abb39d44598543738c16b26108",
+    "previous_evidence_fingerprint": "43545cdabe471970761d0f16b1b50716be5993424580e67e58c3f81f55aa06b9",
     "contract_changed": false,
     "evidence_changed": true,
     "comparison_event_count_before_suppression": 1,
@@ -48,25 +48,59 @@
   },
   "events": [
     {
-      "player_id": "13545",
-      "name": "Trey Smack",
-      "position": "K",
-      "event_type": "new",
-      "event_priority": "medium",
-      "current_research_priority": "medium",
-      "previous_research_priority": null,
-      "current_state_hash": "3e108c2681e3f6eb8056305bf39fcceae0ee3f0f625294a6f6f58a8f4630e706",
-      "previous_state_hash": null,
+      "player_id": "4972",
+      "name": "Mason Rudolph",
+      "position": "QB",
+      "event_type": "changed",
+      "event_priority": "high",
+      "current_research_priority": "high",
+      "previous_research_priority": "medium",
+      "current_state_hash": "cee8c3362666e158f46d97c5d9d64396bce27fe27b13f8642150ad4597fa4fdb",
+      "previous_state_hash": "4fa600a8eb1ccb9c55940e1680fc9a0a7a7cb89788b4feead57f412c6b52e518",
       "changed_dimensions": [
-        "new_discovery"
+        "research_priority",
+        "structural_change"
       ],
-      "current_material_families": [],
-      "previous_material_families": [],
-      "current_replacement_classification": "at_or_above_rostered_boundary",
-      "previous_replacement_classification": null,
-      "threshold_summary": [],
+      "current_material_families": [
+        "dynasty_market",
+        "injury_availability"
+      ],
+      "previous_material_families": [
+        "dynasty_market"
+      ],
+      "current_replacement_classification": "below_rostered_boundary",
+      "previous_replacement_classification": "below_rostered_boundary",
+      "threshold_summary": [
+        {
+          "family": "dynasty_market",
+          "kind": "fantasycalc_percentile_movement",
+          "severity": "high",
+          "direction": "up"
+        },
+        {
+          "family": "dynasty_market",
+          "kind": "fantasycalc_value_movement",
+          "severity": "high",
+          "direction": "up"
+        }
+      ],
       "cross_signal_summary": [],
-      "structural_changes": [],
+      "structural_changes": [
+        {
+          "family": "injury_availability",
+          "kind": "injury_flag_change",
+          "severity": "high",
+          "from": false,
+          "to": true
+        },
+        {
+          "family": "injury_availability",
+          "kind": "injury_designation_change",
+          "severity": "medium",
+          "from": null,
+          "to": "Questionable"
+        }
+      ],
       "final_roster_recommendation": null
     }
   ],
