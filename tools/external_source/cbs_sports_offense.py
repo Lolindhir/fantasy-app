@@ -67,6 +67,13 @@ SIGNED_FIELDS = {
 }
 
 
+# Safety policy: an off-position source row without any other evidence is
+# quarantined (excluded and reported) instead of failing the whole batch, but
+# only while such rows stay a tiny share of the page. A systematic position
+# shift therefore still fails closed.
+MAX_QUARANTINED_ROW_FRACTION = 0.02
+
+
 class ProjectionError(RuntimeError):
     pass
 
@@ -280,6 +287,7 @@ def parse_projection_batch(pages: dict[str, str], *, season: int) -> dict[str, t
     for position, (rows, diagnostics) in parsed.items():
         kept = []
         duplicates = []
+        quarantined = []
         for row in rows:
             actual = row["source_position"]
             if actual in POSITIONS[position]["source_positions"]:
@@ -295,6 +303,17 @@ def parse_projection_batch(pages: dict[str, str], *, season: int) -> dict[str, t
             occurrences = by_id[row["source_player_id"]]
             owners = [candidate for candidate in occurrences if candidate["position"] == actual
                       and candidate["source_position"] == actual]
+            if len(occurrences) == 1:
+                # Single contradictory provider row, no second page to compare:
+                # no data is discarded that another page could prove, and no
+                # position is relabelled. Quarantine this row only.
+                quarantined.append({
+                    "source_player_id": row["source_player_id"], "name": row["name"],
+                    "source_position": actual, "page": position,
+                    "source_rank": row["source_rank"],
+                    "reason": "off-position source row without proper-page evidence",
+                })
+                continue
             if len(occurrences) != 2 or len(owners) != 1:
                 observed_pages = sorted(candidate["position"] for candidate in occurrences)
                 raise ProjectionError(f"{prefix}: no unique proper-page duplicate; observed pages={observed_pages}")
@@ -308,13 +327,17 @@ def parse_projection_batch(pages: dict[str, str], *, season: int) -> dict[str, t
                 "excluded_page": position, "excluded_source_rank": row["source_rank"],
                 "retained_page": actual, "retained_source_rank": owner["source_rank"],
             })
+        if len(quarantined) > max(1, int(len(rows) * MAX_QUARANTINED_ROW_FRACTION)):
+            raise ProjectionError(
+                f"Too many quarantined CBS {position} rows: {len(quarantined)} of {len(rows)}")
         if len(kept) < 20:
             raise ProjectionError(f"Too few CBS {position} projection rows after duplicate reconciliation: {len(kept)}")
         for rank, row in enumerate(kept, start=1):
             row["Rank"] = rank
         result[position] = (kept, {**diagnostics, "row_count": len(kept),
                                     "source_row_count": len(rows),
-                                    "reconciled_cross_page_duplicates": duplicates})
+                                    "reconciled_cross_page_duplicates": duplicates,
+                                    "quarantined_rows": quarantined})
     return result
 
 
@@ -440,6 +463,8 @@ def main() -> int:
         rows, diagnostics = validated[position]
         for duplicate in diagnostics["reconciled_cross_page_duplicates"]:
             print("CBS verified cross-page duplicate", json.dumps(duplicate, sort_keys=True))
+        for item in diagnostics["quarantined_rows"]:
+            print("::warning::CBS quarantined row", json.dumps(item, sort_keys=True))
         if args.dry_run:
             print(position, len(rows), "source_rows", diagnostics["source_row_count"])
             continue

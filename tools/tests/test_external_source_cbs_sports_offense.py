@@ -149,12 +149,30 @@ class CBSSportsOffenseTests(unittest.TestCase):
                            "retained_page": "WR", "retained_source_rank": 1}],
                          rb_diagnostics["reconciled_cross_page_duplicates"])
 
+    def test_single_off_position_row_is_quarantined_not_relabelled(self):
+        rb = fixture("RB", first_source_position="WR", row_count=60)
+        wr = fixture("WR", id_offset=1000)  # no row carries the RB-page player id
+        result = module.parse_projection_batch({"RB": rb, "WR": wr}, season=2026)
+        rows, diagnostics = result["RB"]
+        self.assertEqual(59, len(rows))
+        self.assertEqual(60, diagnostics["source_row_count"])
+        self.assertEqual([], diagnostics["reconciled_cross_page_duplicates"])
+        self.assertEqual(["1000"], [q["source_player_id"] for q in diagnostics["quarantined_rows"]])
+        self.assertNotIn("1000", [r["source_player_id"] for r in rows])
+        self.assertEqual([], result["WR"][1]["quarantined_rows"])
+
+    def test_quarantine_is_bounded_by_page_share(self):
+        rb = fixture("RB", first_source_position="WR", row_count=24).replace(" RB DAL", " WR DAL", 3)
+        wr = fixture("WR", id_offset=1000)
+        with self.assertRaisesRegex(module.ProjectionError, "Too many quarantined|Too few"):
+            module.parse_projection_batch({"RB": rb, "WR": wr}, season=2026)
+
     def test_missing_conflicting_or_ambiguous_cross_page_evidence_fails_closed(self):
         rb = fixture("RB", first_source_position="WR")
         good_wr = fixture("WR", id_offset=1000, first_id=1000)
         cases = [
             ({"RB": rb}, "proper position page is not in"),
-            ({"RB": rb, "WR": fixture("WR", id_offset=1000)}, "no unique proper-page duplicate"),
+            ({"RB": rb, "WR": fixture("WR", id_offset=1000), "TE": fixture("TE", id_offset=3000, first_id=1000)}, "no unique proper-page duplicate"),
             ({"RB": rb, "WR": fixture("WR", id_offset=1000, first_id=1000, negative_field="rush_yards")}, "disagrees in"),
             ({"RB": rb, "WR": good_wr.replace("Player 0</a> WR DAL", "Other 0</a> WR DAL", 1)}, "disagrees in"),
             ({"RB": rb, "WR": good_wr, "TE": fixture("TE", id_offset=3000, first_id=1000)}, "Conflicting CBS cross-page identity"),
@@ -211,9 +229,9 @@ class CBSSportsOffenseTests(unittest.TestCase):
                 with mock.patch.object(sys, "argv", base + ["--dry-run"]):
                     self.assertEqual(0, module.main())
                 self.assertEqual(before, {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()})
-                good["WR"] = fixture("WR", id_offset=1000)
+                good["WR"] = fixture("WR", id_offset=1000, negative_field="rush_yards", first_id=1000)
                 with mock.patch.object(sys, "argv", base):
-                    with self.assertRaisesRegex(module.ProjectionError, "no unique proper-page duplicate"):
+                    with self.assertRaisesRegex(module.ProjectionError, "disagrees in"):
                         module.main()
                 self.assertEqual(before, {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()})
 

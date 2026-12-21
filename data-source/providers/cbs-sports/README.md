@@ -32,6 +32,10 @@ Der aktive Contract verwendet deshalb ausschließlich die explizite Rest-of-Seas
 
 Der Parser verlangt passend dazu die Source-Identität `Rest of Season Proj Fantasy Football <Position> Stats`. Eine Weekly-Seite wie `Week 1 Proj ...` ist semantisch ein anderer Datensatz und muss fail-closed abgewiesen werden; sie darf niemals stillschweigend in die Season-Projection-Contracts geschrieben werden.
 
+## Positionsanomalien (Quarantäne)
+
+Trägt eine Zeile eine Quellposition, die nicht zur Seite passt, gilt: Existiert exakt derselbe Spieler (gleiche ID, Name, Team und alle Werte) auf der passenden Seite, wird die Seitendublette ausgeschlossen. Existiert die ID nur auf dieser einen Seite, wird nur diese Zeile in Quarantäne gestellt (nicht ausgegeben, nicht umgelabelt, als `quarantined_rows` und Actions-Warnung sichtbar). Die Quarantäne ist auf einen kleinen Seitenanteil begrenzt; widersprüchliche oder mehrdeutige Evidenz und systematische Verschiebungen brechen weiterhin ab.
+
 ## Was die Quelle misst
 
 CBS veröffentlicht positionsbezogene Rest-of-Season-Projections. Für QB/RB/WR/TE werden die positionsspezifischen Offense-Statistiken sowie CBS-`FPTS`/`FPPG` separat erhalten. Die Kicker-Tabelle enthält unter anderem:
