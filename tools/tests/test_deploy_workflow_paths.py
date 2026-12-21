@@ -9,6 +9,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOY = ROOT / ".github" / "workflows" / "deploy.yml"
 
+# ADR-084: the single canonical philosophy file is a Handbook build input.
+ALLOWED_FM_PATHS = {"fantasy-management/league-context/league-philosophy.md"}
+
 REQUIRED_PATHS = {"src/**", "public/**", "angular.json", "package.json", "package-lock.json", "deploy_action.ps1"}
 
 
@@ -31,7 +34,9 @@ class DeployWorkflowPathFilterTests(unittest.TestCase):
     def test_source_data_roots_do_not_trigger_deploy(self) -> None:
         paths = push_trigger()["paths"]
         for root in ("data-source", "data-derived", "fantasy-management"):
-            self.assertFalse(any(p.startswith(root) for p in paths), root)
+            offending = [p for p in paths if p.startswith(root) and p not in ALLOWED_FM_PATHS]
+            self.assertEqual(offending, [], root)
+        self.assertTrue(ALLOWED_FM_PATHS <= set(paths), "Handbook build input must trigger deploy (ADR-084)")
 
 
 if __name__ == "__main__":
