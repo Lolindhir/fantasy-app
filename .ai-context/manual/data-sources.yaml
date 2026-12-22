@@ -926,3 +926,9 @@ leagueAwardsShadow:
   inputs: Canonical league and season identity, selected legacy models, persisted standings and shared recap eligibility/player selection inputs, independent team-week-performance, season-statistics as required by the existing model.
   delivery: public/data/AwardCatalog.json via tools/award_catalog_app_publish.py (code-owned definitions, no result ownership).
   ownership: C3 weekly awards and history are the shared owner; recaps are paired compatibility projections. C4 season-awards owns season selection and history; standings schema 2 owns facts only. No consumer file is an input.
+
+sharedDerivedPlayerSeasonPoints:
+  architectureDecision: ADR-110
+  contract: .ai-context/manual/player-season-points.yaml
+  state: pre-publication, read-only loader only (Issue #1959 package C1)
+  inputs: [canonical league matchups (through the TeamWeekPerformance loader), matchup-context product, player-week-fantasy product, scoring-divergences in data-meta, week finality]
