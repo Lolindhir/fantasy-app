@@ -23,7 +23,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nfl_season_context import NflSeasonContextError, resolve_nfl_season_context
 from external_source.fantasy_football_calculator_source_quality import (
-    FantasyFootballCalculatorQualityError, evaluate_observation_quality,
+    FantasyFootballCalculatorQualityError, evaluate_observation_quality, USABLE_STATUSES,
 )
 
 JsonDict = dict[str, Any]
@@ -1240,8 +1240,16 @@ def read_provider_evidence(root: Path, config: JsonDict, path_result: JsonDict,
             facts = evaluate_observation_quality(
                 observation, source_id=config["sourceId"], dataset_id=dataset_id, as_of=now,
             )
+            # An optional dataset whose only defect is an aged sample (the
+            # provider simply has no newer evidence, e.g. no drafts in-season)
+            # is a visible warning, not an incident. Coverage problems and
+            # expected datasets stay unusable.
+            stale_optional = (relevance == "optional" and not facts["publishable"]
+                              and facts["sample_age_status"] == "stale"
+                              and facts["coverage_status"] in USABLE_STATUSES)
             datasets[dataset_id] = {
-                "state": "usable" if facts["publishable"] else "unusable", "relevance": relevance,
+                "state": "usable" if facts["publishable"] else "stale-optional" if stale_optional else "unusable",
+                "relevance": relevance,
                 "sampleAgeStatus": facts["sample_age_status"], "sampleAgeDays": facts["sample_age_days"],
                 "coverageStatus": facts["coverage_status"],
             }
