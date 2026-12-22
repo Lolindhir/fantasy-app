@@ -564,6 +564,29 @@ class FormatsSectionTests(unittest.TestCase):
         self.assertEqual([t["BestBallPoints"] for t in result[1]["Games"][0]["Teams"]], [None, None])
         self.assertEqual([t["Points"] for t in result[1]["Games"][0]["Teams"]], [80.0, 95.0])
 
+    def test_persisted_twp_official_points_equal_the_matchup_game_points(self) -> None:
+        """Persisted-state guard (Issue #1948 R1): the Best Ball week is only comparable with Actual when TWP OfficialMatchupPoints equal the matchup points."""
+        base = REPO / DATA_DERIVED_ROOT / "team-week-performance"
+        checked = 0
+        for path in sorted(base.glob("*/*/*.json")):
+            league_id, season, week = path.parts[-3], int(path.parts[-2]), int(path.stem)
+            season_dir = REPO / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+            rows = ss._load_matchup_rows(season_dir, week)
+            if not rows:
+                continue
+            facts = ss.canonical_matchup_facts(str(season), week, rows)
+            if not facts or any(len(m["Teams"]) != 2 for m in facts):
+                continue
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            twp = sorted(round(float(t["OfficialMatchupPoints"]), 2) for t in doc["Teams"] if t.get("OfficialMatchupPoints") is not None)
+            matchup = sorted(round(float(t["FinalScore"]), 2) for m in facts for t in m["Teams"])
+            if len(twp) != len(matchup):
+                continue
+            checked += 1
+            self.assertEqual(twp, matchup, f"{league_id} {season} week {week}")
+        if not checked:
+            self.skipTest("no persisted team-week-performance partition with matching matchup facts")
+
     def test_persisted_products_carry_formats_consistent_with_the_actual_table(self) -> None:
         base = REPO / DATA_DERIVED_ROOT / "season-statistics"
         checked = 0
