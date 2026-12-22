@@ -562,7 +562,9 @@ class FastLaneContractTests(unittest.TestCase):
         job = self.jobs["deep-nfl"]
         self.assertEqual(list(runner.SHARDS), job["strategy"]["matrix"]["shard"])
         self.assertFalse(job["strategy"]["fail-fast"])
-        self.assertNotIn("max-parallel", job["strategy"])
+        self.assertEqual(10, job["strategy"]["max-parallel"])
+        self.assertEqual(set(runner.SHARD_START_ORDER), set(list(runner.SHARDS)[:len(runner.SHARD_START_ORDER)]))
+        self.assertEqual(len(runner.SHARDS), len(set(runner.SHARDS)))
         self.assertEqual("${{ matrix.shard == 'migration-rollback' && 180 || 120 }}", job["timeout-minutes"])
         self.assertIn("--shard ${{ matrix.shard }}", " ".join(str(x.get("run", "")) for x in job["steps"]))
 
