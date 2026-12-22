@@ -1529,5 +1529,30 @@ class LegacyReducerTests(unittest.TestCase):
         self.assertFalse(underdog_v1.all_favorites_won([row("a", None, None, 50)], week))
 
 
+class StatisticsSchemaToleranceTests(unittest.TestCase):
+    """#1948 P0: awards replay accepts season-statistics Schema 2 and 3 (additive Formats), nothing else."""
+
+    @staticmethod
+    def document(version, model="season-stats-v1", extra=None):
+        doc = {"SchemaVersion": version, "Models": {"SeasonStats": model}, "AsOf": {"LeagueScoredWeek": 1, "CompletedWeeks": 1},
+               "Teams": [{"TeamID": 1, "ProjectionDelta": 1.0, "ProjectionGames": 1, "AboveAverageOpponentWins": 0,
+                          "AboveAverageOpponents": 1, "GameLog": []}]}
+        doc.update(extra or {})
+        return doc
+
+    def test_schema_two_and_three_project_identically(self):
+        two = partitions._statistics_projection(self.document(2), "awards-v3")
+        three = partitions._statistics_projection(self.document(3, extra={"Formats": {"Model": "league-formats-v1"}}), "awards-v3")
+        self.assertEqual(two, three)
+        self.assertNotIn("Formats", three)
+
+    def test_other_versions_and_models_fail_closed(self):
+        for version in (1, 4, True, "3", None):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                partitions._statistics_projection(self.document(version), "awards-v3")
+        with self.assertRaises(ValueError):
+            partitions._statistics_projection(self.document(3, model="season-stats-v2"), "awards-v3")
+
+
 if __name__ == "__main__":
     unittest.main()
