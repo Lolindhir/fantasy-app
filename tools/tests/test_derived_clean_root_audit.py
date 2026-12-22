@@ -510,6 +510,16 @@ class CleanRootProbeTests(unittest.TestCase):
         result.update(FailedProducts=[], HintProducts={})
         self.assertIn("**PASS**", probe.render_summary(result))
 
+    def test_summary_renders_diagnostic_timing_without_changing_verdict(self):
+        result = {
+            "Leagues": [LEAGUE], "FailedProducts": [], "HintProducts": {},
+            "Products": {"a/league-a": {"Status": "ready"}},
+            "TimingSeconds": {"a/league-a": {"Empty": [1.5, 0.5], "Normal": [2.0]}},
+        }
+        text = probe.render_summary(result)
+        self.assertIn("**PASS**", text)
+        self.assertIn("| a/league-a | 1.5 | 0.5 | 2.0 |", text)
+
     def test_missing_canonical_root_denies_execution(self):
         (self.root / "data-meta" / LEAGUE / "metadata.json").unlink()
         (self.root / "data-meta" / LEAGUE).rmdir()

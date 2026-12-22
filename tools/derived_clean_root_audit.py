@@ -32,6 +32,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -219,7 +220,7 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
 
 
 def _run_variant(
-    shadow: Path, units: list[Unit], *, passes: int,
+    shadow: Path, units: list[Unit], *, passes: int, label: str = "variant",
 ) -> dict[Unit, dict[str, Any]]:
     results: dict[Unit, dict[str, Any]] = {}
     for unit in units:
@@ -231,9 +232,10 @@ def _run_variant(
             if pair[1] not in units:
                 raise ValueError("Restore requires both weekly products")
             for member in pair:
-                results[member] = {"error": None, "writes": [], "files": [], "held": 0}
+                results[member] = {"error": None, "writes": [], "files": [], "held": 0, "seconds": []}
             try:
                 for _ in range(passes):
+                    started = time.perf_counter()
                     report = materialize_awards(shadow, WEEKLY_AWARDS, "all", league=league,
                                                 check_only=False, source_weekly=True)
                     changed = [Path(p) for p in report["ChangedPaths"]]
@@ -244,17 +246,24 @@ def _run_variant(
                     for member in pair:
                         results[member]["writes"].append(sum(p.parts[0] == member[0] for p in changed))
                         results[member]["files"].append(_files(shadow, member))
+                    # The paired batch is one materialization; its time is attributed to weekly-awards.
+                    results[unit]["seconds"].append(round(time.perf_counter() - started, 1))
+                    print(f"[restore-timing] {label} {unit_key(unit)}+{WEEKLY_RECAPS} pass {len(results[unit]['seconds'])}: "
+                          f"{results[unit]['seconds'][-1]} s", flush=True)
                 if any(not results[member]["files"][0] for member in pair):
                     raise ValueError("Paired materializer produced no product snapshots")
             except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
                 for member in pair:
                     results[member]["error"] = str(exc) or type(exc).__name__
             continue
-        entry: dict[str, Any] = {"error": None, "writes": [], "files": [], "held": 0}
+        entry: dict[str, Any] = {"error": None, "writes": [], "files": [], "held": 0, "seconds": []}
         results[unit] = entry
         try:
             for index in range(passes):
+                started = time.perf_counter()
                 writes, held = _build(unit, shadow)
+                entry["seconds"].append(round(time.perf_counter() - started, 1))
+                print(f"[restore-timing] {label} {unit_key(unit)} pass {index + 1}: {entry['seconds'][-1]} s", flush=True)
                 if index == 0:
                     entry["held"] = held
                 entry["writes"].append(writes)
@@ -379,8 +388,8 @@ def audit(
         empty_root, normal_root = Path(empty_dir), Path(normal_dir)
         _prepare(empty_root, source, published=False)
         _prepare(normal_root, source, published=True)
-        empty = _run_variant(empty_root, units, passes=2)
-        normal = _run_variant(normal_root, units, passes=1)
+        empty = _run_variant(empty_root, units, passes=2, label="empty")
+        normal = _run_variant(normal_root, units, passes=1, label="normal")
         if candidate_model_id is not None:
             # Reuse the already rebuilt roots: no second PWF/TWP/Stats pass.
             for league_id in league_ids:
@@ -486,6 +495,11 @@ def audit(
         "FailedProducts": failed,
         "HintProducts": {k: v["Status"] for k, v in sorted(results.items()) if v["Status"] in HINTS},
         "ReadyForFullRestore": not failed,
+        # Diagnostic only (Issue #1880 K1): seconds per materialization pass; never part of a verdict.
+        "TimingSeconds": {
+            unit_key(u): {"Empty": empty[u].get("seconds", []), "Normal": normal[u].get("seconds", [])}
+            for u in units
+        },
     }
     if candidate_model_id is not None:
         report["AdvisoryScheduleOutlookCandidate"] = advisory
@@ -660,6 +674,16 @@ def render_summary(result: dict[str, Any]) -> str:
     for key, item in sorted(result["Products"].items(), key=lambda kv: (kv[0] not in failed, kv[0])):
         detail = str(item.get("Reason") or "").replace("|", "/").replace("\n", " ")
         lines.append(f"| {key} | {item['Status']} | {detail} |")
+    timing = result.get("TimingSeconds") or {}
+    if timing:
+        total = sum(sum(v["Empty"]) + sum(v["Normal"]) for v in timing.values())
+        lines += ["", f"### Restore timing (seconds, diagnostic; sum {total:.0f} s)", "",
+                  "| Unit | Empty pass 1 | Empty pass 2 | Normal |", "|---|---:|---:|---:|"]
+        for key, item in sorted(timing.items(), key=lambda kv: -(sum(kv[1]["Empty"]) + sum(kv[1]["Normal"]))):
+            empty = item["Empty"] + [None] * (2 - len(item["Empty"]))
+            normal = (item["Normal"] + [None])[0]
+            cell = lambda x: "" if x is None else f"{x:.1f}"
+            lines.append(f"| {key} | {cell(empty[0])} | {cell(empty[1])} | {cell(normal)} |")
     if result["HintProducts"]:
         lines += ["", "Hints (no failure): " + ", ".join(
             f"{k} = {v}" for k, v in result["HintProducts"].items())]
