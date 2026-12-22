@@ -141,7 +141,7 @@
               <div><dt>All-Play</dt><dd>{{ formatAllPlay(s) }}</dd></div>
               <div><dt>Underdog Wins</dt><dd>{{ s.UnderdogWins }}</dd></div>
               <div><dt>Upset Losses</dt><dd>{{ s.UpsetLosses }}</dd></div>
-              <div *ngIf="extraFormats(vm, row)?.median as med"><dt>Median Record</dt><dd>{{ formatModeRecord(med) }} <small>({{ formatMatchupRecord(med) }} · {{ formatMedianRecord(med) }})</small></dd></div>
+              <div *ngIf="extraFormats(vm, row)?.median as med"><dt>vs. Median</dt><dd>{{ formatMedianRecord(med) }} <small title="Combined with the head-to-head record">({{ formatModeRecord(med) }})</small></dd></div>
             </dl>
             <ng-template #noRecord><p class="stats-note">No record statistics for this team in this season.</p></ng-template>
           </section>
@@ -153,7 +153,7 @@
               <div *ngIf="ex.bestBall"><dt>Expected Best Ball Wins</dt><dd>{{ formatDecimal(ex.bestBall.ExpectedWins) }}</dd></div>
               <div *ngIf="ex.bestBall"><dt>Best Ball Luck</dt><dd [ngClass]="'stats-luck--' + signClass(ex.bestBall.Luck)">{{ formatSigned(ex.bestBall.Luck) }}</dd></div>
               <div *ngIf="ex.bestBall"><dt>Best Ball Record</dt><dd>{{ formatModeRecord(ex.bestBall) }}</dd></div>
-              <div *ngIf="ex.bestBallMedian"><dt>Best Ball Median Record</dt><dd>{{ formatModeRecord(ex.bestBallMedian) }} <small>({{ formatMatchupRecord(ex.bestBallMedian) }} · {{ formatMedianRecord(ex.bestBallMedian) }})</small></dd></div>
+              <div *ngIf="ex.bestBallMedian"><dt>Best Ball vs. Median</dt><dd>{{ formatMedianRecord(ex.bestBallMedian) }} <small title="Combined with the head-to-head record">({{ formatModeRecord(ex.bestBallMedian) }})</small></dd></div>
             </dl>
             <p class="stats-note stats-note--hint">Best Ball counts the best possible lineup of the full roster each week. These are extra figures; the standings above are unchanged.</p>
             <p class="stats-note" *ngFor="let note of ex.notes">{{ note.detail }}</p>
