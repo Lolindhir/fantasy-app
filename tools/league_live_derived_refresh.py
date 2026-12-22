@@ -30,6 +30,7 @@ if str(TOOLS) not in sys.path:
 
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data import LEAGUE_DRAFTS, LEAGUE_TRANSACTIONS, materialize_league_history  # noqa: E402
+from derived_data_lib.league_history import TRANSACTION_CONTRACT_VERSION  # noqa: E402
 from league_history_sources import _manifest  # noqa: E402
 from league_metadata import data_meta_root, list_league_ids  # noqa: E402
 from team_week_performance_materialize import discover_finalized_weeks, materialize  # noqa: E402
@@ -42,6 +43,25 @@ def current_season(repo_root: Path, league_id: str) -> int:
 
 def _warn(title: str, message: str) -> None:
     print(f"::warning title={title}::{message}", file=sys.stderr)
+
+
+def stale_transaction_seasons(repo_root: Path, league_id: str, season: int) -> list[int]:
+    """Seasons whose persisted league-transactions file is missing or carries another ContractVersion (self-heal, Issue #1943).
+
+    A contract bump rewrites older seasons once through the ten-minute run instead of waiting for the weekly history run, because the
+    App history publisher verifies every season against the current contract version.
+    """
+    folder = data_derived_dir(repo_root) / LEAGUE_TRANSACTIONS / league_id
+    stale: set[int] = {season}
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            year = int(path.stem)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(payload, dict) or payload.get("ContractVersion") != TRANSACTION_CONTRACT_VERSION:
+            stale.add(year)
+    return sorted(stale)
 
 
 def refresh_history(repo_root: Path, league_id: str, season: int) -> list[dict[str, Any]]:
@@ -59,7 +79,8 @@ def refresh_history(repo_root: Path, league_id: str, season: int) -> list[dict[s
                 )
             else:
                 summary = materialize_league_history(
-                    repo_root, data_derived_dir(repo_root), league_id, product, [season], False,
+                    repo_root, data_derived_dir(repo_root), league_id, product,
+                    stale_transaction_seasons(repo_root, league_id, season), False,
                 )
         except Exception as error:  # fail-closed product: keep the last good file, report visibly
             entry.update(Status="blocked", Reason=f"{type(error).__name__}: {error}")

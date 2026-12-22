@@ -3676,3 +3676,24 @@ decisions:
       negative:
         - The policy resolution exists in Node and Python and is held equal by tests.
         - A legitimately very long concurrency wait above the active threshold is reported as stuck until the threshold is tuned.
+
+  - id: ADR-108
+    title: Week 0 and the league week of a transaction are derived once in LeagueTransactions
+    status: accepted
+    amends: [ADR-057, ADR-066]
+    context: >-
+      The provider leg of a transaction (Week) flips only after Monday night and does not distinguish the preseason from week 1; manual rows without a week carried
+      Week 0 as an unknown marker, and Trade Review turned a missing week into Week 0 of an old season (Issue #1943, Issue #1944).
+    decision: >-
+      Robert approved on 2026-12-22 (decisions 1 to 7). LeagueTransactions ContractVersion 3 adds LeagueWeek, WeekPhase and WeekBasis, derived in
+      tools/derived_data_lib/league_week.py from EffectiveAt, the canonical regular-season schedule and the league WeekStructure (details in league-history.yaml leagueWeek).
+      Week stays the provider leg. Before the first regular kickoff is Week 0 (preseason), after the last kickoff of the last league week is post-final (null),
+      a missing schedule gives null with a basis, never 0. The derived value beats the overlay Week; data-meta is untouched. One ordering key replaces consumer-side
+      week arithmetic. The version change is atomic (producer, verifier, readers) and the League Live refresh self-heals stale seasons through the existing
+      writer prefix. No new writer, workflow or permission.
+    consequences:
+      positive:
+        - One central Week 0 for Trade Review, Moves, draft history and later analyses; historically reproducible and independent of the lifecycle status.
+      negative:
+        - Corrections to old canonical seasons block League Live until the weekly run (already true today).
+        - Older consumers must use the new key; only Trade Review (Issue #1944) is switched in the follow-up PR.

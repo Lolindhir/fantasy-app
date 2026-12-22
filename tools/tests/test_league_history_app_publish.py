@@ -262,7 +262,7 @@ class PersistedSharedDerivedReadTests(unittest.TestCase):
                 path = root / "data-derived" / kind / "nfl-reise" / f"{year}.json"
                 path.parent.mkdir(parents=True, exist_ok=True)
                 document = {
-                    "ContractVersion": 2, "CanonicalLeagueID": "nfl-reise",
+                    "ContractVersion": 3 if kind == "league-transactions" else 2, "CanonicalLeagueID": "nfl-reise",
                     "Season": year, "PlayerRefs": {},
                     "Transactions" if kind == "league-transactions" else "Drafts": rows,
                 }
@@ -316,6 +316,20 @@ class PersistedSharedDerivedReadTests(unittest.TestCase):
             self._write_products(root, corrupt=("league-drafts", 2027))
             with self.assertRaisesRegex(ValueError, "Invalid Shared Derived"):
                 publish.verified_product_history(root, "nfl-reise", self.history)
+
+    def test_verifier_rejects_a_stale_transactions_version_and_accepts_it_after_rematerialization(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._write_products(root)
+            path = root / "data-derived/league-transactions/nfl-reise/2026.json"
+            stale = json.loads(path.read_text())
+            stale["ContractVersion"] = 2
+            path.write_text(json.dumps(stale), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid Shared Derived league-transactions"):
+                publish.verified_product_history(root, "nfl-reise", self.history)
+            stale["ContractVersion"] = 3  # what the self-heal refresh writes
+            path.write_text(json.dumps(stale), encoding="utf-8")
+            publish.verified_product_history(root, "nfl-reise", self.history)
 
 
 class WeeklyLeagueDerivedPublicationTests(unittest.TestCase):

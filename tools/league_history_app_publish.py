@@ -37,7 +37,7 @@ from league_metadata import data_meta_root, default_league_id  # noqa: E402
 
 from derived_data_lib.league_drafts import DraftBuildError  # noqa: E402
 from derived_data_lib.league_history import (  # noqa: E402
-    HistoryResult, build_history, transactions_document, drafts_document,
+    CONTRACT_VERSION, TRANSACTION_CONTRACT_VERSION, HistoryResult, build_history, transactions_document, drafts_document,
 )
 from derived_data_lib.league_player_refs import (  # noqa: E402
     LeaguePlayerReferenceResolver, provider_draft_names,
@@ -294,7 +294,7 @@ def verified_product_history(
     def read(product: str, season: int, field: str, canonical: list[dict[str, Any]]):
         path = root / product / league_id / f"{season}.json"
         payload = _load(path)
-        if (not isinstance(payload, dict) or payload.get("ContractVersion") != 2
+        if (not isinstance(payload, dict) or payload.get("ContractVersion") != (TRANSACTION_CONTRACT_VERSION if product == "league-transactions" else CONTRACT_VERSION)
                 or payload.get("CanonicalLeagueID") != league_id
                 or payload.get("Season") != season):
             raise ValueError(f"Invalid Shared Derived {product} contract: {path}")
