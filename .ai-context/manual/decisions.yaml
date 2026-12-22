@@ -3732,3 +3732,24 @@ decisions:
       for multi-week rounds, series tie to the better seed (documented assumption), consolation and placement games included for places and draft positions; only after a complete regular season;
       missing weeks are null with Coverage. league-formats-v1 and awards are unchanged. The section depends additionally on the persisted league-standings product (real seeds) and the canonical brackets.
       No new writer, write prefix, workflow or permission; the existing league-live and update-history writers publish it. The document grows about 35 percent. Rollback: remove the data-meta key and the section call.
+
+  - id: ADR-110
+    title: Player season points are a Shared Derived product with the central model player-contribution-v1
+    status: accepted
+    context: >-
+      Best-team analyses (Issue #1959) need what every player scored for the league per season split into started, benched and idle points, plus total fantasy points of
+      rostered and free-agent players. TeamWeekPerformance holds only team sums, season-statistics no per-player view; deriving it in a consumer would create a second owner.
+    decision: >-
+      Robert approved the plan on 2026-12-22 (E0 to E9). A new Shared Derived product player-season-points (planned path data-derived/player-season-points/<CanonicalLeagueID>/<Season>.json)
+      is computed by the pure function tools/derived_data_lib/player_season_points.py with the central, league-independent, versioned model player-contribution-v1. Sleeper-basis points
+      (Scored, NonStarter, Idle) and PlayerWeekFantasy-basis points (Total, free agents) stay apart and the difference is reported as tolerance, audited-explained or unexplained rest.
+      Starters without a matchup are idle points, not scored points; placement and consolation games count as playoff weeks; CustomPoints are not distributed. Package C1 (standard risk)
+      delivers model, function, read-only loader, contract and Fast tests only; it writes nothing. The model is registered under the new registry selection class pre-publication
+      (not selectable, not in KNOWN_MODEL_IDS). Package C2 (elevated: write prefix data-derived/player-season-points for the existing league-live and update-history writers, data-meta model choice,
+      restore gate) needs its own targeted approval. TeamWeekPerformance, season-statistics, trade review and roster tenure stay unchanged.
+    consequences:
+      positive:
+        - One neutral per-player points basis for App, Fantasy Management and chat analyses, reproducible from canonical inputs.
+      negative:
+        - About 2 MB compact per season document; compaction is decided with C2.
+        - The pre-publication model class must be moved to selectable when C2 adds the data-meta choice.

@@ -73,6 +73,7 @@ identity:
       - injury-impact-v1
       - rivalry-v1
       - trade-review-v1
+      - player-contribution-v1  # pre-publication class: registered, not selectable, not yet in KNOWN_MODEL_IDS (Issue #1959 C1, ADR-110); data-meta choice follows with C2
       - weekly-recap-v1
       - weekly-recap-v2
     rules:
@@ -83,6 +84,9 @@ identity:
     salary:
       module: tools/derived_data_lib/models/salary/v1.py
       produces: Salary and SalaryProjected in whole dollars
+    player-contribution:
+      module: tools/derived_data_lib/models/player_contribution/v1.py
+      produces: Per-player point attribution (scored, non-starter, idle) and difference classification for player-season-points (ADR-110)
     salary-cap:
       module: tools/derived_data_lib/models/salary_cap/v1.py
       produces: SalaryCap and SalaryCapProjected in whole dollars plus TopN
