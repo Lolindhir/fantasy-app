@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import argparse
 import os
+import concurrent.futures
 import subprocess
 import sys
+import threading
 import time
 
 from pathlib import Path
@@ -114,14 +116,58 @@ def write_timing_summary(label: str, timings: list[tuple[str, float]]) -> None:
         fp.write("\n".join(lines) + "\n\n")
 
 
+def module_command(path: str, args: argparse.Namespace) -> tuple[list[str], dict[str, str]]:
+    """Command line and environment of one isolated test process."""
+    # Discover like the historical build's unittest discover entry; unlike
+    # one monolithic process, module imports and temporary global state are
+    # isolated. No shell interpolation or source data writes.
+    cmd = [sys.executable, "-m", "unittest", "discover", "-s",
+           "tools/tests", "-p", path.rsplit("/", 1)[1], "-v", "--durations", "3"]
+    # Existing repository modules historically rely on the tools package
+    # directory appearing on sys.path because earlier unittest modules
+    # modified it as a global side-effect. Make that prerequisite explicit
+    # for every isolated subprocess, irrespective of execution order.
+    env = os.environ.copy()
+    # A partial canonical arm is admitted only by its explicit Deep shard;
+    # ordinary local/full unsharded runs still perform both arms and compare.
+    env.pop("NFL_CANONICAL_REPLAY_ARM", None)
+    report = env.pop("NFL_CANONICAL_REPLAY_REPORT", None)
+    if args.shard in CANONICAL_ARMS:
+        if not report:
+            raise ValueError("Canonical shard requires an explicit parity report path")
+        env["NFL_CANONICAL_REPLAY_ARM"] = CANONICAL_ARMS[args.shard]
+        env["NFL_CANONICAL_REPLAY_REPORT"] = report
+    exact = (
+        (REVIEWED_MODULE, REVIEWED_CASES[args.shard]) if args.shard in REVIEWED_CASES
+        else (REPLAY_MODULE, REPLAY_CASES[args.shard]) if args.shard in REPLAY_CASES
+        else None
+    )
+    if exact:
+        cmd = [sys.executable, "-m", "unittest", "-v", "--durations", "3",
+               f"{exact[0].removesuffix('.py')}.{exact[1]}"]
+    if args.lane == "fast":
+        env["CI_TEST_TIER"] = "fast"  # deep_only cases are skipped, see tools/ci_tier.py
+    else:
+        env.pop("CI_TEST_TIER", None)
+    paths = [str(ci.ROOT / "tools"), str(ci.ROOT)]
+    if exact:
+        paths.insert(0, str(ci.ROOT / "tools/tests"))
+    env["PYTHONPATH"] = os.pathsep.join([*paths, env.get("PYTHONPATH", "")])
+    return cmd, env
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("lane", choices=LANES)
     parser.add_argument("group", nargs="?", choices=ci.GROUPS)
     parser.add_argument("--shard", choices=SHARDS, default=None)
+    parser.add_argument("--jobs", type=int, default=1,
+                        help="run this many registered modules concurrently, each in its own process (default 1)")
     args = parser.parse_args()
     if args.shard and (args.lane != "deep" or args.group != "nfl-identity-replay"):
         parser.error("--shard is only valid for deep nfl-identity-replay")
+    if args.jobs < 1:
+        parser.error("--jobs must be at least 1")
     inventory = ci.read_inventory()
     ci.validate(ci.ROOT, inventory)
     selected = apply_shard(modules_for_lane(inventory, args.lane, args.group), args.shard)
@@ -129,49 +175,38 @@ def main() -> int:
     print(f"{label}: executing {len(selected)} registered test files", flush=True)
     failed = []
     timings: list[tuple[str, float]] = []
-    for index, path in enumerate(selected, 1):
-        print(f"[{index}/{len(selected)}] {path}", flush=True)
-        # Discover like the historical build's unittest discover entry; unlike
-        # one monolithic process, module imports and temporary global state are
-        # isolated. No shell interpolation or source data writes.
-        cmd = [sys.executable, "-m", "unittest", "discover", "-s",
-               "tools/tests", "-p", path.rsplit("/", 1)[1], "-v", "--durations", "3"]
-        # Existing repository modules historically rely on the tools package
-        # directory appearing on sys.path because earlier unittest modules
-        # modified it as a global side-effect. Make that prerequisite explicit
-        # for every isolated subprocess, irrespective of execution order.
-        env = os.environ.copy()
-        # A partial canonical arm is admitted only by its explicit Deep shard;
-        # ordinary local/full unsharded runs still perform both arms and compare.
-        env.pop("NFL_CANONICAL_REPLAY_ARM", None)
-        report = env.pop("NFL_CANONICAL_REPLAY_REPORT", None)
-        if args.shard in CANONICAL_ARMS:
-            if not report:
-                raise ValueError("Canonical shard requires an explicit parity report path")
-            env["NFL_CANONICAL_REPLAY_ARM"] = CANONICAL_ARMS[args.shard]
-            env["NFL_CANONICAL_REPLAY_REPORT"] = report
-        exact = (
-            (REVIEWED_MODULE, REVIEWED_CASES[args.shard]) if args.shard in REVIEWED_CASES
-            else (REPLAY_MODULE, REPLAY_CASES[args.shard]) if args.shard in REPLAY_CASES
-            else None
-        )
-        if exact:
-            cmd = [sys.executable, "-m", "unittest", "-v", "--durations", "3",
-                   f"{exact[0].removesuffix('.py')}.{exact[1]}"]
-        if args.lane == "fast":
-            env["CI_TEST_TIER"] = "fast"  # deep_only cases are skipped, see tools/ci_tier.py
-        else:
-            env.pop("CI_TEST_TIER", None)
-        paths = [str(ci.ROOT / "tools"), str(ci.ROOT)]
-        if exact:
-            paths.insert(0, str(ci.ROOT / "tools/tests"))
-        env["PYTHONPATH"] = os.pathsep.join([*paths, env.get("PYTHONPATH", "")])
+    lock = threading.Lock()
+
+    def run_module(index: int, path: str) -> None:
+        cmd, env = module_command(path, args)
+        if args.jobs == 1:
+            print(f"[{index}/{len(selected)}] {path}", flush=True)
         started = time.perf_counter()
-        result = subprocess.run(cmd, cwd=ci.ROOT, env=env, check=False)
-        timings.append((path, time.perf_counter() - started))
-        print(f"[ci-timing] {path}: {timings[-1][1]:.1f} s", flush=True)
-        if result.returncode:
-            failed.append((path, result.returncode))
+        if args.jobs == 1:
+            result = subprocess.run(cmd, cwd=ci.ROOT, env=env, check=False)
+            output = ""
+        else:
+            # Parallel modules are still separate processes; capture the output
+            # so the blocks of different modules never interleave in the log.
+            result = subprocess.run(cmd, cwd=ci.ROOT, env=env, check=False, text=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            output = result.stdout
+        seconds = time.perf_counter() - started
+        with lock:
+            if args.jobs != 1:
+                print(f"::group::[{index}/{len(selected)}] {path}\n{output}::endgroup::", flush=True)
+            timings.append((path, seconds))
+            print(f"[ci-timing] {path}: {seconds:.1f} s", flush=True)
+            if result.returncode:
+                failed.append((path, result.returncode))
+                if args.jobs != 1:
+                    print(f"::error::{path} failed with exit code {result.returncode}", flush=True)
+
+    # Longest modules first (known from the timing diagnostics) is not needed for
+    # correctness; submission order is the registry order and every module runs.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for future in [pool.submit(run_module, i, p) for i, p in enumerate(selected, 1)]:
+            future.result()
     write_timing_summary(label, timings)
     if failed:
         print(f"FAIL-CLOSED: {len(failed)} modules failed: {failed}", file=sys.stderr)

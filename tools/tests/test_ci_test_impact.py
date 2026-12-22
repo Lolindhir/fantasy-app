@@ -562,6 +562,16 @@ class FastLaneContractTests(unittest.TestCase):
         self.assertEqual("${{ matrix.shard == 'migration-rollback' && 180 || 120 }}", job["timeout-minutes"])
         self.assertIn("--shard ${{ matrix.shard }}", " ".join(str(x.get("run", "")) for x in job["steps"]))
 
+    def test_parallel_fast_consumer_runs_every_module_in_its_own_process(self):
+        import argparse
+        from tools import ci_suite_runner as runner
+        args = argparse.Namespace(lane="fast", group="consumer-restore", shard=None, jobs=4)
+        cmd, env = runner.module_command("tools/tests/test_x.py", args)
+        self.assertEqual("fast", env["CI_TEST_TIER"])
+        self.assertIn("test_x.py", cmd)
+        steps = " ".join(str(s.get("run", "")) for s in self.jobs["fast-consumer"]["steps"])
+        self.assertIn("tools/ci_suite_runner.py fast consumer-restore --jobs 4", steps)
+
     def test_historical_replay_cases_split_the_module_and_name_real_tests(self):
         import ast
         from tools import ci_suite_runner as runner
