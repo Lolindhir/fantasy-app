@@ -105,7 +105,7 @@ class NflGamesPublisherContractTests(unittest.TestCase):
         self.assertIn("TZ=Europe/Berlin date +%u", decision["run"])
         self.assertIn("--historical-rebuild-needed", decision["run"])
         self.assertIn("weekly-Monday", decision["run"])
-        self.assertIn("actions/cache@v4", cache["uses"])
+        self.assertIn("actions/cache@v6", cache["uses"])
         self.assertIn("nfl-pbp-history-original-v1-", cache["with"]["key"])
         self.assertIn("tools/nfl_game_details_materialize.py",
                       workflow[True]["push"]["paths"])
