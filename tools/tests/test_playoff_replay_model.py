@@ -162,6 +162,30 @@ class MissingEvidenceTests(unittest.TestCase):
         self.assertEqual("partial", mode["Coverage"]["Coverage"])
         self.assertNotIn(0, [value for s in mode["Series"] for leg in s["Legs"] for value in leg["Points"] if value == 0])
 
+    def test_half_known_leg_is_not_counted_in_totals_and_a_played_week_gap_is_a_data_gap(self):
+        template = four_team_template()
+        weeks = sorted({w for r in template["Format"]["Rounds"] for w in r["Weeks"]})
+        first, second = weeks[0], weeks[1]
+        points = steady(weeks, {t: 100.0 + t for t in range(1, 7)})
+        points[second] = {**points[second], 1: None}  # one side of the second leg is unknown
+        played = {w: set(range(1, 7)) for w in weeks}
+        mode = run(template, {t: t for t in range(1, 7)}, points, real_played=played)["Modes"]["Actual"]
+        gap = next(x for x in mode["Series"] if any(None in leg["Points"] for leg in x["Legs"]))
+        known_leg = next(leg for leg in gap["Legs"] if None not in leg["Points"])
+        self.assertEqual(known_leg["Points"], gap["Totals"])
+        self.assertEqual("data-gap", gap["State"])
+        self.assertIsNone(gap["WinnerTeamID"])
+        # Without a real game in that week the same hole is an ordinary open series.
+        open_mode = run(template, {t: t for t in range(1, 7)}, points, real_played={first: set(range(1, 7))})["Modes"]["Actual"]
+        self.assertNotIn("data-gap", [x["State"] for x in open_mode["Series"]])
+
+    def test_series_are_emitted_in_template_order(self):
+        template = six_team_template()
+        mode = run(template, {t: t for t in range(1, 7)}, steady((15, 16, 17), {t: 100.0 - t for t in range(1, 7)}))["Modes"]["Actual"]
+        rounds = [(s["BracketSide"], s["Round"], s["Match"]) for s in mode["Series"]]
+        sides = list(dict.fromkeys(side for side, _, _ in rounds))
+        self.assertEqual(sorted(rounds, key=lambda r: (sides.index(r[0]), r[1], r[2])), rounds)
+
     def test_missing_week_entirely_leaves_the_replay_open_without_error(self):
         mode = run(six_team_template(), {t: t for t in range(1, 7)}, {})["Modes"]["Actual"]
         self.assertTrue(mode["Available"])
@@ -242,9 +266,12 @@ class PersistedStateGuardTests(unittest.TestCase):
                 actual = replay["Modes"]["Actual"]
                 self.assertTrue(replay["Available"], f"{league}/{season}: {replay.get('Reason')}")
                 self.assertTrue(actual["Available"], f"{league}/{season}: {actual.get('Reason')}")
+                self.assertTrue(actual["Placements"], f"{league}/{season}")
                 self.assertEqual("complete", actual["Coverage"]["Coverage"], f"{league}/{season}")
                 for row in actual["Placements"]:
                     self.assertEqual(row["RealSeed"], row["Seed"], f"{league}/{season}")
+                    self.assertIsNotNone(row["Place"], f"{league}/{season} team {row['TeamID']}")
+                    self.assertIsNotNone(row["RealPlace"], f"{league}/{season} team {row['TeamID']}")
                     self.assertEqual(row["RealPlace"], row["Place"], f"{league}/{season} team {row['TeamID']}")
                     self.assertEqual(row["RealDraftPositions"], row["DraftPositions"], f"{league}/{season} team {row['TeamID']}")
                 checked += 1

@@ -19,7 +19,7 @@ from weekly_lineup_optimizer import ScoredPlayer, maximize_lineup
 from .fantasy_game_context import canonical_matchup_facts
 from .historical_pregame import historical_team_projection, raw_matchup_probability
 from .models.registry import get_model
-from .playoff_series import build_playoff_series
+from .playoff_series import build_playoff_series, real_seeds_from_standings
 from .week_finality import resolve_week_finality
 from .historical_pregame_inputs import (
     EvidenceGap,
@@ -207,23 +207,13 @@ def _twp_week_points(repo_root: Path, league_id: str, season: int, week: int, fi
 
 
 def _real_seeds(repo_root: Path, league_id: str, season: int, structure: Any, settings: Any) -> dict[int, int]:
-    """Regular-season final place per TeamID from the league-standings product (default Sleeper seeding only); empty when unknown."""
+    """Regular-season final place per TeamID from the league-standings product (shared rule with the matchup context); empty when unknown."""
     path = repo_root / DATA_DERIVED_ROOT / "league-standings" / league_id / f"{season}.json"
     try:
         product = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    if not isinstance(settings, dict) or settings.get("playoff_seed_type") != 0 or not isinstance(structure, dict):
-        return {}
-    start, scored = structure.get("PlayoffStartWeek"), (product.get("AsOf") or {}).get("LeagueScoredWeek")
-    if type(start) is not int or start <= 0 or not (product.get("IsCompleted") or (type(scored) is int and scored >= start - 1)):
-        return {}
-    seeds: dict[int, int] = {}
-    for row in product.get("RegularSeason") or []:
-        place, team = row.get("Place"), row.get("TeamID")
-        if type(place) is int and place > 0 and team is not None:
-            seeds[int(team)] = place
-    return seeds
+    return {int(team): place for team, place in real_seeds_from_standings(product, structure, settings).items()}
 
 
 def _playoff_replay(
@@ -248,10 +238,9 @@ def _playoff_replay(
         draft_types=(metadata.get("Drafts") or {}).get("Types"), season=season,
     )
     weeks = sorted({week for window in (template.get("Format") or {}).get("Rounds", []) for week in window["Weeks"]})
-    fields = {"Actual": "OfficialMatchupPoints", "Median": "OfficialMatchupPoints", "BestBall": "PotentialPoints", "BestBallMedian": "PotentialPoints"}
     week_points = {
         mode: {week: _twp_week_points(repo_root, league_id, season, week, field, roster_by_team) for week in weeks}
-        for mode, field in fields.items()
+        for mode, field in model.POINTS_FIELDS.items()
     }
     ranks = {
         mode: {t["TeamID"]: t["Rank"] if t["Coverage"] == "complete" else None for t in formats["Modes"][mode]["Teams"]}

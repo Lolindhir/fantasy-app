@@ -12,7 +12,8 @@ Rules:
   ``BestBallMedian`` the Best Ball points of TeamWeekPerformance), also for a team that had no real game that week (``RealGame`` false). There is
   no median game in the playoffs.
 * A series is the sum of its legs. A missing leg value is ``None`` (never zero); a series with a missing value has no winner and stays open, and
-  every series and place that depends on it stays open. Nothing is projected.
+  every series and place that depends on it stays open. Nothing is projected. Totals, leader and margin use only legs where both values are known.
+  A series with a missing value in a week that was really played has the state ``data-gap`` (not ``in-progress``).
 * Tie of a series total: the better seed (lower replay seed) wins; ``TieBreak`` is ``seed``. This is an assumption of the model (it never occurred in
   the real leagues).
 * Places and draft positions come from the stakes of the template series (``OverallPlaces``, ``Stakes``), not from a rule of this model.
@@ -31,11 +32,21 @@ KIND = "playoff-replay"
 DIGITS = 2
 MODES = ("Actual", "BestBall", "Median", "BestBallMedian")
 
+# Points field of the TeamWeekPerformance partition that counts per mode (the official matchup points for Actual and Median, the Best Ball
+# points for BestBall and BestBallMedian). The reader takes the mapping from here; a different rule is a new model version.
+POINTS_FIELDS = MappingProxyType({
+    "Actual": "OfficialMatchupPoints",
+    "BestBall": "PotentialPoints",
+    "Median": "OfficialMatchupPoints",
+    "BestBallMedian": "PotentialPoints",
+})
+
 PARAMS = MappingProxyType({
     "Modes": MODES,
     "Template": "real-bracket-of-the-season",
     "Seeding": "mode-rank-then-real-seed-then-team-id",
     "Points": "official-matchup-points-or-best-ball-points-of-the-week",
+    "PointsFields": POINTS_FIELDS,
     "SeriesTotal": "sum-of-legs",
     "SeriesTie": "better-seed-wins",
     "MissingLeg": "series-open-never-zero",
@@ -77,7 +88,8 @@ def _replay_mode(
     seed_team = {real_seed: team for team, real_seed in zip(order, sorted(real_seeds[t] for t in order))}
     replay_seed = {team: index + 1 for index, team in enumerate(order)}
     real_team_by_seed = {seed: team for team, seed in real_seeds.items()}
-    series_in = sorted(template["Series"], key=lambda s: (s["BracketSide"], s["Match"]))
+    sides = list(dict.fromkeys(s["BracketSide"] for s in template["Series"]))
+    series_in = sorted(template["Series"], key=lambda s: (sides.index(s["BracketSide"]), s.get("Round") or 0, s["Match"]))
     results: dict[tuple[str, int], dict[str, Any]] = {}
     series_out: list[dict[str, Any]] = []
     covered = total = 0
@@ -111,9 +123,11 @@ def _replay_mode(
                 total += 1
                 covered += all(p is not None for p in points)
         complete = known and all(leg["CompletionState"] == "final" for leg in legs)
+        # Totals, leader and margin only from legs where both values are known (a half-known leg would favour the known side).
+        both = [leg for leg in legs if all(p is not None for p in leg["Points"])]
         totals: list[float | None] = [None, None]
-        if known and any(p is not None for leg in legs for p in leg["Points"]):
-            totals = [_r(sum(leg["Points"][i] for leg in legs if leg["Points"][i] is not None)) for i in (0, 1)]
+        if known and both:
+            totals = [_r(sum(leg["Points"][i] for leg in both)) for i in (0, 1)]
         winner = loser = tie_break = leader = margin = None
         if complete:
             first, second = _q(totals[0]), _q(totals[1])
@@ -127,9 +141,13 @@ def _replay_mode(
         elif known and totals[0] is not None and totals[1] is not None and _q(totals[0]) != _q(totals[1]):
             leader = teams[0] if totals[0] > totals[1] else teams[1]
             margin = _r(abs(totals[0] - totals[1]))
+        # A leg whose real week was played but has a missing value is a data gap, not a running series.
+        gap = known and any(real_played.get(leg["Week"]) is not None and any(p is None for p in leg["Points"]) for leg in legs)
         if winner is not None:
             state = "final"
-        elif known and any(p is not None for leg in legs for p in leg["Points"]):
+        elif gap:
+            state = "data-gap"
+        elif known and both:
             state = "in-progress"
         else:
             state = "not-started"
