@@ -465,6 +465,13 @@ class TradeReviewSeasons(unittest.TestCase):
         self.assertEqual(by_season[str(S + 1)]["TotalPoints"], None)
         self.assertEqual(by_season[str(S)]["TotalPoints"], 2.0)
 
+    def test_season_after_the_chain_ended_is_not_listed(self):
+        spec = {1: {1: {"b": (2.0, True)}, 2: {}}, 2: {1: {}, 2: {}}, ("next", 1): {1: {}, 2: {}}}
+        transactions = [trade("10", 1, {"b": (2, 1)}), drop("11", 1, "b", 1)]
+        result = run(transactions, spec, scored=[(S, 1), (S, 2), (S + 1, 1)])
+        doc = side(result, "10", 1)
+        self.assertEqual([v["Season"] for v in doc["SeasonValues"]], [str(S)])
+
     def test_week_zero_trade_sorts_before_week_one(self):
         from derived_data_lib.league_week import week_order_key
 

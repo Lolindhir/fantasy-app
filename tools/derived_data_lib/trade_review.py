@@ -281,7 +281,7 @@ class _Reviewer:
         return sums
 
     def season_values(self, nodes: list[_Node], roster: int, start: WeekKey) -> list[dict[str, Any]]:
-        """Total and starter points of one side per season (sum of its distinct acquisitions); null where the season has no matchup evidence."""
+        """Total and starter points of one side per season (sum of its distinct acquisitions); only seasons with at least one rostered week of a chain asset, null where the season has no matchup evidence."""
         seasons = sorted({w[0] for w in self.inputs.scored_weeks if w >= start and (self.through is None or w <= self.through)})
         docs: list[dict[str, Any]] = []
         for season in seasons:
@@ -296,12 +296,15 @@ class _Reviewer:
             if not evidence:
                 docs.append({"Season": str(season), "TotalPoints": None, "StarterPoints": None})
                 continue
-            total = starter = 0
+            total = starter = weeks = 0
             for entry in nodes:
                 row = self._season_sums(entry).get(season)
                 if row:
                     total += row[0]
                     starter += row[1]
+                    weeks += row[2]
+            if weeks == 0:
+                continue  # no acquisition of this side was on the roster that season: nothing to show
             docs.append({"Season": str(season), "TotalPoints": self.model.round_half_up(total / 100, self.model.POINTS_DIGITS),
                          "StarterPoints": self.model.round_half_up(starter / 100, self.model.POINTS_DIGITS)})
         return docs
