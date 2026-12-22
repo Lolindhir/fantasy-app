@@ -1,5 +1,5 @@
 name: App • Deploy
-run-name: "${{ github.event_name != 'push' && format('App • Deploy · {0}', github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'push' || 'call') || '' }}"
+run-name: "${{ format('App • Deploy · {0}', github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && github.event.head_commit.message || 'call') }}"
 
 on:
   workflow_dispatch:   # manueller Start
