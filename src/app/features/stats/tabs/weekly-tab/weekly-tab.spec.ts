@@ -59,11 +59,22 @@ function historicalTeam(id: number, avatar: string | null): RawTeamSeasonTeam {
 
 describe('WeeklyTabComponent', () => {
   async function create(query: Record<string, string> = {}, missingIdentity = false,
-    mismatch?: 'matchups' | 'recaps' | 'duplicate'): Promise<HTMLElement> {
+    mismatch?: 'matchups' | 'recaps' | 'duplicate', withFormats = false): Promise<HTMLElement> {
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
       'getLeagueSummary', 'getLeagueWithPlayers', 'getPastSeasonsIndex', 'getMatchups', 'getWeeklyRecaps', 'getPastMatchupsRaw', 'getPastWeeklyRecapsRaw',
-      'getFantasyGameContextBase', 'getFantasyGameContextHistory', 'getPastFantasyGameContextRaw'
+      'getFantasyGameContextBase', 'getFantasyGameContextHistory', 'getPastFantasyGameContextRaw', 'getSeasonStatistics', 'getPastSeasonStatisticsRaw'
     ]);
+    const fmtTeam = (id: number, extra: Record<string, unknown> = {}) => ({ TeamID: id, CoveredWeeks: 1, Coverage: 'complete', MatchupWins: 1, MatchupLosses: 0, MatchupTies: 0,
+      MedianWins: 1, MedianLosses: 0, MedianTies: 0, Wins: 2, Losses: 0, Ties: 0, WinPct: 1, PointsFor: 1, PointsAgainst: 1, Rank: id, RankDelta: 0, ...extra });
+    const fmtWeek = (points: number, result: string, extra: Record<string, unknown> = {}) => ({ Week: 1, Coverage: 'complete', LeagueMedian: 95,
+      Teams: [1, 2].map(id => ({ TeamID: id, Points: id === 1 ? points : 90, OpponentID: id === 1 ? 2 : 1, OpponentPoints: 1, MatchupResult: id === 1 ? result : 'L', LeagueMedian: 95, MedianResult: id === 1 ? 'W' : 'L', Coverage: 'complete', ...extra })) });
+    const fmtMode = (points: number, result: string) => ({ Weeks: [fmtWeek(points, result)], Teams: [fmtTeam(1), fmtTeam(2)] });
+    const stats = withFormats ? {
+      SchemaVersion: 3, Season: 2026, Teams: [{ TeamID: 1 }, { TeamID: 2 }],
+      Formats: { Model: 'm', Modes: { Actual: fmtMode(101, 'W'), BestBall: fmtMode(130.5, 'W'), Median: fmtMode(101, 'W'), BestBallMedian: fmtMode(130.5, 'W') } }
+    } : null;
+    dataService.getSeasonStatistics.and.returnValue(of(stats) as never);
+    dataService.getPastSeasonStatisticsRaw.and.returnValue(of(null) as never);
     dataService.getLeagueSummary.and.returnValue(of({ Season: '2026', Teams: [team(1), team(2), team(3)] } as unknown as LeagueSummary));
     dataService.getPastSeasonsIndex.and.returnValue(of(index));
     dataService.getMatchups.and.returnValue(of(matchups('2026', [{ week: 1, stage: 'regular-season' }])));
@@ -170,5 +181,16 @@ describe('WeeklyTabComponent', () => {
     expect(link.getAttribute('href')).toContain('/schedule');
     expect(link.getAttribute('href')).toContain('week=2');
     expect(link.getAttribute('href')).toContain('season=2025');
+  });
+
+  it('offers Best Ball and vs. Median views only with Formats, marks them hypothetical and keeps the real grid', async () => {
+    const plain = await create({ season: '2026' });
+    expect(plain.querySelector('.weekly-hypo')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const host = await create({ season: '2026' }, false, undefined, true);
+    const chips = [...host.querySelectorAll('.weekly-modes .stats-chip')].map(chip => chip.textContent?.trim());
+    expect(chips).toEqual(['Points', 'Best Ball', 'vs. Median']);
+    expect(host.querySelector('.weekly-hypo')).toBeNull();
   });
 });

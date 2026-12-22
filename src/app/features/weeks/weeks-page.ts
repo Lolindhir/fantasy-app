@@ -17,6 +17,7 @@ import type { NFLTeam, PlayerIdentitySummary } from '../../core/models/player.mo
 import {
   type FantasyGameContextDialogData
 } from '../../shared/components/fantasy-game-context-dialog/fantasy-game-context-dialog';
+import { formatWeekRow } from '../../shared/utils/season-statistics-view.util';
 import { TeamIdentityComponent, type TeamIdentityElement } from '../../shared/components/team-identity/team-identity';
 import { SeasonScheduleDataService } from '../../shared/services/season-schedule-data.service';
 import { TeamSeasonService, teamsWithSeasonIdentity } from '../../shared/services/team-season.service';
@@ -401,6 +402,27 @@ export class WeeksPageComponent {
       ? `, winner ${names[winnerIndex]}`
       : matchup.state === 'final' && matchup.isTie ? ', tie' : '';
     return `${names[0] ?? 'Team'} ${result} ${names[1] ?? 'Team'}${outcome}${matchup.playoffLabel ? `, ${matchup.playoffLabel}` : ''}`;
+  }
+
+  /**
+   * Hypothetical Best Ball line of a final matchup (Issue #1948): the best possible lineups of both teams and whether the winner would differ.
+   * Display only; null without both product values, so nothing is ever shown as 0.
+   */
+  bestBallLine(week: number, matchup: WeekScoreboardMatchup): { scores: string; verdict: string } | null {
+    const stats = this.data()?.statistics;
+    if (!stats || matchup.state !== 'final' || matchup.participants.length !== 2) return null;
+    const rows = matchup.participants.map(participant => ({ participant, row: formatWeekRow(stats, 'BestBall', week, participant.teamID) }));
+    if (rows.some(item => item.row?.Points == null)) return null;
+    const [a, b] = rows;
+    const pa = a.row!.Points as number, pb = b.row!.Points as number;
+    const name = (item: typeof a) => item.participant.team?.TeamAbbr || this.teamLabel(item.participant.teamID, null);
+    const bestBallWinner = pa === pb ? null : pa > pb ? a : b;
+    const actualWinner = matchup.isTie ? null : rows.find(item => item.participant.isWinner) ?? null;
+    const same = bestBallWinner === actualWinner;
+    return {
+      scores: `${this.formatPoints(pa)} – ${this.formatPoints(pb)}`,
+      verdict: same ? 'same result' : bestBallWinner ? `${name(bestBallWinner)} would have won` : 'would have been a tie'
+    };
   }
 
   formatPoints(value: number | null | undefined): string {

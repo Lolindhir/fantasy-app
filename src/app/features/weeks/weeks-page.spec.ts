@@ -144,7 +144,8 @@ describe('WeeksPageComponent', () => {
       'getFantasyGameContextHistory',
       'getNflSchedule',
       'getPastNflScheduleRaw',
-      'getTeamSeasons'
+      'getTeamSeasons',
+      'getSeasonStatistics'
     ]);
     dataService.getTeamSeasons.and.returnValue(of({
       SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026', Seasons: []
@@ -938,5 +939,24 @@ describe('WeeksPageComponent', () => {
 
     expect(host.querySelector('app-win-chance-bar')).toBeNull();
     expect(host.textContent).not.toContain('Upset');
+  });
+
+  it('shows a hypothetical Best Ball line per final matchup in the Week view only, and nothing without the product values', async () => {
+    const week = (points: [number, number]) => ({ Week: 1, Coverage: 'complete', LeagueMedian: 95,
+      Teams: [1, 2].map((id, i) => ({ TeamID: id, Points: points[i], OpponentID: 3 - id, OpponentPoints: 1, MatchupResult: 'W', LeagueMedian: 95, MedianResult: 'W', Coverage: 'complete' })) });
+    const stats = (points: [number, number]) => ({ SchemaVersion: 3, Season: 2026, Teams: [{ TeamID: 1 }, { TeamID: 2 }], Formats: { Model: 'm', Modes: {
+      Actual: { Weeks: [], Teams: [{ TeamID: 1 }, { TeamID: 2 }] }, BestBall: { Weeks: [week(points)], Teams: [{ TeamID: 1 }, { TeamID: 2 }] } } } });
+    dataService.getSeasonStatistics.and.returnValue(of(stats([120, 130])) as never);
+    const host = await create({ season: '2026', week: '1' });
+    const line = host.querySelector('.week-matchup-bb');
+    expect(line?.textContent).toContain('Best Ball');
+    expect(line?.textContent).toContain('120 – 130');
+    expect(line?.textContent).toContain('would have won');
+    expect(host.querySelectorAll('.week-matchup-bb').length).toBe(1);
+  });
+
+  it('shows no Best Ball line without statistics (fail-soft)', async () => {
+    const host = await create({ season: '2026', week: '1' });
+    expect(host.querySelector('.week-matchup-bb')).toBeNull();
   });
 });

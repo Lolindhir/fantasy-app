@@ -14,6 +14,7 @@ import {
   hasLineupEfficiency,
   weeklyEfficiencyHighs
 } from '../../../../shared/utils/lineup-efficiency.util';
+import { availableFormatModes, formatWeekRow } from '../../../../shared/utils/season-statistics-view.util';
 import {
   buildSeasonGrid,
   buildWeekTabs,
@@ -22,7 +23,7 @@ import {
   type WeeksSeasonOption
 } from '../../../../shared/utils/weeks-view.util';
 
-type SeasonGridMode = 'points' | 'efficiency';
+type SeasonGridMode = 'points' | 'efficiency' | 'bestball' | 'median';
 
 /** Stats > Weekly: points and lineup efficiency per team and week of a season (Issue #1621). Display only. */
 @Component({
@@ -128,9 +129,33 @@ export class WeeklyTabComponent {
       : new Set<string>();
   });
 
-  /** The efficiency view is only offered (and shown) when the season has generator values. */
-  readonly effectiveGridMode = computed<SeasonGridMode>(() =>
-    this.gridMode() === 'efficiency' && this.efficiencyAvailable() ? 'efficiency' : 'points');
+  /** Hypothetical views (Best Ball, Median) the season's statistics file can serve; empty without usable Formats (fail-soft). */
+  readonly formatModes = computed(() => availableFormatModes(this.data()?.statistics));
+  readonly bestBallAvailable = computed(() => this.formatModes().includes('BestBall'));
+  readonly medianAvailable = computed(() => this.formatModes().includes('Median'));
+
+  /** A view is only offered (and shown) when its data exists; everything else falls back to Points. */
+  readonly effectiveGridMode = computed<SeasonGridMode>(() => {
+    const mode = this.gridMode();
+    if (mode === 'efficiency' && this.efficiencyAvailable()) return 'efficiency';
+    if (mode === 'bestball' && this.bestBallAvailable()) return 'bestball';
+    if (mode === 'median' && this.medianAvailable()) return 'median';
+    return 'points';
+  });
+
+  readonly hypothetical = computed(() => this.effectiveGridMode() === 'bestball' || this.effectiveGridMode() === 'median');
+
+  /** Best Ball points with the would-be result, or the real points with the result against the weekly median. Null values stay "–". */
+  formatCell(teamID: number, week: number): { points: number | null; outcome: string | null; title: string } {
+    const mode = this.effectiveGridMode();
+    const stats = this.data()?.statistics;
+    const row = mode === 'bestball' ? formatWeekRow(stats, 'BestBall', week, teamID)
+      : mode === 'median' ? formatWeekRow(stats, 'Median', week, teamID) : null;
+    if (!row) return { points: null, outcome: null, title: '' };
+    const result = mode === 'median' ? row.MedianResult : row.MatchupResult;
+    const median = row.LeagueMedian != null ? ` League median ${this.formatPoints(row.LeagueMedian)}.` : '';
+    return { points: row.Points, outcome: result, title: mode === 'median' ? `Result against the weekly league median.${median}` : 'Best possible lineup of the full roster; hypothetical.' };
+  }
 
   private readonly pointsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 

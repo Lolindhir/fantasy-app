@@ -321,6 +321,11 @@
                   {{ matchup.isTie ? 'Final · Tie' : stateLabel(matchup.state) }}
                 </span>
               }
+              @if (!overview) {
+                @if (bestBallLine(week, matchup); as bb) {
+                  <span class="week-matchup-bb" title="Hypothetical: the best possible lineup of each full roster this week. The real result is unchanged.">Best Ball {{ bb.scores }} · {{ bb.verdict }}</span>
+                }
+              }
             </button>
           }
 </ng-template>
