@@ -264,10 +264,10 @@ class _Reviewer:
 
     # --- per season ----------------------------------------------------------------------------------------------------------------------------
     @staticmethod
-    def _season_sums(node: _Node) -> dict[int, list[int]]:
+    def _season_sums(entry: _Node) -> dict[int, list[int]]:
         """season -> [total hundredths, starter hundredths, rostered weeks, started weeks, unknown weeks] of one acquisition."""
         sums: dict[int, list[int]] = {}
-        for (season, _week), points, started in node.weeks:
+        for (season, _week), points, started in entry.weeks:
             row = sums.setdefault(season, [0, 0, 0, 0, 0])
             row[2] += 1
             if points is None:
@@ -277,7 +277,7 @@ class _Reviewer:
             if started:
                 row[1] += _hundredths(points)
         for season, row in sums.items():
-            row[3] = sum(1 for (s_, _w), _p, st in node.weeks if s_ == season and st)
+            row[3] = sum(1 for (s_, _w), _p, st in entry.weeks if s_ == season and st)
         return sums
 
     def season_values(self, nodes: list[_Node], roster: int, start: WeekKey) -> list[dict[str, Any]]:
@@ -297,8 +297,8 @@ class _Reviewer:
                 docs.append({"Season": str(season), "TotalPoints": None, "StarterPoints": None})
                 continue
             total = starter = 0
-            for node in nodes:
-                row = self._season_sums(node).get(season)
+            for entry in nodes:
+                row = self._season_sums(entry).get(season)
                 if row:
                     total += row[0]
                     starter += row[1]
@@ -306,13 +306,13 @@ class _Reviewer:
                          "StarterPoints": self.model.round_half_up(starter / 100, self.model.POINTS_DIGITS)})
         return docs
 
-    def direct_by_season(self, node: _Node) -> list[dict[str, Any]] | None:
-        if node.direct is None:
+    def direct_by_season(self, entry: _Node) -> list[dict[str, Any]] | None:
+        if entry.direct is None:
             return None
         digits = self.model.POINTS_DIGITS
         return [{"Season": str(season), "TotalPoints": self.model.round_half_up(row[0] / 100, digits),
                  "StarterPoints": self.model.round_half_up(row[1] / 100, digits), "RosteredWeeks": row[2], "StartedWeeks": row[3],
-                 "UnknownPointWeeks": row[4]} for season, row in sorted(self._season_sums(node).items()) if row[2] > 0]
+                 "UnknownPointWeeks": row[4]} for season, row in sorted(self._season_sums(entry).items()) if row[2] > 0]
 
     # --- serialization -----------------------------------------------------------------------------------------------------------------------
     def asset_doc(self, link: _Node, pick_info: dict[str, Any] | None = None) -> dict[str, Any]:
