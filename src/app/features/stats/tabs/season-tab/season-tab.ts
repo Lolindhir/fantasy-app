@@ -1,12 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
-import type { SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../../../core/models/season-statistics.models';
+import type { LeagueFormatMode, LeagueFormatTeam, SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../../../core/models/season-statistics.models';
 import { awardPresentation, renderAwardRuleTemplate, type AwardPresentation } from '../../../../core/models/award-catalog.models';
 import { DataService } from '../../../../core/services/data.service';
+import { LeagueFormatCoverageBadgeComponent } from '../../../../shared/components/league-format-switch/league-format-coverage-badge';
+import { LeagueFormatSwitchComponent } from '../../../../shared/components/league-format-switch/league-format-switch';
 import { TeamIdentityComponent, type TeamIdentityElement, type TeamIdentitySubject } from '../../../../shared/components/team-identity/team-identity';
 import { TeamSeasonService } from '../../../../shared/services/team-season.service';
 import { PositionStylePipe } from '../../../../shared/pipes/position-style.pipe';
@@ -15,6 +17,19 @@ import { buildSeasonHistory } from '../../../../shared/utils/league-standings-vi
 import {
   buildSeasonUpsetCard,
   formatAllPlay,
+  availableFormatModes,
+  formatCoverageNote,
+  formatMatchupRecord,
+  formatMedianRecord,
+  formatModeLabel,
+  formatModeRecord,
+  formatPoints,
+  formatRankDelta,
+  formatSeasonWeeks,
+  formatTeamsByMode,
+  formatWinPct,
+  type FormatCoverageNote,
+  type FormatRankDelta,
   formatDecimal,
   formatPercent,
   formatSigned,
@@ -37,7 +52,7 @@ export interface SeasonStatsRow {
 /** Column groups of the table; on small screens one group is shown at a time (Issue #1621). */
 export type StatsGroup = 'record' | 'injury' | 'efficiency';
 
-export type SortKey = 'place' | 'record' | 'expected' | 'luck' | 'hurt' | 'lost' | 'lineup' | 'delta';
+export type SortKey = 'place' | 'winpct' | 'pf' | 'pa' | 'record' | 'expected' | 'luck' | 'hurt' | 'lost' | 'lineup' | 'delta';
 
 interface GroupOption {
   id: StatsGroup;
@@ -56,6 +71,12 @@ interface SeasonStatsViewModel {
   upsetPresentation: AwardPresentation;
   upsetChanceText(upset: SeasonUpsetCard): string;
   rows(season: string): SeasonStatsRow[];
+  /** Alternative league formats the season's file can serve (Standard first); empty hides the switch. */
+  modes(season: string): LeagueFormatMode[];
+  /** Product rows of one mode by TeamID; null when unavailable. */
+  formatTeams(season: string, mode: LeagueFormatMode): Map<string, LeagueFormatTeam> | null;
+  /** Weeks the coverage notes refer to. */
+  formatWeeks(season: string): number | null;
   /** NFL team logo by canonical abbreviation. */
   nflLogos: ReadonlyMap<string, string>;
 }
@@ -66,7 +87,7 @@ const DEFAULT_AVATAR = 'assets/default-team-avatar.png';
 @Component({
   selector: 'app-stats-season-tab',
   standalone: true,
-  imports: [CommonModule, RouterLink, TeamIdentityComponent, PositionStylePipe],
+  imports: [CommonModule, RouterLink, TeamIdentityComponent, PositionStylePipe, LeagueFormatSwitchComponent, LeagueFormatCoverageBadgeComponent],
   templateUrl: './season-tab.html',
   styleUrl: './season-tab.scss'
 })
@@ -80,6 +101,22 @@ export class SeasonTabComponent {
   readonly formatAllPlay = formatAllPlay;
   readonly formatPercent = formatPercent;
   readonly signClass = signClass;
+  readonly formatWinPct = formatWinPct;
+  readonly formatPoints = formatPoints;
+  readonly formatModeLabel = formatModeLabel;
+  readonly formatModeRecord = formatModeRecord;
+  readonly formatMatchupRecord = formatMatchupRecord;
+  readonly formatMedianRecord = formatMedianRecord;
+  readonly formatRankDelta = formatRankDelta;
+
+  /**
+   * 'season' is the real table with Best Ball and Median only as extra facts in the row details;
+   * 'whatif' replays the season in another format (Standard / Best Ball / Median) as a separate, hypothetical view (Issue #1948).
+   */
+  @Input() variant: 'season' | 'whatif' = 'season';
+
+  /** Selected league format in the What-if view; Standard is the real table. */
+  mode: LeagueFormatMode = 'Actual';
 
   selectedSeason: string | null = null;
   expandedTeamId: string | null = null;
@@ -123,6 +160,9 @@ export class SeasonTabComponent {
         upsetChanceText: upset => renderAwardRuleTemplate(catalog, 'biggest-upset', records?.Model ?? '', 'SeasonChance',
           { ChanceWholePercent: upset.chanceWholePercent }) ?? '',
         nflLogos: new Map(nflTeams.filter(team => team.Logo).map(team => [team.ID, team.Logo])),
+        modes: season => availableFormatModes(statsDocs.get(season)),
+        formatTeams: (season, mode) => formatTeamsByMode(statsDocs.get(season), mode),
+        formatWeeks: season => formatSeasonWeeks(statsDocs.get(season)),
         rows: season => {
           const cached = cache.get(season);
           if (cached) return cached;
@@ -166,11 +206,69 @@ export class SeasonTabComponent {
     this.expandedTeamId = null;
   }
 
+  /** Mode in effect: the chosen one when the season's file serves it, otherwise Standard. */
+  activeMode(vm: SeasonStatsViewModel): LeagueFormatMode {
+    const season = this.activeSeason(vm);
+    return this.variant === 'whatif' && season && this.mode !== 'Actual' && vm.modes(season).includes(this.mode) ? this.mode : 'Actual';
+  }
+
+  selectMode(mode: LeagueFormatMode): void {
+    this.mode = mode;
+    this.expandedTeamId = null;
+    if (['winpct', 'pf', 'pa'].includes(this.sortKey) && mode === 'Actual') this.sortKey = 'place';
+  }
+
+  /** Product values of the row in the active alternative format; null in Standard or when missing. */
+  formatTeam(vm: SeasonStatsViewModel, row: SeasonStatsRow): LeagueFormatTeam | null {
+    const mode = this.activeMode(vm);
+    const season = this.activeSeason(vm);
+    return mode === 'Actual' || !season ? null : (vm.formatTeams(season, mode)?.get(row.teamId) ?? null);
+  }
+
+  /** Best Ball and Median facts of a row as plain extra information in the Season details; null when the file has neither. */
+  extraFormats(vm: SeasonStatsViewModel, row: SeasonStatsRow): { bestBall: LeagueFormatTeam | null; bestBallMedian: LeagueFormatTeam | null; median: LeagueFormatTeam | null; notes: FormatCoverageNote[] } | null {
+    const season = this.activeSeason(vm);
+    if (!season || this.variant !== 'season') return null;
+    const bestBall = vm.formatTeams(season, 'BestBall')?.get(row.teamId) ?? null;
+    const median = vm.formatTeams(season, 'Median')?.get(row.teamId) ?? null;
+    const bestBallMedian = vm.formatTeams(season, 'BestBallMedian')?.get(row.teamId) ?? null;
+    if (!bestBall && !median) return null;
+    const weeks = vm.formatWeeks(season);
+    const notes = [formatCoverageNote('BestBall', bestBall, weeks), formatCoverageNote('Median', median, weeks)]
+      .filter((note): note is FormatCoverageNote => note !== null);
+    return { bestBall, bestBallMedian, median, notes };
+  }
+
+  coverageNote(vm: SeasonStatsViewModel, row: SeasonStatsRow): FormatCoverageNote | null {
+    const season = this.activeSeason(vm);
+    return season ? formatCoverageNote(this.activeMode(vm), this.formatTeam(vm, row), vm.formatWeeks(season)) : null;
+  }
+
+  rankDelta(vm: SeasonStatsViewModel, row: SeasonStatsRow): FormatRankDelta {
+    return formatRankDelta(this.formatTeam(vm, row));
+  }
+
+  /** Number of columns of the Record group in the active mode. */
+  recordColumns(vm: SeasonStatsViewModel, mobile = false): number {
+    const mode = this.activeMode(vm);
+    // Points for/against are desktop columns; phones find them in the row details.
+    return mode === 'Actual' ? 3 : mode === 'BestBall' ? (mobile ? 4 : 6) : (mobile ? 2 : 4);
+  }
+
+  /** Injury and efficiency columns belong to the real Season table, not to the hypothetical What-if view. */
+  showInjury(vm: SeasonStatsViewModel): boolean {
+    return this.variant === 'season' && vm.hasInjuryImpact;
+  }
+
+  showEfficiency(vm: SeasonStatsViewModel): boolean {
+    return this.variant === 'season' && vm.hasEfficiency;
+  }
+
   groupOptions(vm: SeasonStatsViewModel): GroupOption[] {
     return [
       { id: 'record', label: 'Record' },
-      ...(vm.hasInjuryImpact ? [{ id: 'injury' as const, label: 'Injuries' }] : []),
-      ...(vm.hasEfficiency ? [{ id: 'efficiency' as const, label: 'Efficiency' }] : [])
+      ...(this.showInjury(vm) ? [{ id: 'injury' as const, label: 'Injuries' }] : []),
+      ...(this.showEfficiency(vm) ? [{ id: 'efficiency' as const, label: 'Efficiency' }] : [])
     ];
   }
 
@@ -189,18 +287,40 @@ export class SeasonTabComponent {
     const direction = this.sortDescending ? -1 : 1;
     // Rows without a value always sort last, never as zero.
     return [...vm.rows(season)].sort((a, b) => {
-      const left = this.sortValue(a);
-      const right = this.sortValue(b);
-      if (left === null && right === null) return a.place - b.place;
+      const left = this.sortValue(vm, a);
+      const right = this.sortValue(vm, b);
+      const placeA = this.displayPlace(vm, a);
+      const placeB = this.displayPlace(vm, b);
+      if (left === null && right === null) return placeA - placeB;
       if (left === null) return 1;
       if (right === null) return -1;
-      return (left - right) * direction || a.place - b.place;
+      return (left - right) * direction || placeA - placeB;
     });
   }
 
-  private sortValue(row: SeasonStatsRow): number | null {
+  /** Place shown in the first column: the real place in Standard, the product rank of the mode otherwise. */
+  displayPlace(vm: SeasonStatsViewModel, row: SeasonStatsRow): number {
+    return this.formatTeam(vm, row)?.Rank ?? row.place;
+  }
+
+  private sortValue(vm: SeasonStatsViewModel, row: SeasonStatsRow): number | null {
+    const fmt = this.formatTeam(vm, row);
+    if (fmt) {
+      switch (this.sortKey) {
+        case 'record': return fmt.Wins == null ? null : fmt.Wins + (fmt.Ties ?? 0) / 2;
+        case 'winpct': return fmt.WinPct;
+        case 'pf': return fmt.PointsFor;
+        case 'pa': return fmt.PointsAgainst;
+        case 'expected': return fmt.ExpectedWins ?? null;
+        case 'luck': return fmt.Luck ?? null;
+        case 'place': return fmt.Rank;
+      }
+    }
     switch (this.sortKey) {
       case 'record': return row.stats ? row.stats.Wins + row.stats.Ties / 2 : null;
+      case 'winpct':
+      case 'pf':
+      case 'pa': return null;
       case 'expected': return row.stats?.ExpectedWins ?? null;
       case 'luck': return row.stats?.Luck ?? null;
       case 'hurt': return row.injury?.hurt ?? null;

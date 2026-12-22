@@ -87,7 +87,7 @@ describe('league format helpers (Issue #1948)', () => {
     expect(availableFormatModes(withFormats())).toEqual(['Actual', 'BestBall', 'Median']);
   });
 
-  it('is fail-soft: no Formats, no Classic baseline or foreign teams hide the switch', () => {
+  it('is fail-soft: no Formats, no Standard baseline or foreign teams hide the switch', () => {
     expect(availableFormatModes(doc(2025))).toEqual([]);
     expect(availableFormatModes(null)).toEqual([]);
     const noActual = withFormats();
