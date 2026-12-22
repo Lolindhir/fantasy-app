@@ -278,7 +278,8 @@ export class WeeksPageComponent {
         fantasyMatchupId: matchupID,
         players: full.players ?? [],
         lineupEfficiency: recapWeek?.TeamPerformance ?? null,
-        pregameWinProbabilities: recapWeek?.WinProbabilities ?? null
+        pregameWinProbabilities: recapWeek?.WinProbabilities ?? null,
+        statistics: seasonData.statistics
       };
       const { FantasyGameContextDialogComponent } = await import('../../shared/components/fantasy-game-context-dialog/fantasy-game-context-dialog');
       if (!isCurrentSelection()) return;

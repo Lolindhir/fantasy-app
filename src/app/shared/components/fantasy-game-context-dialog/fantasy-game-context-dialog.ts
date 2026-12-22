@@ -48,6 +48,8 @@ import {
   type PlayerProjectionView
 } from '../../utils/projection-range.util';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
+import type { SeasonStatisticsReadModel } from '../../../core/models/season-statistics.models';
+import { formatWeekRow, playoffBestBallPoints } from '../../utils/season-statistics-view.util';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
 import { MatchupPlayerStatusComponent } from '../matchup-player-status/matchup-player-status';
 import {
@@ -227,6 +229,21 @@ export interface FantasyGameContextDialogData {
   lineupEfficiency?: WeeklyRecapTeamPerformance[] | null;
   /** Generator pregame win chances of this (final) week; shown with the upset mark when the live chance no longer applies. */
   pregameWinProbabilities?: WeeklyRecapWinProbability[] | null;
+  /** Season statistics of the matchup season; source of the hypothetical Best Ball points (Issue #1948). Hidden when absent. */
+  statistics?: SeasonStatisticsReadModel | null;
+}
+
+export interface BestBallTeamView {
+  teamID: number | string;
+  points: string;
+  efficiency: number | null;
+}
+
+/** Hypothetical Best Ball summary of a final matchup; display only. */
+export interface BestBallView {
+  teams: BestBallTeamView[];
+  /** Null in playoff weeks, where no result is assigned. */
+  verdict: string | null;
 }
 
 @Component({
@@ -266,6 +283,8 @@ export class FantasyGameContextDialogComponent {
   readonly playerStatusTeams: readonly MatchupPlayerStatusTeamView[];
   /** Optimal lineups of both teams in display order; empty when the generator has no values for this week. */
   readonly optimalLineups: readonly OptimalLineupView[];
+  /** Hypothetical Best Ball points of both teams; null without complete product values. */
+  readonly bestBall: BestBallView | null;
 
   constructor(@Inject(MAT_DIALOG_DATA) readonly data: FantasyGameContextDialogData) {
     this.game = data.gameId
@@ -287,6 +306,7 @@ export class FantasyGameContextDialogComponent {
       ? this.buildPlayerStatus(this.matchup, this.matchupTeamIDs)
       : [];
     this.optimalLineups = this.buildOptimalLineups();
+    this.bestBall = this.buildBestBall();
   }
 
   readonly formatEfficiency = formatEfficiency;
@@ -790,6 +810,40 @@ export class FantasyGameContextDialogComponent {
 
   private teamForID(teamID: string | number): FantasyTeam | null {
     return this.data.league.Teams.find(candidate => String(candidate.TeamID) === String(teamID)) ?? null;
+  }
+
+  private buildBestBall(): BestBallView | null {
+    const stats = this.data.statistics;
+    const ids = this.matchupTeamIDs ? [this.matchupTeamIDs[0], this.matchupTeamIDs[1]] : null;
+    if (!stats || !this.matchup || !ids || this.data.context.ScoringState !== 'final') return null;
+    const week = this.data.context.Week;
+    const rows = ids.map(teamID => {
+      const regular = formatWeekRow(stats, 'BestBall', week, teamID);
+      const points = regular ? regular.Points : playoffBestBallPoints(stats, week, teamID);
+      return { teamID, points, regular };
+    });
+    if (rows.some(row => row.points == null)) return null;
+    const [a, b] = rows;
+    const pa = a.points as number, pb = b.points as number;
+    const actual = ids.map(teamID => formatWeekRow(stats, 'Actual', week, teamID)?.MatchupResult ?? null);
+    let verdict: string | null = null;
+    if (actual.every(result => result !== null)) {
+      const actualWinner = actual[0] === 'T' ? null : actual[0] === 'W' ? 0 : 1;
+      const bestBallWinner = pa === pb ? null : pa > pb ? 0 : 1;
+      verdict = actualWinner === bestBallWinner
+        ? 'Same result with Best Ball'
+        : bestBallWinner === null
+          ? 'Best Ball would have been a tie'
+          : `${this.teamShortName(ids[bestBallWinner])} would have won with Best Ball`;
+    }
+    return {
+      teams: rows.map(row => ({
+        teamID: row.teamID,
+        points: this.formatFantasyPoints(row.points),
+        efficiency: this.optimalLineups.find(lineup => String(lineup.teamID) === String(row.teamID))?.efficiency ?? null
+      })),
+      verdict
+    };
   }
 
   private buildOptimalLineups(): OptimalLineupView[] {

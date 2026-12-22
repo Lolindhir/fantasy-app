@@ -219,6 +219,17 @@
         </p>
       </section>
 
+      <section *ngIf="bestBall as bb" class="fgc-best-ball" aria-label="Best Ball, hypothetical">
+        <span class="fgc-card-label">Best Ball · Hypothetical</span>
+        <div class="fgc-best-ball-teams">
+          <span *ngFor="let team of bb.teams">
+            <strong>{{ teamShortName(team.teamID) }}</strong> {{ team.points }} pts
+            <small *ngIf="team.efficiency !== null">· {{ formatEfficiency(team.efficiency) }} efficiency</small>
+          </span>
+        </div>
+        <p *ngIf="bb.verdict" class="fgc-best-ball-verdict">{{ bb.verdict }}</p>
+      </section>
+
       <app-matchup-range-chart *ngIf="matchupRange(selectedMatchup) as range" [view]="range"></app-matchup-range-chart>
 
       <section *ngIf="selectedMatchup.RemainingRelevance as remaining" class="fgc-signal-strip fgc-matchup-signal-strip">
