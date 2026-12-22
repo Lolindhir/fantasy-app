@@ -232,6 +232,96 @@ def validate(root: Path, inventory: dict) -> dict[str, int]:
     }
 
 
+# Issue #1880 K5a: documentation contracts under .ai-context/manual are routed per
+# file by the tests that really read them (evidence: grep of tools/tests, src,
+# Node tests and the tools those tests execute; the guard test
+# test_contract_routes_cover_every_reader keeps this table honest). Core always
+# runs, so a file whose only readers are Core tests (or that no test reads) maps to
+# no additional Fast family and no additional block. A file that is not listed
+# here stays fail-closed (every Fast family), so a new contract can never be
+# routed silently. Keys are relative to .ai-context/manual/; a trailing slash is a
+# directory prefix.
+CONTRACT_ROUTES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    # Tests that read the file (family via fastGroups, block via runner):
+    "workflow-monitoring.yaml": (  # hist PWF batch (league), odds activation (market), scheduler cjs test
+        frozenset({"league-pwf-twp", "market-restore"}), frozenset({"scheduler"})),
+    "workflow-publication.yaml": (  # hist PWF batch, odds activation, nfl games publisher contract
+        frozenset({"league-pwf-twp", "market-restore", "consumer-restore"}), frozenset()),
+    "team-week-performance.yaml": (frozenset({"league-pwf-twp"}), frozenset()),  # hist PWF batch
+    "nfl-games.yaml": (frozenset({"consumer-restore"}), frozenset()),  # nfl games publisher contract
+    "nfl-games-pbp-metrics.yaml": (frozenset({"consumer-restore"}), frozenset()),  # nfl games derived
+    # Read only by Core tests (health snapshot, publication contracts, work tracking,
+    # consumer read classification, CI impact) or by no test at all:
+    "ai-guidance.yaml": (frozenset(), frozenset()),
+    "architecture-review.yaml": (frozenset(), frozenset()),  # read by test_ci_test_impact (Core)
+    "architecture.yaml": (frozenset(), frozenset()),
+    "ci-diagnostics.yaml": (frozenset(), frozenset()),
+    "data-sources.yaml": (frozenset(), frozenset()),
+    "decision-windows.yaml": (frozenset(), frozenset()),
+    "decisions.yaml": (frozenset(), frozenset()),  # path fixture in test_ci_test_impact (Core)
+    "derived-clean-root-restore.md": (frozenset(), frozenset()),
+    "derived-models.yaml": (frozenset(), frozenset()),
+    "domain.yaml": (frozenset(), frozenset()),  # path fixture in the health sparse-profile test (Core)
+    "draft-identity.yaml": (frozenset(), frozenset()),
+    "external-source-data.yaml": (frozenset(), frozenset()),
+    "fantasy-game-context.yaml": (frozenset(), frozenset()),
+    "file-header-docs.yaml": (frozenset(), frozenset()),
+    "frontend-design/": (frozenset(), frozenset()),
+    "handbook.yaml": (frozenset(), frozenset()),
+    "historical-fantasy-scoring.yaml": (frozenset(), frozenset()),
+    "league-awards.yaml": (frozenset(), frozenset()),
+    "league-history.yaml": (frozenset(), frozenset()),
+    "league-lifecycle.yaml": (frozenset(), frozenset()),
+    "league-metadata.yaml": (frozenset(), frozenset()),
+    "league-records.yaml": (frozenset(), frozenset()),
+    "league-rivalry.yaml": (frozenset(), frozenset()),
+    "league-schedule-outlook.yaml": (frozenset(), frozenset()),
+    "league-source-data.yaml": (frozenset(), frozenset()),
+    "league-standings.yaml": (frozenset(), frozenset()),
+    "league-teams.yaml": (frozenset(), frozenset()),
+    "league-trade-review.yaml": (frozenset(), frozenset()),
+    "matchup-context.yaml": (frozenset(), frozenset()),
+    "nfl-injuries.yaml": (frozenset(), frozenset()),
+    "nfl-player-availability.yaml": (frozenset(), frozenset()),
+    "nfl-source-data.yaml": (frozenset(), frozenset()),
+    "player-identity.yaml": (frozenset(), frozenset()),  # path fixture in test_nfl_source_publication_legacy (Core)
+    "player-scoring-reconciliation.yaml": (frozenset(), frozenset()),
+    "player-valuation.yaml": (frozenset(), frozenset()),
+    "player-week-fantasy.yaml": (frozenset(), frozenset()),
+    "players-read-model.yaml": (frozenset(), frozenset()),
+    "provider-join-invariants.yaml": (frozenset(), frozenset()),
+    "routing.yaml": (frozenset(), frozenset()),
+    "season-statistics.yaml": (frozenset(), frozenset()),
+    "source-of-truth-matrix.yaml": (frozenset(), frozenset()),  # test_consumer_read_classification (Core)
+    "team-injury-impact.yaml": (frozenset(), frozenset()),
+    "week-finality.yaml": (frozenset(), frozenset()),
+    "weekly-recaps.yaml": (frozenset(), frozenset()),
+    "work-tracking.yaml": (frozenset(), frozenset()),  # tests use temporary copies (Core)
+}
+CONTRACT_PREFIX = ".ai-context/manual/"
+# ai-context.yaml (reading order / short context) is read by no test or tool.
+CONTRACT_INDEX = ".ai-context/ai-context.yaml"
+
+
+HEALTH_SNAPSHOT_PATHS = ("tools/build_workflow_health_snapshot.py",
+                         "tools/tests/fixtures/liveness-parity.json")
+
+
+def contract_route(path: str) -> tuple[frozenset[str], frozenset[str]] | None:
+    """Documented route of one contract file, or None for an unlisted file (fail-closed)."""
+    if path == CONTRACT_INDEX:
+        return frozenset(), frozenset()
+    if not path.startswith(CONTRACT_PREFIX):
+        return None
+    name = path[len(CONTRACT_PREFIX):]
+    if name in CONTRACT_ROUTES and not name.endswith("/"):
+        return CONTRACT_ROUTES[name]
+    for key, route in CONTRACT_ROUTES.items():
+        if key.endswith("/") and name.startswith(key):
+            return route
+    return None
+
+
 def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
     """Return conservative transitive group closure and matching rule."""
     if path in tests:
@@ -243,10 +333,22 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return set(), "App-consumer-contract-harness"
     if path.startswith(SCHEDULER_PATHS[:3]) and path != ".github/workflow-schedules.json":
         return set(), "Scheduler-implementation"
+    # Issue #1880 K5c: the Health snapshot builder and the liveness parity fixture are
+    # read only by Core tests (test_build_workflow_health_snapshot, sparse profile)
+    # and the scheduler liveness Node test (evidence: import/file-reference scan).
+    if path in HEALTH_SNAPSHOT_PATHS:
+        return set(), "Health-snapshot-builder"
+    # Participation source: one NFL identity-family test imports it; its runtime
+    # consumer is the availability product (consumer family).
+    if path == "tools/nfl_participation_source.py":
+        return {"nfl-identity-replay", "consumer-restore"}, "NFL-participation-source"
     if path.startswith((".github/workflows/", ".github/ci-test-", "tools/ci_",
                         ".github/workflow-schedules.json", "AGENTS.md", "CHAT_START.md")):
         return ALL.copy(), "CI-or-policy:fail-closed"
     if path.startswith((".ai-context/manual/", ".ai-context/ai-context.yaml")):
+        route = contract_route(path)
+        if route is not None:
+            return set(route[0]), "canonical-contract:routed"
         return ALL.copy(), "canonical-contract:fail-closed"
     if path in {"tools/forecast_dependency_trace.py", "tools/tests/fixtures/forecast_dependency_manifest.json",
                 "tools/tests/fixtures/forecast_metadata_reader_trace.ps1"}:
@@ -331,7 +433,7 @@ ANGULAR_PATHS = ("src/", "public/assets/", "public/images/", "angular.json", "ts
                  "package.json", "package-lock.json", "deploy_action.ps1", ".prettierrc")
 SCHEDULER_PATHS = ("tools/run-workflow-scheduler", "tools/run-project-field-sync-scheduler",
                    "tools/nfl-game-window.cjs", "tools/tests/run-workflow-scheduler",
-                   ".github/workflow-schedules.json")
+                   ".github/workflow-schedules.json", *HEALTH_SNAPSHOT_PATHS)
 
 
 def blocks_for(path: str, groups: set[str], rule: str) -> set[str]:
@@ -348,6 +450,9 @@ def blocks_for(path: str, groups: set[str], rule: str) -> set[str]:
         if path.startswith("public/requests/"):
             return {"powershell"}
         return set()
+    if rule == "canonical-contract:routed":
+        route = contract_route(path)
+        return set(route[1]) if route else set(BLOCKS)
     if rule.startswith("canonical-contract"):
         return set()
     if path == ".github/workflow-schedules.json":

@@ -278,6 +278,115 @@ class RoutingTests(unittest.TestCase):
                 result = self.choose(path)
                 self.assertEqual([], result["blocks"])
 
+    def test_prose_contracts_select_core_only(self):
+        # Issue #1880 K5a: contracts that no Fast test reads need Core only.
+        for path in (".ai-context/manual/decisions.yaml", ".ai-context/manual/ai-guidance.yaml",
+                     ".ai-context/manual/handbook.yaml", ".ai-context/manual/frontend-design/index.yaml",
+                     ".ai-context/manual/frontend-design/standards/layout.yaml",
+                     ".ai-context/ai-context.yaml", ".ai-context/manual/work-tracking.yaml"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual([], result["selected"])
+                self.assertEqual([], result["blocks"])
+                self.assertFalse(result["uncertain"])
+
+    def test_read_contracts_select_exactly_their_reader_families(self):
+        expected = {
+            ".ai-context/manual/workflow-monitoring.yaml": ({"league-pwf-twp", "market-restore"}, ["scheduler"]),
+            ".ai-context/manual/workflow-publication.yaml": ({"league-pwf-twp", "market-restore", "consumer-restore"}, []),
+            ".ai-context/manual/team-week-performance.yaml": ({"league-pwf-twp"}, []),
+            ".ai-context/manual/nfl-games.yaml": ({"consumer-restore"}, []),
+            ".ai-context/manual/nfl-games-pbp-metrics.yaml": ({"consumer-restore"}, []),
+        }
+        for path, (families, blocks) in expected.items():
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(families, set(result["selected"]))
+                self.assertEqual(blocks, result["blocks"])
+                self.assertFalse(result["uncertain"])
+
+    def test_unlisted_contract_file_stays_fail_closed(self):
+        for path in (".ai-context/manual/brand-new-contract.yaml", ".ai-context/manual/sub/new.yaml"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertTrue(result["uncertain"])
+
+    def test_contract_plus_code_is_the_union(self):
+        result = self.choose(".ai-context/manual/decisions.yaml", ".ai-context/manual/nfl-games.yaml",
+                             "tools/odds_observation.py")
+        self.assertEqual({"market-restore", "consumer-restore"}, set(result["selected"]))
+        mixed = self.choose(".ai-context/manual/workflow-monitoring.yaml", ".ai-context/manual/nfl-games.yaml")
+        self.assertEqual({"league-pwf-twp", "market-restore", "consumer-restore"}, set(mixed["selected"]))
+        self.assertEqual(["scheduler"], mixed["blocks"])
+        # a fail-closed neighbour is never narrowed by a routed contract
+        closed = self.choose(".ai-context/manual/decisions.yaml", ".ai-context/manual/new-unlisted.yaml")
+        self.assertEqual(set(ci.GROUPS), set(closed["selected"]))
+
+    def test_health_snapshot_builder_routes_to_core_and_scheduler(self):
+        for path in ("tools/build_workflow_health_snapshot.py", "tools/tests/fixtures/liveness-parity.json"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual([], result["selected"])
+                self.assertEqual(["scheduler"], result["blocks"])
+                self.assertFalse(result["uncertain"])
+
+    def test_participation_source_routes_to_nfl_and_consumer(self):
+        result = self.choose("tools/nfl_participation_source.py")
+        self.assertEqual({"nfl-identity-replay", "consumer-restore"}, set(result["selected"]))
+        self.assertFalse(result["uncertain"])
+
+    def test_contract_route_table_has_no_stale_entries(self):
+        manual = ci.ROOT / ".ai-context/manual"
+        for key in ci.CONTRACT_ROUTES:
+            with self.subTest(key=key):
+                target = manual / key.rstrip("/")
+                self.assertTrue(target.exists(), f"stale route: {key}")
+
+    def test_contract_routes_cover_every_reader(self):
+        """Evidence guard: a test that reads a routed contract must be covered by its route.
+
+        A reader is a test file (Python, Node, Angular spec, PowerShell test) with a
+        line naming the contract path under .ai-context. Its Fast family comes from the
+        inventory; its block from its runner. Core readers need nothing.
+        """
+        import re
+        inventory = ci.read_inventory()
+        by_path = {e["path"]: e for e in inventory["tests"]}
+        names = [k for k in ci.CONTRACT_ROUTES if not k.endswith("/")]
+        prefixes = [k for k in ci.CONTRACT_ROUTES if k.endswith("/")]
+        problems = []
+        generic = []
+        for path, entry in sorted(by_path.items()):
+            if path == "tools/tests/test_ci_test_impact.py":
+                continue
+            lines = (ci.ROOT / path).read_text(encoding="utf-8").splitlines()
+            mentioned = set()
+            for line in lines:
+                if ".ai-context" not in line:
+                    continue
+                hit = [n for n in names if n in line] + [p for p in prefixes if p in line]
+                if hit:
+                    mentioned.update(hit)
+                elif ".ai-context/manual/" in line or ".ai-context\'," in line:
+                    generic.append(f"{path}: {line.strip()[:80]}")
+            block = None
+            if re.match(r"tools/tests/run-workflow-scheduler.*\.cjs$", path):
+                block = "scheduler"
+            elif path.startswith("src/") or path == "tools/tests/app-consumer-contract.test.cjs":
+                block = "angular"
+            elif path.startswith("public/requests/"):
+                block = "powershell"
+            for name in mentioned:
+                route = ci.contract_route(ci.CONTRACT_PREFIX + name)
+                missing = set(entry["fastGroups"]) - set(route[0])
+                if block and block not in route[1]:
+                    problems.append(f"{path} reads {name}: block {block} not routed")
+                if missing:
+                    problems.append(f"{path} reads {name}: families {sorted(missing)} not routed")
+        self.assertEqual([], problems)
+        self.assertEqual([], generic, "tests naming an unlisted .ai-context file need a route entry")
+
     def test_mixed_paths_union_families_and_blocks(self):
         result = self.choose("src/app/app.ts", "tools/external_source/fantasypros.py")
         self.assertEqual({"market-restore", "consumer-restore"}, set(result["selected"]))
@@ -424,7 +533,7 @@ class RoutingTests(unittest.TestCase):
     def test_policy_manifest_and_selector_changes_force_deep(self):
         for path in (".github/ci-test-inventory.json",
                      "tools/ci_test_impact.py",
-                     ".ai-context/manual/workflow-monitoring.yaml"):
+                     ".ai-context/manual/not-listed-contract.yaml"):
             self.assertEqual(set(ci.GROUPS), set(self.choose(path)["selected"]))
 
     def test_unknown_non_doc_code_force_deep(self):
