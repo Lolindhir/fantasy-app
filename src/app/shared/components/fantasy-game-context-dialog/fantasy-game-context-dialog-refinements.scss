@@ -481,30 +481,12 @@ button.fgc-mini-player:focus-visible {
 .fgc-best-ball {
   display: grid;
   justify-items: center;
-  gap: 4px;
-  margin: 8px 0 4px;
-  text-align: center;
+  gap: 1px;
+  margin-top: 2px;
+  color: #64748b;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 
-  .fgc-best-ball-teams {
-    display: grid;
-    /* Column centres sit under the team logos of the score card above. */
-    grid-template-columns: 43% 43%;
-    justify-content: space-between;
-    width: 100%;
-  }
-
-  .fgc-best-ball-team {
-    display: grid;
-    gap: 2px;
-
-    strong { font-size: 1.1rem; }
-    small { opacity: 0.7; }
-    .fgc-best-ball-name { font-weight: 700; opacity: 0.85; }
-  }
-
-  .fgc-best-ball-verdict {
-    margin: 0;
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
+  .fgc-best-ball-points { font-size: 0.85rem; font-weight: 600; }
+  small { font-size: 0.65rem; }
 }

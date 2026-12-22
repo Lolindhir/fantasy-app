@@ -242,8 +242,6 @@ export interface BestBallTeamView {
 /** Hypothetical Best Ball summary of a final matchup; display only. */
 export interface BestBallView {
   teams: BestBallTeamView[];
-  /** Null in playoff weeks, where no result is assigned. */
-  verdict: string | null;
 }
 
 @Component({
@@ -823,26 +821,12 @@ export class FantasyGameContextDialogComponent {
       return { teamID, points, regular };
     });
     if (rows.some(row => row.points == null)) return null;
-    const [a, b] = rows;
-    const pa = a.points as number, pb = b.points as number;
-    const actual = ids.map(teamID => formatWeekRow(stats, 'Actual', week, teamID)?.MatchupResult ?? null);
-    let verdict: string | null = null;
-    if (actual.every(result => result !== null)) {
-      const actualWinner = actual[0] === 'T' ? null : actual[0] === 'W' ? 0 : 1;
-      const bestBallWinner = pa === pb ? null : pa > pb ? 0 : 1;
-      verdict = actualWinner === bestBallWinner
-        ? 'Same winner'
-        : bestBallWinner === null
-          ? 'Would be a tie'
-          : `${this.teamShortName(ids[bestBallWinner])} would win`;
-    }
     return {
       teams: rows.map(row => ({
         teamID: row.teamID,
         points: this.formatFantasyPoints(row.points),
         efficiency: this.optimalLineups.find(lineup => String(lineup.teamID) === String(row.teamID))?.efficiency ?? null
-      })),
-      verdict
+      }))
     };
   }
 
