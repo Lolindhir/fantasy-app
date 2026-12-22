@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -57,6 +57,8 @@ function historicalTeam(id: number, avatar: string | null): RawTeamSeasonTeam {
   };
 }
 
+let lastFixture: ComponentFixture<WeeklyTabComponent> | undefined;
+
 describe('WeeklyTabComponent', () => {
   async function create(query: Record<string, string> = {}, missingIdentity = false,
     mismatch?: 'matchups' | 'recaps' | 'duplicate', withFormats = false): Promise<HTMLElement> {
@@ -106,7 +108,7 @@ describe('WeeklyTabComponent', () => {
       ]
     }).compileComponents();
 
-    const fixture = TestBed.createComponent(WeeklyTabComponent);
+    const fixture = lastFixture = TestBed.createComponent(WeeklyTabComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -192,5 +194,11 @@ describe('WeeklyTabComponent', () => {
     const chips = [...host.querySelectorAll('.weekly-modes .stats-chip')].map(chip => chip.textContent?.trim());
     expect(chips).toEqual(['Points', 'Best Ball', 'vs. Median']);
     expect(host.querySelector('.weekly-hypo')).toBeNull();
+
+    ([...host.querySelectorAll('.weekly-modes .stats-chip')].find(chip => chip.textContent?.trim() === 'Best Ball') as HTMLElement).click();
+    lastFixture!.detectChanges();
+    expect(host.querySelector('.weekly-hypo')).not.toBeNull();
+    const highs = host.querySelectorAll('.season-grid-cell--high');
+    expect(highs.length).toBeLessThanOrEqual(host.querySelectorAll('.season-grid-cell--hypo').length);
   });
 });

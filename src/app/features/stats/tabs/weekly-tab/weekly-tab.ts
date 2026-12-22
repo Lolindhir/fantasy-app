@@ -159,6 +159,15 @@ export class WeeklyTabComponent {
 
   private readonly pointsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+  /** Highest Best Ball score of a week (ties all marked); display only, from the published Best Ball mode. */
+  isBestBallHigh(teamID: number, week: number): boolean {
+    const stats = this.data()?.statistics;
+    const rows = (stats?.Formats?.Modes?.BestBall?.Weeks ?? []).find(item => item.Week === week)?.Teams ?? [];
+    const values = rows.map(item => item.Points).filter((value): value is number => value != null);
+    const mine = rows.find(item => item.TeamID === teamID)?.Points;
+    return mine != null && values.length > 0 && mine === Math.max(...values);
+  }
+
   isEfficiencyHigh(teamID: number, week: number): boolean {
     return this.efficiencyHighs().has(`${week}:${teamID}`);
   }
