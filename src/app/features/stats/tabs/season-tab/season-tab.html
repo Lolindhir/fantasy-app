@@ -1,8 +1,8 @@
 <ng-container *ngIf="vm$ | async as vm">
   <section class="season-stats" *ngIf="activeSeason(vm) as season; else noData">
     <div class="season-stats__head">
-      <h2 class="season-stats__title">{{ variant === 'whatif' ? 'What If' : 'Season Stats' }}</h2>
-      <label class="season-stats__select">
+      <h2 class="season-stats__title" *ngIf="variant !== 'whatif'">Season Stats</h2>
+      <label class="season-stats__select" [class.season-stats__select--end]="variant === 'whatif'">
         <span class="season-stats__select-label">Season</span>
         <select (change)="selectSeason($any($event.target).value)" aria-label="Season">
           <option *ngFor="let option of vm.seasons" [value]="option" [selected]="option === season">{{ option }}</option>
@@ -15,7 +15,8 @@
       <a class="stats-format__link" routerLink="/handbook" [queryParams]="{ section: 'Alternative_Formats' }">What is this?</a>
     </div>
     <p class="stats-format__note" *ngIf="variant === 'whatif'">
-      <strong>Hypothetical:</strong> this season replayed as {{ formatModeLabel(activeMode(vm)) }}. The real standings are unchanged.
+      <ng-container *ngIf="activeMode(vm) === 'Actual'"><strong>Actual result:</strong> the real standings and playoffs of this season.</ng-container>
+      <ng-container *ngIf="activeMode(vm) !== 'Actual'"><strong>Hypothetical:</strong> this season replayed as {{ formatModeLabel(activeMode(vm)) }}. The real standings are unchanged. </ng-container>
       <span *ngIf="activeMode(vm) === 'Median'">Record = head-to-head result plus result against the weekly league median.</span>
     </p>
 
@@ -223,13 +224,14 @@
         <p class="stats-card__meta">{{ vm.upsetChanceText(upset) }}</p>
       </div>
     </article>
-    <ng-container *ngIf="variant === 'whatif'">
+    <ng-container *ngIf="variant === 'whatif' && activeMode(vm) !== 'Actual'">
       <app-playoff-replay
         *ngIf="vm.replay(season, activeMode(vm)) as replay"
         [data]="replay"
         [identities]="replayIdentities(vm, season)"
         [season]="season"
         [modeLabel]="formatModeLabel(activeMode(vm))"
+        [showNoRealGame]="activeMode(vm) === 'Median'"
       ></app-playoff-replay>
       <ng-container *ngIf="vm.replayEmpty(season, activeMode(vm)) as empty">
         <p class="season-stats__note" *ngIf="empty.kind !== 'missing'">Playoff replay: {{ empty.text }}</p>
