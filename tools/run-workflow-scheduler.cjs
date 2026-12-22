@@ -138,6 +138,10 @@ function validateLivenessConfig(config) {
     return;
   }
   validateLivenessBlock(config.livenessPolicy, 'livenessPolicy', { requireAll: true });
+  const ghosts = config.livenessPolicy.knownGhostRunIds;
+  if (ghosts !== undefined && (!Array.isArray(ghosts) || ghosts.some((id) => !Number.isInteger(id) || id <= 0))) {
+    throw new Error('livenessPolicy.knownGhostRunIds must be a list of positive integers');
+  }
   for (const target of config.targets) {
     if (target.liveness !== undefined) {
       validateLivenessBlock(target.liveness, `liveness of ${target.id}`, { requireAll: false });
