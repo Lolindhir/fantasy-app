@@ -1,0 +1,36 @@
+<section class="pr" *ngIf="view && bracket" aria-label="Playoff replay">
+  <div class="pr__head">
+    <h3 class="pr__title">Playoff replay <span class="pr__chip">Hypothetical</span></h3>
+    <p class="pr__sub">The real bracket, with teams seeded by the {{ modeLabel }} table. The real playoffs are unchanged.</p>
+  </div>
+
+  <app-playoff-bracket [view]="bracket" variant="full" [interactive]="false"></app-playoff-bracket>
+
+  <p class="pr__note" *ngIf="view.hasOpenSeries">Open games stay open until they are played.</p>
+  <p class="pr__note" *ngIf="view.coverageNote as note">{{ note }}</p>
+  <p class="pr__note" *ngIf="view.tieBreaks > 0">A tied game goes to the better seed.</p>
+
+  <div class="pr-table" role="table" aria-label="Replay final places" *ngIf="view.placements.length > 0">
+    <div class="pr-row pr-row--head" role="row">
+      <span role="columnheader" class="pr-place">#</span>
+      <span role="columnheader" class="pr-team">Team</span>
+      <span role="columnheader" class="pr-cell" title="Playoff seed in the replay, real seed in brackets">Seed</span>
+      <span role="columnheader" class="pr-cell pr-cell--draft" title="Draft position in the replay, real one in brackets">Draft</span>
+    </div>
+    <div class="pr-row" role="row" *ngFor="let row of view.placements">
+      <span class="pr-place" role="cell">{{ row.place ?? '–' }}<small class="pr-delta" [ngClass]="deltaClass(row.placeDelta)" *ngIf="deltaText(row.placeDelta)" title="Change against the real final place">{{ deltaText(row.placeDelta) }}</small></span>
+      <span class="pr-team" role="cell">
+        <app-team-identity *ngIf="identity(row.teamId) as team" [team]="team" [elements]="identityElements" [season]="season" size="small" [interactive]="false"></app-team-identity>
+      </span>
+      <span class="pr-cell" role="cell">{{ row.seed ?? '–' }}<small class="pr-sub" *ngIf="row.realSeed !== row.seed" title="Real seed">({{ row.realSeed ?? '–' }})</small></span>
+      <span class="pr-cell pr-cell--draft" [class.pr-cell--empty]="row.draft === '–'" role="cell">{{ row.draft }}<small class="pr-sub" *ngIf="row.draftChanged" title="Real draft position">({{ row.realDraft }})</small></span>
+    </div>
+  </div>
+
+  <ul class="pr-notes" *ngIf="view.noRealGame.length > 0" aria-label="Weeks without a real game">
+    <li *ngFor="let note of view.noRealGame" title="No real game that week – lineup may not have been set seriously">
+      <app-team-identity *ngIf="identity(note.teamId) as team" [team]="team" [elements]="identityElements" [season]="season" size="small" [interactive]="false"></app-team-identity>
+      <span>no real game in {{ weeksText(note.weeks) }}</span>
+    </li>
+  </ul>
+</section>

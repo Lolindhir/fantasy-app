@@ -1,3 +1,5 @@
+import type { PlayoffBye, PlayoffSeries, PlayoffSeriesLeg, PlayoffSeriesParticipant, PlayoffSeriesState } from './matchup.models';
+
 /** Read model of public/data/SeasonStatistics.json and past_seasons/SeasonStatistics (Issue #506). Display only; nothing is derived here. */
 export interface SeasonStatisticsTeam {
   TeamID: number;
@@ -110,9 +112,75 @@ export interface PlayoffWeek {
   Games: PlayoffWeekGame[];
 }
 
+export interface PlayoffReplaySeed {
+  /** Seed in the replay (re-seeded by the mode's regular-season rank). */
+  Seed: number;
+  TeamID: number;
+  RealSeed: number | null;
+}
+
+export interface PlayoffReplayDraftPosition {
+  DraftType: string;
+  DraftTypeAbbr?: string;
+  Season: string;
+  Position: number;
+}
+
+export interface PlayoffReplayPlacement {
+  TeamID: number;
+  Seed: number | null;
+  RealSeed: number | null;
+  /** Null while series behind the place are open. */
+  Place: number | null;
+  RealPlace: number | null;
+  DraftPositions: PlayoffReplayDraftPosition[];
+  RealDraftPositions: PlayoffReplayDraftPosition[];
+}
+
+export interface PlayoffReplayCoverage {
+  Legs: number;
+  CoveredLegs: number;
+  Coverage: LeagueFormatCoverage;
+}
+
+/** Bracket game of the replay; same fields as a playoff series of Matchups.json plus the replay facts. */
+export interface PlayoffReplaySeries extends Omit<PlayoffSeries, 'Participants' | 'Legs' | 'State'> {
+  Participants: Array<PlayoffSeriesParticipant & { RealSeed?: number | null }>;
+  Legs: Array<PlayoffSeriesLeg & { RealGame?: [boolean | null, boolean | null] }>;
+  /** 'data-gap' = a leg of a really played week has a missing value. */
+  State: PlayoffSeriesState | 'data-gap';
+  /** Set when a tied series went to the better seed. */
+  TieBreak?: string | null;
+}
+
+export interface PlayoffReplayBye extends PlayoffBye {
+  RealSeed?: number | null;
+  RealTeamID?: number | null;
+}
+
+export interface PlayoffReplayMode {
+  Available: boolean;
+  Reason: string | null;
+  Seeds: PlayoffReplaySeed[];
+  Byes: PlayoffReplayBye[];
+  Series: PlayoffReplaySeries[];
+  Placements: PlayoffReplayPlacement[];
+  Coverage: PlayoffReplayCoverage | null;
+}
+
+export interface PlayoffReplay {
+  Model: string;
+  Available: boolean;
+  /** Null when a replay exists. */
+  Reason: string | null;
+  Modes: Partial<Record<LeagueFormatMode, PlayoffReplayMode>>;
+}
+
 export interface LeagueFormats {
   Model: string;
   Modes: Partial<Record<LeagueFormatMode, LeagueFormatModeData>>;
+  /** Hypothetical playoff replay per mode; absent in older files. */
+  PlayoffReplay?: PlayoffReplay;
   /** Best Ball points of played playoff weeks; absent in older files. */
   PlayoffWeeks?: PlayoffWeek[];
 }
