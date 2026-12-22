@@ -1326,7 +1326,7 @@ class StuckRunTests(unittest.TestCase):
     PATH = ".github/workflows/sync-nfl-player-availability.yml"
     LIVENESS = {"queuedAfterMinutes": 30, "activeAfterMinutes": 60, "recovery": "alert-only"}
 
-    def build(self, queued=(), in_progress=(), completed=(), liveness=True):
+    def build(self, queued=(), in_progress=(), completed=(), liveness=True, ghosts=None):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / ".github" / "workflows").mkdir(parents=True)
@@ -1335,6 +1335,8 @@ class StuckRunTests(unittest.TestCase):
                                    "liveness": {"queuedAfterMinutes": 30}}]}
             if liveness:
                 config["livenessPolicy"] = {"recovery": "alert-only", "queuedAfterMinutes": 60, "activeAfterMinutes": 60}
+                if ghosts is not None:
+                    config["livenessPolicy"]["knownGhostRunIds"] = ghosts
             (root / ".github" / "workflow-schedules.json").write_text(json.dumps(config))
             policy = {
                 "ownership": {"canonicalFile": "p.yaml"},
@@ -1425,6 +1427,25 @@ class StuckRunTests(unittest.TestCase):
         both, _ = self.build(queued=[self.queued_run(1, 600), self.queued_run(2, 120)])
         key = lambda snap: snap["incidents"][0]["incidentKey"] if "incidents" in snap else None
         self.assertNotEqual(key(first), key(both))
+
+    def test_known_ghost_run_is_only_a_warning_and_a_new_stuck_run_still_pages(self):
+        ghost = self.queued_run(47899668739, 7 * 24 * 60)
+        snapshot, _ = self.build(queued=[ghost], ghosts=[47899668739])
+        self.assertEqual(snapshot["incidents"], [])
+        self.assertEqual(snapshot["overall"], "healthy")
+        self.assertEqual(snapshot["workflows"][self.PATH]["stuckRuns"], [])
+        self.assertEqual(snapshot["workflows"][self.PATH]["knownGhostRuns"][0]["runId"], 47899668739)
+        self.assertIn(("known-ghost-run", 47899668739),
+                      [(w["type"], w["run"]["runId"]) for w in snapshot["warnings"]])
+        fresh = self.queued_run(7, 600)
+        snapshot, _ = self.build(queued=[ghost, fresh], ghosts=[47899668739])
+        self.assertEqual(snapshot["incidents"][0]["type"], "stuck-run")
+        self.assertEqual([r["runId"] for r in snapshot["incidents"][0]["stuckRuns"]], [7])
+
+    def test_without_the_list_the_old_run_stays_an_incident(self):
+        snapshot, _ = self.build(queued=[self.queued_run(47899668739, 7 * 24 * 60)])
+        self.assertEqual(snapshot["incidents"][0]["type"], "stuck-run")
+        self.assertEqual(snapshot["warnings"], [])
 
 
 if __name__ == "__main__":

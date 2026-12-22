@@ -122,6 +122,8 @@ test('validateConfig rejects invalid liveness configuration', () => {
   bad((c) => { c.livenessPolicy.recovery = 'cancel'; });
   bad((c) => { c.livenessPolicy.queuedAfterMinutes = 0; });
   bad((c) => { delete c.livenessPolicy.activeAfterMinutes; });
+  bad((c) => { c.livenessPolicy.knownGhostRunIds = ['x']; });
+  bad((c) => { c.livenessPolicy.knownGhostRunIds = [0]; });
   bad((c) => { c.targets[0].liveness = { recovery: 'retry' }; });
   bad((c) => { c.targets[0].liveness = { queuedAfterMinutes: -1 }; });
   bad((c) => { delete c.livenessPolicy; c.targets[0].liveness = { queuedAfterMinutes: 5 }; });

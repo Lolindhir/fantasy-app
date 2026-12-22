@@ -205,6 +205,11 @@ scheduler:
       Runs outside the workflow's relevantEvents (for example manual dispatches) and non-main branches are ignored. A stuck run of a notifying
       category becomes the incident type `stuck-run` (incident key from workflow, type and the creation time of the newest stuck run, so a new case is always
       reported while the existing deduplication applies to an unchanged case) and the workflow result carries stuckRuns. It resolves by itself when the run completes or is gone.
+    knownGhostRuns: >-
+      livenessPolicy.knownGhostRunIds in .github/workflow-schedules.json is a versioned list of old run IDs that GitHub still reports as non-terminal but
+      can no longer cancel (2026-12-07 incident: 47899481896, 47899668739, plus 37642370566). The Health snapshot reports such a run as a warning
+      (type known-ghost-run, workflows.<path>.knownGhostRuns) and never as a stuck-run incident; every other stuck run still pages. The list only
+      silences a known old record, it changes no scheduler decision, recovery budget or state. Entries are added by a normal PR with the evidence in the PR.
     notCovered: >-
       An overdue expected success without any run (dispatch lost, circuit open) stays with the existing signals: staleAfterMinutes where configured,
       failure streaks and the scheduler's observation and retry circuits; seasonal and game-window targets deliberately have no fixed staleness timer.

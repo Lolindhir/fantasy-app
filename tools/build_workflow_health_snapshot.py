@@ -314,6 +314,7 @@ def classify_stuck_run(run: JsonDict, liveness: JsonDict | None, now: datetime) 
 def evaluate_stuck_runs(
     path: str, entry: JsonDict, category: JsonDict, api_workflow: JsonDict, liveness: JsonDict,
     evaluation: JsonDict, api_get: ApiGet, now: datetime, result: JsonDict,
+    known_ghost_run_ids: set[int] | None = None, warnings: list[JsonDict] | None = None,
 ) -> list[JsonDict]:
     """Stuck non-terminal runs of a scheduler target (issue #1890).
 
@@ -337,6 +338,16 @@ def evaluate_stuck_runs(
             stuck = classify_stuck_run(run, liveness, now)
             if stuck:
                 found[run.get("id")] = stuck
+    # Known ghost runs (versioned list in livenessPolicy.knownGhostRunIds) are old records GitHub can no
+    # longer cancel (issue #1890 review B1). They are reported as a warning, never as an incident.
+    ghosts = [item for rid, item in found.items() if known_ghost_run_ids and rid in known_ghost_run_ids]
+    for rid in [rid for rid in found if known_ghost_run_ids and rid in known_ghost_run_ids]:
+        del found[rid]
+    if ghosts:
+        result["knownGhostRuns"] = sorted(ghosts, key=lambda item: item.get("createdAt") or "")
+        if warnings is not None:
+            for item in result["knownGhostRuns"]:
+                warnings.append({"type": "known-ghost-run", "workflow": path, "run": item})
     stuck_runs = sorted(found.values(), key=lambda item: item.get("createdAt") or "")
     result["stuckRuns"] = stuck_runs
     if not stuck_runs:
@@ -1365,6 +1376,10 @@ def build_snapshot(
         load_liveness_policy(root, volume_settings["scheduleConfig"]) if volume_settings.get("scheduleConfig") else None
     )
 
+    known_ghost_ids = {
+        rid for rid in ((liveness_policy or {}).get("knownGhostRunIds") or []) if isinstance(rid, int)
+    }
+
     for path in sorted(local_files - configured_files):
         key = incident_key(path, "unclassified-workflow", path)
         drift.append({"incidentKey": key, "type": "unclassified-workflow", "workflow": path, "onset": path})
@@ -1440,6 +1455,7 @@ def build_snapshot(
         if liveness and api_workflow.get("state") == "active" and (entry.get("relevantEvents") or []):
             workflow_incidents.extend(evaluate_stuck_runs(
                 path, entry, category, api_workflow, liveness, evaluation, api_get, now, result,
+                known_ghost_ids, warnings,
             ))
         workflow_results[path] = result
         incidents.extend(workflow_incidents)
