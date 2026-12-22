@@ -938,13 +938,20 @@ print('AC6A_WRITES=' + json.dumps(summaries))
         # The existing full Restore Gate is responsible for all PWF weeks.
         # TWP is fully rebuilt with no PWF, then with PWF for optional parity.
         from historical_pwf_batch import discover_scored_weeks
+        from derived_data_lib.week_finality import resolve_week_finality
         from league_metadata import list_league_ids
 
         checkout = self.migrated_consumer_checkout()
         targets = discover_scored_weeks(checkout)
         by_season = {}
+        stats_final = {}
         for league, year, week in targets:
-            by_season.setdefault((league, year), []).append(week)
+            # PWF Actual needs complete NFL stats (StatsFinalWeek, ADR-071); the league can score a week hours earlier
+            # (Tuesday after Monday night), so that transient window must not turn the witness red.
+            if (league, year) not in stats_final:
+                stats_final[(league, year)] = int(resolve_week_finality(checkout, league, year)["StatsFinalWeek"])
+            if week <= stats_final[(league, year)]:
+                by_season.setdefault((league, year), []).append(week)
         self.assertTrue(by_season)
         selections = [(league, year, sorted({min(weeks), max(weeks)}))
                       for (league, year), weeks in sorted(by_season.items())]
