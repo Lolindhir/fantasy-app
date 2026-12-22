@@ -10,6 +10,15 @@
       </label>
     </div>
 
+    <div class="stats-format" *ngIf="vm.modes(season).length > 1">
+      <app-league-format-switch [modes]="vm.modes(season)" [selected]="activeMode(vm)" (modeChange)="selectMode($event)"></app-league-format-switch>
+      <a class="stats-format__link" routerLink="/handbook" [queryParams]="{ section: 'Alternative_Formats' }">What is this?</a>
+    </div>
+    <p class="stats-format__note" *ngIf="activeMode(vm) !== 'Actual'">
+      <strong>What if:</strong> this season replayed as {{ formatModeLabel(activeMode(vm)) }}. The real standings are unchanged.
+      <span *ngIf="activeMode(vm) === 'Median'">Record = head-to-head result plus result against the weekly league median.</span>
+    </p>
+
     <div class="stats-groups" role="group" aria-label="Column group" *ngIf="groupOptions(vm).length > 1">
       <button
         *ngFor="let option of groupOptions(vm)"
@@ -24,13 +33,14 @@
     <div
       class="stats-table"
       [attr.data-group]="activeGroup(vm)"
-      [style.--cols-desktop]="3 + (vm.hasInjuryImpact ? 2 : 0) + (vm.hasEfficiency ? 2 : 0)"
+      [style.--cols-mobile]="activeGroup(vm) === 'record' ? recordColumns(vm, true) : null"
+      [style.--cols-desktop]="recordColumns(vm) + (vm.hasInjuryImpact ? 2 : 0) + (vm.hasEfficiency ? 2 : 0)"
       role="table"
       aria-label="Team statistics of the season"
     >
       <div class="stats-row stats-row--groups" role="row" aria-hidden="true">
         <span class="stats-lead"></span>
-        <span class="stats-groupname" style="grid-column: span 3">Record</span>
+        <span class="stats-groupname" [style.grid-column]="'span ' + recordColumns(vm)">Record</span>
         <span *ngIf="vm.hasInjuryImpact" class="stats-groupname" style="grid-column: span 2">Injuries</span>
         <span *ngIf="vm.hasEfficiency" class="stats-groupname" style="grid-column: span 2">Efficiency</span>
         <span></span>
@@ -41,8 +51,15 @@
         <span class="stats-team" role="columnheader">Team</span>
 
         <button type="button" class="stats-sort stats-cell g-record" role="columnheader" [attr.aria-sort]="ariaSort('record')" (click)="sortBy('record')" title="Regular-season record">Record</button>
-        <button type="button" class="stats-sort stats-cell g-record" role="columnheader" [attr.aria-sort]="ariaSort('expected')" (click)="sortBy('expected')" title="Expected wins from all-play">Exp. W</button>
-        <button type="button" class="stats-sort stats-cell g-record" role="columnheader" [attr.aria-sort]="ariaSort('luck')" (click)="sortBy('luck')" title="Wins above expectation">Luck</button>
+        <ng-container *ngIf="activeMode(vm) !== 'Actual'">
+          <button type="button" class="stats-sort stats-cell g-record" role="columnheader" [attr.aria-sort]="ariaSort('winpct')" (click)="sortBy('winpct')" title="Win percentage">Win %</button>
+          <button type="button" class="stats-sort stats-cell g-record g-extra" role="columnheader" [attr.aria-sort]="ariaSort('pf')" (click)="sortBy('pf')" title="Points for">PF</button>
+          <button type="button" class="stats-sort stats-cell g-record g-extra" role="columnheader" [attr.aria-sort]="ariaSort('pa')" (click)="sortBy('pa')" title="Points against">PA</button>
+        </ng-container>
+        <ng-container *ngIf="activeMode(vm) === 'Actual' || activeMode(vm) === 'BestBall'">
+          <button type="button" class="stats-sort stats-cell g-record" role="columnheader" [attr.aria-sort]="ariaSort('expected')" (click)="sortBy('expected')" title="Expected wins from all-play">Exp. W</button>
+          <button type="button" class="stats-sort stats-cell g-record" role="columnheader" [attr.aria-sort]="ariaSort('luck')" (click)="sortBy('luck')" title="Wins above expectation">Luck</button>
+        </ng-container>
 
         <ng-container *ngIf="vm.hasInjuryImpact">
           <button type="button" class="stats-sort stats-cell g-injury" role="columnheader" [attr.aria-sort]="ariaSort('hurt')" (click)="sortBy('hurt')" title="Average players per week whose absence cost points">Hurt</button>
@@ -58,14 +75,30 @@
 
       <ng-container *ngFor="let row of sortedRows(vm); trackBy: trackRow">
         <div class="stats-row" role="row">
-          <span class="stats-place" role="cell">{{ row.place }}</span>
+          <span class="stats-place" role="cell">{{ displayPlace(vm, row) }}<small class="stats-delta" *ngIf="activeMode(vm) !== 'Actual' && !rankDelta(vm, row).hidden" [ngClass]="'stats-delta--' + rankDelta(vm, row).tone" title="Position change compared with Classic">{{ rankDelta(vm, row).text }}</small></span>
           <span class="stats-team" role="cell" [attr.title]="row.identity.Team || row.identity.Owner">
             <app-team-identity [team]="row.identity" [elements]="identityElements" [season]="season" size="small"></app-team-identity>
           </span>
 
-          <span class="stats-cell stats-record g-record" role="cell">{{ row.record ?? '–' }}</span>
-          <span class="stats-cell g-record" role="cell">{{ expectedWins(row.stats) }}</span>
-          <span class="stats-cell g-record stats-luck" role="cell" [ngClass]="'stats-luck--' + signClass(row.stats?.Luck)">{{ formatSigned(row.stats?.Luck) }}</span>
+          <ng-container *ngIf="formatTeam(vm, row) as fmt; else classicRecord">
+            <span class="stats-cell stats-record g-record" role="cell">
+              {{ formatModeRecord(fmt) }}
+              <small class="stats-sub" *ngIf="activeMode(vm) === 'Median'" title="Head-to-head record and record against the weekly median">{{ formatMatchupRecord(fmt) }} · {{ formatMedianRecord(fmt) }}</small>
+              <app-league-format-coverage-badge [note]="coverageNote(vm, row)"></app-league-format-coverage-badge>
+            </span>
+            <span class="stats-cell g-record" role="cell">{{ formatWinPct(fmt.WinPct) }}</span>
+            <span class="stats-cell g-record g-extra" role="cell">{{ formatPoints(fmt.PointsFor) }}</span>
+            <span class="stats-cell g-record g-extra" role="cell">{{ formatPoints(fmt.PointsAgainst) }}</span>
+            <ng-container *ngIf="activeMode(vm) === 'BestBall'">
+              <span class="stats-cell g-record" role="cell">{{ formatDecimal(fmt.ExpectedWins) }}</span>
+              <span class="stats-cell g-record stats-luck" role="cell" [ngClass]="'stats-luck--' + signClass(fmt.Luck)">{{ formatSigned(fmt.Luck) }}</span>
+            </ng-container>
+          </ng-container>
+          <ng-template #classicRecord>
+            <span class="stats-cell stats-record g-record" role="cell">{{ row.record ?? '–' }}</span>
+            <span class="stats-cell g-record" role="cell">{{ expectedWins(row.stats) }}</span>
+            <span class="stats-cell g-record stats-luck" role="cell" [ngClass]="'stats-luck--' + signClass(row.stats?.Luck)">{{ formatSigned(row.stats?.Luck) }}</span>
+          </ng-template>
 
           <ng-container *ngIf="vm.hasInjuryImpact">
             <span class="stats-cell stats-strong g-injury" role="cell" [attr.title]="row.injury?.isLowerBound ? 'Some injured players have no projection' : null">{{ row.injury ? row.injury.hurtDisplay : '–' }}</span>
@@ -87,6 +120,19 @@
         </div>
 
         <div class="stats-details" *ngIf="isExpanded(row)">
+          <section class="stats-block" *ngIf="formatTeam(vm, row) as fmt">
+            <h4 class="stats-block__title">{{ formatModeLabel(activeMode(vm)) }} <span class="stats-hypo">What if</span></h4>
+            <dl class="stats-facts">
+              <div><dt>Record</dt><dd>{{ formatModeRecord(fmt) }}</dd></div>
+              <div *ngIf="activeMode(vm) === 'Median'"><dt>Head-to-head</dt><dd>{{ formatMatchupRecord(fmt) }}</dd></div>
+              <div *ngIf="activeMode(vm) === 'Median'"><dt>vs. Median</dt><dd>{{ formatMedianRecord(fmt) }}</dd></div>
+              <div><dt>Win %</dt><dd>{{ formatWinPct(fmt.WinPct) }}</dd></div>
+              <div><dt>Points For</dt><dd>{{ formatPoints(fmt.PointsFor) }}</dd></div>
+              <div><dt>Points Against</dt><dd>{{ formatPoints(fmt.PointsAgainst) }}</dd></div>
+              <div><dt>Rank vs. Classic</dt><dd>{{ fmt.Rank ?? '–' }} <small>({{ rankDelta(vm, row).text }})</small></dd></div>
+            </dl>
+            <p class="stats-note" *ngIf="coverageNote(vm, row) as note">{{ note.detail }}</p>
+          </section>
           <section class="stats-block">
             <h4 class="stats-block__title">Record</h4>
             <dl class="stats-facts" *ngIf="row.stats as s; else noRecord">

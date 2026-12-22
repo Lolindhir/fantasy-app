@@ -72,3 +72,69 @@ describe('SeasonTabComponent summary loading', () => {
   });
   }
 });
+
+describe('SeasonTabComponent league formats (Issue #1948)', () => {
+  const fmt = (id: number, rank: number, extra: Record<string, unknown> = {}) => ({
+    TeamID: id, CoveredWeeks: 3, Coverage: 'complete', MatchupWins: 2, MatchupLosses: 1, MatchupTies: 0,
+    MedianWins: null, MedianLosses: null, MedianTies: null, Wins: 2, Losses: 1, Ties: 0, WinPct: 0.6667,
+    PointsFor: 300, PointsAgainst: 280, Rank: rank, RankDelta: 0, ...extra
+  });
+
+  async function setup(formats: boolean) {
+    const dataService = jasmine.createSpyObj<DataService>('DataService', [
+      'getLeagueSummary', 'getInjuryImpact', 'getNflTeams', 'getAllSeasonStatistics', 'getAwardCatalog', 'getLeagueRecords'
+    ]);
+    const owners = ['A', 'B'];
+    const standing = (id: number, place: number) => ({ TeamID: id, Place: place, Owner: owners[id - 1], TeamName: `T${id}`, Wins: 2, Losses: 1, Ties: 0, Points: 300, PointsAgainst: 280 });
+    dataService.getAwardCatalog.and.returnValue(of(null));
+    dataService.getLeagueRecords.and.returnValue(of(null));
+    dataService.getInjuryImpact.and.returnValue(of(null));
+    dataService.getNflTeams.and.returnValue(of([]));
+    dataService.getLeagueSummary.and.returnValue(of({
+      Season: '2026', FinalScoredWeek: 3, PlayoffStartWeek: 14,
+      Teams: [1, 2].map(id => ({ TeamID: id, Team: `T${id}`, TeamAbbr: `T${id}`, Avatar: 'a.png', Owner: owners[id - 1],
+        Placements: { Current: { Regular: { Wins: 2, Losses: 1, Ties: 0, Points: 300, PointsAgainst: 280 } } } })),
+      Standings: [{ Season: '2026', RegularSeason: [standing(1, 1), standing(2, 2)], Playoffs: [], Awards: [] }]
+    } as unknown as LeagueSummary));
+    const team = (id: number) => ({ TeamID: id, Owner: owners[id - 1], TeamName: `T${id}`, Games: 3, Wins: 2, Losses: 1, Ties: 0,
+      Points: 300, PointsAgainst: 280, ExpectedWins: 1.5, Luck: 0.5, AllPlay: { Wins: 2, Losses: 1, Ties: 0 },
+      OpponentTiming: null, UnderdogWins: 0, UpsetLosses: 0, TeamAbbr: `T${id}` });
+    const mode = (extra: Record<string, unknown> = {}) => ({ Weeks: [], Teams: [fmt(1, 2, extra), fmt(2, 1, extra)] });
+    const doc = {
+      SchemaVersion: formats ? 3 : 2, Season: 2026, IsCompleted: false, BiggestUpset: null, RegularSeasonGames: 13,
+      AsOf: { LeagueScoredWeek: 3, CompletedWeeks: 3 }, Teams: [team(1), team(2)],
+      ...(formats ? { Formats: { Model: 'm', Modes: { Actual: mode(), BestBall: mode({ Coverage: 'partial', CoveredWeeks: 2, RankDelta: 1 }), Median: mode(), BestBallMedian: mode() } } } : {})
+    } as unknown as SeasonStatisticsReadModel;
+    dataService.getAllSeasonStatistics.and.returnValue(of({ current: doc, bySeason: new Map() }));
+    TestBed.configureTestingModule({
+      imports: [SeasonTabComponent],
+      providers: [provideRouter([]), { provide: DataService, useValue: dataService },
+        { provide: TeamSeasonService, useValue: { getLookup: () => of(null) } }]
+    });
+    const fixture = TestBed.createComponent(SeasonTabComponent);
+    const vm = await firstValueFrom(fixture.componentInstance.vm$);
+    return { component: fixture.componentInstance, vm };
+  }
+
+  it('offers the switch and follows the product rank of the selected mode', async () => {
+    const { component, vm } = await setup(true);
+    expect(vm.modes('2026')).toEqual(['Actual', 'BestBall', 'Median']);
+    expect(component.activeMode(vm)).toBe('Actual');
+    component.selectMode('BestBall');
+    expect(component.activeMode(vm)).toBe('BestBall');
+    expect(component.sortedRows(vm).map(row => row.teamId)).toEqual(['2', '1']);
+    expect(component.displayPlace(vm, component.sortedRows(vm)[0])).toBe(1);
+    const first = vm.rows('2026')[0];
+    expect(component.coverageNote(vm, first)?.label).toBe('2 of 3 weeks');
+    expect(component.rankDelta(vm, first).hidden).toBe(true);
+    component.selectMode('Actual');
+    expect(component.sortedRows(vm).map(row => row.teamId)).toEqual(['1', '2']);
+  });
+
+  it('hides the switch and stays Classic without Formats (fail-soft)', async () => {
+    const { component, vm } = await setup(false);
+    expect(vm.modes('2026')).toEqual([]);
+    component.selectMode('Median');
+    expect(component.activeMode(vm)).toBe('Actual');
+  });
+});
