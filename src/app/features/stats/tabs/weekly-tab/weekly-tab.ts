@@ -14,7 +14,7 @@ import {
   hasLineupEfficiency,
   weeklyEfficiencyHighs
 } from '../../../../shared/utils/lineup-efficiency.util';
-import { availableFormatModes, formatWeekRow } from '../../../../shared/utils/season-statistics-view.util';
+import { availableFormatModes, formatWeekRow, playoffBestBallPoints, playoffBestBallValues } from '../../../../shared/utils/season-statistics-view.util';
 import {
   buildSeasonGrid,
   buildWeekTabs,
@@ -151,6 +151,10 @@ export class WeeklyTabComponent {
     const stats = this.data()?.statistics;
     const row = mode === 'bestball' ? formatWeekRow(stats, 'BestBall', week, teamID)
       : mode === 'median' ? formatWeekRow(stats, 'Median', week, teamID) : null;
+    if (!row && mode === 'bestball') {
+      const playoff = playoffBestBallPoints(stats, week, teamID);
+      if (playoff != null) return { points: playoff, outcome: null, real: null, title: 'Best possible lineup of the full roster; hypothetical. No result is assigned in the playoffs.' };
+    }
     if (!row) return { points: null, outcome: null, real: null, title: '' };
     const result = mode === 'median' ? row.MedianResult : row.MatchupResult;
     const median = row.LeagueMedian != null ? ` League median ${this.formatPoints(row.LeagueMedian)}.` : '';
@@ -170,8 +174,9 @@ export class WeeklyTabComponent {
   isBestBallHigh(teamID: number, week: number): boolean {
     const stats = this.data()?.statistics;
     const rows = (stats?.Formats?.Modes?.BestBall?.Weeks ?? []).find(item => item.Week === week)?.Teams ?? [];
-    const values = rows.map(item => item.Points).filter((value): value is number => value != null);
-    const mine = rows.find(item => item.TeamID === teamID)?.Points;
+    const playoff = playoffBestBallValues(stats, week);
+    const values = playoff.length ? playoff : rows.map(item => item.Points).filter((value): value is number => value != null);
+    const mine = playoff.length ? playoffBestBallPoints(stats, week, teamID) : rows.find(item => item.TeamID === teamID)?.Points;
     return mine != null && values.length > 0 && mine === Math.max(...values);
   }
 

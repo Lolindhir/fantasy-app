@@ -91,7 +91,7 @@
           </table>
         </div>
         <p class="season-grid-legend">
-          <ng-container *ngIf="hypothetical()">Hypothetical view. <ng-container *ngIf="effectiveGridMode() === 'bestball'">The highest Best Ball score of a week is marked. </ng-container>Hover a value for details. Missing values show a dash. Tap a week number to open it.</ng-container>
+          <ng-container *ngIf="hypothetical()">Hypothetical view. <ng-container *ngIf="effectiveGridMode() === 'bestball'">The highest Best Ball score of a week is marked. Playoff weeks show Best Ball points only, without a result. </ng-container>Hover a value for details. Missing values show a dash. Tap a week number to open it.</ng-container>
           <ng-container *ngIf="!hypothetical()"><ng-container *ngIf="effectiveGridMode() === 'efficiency'; else pointsLegend">
             Lineup efficiency: the points a team started divided by the points of its best possible lineup. Hover a value to see the points left on the bench. The best value of a week is marked. The season row sums all weeks. Tap a week number to open it.
           </ng-container>

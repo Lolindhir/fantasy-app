@@ -179,6 +179,23 @@ export function formatWeekRow(
   return rows.length === 1 ? rows[0] : null;
 }
 
+/** Best Ball points of one team in a played playoff week; null when the team did not play, or the value is missing. */
+export function playoffBestBallPoints(
+  stats: SeasonStatisticsReadModel | null | undefined, week: number, teamId: number | string
+): number | null {
+  const weeks = (stats?.Formats?.PlayoffWeeks ?? []).filter(item => item.Week === week);
+  if (weeks.length !== 1) return null;
+  const rows = weeks[0].Games.flatMap(game => game.Teams).filter(row => String(row.TeamID) === String(teamId));
+  return rows.length === 1 ? rows[0].BestBallPoints ?? null : null;
+}
+
+/** All Best Ball values of a played playoff week (missing values left out). */
+export function playoffBestBallValues(stats: SeasonStatisticsReadModel | null | undefined, week: number): number[] {
+  const weeks = (stats?.Formats?.PlayoffWeeks ?? []).filter(item => item.Week === week);
+  if (weeks.length !== 1) return [];
+  return weeks[0].Games.flatMap(game => game.Teams).map(row => row.BestBallPoints).filter((value): value is number => value != null);
+}
+
 /** League median of a week in one mode; null when unavailable. */
 export function formatWeekMedian(
   stats: SeasonStatisticsReadModel | null | undefined, mode: LeagueFormatMode, week: number
