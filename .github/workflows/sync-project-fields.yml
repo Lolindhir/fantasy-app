@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   prepare:
-    name: Prepare Issue batch
+    name: Prepare Batch
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
@@ -59,7 +59,7 @@ jobs:
           echo "Synchronizing Issues: ${issue_numbers}"
 
   sync_fields:
-    name: Sync Project fields • #${{ matrix.issue_number }}
+    name: Sync Project Fields • #${{ matrix.issue_number }}
     needs: prepare
     strategy:
       fail-fast: false

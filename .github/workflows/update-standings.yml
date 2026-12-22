@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   update:
+    name: Publish Standings
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,7 +38,7 @@ jobs:
   # Run the same weekly scheduler tick as Standings, but in a separate job
   # so historical PWF failures never suppress the original App Standings build.
   historical_pwf:
-    name: Weekly finalized PlayerWeekFantasy
+    name: Historical PlayerWeekFantasy
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -67,7 +68,7 @@ jobs:
   # Official Sleeper-scored awards are independent of the NFL/PWF scoring
   # publisher: a missing or divergent NFL stat cannot suppress league awards.
   historical_twp:
-    name: Weekly finalized TeamWeekPerformance
+    name: Historical TeamWeekPerformance
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

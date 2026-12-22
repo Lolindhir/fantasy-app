@@ -36,6 +36,7 @@ jobs:
   # the canonical schedule materialization in the finality job applies it to games that are not scored yet and
   # falls back to nflverse whenever evidence is missing. A failure here never blocks the chain.
   espn-schedule:
+    name: ESPN Kickoff Times
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -81,6 +82,7 @@ jobs:
           python3 tools/espn_schedule_snapshot.py sync
 
   finality:
+    name: Game Finality
     needs: espn-schedule
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/sync-nfl-source-data.yml
@@ -91,6 +93,7 @@ jobs:
     secrets: inherit
 
   detect:
+    name: Detect Changes
     needs: finality
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -147,12 +150,14 @@ jobs:
           echo "- NFL Live: schedule publication run=$run, league wake=$finality ($reason)" >> "$GITHUB_STEP_SUMMARY"
 
   publish-schedule:
+    name: Publish Schedule
     needs: detect
     if: ${{ !cancelled() && needs.detect.outputs.run_schedule == 'true' }}
     uses: ./.github/workflows/update-games.yml
     secrets: inherit
 
   league:
+    name: Wake League Live
     needs: [detect, publish-schedule]
     if: ${{ !cancelled() && needs.detect.outputs.finality_changed == 'true' }}
     runs-on: ubuntu-latest
@@ -174,6 +179,7 @@ jobs:
   # current kickoff times. Compares canonical kickoffs with the ESPN scoreboard and only warns (annotation and
   # Job Summary); it writes nothing, never overrides the canonical schedule and never fails the chain.
   schedule-parity:
+    name: Schedule Parity
     needs: finality
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
