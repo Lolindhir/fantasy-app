@@ -14,6 +14,7 @@ import argparse
 import os
 import subprocess
 import sys
+import time
 
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -96,6 +97,23 @@ def modules_for_lane(inventory: dict, lane: str, group: str | None = None) -> li
     return sorted(set(modules))
 
 
+def write_timing_summary(label: str, timings: list[tuple[str, float]]) -> None:
+    """Diagnostic only (Issue #1880 K1): time per module in the log and the Job Summary."""
+    if not timings:
+        return
+    ordered = sorted(timings, key=lambda item: -item[1])
+    total = sum(seconds for _, seconds in timings)
+    print(f"[ci-timing] {label}: {len(timings)} modules, sum {total:.1f} s; slowest: "
+          + ", ".join(f"{p.rsplit('/', 1)[1]} {s:.1f} s" for p, s in ordered[:5]), flush=True)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary:
+        return
+    lines = [f"### Test timing: {label} (sum {total:.0f} s)", "", "| Module | Seconds |", "|---|---:|"]
+    lines += [f"| {p.rsplit('/', 1)[1]} | {s:.1f} |" for p, s in ordered[:25]]
+    with open(summary, "a", encoding="utf-8") as fp:
+        fp.write("\n".join(lines) + "\n\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("lane", choices=LANES)
@@ -110,13 +128,14 @@ def main() -> int:
     label = " ".join(x for x in (args.lane, args.group, args.shard) if x)
     print(f"{label}: executing {len(selected)} registered test files", flush=True)
     failed = []
+    timings: list[tuple[str, float]] = []
     for index, path in enumerate(selected, 1):
         print(f"[{index}/{len(selected)}] {path}", flush=True)
         # Discover like the historical build's unittest discover entry; unlike
         # one monolithic process, module imports and temporary global state are
         # isolated. No shell interpolation or source data writes.
         cmd = [sys.executable, "-m", "unittest", "discover", "-s",
-               "tools/tests", "-p", path.rsplit("/", 1)[1], "-v"]
+               "tools/tests", "-p", path.rsplit("/", 1)[1], "-v", "--durations", "3"]
         # Existing repository modules historically rely on the tools package
         # directory appearing on sys.path because earlier unittest modules
         # modified it as a global side-effect. Make that prerequisite explicit
@@ -137,7 +156,7 @@ def main() -> int:
             else None
         )
         if exact:
-            cmd = [sys.executable, "-m", "unittest", "-v",
+            cmd = [sys.executable, "-m", "unittest", "-v", "--durations", "3",
                    f"{exact[0].removesuffix('.py')}.{exact[1]}"]
         if args.lane == "fast":
             env["CI_TEST_TIER"] = "fast"  # deep_only cases are skipped, see tools/ci_tier.py
@@ -147,9 +166,13 @@ def main() -> int:
         if exact:
             paths.insert(0, str(ci.ROOT / "tools/tests"))
         env["PYTHONPATH"] = os.pathsep.join([*paths, env.get("PYTHONPATH", "")])
+        started = time.perf_counter()
         result = subprocess.run(cmd, cwd=ci.ROOT, env=env, check=False)
+        timings.append((path, time.perf_counter() - started))
+        print(f"[ci-timing] {path}: {timings[-1][1]:.1f} s", flush=True)
         if result.returncode:
             failed.append((path, result.returncode))
+    write_timing_summary(label, timings)
     if failed:
         print(f"FAIL-CLOSED: {len(failed)} modules failed: {failed}", file=sys.stderr)
         return 1
