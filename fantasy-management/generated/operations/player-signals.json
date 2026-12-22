@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "player-signals",
   "generated_at": "2026-12-22T04:22:22.012623Z",
-  "input_fingerprint": "6b707ef2f70b2db5d1ce2b877f5d184a28726f330d78e4893db26c4ccca45d76",
+  "input_fingerprint": "24c407a7e0ddc1f0776db11ddc9669874143a0b6031534ac9f15c96b1013cd86",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants"
@@ -18,7 +18,7 @@
     ],
     "inclusion_rule": "position is in configured fantasy positions and at least one population reason applies",
     "reason_counts": {
-      "canonical_nfl_membership": 808,
+      "canonical_nfl_membership": 803,
       "canonical_nfl_recent_history": 893,
       "league_owned": 208,
       "listed_in_external_source": 548,
@@ -26,7 +26,7 @@
     },
     "canonical_nfl_population_contract": {
       "season": 2026,
-      "latest_week": 15,
+      "latest_week": 16,
       "reasons": {
         "canonical_nfl_membership": "CanonicalPlayerID is on the latest materialized canonical weekly NFL roster",
         "canonical_nfl_recent_history": "CanonicalPlayerID is on the current-season canonical season roster or any current-season canonical weekly roster"
@@ -78,7 +78,7 @@
     {
       "id": "canonical_nfl_rosters",
       "path": "data-source/nfl/rosters/2026.json",
-      "content_sha256": "41d37ca6a73b3522dc8496fe4b6d9611f328082398b5e0a5e6facf74deee1cdc",
+      "content_sha256": "1e05204fe418869038cf6976f31bdbb97b85b2ca5305e1faa8bd450983ee5052",
       "source_timestamp": null
     },
     {
@@ -172,6 +172,12 @@
       "source_timestamp": null
     },
     {
+      "id": "canonical_nfl_weekly_rosters_16",
+      "path": "data-source/nfl/weekly-rosters/2026/16.json",
+      "content_sha256": "182add91cb2703b22f098a27ff321aac752ffee3ebe41470a80090be59393753",
+      "source_timestamp": null
+    },
+    {
       "id": "canonical_nfl_draft",
       "path": "data-source/nfl/draft/2026.json",
       "content_sha256": "34791ab1f58eb90c2a63f41a2db39646863e6ad3ac0a6bf10e296e7bbc86e9e7",
@@ -186,7 +192,7 @@
     {
       "id": "canonical_sleeper_players",
       "path": "data-source/nfl/platform/sleeper/players.json",
-      "content_sha256": "287ec5e94bcb496d5dfc00b5aaf49956b0b1fc3dee5897d00a08ef3324fdac83",
+      "content_sha256": "51c8a0b12ca92a4839928db3bd56c2c0ac020e35894cb7725be829c01ae5672e",
       "source_timestamp": null
     },
     {
@@ -198,7 +204,7 @@
     {
       "id": "external_signal_relevance",
       "path": "fantasy-management/generated/operations/external-signal-relevance.json",
-      "content_sha256": "678339e410365f5f856e1a8eec42b90ccf049d4d16f055e4023672a5d0f8c356",
+      "content_sha256": "bd9c41d50abe0a6bfecdaa670865f672d55780fd3289bd8d2f45b3e9eed2abd2",
       "source_timestamp": "2026-12-22T04:22:07.817732Z"
     },
     {
@@ -360,7 +366,7 @@
     {
       "id": "canonical_nfl_season_roster",
       "path": "data-source/nfl/rosters/2026.json",
-      "content_sha256": "41d37ca6a73b3522dc8496fe4b6d9611f328082398b5e0a5e6facf74deee1cdc",
+      "content_sha256": "1e05204fe418869038cf6976f31bdbb97b85b2ca5305e1faa8bd450983ee5052",
       "source_timestamp": null
     },
     {
@@ -451,6 +457,12 @@
       "id": "canonical_nfl_weekly_roster_15",
       "path": "data-source/nfl/weekly-rosters/2026/15.json",
       "content_sha256": "035c3dcf106dbce57b27d4daa5d327065130a5997a32db21dce30736e74fe5f9",
+      "source_timestamp": null
+    },
+    {
+      "id": "canonical_nfl_weekly_roster_16",
+      "path": "data-source/nfl/weekly-rosters/2026/16.json",
+      "content_sha256": "182add91cb2703b22f098a27ff321aac752ffee3ebe41470a80090be59393753",
       "source_timestamp": null
     },
     {
@@ -140016,7 +140028,6 @@
       "nfl_team": null,
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
-        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -155657,7 +155668,7 @@
       "player_id": "10223",
       "name": "Eric Gray",
       "position": "RB",
-      "nfl_team": "IND",
+      "nfl_team": null,
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
         "canonical_nfl_membership",
@@ -155673,7 +155684,7 @@
         "years_experience": 4,
         "salary": 84948,
         "salary_projected": 0,
-        "is_free_agent_source_field": false,
+        "is_free_agent_source_field": true,
         "espn_id": "4570561"
       },
       "injury": {
@@ -173159,7 +173170,6 @@
       "nfl_team": null,
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
-        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -303019,7 +303029,7 @@
       "player_id": "8500",
       "name": "John FitzPatrick",
       "position": "TE",
-      "nfl_team": "KC",
+      "nfl_team": null,
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
         "canonical_nfl_membership",
@@ -303036,7 +303046,7 @@
         "years_experience": 5,
         "salary": 147606,
         "salary_projected": 101685,
-        "is_free_agent_source_field": false,
+        "is_free_agent_source_field": true,
         "espn_id": "4379401"
       },
       "injury": {
@@ -370456,7 +370466,6 @@
       "nfl_team": null,
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
-        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -434151,7 +434160,6 @@
       "nfl_team": null,
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
-        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -463977,7 +463985,6 @@
       "nfl_team": null,
       "nfl_team_source": "canonical_sleeper_team",
       "population_reasons": [
-        "canonical_nfl_membership",
         "canonical_nfl_recent_history"
       ],
       "ownership": {
@@ -581661,7 +581668,7 @@
       "WR": 342
     },
     "population_reasons": {
-      "canonical_nfl_membership": 808,
+      "canonical_nfl_membership": 803,
       "canonical_nfl_recent_history": 893,
       "league_owned": 208,
       "listed_in_external_source": 548,
