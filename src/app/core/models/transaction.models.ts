@@ -26,6 +26,9 @@ export interface RawTransaction {
   Status: string;
   Season: string;
   Week: number;
+  /** Derived league week (0 = preseason), null after the final or without schedule evidence; additive (Issue #1943). */
+  LeagueWeek?: number | null;
+  WeekPhase?: 'preseason' | 'regular' | 'playoffs' | 'post-final' | null;
   CreatedAt: number; // Submission provenance, not the effective league event time.
   CreatedDate: string;
   EffectiveAt?: number; // Authoritative Shared Derived v2 field; missing legacy/malformed delivery is rejected by the mapper.

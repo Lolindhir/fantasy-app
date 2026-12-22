@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import DATA_SOURCE_ROOT  # noqa: E402
 from derived_data_lib.league_history import LeagueHistoryInputs  # noqa: E402
+from derived_data_lib.league_week import load_season_calendar  # noqa: E402
 from draft_canonical_consumer import build_legacy_payload  # noqa: E402
 from league_metadata import data_meta_root, load_league_metadata  # noqa: E402
 from transaction_canonical_consumer import build_repo_canonical_transactions  # noqa: E402
@@ -103,4 +104,5 @@ def load_inputs(repo_root: Path, league_id: str) -> LeagueHistoryInputs:
         manual_rows=load_manual_overlay(repo_root, league_id),
         team_ids=team_ids,
         standings_loader=make_standings_loader(repo_root, league_id, league_year),
+        week_calendars={season: load_season_calendar(repo_root, league_id, season) for season in seasons},
     )

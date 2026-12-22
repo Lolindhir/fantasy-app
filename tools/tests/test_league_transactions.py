@@ -289,7 +289,7 @@ class StageTests(unittest.TestCase):
                     "ResolutionStatus": "resolved" if cid else "unmapped", "Provenance": {}}
         document = transactions_document("L", 2026, [tx("1", adds={"p1": 1}, drops={"p2": 2})], ref)
         self.assertEqual({"p1": "C-p1", "p2": None}, document["PlayerIdentities"])
-        self.assertEqual(2, document["ContractVersion"])
+        self.assertEqual(3, document["ContractVersion"])
         self.assertEqual("C-p1", document["PlayerRefs"]["p1"]["CanonicalPlayerID"])
 
 
@@ -433,7 +433,7 @@ class RepositoryInvariantTests(unittest.TestCase):
             ids = []
             for path in sorted(Path(out, "league-transactions").rglob("*.json")):
                 payload = json.loads(path.read_text(encoding="utf-8"))
-                self.assertEqual(2, payload["ContractVersion"])
+                self.assertEqual(3, payload["ContractVersion"])
                 self.assertIn("PlayerRefs", payload)
                 for transaction in payload["Transactions"]:
                     ids.append(transaction["TransactionID"])
