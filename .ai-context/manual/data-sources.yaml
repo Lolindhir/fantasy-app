@@ -932,3 +932,9 @@ sharedDerivedPlayerSeasonPoints:
   contract: .ai-context/manual/player-season-points.yaml
   state: published (Issue #1959 package C2) by tools/derived_data.py materialize --product player-season-points from league-live.yml (fail-soft) and update-history.yml
   inputs: [canonical league matchups (through the TeamWeekPerformance loader), matchup-context product, player-week-fantasy product, scoring-divergences in data-meta, week finality]
+
+sharedDerivedBestTeams:
+  architectureDecision: ADR-111
+  contract: .ai-context/manual/best-teams.yaml
+  state: built in Issue #1959 package C3; write prefix approved by Robert 2026-12-22
+  inputs: [persisted player-season-points document of the same league season, league.json RosterPositions, data-meta Models.BestTeam]

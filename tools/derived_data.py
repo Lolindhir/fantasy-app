@@ -25,7 +25,7 @@ playoffs, awards and the all-time standing through that season. The seasons are 
 always rebuilt chronologically in one run; the models come from data-meta (standings-v1, awards-v1, awards-v2 or awards-v3).
 
 Usage:
-  derived_data.py materialize --product player-valuation|league-transactions|league-drafts|league-standings|season-statistics|league-rivalry|league-teams|league-trade-review|player-season-points [--league nfl-reise]
+  derived_data.py materialize --product player-valuation|league-transactions|league-drafts|league-standings|season-statistics|league-rivalry|league-teams|league-trade-review|player-season-points|best-teams [--league nfl-reise]
                               [--season 2026 ...] [--out-root DIR] [--check]
 """
 from __future__ import annotations
@@ -60,6 +60,8 @@ from derived_data_lib.league_teams import LeagueTeamsError, resolve as resolve_l
 from derived_data_lib.models.registry import get_model  # noqa: E402
 from player_season_points_sources import load_and_compute as compute_player_season_points  # noqa: E402
 from derived_data_lib.player_season_points import PlayerSeasonPointsError  # noqa: E402
+from best_teams_sources import load_and_compute as compute_best_teams  # noqa: E402
+from derived_data_lib.best_teams import BestTeamsError  # noqa: E402
 import league_standings_sources as standings_sources  # noqa: E402
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver, provider_draft_names  # noqa: E402
 
@@ -71,7 +73,8 @@ LEAGUE_RIVALRY = "league-rivalry"
 LEAGUE_TEAMS = "league-teams"
 LEAGUE_TRADE_REVIEW = "league-trade-review"
 PLAYER_SEASON_POINTS = "player-season-points"
-PRODUCTS = (sources.PRODUCT, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS, LEAGUE_STANDINGS, SEASON_STATISTICS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_TRADE_REVIEW, PLAYER_SEASON_POINTS)
+BEST_TEAMS = "best-teams"
+PRODUCTS = (sources.PRODUCT, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS, LEAGUE_STANDINGS, SEASON_STATISTICS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_TRADE_REVIEW, PLAYER_SEASON_POINTS, BEST_TEAMS)
 EXIT_CHANGED = 3  # --check found a snapshot that differs from disk
 
 
@@ -481,6 +484,50 @@ def materialize_player_season_points(
     return summary
 
 
+def materialize_best_teams(
+    repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
+) -> dict[str, Any]:
+    """One compact document per league season (Issue #1959 C3, ADR-110); the model comes from data-meta ``Models.BestTeam``.
+
+    The input is the persisted ``player-season-points`` document of the same ``out_root`` (materialize that product first); a season without it raises
+    and leaves its file untouched (fail-soft is the workflow's job). Written only on a byte difference.
+    """
+    manifest = standings_sources.manifest(repo_root, league_id)
+    metadata = load_league_metadata(league_id, data_meta_root(repo_root))
+    validate_against_manifest(metadata, manifest)
+    available = standings_sources.manifest_seasons(manifest)
+    unknown = [s for s in (seasons or []) if s not in available]
+    if unknown:
+        raise standings_sources.StandingsSourceError(f"Seasons not in the league manifest: {unknown}; available: {available}")
+    summary: dict[str, Any] = {"Product": BEST_TEAMS, "CanonicalLeagueID": league_id, "Seasons": []}
+    failed: list[str] = []
+    for season in (sorted(set(seasons)) if seasons else available):
+        model_id = model_for(metadata, season, "BestTeam")
+        try:
+            document = compute_best_teams(repo_root, league_id, season, model_id=model_id, derived_root=out_root)
+        except (BestTeamsError, OSError, ValueError) as error:
+            # One broken or missing input season must not stop the others; the last product of that season stays untouched.
+            failed.append(f"{season}: {error}")
+            continue
+        text = serialize(document)
+        path = league_history_path(out_root, BEST_TEAMS, league_id, season)
+        unchanged = path.is_file() and path.read_text(encoding="utf-8") == text
+        if not unchanged and not check_only:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        summary["Seasons"].append({
+            "Season": season,
+            "Model": model_id,
+            "SourceCoverage": document["Source"]["Coverage"],
+            "BestTeams": len(document["BestTeams"]),
+            "Bytes": len(text.encode("utf-8")),
+            "Unchanged": 1 if unchanged else 0,
+            "Written" if not check_only else "WouldWrite": 0 if unchanged else 1,
+        })
+    summary["Failed"] = failed
+    return summary
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -540,6 +587,11 @@ def main() -> int:
                 materialize_player_season_points(args.repo_root, out_root, league, per_league[league], args.check)
                 for league in leagues
             ]
+        elif args.product == BEST_TEAMS:
+            results = [
+                materialize_best_teams(args.repo_root, out_root, league, per_league[league], args.check)
+                for league in leagues
+            ]
         elif args.product == LEAGUE_RIVALRY:
             results = [
                 materialize_league_rivalry(args.repo_root, out_root, league, args.season, args.check)
@@ -570,6 +622,10 @@ def main() -> int:
         print(f"derived_data materialize failed: {error}", file=sys.stderr)
         return 1
     print(json.dumps(results, indent=2, sort_keys=True))
+    failed_seasons = [f"{r['CanonicalLeagueID']} {item}" for r in results for item in r.get("Failed", [])]
+    if failed_seasons:
+        print("derived_data materialize failed for: " + "; ".join(failed_seasons), file=sys.stderr)
+        return 1
     if args.check and any(s.get("WouldWrite") for r in results for s in r["Seasons"]):
         return EXIT_CHANGED
     return 0

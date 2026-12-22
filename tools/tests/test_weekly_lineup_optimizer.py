@@ -76,5 +76,47 @@ class WeeklyLineupOptimizerTests(unittest.TestCase):
         self.assertEqual(maximize_lineup([], []).points, Decimal(0))
 
 
+class FillSlotsOptInTests(unittest.TestCase):
+    """Issue #1959 C3: ``fill_slots`` is an opt-in; the default keeps the established empty-slot convention."""
+
+    def test_default_leaves_a_slot_empty_when_the_only_candidate_is_negative(self) -> None:
+        result = maximize_lineup([slot("QB-1", "QB")], [player("qb", "QB", "-2")])
+        self.assertEqual((result.points, result.assignments, result.unfilled_slot_ids), (Decimal(0), (), ("QB-1",)))
+
+    def test_fill_slots_takes_the_best_negative_candidate(self) -> None:
+        result = maximize_lineup([slot("QB-1", "QB")], [player("a", "QB", "-5"), player("b", "QB", "-2")], fill_slots=True)
+        self.assertEqual(result.points, Decimal("-2"))
+        self.assertEqual([x.player_id for x in result.assignments], ["b"])
+        self.assertEqual(result.unfilled_slot_ids, ())
+
+    def test_fill_slots_keeps_a_slot_without_eligible_candidate_empty(self) -> None:
+        result = maximize_lineup([slot("QB-1", "QB"), slot("K-1", "K")], [player("qb", "QB", "10")], fill_slots=True)
+        self.assertEqual(result.unfilled_slot_ids, ("K-1",))
+        self.assertEqual(result.points, Decimal(10))
+
+    def test_fill_slots_maximizes_filled_slots_before_points(self) -> None:
+        # one RB for two slots would score more with the flex player, but both slots must be filled
+        slots = [slot("RB-1", "RB"), slot("FLEX-1", "RB", "WR")]
+        roster = [player("rb", "RB", "20"), player("wr", "WR", "-1")]
+        result = maximize_lineup(slots, roster, fill_slots=True)
+        self.assertEqual(len(result.assignments), 2)
+        self.assertEqual(result.points, Decimal(19))
+
+    def test_fill_slots_equals_default_when_all_points_are_positive(self) -> None:
+        slots = [slot("FLEX-1", "RB", "WR", "TE"), slot("REC_FLEX-1", "WR", "TE")]
+        roster = [player("rb", "RB", "30"), player("wr", "WR", "25"), player("te", "TE", "10")]
+        self.assertEqual(maximize_lineup(slots, roster), maximize_lineup(slots, roster, fill_slots=True))
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class FillSlotsNeverMismatchTests(unittest.TestCase):
+    def test_default_keeps_empty_slot_for_only_negative(self) -> None:
+        result = maximize_lineup([slot("RB-1", "RB")], [player("a", "RB", "-2")])
+        self.assertEqual(0, len(result.assignments if hasattr(result, "assignments") else result))
+
+    def test_fill_never_uses_ineligible_player(self) -> None:
+        result = maximize_lineup([slot("RB-1", "RB")], [player("q", "QB", "9")], fill_slots=True)
+        self.assertEqual(0, len(result.assignments if hasattr(result, "assignments") else result))

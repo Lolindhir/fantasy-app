@@ -3759,3 +3759,24 @@ decisions:
       (data-meta Models.PlayerContribution, all seasons) and the product is written compact with the weekly Rows by the existing writers league-live.yml (running season, fail-soft) and
       update-history.yml (completed seasons, fail-soft) through tools/derived_data.py materialize; completed seasons are part of the read-only restore probe. Only the path prefix
       data-derived/player-season-points is added; no new workflow, credential or permission, and a data-derived-only commit triggers no deploy. Rollback: remove the prefix and the call from both workflows.
+
+  - id: ADR-111
+    title: Best teams are a Shared Derived product with the central model best-team-v1
+    status: accepted
+    context: >-
+      Best-team analyses (Issue #1959 package C3) need the lineup of the best players per season from the persisted player-season-points product. A second selection inside a
+      consumer or inside the later award ideas (Issue #1919) would create two owners.
+    decision: >-
+      A new Shared Derived product data-derived/best-teams/<CanonicalLeagueID>/<Season>.json is the sole owner of the best-team selection; award and record ideas read from it.
+      The central, league-independent, versioned model best-team-v1 (data-meta Models.BestTeam, all seasons) selects per metric (ScoredPoints = starters, NonStarterPoints = bench,
+      RosteredPoints = whole roster time on Sleeper basis), scope (league, team) and period (phase regular, playoffs, season; Period.Kind is open for a later week) one main lineup
+      with equal-point swaps per slot, one position per candidate by majority of weekly rows, every slot with an eligible candidate filled (optimizer opt-in fill_slots, default for all
+      other callers unchanged). Inputs are only the persisted player-season-points document (digest and coverage carried) and the league-season slots through the central resolver.
+      Each lineup entry is a membership row with the stable key Season, Period, Scope, roster, Metric, SlotID, player, so counting a player is an aggregation. No all-time best team,
+      no NFL total or free-agent team in v1. The write prefix data-derived/best-teams for the existing writers league-live.yml and update-history.yml is an elevated effect and
+      was approved by Robert on 2026-12-22 (decision card). Rollback: remove the prefix and the materializer call from both workflows.
+    consequences:
+      positive:
+        - One neutral selection for App, Fantasy Management and chat analyses; per-player counts without a second product.
+      negative:
+        - About 200 KB per season document; a best-team sum is not comparable to team totals (CustomPoints are not attributed to players).

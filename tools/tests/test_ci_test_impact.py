@@ -204,6 +204,10 @@ class RoutingTests(unittest.TestCase):
                      "tools/derived_data_lib/models/player_contribution/v1.py"):
             self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(self.choose(path)["selected"]), path)
 
+    def test_best_teams_product_selects_derived_fast_families(self):
+        for path in ("tools/derived_data_lib/best_teams.py", "tools/best_teams_sources.py", "tools/derived_data_lib/models/best_team/v1.py"):
+            self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(self.choose(path)["selected"]), path)
+
     def test_league_teams_product_selects_derived_fast_families(self):
         selected = set(self.choose("tools/derived_data_lib/league_teams.py")["selected"])
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)

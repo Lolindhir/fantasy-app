@@ -1,0 +1,45 @@
+schemaVersion: 1
+status: active
+product: best-teams
+purpose: >-
+  Shared Derived contract of the season best teams (Issue #1959 package C3, ADR-110 amendment). The product is the single owner of the best-team
+  selection; later award or record ideas (Issue #1919) read from it and never select a second time.
+physicalPath: data-derived/best-teams/<CanonicalLeagueID>/<Season>.json
+model:
+  id: best-team-v1
+  selection: data-meta Models.BestTeam (all seasons), immutable after first productive use
+  rules: tools/derived_data_lib/models/best_team/v1.py
+input: >-
+  Only the persisted product player-season-points of the same league season (identity checked, sha256 of its bytes stored as Source.Digest) and the
+  lineup slots of the league season through the central slot resolver (team_week_performance_sources.resolve_slots_from_league). No other input;
+  a missing or unreadable input publishes nothing and keeps the last product.
+axes:
+  metric:
+    ScoredPoints: Starters (candidate needs at least one started week in the period)
+    NonStarterPoints: Bench (at least one non-starter week)
+    RosteredPoints: The whole rostered time, the team total on Sleeper basis (at least one rostered week)
+    notDeliveredYet: NFL total and free agents; they need the position of every player in player-season-points plus PlayerWeekFantasy for weeks
+  scope: league (every player once over all teams) and team (the points a roster scored while it owned the player)
+  period:
+    delivered: Kind phase with Phase regular, playoffs, season
+    reserved: A further Kind week (and later others) is an additive value of Period.Kind; no contract break. The weekly team best ball stays in TeamWeekPerformance and is not rebuilt here.
+selection:
+  - Every slot with an eligible candidate is filled, negative points included (optimizer opt-in fill_slots; default behaviour of all other callers unchanged); a slot without an eligible candidate stays empty and is named in UnfilledSlotIDs.
+  - One position per candidate, scope and phase by the majority of its weekly rows; a tie takes the alphabetically first position and sets PositionTie.
+  - Ties at a cut-off place give one main lineup (deterministic by player ID) plus the unchosen candidates with exactly the same points as EqualSwaps per slot.
+  - No all-time best team (slot definitions differ per season). Idle starter points (byes) are not started points. A best-team sum is never comparable to a team total (CustomPoints are not attributed to players).
+playerCounting: >-
+  Every Lineup entry is a membership row with the stable key Season, Period, Scope, CanonicalLeagueRosterID, Metric, SlotID and CanonicalPlayerID, carrying
+  Points and EqualSwaps. Counting how often a player stood in a best team (for example per week once the week period exists, or across seasons) is a plain
+  aggregation over these rows. A separate player history is not part of v1; if wanted later it follows the pattern of PlayerAwardHistory.
+coverage: Source.Coverage and Source.LeagueScoredWeek / StatsFinalWeek are carried; a partial source gives a partial product, never invented players.
+publication:
+  writers: league-live.yml (running season, fail-soft) and update-history.yml (completed seasons, fail-soft), after player-season-points, via tools/derived_data.py materialize --product best-teams
+  prefix: data-derived/best-teams (elevated effect, approved by Robert 2026-12-22)
+  restore: completed seasons are rebuilt in the read-only restore probe after player-season-points; the running season is a snapshot and skipped
+  noOp: written only on a byte difference; a data-derived-only commit triggers no deploy
+membershipKey: Season, Period (Kind, Phase, later Week), Scope, CanonicalLeagueRosterID, Metric, SlotID, CanonicalPlayerID; unique within a document (tested).
+invalidation: Digest of the player-season-points document, league.json RosterPositions and the selected model ID; any change recomputes the season.
+semantics: UnfilledSlotIDs means no legal candidate for that slot. A best-team sum is not comparable with team results (CustomPoints are not attributed to players).
+rollback: Remove the prefix and the materializer call from both workflows; generated files stay inert or are removed by a normal commit.
+nonGoals: ["App file", "Angular view", "award or record rules (Issue 1919)", "NFL total", "free-agent team", "week period delivery"]

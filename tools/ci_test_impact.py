@@ -287,6 +287,7 @@ CONTRACT_ROUTES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "player-identity.yaml": (frozenset(), frozenset()),  # path fixture in test_nfl_source_publication_legacy (Core)
     "player-scoring-reconciliation.yaml": (frozenset(), frozenset()),
     "player-season-points.yaml": (frozenset(), frozenset()),
+    "best-teams.yaml": (frozenset(), frozenset()),
     "player-valuation.yaml": (frozenset(), frozenset()),
     "player-week-fantasy.yaml": (frozenset(), frozenset()),
     "players-read-model.yaml": (frozenset(), frozenset()),
@@ -360,6 +361,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Awards-records-foundation"
     if path == "tools/derived_data_lib/league_records.py" or path.startswith("tools/league_records"):
         return {"league-pwf-twp", "consumer-restore"}, "League-records-product"
+    if path in {"tools/derived_data_lib/best_teams.py", "tools/best_teams_sources.py"} or path.startswith("tools/derived_data_lib/models/best_team/"):
+        return {"league-pwf-twp", "consumer-restore"}, "Best-teams-product"
     if path in {"tools/derived_data_lib/player_season_points.py", "tools/player_season_points_sources.py"} or path.startswith("tools/derived_data_lib/models/player_contribution/"):
         return {"league-pwf-twp", "consumer-restore"}, "Player-season-points-product"
     if path == "tools/derived_data_lib/league_teams.py":
@@ -415,7 +418,7 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Derived-consumer-implementation"
     if path.startswith(("tools/nfl_games", "tools/nfl_game_details", "tools/nfl_game_detail_preview", "tools/derived_data", "tools/derived_clean_root_audit", "tools/player_valuation",
                         "tools/decision_windows", "tools/matchup_context", "tools/league_history", "tools/league_lifecycle", "tools/league_standings", "tools/league_live_derived", "tools/league_live_shadow_gate", "tools/league_live_output_revision_audit", "tools/league_live_run_receipt_audit",
-                        "tools/app_delivery", "tools/schedule_archive", "tools/nfl_schedule_app_publish", "tools/nfl_schedule_parity", "tools/espn_schedule_snapshot", "tools/weekly_recaps", "tools/season_statistics", "tools/league_schedule_outlook", "tools/rivalry", "tools/league_matchup_roster_sources", "tools/trade_review", "tools/player_season_points", "tools/players_read_model", "tools/players_app_publish", "tools/team_cap_outlook_app_publish", "tools/team_injury_impact", "tools/team_seasons_app_publish", "tools/league_teams", "tools/injury_impact_app_publish", "tools/nfl_player_availability", "tools/player_injury_history")):
+                        "tools/app_delivery", "tools/schedule_archive", "tools/nfl_schedule_app_publish", "tools/nfl_schedule_parity", "tools/espn_schedule_snapshot", "tools/weekly_recaps", "tools/season_statistics", "tools/league_schedule_outlook", "tools/rivalry", "tools/league_matchup_roster_sources", "tools/trade_review", "tools/player_season_points", "tools/best_teams", "tools/players_read_model", "tools/players_app_publish", "tools/team_cap_outlook_app_publish", "tools/team_injury_impact", "tools/team_seasons_app_publish", "tools/league_teams", "tools/injury_impact_app_publish", "tools/nfl_player_availability", "tools/player_injury_history")):
         return {"league-pwf-twp", "consumer-restore"}, "Derived-consumer-implementation"
     if path.startswith("public/requests/") and path.endswith((".ps1", ".psm1")):
         return ALL.copy(), "PowerShell-generator-shared"
