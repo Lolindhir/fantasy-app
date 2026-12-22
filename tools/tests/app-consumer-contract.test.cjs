@@ -22,7 +22,7 @@ require.extensions['.ts'] = (module, filename) => {
 const load = name => require(path.join(ROOT, 'src/app', name));
 const { verifyTeamCapOutlook } = load('core/models/team-cap-outlook.models.ts');
 const { mapRawLeagueSummary } = load('core/mappers/league.mapper.ts');
-const { currentStatisticsByTeam, archivedStatisticsByTeam } = load('shared/utils/season-statistics-view.util.ts');
+const { currentStatisticsByTeam, archivedStatisticsByTeam, availableFormatModes, formatTeamsByMode, formatWeekRow, formatRankDelta } = load('shared/utils/season-statistics-view.util.ts');
 const { validMatchups, validRecaps, validContext } = load('shared/utils/season-schedule-validation.util.ts');
 const { buildLineupEfficiencyLookup } = load('shared/utils/lineup-efficiency.util.ts');
 const { enrichFantasyGameContextWithProjections: join } = load('core/utils/fantasy-context-projections.util.ts');
@@ -68,8 +68,48 @@ function checkSchedule(matchups, recaps) {
   }
 }
 
+function checkFormats(doc) {
+  const coverages = ['complete', 'partial', 'none'];
+  assert.ok([2, 3].includes(doc.SchemaVersion), 'unsupported SchemaVersion');
+  if (!doc.Formats) {
+    // Schema 2 or fail-soft: the consumer must hide the switch.
+    assert.deepEqual(availableFormatModes(doc), []);
+    return;
+  }
+  assert.equal(doc.SchemaVersion, 3);
+  assert.ok(nonblank(doc.Formats.Model));
+  for (const mode of ['Actual', 'BestBall', 'Median', 'BestBallMedian']) {
+    const data = doc.Formats.Modes[mode];
+    assert.ok(data, `mode ${mode} missing`);
+    const teams = formatTeamsByMode(doc, mode);
+    assert.ok(teams, `mode ${mode} inconsistent with the season teams`);
+    for (const team of data.Teams) {
+      assert.ok(coverages.includes(team.Coverage));
+      assert.ok(Number.isSafeInteger(team.CoveredWeeks));
+      assert.ok(finiteOrNull(team.PointsFor) && finiteOrNull(team.WinPct) && finiteOrNull(team.RankDelta));
+      // Missing evidence must be null, never a fabricated zero.
+      if (team.Coverage === 'none') assert.equal(team.Wins, null);
+      if (team.Coverage !== 'complete') assert.equal(formatRankDelta(team).hidden, true);
+    }
+    unique(data.Weeks, w => String(w.Week));
+    for (const week of data.Weeks) {
+      assert.ok(coverages.includes(week.Coverage));
+      unique(week.Teams, t => String(t.TeamID));
+      for (const row of week.Teams) {
+        assert.ok(finiteOrNull(row.Points) && finiteOrNull(row.LeagueMedian));
+        assert.equal(formatWeekRow(doc, mode, week.Week, row.TeamID), row);
+      }
+    }
+  }
+  // BestBallMedian is loaded but never offered.
+  assert.ok(!availableFormatModes(doc).includes('BestBallMedian'));
+  assert.ok(availableFormatModes(doc).includes('Actual'));
+  assert.equal(formatTeamsByMode({ ...doc, Teams: doc.Teams.slice(1) }, 'Actual'), null);
+}
+
 function checkStats(doc, requested, current = false) {
   assert.equal(String(doc.Season), requested);
+  checkFormats(doc);
   assert.ok(Number.isSafeInteger(doc.RegularSeasonGames) && doc.RegularSeasonGames > 0);
   assert.ok(Number.isSafeInteger(doc.AsOf.CompletedWeeks));
   unique(doc.Teams, t => String(t.TeamID));

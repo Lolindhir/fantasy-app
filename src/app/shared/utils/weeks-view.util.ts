@@ -27,6 +27,8 @@ export interface WeeksSeasonOption {
   contextPath?: string | null;
   /** NFL schedule archive of the season (Issue #1760); null for the current season (NflSchedule.json) or when absent. */
   nflSchedulePath?: string | null;
+  /** Archived SeasonStatistics of the season (league formats, Issue #1948); null/absent for the current season or when missing. */
+  statisticsPath?: string | null;
 }
 
 export interface WeekTab {
@@ -128,6 +130,9 @@ export function buildWeeksSeasonOptions(
         : null,
       nflSchedulePath: entry.Resources.NflSchedule?.Exists === true
         ? entry.Resources.NflSchedule.Path || null
+        : null,
+      statisticsPath: entry.Resources.SeasonStatistics?.Exists === true
+        ? entry.Resources.SeasonStatistics.Path || null
         : null
     }));
 
