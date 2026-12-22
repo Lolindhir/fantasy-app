@@ -65,3 +65,88 @@
   font-size: 0.95rem;
   color: #475569;
 }
+
+.season-formats {
+  margin-top: 12px;
+}
+
+.season-formats-tag {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.season-formats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.season-formats-table th,
+.season-formats-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+}
+
+.season-formats-table th.num,
+.season-formats-table td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.season-formats-table th {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.season-formats-record {
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.season-formats-note {
+  margin: 6px 2px 0;
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.season-formats-rank {
+  display: inline-block;
+  min-width: 1.2em;
+  margin-right: 6px;
+  text-align: right;
+}
+
+.season-formats-table td:first-child {
+  max-width: 0;
+  width: 40%;
+}
+
+.season-formats-table td:first-child ::ng-deep * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 520px) {
+  .season-formats-table {
+    font-size: 0.78rem;
+  }
+
+  .season-formats-table th,
+  .season-formats-table td {
+    padding: 4px 3px;
+  }
+
+  .season-formats-rank {
+    margin-right: 3px;
+  }
+}

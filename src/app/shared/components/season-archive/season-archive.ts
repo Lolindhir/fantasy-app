@@ -6,9 +6,13 @@ import { PlayoffBracketComponent } from '../playoff-bracket/playoff-bracket';
 import type { PlayoffBracketView } from '../../utils/playoff-bracket-view.util';
 import { SeasonStandingsTableComponent } from '../season-standings-table/season-standings-table';
 import { SeasonAwardsComponent } from '../season-awards/season-awards';
+import { TeamIdentityComponent, type TeamIdentitySubject } from '../team-identity/team-identity';
+import type { SeasonStatisticsReadModel } from '../../../core/models/season-statistics.models';
+import { availableFormatModes, formatCoverageNote, formatModeRecord, formatSeasonWeeks, formatTeamsByMode } from '../../utils/season-statistics-view.util';
 import { SeasonResultsComponent } from '../season-results/season-results';
 import { SharedMaterialImports } from '../../shared-material-imports';
 import type {
+  SeasonHistoryRegularSeasonRow,
   SeasonHistorySeasonViewModel,
   SeasonHistoryViewModel,
   SeasonResultsViewModel
@@ -24,7 +28,8 @@ import type {
     SeasonResultsComponent,
     PlayoffBracketComponent,
     SeasonAwardsComponent,
-    SeasonStandingsTableComponent
+    SeasonStandingsTableComponent,
+    TeamIdentityComponent
   ],
   templateUrl: './season-archive.html',
   styleUrl: './season-archive.scss'
@@ -35,6 +40,46 @@ export class SeasonArchiveComponent {
   @Input() expandedSeason: string | null = null;
   /** Generated playoff bracket per archived season (Matchups file of that season); a season without one shows none. */
   @Input() brackets: ReadonlyMap<string, PlayoffBracketView> | null | undefined;
+
+  /** Archived season statistics per season; only used for the small format comparison (fail-soft, optional). */
+  @Input() formatStats: ReadonlyMap<string, SeasonStatisticsReadModel> | null | undefined;
+
+  /** Hypothetical Best Ball and Median positions next to the real place of a completed season; null without usable Formats data. */
+  formatComparison(season: SeasonHistorySeasonViewModel): SeasonFormatComparison | null {
+    const stats = this.formatStats?.get(season.season);
+    if (!stats || !stats.IsCompleted || String(stats.Season) !== season.season) return null;
+    const modes = availableFormatModes(stats);
+    const bestBall = modes.includes('BestBall') ? formatTeamsByMode(stats, 'BestBall') : null;
+    const median = modes.includes('Median') ? formatTeamsByMode(stats, 'Median') : null;
+    if (!bestBall && !median) return null;
+    const weeks = formatSeasonWeeks(stats);
+    const cell = (mode: 'BestBall' | 'Median', teams: ReturnType<typeof formatTeamsByMode>, teamId: string | number): SeasonFormatCell | null => {
+      const team = teams?.get(String(teamId));
+      if (!team || team.Coverage === 'none') return null;
+      const note = formatCoverageNote(mode, team, weeks);
+      return {
+        rank: team.Rank,
+        record: formatModeRecord(team),
+        title: note ? note.detail : 'Hypothetical, regular season only.',
+        partial: !!note
+      };
+    };
+    const rows = season.regularSeasonStandings.map(row => ({
+      row,
+      bestBall: cell('BestBall', bestBall, row.teamId),
+      median: cell('Median', median, row.teamId)
+    }));
+    return { hasBestBall: !!bestBall, hasMedian: !!median, hasPartial: rows.some(r => r.bestBall?.partial || r.median?.partial), rows };
+  }
+
+  identity(row: SeasonHistoryRegularSeasonRow): TeamIdentitySubject {
+    return {
+      TeamID: Number(row.teamId),
+      Team: row.teamName ?? '',
+      Owner: row.owner,
+      Avatar: row.teamAvatar || 'assets/default-team-avatar.png'
+    };
+  }
 
   bracketOf(season: string): PlayoffBracketView | null {
     return this.brackets?.get(season) ?? null;
@@ -73,4 +118,18 @@ export class SeasonArchiveComponent {
     };
   }
 
+}
+
+export interface SeasonFormatCell {
+  rank: number | null;
+  record: string;
+  title: string;
+  partial: boolean;
+}
+
+export interface SeasonFormatComparison {
+  hasBestBall: boolean;
+  hasMedian: boolean;
+  hasPartial: boolean;
+  rows: { row: SeasonHistoryRegularSeasonRow; bestBall: SeasonFormatCell | null; median: SeasonFormatCell | null }[];
 }

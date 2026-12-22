@@ -39,6 +39,36 @@
           [season]="season.season"
         ></app-season-standings-table>
       </section>
+
+      <section *ngIf="formatComparison(season) as formats" class="season-block season-formats" data-archive-formats>
+        <div class="season-block-heading"><h3>Regular season in other formats <span class="season-formats-tag">Hypothetical</span></h3></div>
+        <table class="season-formats-table">
+          <thead>
+            <tr>
+              <th scope="col">Team</th>
+              <th scope="col" class="num">Standard</th>
+              <th scope="col" class="num" *ngIf="formats.hasBestBall">Best Ball</th>
+              <th scope="col" class="num" *ngIf="formats.hasMedian">Median</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of formats.rows">
+              <td>
+                <app-team-identity [team]="identity(item.row)" [elements]="['logo', 'name']" [season]="season.season" size="small"></app-team-identity>
+              </td>
+              <td class="num"><strong class="season-formats-rank">{{ item.row.place }}</strong><span class="season-formats-record">{{ item.row.record ?? '–' }}</span></td>
+              <td class="num" *ngIf="formats.hasBestBall" [attr.title]="item.bestBall?.title">
+                <ng-container *ngIf="item.bestBall as cell; else none"><strong class="season-formats-rank">{{ cell.rank ?? '–' }}</strong><span class="season-formats-record">{{ cell.record }}</span><span *ngIf="cell.partial">*</span></ng-container>
+              </td>
+              <td class="num" *ngIf="formats.hasMedian" [attr.title]="item.median?.title">
+                <ng-container *ngIf="item.median as cell; else none"><strong class="season-formats-rank">{{ cell.rank ?? '–' }}</strong><span class="season-formats-record">{{ cell.record }}</span><span *ngIf="cell.partial">*</span></ng-container>
+              </td>
+              <ng-template #none><span>–</span></ng-template>
+            </tr>
+          </tbody>
+        </table>
+        <p class="season-formats-note">Rank and record per format. Best Ball and Median are hypothetical; the real standings above are unchanged.<ng-container *ngIf="formats.hasPartial"> * Not every week has data.</ng-container></p>
+      </section>
     </mat-expansion-panel>
   </mat-accordion>
 </section>

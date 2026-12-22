@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { forkJoin, of, type Observable } from 'rxjs';
 
+import type { SeasonStatisticsReadModel } from '../../core/models/season-statistics.models';
 import { currentStatisticsByTeam } from '../../shared/utils/season-statistics-view.util';
 import { buildInjuryImpactByTeam } from '../../shared/utils/injury-impact-view.util';
 import { DataService } from '../../core/services/data.service';
@@ -42,7 +43,7 @@ export class StandingsPageComponent {
 
   /** The regular-season table stays reachable while the bracket leads; the user can fold it away. */
 
-  vm$ = forkJoin({ league: this.dataService.getLeagueSummary(), outlook: this.dataService.getScheduleOutlook().pipe(catchError(() => of(null))), stats: this.dataService.getSeasonStatistics().pipe(catchError(() => of(null))), injury: this.dataService.getInjuryImpact(), matchups: this.dataService.getMatchups().pipe(catchError(() => of(null))), pastBrackets: this.loadPastBrackets() }).pipe(
+  vm$ = forkJoin({ league: this.dataService.getLeagueSummary(), outlook: this.dataService.getScheduleOutlook().pipe(catchError(() => of(null))), stats: this.dataService.getSeasonStatistics().pipe(catchError(() => of(null))), injury: this.dataService.getInjuryImpact(), matchups: this.dataService.getMatchups().pipe(catchError(() => of(null))), pastBrackets: this.loadPastBrackets(), formatStats: this.dataService.getAllSeasonStatistics().pipe(map(result => result.bySeason), catchError(() => of(new Map<string, SeasonStatisticsReadModel>()))) }).pipe(
     switchMap(context => {
       const hasArchiveAwards = context.league.Standings.some(standing =>
         /^\d{4}$/.test(standing.Season) && standing.Season !== context.league.Season
@@ -55,7 +56,7 @@ export class StandingsPageComponent {
         : of({ catalog: null, lookup: null });
       return presentation.pipe(map(awardContext => ({ ...context, awardContext })));
     }),
-    map(({ league, outlook, stats, injury, matchups, pastBrackets, awardContext }) => {
+    map(({ league, outlook, stats, injury, matchups, pastBrackets, formatStats, awardContext }) => {
       const teams = league.Teams;
       const configuredPlayoffTeams = league.Settings?.['playoff_teams'];
       const playoffTeams = typeof configuredPlayoffTeams === 'number'
@@ -86,6 +87,7 @@ export class StandingsPageComponent {
         playoffTeams,
         playoffOdds: resolvePlayoffOdds(outlook, league.Season),
         pastBrackets,
+        formatStats,
         seasonHistory: filterArchivedSeasons(history, currentSeason, archivedCurrent)
       };
     })
