@@ -223,6 +223,18 @@
         <p class="stats-card__meta">{{ vm.upsetChanceText(upset) }}</p>
       </div>
     </article>
+    <ng-container *ngIf="variant === 'whatif'">
+      <app-playoff-replay
+        *ngIf="vm.replay(season, activeMode(vm)) as replay"
+        [data]="replay"
+        [identities]="replayIdentities(vm, season)"
+        [season]="season"
+        [modeLabel]="formatModeLabel(activeMode(vm))"
+      ></app-playoff-replay>
+      <ng-container *ngIf="vm.replayEmpty(season, activeMode(vm)) as empty">
+        <p class="season-stats__note" *ngIf="empty.kind !== 'missing'">Playoff replay: {{ empty.text }}</p>
+      </ng-container>
+    </ng-container>
   </section>
 
   <ng-template #noData><p class="season-stats__empty">No season statistics are available yet.</p></ng-template>

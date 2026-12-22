@@ -4,15 +4,17 @@ import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
-import type { LeagueFormatMode, LeagueFormatTeam, SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../../../core/models/season-statistics.models';
+import type { LeagueFormatMode, LeagueFormatTeam, PlayoffReplayMode, SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../../../core/models/season-statistics.models';
 import { awardPresentation, renderAwardRuleTemplate, type AwardPresentation } from '../../../../core/models/award-catalog.models';
 import { DataService } from '../../../../core/services/data.service';
 import { LeagueFormatCoverageBadgeComponent } from '../../../../shared/components/league-format-switch/league-format-coverage-badge';
+import { PlayoffReplayComponent } from '../../../../shared/components/playoff-replay/playoff-replay';
 import { LeagueFormatSwitchComponent } from '../../../../shared/components/league-format-switch/league-format-switch';
 import { TeamIdentityComponent, type TeamIdentityElement, type TeamIdentitySubject } from '../../../../shared/components/team-identity/team-identity';
 import { TeamSeasonService } from '../../../../shared/services/team-season.service';
 import { PositionStylePipe } from '../../../../shared/pipes/position-style.pipe';
 import { buildInjuryImpactByTeam, type TeamInjuryImpactView } from '../../../../shared/utils/injury-impact-view.util';
+import { playoffReplayEmpty, playoffReplayMode, type PlayoffReplayEmpty } from '../../../../shared/utils/playoff-replay-view.util';
 import { buildSeasonHistory } from '../../../../shared/utils/league-standings-view.util';
 import {
   buildSeasonUpsetCard,
@@ -75,6 +77,10 @@ interface SeasonStatsViewModel {
   modes(season: string): LeagueFormatMode[];
   /** Product rows of one mode by TeamID; null when unavailable. */
   formatTeams(season: string, mode: LeagueFormatMode): Map<string, LeagueFormatTeam> | null;
+  /** Hypothetical playoff replay of a mode; null when the file has none or it is unavailable. */
+  replay(season: string, mode: LeagueFormatMode): PlayoffReplayMode | null;
+  /** Why no replay is shown (friendly empty state); 'missing' hides the section. */
+  replayEmpty(season: string, mode: LeagueFormatMode): PlayoffReplayEmpty | null;
   /** Weeks the coverage notes refer to. */
   formatWeeks(season: string): number | null;
   /** NFL team logo by canonical abbreviation. */
@@ -87,7 +93,7 @@ const DEFAULT_AVATAR = 'assets/default-team-avatar.png';
 @Component({
   selector: 'app-stats-season-tab',
   standalone: true,
-  imports: [CommonModule, RouterLink, TeamIdentityComponent, PositionStylePipe, LeagueFormatSwitchComponent, LeagueFormatCoverageBadgeComponent],
+  imports: [CommonModule, RouterLink, TeamIdentityComponent, PositionStylePipe, LeagueFormatSwitchComponent, LeagueFormatCoverageBadgeComponent, PlayoffReplayComponent],
   templateUrl: './season-tab.html',
   styleUrl: './season-tab.scss'
 })
@@ -162,6 +168,8 @@ export class SeasonTabComponent {
         nflLogos: new Map(nflTeams.filter(team => team.Logo).map(team => [team.ID, team.Logo])),
         modes: season => availableFormatModes(statsDocs.get(season)),
         formatTeams: (season, mode) => formatTeamsByMode(statsDocs.get(season), mode),
+        replay: (season, mode) => playoffReplayMode(statsDocs.get(season), mode),
+        replayEmpty: (season, mode) => playoffReplayEmpty(statsDocs.get(season), mode),
         formatWeeks: season => formatSeasonWeeks(statsDocs.get(season)),
         rows: season => {
           const cached = cache.get(season);
@@ -216,6 +224,11 @@ export class SeasonTabComponent {
     this.mode = mode;
     this.expandedTeamId = null;
     if (['winpct', 'pf', 'pa'].includes(this.sortKey) && mode === 'Actual') this.sortKey = 'place';
+  }
+
+  /** Season identities by TeamID for the replayed bracket. */
+  replayIdentities(vm: SeasonStatsViewModel, season: string): Map<number, SeasonStatsRow['identity']> {
+    return new Map(vm.rows(season).map(row => [Number(row.teamId), row.identity]));
   }
 
   /** Product values of the row in the active alternative format; null in Standard or when missing. */
