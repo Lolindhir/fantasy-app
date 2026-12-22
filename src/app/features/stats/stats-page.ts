@@ -23,7 +23,8 @@ export const STATS_TABS: readonly StatsTab[] = [
   { id: 'season', label: 'Season' },
   { id: 'head-to-head', label: 'Head-to-Head' },
   { id: 'player-awards', label: 'Player Awards' },
-  { id: 'weekly', label: 'Weekly' }
+  { id: 'weekly', label: 'Weekly' },
+  { id: 'what-if', label: 'What If' }
 ];
 
 @Component({

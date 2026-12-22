@@ -80,7 +80,7 @@ describe('SeasonTabComponent league formats (Issue #1948)', () => {
     PointsFor: 300, PointsAgainst: 280, Rank: rank, RankDelta: 0, ...extra
   });
 
-  async function setup(formats: boolean) {
+  async function setup(formats: boolean, variant: 'season' | 'whatif' = 'whatif') {
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
       'getLeagueSummary', 'getInjuryImpact', 'getNflTeams', 'getAllSeasonStatistics', 'getAwardCatalog', 'getLeagueRecords'
     ]);
@@ -112,6 +112,7 @@ describe('SeasonTabComponent league formats (Issue #1948)', () => {
         { provide: TeamSeasonService, useValue: { getLookup: () => of(null) } }]
     });
     const fixture = TestBed.createComponent(SeasonTabComponent);
+    fixture.componentInstance.variant = variant;
     const vm = await firstValueFrom(fixture.componentInstance.vm$);
     return { component: fixture.componentInstance, vm };
   }
@@ -129,6 +130,27 @@ describe('SeasonTabComponent league formats (Issue #1948)', () => {
     expect(component.rankDelta(vm, first).hidden).toBe(true);
     component.selectMode('Actual');
     expect(component.sortedRows(vm).map(row => row.teamId)).toEqual(['1', '2']);
+  });
+
+  it('keeps the Season table real and only adds Best Ball and Median as extra facts', async () => {
+    const { component, vm } = await setup(true, 'season');
+    component.selectMode('BestBall');
+    expect(component.activeMode(vm)).toBe('Actual');
+    expect(component.sortedRows(vm).map(row => row.teamId)).toEqual(['1', '2']);
+    const extra = component.extraFormats(vm, vm.rows('2026')[0]);
+    expect(extra?.bestBall?.PointsFor).toBe(300);
+    expect(extra?.median).not.toBeNull();
+    expect(extra?.notes.length).toBe(1);
+  });
+
+  it('shows no extra facts in the What-if view', async () => {
+    const { component, vm } = await setup(true);
+    expect(component.extraFormats(vm, vm.rows('2026')[0])).toBeNull();
+  });
+
+  it('shows no extra facts without Formats', async () => {
+    const { component, vm } = await setup(false, 'season');
+    expect(component.extraFormats(vm, vm.rows('2026')[0])).toBeNull();
   });
 
   it('hides the switch and stays Classic without Formats (fail-soft)', async () => {

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -109,7 +109,13 @@ export class SeasonTabComponent {
   readonly formatMedianRecord = formatMedianRecord;
   readonly formatRankDelta = formatRankDelta;
 
-  /** Selected league format; Classic is the real table. */
+  /**
+   * 'season' is the real table with Best Ball and Median only as extra facts in the row details;
+   * 'whatif' replays the season in another format (Classic / Best Ball / Median) as a separate, hypothetical view (Issue #1948).
+   */
+  @Input() variant: 'season' | 'whatif' = 'season';
+
+  /** Selected league format in the What-if view; Classic is the real table. */
   mode: LeagueFormatMode = 'Actual';
 
   selectedSeason: string | null = null;
@@ -203,7 +209,7 @@ export class SeasonTabComponent {
   /** Mode in effect: the chosen one when the season's file serves it, otherwise Classic. */
   activeMode(vm: SeasonStatsViewModel): LeagueFormatMode {
     const season = this.activeSeason(vm);
-    return season && this.mode !== 'Actual' && vm.modes(season).includes(this.mode) ? this.mode : 'Actual';
+    return this.variant === 'whatif' && season && this.mode !== 'Actual' && vm.modes(season).includes(this.mode) ? this.mode : 'Actual';
   }
 
   selectMode(mode: LeagueFormatMode): void {
@@ -217,6 +223,19 @@ export class SeasonTabComponent {
     const mode = this.activeMode(vm);
     const season = this.activeSeason(vm);
     return mode === 'Actual' || !season ? null : (vm.formatTeams(season, mode)?.get(row.teamId) ?? null);
+  }
+
+  /** Best Ball and Median facts of a row as plain extra information in the Season details; null when the file has neither. */
+  extraFormats(vm: SeasonStatsViewModel, row: SeasonStatsRow): { bestBall: LeagueFormatTeam | null; median: LeagueFormatTeam | null; notes: FormatCoverageNote[] } | null {
+    const season = this.activeSeason(vm);
+    if (!season || this.variant !== 'season') return null;
+    const bestBall = vm.formatTeams(season, 'BestBall')?.get(row.teamId) ?? null;
+    const median = vm.formatTeams(season, 'Median')?.get(row.teamId) ?? null;
+    if (!bestBall && !median) return null;
+    const weeks = vm.formatWeeks(season);
+    const notes = [formatCoverageNote('BestBall', bestBall, weeks), formatCoverageNote('Median', median, weeks)]
+      .filter((note): note is FormatCoverageNote => note !== null);
+    return { bestBall, median, notes };
   }
 
   coverageNote(vm: SeasonStatsViewModel, row: SeasonStatsRow): FormatCoverageNote | null {
@@ -235,11 +254,20 @@ export class SeasonTabComponent {
     return mode === 'Actual' ? 3 : mode === 'BestBall' ? (mobile ? 4 : 6) : (mobile ? 2 : 4);
   }
 
+  /** Injury and efficiency columns belong to the real Season table, not to the hypothetical What-if view. */
+  showInjury(vm: SeasonStatsViewModel): boolean {
+    return this.variant === 'season' && vm.hasInjuryImpact;
+  }
+
+  showEfficiency(vm: SeasonStatsViewModel): boolean {
+    return this.variant === 'season' && vm.hasEfficiency;
+  }
+
   groupOptions(vm: SeasonStatsViewModel): GroupOption[] {
     return [
       { id: 'record', label: 'Record' },
-      ...(vm.hasInjuryImpact ? [{ id: 'injury' as const, label: 'Injuries' }] : []),
-      ...(vm.hasEfficiency ? [{ id: 'efficiency' as const, label: 'Efficiency' }] : [])
+      ...(this.showInjury(vm) ? [{ id: 'injury' as const, label: 'Injuries' }] : []),
+      ...(this.showEfficiency(vm) ? [{ id: 'efficiency' as const, label: 'Efficiency' }] : [])
     ];
   }
 

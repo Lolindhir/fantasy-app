@@ -1,7 +1,7 @@
 <ng-container *ngIf="vm$ | async as vm">
   <section class="season-stats" *ngIf="activeSeason(vm) as season; else noData">
     <div class="season-stats__head">
-      <h2 class="season-stats__title">Season Stats</h2>
+      <h2 class="season-stats__title">{{ variant === 'whatif' ? 'What If' : 'Season Stats' }}</h2>
       <label class="season-stats__select">
         <span class="season-stats__select-label">Season</span>
         <select (change)="selectSeason($any($event.target).value)" aria-label="Season">
@@ -10,12 +10,12 @@
       </label>
     </div>
 
-    <div class="stats-format" *ngIf="vm.modes(season).length > 1">
+    <div class="stats-format" *ngIf="variant === 'whatif' && vm.modes(season).length > 1">
       <app-league-format-switch [modes]="vm.modes(season)" [selected]="activeMode(vm)" (modeChange)="selectMode($event)"></app-league-format-switch>
       <a class="stats-format__link" routerLink="/handbook" [queryParams]="{ section: 'Alternative_Formats' }">What is this?</a>
     </div>
-    <p class="stats-format__note" *ngIf="activeMode(vm) !== 'Actual'">
-      <strong>What if:</strong> this season replayed as {{ formatModeLabel(activeMode(vm)) }}. The real standings are unchanged.
+    <p class="stats-format__note" *ngIf="variant === 'whatif'">
+      <strong>Hypothetical:</strong> this season replayed as {{ formatModeLabel(activeMode(vm)) }}. The real standings are unchanged.
       <span *ngIf="activeMode(vm) === 'Median'">Record = head-to-head result plus result against the weekly league median.</span>
     </p>
 
@@ -34,15 +34,15 @@
       class="stats-table"
       [attr.data-group]="activeGroup(vm)"
       [style.--cols-mobile]="activeGroup(vm) === 'record' ? recordColumns(vm, true) : null"
-      [style.--cols-desktop]="recordColumns(vm) + (vm.hasInjuryImpact ? 2 : 0) + (vm.hasEfficiency ? 2 : 0)"
+      [style.--cols-desktop]="recordColumns(vm) + (showInjury(vm) ? 2 : 0) + (showEfficiency(vm) ? 2 : 0)"
       role="table"
       aria-label="Team statistics of the season"
     >
       <div class="stats-row stats-row--groups" role="row" aria-hidden="true">
         <span class="stats-lead"></span>
         <span class="stats-groupname" [style.grid-column]="'span ' + recordColumns(vm)">Record</span>
-        <span *ngIf="vm.hasInjuryImpact" class="stats-groupname" style="grid-column: span 2">Injuries</span>
-        <span *ngIf="vm.hasEfficiency" class="stats-groupname" style="grid-column: span 2">Efficiency</span>
+        <span *ngIf="showInjury(vm)" class="stats-groupname" style="grid-column: span 2">Injuries</span>
+        <span *ngIf="showEfficiency(vm)" class="stats-groupname" style="grid-column: span 2">Efficiency</span>
         <span></span>
       </div>
 
@@ -61,12 +61,12 @@
           <button type="button" class="stats-sort stats-cell g-record" role="columnheader" [attr.aria-sort]="ariaSort('luck')" (click)="sortBy('luck')" title="Wins above expectation">Luck</button>
         </ng-container>
 
-        <ng-container *ngIf="vm.hasInjuryImpact">
+        <ng-container *ngIf="showInjury(vm)">
           <button type="button" class="stats-sort stats-cell g-injury" role="columnheader" [attr.aria-sort]="ariaSort('hurt')" (click)="sortBy('hurt')" title="Average players per week whose absence cost points">Hurt</button>
           <button type="button" class="stats-sort stats-cell g-injury" role="columnheader" [attr.aria-sort]="ariaSort('lost')" (click)="sortBy('lost')" title="Points the absences cost over the season">Pts Lost</button>
         </ng-container>
 
-        <ng-container *ngIf="vm.hasEfficiency">
+        <ng-container *ngIf="showEfficiency(vm)">
           <button type="button" class="stats-sort stats-cell g-efficiency" role="columnheader" [attr.aria-sort]="ariaSort('lineup')" (click)="sortBy('lineup')" title="Share of the best possible lineup that was started">Lineup %</button>
           <button type="button" class="stats-sort stats-cell g-efficiency" role="columnheader" [attr.aria-sort]="ariaSort('delta')" (click)="sortBy('delta')" title="Points per game above or below the pregame projection">vs. Proj</button>
         </ng-container>
@@ -100,12 +100,12 @@
             <span class="stats-cell g-record stats-luck" role="cell" [ngClass]="'stats-luck--' + signClass(row.stats?.Luck)">{{ formatSigned(row.stats?.Luck) }}</span>
           </ng-template>
 
-          <ng-container *ngIf="vm.hasInjuryImpact">
+          <ng-container *ngIf="showInjury(vm)">
             <span class="stats-cell stats-strong g-injury" role="cell" [attr.title]="row.injury?.isLowerBound ? 'Some injured players have no projection' : null">{{ row.injury ? row.injury.hurtDisplay : '–' }}</span>
             <span class="stats-cell g-injury" role="cell">{{ row.injury ? row.injury.totalDisplay : '–' }}</span>
           </ng-container>
 
-          <ng-container *ngIf="vm.hasEfficiency">
+          <ng-container *ngIf="showEfficiency(vm)">
             <span class="stats-cell g-efficiency" role="cell">{{ formatPercent(row.stats?.LineupEfficiencyActual) }}</span>
             <span class="stats-cell g-efficiency stats-luck" role="cell" [ngClass]="'stats-luck--' + signClass(row.stats?.ProjectionDelta)">{{ formatSigned(row.stats?.ProjectionDelta) }}</span>
           </ng-container>
@@ -121,7 +121,7 @@
 
         <div class="stats-details" *ngIf="isExpanded(row)">
           <section class="stats-block" *ngIf="formatTeam(vm, row) as fmt">
-            <h4 class="stats-block__title">{{ formatModeLabel(activeMode(vm)) }} <span class="stats-hypo">What if</span></h4>
+            <h4 class="stats-block__title">{{ formatModeLabel(activeMode(vm)) }} <span class="stats-hypo">Hypothetical</span></h4>
             <dl class="stats-facts">
               <div><dt>Record</dt><dd>{{ formatModeRecord(fmt) }}</dd></div>
               <div *ngIf="activeMode(vm) === 'Median'"><dt>Head-to-head</dt><dd>{{ formatMatchupRecord(fmt) }}</dd></div>
@@ -145,7 +145,20 @@
             <ng-template #noRecord><p class="stats-note">No record statistics for this team in this season.</p></ng-template>
           </section>
 
-          <section class="stats-block" *ngIf="vm.hasInjuryImpact">
+          <section class="stats-block" *ngIf="extraFormats(vm, row) as ex">
+            <h4 class="stats-block__title">Best Ball &amp; Median</h4>
+            <dl class="stats-facts">
+              <div *ngIf="ex.bestBall"><dt>Best Ball Points</dt><dd>{{ formatPoints(ex.bestBall.PointsFor) }}</dd></div>
+              <div *ngIf="ex.bestBall"><dt>Expected Best Ball Wins</dt><dd>{{ formatDecimal(ex.bestBall.ExpectedWins) }}</dd></div>
+              <div *ngIf="ex.bestBall"><dt>Best Ball Luck</dt><dd [ngClass]="'stats-luck--' + signClass(ex.bestBall.Luck)">{{ formatSigned(ex.bestBall.Luck) }}</dd></div>
+              <div *ngIf="ex.bestBall"><dt>Best Ball Record</dt><dd>{{ formatModeRecord(ex.bestBall) }}</dd></div>
+              <div *ngIf="ex.median"><dt>Median Record</dt><dd>{{ formatModeRecord(ex.median) }} <small>({{ formatMatchupRecord(ex.median) }} · {{ formatMedianRecord(ex.median) }})</small></dd></div>
+            </dl>
+            <p class="stats-note stats-note--hint">Best Ball counts the best possible lineup of the full roster each week. These are extra figures; the standings above are unchanged.</p>
+            <p class="stats-note" *ngFor="let note of ex.notes">{{ note.detail }}</p>
+          </section>
+
+          <section class="stats-block" *ngIf="showInjury(vm)">
             <h4 class="stats-block__title">Injuries</h4>
             <ng-container *ngIf="row.injury as injury; else noInjury">
               <dl class="stats-facts">
@@ -180,7 +193,7 @@
             <ng-template #noInjury><p class="stats-note">No injury data for this team in this season.</p></ng-template>
           </section>
 
-          <section class="stats-block" *ngIf="vm.hasEfficiency">
+          <section class="stats-block" *ngIf="showEfficiency(vm)">
             <h4 class="stats-block__title">Efficiency</h4>
             <dl class="stats-facts" *ngIf="row.stats as s; else noEfficiency">
               <div><dt>Lineup Efficiency</dt><dd>{{ formatPercent(s.LineupEfficiencyActual) }}</dd></div>
@@ -196,12 +209,12 @@
       </ng-container>
     </div>
 
-    <p class="season-stats__note season-stats__note--mobile-only" *ngIf="vm.hasInjuryImpact && activeGroup(vm) === 'injury'">
+    <p class="season-stats__note season-stats__note--mobile-only" *ngIf="showInjury(vm) && activeGroup(vm) === 'injury'">
       <strong>Hurt</strong> is the average number of injured players per week whose absence cost the team points.
       <a routerLink="/handbook" [queryParams]="{ section: 'Injury_Impact' }">How is this calculated?</a>
     </p>
 
-    <article class="stats-card" *ngIf="vm.upset(season) as upset">
+    <article class="stats-card" *ngIf="variant === 'season' && vm.upset(season) as upset">
       <span class="stats-card__icon" aria-hidden="true">{{ vm.upsetPresentation.icon }}</span>
       <div class="stats-card__body">
         <h3 class="stats-card__title">{{ vm.upsetPresentation.label }} <span class="stats-card__week">Week {{ upset.week }}</span></h3>
