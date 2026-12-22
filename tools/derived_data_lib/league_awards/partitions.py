@@ -11,10 +11,16 @@ from typing import Any
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from ..models import registry
 from ..models.awards import v3
-from ..season_statistics import SCHEMA_VERSION as STATISTICS_SCHEMA_VERSION
+
 from ..league_standings import FACTS_SCHEMA_VERSION
 from . import adapters, catalog, contracts, weekly_witnesses
 from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_complete_partition
+
+# season-statistics schema versions the legacy award replay accepts (#1948 P0). Schema 3 only adds the additive ``Formats`` section;
+# every field the replay projects below is unchanged, so receipts of Schema-2 documents stay byte-identical. Deliberately a literal
+# and not an import of the producer constant: a producer version bump must never silently widen what the awards accept.
+STATISTICS_SCHEMA_VERSION = 2
+ACCEPTED_STATISTICS_SCHEMA_VERSIONS = (2, 3)
 
 TEAM_KEYS = ("best-manager", "best-coach")
 PLAYER_KEYS = tuple(key for _, key in catalog.PLAYER_ALIASES)
@@ -79,7 +85,7 @@ def _projection(rows: list[dict], keys: tuple[str, ...]) -> list[dict]:
 def _statistics_projection(statistics: dict | None, model: str) -> dict | None:
     if statistics is None:
         return None
-    if statistics["SchemaVersion"] != STATISTICS_SCHEMA_VERSION or statistics["Models"]["SeasonStats"] != "season-stats-v1":
+    if type(statistics["SchemaVersion"]) is not int or statistics["SchemaVersion"] not in ACCEPTED_STATISTICS_SCHEMA_VERSIONS or statistics["Models"]["SeasonStats"] != "season-stats-v1":
         raise ValueError("Unsupported season-statistics contract for legacy award replay")
     rows = _projection(statistics["Teams"], ("TeamID", "ProjectionDelta", "ProjectionGames",
                                              "AboveAverageOpponentWins", "AboveAverageOpponents"))
