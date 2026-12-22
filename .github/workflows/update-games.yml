@@ -1,7 +1,8 @@
-name: APP • Data • Games
+name: App • Schedule
+run-name: "${{ format('App • Schedule · {0}', github.event_name == 'workflow_dispatch' && 'manual' || 'call') }}"
 
 # Publishes Schedule.json from the canonical NFL schedule and game finality. Called by
-# APP • Pipeline • NFL Live (Issue #946, step S3 of #471); no push or scheduler trigger of its own.
+# Pipeline • NFL Live (Issue #946, step S3 of #471); no push or scheduler trigger of its own.
 # workflow_dispatch stays as the manual repair path.
 
 on:

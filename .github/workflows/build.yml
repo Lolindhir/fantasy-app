@@ -1,5 +1,5 @@
-name: CI • Repository Validation
-run-name: "${{ github.event_name == 'pull_request' && 'CI • Repository Validation' || 'CI • Full Repository Audit' }}"
+name: CI • Tests
+run-name: "${{ github.event_name == 'pull_request' && format('CI • Tests · PR #{0}', github.event.pull_request.number) || (github.event_name == 'workflow_dispatch' && inputs.scope != 'full') && format('CI • Audit · Deep {0}', inputs.scope) || 'CI • Audit · full' }}"
 
 on:
   workflow_dispatch:

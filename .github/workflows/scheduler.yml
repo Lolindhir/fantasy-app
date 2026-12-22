@@ -1,5 +1,5 @@
-name: REPO • Scheduler
-run-name: "REPO • Scheduler • ${{ github.event_name }}"
+name: Ops • Scheduler
+run-name: "${{ format('Ops • Scheduler · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:

@@ -128,9 +128,11 @@ class SourceRefreshFreshnessWorkflowTests(unittest.TestCase):
         self.assertIn("if: ${{ github.event_name != 'push' }}", workflow)
         self.assertGreaterEqual(workflow.count("github.event_name != 'pull_request'"), 4)
         self.assertIn(
-            'run-name: "FM • Pipeline • Daily • ${{ github.event.head_commit.message || github.event.pull_request.title || github.event_name }}"',
+            "name: Pipeline • FM Daily",
             workflow,
         )
+        self.assertIn("run-name: \"${{ format('Pipeline • FM Daily · {0}'", workflow)
+        self.assertNotIn("head_commit.message", workflow.split("\njobs:")[0])
 
     def test_league_app_workflow_has_no_fantasy_management_dependency(self) -> None:
         # This is a cross-context invariant: FM may consume League app data, not own its producer.

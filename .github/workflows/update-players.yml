@@ -1,4 +1,5 @@
-name: APP • Data • Players
+name: App • Players
+run-name: "${{ format('App • Players · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:

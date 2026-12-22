@@ -1,6 +1,5 @@
-name: REPO • Project • Fields Sync
-
-run-name: "REPO • Project • Fields Sync • ${{ github.event_name == 'repository_dispatch' && 'batch' || format('#{0}', inputs.issue_number) }}"
+name: Ops • Project Fields Sync
+run-name: "${{ github.event_name == 'repository_dispatch' && 'Ops • Project Fields Sync · batch' || format('Ops • Project Fields Sync · #{0}', inputs.issue_number) }}"
 
 on:
   repository_dispatch:

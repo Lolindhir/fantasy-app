@@ -1,4 +1,5 @@
-name: APP • Pipeline • League Live
+name: Pipeline • League Live
+run-name: "${{ format('Pipeline • League Live · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 # One ten-minute chain for the live league data (Issue #945, step S2 of #471):
 #   source    current League Core + transactions + drafts, one run and one pair of commits

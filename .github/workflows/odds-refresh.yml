@@ -1,4 +1,5 @@
-name: Data • NFL Odds Intelligent Refresh
+name: Source • NFL Odds
+run-name: "${{ format('Source • NFL Odds · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:

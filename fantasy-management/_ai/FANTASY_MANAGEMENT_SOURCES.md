@@ -489,7 +489,7 @@ python -m tools.external_source.fftoday_kicker --skip-unchanged
 python -m tools.external_source.fftoday_offense --skip-unchanged
 ```
 
-The workflow `FM • Pipeline • Daily` (matrix job `Provider • fftoday`) refreshes the source daily before monitoring.
+The workflow `Pipeline • FM Daily` (matrix job `Provider • fftoday`) refreshes the source daily before monitoring.
 
 Canonical source documentation:
 
@@ -511,7 +511,7 @@ Operational rules:
 
 ### CBS Sports projection snapshots
 
-CBS Sports is an active automated Projection provider for QB, RB, WR, TE and K. The GitHub-Actions workflow `FM • Pipeline • Daily` (matrix job `Provider • cbs-sports`) refreshes the source daily from 05:20 Europe/Berlin and supports manual `workflow_dispatch` runs.
+CBS Sports is an active automated Projection provider for QB, RB, WR, TE and K. The GitHub-Actions workflow `Pipeline • FM Daily` (matrix job `Provider • cbs-sports`) refreshes the source daily from 05:20 Europe/Berlin and supports manual `workflow_dispatch` runs.
 
 Stored source area:
 
