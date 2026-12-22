@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout latest repository inputs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
@@ -72,7 +72,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout latest canonical league inputs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
