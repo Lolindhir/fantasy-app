@@ -1,5 +1,5 @@
 name: Source • League
-run-name: "${{ format('Source • League · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'push' || github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || 'call') }}"
+run-name: "${{ github.event_name == 'push' && !contains(github.event.head_commit.message, fromJSON('\"\\n\"')) && format('Source • League · {0}', github.event.head_commit.message) || github.event_name != 'push' && format('Source • League · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'push' || github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || 'call') || '' }}"
 
 on:
   pull_request:
