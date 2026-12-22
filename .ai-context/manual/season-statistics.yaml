@@ -70,11 +70,11 @@ definitions:
   thresholds: 0.5 and 0.35 belong to season-stats-v1 (Thresholds in the document)
 
 contract:
-  version: 2
-  versionNote: SchemaVersion 2 (Issue #1621) adds PointDifferential, PointsPerGame and PointsAgainstPerGame per team additively; files of SchemaVersion 1 stay readable and are replaced by the next materialization. No model change (season-stats-v1 stays immutable).
+  version: 3
+  versionNote: SchemaVersion 3 (Issue #1948, ADR-109) adds the additive section Formats (alternative league formats, see formats below); all earlier fields stay byte-identical, Models and the season-stats-v1 figures are unchanged. SchemaVersion 2 (Issue #1621) adds PointDifferential, PointsPerGame and PointsAgainstPerGame per team additively; files of SchemaVersion 1 stay readable and are replaced by the next materialization. No model change (season-stats-v1 stays immutable).
   rootShape: |
     {
-      "SchemaVersion": 2, "Product": "season-statistics", "CanonicalLeagueID": "<id>", "Season": <int>,
+      "SchemaVersion": 3, "Product": "season-statistics", "CanonicalLeagueID": "<id>", "Season": <int>,
       "Models": { "SeasonStats": "season-stats-v1", "TeamRange": "team-range-v1", "WinProb": "win-prob-v1" },
       "Thresholds": { "UnderdogWinProbability": 0.5, "UpsetWinProbability": 0.35 },
       "IsCompleted": <bool>, "RegularSeasonGames": <int>,
@@ -88,13 +88,33 @@ contract:
                                   "LineupEfficiencyProjected", "LineupEfficiencyActual", "BestBallExcludedPlayers" } ],
                    "BestBallGames", "ProjectedBestBallPoints", "LineupEfficiencyProjected", "LineupEfficiencyActual", "ProjectedBestBallStrength" } ],
       "Weeks": [ { "Week", "Teams": [ { "TeamID", "ExpectedWins", "Luck", "RelativeScoringStrength", "StrengthOfSchedule", "ProjectedBestBallStrength" } ] } ],
-      "BiggestUpset": { "Week", "WinnerTeamID", "LoserTeamID", "WinnerPoints", "LoserPoints", "WinnerPregameWinProbability" } | null
+      "BiggestUpset": { "Week", "WinnerTeamID", "LoserTeamID", "WinnerPoints", "LoserPoints", "WinnerPregameWinProbability" } | null,
+      "Formats": { "Model": "league-formats-v1", "Modes": { "<Actual|BestBall|Median|BestBallMedian>": {
+          "Weeks": [ { "Week", "Coverage", "LeagueMedian", "Teams": [ { "TeamID", "Points", "OpponentID", "OpponentPoints", "MatchupResult", "LeagueMedian", "MedianResult", "Coverage" } ] } ],
+          "Teams": [ { "TeamID", "CoveredWeeks", "Coverage", "MatchupWins", "MatchupLosses", "MatchupTies", "MedianWins", "MedianLosses", "MedianTies",
+                       "Wins", "Losses", "Ties", "WinPct", "PointsFor", "PointsAgainst", "Rank", "RankDelta", "ExpectedWins (BestBall only)", "Luck (BestBall only)" } ] } } }
     }
   rounding: four decimals, -0.0 normalized to 0.0
   appDelivery:
     current: public/data/SeasonStatistics.json is the product document of the current season plus BiggestUpsetAllTime ({ Season } + BiggestUpset fields), a compatibility projection of the persisted league-records product (ADR-100); the last coherent current file is retained if that input is unavailable; both the current and the past_seasons App files carry an additive TeamAbbr per team row, derived by the generator (tools/team_abbreviation.py, same rule as League.json TeamAbbr) from the team name of that season (Issue #1621)
     history: public/data/past_seasons/SeasonStatistics/SeasonStatistics_<season>.json is the product document of a completed earlier season; indexed by PastSeasonsIndex.json (ConfigUtils PastSeasonResources key SeasonStatistics)
     frontendRule: Angular displays published statistics without recomputing them (Regel 4). Standings and Stats Season share currentStatisticsByTeam validation against season, completed regular-season cutoff, unique team coverage, owner, record and PF/PA. Historical Stats validate against the requested season's completed standings and published season-specific cutoff, never current roster identity. Wrong-season or duplicate archive index entries are rejected; standings and independent injury data remain available when optional statistics are unknown. Strength of schedule is not displayed.
+
+formats:
+  issue: 1948
+  architectureDecision: ADR-109
+  model: league-formats-v1 (own model kind, chosen per season in data-meta Models.LeagueFormats; Models.SeasonStats stays season-stats-v1). The model ID is stored in Formats.Model and deliberately NOT in the top-level Models, because award receipts embed Models.
+  modes:
+    Actual: real matchup points, reference table (RankDelta compares against it)
+    BestBall: both teams of every game with their TeamWeekPerformance PotentialPoints (best lineup of the full roster)
+    Median: matchup result plus a result against the true weekly median of all team points (median tie = T, points for not doubled)
+    BestBallMedian: Median with the Best Ball points
+  scope: regular season only (same week basis as the rest of this product); no playoff Best Ball and no series comparison.
+  ranking: win percentage (W + 0.5 T)/(W + L + T), then points for of the mode, then points against; competition places.
+  failSoft: a missing or unreadable TeamWeekPerformance week makes Best Ball null for all teams of that week (also BestBallMedian); Coverage per week and per team is complete, partial or none; never 0 and never an error.
+  consistency: Best Ball values follow the persisted TeamWeekPerformance partitions; a corrected older week arrives at the latest with the next update-history run (eventually consistent).
+  compatibility: Awards accept SchemaVersion 2 and 3 of this product (tools/derived_data_lib/league_awards/partitions.py) and do not read Formats; League Records copy the SchemaVersion as SourceSchemaVersion (one-time change after the first publication).
+  rollback: revert the Formats code and rebuild; the section disappears, older fields are untouched.
 
 writers:
   - workflow: .github/workflows/league-live.yml

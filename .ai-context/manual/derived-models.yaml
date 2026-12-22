@@ -368,7 +368,7 @@ models:
   league-formats-v1:
     status: registered-1948
     module: tools/derived_data_lib/models/league_formats/v1.py
-    behaviour: Replays the regular-season weeks of one season in the modes Actual, BestBall, Median and BestBallMedian (true weekly median game, Best Ball from TeamWeekPerformance PotentialPoints) and returns per mode the weekly results and the season table (record, win percentage, points, rank, rank delta against Actual; Best Ball adds ExpectedWins and Luck); definitions in season-statistics.yaml (formats)
+    behaviour: Replays the regular-season weeks of one season in the modes Actual, BestBall, Median and BestBallMedian (true weekly median game, Best Ball from TeamWeekPerformance PotentialPoints) and returns per mode the weekly results and the season table (record, win percentage, points, rank, rank delta against Actual; Best Ball adds ExpectedWins and Luck); definitions in season-statistics.yaml (formats, ADR-109)
     contract: .ai-context/manual/season-statistics.yaml
     parameters: Modes Actual/BestBall/Median/BestBallMedian, median = true median of all team points (mean of the two middle values for an even team count), median tie = T, win percentage (W + 0.5 T)/(W + L + T), rank by win percentage then points for then points against with competition places, Digits 4
     rules:

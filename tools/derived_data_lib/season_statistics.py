@@ -30,7 +30,7 @@ from .historical_pregame_inputs import (
 )
 
 PRODUCT = "season-statistics"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class SeasonStatisticsError(ValueError):
@@ -134,6 +134,37 @@ def _lineup_slots(season_dir: Path, identity_map: dict[str, dict[str, dict[str, 
         return []
 
 
+def _potential_points(repo_root: Path, league_id: str, season: int, week: int) -> dict[str, float]:
+    """PotentialPoints (Best Ball) per CanonicalLeagueRosterID from the TeamWeekPerformance partition; empty when absent or unreadable (unknown, never 0)."""
+    path = repo_root / DATA_DERIVED_ROOT / "team-week-performance" / league_id / str(season) / f"{week:02d}.json"
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            team["CanonicalLeagueRosterID"]: float(team["PotentialPoints"])
+            for team in document.get("Teams", [])
+            if isinstance(team.get("PotentialPoints"), (int, float)) and not isinstance(team.get("PotentialPoints"), bool)
+        }
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        return {}
+
+
+def _format_weeks(
+    repo_root: Path, league_id: str, season: int, weeks: list[dict[str, Any]], roster_by_team: dict[int, str],
+) -> list[dict[str, Any]]:
+    """Input of league-formats-v1: actual points and Best Ball points (null when the TWP week is missing) per team and week."""
+    result: list[dict[str, Any]] = []
+    for week in weeks:
+        potential = _potential_points(repo_root, league_id, season, week["Week"])
+        result.append({"Week": week["Week"], "Games": [
+            {"Teams": [
+                {"TeamID": team["TeamID"], "Points": team["Points"], "BestBallPoints": potential.get(roster_by_team.get(team["TeamID"], ""))}
+                for team in game["Teams"]
+            ]}
+            for game in week["Games"]
+        ]})
+    return result
+
+
 def build_weeks(
     repo_root: Path, league_id: str, season: int, last_week: int, team_range_model: Any, win_prob_model: Any,
     roster_by_team: dict[int, str] | None = None,
@@ -194,6 +225,8 @@ def resolve(repo_root: Path, league_id: str, season: int, teams: list[dict[str, 
         if seen != team_ids:
             raise SeasonStatisticsError(f"Week {week['Week']} of {league_id}/{season} does not cover every team exactly once: {seen}")
     result = model.compute(team_ids, weeks)
+    formats_model = get_model(model_for(metadata, season, "LeagueFormats"), "league-formats")
+    formats = formats_model.compute(team_ids, _format_weeks(repo_root, league_id, season, weeks, roster_by_team))
     identity = {t["TeamID"]: t for t in ordered}
     stats_teams = [
         {
@@ -217,4 +250,5 @@ def resolve(repo_root: Path, league_id: str, season: int, teams: list[dict[str, 
         "Teams": stats_teams,
         "Weeks": result["Weeks"],
         "BiggestUpset": result["BiggestUpset"],
+        "Formats": {"Model": formats_model.MODEL_ID, **formats},
     }
