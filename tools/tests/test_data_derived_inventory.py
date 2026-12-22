@@ -16,7 +16,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # Own materializer with consistency guard and its own tests; not part of the restore probe (Issue #1519; team-cap-outlook is a
 # current-season snapshot of the live rosters, Issue #1571; team-injury-impact depends on the current PlayerWeekFantasy partition, Issue #1584).
 # First-fill exception of #1672 C2b is complete: both awards products are published.
-PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset({"player-season-points"})  # first publication by the writers (Issue #1959 C2); remove once the directory exists
+PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset()
 
 OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact", "league-trade-review"})
 
