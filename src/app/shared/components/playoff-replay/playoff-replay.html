@@ -27,7 +27,7 @@
     </div>
   </div>
 
-  <ul class="pr-notes" *ngIf="view.noRealGame.length > 0" aria-label="Weeks without a real game">
+  <ul class="pr-notes" *ngIf="showNoRealGame && view.noRealGame.length > 0" aria-label="Weeks without a real game">
     <li *ngFor="let note of view.noRealGame" title="No real game that week – lineup may not have been set seriously">
       <app-team-identity *ngIf="identity(note.teamId) as team" [team]="team" [elements]="identityElements" [season]="season" size="small" [interactive]="false"></app-team-identity>
       <span>no real game in {{ weeksText(note.weeks) }}</span>

@@ -32,6 +32,8 @@ export class PlayoffReplayComponent {
   @Input() season: string | null = null;
   /** Label of the replayed format, for example "Best Ball". */
   @Input() modeLabel = '';
+  /** Weeks without a real game only matter where real lineups count (not for Best Ball). */
+  @Input() showNoRealGame = false;
 
   readonly identityElements: readonly TeamIdentityElement[] = ['logo', 'abbr'];
   view: PlayoffReplayView | null = null;

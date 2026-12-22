@@ -18,13 +18,13 @@ Im Tab What If wechselst du zwischen diesen Sichten und siehst Platz und Bilanz 
 
 ## 🏈 Playoff-Replay
 
-Im Tab What If steht unter der Tabelle ein **Playoff-Replay**. Es zeigt, wie die echten Playoffs gelaufen wären, wenn die Teams nach der gewählten Tabelle gesetzt worden wären.
+Im Tab What If steht bei **Best Ball** und **Median** unter der Tabelle ein **Playoff-Replay**. Bei Standard gibt es keins, denn das sind die echten Playoffs. Das Replay zeigt, wie die echten Playoffs gelaufen wären, wenn die Teams nach der gewählten Tabelle gesetzt worden wären.
 
 - **Turnierbaum:** Es wird der echte Turnierbaum der Saison nachgespielt, mit Freilosen, Finale sowie Trostrunde und Platzierungsspielen wie in echt. Nur die Teams wechseln ihre Plätze im Baum, und zwar nach ihrem Platz in der gewählten Tabelle.
-- **Punkte:** In **Standard** und **Median** zählen die echten Punkte der Playoff-Wochen. In **Best Ball** zählt die bestmögliche Aufstellung des ganzen Kaders. Geht eine Runde über mehrere Wochen, zählt die Summe, wie in echt.
+- **Punkte:** Bei **Median** zählen die echten Punkte der Playoff-Wochen. Bei **Best Ball** zählt die bestmögliche Aufstellung des ganzen Kaders. Geht eine Runde über mehrere Wochen, zählt die Summe, wie in echt.
 - **Gleichstand:** Steht eine Begegnung unentschieden, gewinnt das besser gesetzte Team. Das ist eine Annahme für diese Ansicht.
 - **Endplätze und Draft-Reihenfolge:** Unter dem Turnierbaum stehen die Endplätze und die daraus folgenden Draft-Positionen. Pfeile und Klammern zeigen den Unterschied zur Realität.
-- **Wochen ohne echtes Spiel:** Hatte ein Team in einer Woche in Wirklichkeit kein Spiel (Freilos oder schon ausgeschieden), steht ein Hinweis dabei. Seine Aufstellung war dann vielleicht nicht ernst gemeint. Bei Best Ball spielt das kaum eine Rolle.
+- **Wochen ohne echtes Spiel:** Hatte ein Team in einer Woche in Wirklichkeit kein Spiel (Freilos oder schon ausgeschieden), steht bei Median ein Hinweis dabei. Seine Aufstellung war dann vielleicht nicht ernst gemeint, und bei Median zählt sie. Bei Best Ball spielt das keine Rolle, weil dort ohnehin die beste Aufstellung zählt.
 - **Laufende Saison:** Das Replay erscheint erst, wenn die Regular Season beendet ist. Offene Begegnungen bleiben offen, es gibt keine Prognose.
 
 Auch das Replay ist ein Gedankenspiel. Der echte Turnierbaum und die echten Endplätze bleiben unverändert.
