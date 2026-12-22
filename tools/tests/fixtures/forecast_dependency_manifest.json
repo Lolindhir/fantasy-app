@@ -39,6 +39,15 @@
       "note": "Persisted actual lineup efficiency, not a new computation."
     },
     {
+      "id": "stats-twp-formats",
+      "root": "derived",
+      "pattern": "team-week-performance/*/*/*.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:_potential_points",
+      "caller": "tools/derived_data_lib/season_statistics.py:_format_weeks",
+      "role": "input",
+      "note": "Persisted Best Ball points (PotentialPoints) for the Formats section (Issue #1948); missing partition is null, never zero."
+    },
+    {
       "id": "recaps-noop",
       "root": "derived",
       "pattern": "weekly-recaps/*/*.json",
