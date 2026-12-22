@@ -243,10 +243,18 @@ jobs:
     timeout-minutes: ${{ matrix.shard == 'migration-rollback' && 180 || 120 }}
     strategy:
       fail-fast: false
+      # K3 (Issue #1880): at most 10 of the assumed 20 concurrent runner slots for
+      # this matrix, so one audit leaves slots for the other Deep/restore jobs and
+      # productive pipeline runs. Longest cases start first (see SHARD_START_ORDER).
+      max-parallel: 10
       matrix:
         shard:
-          - canonical-legacy
+          - reviewed-merge-replay
+          - reviewed-v2-application
           - canonical-transition
+          - historical-replay
+          - canonical-legacy
+          - reviewed-provider-graph
           - historical-roster
           - migration-rollback
           - season-rollover
@@ -254,12 +262,8 @@ jobs:
           - builder-coverage
           - builder-app-bridge
           - builder-placeholder
-          - historical-replay
           - historical-replay-downstream
           - reviewed-population
-          - reviewed-provider-graph
-          - reviewed-merge-replay
-          - reviewed-v2-application
           - builders
     permissions:
       contents: read

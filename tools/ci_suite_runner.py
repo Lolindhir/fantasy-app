@@ -53,7 +53,16 @@ REPLAY_CASES = {
     "historical-replay": "HistoricalIdentityIsolatedFullReplay.test_real_source_materialization_and_second_no_op",
     "historical-replay-downstream": "HistoricalIdentityIsolatedFullReplay.test_downstream_pwf_twp_on_persisted_source",
 }
-SHARDS = (*CANONICAL_ARMS, *SHARD_MODULES, *REPLAY_CASES, *REVIEWED_CASES, "builders")
+# Order matters for the Deep matrix (max-parallel, ADR-067/Issue #1880 K3): the
+# longest single cases (measured in the Full Audit of 2026-12-22: 39, 35, 30, 29,
+# 27, 15 minutes) start first so the short shards fill the remaining slots and the
+# audit wall time stays bound by the longest case, not by queueing.
+SHARD_START_ORDER = (
+    "reviewed-merge-replay", "reviewed-v2-application", "canonical-transition",
+    "historical-replay", "canonical-legacy", "reviewed-provider-graph",
+)
+_ALL_SHARDS = (*CANONICAL_ARMS, *SHARD_MODULES, *REPLAY_CASES, *REVIEWED_CASES, "builders")
+SHARDS = (*SHARD_START_ORDER, *(s for s in _ALL_SHARDS if s not in SHARD_START_ORDER))
 
 
 def apply_shard(modules: list[str], shard: str | None) -> list[str]:
