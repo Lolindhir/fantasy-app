@@ -1,8 +1,8 @@
 <ng-container *ngIf="vm$ | async as vm">
   <section class="season-stats" *ngIf="activeSeason(vm) as season; else noData">
     <div class="season-stats__head">
-      <h2 class="season-stats__title" *ngIf="variant !== 'whatif'">Season Stats</h2>
-      <label class="season-stats__select" [class.season-stats__select--end]="variant === 'whatif'">
+      <h2 class="season-stats__title">{{ variant === 'whatif' ? 'What If' : 'Season Stats' }}</h2>
+      <label class="season-stats__select">
         <span class="season-stats__select-label">Season</span>
         <select (change)="selectSeason($any($event.target).value)" aria-label="Season">
           <option *ngFor="let option of vm.seasons" [value]="option" [selected]="option === season">{{ option }}</option>
@@ -11,7 +11,7 @@
     </div>
 
     <div class="stats-format" *ngIf="variant === 'whatif' && vm.modes(season).length > 1">
-      <app-league-format-switch [modes]="vm.modes(season)" [selected]="activeMode(vm)" (modeChange)="selectMode($event)"></app-league-format-switch>
+      <app-league-format-switch [hypothetical]="false" [modes]="vm.modes(season)" [selected]="activeMode(vm)" (modeChange)="selectMode($event)"></app-league-format-switch>
       <a class="stats-format__link" routerLink="/handbook" [queryParams]="{ section: 'Alternative_Formats' }">What is this?</a>
     </div>
     <p class="stats-format__note" *ngIf="variant === 'whatif'">
