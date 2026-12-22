@@ -1,8 +1,10 @@
+import type { SeasonStatisticsReadModel } from '../../../core/models/season-statistics.models';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, TemplateRef, ViewChildren, ViewEncapsulation, inject } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
+import { formatCoverageNote, formatMedianRecord, formatModeRecord, formatSeasonWeeks, formatTeamsByMode } from '../../utils/season-statistics-view.util';
 import { Subscription, catchError, defer, forkJoin, map, of, shareReplay, switchMap, timer } from 'rxjs';
 
 import type { DecisionWindow, DecisionWindowsReadModel } from '../../../core/models/decision-window.models';
@@ -154,6 +156,8 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
   showRosterColumnPicker = false;
   /** Season lineup efficiency of this team (generator value of WeeklyRecaps.json); null while unknown. */
   lineupEfficiency: WeeklyRecapSeasonEfficiency | null = null;
+  /** Hypothetical league-format records of this team in the running season (Issue #1948); empty without usable Formats data. */
+  formatRecords: { label: string; value: string; title: string }[] = [];
   weekProjections: ReadonlyMap<string, PlayerWeekProjectionView> | null = null;
   /** Published fantasy game context of the current week (points per game); null while loading or unavailable. */
   gameContext: FantasyGameContextReadModel | null = null;
@@ -189,6 +193,9 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
       this.lineupEfficiency = recaps && recaps.Season === this.league.Season
         ? buildLineupEfficiencyLookup(recaps, this.league.Season).season(this.team.TeamID)
         : null;
+    }));
+    this.subscriptions.add(this.dataService.getSeasonStatistics().pipe(catchError(() => of(null))).subscribe(stats => {
+      this.formatRecords = this.buildFormatRecords(stats);
     }));
     this.subscriptions.add(this.dataService.getPlayerWeekProjections().subscribe(projections => {
       this.weekProjections = projections;
@@ -291,6 +298,26 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
       playerLockFacts: this.decisionWindows.PlayerLockFacts,
       now: this.now
     };
+  }
+
+  private buildFormatRecords(stats: SeasonStatisticsReadModel | null): { label: string; value: string; title: string }[] {
+    if (!stats || String(stats.Season) !== String(this.league.Season)) return [];
+    const weeks = formatSeasonWeeks(stats);
+    const bestBall = formatTeamsByMode(stats, 'BestBall')?.get(String(this.team.TeamID)) ?? null;
+    const median = formatTeamsByMode(stats, 'Median')?.get(String(this.team.TeamID)) ?? null;
+    const rows: { label: string; value: string; title: string }[] = [];
+    const add = (label: string, team: typeof bestBall, mode: 'BestBall' | 'Median', value: string) => {
+      if (!team || team.Coverage === 'none') return;
+      const note = formatCoverageNote(mode, team, weeks);
+      rows.push({
+        label,
+        value: note ? `${value} (${note.label})` : value,
+        title: `Hypothetical, regular season only. ${note?.detail ?? ''}`.trim()
+      });
+    };
+    add('Best Ball record', bestBall, 'BestBall', formatModeRecord(bestBall));
+    add('Record vs. Median', median, 'Median', formatMedianRecord(median));
+    return rows;
   }
 
   get lineupEfficiencyLabel(): string | null {

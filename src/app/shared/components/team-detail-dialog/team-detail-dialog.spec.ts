@@ -1,3 +1,4 @@
+import type { SeasonStatisticsReadModel } from '../../../core/models/season-statistics.models';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { defer, of, Subject, throwError } from 'rxjs';
@@ -54,7 +55,7 @@ describe('Team detail scoped data loading', () => {
 
   function create() {
     const data = jasmine.createSpyObj<DataService>('DataService', [
-      'getLeagueWithPlayers', 'getWeeklyRecaps', 'getPlayerWeekProjections',
+      'getLeagueWithPlayers', 'getWeeklyRecaps', 'getPlayerWeekProjections', 'getSeasonStatistics',
       'getDecisionWindows', 'getDecisionWindowsTimestamp', 'getNflTeams',
       'getPastSeasonsIndex', 'getPastDraftsRaw', 'getMatchups', 'getPastMatchupsRaw',
       'getPastWeeklyRecapsRaw', 'getFantasyGameContext', 'getFantasyGameContextBase', 'getFantasyGameContextWithProjections', 'getFantasyGameContextHistory', 'getPastFantasyGameContextRaw'
@@ -69,6 +70,7 @@ describe('Team detail scoped data loading', () => {
     data.getFantasyGameContextBase.and.returnValue(throwError(() => new Error('unavailable')));
     data.getFantasyGameContextHistory.and.returnValue(throwError(() => new Error('unavailable')));
     data.getPlayerWeekProjections.and.returnValue(of(new Map()));
+    data.getSeasonStatistics.and.returnValue(throwError(() => new Error('unavailable')));
     data.getDecisionWindows.and.returnValue(throwError(() => new Error('unavailable')));
     data.getDecisionWindowsTimestamp.and.returnValue(throwError(() => new Error('unavailable')));
     data.getPastSeasonsIndex.and.returnValue(of(index));
@@ -83,6 +85,26 @@ describe('Team detail scoped data loading', () => {
     const component = TestBed.runInInjectionContext(() => new TeamDetailDialogComponent());
     return { component, data, dialog };
   }
+
+  it('shows hypothetical format records only with usable Formats data and stays empty otherwise', () => {
+    const { component, data } = create();
+    component.ngOnInit();
+    expect(component.formatRecords).toEqual([]);
+    const mode = (extra: object) => ({ Weeks: [{ Week: 1 }], Teams: [{ TeamID: 1, Coverage: 'complete', CoveredWeeks: 1, ...extra }] });
+    data.getSeasonStatistics.and.returnValue(of({
+      Season: '2026', RegularSeasonGames: 13, AsOf: { CompletedWeeks: 1 }, Teams: [{ TeamID: 1 }],
+      Formats: { Modes: {
+        Actual: mode({}),
+        BestBall: mode({ Wins: 1, Losses: 0, Ties: 0 }),
+        Median: mode({ MedianWins: 0, MedianLosses: 1, MedianTies: 0 })
+      } }
+    } as unknown as SeasonStatisticsReadModel));
+    const second = TestBed.runInInjectionContext(() => new TeamDetailDialogComponent());
+    second.ngOnInit();
+    expect(second.formatRecords.map(row => row.label)).toEqual(['Best Ball record', 'Record vs. Median']);
+    expect(second.formatRecords[0].value).toBe('1-0');
+    expect(second.formatRecords[1].value).toBe('0-1');
+  });
 
   it('passes the exact NFL teams from the full mapped context to the dialog', async () => {
     const { data, dialog } = create();

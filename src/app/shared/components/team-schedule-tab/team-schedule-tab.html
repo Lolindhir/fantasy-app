@@ -98,6 +98,9 @@
     @if (!upcomingRows().length && !playedRows().length && !sched.upcomingPlayoffStartWeek) {
       <p class="schedule-note">No games available for this season.</p>
     }
+    @if (hasFormats()) {
+      <p class="schedule-note">Best Ball and vs. Median are hypothetical results: the result if each team had used its best possible lineup, and the result against the weekly league median. Real results are unchanged.</p>
+    }
     <p class="schedule-note">
       Upcoming games start with the nearest week, played games with the latest. Records count individually final regular-season matchups of the selected season; official Standings may have a different cutoff. A dash means the record is unavailable.@if (outlook()) { Opponent strength compares the points a team has scored with the league average; the longer the season runs, the less last season counts. }
     </p>
@@ -141,8 +144,15 @@
   <span class="schedule-result">
     @if (row.outcome) {
       <span class="schedule-outcome" [ngClass]="'schedule-outcome--' + row.outcome">{{ outcomeLetter(row) }}</span>
-      <span class="schedule-score" [ngClass]="'schedule-score--' + row.outcome">
-        <strong>{{ points(row.ownPoints) }}</strong><span aria-hidden="true">–</span><span>{{ points(row.opponentPoints) }}</span>
+      <span class="schedule-resultline">
+        <span class="schedule-score" [ngClass]="'schedule-score--' + row.outcome">
+          <strong>{{ points(row.ownPoints) }}</strong><span aria-hidden="true">–</span><span>{{ points(row.opponentPoints) }}</span>
+        </span>
+        @if (formatsLine(row); as formats) {
+          <span class="schedule-formats" title="Hypothetical: result with the best possible lineups, and result against the weekly league median. The real result is unchanged.">
+            @if (formats.bestBall) { Best Ball {{ formats.bestBall }} }@if (formats.bestBall && formats.median) { · }@if (formats.median) { vs. Median {{ formats.median }} }
+          </span>
+        }
       </span>
     } @else if (row.opponentID !== null) {
       @if (opponentChip(row); as chip) {

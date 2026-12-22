@@ -31,6 +31,7 @@ import {
   resolveTeamScheduleOutlook
 } from '../../utils/schedule-outlook-view.util';
 import type { ScheduleOutlookReadModel } from '../../../core/models/schedule-outlook.models';
+import { formatWeekRow } from '../../utils/season-statistics-view.util';
 import { buildWeeksSeasonOptions, resolveWeeksSeason } from '../../utils/weeks-view.util';
 import {
   type FantasyGameContextDialogData
@@ -225,6 +226,21 @@ export class TeamScheduleTabComponent {
     const cls = this.outlook()?.opponentByWeek.get(row.week);
     return cls ? { cls, ...OPPONENT_CLASS_VIEW[cls] } : null;
   }
+
+  /**
+   * Hypothetical results of a played regular-season game (Issue #1948): the matchup result had both teams used their best possible
+   * lineup, and the result against the weekly league median. Null parts stay hidden, never 0; display only.
+   */
+  formatsLine(row: TeamScheduleRow): { bestBall: string | null; median: string | null } | null {
+    const team = this.teamSignal();
+    const stats = this.data()?.statistics;
+    if (!team || !stats || !row.outcome) return null;
+    const bestBall = formatWeekRow(stats, 'BestBall', row.week, team.TeamID)?.MatchupResult ?? null;
+    const median = formatWeekRow(stats, 'Median', row.week, team.TeamID)?.MedianResult ?? null;
+    return bestBall || median ? { bestBall, median } : null;
+  }
+
+  readonly hasFormats = computed(() => this.playedRows().some(row => this.formatsLine(row)));
 
   selectSeason(season: string): void {
     this.matchupOpenError.set(false);
