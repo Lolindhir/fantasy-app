@@ -652,6 +652,9 @@ workflows:
       are not technical failure or proof of success. Keep technical path incidents independent.
       An active, fresh successful job with invalid/unusable source evidence creates a separate
       provider-source-health incident through the existing notification and deduplication contract.
+      An optional-relevance dataset whose only defect is an aged sample (provider has no newer evidence, for example no
+      drafts in-season; FFC sample ends in September) is state stale-optional: visible in sourceEvidence.datasets, never an
+      incident. Insufficient coverage, invalid evidence and expected-relevance datasets remain unusable (Issue follow-up of FFC 2026-12-22).
       Retain this incident across failed/unobserved refreshes until verified usable publication or
       applicable quality inactivity; do not duplicate initial technical failure/staleness incidents.
       A job newer than the checkout cutoff may be awaiting a consistent publication read and is

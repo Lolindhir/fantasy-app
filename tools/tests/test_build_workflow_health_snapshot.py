@@ -122,8 +122,20 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.publish()
         evidence = self.evaluate()
         self.assertEqual(evidence["refreshState"], "fresh")
-        self.assertEqual(evidence["state"], "unusable")
+        # Optional dataset with only an aged sample is a warning, not unusable.
+        self.assertEqual(evidence["state"], "fresh-changed")
+        self.assertEqual(evidence["datasets"]["2qb"]["state"], "stale-optional")
         self.assertEqual(evidence["datasets"]["2qb"]["relevance"], "optional")
+        _, incidents = self.apply()
+        self.assertEqual(incidents, [])
+        # Insufficient coverage on an optional dataset stays unusable.
+        self.observation["datasets"]["2qb"].update(
+            observed_rows=0, coverage_status="insufficient_coverage", publishable=False)
+        self.publish()
+        self.assertEqual(self.evaluate()["state"], "unusable")
+        self.observation["datasets"]["2qb"].update(
+            observed_rows=50, coverage_status="usable")
+        self.publish()
         self.observation["datasets"]["2qb"].update(
             sample_age_status="current",
             sample={"start_date": "2026-09-08", "end_date": "2026-10-23", "age_days": 45},
@@ -153,6 +165,13 @@ class ProviderEvidenceTests(unittest.TestCase):
         self.assertEqual(self.evaluate()["state"], "fresh-unchanged")
 
     def test_shared_quality_recomputes_age_with_identical_observation(self):
+        # Expected datasets: an aged sample is unusable (optional ones only warn).
+        self.write("registry.json", {"datasets": [
+            {"id": f"ffc.{name}", "provider": "ffc", "lifecycle": "active",
+             "seasonPolicy": {"pre_regular_season": "expected", "regular_season": "expected",
+                              "post_regular_season": "inactive", "postseason": "inactive"}}
+            for name in ("ppr", "2qb")
+        ]})
         self.publish()
         self.assertEqual(self.evaluate()["qualityState"], "usable")
         later = self.now + timedelta(days=1)
