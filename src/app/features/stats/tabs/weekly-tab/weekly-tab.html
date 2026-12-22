@@ -19,7 +19,7 @@
           <button type="button" class="stats-chip" *ngIf="medianAvailable()" [class.stats-chip--active]="effectiveGridMode() === 'median'" [attr.aria-pressed]="effectiveGridMode() === 'median'" (click)="selectGridMode('median')">vs. Median</button>
         </div>
 
-        <p class="weekly-hypo" *ngIf="hypothetical()"><strong>Hypothetical:</strong> {{ effectiveGridMode() === 'bestball' ? 'the best possible lineup of the full roster each week, with the result it would have had.' : 'the real points with the result against the weekly league median.' }} Real results are unchanged.</p>
+        <p class="weekly-hypo" *ngIf="hypothetical()"><strong>Hypothetical:</strong> {{ effectiveGridMode() === 'bestball' ? 'the best possible lineup of the full roster each week, with the result it would have had.' : 'the result against the weekly league median (large), with the real points and matchup result below.' }} Real results are unchanged.</p>
 
         <div class="season-grid-scroll">
           <table class="season-grid">
@@ -53,8 +53,14 @@
                     [class.season-grid-cell--hypo]="hypothetical()">
                     <ng-container *ngIf="hypothetical(); else realCells">
                       <ng-container *ngIf="formatCell(row.teamID, week.week) as cell">
-                        <span class="season-grid-points" [attr.title]="cell.title">{{ formatPoints(cell.points) }}</span>
-                        <span class="season-grid-outcome" *ngIf="cell.outcome">{{ cell.outcome }}</span>
+                        <ng-container *ngIf="effectiveGridMode() === 'median'; else bestBallCell">
+                          <span class="season-grid-outcome season-grid-outcome--lead" [class.season-grid-outcome--w]="cell.outcome === 'W'" [class.season-grid-outcome--l]="cell.outcome === 'L'" [attr.title]="cell.title">{{ cell.outcome ?? '–' }}</span>
+                          <span class="season-grid-sub" title="Real points and the real matchup result">{{ formatPoints(cell.points) }}<ng-container *ngIf="cell.real"> · {{ cell.real }}</ng-container></span>
+                        </ng-container>
+                        <ng-template #bestBallCell>
+                          <span class="season-grid-points" [attr.title]="cell.title">{{ formatPoints(cell.points) }}</span>
+                          <span class="season-grid-outcome" *ngIf="cell.outcome">{{ cell.outcome }}</span>
+                        </ng-template>
                       </ng-container>
                     </ng-container>
                     <ng-template #realCells>

@@ -146,15 +146,15 @@ export class WeeklyTabComponent {
   readonly hypothetical = computed(() => this.effectiveGridMode() === 'bestball' || this.effectiveGridMode() === 'median');
 
   /** Best Ball points with the would-be result, or the real points with the result against the weekly median. Null values stay "–". */
-  formatCell(teamID: number, week: number): { points: number | null; outcome: string | null; title: string } {
+  formatCell(teamID: number, week: number): { points: number | null; outcome: string | null; real: string | null; title: string } {
     const mode = this.effectiveGridMode();
     const stats = this.data()?.statistics;
     const row = mode === 'bestball' ? formatWeekRow(stats, 'BestBall', week, teamID)
       : mode === 'median' ? formatWeekRow(stats, 'Median', week, teamID) : null;
-    if (!row) return { points: null, outcome: null, title: '' };
+    if (!row) return { points: null, outcome: null, real: null, title: '' };
     const result = mode === 'median' ? row.MedianResult : row.MatchupResult;
     const median = row.LeagueMedian != null ? ` League median ${this.formatPoints(row.LeagueMedian)}.` : '';
-    return { points: row.Points, outcome: result, title: mode === 'median' ? `Result against the weekly league median.${median}` : 'Best possible lineup of the full roster; hypothetical.' };
+    return { points: row.Points, outcome: result, real: mode === 'median' ? row.MatchupResult : null, title: mode === 'median' ? `Result against the weekly league median.${median}` : 'Best possible lineup of the full roster; hypothetical.' };
   }
 
   private readonly pointsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
