@@ -418,5 +418,58 @@ class AppPublisher(unittest.TestCase):
             self.assertFalse((root / "public/data/TradeReview.json").exists())
 
 
+class TradeReviewSeasons(unittest.TestCase):
+    """Season breakdown, Week 0 ordering and the evidence window of an asset that leaves before the first scored week (Issue #1944)."""
+
+    def _two_seasons(self):
+        spec = {
+            1: {1: {}, 2: {"b": (10.0, True)}},
+            2: {1: {"b": (4.25, True)}, 2: {}},
+            3: {1: {"b": (3.0, False)}, 2: {}},
+            ("next", 1): {1: {"b": (5.5, True)}, 2: {}},
+            ("next", 2): {1: {"b": (1.0, False)}, 2: {}},
+        }
+        scored = [(S, 1), (S, 2), (S, 3), (S + 1, 1), (S + 1, 2)]
+        return run([trade("10", 2, {"b": (2, 1)})], spec, scored=scored)
+
+    def test_season_values_sum_to_all_time_value(self):
+        result = self._two_seasons()
+        doc = side(result, "10", 1)
+        self.assertEqual(doc["Value"], {"TotalPoints": 13.75, "StarterPoints": 9.75})
+        by_season = {v["Season"]: v for v in doc["SeasonValues"]}
+        self.assertEqual(by_season[str(S)], {"Season": str(S), "TotalPoints": 7.25, "StarterPoints": 4.25})
+        self.assertEqual(by_season[str(S + 1)], {"Season": str(S + 1), "TotalPoints": 6.5, "StarterPoints": 5.5})
+        self.assertEqual(round(sum(v["TotalPoints"] for v in doc["SeasonValues"]), 2), doc["Value"]["TotalPoints"])
+        self.assertEqual(round(sum(v["StarterPoints"] for v in doc["SeasonValues"]), 2), doc["Value"]["StarterPoints"])
+
+    def test_direct_by_season_only_seasons_with_rostered_weeks(self):
+        direct = side(self._two_seasons(), "10", 1)["Received"][0]
+        self.assertEqual(direct["Direct"]["TotalPoints"], 13.75)
+        self.assertEqual([d["Season"] for d in direct["DirectBySeason"]], [str(S), str(S + 1)])
+        self.assertEqual(direct["DirectBySeason"][0], {"Season": str(S), "TotalPoints": 7.25, "StarterPoints": 4.25, "RosteredWeeks": 2,
+                                                       "StartedWeeks": 1, "UnknownPointWeeks": 0})
+
+    def test_asset_arriving_and_leaving_in_week_zero_is_zero_not_null(self):
+        spec = {1: {1: {}, 2: {}}, 2: {1: {}, 2: {}}}
+        transactions = [trade("10", 0, {"b": (2, 1)}), drop("11", 0, "b", 1)]
+        transactions[0]["LeagueWeek"] = 0
+        transactions[1]["LeagueWeek"] = 0
+        direct = side(run(transactions, spec), "10", 1)["Received"][0]
+        self.assertEqual(direct["Direct"], {"TotalPoints": 0.0, "StarterPoints": 0.0, "RosteredWeeks": 0, "StartedWeeks": 0, "UnknownPointWeeks": 0})
+        self.assertEqual(direct["DirectBySeason"], [])
+
+    def test_season_without_matchup_evidence_is_null_not_zero(self):
+        spec = {1: {1: {"b": (2.0, True)}, 2: {}}, ("next", 1): None}
+        doc = side(run([trade("10", 1, {"b": (2, 1)})], {1: spec[1]}, scored=[(S, 1), (S + 1, 1)]), "10", 1)
+        by_season = {v["Season"]: v for v in doc["SeasonValues"]}
+        self.assertEqual(by_season[str(S + 1)]["TotalPoints"], None)
+        self.assertEqual(by_season[str(S)]["TotalPoints"], 2.0)
+
+    def test_week_zero_trade_sorts_before_week_one(self):
+        from derived_data_lib.league_week import week_order_key
+
+        self.assertLess(week_order_key({"Season": "2026", "Week": 1, "LeagueWeek": 0}), week_order_key({"Season": "2026", "Week": 1, "LeagueWeek": 1}))
+
+
 if __name__ == "__main__":
     unittest.main()

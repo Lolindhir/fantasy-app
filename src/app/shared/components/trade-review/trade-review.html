@@ -26,6 +26,14 @@
           }
         </dl>
 
+        @if (side.seasons.length) {
+          <ul class="trade-review__seasons" aria-label="Points per season">
+            @for (row of side.seasons; track row.season) {
+              <li><span>{{ row.season }}</span><b>{{ row.total }}</b><small>{{ row.starter }} as starter</small></li>
+            }
+          </ul>
+        }
+
         @for (block of side.blocks; track block.key) {
           <div class="trade-review__block">
             <ng-container *ngTemplateOutlet="blockTpl; context: { $implicit: block }" />

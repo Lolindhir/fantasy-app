@@ -49,8 +49,16 @@ export interface TradeReviewFollowUpBlock {
   returned: TradeReviewAssetBlock[];
 }
 
+export interface TradeReviewSeasonRow {
+  season: string;
+  total: string;
+  starter: string;
+}
+
 export interface TradeReviewSideView {
   rosterId: number;
+  /** Points per season; only filled when the side has points in more than one season. */
+  seasons: TradeReviewSeasonRow[];
   total: string;
   starter: string;
   sparkline: string | null;
@@ -154,7 +162,7 @@ function toBlock(
     shown.add(followUp.TransactionID);
     onward = {
       key: `${path}>${followUp.TransactionID}`,
-      title: followUp.Week ? `Traded on · week ${followUp.Week}, ${followUp.Season}` : `Traded on · ${followUp.Season}`,
+      title: followUp.LeagueWeek === 0 ? `Traded on · preseason ${followUp.Season}` : followUp.Week ? `Traded on · week ${followUp.Week}, ${followUp.Season}` : `Traded on · ${followUp.Season}`,
       handed: followUp.Package.map(packageItem),
       repeated,
       returned: repeated ? [] : toBlocks(followUp.Returned, `${path}>${followUp.TransactionID}`, followUps, shown)
@@ -231,12 +239,23 @@ export function buildSparkline(series: TradeReviewSide['Series']): string | null
     .join(' ');
 }
 
+/** One row per season (schema 3); a single season adds nothing to the totals and is not shown. */
+export function buildSeasonRows(values: TradeReviewSide['SeasonValues']): TradeReviewSeasonRow[] {
+  const rows = (values ?? []).map(value => ({
+    season: value.Season,
+    total: formatReviewPoints(value.TotalPoints),
+    starter: formatReviewPoints(value.StarterPoints)
+  }));
+  return rows.length > 1 ? rows : [];
+}
+
 export function buildTradeReviewView(trade: TradeReviewTrade, throughWeek: TradeReviewWeek | null): TradeReviewView {
   return {
     transactionId: trade.TransactionID,
     throughLabel: formatThroughWeek(trade.Sides.find(side => side.ThroughWeek)?.ThroughWeek ?? throughWeek),
     sides: trade.Sides.map(side => ({
       rosterId: side.RosterID,
+      seasons: buildSeasonRows(side.SeasonValues),
       total: formatReviewPoints(side.Value?.TotalPoints),
       starter: formatReviewPoints(side.Value?.StarterPoints),
       sparkline: buildSparkline(side.Series),
