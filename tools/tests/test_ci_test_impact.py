@@ -211,6 +211,10 @@ class RoutingTests(unittest.TestCase):
         selected = set(self.choose("tools/derived_data_lib/models/league_formats/v1.py")["selected"])
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
 
+    def test_playoff_replay_model_selects_derived_fast_families(self):
+        selected = set(self.choose("tools/derived_data_lib/models/playoff_replay/v1.py")["selected"])
+        self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
+
     def test_league_standings_sources_select_derived_families(self):
         selected = set(self.choose("tools/league_standings_sources.py")["selected"])
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)

@@ -334,6 +334,25 @@ def _add_stakes(series: list[dict[str, Any]], draft_types: Any, season: Any) -> 
         entry["Stakes"] = stakes
 
 
+def real_seeds_from_standings(product: Any, structure: Any, settings: Any) -> dict[Any, int]:
+    """TeamID -> real regular-season seed from the league-standings product.
+
+    Only for the default provider seeding (``playoff_seed_type`` 0) and once the regular season is scored (or the season is completed);
+    anything else is unknown (empty), never guessed. Shared by the matchup context and the season statistics playoff replay.
+    """
+    if not isinstance(product, dict) or not isinstance(settings, dict) or settings.get("playoff_seed_type") != 0 or not isinstance(structure, dict):
+        return {}
+    start, scored = structure.get("PlayoffStartWeek"), (product.get("AsOf") or {}).get("LeagueScoredWeek")
+    if type(start) is not int or start <= 0 or not (product.get("IsCompleted") or (type(scored) is int and scored >= start - 1)):
+        return {}
+    seeds: dict[Any, int] = {}
+    for row in product.get("RegularSeason") or []:
+        place, team = row.get("Place"), row.get("TeamID")
+        if type(place) is int and place > 0 and team is not None:
+            seeds[team] = place
+    return seeds
+
+
 def build_playoff_series(
     *,
     structure: Any,

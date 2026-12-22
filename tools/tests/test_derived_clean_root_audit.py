@@ -219,6 +219,8 @@ class CleanRootProbeTests(unittest.TestCase):
         # awards-v2/v3 now run only in season-awards, which reads statistics
         # and standings facts. Standings itself has no statistics dependency.
         self.assertLess(order.index(probe.PLAYER_WEEK_FANTASY), order.index(probe.SEASON_STATISTICS))
+        # The playoff replay reads the real seeds from the persisted standings product.
+        self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_STATISTICS))
         self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.SEASON_AWARDS))
         self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_RECORDS))
         self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_AWARDS))

@@ -23,7 +23,7 @@ from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 
 from .nfl_games import kickoff_utc as shared_kickoff_utc
 from .playoff_brackets import load_season_brackets
-from .playoff_series import build_playoff_series
+from .playoff_series import build_playoff_series, real_seeds_from_standings
 
 UTC = timezone.utc
 NON_STARTER_POSITIONS = ("BN", "IR", "TAXI", "RESERVE")
@@ -875,16 +875,8 @@ def resolve_playoffs(
         _text(value_of(team, "CanonicalLeagueRosterID")): value_of(team, "TeamID")
         for team in collection(value_of(product, "Teams")) if not _blank(value_of(team, "CanonicalLeagueRosterID"))
     }
-    # Seed = regular-season final place of the standings product, only for the default Sleeper seeding (playoff_seed_type 0) and once
-    # the regular season is scored; anything else is unknown, never guessed.
-    playoff_start = to_int(value_of(structure, "PlayoffStartWeek"))
-    scored = to_int(value_of(value_of(product, "AsOf"), "LeagueScoredWeek"))
-    seeds: dict[str, int] = {}
-    if value_of(settings, "playoff_seed_type") == 0 and playoff_start > 0 and (scored >= playoff_start - 1 or bool(value_of(product, "IsCompleted"))):
-        for row in collection(value_of(product, "RegularSeason")):
-            place = value_of(row, "Place")
-            if type(place) is int and place > 0:
-                seeds[_text(value_of(row, "TeamID"))] = place
+    # Seed = regular-season final place of the standings product (shared helper; unknown, never guessed).
+    seeds = {_text(team): place for team, place in real_seeds_from_standings(product, structure, settings).items()}
     metadata = load_league_metadata(league_id, data_meta_root(repo_root))
     win_model = get_model(model_for(metadata, season, "WinProb"), "win-prob")
     block = build_playoff_series(

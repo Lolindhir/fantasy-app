@@ -3725,3 +3725,10 @@ decisions:
       negative:
         - League Records show a one-time SourceSchemaVersion change; the product grows by the Formats section.
         - Best Ball weeks of old seasons follow later TeamWeekPerformance corrections only with the next update-history run.
+
+    amendment20261222: >-
+      Issue #1948 P6 (Robert 2026-12-22, standard risk): the season-statistics Formats section gains the additive Formats.PlayoffReplay (SchemaVersion 3 stays) from the new immutable
+      model playoff-replay-v1 (data-meta Models.PlayoffReplay, all seasons). It replays the real bracket per mode with teams re-seeded by mode rank, points from TeamWeekPerformance, sum of legs
+      for multi-week rounds, series tie to the better seed (documented assumption), consolation and placement games included for places and draft positions; only after a complete regular season;
+      missing weeks are null with Coverage. league-formats-v1 and awards are unchanged. The section depends additionally on the persisted league-standings product (real seeds) and the canonical brackets.
+      No new writer, write prefix, workflow or permission; the existing league-live and update-history writers publish it. The document grows about 35 percent. Rollback: remove the data-meta key and the section call.

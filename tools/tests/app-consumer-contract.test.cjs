@@ -68,6 +68,44 @@ function checkSchedule(matchups, recaps) {
   }
 }
 
+function checkPlayoffReplay(doc) {
+  const replay = doc.Formats.PlayoffReplay;
+  if (replay === undefined) return; // older files and fail-soft deliveries carry no replay
+  assert.ok(nonblank(replay.Model));
+  assert.equal(typeof replay.Available, 'boolean');
+  const teamIds = new Set(doc.Teams.map(t => t.TeamID));
+  for (const mode of ['Actual', 'BestBall', 'Median', 'BestBallMedian']) {
+    const data = replay.Modes[mode];
+    assert.ok(data, `replay mode ${mode} missing`);
+    assert.equal(typeof data.Available, 'boolean');
+    if (!data.Available) {
+      assert.ok(nonblank(data.Reason));
+      assert.equal(data.Series.length, 0);
+      continue;
+    }
+    unique(data.Seeds, s => String(s.Seed));
+    unique(data.Placements, p => String(p.TeamID));
+    for (const seed of data.Seeds) assert.ok(teamIds.has(seed.TeamID));
+    for (const place of data.Placements) {
+      assert.ok(teamIds.has(place.TeamID));
+      assert.ok(Array.isArray(place.DraftPositions) && Array.isArray(place.RealDraftPositions));
+    }
+    unique(data.Series, s => `${s.BracketSide}-${s.Match}`);
+    for (const series of data.Series) {
+      assert.ok(['final', 'in-progress', 'not-started'].includes(series.State));
+      for (const part of series.Participants) assert.ok(part.TeamID === null || teamIds.has(part.TeamID));
+      for (const leg of series.Legs) {
+        assert.equal(leg.Points.length, 2);
+        assert.ok(finiteOrNull(leg.Points[0]) && finiteOrNull(leg.Points[1]));
+        // Missing evidence is null and keeps the series open, never a fabricated zero.
+        if (leg.Points.includes(null)) assert.notEqual(leg.CompletionState, 'final');
+      }
+      if (series.State !== 'final') assert.equal(series.WinnerTeamID, null);
+    }
+    assert.ok(['complete', 'partial', 'none'].includes(data.Coverage.Coverage));
+  }
+}
+
 function checkFormats(doc) {
   const coverages = ['complete', 'partial', 'none'];
   assert.ok([2, 3].includes(doc.SchemaVersion), 'unsupported SchemaVersion');
@@ -101,6 +139,7 @@ function checkFormats(doc) {
       }
     }
   }
+  checkPlayoffReplay(doc);
   // BestBallMedian is loaded but never offered.
   assert.ok(!availableFormatModes(doc).includes('BestBallMedian'));
   assert.ok(availableFormatModes(doc).includes('Actual'));
