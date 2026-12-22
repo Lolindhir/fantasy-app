@@ -49,6 +49,7 @@ jobs:
           --path data-derived/weekly-awards
           --path data-derived/team-injury-impact
           --path data-derived/player-season-points
+          --path data-derived/best-teams
           --
           bash -euo pipefail -c
           'mkdir -p "$RUNNER_TEMP/derived-summary" &&
@@ -66,6 +67,8 @@ jobs:
            python3 tools/injury_impact_app_publish.py write &&
            { python3 tools/derived_data.py materialize --product player-season-points --scope history > /dev/null ||
              echo "::warning title=player-season-points not materialized::kept the last product"; } &&
+           { python3 tools/derived_data.py materialize --product best-teams --scope history > /dev/null ||
+             echo "::warning title=best-teams not materialized::kept the last product"; } &&
            { if python3 tools/derived_data.py materialize --product season-statistics --scope all > /dev/null; then
                if python3 tools/league_records_materialize.py --write; then
                  python3 tools/league_records_materialize.py --check > /dev/null || exit 1;
