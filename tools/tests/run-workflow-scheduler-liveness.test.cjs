@@ -137,3 +137,63 @@ test('resolved liveness merges per-target overrides over the policy', () => {
   const plain = config.targets.find((t) => !t.liveness);
   assert.equal(scheduler.resolveLiveness(config, plain).activeAfterMinutes, config.livenessPolicy.activeAfterMinutes);
 });
+
+// Review of Issue #1890 (B2): recovery dispatches per slot are capped at maxAttempts-1, persisted outside the retry state.
+function withRecord(liveness, record) {
+  return { ...target(liveness), recoveryRecord: record };
+}
+function evaluateWith(tgt, runs, now, state) {
+  return scheduler.evaluateTargetWithRetry(tgt, productive, retryPolicy, 'main', new Date(now), 11520, runs, state, null);
+}
+
+test('retry mode: an exhausted recovery budget turns the stuck run back into a blocking, reported run', () => {
+  const stuck = run(1, '2026-12-07T19:20:30Z', 'queued');
+  const state = { dueAt: DUE, attemptsDispatched: 1, lastDispatchAt: DUE };
+  const spent = evaluateWith(withRecord(recover, { dueAt: DUE, count: 2 }), [stuck], '2026-12-07T20:30:00Z', state).result;
+  assert.equal(spent.decision, 'in-flight');
+  assert.equal(spent.stuckRuns[0].runId, 1);
+  const open = evaluateWith(withRecord(recover, { dueAt: DUE, count: 1 }), [stuck], '2026-12-07T20:30:00Z', state).result;
+  assert.equal(open.decision, 'dispatch');
+  assert.equal(open.recoveryDispatch, true);
+  assert.equal(open.recoveryDispatchesUsed, 2);
+  const otherSlot = evaluateWith(withRecord(recover, { dueAt: '2026-12-06T19:20:00.000Z', count: 2 }), [stuck], '2026-12-07T20:30:00Z', state).result;
+  assert.equal(otherSlot.decision, 'dispatch', 'a record of another slot does not count');
+});
+
+test('retry mode: a stuck holder of a group without queue max cannot make recovery loop forever', () => {
+  // Every recovery dispatch cancels its still-queued predecessor (cancelled runs are no attempts) and itself gets stuck.
+  let record = null;
+  let state = { dueAt: DUE, attemptsDispatched: 1, lastDispatchAt: DUE };
+  let runs = [run(1, '2026-12-07T19:20:30Z', 'queued')];
+  let dispatches = 0;
+  let now = Date.parse('2026-12-07T20:00:00Z');
+  for (let tick = 0; tick < 12; tick += 1) {
+    const evaluation = evaluateWith(withRecord(recover, record), runs, new Date(now).toISOString(), state);
+    if (evaluation.result.decision === 'dispatch') {
+      dispatches += 1;
+      record = { dueAt: DUE, count: evaluation.result.recoveryDispatchesUsed };
+      const created = new Date(now).toISOString();
+      runs = [run(100 + tick, created, 'queued'), ...runs.map((r) => ({ ...r, status: 'completed', conclusion: 'cancelled' }))];
+      state = { dueAt: DUE, attemptsDispatched: evaluation.result.retryAttempt, lastDispatchAt: created };
+    } else if (evaluation.nextState) {
+      state = evaluation.nextState;
+    }
+    now += 40 * 60000;
+  }
+  assert.ok(dispatches <= 2, `recovery dispatched ${dispatches} times`);
+});
+
+test('JS/Python parity: shared liveness fixtures', () => {
+  const fixture = require('./fixtures/liveness-parity.json');
+  const base = require('../run-workflow-scheduler.cjs');
+  for (const item of fixture.resolve) {
+    const target = item.override === null ? {} : { liveness: item.override };
+    assert.deepEqual(base.resolveLiveness({ livenessPolicy: fixture.policy }, target), item.expected);
+  }
+  const now = new Date(fixture.now);
+  for (const item of fixture.classify) {
+    const got = base.classifyStuckRun(item.run, fixture.liveness, now);
+    if (item.expected === null) assert.equal(got, null, item.name);
+    else assert.deepEqual({ reason: got.reason, ageMinutes: got.ageMinutes, thresholdMinutes: got.thresholdMinutes }, item.expected, item.name);
+  }
+});

@@ -1,0 +1,22 @@
+{
+  "now": "2026-12-07T21:00:00Z",
+  "policy": {"recovery": "retry", "queuedAfterMinutes": 60, "activeAfterMinutes": 180},
+  "resolve": [
+    {"override": null, "expected": {"queuedAfterMinutes": 60, "activeAfterMinutes": 180, "recovery": "retry"}},
+    {"override": {}, "expected": {"queuedAfterMinutes": 60, "activeAfterMinutes": 180, "recovery": "retry"}},
+    {"override": {"queuedAfterMinutes": 30}, "expected": {"queuedAfterMinutes": 30, "activeAfterMinutes": 180, "recovery": "retry"}},
+    {"override": {"queuedAfterMinutes": null, "activeAfterMinutes": 45}, "expected": {"queuedAfterMinutes": 60, "activeAfterMinutes": 45, "recovery": "retry"}}
+  ],
+  "liveness": {"queuedAfterMinutes": 30, "activeAfterMinutes": 60, "recovery": "alert-only"},
+  "classify": [
+    {"name": "old queued", "run": {"id": 1, "status": "queued", "created_at": "2026-12-07T20:00:00Z"}, "expected": {"reason": "queued-too-long", "ageMinutes": 60, "thresholdMinutes": 30}},
+    {"name": "young queued", "run": {"id": 2, "status": "queued", "created_at": "2026-12-07T20:40:00Z"}, "expected": null},
+    {"name": "in progress counts from run_started_at", "run": {"id": 3, "status": "in_progress", "created_at": "2026-12-07T19:00:00Z", "run_started_at": "2026-12-07T20:30:00Z"}, "expected": null},
+    {"name": "old in progress", "run": {"id": 4, "status": "in_progress", "created_at": "2026-12-07T19:00:00Z", "run_started_at": "2026-12-07T19:30:00Z"}, "expected": {"reason": "active-too-long", "ageMinutes": 90, "thresholdMinutes": 60}},
+    {"name": "old pending", "run": {"id": 5, "status": "pending", "created_at": "2026-12-07T19:00:00Z"}, "expected": {"reason": "active-too-long", "ageMinutes": 120, "thresholdMinutes": 60}},
+    {"name": "old waiting", "run": {"id": 6, "status": "waiting", "created_at": "2026-12-07T19:00:00Z"}, "expected": {"reason": "active-too-long", "ageMinutes": 120, "thresholdMinutes": 60}},
+    {"name": "unparsable time", "run": {"id": 7, "status": "queued", "created_at": "garbage"}, "expected": null},
+    {"name": "missing time", "run": {"id": 8, "status": "queued"}, "expected": null},
+    {"name": "completed", "run": {"id": 9, "status": "completed", "conclusion": "success", "created_at": "2026-12-01T00:00:00Z"}, "expected": null}
+  ]
+}

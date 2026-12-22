@@ -1297,6 +1297,29 @@ class RunVolumeTests(unittest.TestCase):
             module.count_cron_slots(target["cron"], target.get("timezone", "UTC"), NOW - timedelta(hours=1), NOW)
 
 
+class LivenessParityTests(unittest.TestCase):
+    """Issue #1890 review (B4): same fixtures as the scheduler test (tools/tests/run-workflow-scheduler-liveness.test.cjs)."""
+
+    FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "liveness-parity.json").read_text(encoding="utf-8"))
+
+    def test_resolution_matches_the_scheduler(self):
+        for item in self.FIXTURE["resolve"]:
+            target = {} if item["override"] is None else {"liveness": item["override"]}
+            self.assertEqual(module.resolve_liveness(self.FIXTURE["policy"], target), item["expected"])
+
+    def test_classification_matches_the_scheduler(self):
+        now = module.parse_time(self.FIXTURE["now"])
+        for item in self.FIXTURE["classify"]:
+            got = module.classify_stuck_run(item["run"], self.FIXTURE["liveness"], now)
+            if item["expected"] is None:
+                self.assertIsNone(got, item["name"])
+            else:
+                self.assertEqual({k: got[k] for k in ("reason", "ageMinutes", "thresholdMinutes")}, item["expected"], item["name"])
+
+    def test_status_set_covers_the_scheduler_statuses(self):
+        self.assertTrue({"queued", "in_progress", "pending", "waiting"} <= set(module.STUCK_QUEUE_STATUSES))
+
+
 class StuckRunTests(unittest.TestCase):
     """Issue #1890: stuck non-terminal runs become a schedule-policy driven incident."""
 
@@ -1329,7 +1352,7 @@ class StuckRunTests(unittest.TestCase):
                     return {"workflow_runs": list(queued)}
                 if "status=in_progress" in path:
                     return {"workflow_runs": list(in_progress)}
-                if "status=pending" in path:
+                if "status=pending" in path or "status=waiting" in path:
                     return {"workflow_runs": []}
                 return {"workflow_runs": list(completed)}
 
@@ -1396,6 +1419,12 @@ class StuckRunTests(unittest.TestCase):
             resolved = module.resolve_liveness(policy, target)
             self.assertGreater(resolved["queuedAfterMinutes"], 0)
             self.assertGreater(resolved["activeAfterMinutes"], 0)
+
+    def test_key_follows_the_newest_stuck_run_so_a_new_case_is_reported_again(self):
+        first, _ = self.build(queued=[self.queued_run(1, 600)])
+        both, _ = self.build(queued=[self.queued_run(1, 600), self.queued_run(2, 120)])
+        key = lambda snap: snap["incidents"][0]["incidentKey"] if "incidents" in snap else None
+        self.assertNotEqual(key(first), key(both))
 
 
 if __name__ == "__main__":
