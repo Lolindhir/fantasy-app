@@ -109,7 +109,8 @@ formats:
     BestBall: both teams of every game with their TeamWeekPerformance PotentialPoints (best lineup of the full roster)
     Median: matchup result plus a result against the true weekly median of all team points (median tie = T, points for not doubled)
     BestBallMedian: Median with the Best Ball points
-  scope: regular season only (same week basis as the rest of this product); no playoff Best Ball and no series comparison.
+  scope: the tables and ranks (Modes) cover the regular season only (same week basis as the rest of this product); no series comparison.
+  playoffWeeks: additive Formats.PlayoffWeeks (within SchemaVersion 3, no model change) lists the played weeks after the regular season up to LeagueScoredWeek as plain facts per game and team (Points, BestBallPoints from TeamWeekPerformance PotentialPoints, null when the partition is missing) with a week Coverage (complete, partial, missing). No table, no median game, no W/L rule; byes and eliminated teams have no game. Regular-season Modes, Records and awards stay unchanged.
   ranking: win percentage (W + 0.5 T)/(W + L + T), then points for of the mode, then points against; competition places.
   failSoft: a missing or unreadable TeamWeekPerformance week makes Best Ball null for all teams of that week (also BestBallMedian); Coverage per week and per team is complete, partial or none; never 0 and never an error.
   consistency: Best Ball values follow the persisted TeamWeekPerformance partitions; a corrected older week arrives at the latest with the next update-history run (eventually consistent).
