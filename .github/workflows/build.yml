@@ -52,9 +52,9 @@ jobs:
       deep_consumer: ${{ steps.route.outputs.deep_consumer }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install YAML dependency
@@ -74,9 +74,9 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install workflow-health test dependency
@@ -95,8 +95,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -111,8 +111,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -129,8 +129,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -145,8 +145,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -162,9 +162,9 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run existing PowerShell data regression contracts
@@ -184,11 +184,11 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
       - name: Run complete central scheduler regression tests
         run: node --test tools/tests/run-workflow-scheduler*.test.cjs
 
@@ -202,16 +202,16 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Setup Python for App publisher contract checks
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run App producer-consumer contract checks
@@ -268,7 +268,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Fetch only the exact immutable fixture pair needed by the selected case.
       - name: Fetch pinned reviewed-merge fixture commits
         if: ${{ matrix.shard == 'reviewed-merge-replay' || matrix.shard == 'reviewed-v2-application' }}
@@ -276,7 +276,7 @@ jobs:
       - name: Fetch pinned provider replay fixture commits
         if: ${{ matrix.shard == 'reviewed-provider-graph' }}
         run: git fetch --no-tags --no-recurse-submodules --depth=1 origin f38d30dae1c91d6357e0b31a470e8ac15ff12314 6d15457a0d3dedce6a995315aa4c6f2d23350646
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -285,7 +285,7 @@ jobs:
           NFL_CANONICAL_REPLAY_REPORT: ${{ runner.temp }}/${{ matrix.shard }}.json
       - name: Store canonical parity evidence
         if: ${{ startsWith(matrix.shard, 'canonical-') }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nfl-${{ matrix.shard }}
           path: ${{ runner.temp }}/${{ matrix.shard }}.json
@@ -301,8 +301,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -317,8 +317,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -333,8 +333,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -352,20 +352,20 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       # The two canonical routing arms are only a pass together after the
       # original complete inventory/result comparison. A failed/missing
       # report is a gate failure; previous successful jobs on a failed-job
       # rerun are reusable only on the same checked-out Git head.
       - name: Download canonical legacy parity evidence
         if: ${{ needs.selector.outputs.deep_nfl == 'true' && needs.deep-nfl.result == 'success' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nfl-canonical-legacy
           path: ${{ runner.temp }}/nfl-parity/legacy
       - name: Download canonical transition parity evidence
         if: ${{ needs.selector.outputs.deep_nfl == 'true' && needs.deep-nfl.result == 'success' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nfl-canonical-transition
           path: ${{ runner.temp }}/nfl-parity/transition
@@ -392,8 +392,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
