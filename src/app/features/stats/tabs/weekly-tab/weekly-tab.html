@@ -80,6 +80,14 @@
                 </tr>
               </ng-container>
             </tbody>
+            <tfoot *ngIf="effectiveGridMode() === 'points' || effectiveGridMode() === 'bestball'">
+              <tr class="season-grid-total">
+                <th scope="row" class="season-grid-week-col">Total</th>
+                <td *ngFor="let row of grid.rows" class="season-grid-cell">
+                  <span class="season-grid-points" [attr.title]="effectiveGridMode() === 'bestball' ? 'Sum of all weeks shown; a dash means a played week has no Best Ball value.' : 'Sum of all weeks shown'">{{ formatPoints(seasonTotal(row.teamID)) }}</span>
+                </td>
+              </tr>
+            </tfoot>
             <tfoot *ngIf="effectiveGridMode() === 'efficiency'">
               <tr class="season-grid-total">
                 <th scope="row" class="season-grid-week-col">Season</th>
@@ -91,12 +99,12 @@
           </table>
         </div>
         <p class="season-grid-legend">
-          <ng-container *ngIf="hypothetical()">Hypothetical view. <ng-container *ngIf="effectiveGridMode() === 'bestball'">The highest Best Ball score of a week is marked. Playoff weeks show Best Ball points only, without a result. </ng-container>Hover a value for details. Missing values show a dash. Tap a week number to open it.</ng-container>
+          <ng-container *ngIf="hypothetical()">Hypothetical view. <ng-container *ngIf="effectiveGridMode() === 'bestball'">The highest Best Ball score of a week is marked. Playoff weeks show Best Ball points only, without a result. </ng-container><ng-container *ngIf="effectiveGridMode() === 'bestball'">The total sums all weeks shown and is a dash if a played week is missing. </ng-container>Hover a value for details. Missing values show a dash. Tap a week number to open it.</ng-container>
           <ng-container *ngIf="!hypothetical()"><ng-container *ngIf="effectiveGridMode() === 'efficiency'; else pointsLegend">
             Lineup efficiency: the points a team started divided by the points of its best possible lineup. Hover a value to see the points left on the bench. The best value of a week is marked. The season row sums all weeks. Tap a week number to open it.
           </ng-container>
           <ng-template #pointsLegend>
-            Points per week with the result (W/L/T). The highest score of a week is marked. Tap a week number to open it. Regular season and playoffs are separated by a divider.
+            Points per week with the result (W/L/T). The highest score of a week is marked. The total sums all weeks shown. Tap a week number to open it. Regular season and playoffs are separated by a divider.
           </ng-template></ng-container>
         </p>
       </ng-container>
