@@ -12,10 +12,14 @@
 
     <ng-container *ngIf="data(); else loadingSeason">
       <ng-container *ngIf="seasonGrid() as grid; else noData">
-        <div class="weekly-modes" role="group" aria-label="Season grid values" *ngIf="efficiencyAvailable()">
+        <div class="weekly-modes" role="group" aria-label="Season grid values" *ngIf="efficiencyAvailable() || bestBallAvailable() || medianAvailable()">
           <button type="button" class="stats-chip" [class.stats-chip--active]="effectiveGridMode() === 'points'" [attr.aria-pressed]="effectiveGridMode() === 'points'" (click)="selectGridMode('points')">Points</button>
-          <button type="button" class="stats-chip" [class.stats-chip--active]="effectiveGridMode() === 'efficiency'" [attr.aria-pressed]="effectiveGridMode() === 'efficiency'" (click)="selectGridMode('efficiency')">Efficiency</button>
+          <button type="button" class="stats-chip" *ngIf="efficiencyAvailable()" [class.stats-chip--active]="effectiveGridMode() === 'efficiency'" [attr.aria-pressed]="effectiveGridMode() === 'efficiency'" (click)="selectGridMode('efficiency')">Efficiency</button>
+          <button type="button" class="stats-chip" *ngIf="bestBallAvailable()" [class.stats-chip--active]="effectiveGridMode() === 'bestball'" [attr.aria-pressed]="effectiveGridMode() === 'bestball'" (click)="selectGridMode('bestball')">Best Ball</button>
+          <button type="button" class="stats-chip" *ngIf="medianAvailable()" [class.stats-chip--active]="effectiveGridMode() === 'median'" [attr.aria-pressed]="effectiveGridMode() === 'median'" (click)="selectGridMode('median')">vs. Median</button>
         </div>
+
+        <p class="weekly-hypo" *ngIf="hypothetical()"><strong>Hypothetical:</strong> {{ effectiveGridMode() === 'bestball' ? 'the best possible lineup of the full roster each week, with the result it would have had.' : 'the result against the weekly league median (large), with the real points and matchup result below. Tinted cells are where the median changes the real result.' }} Real results are unchanged.</p>
 
         <div class="season-grid-scroll">
           <table class="season-grid">
@@ -43,9 +47,24 @@
                   <td
                     *ngFor="let row of grid.rows"
                     class="season-grid-cell"
-                    [class.season-grid-cell--high]="effectiveGridMode() === 'points' ? row.cells[index].isWeekHigh : isEfficiencyHigh(row.teamID, week.week)"
-                    [class.season-grid-cell--win]="row.cells[index].outcome === 'win'"
-                    [class.season-grid-cell--loss]="row.cells[index].outcome === 'loss'">
+                    [class.season-grid-cell--high]="effectiveGridMode() === 'points' ? row.cells[index].isWeekHigh : effectiveGridMode() === 'efficiency' ? isEfficiencyHigh(row.teamID, week.week) : effectiveGridMode() === 'bestball' ? isBestBallHigh(row.teamID, week.week) : false"
+                    [class.season-grid-cell--win]="!hypothetical() && row.cells[index].outcome === 'win'"
+                    [class.season-grid-cell--loss]="!hypothetical() && row.cells[index].outcome === 'loss'"
+                    [class.season-grid-cell--hypo]="hypothetical()"
+                    [class.season-grid-cell--flip]="effectiveGridMode() === 'median' && medianFlipped(row.teamID, week.week)">
+                    <ng-container *ngIf="hypothetical(); else realCells">
+                      <ng-container *ngIf="formatCell(row.teamID, week.week) as cell">
+                        <ng-container *ngIf="effectiveGridMode() === 'median'; else bestBallCell">
+                          <span class="season-grid-outcome season-grid-outcome--lead" [class.season-grid-outcome--w]="cell.outcome === 'W'" [class.season-grid-outcome--l]="cell.outcome === 'L'" [attr.title]="cell.title">{{ cell.outcome ?? '–' }}</span>
+                          <span class="season-grid-sub" title="Real points and the real matchup result">{{ formatPoints(cell.points) }}<ng-container *ngIf="cell.real"> · {{ cell.real }}</ng-container></span>
+                        </ng-container>
+                        <ng-template #bestBallCell>
+                          <span class="season-grid-points" [attr.title]="cell.title">{{ formatPoints(cell.points) }}</span>
+                          <span class="season-grid-outcome" *ngIf="cell.outcome">{{ cell.outcome }}</span>
+                        </ng-template>
+                      </ng-container>
+                    </ng-container>
+                    <ng-template #realCells>
                     <ng-container *ngIf="effectiveGridMode() === 'efficiency'; else pointsCell">
                       <ng-container *ngIf="efficiency().week(row.teamID, week.week) as performance">
                         <span class="season-grid-points" [attr.title]="formatPoints(performance.MissedPoints) + ' pts left on the bench'">{{ formatEfficiency(performance.EfficiencyPercent) }}</span>
@@ -55,6 +74,7 @@
                     <ng-template #pointsCell>
                       <span class="season-grid-points">{{ formatPoints(row.cells[index].points) }}</span>
                       <span class="season-grid-outcome" *ngIf="row.cells[index].outcome">{{ row.cells[index].outcome === 'win' ? 'W' : row.cells[index].outcome === 'loss' ? 'L' : 'T' }}</span>
+                    </ng-template>
                     </ng-template>
                   </td>
                 </tr>
@@ -71,12 +91,13 @@
           </table>
         </div>
         <p class="season-grid-legend">
-          <ng-container *ngIf="effectiveGridMode() === 'efficiency'; else pointsLegend">
+          <ng-container *ngIf="hypothetical()">Hypothetical view. <ng-container *ngIf="effectiveGridMode() === 'bestball'">The highest Best Ball score of a week is marked. </ng-container>Hover a value for details. Missing values show a dash. Tap a week number to open it.</ng-container>
+          <ng-container *ngIf="!hypothetical()"><ng-container *ngIf="effectiveGridMode() === 'efficiency'; else pointsLegend">
             Lineup efficiency: the points a team started divided by the points of its best possible lineup. Hover a value to see the points left on the bench. The best value of a week is marked. The season row sums all weeks. Tap a week number to open it.
           </ng-container>
           <ng-template #pointsLegend>
             Points per week with the result (W/L/T). The highest score of a week is marked. Tap a week number to open it. Regular season and playoffs are separated by a divider.
-          </ng-template>
+          </ng-template></ng-container>
         </p>
       </ng-container>
     </ng-container>
