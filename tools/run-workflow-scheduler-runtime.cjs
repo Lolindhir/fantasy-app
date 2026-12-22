@@ -54,9 +54,13 @@ function retryState(dueAt, attemptsDispatched, extra = {}) {
 
 // Issue #1890: with recovery mode `retry` a stuck run no longer blocks its slot and counts as one failed
 // attempt of the existing bounded retry cycle; with `alert-only` it keeps blocking but is reported.
-function livenessHelpers(target, now) {
+// The number of recovery dispatches per due slot is capped at maxAttempts-1 (persisted in runtimeState.recoveries):
+// a stuck run only stops blocking while that budget lasts. Without the cap a stuck holder of a concurrency group
+// without `queue: max` could make each recovery dispatch cancel its predecessor (cancelled runs are not attempts)
+// and the cycle would never exhaust (review of Issue #1890, B2).
+function livenessHelpers(target, now, recoveryUsed = 0, recoveryCap = Infinity) {
   const liveness = target.liveness || null;
-  const recover = liveness?.recovery === 'retry';
+  const recover = liveness?.recovery === 'retry' && recoveryUsed < recoveryCap;
   const stuckOf = (run) => base.classifyStuckRun(run, liveness, now);
   const blocksSlot = (run) => Boolean(run.status) && run.status !== 'completed' && !(recover && stuckOf(run));
   const attemptFailed = (run) => Boolean(run) && ((run.status === 'completed' && run.conclusion !== 'success')
@@ -66,7 +70,8 @@ function livenessHelpers(target, now) {
     const stuckRuns = runs.map(stuckOf).filter(Boolean);
     return stuckRuns.length ? { stuckRuns, livenessRecovery: liveness.recovery } : {};
   };
-  return { blocksSlot, attemptFailed, conclusionOf, evidenceFor };
+  const isStuckAttempt = (run) => recover && Boolean(run) && Boolean(stuckOf(run));
+  return { blocksSlot, attemptFailed, conclusionOf, evidenceFor, isStuckAttempt, recoveryUsed, recoveryCap };
 }
 
 function mergeWorkflowRuns(...groups) {
@@ -186,7 +191,14 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
   }
   const latestDue = base.latestDueSlot(target.cron, target.timezone, now, lookbackMinutes);
   const baseResult = { id: target.id, workflow: target.workflow, profile: target.profile, healthBarrier: profile.healthBarrier };
-  const liveness = livenessHelpers(target, now);
+  const recoveryRecord = target.recoveryRecord || null;
+  const recoveryCap = Math.max(0, (retryPolicy.maxAttempts || 1) - 1);
+  const livenessFor = (due) => livenessHelpers(
+    target, now,
+    recoveryRecord && recoveryRecord.dueAt === due.toISOString() ? recoveryRecord.count || 0 : 0,
+    recoveryCap,
+  );
+  let liveness = livenessFor(latestDue || now);
   if (!latestDue) return { result: { ...baseResult, decision: 'no-due-slot-in-lookback' }, nextState: null };
 
   const latestSuccess = runs.find((run) => runSatisfiesScopedSlot(run, target, latestDue, ref));
@@ -205,6 +217,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
 
   if (state && state.circuitOpenUntil) {
     const recoveryDue = new Date(state.dueAt);
+    liveness = livenessFor(recoveryDue);
     const recovery = runs.find((run) => runSatisfiesScopedSlot(run, target, recoveryDue, ref));
     if (recovery) {
       state = null;
@@ -292,6 +305,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
   }
 
   let cycleDue = state ? new Date(state.dueAt) : latestDue;
+  liveness = livenessFor(cycleDue);
   let cycleRuns = runs
     .filter((run) => base.runMatchesSlot(run, target, cycleDue, ref))
     .sort((left, right) => Date.parse(right.created_at || '') - Date.parse(left.created_at || ''));
@@ -305,6 +319,7 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
     }
     state = null;
     cycleDue = latestDue;
+    liveness = livenessFor(cycleDue);
     cycleRuns = runs
       .filter((run) => base.runMatchesSlot(run, target, cycleDue, ref))
       .sort((left, right) => Date.parse(right.created_at || '') - Date.parse(left.created_at || ''));
@@ -407,7 +422,15 @@ function evaluateTargetWithRetry(target, profile, retryPolicy, ref, now, lookbac
         }),
       };
     }
-    return { result: { ...common, decision: 'dispatch', eventType: target.eventType }, nextState: null };
+    return {
+      result: {
+        ...common,
+        decision: 'dispatch',
+        eventType: target.eventType,
+        ...(liveness.isStuckAttempt(latestAttempt) ? { recoveryDispatch: true, recoveryDispatchesUsed: liveness.recoveryUsed + 1, recoveryDispatchCap: liveness.recoveryCap } : {}),
+      },
+      nextState: null,
+    };
   }
 
   if (attemptsDispatched > 0) {
@@ -1041,7 +1064,11 @@ async function run({ github, context, core, configPath = '.github/workflow-sched
       const evaluation = await evaluateTargetFromGithub({
         github,
         context,
-        target: { ...(windowStatus ? { ...target, cron: windowStatus.cron } : target), liveness: base.resolveLiveness(config, target) },
+        target: {
+          ...(windowStatus ? { ...target, cron: windowStatus.cron } : target),
+          liveness: base.resolveLiveness(config, target),
+          recoveryRecord: runtimeState.recoveries?.[target.id] || null,
+        },
         profile,
         retryPolicy,
         ref,
@@ -1118,6 +1145,9 @@ async function run({ github, context, core, configPath = '.github/workflow-sched
           },
         });
         result.dispatched = true;
+        if (result.recoveryDispatch) {
+          runtimeState.recoveries = { ...(runtimeState.recoveries || {}), [target.id]: { dueAt: result.dueAt, count: result.recoveryDispatchesUsed, recordedAt: now.toISOString() } };
+        }
         runtimeState.targets[target.id] = retryState(result.dueAt, result.retryAttempt || 1, {
           lastDispatchAt: now.toISOString(),
           lastFailureRunId: result.previousRunId || null,
@@ -1146,6 +1176,7 @@ async function run({ github, context, core, configPath = '.github/workflow-sched
     if (!apiErrorTargets.has(target.id)) base.clearApiError(runtimeState, target.id);
   }
   base.pruneApiErrors(runtimeState, config);
+  base.pruneRecoveries(runtimeState, config);
 
   try {
     await base.persistSchedulerState({

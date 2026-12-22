@@ -252,7 +252,9 @@ def evaluate_run_volume(target: JsonDict, runs: list[JsonDict], settings: JsonDi
     }
 
 
-STUCK_QUEUE_STATUSES = ("queued", "in_progress", "pending")
+# Same status set as the scheduler (run-workflow-scheduler.cjs classifyStuckRun, which treats every non-completed
+# status; `requested` is not read here because GitHub does not list it as a long-lived state).
+STUCK_QUEUE_STATUSES = ("queued", "in_progress", "pending", "waiting")
 
 
 def load_liveness_policy(root: Path, config_path: str) -> JsonDict | None:
@@ -265,13 +267,19 @@ def load_liveness_policy(root: Path, config_path: str) -> JsonDict | None:
 
 def resolve_liveness(policy: JsonDict | None, target: JsonDict | None) -> JsonDict | None:
     """Thresholds of one scheduler target; same resolution as the scheduler (run-workflow-scheduler.cjs)."""
-    if not policy or not target:
+    if not policy or target is None:
         return None
     override = target.get("liveness") or {}
+
+    def pick(name: str) -> Any:
+        # `null` means "not overridden", exactly like `??` in the scheduler.
+        value = override.get(name)
+        return policy[name] if value is None else value
+
     return {
-        "queuedAfterMinutes": override.get("queuedAfterMinutes", policy["queuedAfterMinutes"]),
-        "activeAfterMinutes": override.get("activeAfterMinutes", policy["activeAfterMinutes"]),
-        "recovery": policy.get("recovery", "alert-only"),
+        "queuedAfterMinutes": pick("queuedAfterMinutes"),
+        "activeAfterMinutes": pick("activeAfterMinutes"),
+        "recovery": policy.get("recovery") or "alert-only",
     }
 
 
@@ -281,7 +289,10 @@ def classify_stuck_run(run: JsonDict, liveness: JsonDict | None, now: datetime) 
     if not liveness or not status or status == "completed":
         return None
     queued = status == "queued"
-    anchor = parse_time((run.get("run_started_at") or run.get("created_at")) if status == "in_progress" else run.get("created_at"))
+    try:
+        anchor = parse_time((run.get("run_started_at") or run.get("created_at")) if status == "in_progress" else run.get("created_at"))
+    except ValueError:
+        return None  # unparsable time is unknown, never stuck (same as the scheduler)
     if anchor is None:
         return None
     threshold = liveness["queuedAfterMinutes"] if queued else liveness["activeAfterMinutes"]
@@ -333,7 +344,9 @@ def evaluate_stuck_runs(
     if not category.get("notify", False):
         return []
     onset = stuck_runs[0].get("createdAt") or iso_time(now)
-    key = incident_key(path, "stuck-run", onset)
+    # The key follows the newest stuck run, so a new case after an earlier one is always reported again.
+    newest = max((item.get("createdAt") or "" for item in stuck_runs), default="") or onset
+    key = incident_key(path, "stuck-run", newest)
     result.setdefault("incidentKeys", []).append(key)
     if result.get("status") in (None, "healthy"):
         result["status"] = "incident"

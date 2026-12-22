@@ -186,7 +186,7 @@ scheduler:
       otherwise. Thresholds are policy data derived from observed runtimes (the 100-run baseline of 2026-12-21: largest successful runs 69 minutes
       NFL Source, 75 minutes Full Audit, most targets under 15 minutes); concurrency-queued runs wait as `pending` and use the larger active
       threshold. Missing or unparsable timestamps are unknown, never stuck. Both the scheduler (Node) and the snapshot builder (Python) resolve the
-      same policy; the resolution exists in both languages like the cron evaluation of ADR-053.
+      same policy; the resolution exists in both languages like the cron evaluation of ADR-053. A shared fixture (tools/tests/fixtures/liveness-parity.json) is run by both test suites (null overrides, status set, unparsable times).
     schedulerRule: >-
       The scheduler reports stuck runs in the JSON decision (stuckRuns with runId, status, age, threshold, reason), a warning-free Job Summary
       section `Stuck runs` and the in-flight reason text. recovery alert-only keeps the stuck run blocking its slot exactly as before.
@@ -194,12 +194,17 @@ scheduler:
       bounded retry cycle (maxAttempts, backoff, cooldown circuit): at most the configured number of recovery dispatches per due slot, never a cancel,
       delete, state edit or blind re-dispatch. Publication safety holds because every dispatched target is a classified rebuild-and-retry or isolated writer
       under its existing concurrency group, so a late-starting old run is a redundant no-op; a late success of the old run still satisfies the slot.
+      Review correction (Issue #1890, B3): six targets have no workflow concurrency group at all (update-players, update-standings, update-history, update-teams,
+      sync-nfl-player-availability, clean-backups); for them the late old run is not serialized by a group, so safety rests on the rebuild-and-retry publication
+      (a late writer rebuilds from the latest main or publishes nothing). Groups without `queue: max` can cancel a waiting predecessor. Hence the recovery budget:
+      recovery dispatches are capped at maxAttempts minus one per due slot (runtimeState.recoveries.<targetId> with dueAt and count, pruned for removed targets);
+      once spent, a stuck run blocks the slot again and is only reported, so a stuck group holder cannot cause an endless dispatch/cancel loop.
     healthRule: >-
       For every scheduler target with a resolved policy the snapshot reads the non-terminal statuses (queued, in_progress, pending) per workflow
       through the status filter of the runs API, so a stuck run is found even when newer runs pushed it out of the bounded recent-run window.
       Runs outside the workflow's relevantEvents (for example manual dispatches) and non-main branches are ignored. A stuck run of a notifying
-      category becomes the incident type `stuck-run` (incident key from workflow, type and the creation time of the oldest stuck run, so the existing
-      deduplication and re-notification apply) and the workflow result carries stuckRuns. It resolves by itself when the run completes or is gone.
+      category becomes the incident type `stuck-run` (incident key from workflow, type and the creation time of the newest stuck run, so a new case is always
+      reported while the existing deduplication applies to an unchanged case) and the workflow result carries stuckRuns. It resolves by itself when the run completes or is gone.
     notCovered: >-
       An overdue expected success without any run (dispatch lost, circuit open) stays with the existing signals: staleAfterMinutes where configured,
       failure streaks and the scheduler's observation and retry circuits; seasonal and game-window targets deliberately have no fixed staleness timer.

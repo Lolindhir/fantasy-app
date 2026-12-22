@@ -631,6 +631,15 @@ function clearApiError(runtimeState, targetId) {
   delete runtimeState.apiErrors[targetId];
 }
 
+function pruneRecoveries(runtimeState, config) {
+  if (!runtimeState.recoveries) return;
+  const ids = new Set(config.targets.map((target) => target.id));
+  for (const id of Object.keys(runtimeState.recoveries)) {
+    if (!ids.has(id)) delete runtimeState.recoveries[id];
+  }
+  if (Object.keys(runtimeState.recoveries).length === 0) delete runtimeState.recoveries;
+}
+
 function pruneApiErrors(runtimeState, config) {
   if (!runtimeState.apiErrors) return;
   const ids = new Set(config.targets.map((target) => target.id));
@@ -1033,6 +1042,7 @@ module.exports = {
   clearApiError,
   isTransientApiError,
   pruneApiErrors,
+  pruneRecoveries,
   recordApiError,
   countCancelledRuns,
   isCancelledRun,
