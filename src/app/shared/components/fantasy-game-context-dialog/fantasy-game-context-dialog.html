@@ -181,6 +181,11 @@
           </ng-container>
           <ng-template #matchupVsOnly><span>VS</span></ng-template>
           <strong>{{ matchupStateLabel(selectedMatchup) }}</strong>
+          <div *ngIf="bestBall as bb" class="fgc-best-ball" aria-label="Best Ball, hypothetical">
+            <small>Best Ball</small>
+            <span class="fgc-best-ball-points">{{ bb.teams[0].points }} – {{ bb.teams[1].points }}</span>
+            <small *ngIf="bb.teams[0].efficiency !== null && bb.teams[1].efficiency !== null">{{ formatEfficiency(bb.teams[0].efficiency) }} – {{ formatEfficiency(bb.teams[1].efficiency) }}</small>
+          </div>
           <small *ngIf="matchupProjection(selectedMatchup) as projection" class="fgc-matchup-projection"
                  [attr.aria-label]="projection.usesFallback ? 'Projected score with season Best Ball efficiency fallback' : 'Projected final score'"
                  [attr.title]="projection.usesFallback ? 'Fallback: season-to-date Best Ball × historical manager efficiency' : null">

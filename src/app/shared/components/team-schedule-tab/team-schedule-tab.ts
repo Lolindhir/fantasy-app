@@ -292,7 +292,8 @@ export class TeamScheduleTabComponent {
         league,
         fantasyMatchupId: row.matchupID,
         players: this.players,
-        lineupEfficiency: week?.TeamPerformance ?? null
+        lineupEfficiency: week?.TeamPerformance ?? null,
+        statistics: seasonData.statistics
       };
       const { FantasyGameContextDialogComponent } = await import('../fantasy-game-context-dialog/fantasy-game-context-dialog');
       if (!isCurrentSelection()) return;
