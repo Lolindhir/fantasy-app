@@ -24,7 +24,7 @@ jobs:
       # only the scheduler modules, the schedule config and the canonical NFL schedule/finality
       # partitions (nfl-game-window.cjs); state is read and written through the GitHub API.
       - name: Checkout repository (sparse, blobless)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           filter: blob:none
           sparse-checkout-cone-mode: false
@@ -52,7 +52,7 @@ jobs:
           fi
 
       - name: Dispatch due workflows
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const scheduler = require('./tools/run-workflow-scheduler-entry.cjs');
