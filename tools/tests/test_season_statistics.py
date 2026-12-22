@@ -393,7 +393,7 @@ class PersistedProductTests(unittest.TestCase):
         out_root = REPO / "data-derived"
         stale = [p for p in (out_root / "season-statistics").glob("*/*.json")
                  if json.loads(p.read_text(encoding="utf-8")).get("SchemaVersion", 1) < ss.SCHEMA_VERSION
-                 or "PlayoffWeeks" not in json.loads(p.read_text(encoding="utf-8")).get("Formats", {})]
+                 or not {"PlayoffWeeks", "PlayoffReplay"} <= set(json.loads(p.read_text(encoding="utf-8")).get("Formats", {}))]
         if stale:
             self.skipTest("schema upgrade pending: the first publication of the new SchemaVersion is written by the existing writers (no-op check applies afterwards)")
         for league in sorted({p.parent.name for p in (out_root / "season-statistics").glob("*/*.json")}):

@@ -19,6 +19,7 @@ from weekly_lineup_optimizer import ScoredPlayer, maximize_lineup
 from .fantasy_game_context import canonical_matchup_facts
 from .historical_pregame import historical_team_projection, raw_matchup_probability
 from .models.registry import get_model
+from .playoff_series import build_playoff_series
 from .week_finality import resolve_week_finality
 from .historical_pregame_inputs import (
     EvidenceGap,
@@ -192,6 +193,78 @@ def _playoff_weeks(
     return weeks
 
 
+def _twp_week_points(repo_root: Path, league_id: str, season: int, week: int, field: str, roster_by_team: dict[int, str]) -> dict[int, float | None]:
+    """One TeamWeekPerformance points field per TeamID of one week; a missing partition or value is ``None`` (unknown, never 0)."""
+    path = repo_root / DATA_DERIVED_ROOT / "team-week-performance" / league_id / str(season) / f"{week:02d}.json"
+    try:
+        rows = {t["CanonicalLeagueRosterID"]: t.get(field) for t in json.loads(path.read_text(encoding="utf-8")).get("Teams", [])}
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        rows = {}
+    return {
+        team: float(rows[roster]) if isinstance(rows.get(roster), (int, float)) and not isinstance(rows.get(roster), bool) else None
+        for team, roster in roster_by_team.items()
+    }
+
+
+def _real_seeds(repo_root: Path, league_id: str, season: int, structure: Any, settings: Any) -> dict[int, int]:
+    """Regular-season final place per TeamID from the league-standings product (default Sleeper seeding only); empty when unknown."""
+    path = repo_root / DATA_DERIVED_ROOT / "league-standings" / league_id / f"{season}.json"
+    try:
+        product = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(settings, dict) or settings.get("playoff_seed_type") != 0 or not isinstance(structure, dict):
+        return {}
+    start, scored = structure.get("PlayoffStartWeek"), (product.get("AsOf") or {}).get("LeagueScoredWeek")
+    if type(start) is not int or start <= 0 or not (product.get("IsCompleted") or (type(scored) is int and scored >= start - 1)):
+        return {}
+    seeds: dict[int, int] = {}
+    for row in product.get("RegularSeason") or []:
+        place, team = row.get("Place"), row.get("TeamID")
+        if type(place) is int and place > 0 and team is not None:
+            seeds[int(team)] = place
+    return seeds
+
+
+def _playoff_replay(
+    repo_root: Path, league_id: str, season: int, metadata: dict[str, Any], roster_by_team: dict[int, str], formats: dict[str, Any],
+    playoff_weeks: list[dict[str, Any]], regular_season_complete: bool,
+) -> dict[str, Any]:
+    """``Formats.PlayoffReplay`` (Issue #1948 R1): the real bracket of the season replayed with the teams of each format."""
+    model = get_model(model_for(metadata, season, "PlayoffReplay"), "playoff-replay")
+    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+
+    def optional(name: str) -> Any:
+        path = season_dir / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+    league = optional("league.json") or {}
+    structure, settings = league.get("WeekStructure"), league.get("Settings")
+    seeds = _real_seeds(repo_root, league_id, season, structure, settings)
+    team_by_roster = {roster: team for team, roster in roster_by_team.items()}
+    template = build_playoff_series(
+        structure=structure, winners=optional("winners-bracket.json"), losers=optional("losers-bracket.json"), roster_team=team_by_roster,
+        seeds={str(team): place for team, place in seeds.items()}, matchups_model=None,
+        draft_types=(metadata.get("Drafts") or {}).get("Types"), season=season,
+    )
+    weeks = sorted({week for window in (template.get("Format") or {}).get("Rounds", []) for week in window["Weeks"]})
+    fields = {"Actual": "OfficialMatchupPoints", "Median": "OfficialMatchupPoints", "BestBall": "PotentialPoints", "BestBallMedian": "PotentialPoints"}
+    week_points = {
+        mode: {week: _twp_week_points(repo_root, league_id, season, week, field, roster_by_team) for week in weeks}
+        for mode, field in fields.items()
+    }
+    ranks = {
+        mode: {t["TeamID"]: t["Rank"] if t["Coverage"] == "complete" else None for t in formats["Modes"][mode]["Teams"]}
+        for mode in model.MODES
+    }
+    real_played = {week["Week"]: {team["TeamID"] for game in week["Games"] for team in game["Teams"]} for week in playoff_weeks}
+    result = model.compute(
+        template=template, real_seeds=seeds, mode_ranks=ranks, week_points=week_points, real_played=real_played,
+        roster_by_team=roster_by_team, regular_season_complete=regular_season_complete,
+    )
+    return {"Model": model.MODEL_ID, **result}
+
+
 def build_weeks(
     repo_root: Path, league_id: str, season: int, last_week: int, team_range_model: Any, win_prob_model: Any,
     roster_by_team: dict[int, str] | None = None,
@@ -254,6 +327,12 @@ def resolve(repo_root: Path, league_id: str, season: int, teams: list[dict[str, 
     result = model.compute(team_ids, weeks)
     formats_model = get_model(model_for(metadata, season, "LeagueFormats"), "league-formats")
     formats = formats_model.compute(team_ids, _format_weeks(repo_root, league_id, season, weeks, roster_by_team))
+    playoff_weeks = _playoff_weeks(repo_root, league_id, season, regular_season_games + 1, scored, roster_by_team)
+    formats_section = {"Model": formats_model.MODEL_ID, **formats, "PlayoffWeeks": playoff_weeks}
+    formats_section["PlayoffReplay"] = _playoff_replay(
+        repo_root, league_id, season, metadata, roster_by_team, formats, playoff_weeks,
+        regular_season_complete=bool(weeks) and weeks[-1]["Week"] == regular_season_games,
+    )
     identity = {t["TeamID"]: t for t in ordered}
     stats_teams = [
         {
@@ -277,8 +356,5 @@ def resolve(repo_root: Path, league_id: str, season: int, teams: list[dict[str, 
         "Teams": stats_teams,
         "Weeks": result["Weeks"],
         "BiggestUpset": result["BiggestUpset"],
-        "Formats": {
-            "Model": formats_model.MODEL_ID, **formats,
-            "PlayoffWeeks": _playoff_weeks(repo_root, league_id, season, regular_season_games + 1, scored, roster_by_team),
-        },
+        "Formats": formats_section,
     }

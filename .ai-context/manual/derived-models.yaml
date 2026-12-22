@@ -62,6 +62,7 @@ identity:
       - win-prob-v2
       - season-stats-v1
       - league-formats-v1
+      - playoff-replay-v1
       - schedule-outlook-v1
       - schedule-outlook-v2
       - schedule-outlook-v3
@@ -175,7 +176,7 @@ registry:
     - The registry exposes PARAMS and the module docstring so a snapshot can record which models produced it.
   leagueSelection:
     owner: data-meta/<CanonicalLeagueID>/metadata.json (#986)
-    shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, TradeReview, LeagueFormats } -> model IDs
+    shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, TradeReview, LeagueFormats, PlayoffReplay } -> model IDs
     rule: >
       The league metadata chooses model IDs per season. A new version applies from
       the season in which the metadata first names it; earlier seasons keep their
@@ -375,6 +376,17 @@ models:
       - A pure function of the prepared weekly games (points and Best Ball points per team); it reads no file, no clock and no league configuration.
       - A week in which any team lacks a Best Ball value is uncovered for every team in the Best Ball modes (null, Coverage missing); missing evidence is never zero and never an error.
       - Regular season only. Selected per season in data-meta (Models.LeagueFormats). A different rule is league-formats-v2, never a silent change of the numbers.
+
+  playoff-replay-v1:
+    status: registered-1948
+    module: tools/derived_data_lib/models/playoff_replay/v1.py
+    behaviour: Replays the real playoff bracket of one season (series, byes, placement and consolation games) for each mode Actual, BestBall, Median and BestBallMedian with the teams re-seeded by the mode rank; returns per mode seeds, byes, series with legs, totals and winners, placements with places and draft positions, and coverage; definitions in season-statistics.yaml (playoffReplay, ADR-109)
+    contract: .ai-context/manual/season-statistics.yaml
+    parameters: Seeding by mode rank, ties broken by the real seed then TeamID; points per leg Actual and Median = OfficialMatchupPoints, BestBall and BestBallMedian = PotentialPoints of TeamWeekPerformance; multi-week rounds use the sum of legs; a tied series goes to the better replay seed (assumption, marked TieBreak seed); points rounded to two decimals
+    rules:
+      - A pure function of the real bracket template, real seeds, mode ranks and per-week points; it reads no file, no clock and no league configuration. Team count, rounds, weeks per round and byes all come from the template.
+      - Unavailable (with Reason) when the regular season is incomplete, the bracket or real seeds are unknown, or the mode ranks are incomplete. A missing leg value is null, leaves the series open and is visible in Coverage; never zero, never an error.
+      - Open series stay open; no projection of unplayed weeks. Selected per season in data-meta (Models.PlayoffReplay). A different rule is playoff-replay-v2, never a silent change.
 
   rivalry-v1:
     status: registered-1455
