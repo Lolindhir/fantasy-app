@@ -9,6 +9,17 @@ export interface TradeReviewValue {
   StarterPoints: number | null;
 }
 
+/** Points of one season (schema 3); points are null when the season has no matchup evidence. */
+export interface TradeReviewSeasonValue extends TradeReviewValue {
+  Season: string;
+}
+
+export interface TradeReviewDirectSeason extends TradeReviewSeasonValue {
+  RosteredWeeks: number;
+  StartedWeeks: number;
+  UnknownPointWeeks: number;
+}
+
 export interface TradeReviewDirect extends TradeReviewValue {
   RosteredWeeks: number;
   StartedWeeks: number;
@@ -32,6 +43,9 @@ export interface TradeReviewFollowUp {
   TransactionID: string;
   Season: string;
   Week: number | null;
+  /** Central league week (schema 3); 0 is the preseason. */
+  LeagueWeek?: number | null;
+  WeekPhase?: string | null;
   EffectiveAt: number | null;
   Package: TradeReviewPackageItem[];
   Returned: TradeReviewAsset[];
@@ -61,6 +75,7 @@ export interface TradeReviewAsset {
   PickState?: 'open' | 'traded' | 'drafted';
   DraftedPlayer?: TradeReviewDraftedPlayer | null;
   Direct?: TradeReviewDirect | null;
+  DirectBySeason?: TradeReviewDirectSeason[] | null;
   OnwardTransactionID?: string | null;
 }
 
@@ -70,6 +85,7 @@ export interface TradeReviewSide {
   Gave: TradeReviewAsset[];
   FollowUps: TradeReviewFollowUp[];
   Value: TradeReviewValue;
+  SeasonValues?: TradeReviewSeasonValue[];
   Series: Array<TradeReviewValue & TradeReviewWeek> | null;
   ThroughWeek: TradeReviewWeek | null;
 }
@@ -78,12 +94,14 @@ export interface TradeReviewTrade {
   TransactionID: string;
   Season: string;
   Week: number;
+  LeagueWeek?: number | null;
+  WeekPhase?: string | null;
   EffectiveAt: number;
   Sides: TradeReviewSide[];
 }
 
-/** Product document version this frontend understands (2026-12-21: weighting removed, FollowUps added). */
-export const TRADE_REVIEW_SCHEMA_VERSION = 2;
+/** Product document versions this frontend understands (2: weighting removed, FollowUps added; 3: season values, central league week). */
+export const TRADE_REVIEW_SCHEMA_VERSIONS: readonly number[] = [2, 3];
 
 export interface TradeReviewReadModel {
   SchemaVersion: number;

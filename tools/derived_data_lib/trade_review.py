@@ -24,11 +24,12 @@ from league_matchup_roster_sources import load_week_rosters
 from league_metadata import data_meta_root, load_league_metadata, model_for, validate_against_manifest
 
 from .models.registry import get_model
-from .roster_tenure import RosterLookup, WeekKey, sum_points, tenure
+from .roster_tenure import RosterLookup, WeekKey, _hundredths, sum_points, tenure
+from .league_week import week_order_key
 from .week_finality import resolve_week_finality
 
 PRODUCT = "league-trade-review"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MODEL_KIND = "TradeReview"
 MODEL_REGISTRY_KIND = "trade-review"
 
@@ -64,7 +65,7 @@ class Inputs:
 
 
 def _week_key(transaction: dict[str, Any]) -> WeekKey:
-    return (int(transaction["Season"]), int(transaction.get("Week") or 0))
+    return week_order_key(transaction)  # central ordering key: Week 0 (preseason) first, provider leg in season, post-final last
 
 
 def _order_key(transaction: dict[str, Any]) -> tuple[int, str]:
@@ -91,6 +92,7 @@ class _Node:
     pick_state: str | None = None
     drafted: dict[str, Any] | None = None
     direct: dict[str, Any] | None = None
+    weeks: list[tuple[WeekKey, float | None, bool]] = field(default_factory=list)  # rostered weeks of this acquisition
     onward: dict[str, Any] | None = None  # {"tx": follow-up trade, "package": assets given, "returned": child nodes}
     key: tuple[int, str, str, int] | None = None  # (roster, kind, ident, acquiring transaction index): one acquisition
 
@@ -123,9 +125,19 @@ class _Reviewer:
                     return (transaction, pick) if self._visible(transaction) else None
         return None
 
-    def _window_has_evidence(self, roster: int, start: WeekKey, until: WeekKey | None) -> bool:
+    def _evidence_end(self, until: WeekKey | None) -> WeekKey | None:
+        """End of the evidence window: a departure before a scored week (Week 0) is answered by the first scored week at or after it."""
+        if until is None:
+            return None
         for week in self.inputs.scored_weeks:
-            if week < start or (self.through is not None and week > self.through) or (until is not None and week > until):
+            if week >= until:
+                return week
+        return until
+
+    def _window_has_evidence(self, roster: int, start: WeekKey, until: WeekKey | None) -> bool:
+        end = self._evidence_end(until)
+        for week in self.inputs.scored_weeks:
+            if week < start or (self.through is not None and week > self.through) or (end is not None and week > end):
                 continue
             rosters = self.inputs.lookup(week)
             if rosters is not None and roster in rosters:
@@ -149,6 +161,7 @@ class _Reviewer:
         link = _Node(kind_ident[0], kind_ident[1], fate)
         link.drafted = drafted  # set before the trade chain: a traded drafted player is matched through his own player id
         if result.started:
+            link.weeks = list(result.weeks)
             total, started, weeks, started_weeks, unknown = sum_points(result.weeks)
             link.direct = {"TotalPoints": total, "StarterPoints": started, "RosteredWeeks": weeks, "StartedWeeks": started_weeks, "UnknownPointWeeks": unknown}
         elif self._window_has_evidence(roster, start, until):
@@ -249,6 +262,58 @@ class _Reviewer:
             starter = _add(starter, entry.direct["StarterPoints"] if entry.direct else None)
         return total, starter
 
+    # --- per season ----------------------------------------------------------------------------------------------------------------------------
+    @staticmethod
+    def _season_sums(node: _Node) -> dict[int, list[int]]:
+        """season -> [total hundredths, starter hundredths, rostered weeks, started weeks, unknown weeks] of one acquisition."""
+        sums: dict[int, list[int]] = {}
+        for (season, _week), points, started in node.weeks:
+            row = sums.setdefault(season, [0, 0, 0, 0, 0])
+            row[2] += 1
+            if points is None:
+                row[4] += 1
+                continue
+            row[0] += _hundredths(points)
+            if started:
+                row[1] += _hundredths(points)
+        for season, row in sums.items():
+            row[3] = sum(1 for (s_, _w), _p, st in node.weeks if s_ == season and st)
+        return sums
+
+    def season_values(self, nodes: list[_Node], roster: int, start: WeekKey) -> list[dict[str, Any]]:
+        """Total and starter points of one side per season (sum of its distinct acquisitions); null where the season has no matchup evidence."""
+        seasons = sorted({w[0] for w in self.inputs.scored_weeks if w >= start and (self.through is None or w <= self.through)})
+        docs: list[dict[str, Any]] = []
+        for season in seasons:
+            evidence = False
+            for week in self.inputs.scored_weeks:
+                if week[0] != season or week < start or (self.through is not None and week > self.through):
+                    continue
+                rosters = self.inputs.lookup(week)
+                if rosters is not None and roster in rosters:
+                    evidence = True
+                    break
+            if not evidence:
+                docs.append({"Season": str(season), "TotalPoints": None, "StarterPoints": None})
+                continue
+            total = starter = 0
+            for node in nodes:
+                row = self._season_sums(node).get(season)
+                if row:
+                    total += row[0]
+                    starter += row[1]
+            docs.append({"Season": str(season), "TotalPoints": self.model.round_half_up(total / 100, self.model.POINTS_DIGITS),
+                         "StarterPoints": self.model.round_half_up(starter / 100, self.model.POINTS_DIGITS)})
+        return docs
+
+    def direct_by_season(self, node: _Node) -> list[dict[str, Any]] | None:
+        if node.direct is None:
+            return None
+        digits = self.model.POINTS_DIGITS
+        return [{"Season": str(season), "TotalPoints": self.model.round_half_up(row[0] / 100, digits),
+                 "StarterPoints": self.model.round_half_up(row[1] / 100, digits), "RosteredWeeks": row[2], "StartedWeeks": row[3],
+                 "UnknownPointWeeks": row[4]} for season, row in sorted(self._season_sums(node).items()) if row[2] > 0]
+
     # --- serialization -----------------------------------------------------------------------------------------------------------------------
     def asset_doc(self, link: _Node, pick_info: dict[str, Any] | None = None) -> dict[str, Any]:
         round_points = self.model.round_half_up
@@ -272,6 +337,7 @@ class _Reviewer:
                       "RosteredWeeks": link.direct["RosteredWeeks"], "StartedWeeks": link.direct["StartedWeeks"],
                       "UnknownPointWeeks": link.direct["UnknownPointWeeks"]}
         doc["Direct"] = direct
+        doc["DirectBySeason"] = self.direct_by_season(link)
         doc["OnwardTransactionID"] = link.onward["tx"]["TransactionID"] if link.onward else None
         return doc
 
@@ -303,7 +369,8 @@ class _Reviewer:
                         returned.append(child)
             tx = first["tx"]
             docs.append({
-                "TransactionID": tx_id, "Season": str(tx["Season"]), "Week": tx.get("Week"), "EffectiveAt": tx.get("EffectiveAt"),
+                "TransactionID": tx_id, "Season": str(tx["Season"]), "Week": tx.get("Week"), "LeagueWeek": tx.get("LeagueWeek"), "WeekPhase": tx.get("WeekPhase"),
+                "EffectiveAt": tx.get("EffectiveAt"),
                 "Package": package,
                 "Returned": [self.asset_doc(child, self._pick_info(child)) for child in returned],
             })
@@ -376,11 +443,13 @@ def compute(inputs: Inputs, model: Any) -> list[dict[str, Any]]:
                 "Gave": [_gave_doc(kind, ident, inputs, pick_index) for kind, ident, _g, _r in gave],
                 "FollowUps": final.chain_docs(handed_on),
                 "Value": _side_value(reached, model),
+                "SeasonValues": final.season_values(reached, roster, start),
                 "Series": series,
                 "ThroughWeek": None if last is None else {"Season": str(last[0]), "Week": last[1]},
             })
         trades.append({
             "TransactionID": transaction["TransactionID"], "Season": str(transaction["Season"]), "Week": transaction.get("Week"),
+            "LeagueWeek": transaction.get("LeagueWeek"), "WeekPhase": transaction.get("WeekPhase"),
             "EffectiveAt": transaction.get("EffectiveAt"), "Sides": sides,
         })
     return trades

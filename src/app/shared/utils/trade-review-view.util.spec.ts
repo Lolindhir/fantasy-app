@@ -1,5 +1,5 @@
 import type { TradeReviewAsset, TradeReviewFollowUp, TradeReviewTrade } from '../../core/models/trade-review.models';
-import { buildSparkline, buildTradeReviewView, formatReviewPoints } from './trade-review-view.util';
+import { buildSeasonRows, buildSparkline, buildTradeReviewView, formatReviewPoints } from './trade-review-view.util';
 
 const player = (over: Partial<TradeReviewAsset> = {}): TradeReviewAsset => ({
   Kind: 'player', Fate: 'held', PlayerID: 'p1', PlayerRef: { Name: 'Test Player', Position: 'RB' },
@@ -100,5 +100,19 @@ describe('trade review view', () => {
     expect(buildSparkline(null)).toBeNull();
     expect(buildSparkline([{ Season: '1', Week: 1, TotalPoints: 1, StarterPoints: 1 }])).toBeNull();
     expect(buildSparkline(trade([]).Sides[0].Series)).toBe('0.0,17.0 60.0,1.0');
+  });
+
+  it('shows season rows only for more than one season and keeps unknown seasons as a dash', () => {
+    expect(buildSeasonRows(undefined)).toEqual([]);
+    expect(buildSeasonRows([{ Season: '2026', TotalPoints: 5, StarterPoints: 2 }])).toEqual([]);
+    expect(
+      buildSeasonRows([
+        { Season: '2026', TotalPoints: 5, StarterPoints: 2 },
+        { Season: '2027', TotalPoints: null, StarterPoints: null }
+      ])
+    ).toEqual([
+      { season: '2026', total: '5.0', starter: '2.0' },
+      { season: '2027', total: '–', starter: '–' }
+    ]);
   });
 });

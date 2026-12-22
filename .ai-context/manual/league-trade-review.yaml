@@ -2,7 +2,7 @@ schemaVersion: 1
 status: accepted-contract-v1
 trackingIssue: 1910
 architectureDecision: ADR-106
-implementationState: 'Issue #1910: model trade-review-v1, product data-derived/league-trade-review, App file public/data/TradeReview.json (SchemaVersion 2) and the Moves frontend are live. 2026-12-21: the weighting of follow-up packages was removed (Robert); the correction was finished inside v1 (documented exception, derived-models.yaml immutability).'
+implementationState: 'Issue #1944 (2026-12-22): SchemaVersion 3 adds SeasonValues (per side) and DirectBySeason (per asset), orders trades and tenure by the central league week (Week 0, ADR-108) and fixes the evidence window of an asset that leaves before the first scored week (Direct 0 instead of null). All-time values are unchanged (parity proven on the real league). Earlier: Issue #1910: model trade-review-v1, product data-derived/league-trade-review, App file public/data/TradeReview.json (SchemaVersion 3, Angular also accepts 2) and the Moves frontend are live. 2026-12-21: the weighting of follow-up packages was removed (Robert); the correction was finished inside v1 (documented exception, derived-models.yaml immutability).'
 
 purpose: >
   Define the Shared Derived Data product LeagueTradeReview: for one league the neutral points account of every completed trade. It is a factual account of what every manager made of what they received, not a trade evaluation. For each side of a trade the
@@ -56,16 +56,18 @@ rules:
   output:
     - Points are rounded half up to two digits at the output only; internal sums use exact hundredths.
     - Trades are listed newest first (EffectiveAt, TransactionID). Each side has Received, Gave, FollowUps, Value, Series (value per scored week from the trade week, every acquisition once) and ThroughWeek. Value is the sum of the Direct points of every distinct acquisition of the review.
+    - SeasonValues (per side) lists TotalPoints and StarterPoints per season from the trade season to the last scored season, each the sum of the distinct acquisitions in that season; a season without matchup evidence is null, never 0. DirectBySeason (per asset) lists TotalPoints, StarterPoints, RosteredWeeks, StartedWeeks and UnknownPointWeeks only for seasons with RosteredWeeks above 0. Invariant: the seasons add up to the all-time Value and Direct (exact hundredths). Aggregation stays in the product; the frontend only displays.
+    - Trade and follow-up documents carry LeagueWeek and WeekPhase of the central Week 0 rule (league-history.yaml leagueWeek); ordering uses the same key, so a preseason trade (Week 0) is ordered before week 1.
     - Only completed transactions (Status complete) of type trade are reviewed; other transactions only end a tenure when they drop the player.
 
 document:
-  SchemaVersion: 2   # 2026-12-21: weighting fields removed, FollowUps added; the only consumer is the Angular delivery, which ignores other versions
+  SchemaVersion: 3   # 3 (2026-12-22): SeasonValues, DirectBySeason, LeagueWeek/WeekPhase; 2 (2026-12-21): weighting fields removed, FollowUps added. The only consumer is the Angular delivery, which accepts 2 and 3
   Product: league-trade-review
   fields: [CanonicalLeagueID, Models, AsOf, Trades]
-  trade: [TransactionID, Season, Week, EffectiveAt, Sides]
-  side: [RosterID, Received, Gave, FollowUps, Value, Series, ThroughWeek]
-  followUp: [TransactionID, Season, Week, EffectiveAt, Package (assets given by the side, InReview flag), Returned (assets with Direct)]
-  asset: [Kind, Fate, PlayerID, CanonicalPlayerID, PlayerRef, PickKey, Season, DraftType, Round, OriginalOwnerRosterID, PickState, DraftedPlayer, Direct, OnwardTransactionID]
+  trade: [TransactionID, Season, Week, LeagueWeek, WeekPhase, EffectiveAt, Sides]
+  side: [RosterID, Received, Gave, FollowUps, Value, SeasonValues, Series, ThroughWeek]
+  followUp: [TransactionID, Season, Week, LeagueWeek, WeekPhase, EffectiveAt, Package (assets given by the side, InReview flag), Returned (assets with Direct)]
+  asset: [Kind, Fate, PlayerID, CanonicalPlayerID, PlayerRef, PickKey, Season, DraftType, Round, OriginalOwnerRosterID, PickState, DraftedPlayer, Direct, DirectBySeason, OnwardTransactionID]
   fate: [held, dropped, traded, left, open, not-rostered]
   identity: CanonicalLeagueID + TransactionID + RosterID + asset identity + the selected model ID
 
