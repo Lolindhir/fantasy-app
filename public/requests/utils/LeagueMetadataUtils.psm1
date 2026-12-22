@@ -24,6 +24,7 @@ $script:KnownModelIds = @{
     PlayoffOdds = @('playoff-odds-v1', 'playoff-odds-v2', 'playoff-odds-v3', 'playoff-odds-v4')
     InjuryImpact = @('injury-impact-v1')
     TradeReview = @('trade-review-v1')
+    LeagueFormats = @('league-formats-v1')
 }
 $script:TopLevelKeys = @('SchemaVersion', 'CanonicalLeagueID', 'Provider', 'CurrentProviderLeagueID', 'LeagueTimeZone', 'Owners', 'Drafts', 'Seasons')
 $script:SeasonKeys = @('CapDeadline', 'CapDeadlineBufferDays', 'Models')

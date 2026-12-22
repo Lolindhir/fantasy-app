@@ -44,6 +44,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "PlayoffOdds": frozenset({"playoff-odds-v1", "playoff-odds-v2", "playoff-odds-v3", "playoff-odds-v4"}),
     "InjuryImpact": frozenset({"injury-impact-v1"}),
     "TradeReview": frozenset({"trade-review-v1"}),
+    "LeagueFormats": frozenset({"league-formats-v1"}),
 }
 
 TOP_LEVEL_KEYS = {
