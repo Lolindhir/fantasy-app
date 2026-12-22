@@ -51,7 +51,7 @@ jobs:
 
       - name: Checkout repository (sparse, blobless)
         if: steps.gate.outputs.run == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
@@ -103,7 +103,7 @@ jobs:
       # which never reads the working tree. The checkout therefore materializes no data files; the
       # conservative fallbacks (missing/unfetchable base) are unchanged.
       - name: Checkout repository (sparse, blobless)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
@@ -182,7 +182,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository (sparse)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1

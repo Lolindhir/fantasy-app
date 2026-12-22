@@ -17,7 +17,7 @@ jobs:
       # G5 AP3b (Issue #1263): the writer reads tools code, the league manifests (current season) and its own
       # two output prefixes; publication scope, token and rebuild-and-retry semantics are unchanged.
       - name: Checkout repository (sparse, blobless)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
