@@ -57,6 +57,51 @@
       "note": "Persisted Best Ball points (PotentialPoints) of the played playoff weeks for Formats.PlayoffWeeks (Issue #1948); missing partition is null, never zero."
     },
     {
+      "id": "stats-replay-twp",
+      "root": "derived",
+      "pattern": "team-week-performance/*/*/*.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:_twp_week_points",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Persisted TeamWeekPerformance points per playoff leg for Formats.PlayoffReplay (Issue #1948 P6); missing partition is null, never zero."
+    },
+    {
+      "id": "stats-replay-standings",
+      "root": "derived",
+      "pattern": "league-standings/*/*.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:_real_seeds",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Persisted real regular-season seeds (league-standings product) for Formats.PlayoffReplay (Issue #1948 P6)."
+    },
+    {
+      "id": "stats-replay-league",
+      "root": "source",
+      "pattern": "leagues/*/seasons/*/league.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:optional",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Canonical WeekStructure and Settings for the real playoff bracket template of Formats.PlayoffReplay (Issue #1948 P6)."
+    },
+    {
+      "id": "stats-replay-winners-bracket",
+      "root": "source",
+      "pattern": "leagues/*/seasons/*/winners-bracket.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:optional",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Canonical winners bracket template of Formats.PlayoffReplay (Issue #1948 P6)."
+    },
+    {
+      "id": "stats-replay-losers-bracket",
+      "root": "source",
+      "pattern": "leagues/*/seasons/*/losers-bracket.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:optional",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Canonical losers bracket template of Formats.PlayoffReplay (Issue #1948 P6)."
+    },
+    {
       "id": "recaps-noop",
       "root": "derived",
       "pattern": "weekly-recaps/*/*.json",
