@@ -831,10 +831,10 @@ export class FantasyGameContextDialogComponent {
       const actualWinner = actual[0] === 'T' ? null : actual[0] === 'W' ? 0 : 1;
       const bestBallWinner = pa === pb ? null : pa > pb ? 0 : 1;
       verdict = actualWinner === bestBallWinner
-        ? 'Same result with Best Ball'
+        ? 'Same winner'
         : bestBallWinner === null
-          ? 'Best Ball would have been a tie'
-          : `${this.teamShortName(ids[bestBallWinner])} would have won with Best Ball`;
+          ? 'Would be a tie'
+          : `${this.teamShortName(ids[bestBallWinner])} would win`;
     }
     return {
       teams: rows.map(row => ({

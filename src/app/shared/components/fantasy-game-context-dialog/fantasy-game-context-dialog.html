@@ -222,10 +222,11 @@
       <section *ngIf="bestBall as bb" class="fgc-best-ball" aria-label="Best Ball, hypothetical">
         <span class="fgc-card-label">Best Ball · Hypothetical</span>
         <div class="fgc-best-ball-teams">
-          <span *ngFor="let team of bb.teams">
-            <strong>{{ teamShortName(team.teamID) }}</strong> {{ team.points }} pts
-            <small *ngIf="team.efficiency !== null">· {{ formatEfficiency(team.efficiency) }} efficiency</small>
-          </span>
+          <div *ngFor="let team of bb.teams" class="fgc-best-ball-team">
+            <span class="fgc-best-ball-name">{{ teamShortName(team.teamID) }}</span>
+            <strong>{{ team.points }}</strong>
+            <small *ngIf="team.efficiency !== null">{{ formatEfficiency(team.efficiency) }} eff.</small>
+          </div>
         </div>
         <p *ngIf="bb.verdict" class="fgc-best-ball-verdict">{{ bb.verdict }}</p>
       </section>
