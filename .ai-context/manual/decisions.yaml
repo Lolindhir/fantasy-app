@@ -3697,3 +3697,23 @@ decisions:
       negative:
         - Corrections to old canonical seasons block League Live until the weekly run (already true today).
         - Older consumers must use the new key; only Trade Review (Issue #1944) is switched in the follow-up PR.
+
+  - id: ADR-109
+    title: Best Ball and Median league formats are the model kind league-formats-v1 inside the season-statistics product
+    status: accepted
+    amends: [ADR-082]
+    context: >-
+      Issue #1948 asks for the league table replayed as Best Ball, Median and Best Ball plus Median. TeamWeekPerformance already owns the Best Ball points
+      and season-statistics already owns the weekly game facts; award receipts embed Models.SeasonStats and check season-stats-v1 strictly.
+    decision: >-
+      Robert released the plan on 2026-12-22 (E1 to E5). A new immutable model kind league-formats-v1 (data-meta Models.LeagueFormats, all seasons) computes
+      four modes (Actual, BestBall, Median, BestBallMedian) for the regular season only. Its result is the additive section Formats of season-statistics
+      SchemaVersion 3; Models.SeasonStats stays season-stats-v1 and the format model ID lives in Formats.Model. Awards accept SchemaVersion 2 and 3 and ignore Formats
+      (package P0 first). Ranking by win percentage, points for, points against. A missing TeamWeekPerformance week gives null Best Ball and a Coverage value, never 0
+      and never an error. No new writer, write prefix, workflow or permission; the existing league-live and update-history writers publish the new section.
+    consequences:
+      positive:
+        - One neutral source for alternative table histories for App, Fantasy Management and chat analyses without touching awards or outlook models.
+      negative:
+        - League Records show a one-time SourceSchemaVersion change; the product grows by the Formats section.
+        - Best Ball weeks of old seasons follow later TeamWeekPerformance corrections only with the next update-history run.
