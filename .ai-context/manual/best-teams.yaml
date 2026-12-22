@@ -35,7 +35,7 @@ playerCounting: >-
 coverage: Source.Coverage and Source.LeagueScoredWeek / StatsFinalWeek are carried; a partial source gives a partial product, never invented players.
 publication:
   writers: league-live.yml (running season, fail-soft) and update-history.yml (completed seasons, fail-soft), after player-season-points, via tools/derived_data.py materialize --product best-teams
-  prefix: data-derived/best-teams (elevated effect, pending Robert's targeted approval; date to be entered then)
+  prefix: data-derived/best-teams (elevated effect, approved by Robert 2026-12-22)
   restore: completed seasons are rebuilt in the read-only restore probe after player-season-points; the running season is a snapshot and skipped
   noOp: written only on a byte difference; a data-derived-only commit triggers no deploy
 membershipKey: Season, Period (Kind, Phase, later Week), Scope, CanonicalLeagueRosterID, Metric, SlotID, CanonicalPlayerID; unique within a document (tested).
