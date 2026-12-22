@@ -61,6 +61,7 @@ identity:
       - win-prob-v1
       - win-prob-v2
       - season-stats-v1
+      - league-formats-v1
       - schedule-outlook-v1
       - schedule-outlook-v2
       - schedule-outlook-v3
@@ -174,7 +175,7 @@ registry:
     - The registry exposes PARAMS and the module docstring so a snapshot can record which models produced it.
   leagueSelection:
     owner: data-meta/<CanonicalLeagueID>/metadata.json (#986)
-    shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, TradeReview } -> model IDs
+    shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, TradeReview, LeagueFormats } -> model IDs
     rule: >
       The league metadata chooses model IDs per season. A new version applies from
       the season in which the metadata first names it; earlier seasons keep their
@@ -363,6 +364,17 @@ models:
       - The model is a pure function of the prepared weekly games (points, pregame projection, unrounded pregame chance); it reads no file, no clock and no league configuration.
       - Missing evidence is null (unknown), never zero or 50 percent. A game without a chance counts in no upset figure.
       - Selected per season in data-meta (Models.SeasonStats). A better formula is season-stats-v2, never a silent change of the numbers.
+
+  league-formats-v1:
+    status: registered-1948
+    module: tools/derived_data_lib/models/league_formats/v1.py
+    behaviour: Replays the regular-season weeks of one season in the modes Actual, BestBall, Median and BestBallMedian (true weekly median game, Best Ball from TeamWeekPerformance PotentialPoints) and returns per mode the weekly results and the season table (record, win percentage, points, rank, rank delta against Actual; Best Ball adds ExpectedWins and Luck); definitions in season-statistics.yaml (formats)
+    contract: .ai-context/manual/season-statistics.yaml
+    parameters: Modes Actual/BestBall/Median/BestBallMedian, median = true median of all team points (mean of the two middle values for an even team count), median tie = T, win percentage (W + 0.5 T)/(W + L + T), rank by win percentage then points for then points against with competition places, Digits 4
+    rules:
+      - A pure function of the prepared weekly games (points and Best Ball points per team); it reads no file, no clock and no league configuration.
+      - A week in which any team lacks a Best Ball value is uncovered for every team in the Best Ball modes (null, Coverage missing); missing evidence is never zero and never an error.
+      - Regular season only. Selected per season in data-meta (Models.LeagueFormats). A different rule is league-formats-v2, never a silent change of the numbers.
 
   rivalry-v1:
     status: registered-1455
