@@ -180,6 +180,26 @@ export class WeeklyTabComponent {
     return mine != null && values.length > 0 && mine === Math.max(...values);
   }
 
+  /**
+   * Season total of the shown weeks (regular season and playoffs) for the Points and Best Ball views; presentation sum only.
+   * Best Ball is null (shown as a dash) when a played week has no Best Ball value, so a partial total is never presented as complete.
+   */
+  seasonTotal(teamID: number): number | null {
+    const grid = this.seasonGrid();
+    const row = grid?.rows.find(item => item.teamID === teamID);
+    if (!grid || !row) return null;
+    const bestBall = this.effectiveGridMode() === 'bestball';
+    let sum = 0;
+    let any = false;
+    grid.weeks.forEach((week, index) => {
+      const real = row.cells[index].points;
+      const value = bestBall ? this.formatCell(teamID, week.week).points : real;
+      if (value != null) { sum += value; any = true; }
+      else if (bestBall && real != null) sum = Number.NaN;
+    });
+    return any && !Number.isNaN(sum) ? sum : null;
+  }
+
   isEfficiencyHigh(teamID: number, week: number): boolean {
     return this.efficiencyHighs().has(`${week}:${teamID}`);
   }
