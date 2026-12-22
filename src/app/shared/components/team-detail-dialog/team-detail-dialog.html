@@ -78,9 +78,6 @@
                 <div><dt>Lineup efficiency</dt><dd>{{ lineupEfficiencyLabel }}</dd></div>
               }
               <div><dt>All-time record</dt><dd>{{ allTimeRecord }}</dd></div>
-              @for (item of formatRecords; track item.label) {
-                <div class="franchise-hypo"><dt>{{ item.label }}</dt><dd [attr.title]="item.title">{{ item.value }}</dd></div>
-              }
               @if (earliestOpenPicks) {
                 <div><dt>Next open picks</dt><dd>{{ earliestOpenPicks.season }} · {{ earliestOpenPicks.count }}</dd></div>
               }
