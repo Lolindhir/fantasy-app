@@ -4,6 +4,7 @@ import { catchError, combineLatest, defer, map, of, switchMap, type Observable }
 import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../../core/models/fantasy-game-context.models';
 import type { League } from '../../core/models/league.models';
 import type { MatchupsReadModel } from '../../core/models/matchup.models';
+import type { SeasonStatisticsReadModel } from '../../core/models/season-statistics.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
 import { DataService } from '../../core/services/data.service';
 import type { WeeksSeasonOption } from '../utils/weeks-view.util';
@@ -13,6 +14,8 @@ export interface SeasonMatchupData {
   season: string;
   matchups: MatchupsReadModel | null;
   recaps: WeeklyRecapsReadModel | null;
+  /** Optional league-format statistics of the season (Issue #1948); null when missing or invalid, never blocks the page. */
+  statistics?: SeasonStatisticsReadModel | null;
 }
 
 export interface SeasonScheduleData extends SeasonMatchupData {
@@ -54,8 +57,19 @@ export class SeasonScheduleDataService {
       : option.recapsPath ? this.dataService.getPastWeeklyRecapsRaw(option.recapsPath) : of(null);
     const recaps$ = recapsSource$.pipe(map(model => validRecaps(model, option.season)), catchError(() => of(null)));
 
-    return combineLatest({ matchups: matchups$, recaps: recaps$ }).pipe(
+    return combineLatest({ matchups: matchups$, recaps: recaps$, statistics: this.loadStatistics(option) }).pipe(
       map(data => ({ season: option.season, ...data }))
+    );
+  }
+
+  /** Fail-soft: a missing, failing or foreign-season file yields null and leaves the rest of the page untouched. */
+  loadStatistics(option: WeeksSeasonOption): Observable<SeasonStatisticsReadModel | null> {
+    const source$: Observable<SeasonStatisticsReadModel | null> = option.isCurrent
+      ? defer(() => this.dataService.getSeasonStatistics())
+      : option.statisticsPath ? defer(() => this.dataService.getPastSeasonStatisticsRaw(option.statisticsPath!)) : of(null);
+    return source$.pipe(
+      map(model => model && String(model.Season) === option.season && Array.isArray(model.Teams) ? model : null),
+      catchError(() => of(null))
     );
   }
 

@@ -37,8 +37,70 @@ export interface SeasonStatisticsUpset {
   WinnerPregameWinProbability: number;
 }
 
+/** League-format modes of SchemaVersion 3 (Issue #1948). BestBallMedian is typed and loaded but never rendered. */
+export type LeagueFormatMode = 'Actual' | 'BestBall' | 'Median' | 'BestBallMedian';
+export type LeagueFormatCoverage = 'complete' | 'partial' | 'none';
+export type FormatResult = 'W' | 'L' | 'T';
+
+export interface LeagueFormatWeekTeam {
+  TeamID: number;
+  /** Null when the week has no value for this mode (Best Ball without a team-week performance). */
+  Points: number | null;
+  OpponentID: number | null;
+  OpponentPoints: number | null;
+  MatchupResult: FormatResult | null;
+  LeagueMedian: number | null;
+  MedianResult: FormatResult | null;
+  Coverage: LeagueFormatCoverage;
+}
+
+export interface LeagueFormatWeek {
+  Week: number;
+  Coverage: LeagueFormatCoverage;
+  LeagueMedian: number | null;
+  Teams: LeagueFormatWeekTeam[];
+}
+
+export interface LeagueFormatTeam {
+  TeamID: number;
+  CoveredWeeks: number;
+  Coverage: LeagueFormatCoverage;
+  MatchupWins: number | null;
+  MatchupLosses: number | null;
+  MatchupTies: number | null;
+  MedianWins: number | null;
+  MedianLosses: number | null;
+  MedianTies: number | null;
+  Wins: number | null;
+  Losses: number | null;
+  Ties: number | null;
+  WinPct: number | null;
+  PointsFor: number | null;
+  PointsAgainst: number | null;
+  Rank: number | null;
+  /** Classic rank minus this mode's rank (positive = better than Classic); only comparable with complete coverage. */
+  RankDelta: number | null;
+  /** Best Ball only. */
+  ExpectedWins?: number | null;
+  Luck?: number | null;
+}
+
+export interface LeagueFormatModeData {
+  Weeks: LeagueFormatWeek[];
+  Teams: LeagueFormatTeam[];
+}
+
+export interface LeagueFormats {
+  Model: string;
+  Modes: Partial<Record<LeagueFormatMode, LeagueFormatModeData>>;
+}
+
 export interface SeasonStatisticsReadModel {
+  /** 2 (no Formats) or 3. */
+  SchemaVersion?: number;
   Season: number;
+  /** Absent in SchemaVersion 2 files. */
+  Formats?: LeagueFormats;
   /** Published cutoff and structure, optional for legacy delivery. */
   RegularSeasonGames?: number;
   AsOf?: { LeagueScoredWeek: number; CompletedWeeks: number };
