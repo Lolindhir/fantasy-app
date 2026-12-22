@@ -114,6 +114,15 @@ class CleanRootProbeTests(unittest.TestCase):
         written = emit(target, self.body("league-teams", root, existing))
         return {"Seasons": [{"Written": written}]}
 
+    def fake_player_season_points(self, root, out_root, league, seasons, check_only):
+        self.check_isolation(root)
+        self.assertEqual([2024], seasons)  # completed seasons only, the running season is never probed
+        self.calls.append(("player-season-points", league))
+        target = out_root / "player-season-points" / league / "2024.json"
+        existing = target.read_text() if target.is_file() else None
+        written = emit(target, self.body("player-season-points", root, existing))
+        return {"Seasons": [{"Written": written}]}
+
     def fake_matchup_context(self, root, out_root, league, scope, at_utc):
         self.check_isolation(root)
         self.assertEqual("history", scope)  # the running season is a clock-dependent snapshot, never probed
@@ -188,6 +197,7 @@ class CleanRootProbeTests(unittest.TestCase):
                 ("materialize_season_statistics", self.fake_season_statistics),
                 ("materialize_league_rivalry", self.fake_league_rivalry),
                 ("materialize_league_teams", self.fake_league_teams),
+                ("materialize_player_season_points", self.fake_player_season_points),
                 ("materialize_league_records", self.fake_league_records),
                 ("materialize_matchup_context", self.fake_matchup_context),
                 ("materialize_awards", self.fake_awards),
@@ -199,6 +209,7 @@ class CleanRootProbeTests(unittest.TestCase):
             ):
                 stack.enter_context(patch.object(probe, name, side_effect=fake))
             stack.enter_context(patch.object(probe, "discover_seasons", return_value=[2024]))
+            stack.enter_context(patch.object(probe, "seasons_for_scope", return_value=[2024]))
             stack.enter_context(patch.object(probe, "discover_injury_seasons", return_value=[2024]))
             stack.enter_context(patch.object(probe, "discover_availability_seasons", return_value=[2024]))
             stack.enter_context(patch.object(probe, "manifest", return_value={}))
@@ -208,7 +219,7 @@ class CleanRootProbeTests(unittest.TestCase):
     def publish_all_stable(self):
         for relative in (
             f"player-valuation/{LEAGUE}/2024/week-00.json", f"league-transactions/{LEAGUE}/2024.json",
-            f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"league-teams/{LEAGUE}.json", f"league-records/{LEAGUE}.json", f"matchup-context/{LEAGUE}/2024/matchups.json", f"weekly-recaps/{LEAGUE}/2024.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
+            f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"league-teams/{LEAGUE}.json", f"league-records/{LEAGUE}.json", f"matchup-context/{LEAGUE}/2024/matchups.json", f"player-season-points/{LEAGUE}/2024.json", f"weekly-recaps/{LEAGUE}/2024.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
             f"team-week-performance/{LEAGUE}/2024/01.json", f"season-awards/{LEAGUE}/2024.json", f"weekly-awards/{LEAGUE}/2024.json", "nfl-games/2024.json", "nfl-injuries/2024.json", "nfl-player-availability/2024.json",
         ):
             self.publish(relative, "stable")

@@ -237,6 +237,7 @@ jobs:
           --path data-derived/weekly-awards
           --path data-derived/team-cap-outlook
           --path data-derived/team-injury-impact
+          --path data-derived/player-season-points
           --
           bash -euo pipefail -c
           'python3 tools/league_live_derived_refresh.py &&
@@ -266,6 +267,8 @@ jobs:
           { python3 tools/team_injury_impact_materialize.py --scope current ||
             echo "::warning title=team-injury-impact not materialized::kept the last product"; } &&
           python3 tools/injury_impact_app_publish.py write &&
+          { python3 tools/derived_data.py materialize --product player-season-points --scope current > /dev/null ||
+            echo "::warning title=player-season-points not materialized::kept the last product"; } &&
           pwsh ./public/requests/RequestLeaguePublication.ps1 &&
           python3 tools/team_cap_outlook_materialize.py &&
           python3 tools/team_cap_outlook_app_publish.py write'

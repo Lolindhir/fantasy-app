@@ -40,6 +40,7 @@ the read-only restore probe `tools/derived_clean_root_audit.py`.
 | `weekly-recaps` | `.ai-context/manual/weekly-recaps.yaml` | `tools/awards_materialize.py` | `league-live.yml`, `update-history.yml` |
 | `team-cap-outlook` | `.ai-context/manual/derived-models.yaml` | `tools/team_cap_outlook_materialize.py` | `league-live.yml` |
 | `team-injury-impact` | `.ai-context/manual/team-injury-impact.yaml` | `tools/team_injury_impact_materialize.py` | `league-live.yml`, `update-history.yml` |
+| `player-season-points` | `.ai-context/manual/player-season-points.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 <!-- derived-products:end -->
 
 ## NFL Injury report trajectories
