@@ -1,5 +1,5 @@
 name: Pipeline • FM Daily
-run-name: "${{ format('Pipeline • FM Daily · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'push' || github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || github.event_name) }}"
+run-name: "${{ github.event_name != 'push' && format('Pipeline • FM Daily · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'push' || github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || github.event_name) || '' }}"
 
 # Daily Fantasy Operations chain (Issue #947, step S4 of #471), woken by the scheduler target fm-daily:
 #   providers    six external source refreshes as matrix legs (fail-fast: false); each leg publishes its own

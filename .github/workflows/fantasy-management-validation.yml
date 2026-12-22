@@ -1,5 +1,5 @@
 name: CI • Fantasy Management
-run-name: "${{ format('CI • Fantasy Management · {0}', github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'push' || github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || github.event_name) }}"
+run-name: "${{ github.event_name != 'push' && format('CI • Fantasy Management · {0}', github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'push' || github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || github.event_name) || '' }}"
 
 on:
   push:

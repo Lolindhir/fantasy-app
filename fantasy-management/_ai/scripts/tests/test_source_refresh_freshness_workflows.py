@@ -131,7 +131,7 @@ class SourceRefreshFreshnessWorkflowTests(unittest.TestCase):
             "name: Pipeline • FM Daily",
             workflow,
         )
-        self.assertIn("run-name: \"${{ format('Pipeline • FM Daily · {0}'", workflow)
+        self.assertIn("run-name: \"${{ github.event_name != 'push' && format('Pipeline • FM Daily · {0}'", workflow)
         self.assertNotIn("head_commit.message", workflow.split("\njobs:")[0])
 
     def test_league_app_workflow_has_no_fantasy_management_dependency(self) -> None:
