@@ -153,7 +153,7 @@ describe('SeasonTabComponent league formats (Issue #1948)', () => {
     expect(component.extraFormats(vm, vm.rows('2026')[0])).toBeNull();
   });
 
-  it('hides the switch and stays Classic without Formats (fail-soft)', async () => {
+  it('hides the switch and stays Standard without Formats (fail-soft)', async () => {
     const { component, vm } = await setup(false);
     expect(vm.modes('2026')).toEqual([]);
     component.selectMode('Median');

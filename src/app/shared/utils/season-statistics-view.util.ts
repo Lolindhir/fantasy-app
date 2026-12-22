@@ -137,7 +137,7 @@ export function buildSeasonUpsetCard(doc: SeasonStatisticsReadModel | null | und
 export const VISIBLE_FORMAT_MODES: readonly LeagueFormatMode[] = ['Actual', 'BestBall', 'Median'];
 
 const FORMAT_LABELS: Record<LeagueFormatMode, string> = {
-  Actual: 'Classic', BestBall: 'Best Ball', Median: 'Median', BestBallMedian: 'Best Ball + Median'
+  Actual: 'Standard', BestBall: 'Best Ball', Median: 'Median', BestBallMedian: 'Best Ball + Median'
 };
 
 export function formatModeLabel(mode: LeagueFormatMode): string {
@@ -153,7 +153,7 @@ function validModeData(stats: SeasonStatisticsReadModel | null | undefined, mode
   return data;
 }
 
-/** Visible modes the file can serve, Classic first. Empty without a usable Classic baseline: the switch then stays hidden (fail-soft). */
+/** Visible modes the file can serve, Standard first. Empty without a usable Standard baseline: the switch then stays hidden (fail-soft). */
 export function availableFormatModes(stats: SeasonStatisticsReadModel | null | undefined): LeagueFormatMode[] {
   if (!validModeData(stats, 'Actual')) return [];
   const modes = VISIBLE_FORMAT_MODES.filter(mode => validModeData(stats, mode));
@@ -229,7 +229,7 @@ export interface FormatRankDelta {
   hidden: boolean;
 }
 
-/** Position change against Classic; not comparable (and therefore hidden) unless coverage is complete. */
+/** Position change against Standard; not comparable (and therefore hidden) unless coverage is complete. */
 export function formatRankDelta(team: LeagueFormatTeam | null | undefined): FormatRankDelta {
   const delta = team?.RankDelta;
   if (!team || team.Coverage !== 'complete' || delta === null || delta === undefined || !Number.isFinite(delta)) {
@@ -259,7 +259,7 @@ export function formatCoverageNote(
     label,
     detail: team.Coverage === 'none'
       ? `${name}: no week has data yet, so no value is shown.`
-      : `${name}: only ${label} have data. Rank and position change are not comparable with Classic.`
+      : `${name}: only ${label} have data. Rank and position change are not comparable with Standard.`
   };
 }
 

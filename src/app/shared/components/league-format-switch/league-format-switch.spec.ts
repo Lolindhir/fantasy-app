@@ -16,14 +16,14 @@ describe('LeagueFormatSwitchComponent', () => {
     expect(fixture.nativeElement.querySelector('.format-switch')).toBeNull();
   });
 
-  it('shows Classic, Best Ball and Median, marks the active one and emits changes', () => {
+  it('shows Standard, Best Ball and Median, marks the active one and emits changes', () => {
     fixture.componentInstance.modes = ['Actual', 'BestBall', 'Median'];
     fixture.componentInstance.selected = 'BestBall';
     const emitted: string[] = [];
     fixture.componentInstance.modeChange.subscribe(mode => emitted.push(mode));
     fixture.detectChanges();
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Classic', 'Best Ball', 'Median']);
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Standard', 'Best Ball', 'Median']);
     expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
     buttons[2].click();
     expect(emitted).toEqual(['Median']);

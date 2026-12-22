@@ -71,7 +71,7 @@ interface SeasonStatsViewModel {
   upsetPresentation: AwardPresentation;
   upsetChanceText(upset: SeasonUpsetCard): string;
   rows(season: string): SeasonStatsRow[];
-  /** Alternative league formats the season's file can serve (Classic first); empty hides the switch. */
+  /** Alternative league formats the season's file can serve (Standard first); empty hides the switch. */
   modes(season: string): LeagueFormatMode[];
   /** Product rows of one mode by TeamID; null when unavailable. */
   formatTeams(season: string, mode: LeagueFormatMode): Map<string, LeagueFormatTeam> | null;
@@ -111,11 +111,11 @@ export class SeasonTabComponent {
 
   /**
    * 'season' is the real table with Best Ball and Median only as extra facts in the row details;
-   * 'whatif' replays the season in another format (Classic / Best Ball / Median) as a separate, hypothetical view (Issue #1948).
+   * 'whatif' replays the season in another format (Standard / Best Ball / Median) as a separate, hypothetical view (Issue #1948).
    */
   @Input() variant: 'season' | 'whatif' = 'season';
 
-  /** Selected league format in the What-if view; Classic is the real table. */
+  /** Selected league format in the What-if view; Standard is the real table. */
   mode: LeagueFormatMode = 'Actual';
 
   selectedSeason: string | null = null;
@@ -206,7 +206,7 @@ export class SeasonTabComponent {
     this.expandedTeamId = null;
   }
 
-  /** Mode in effect: the chosen one when the season's file serves it, otherwise Classic. */
+  /** Mode in effect: the chosen one when the season's file serves it, otherwise Standard. */
   activeMode(vm: SeasonStatsViewModel): LeagueFormatMode {
     const season = this.activeSeason(vm);
     return this.variant === 'whatif' && season && this.mode !== 'Actual' && vm.modes(season).includes(this.mode) ? this.mode : 'Actual';
@@ -218,7 +218,7 @@ export class SeasonTabComponent {
     if (['winpct', 'pf', 'pa'].includes(this.sortKey) && mode === 'Actual') this.sortKey = 'place';
   }
 
-  /** Product values of the row in the active alternative format; null in Classic or when missing. */
+  /** Product values of the row in the active alternative format; null in Standard or when missing. */
   formatTeam(vm: SeasonStatsViewModel, row: SeasonStatsRow): LeagueFormatTeam | null {
     const mode = this.activeMode(vm);
     const season = this.activeSeason(vm);
@@ -226,16 +226,17 @@ export class SeasonTabComponent {
   }
 
   /** Best Ball and Median facts of a row as plain extra information in the Season details; null when the file has neither. */
-  extraFormats(vm: SeasonStatsViewModel, row: SeasonStatsRow): { bestBall: LeagueFormatTeam | null; median: LeagueFormatTeam | null; notes: FormatCoverageNote[] } | null {
+  extraFormats(vm: SeasonStatsViewModel, row: SeasonStatsRow): { bestBall: LeagueFormatTeam | null; bestBallMedian: LeagueFormatTeam | null; median: LeagueFormatTeam | null; notes: FormatCoverageNote[] } | null {
     const season = this.activeSeason(vm);
     if (!season || this.variant !== 'season') return null;
     const bestBall = vm.formatTeams(season, 'BestBall')?.get(row.teamId) ?? null;
     const median = vm.formatTeams(season, 'Median')?.get(row.teamId) ?? null;
+    const bestBallMedian = vm.formatTeams(season, 'BestBallMedian')?.get(row.teamId) ?? null;
     if (!bestBall && !median) return null;
     const weeks = vm.formatWeeks(season);
     const notes = [formatCoverageNote('BestBall', bestBall, weeks), formatCoverageNote('Median', median, weeks)]
       .filter((note): note is FormatCoverageNote => note !== null);
-    return { bestBall, median, notes };
+    return { bestBall, bestBallMedian, median, notes };
   }
 
   coverageNote(vm: SeasonStatsViewModel, row: SeasonStatsRow): FormatCoverageNote | null {
@@ -297,7 +298,7 @@ export class SeasonTabComponent {
     });
   }
 
-  /** Place shown in the first column: the real place in Classic, the product rank of the mode otherwise. */
+  /** Place shown in the first column: the real place in Standard, the product rank of the mode otherwise. */
   displayPlace(vm: SeasonStatsViewModel, row: SeasonStatsRow): number {
     return this.formatTeam(vm, row)?.Rank ?? row.place;
   }

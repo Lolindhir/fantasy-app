@@ -5,7 +5,7 @@ import type { LeagueFormatMode } from '../../../core/models/season-statistics.mo
 import { formatModeLabel } from '../../utils/season-statistics-view.util';
 
 /**
- * Compact Classic / Best Ball / Median switch (Issue #1948). Purely presentational: the parent owns the selected mode
+ * Compact Standard / Best Ball / Median switch (Issue #1948). Purely presentational: the parent owns the selected mode
  * and passes only the modes the data can serve; with fewer than two modes the switch renders nothing.
  */
 @Component({

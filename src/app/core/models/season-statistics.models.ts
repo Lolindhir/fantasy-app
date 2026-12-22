@@ -78,7 +78,7 @@ export interface LeagueFormatTeam {
   PointsFor: number | null;
   PointsAgainst: number | null;
   Rank: number | null;
-  /** Classic rank minus this mode's rank (positive = better than Classic); only comparable with complete coverage. */
+  /** Standard rank minus this mode's rank (positive = better than Standard); only comparable with complete coverage. */
   RankDelta: number | null;
   /** Best Ball only. */
   ExpectedWins?: number | null;
