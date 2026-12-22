@@ -2,7 +2,7 @@ import type { LeagueSummary } from '../../core/models/league.models';
 import type { LeagueFormatTeam, SeasonStatisticsReadModel, SeasonStatisticsTeam } from '../../core/models/season-statistics.models';
 import {
   availableFormatModes, formatCoverageNote, formatMatchupRecord, formatMedianRecord, formatModeRecord, formatRankDelta,
-  formatRecordText, formatTeamsByMode, formatWeekMedian, formatWeekRow, formatWinPct,
+  formatRecordText, playoffBestBallPoints, playoffBestBallValues, formatTeamsByMode, formatWeekMedian, formatWeekRow, formatWinPct,
   buildSeasonUpsetCard, formatExpectedRecord, formatPercent, formatSigned, statisticsByTeam, currentStatisticsByTeam } from './season-statistics-view.util';
 
 function team(id: number, owner: string): SeasonStatisticsTeam {
@@ -142,5 +142,29 @@ describe('league format helpers (Issue #1948)', () => {
     expect(partial?.detail).toContain('Best Ball');
     expect(formatCoverageNote('BestBall', fmtTeam(1, { Coverage: 'none', CoveredWeeks: 0 }), 13)?.label).toBe('0 of 13 weeks');
     expect(formatCoverageNote('Median', fmtTeam(1, { Coverage: 'partial', CoveredWeeks: 3 }), null)?.label).toBe('3 weeks');
+  });
+});
+
+describe('playoff Best Ball helpers (Issue #1948)', () => {
+  const stats = doc(2025, {
+    Formats: {
+      Model: 'm', Modes: {},
+      PlayoffWeeks: [{ Week: 15, Coverage: 'partial', Games: [
+        { FantasyMatchupID: 'a', Teams: [{ TeamID: 1, Points: 100, BestBallPoints: 120 }, { TeamID: 2, Points: 90, BestBallPoints: null }] }
+      ] }]
+    }
+  });
+
+  it('returns Best Ball points of a played playoff week and keeps missing values null', () => {
+    expect(playoffBestBallPoints(stats, 15, 1)).toBe(120);
+    expect(playoffBestBallPoints(stats, 15, 2)).toBeNull();
+    expect(playoffBestBallPoints(stats, 15, 3)).toBeNull();
+    expect(playoffBestBallPoints(stats, 16, 1)).toBeNull();
+    expect(playoffBestBallPoints(doc(2025), 15, 1)).toBeNull();
+  });
+
+  it('lists only present values of a week', () => {
+    expect(playoffBestBallValues(stats, 15)).toEqual([120]);
+    expect(playoffBestBallValues(stats, 16)).toEqual([]);
   });
 });

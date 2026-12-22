@@ -90,9 +90,31 @@ export interface LeagueFormatModeData {
   Teams: LeagueFormatTeam[];
 }
 
+export interface PlayoffWeekTeam {
+  TeamID: number;
+  /** Real points of the game. */
+  Points: number | null;
+  /** Best possible lineup of the full roster; null when data is missing, never 0. */
+  BestBallPoints: number | null;
+}
+
+export interface PlayoffWeekGame {
+  FantasyMatchupID: string;
+  Teams: PlayoffWeekTeam[];
+}
+
+/** One played playoff week (games actually played only; no Median result and no W/L rule). */
+export interface PlayoffWeek {
+  Week: number;
+  Coverage: 'complete' | 'partial' | 'missing';
+  Games: PlayoffWeekGame[];
+}
+
 export interface LeagueFormats {
   Model: string;
   Modes: Partial<Record<LeagueFormatMode, LeagueFormatModeData>>;
+  /** Best Ball points of played playoff weeks; absent in older files. */
+  PlayoffWeeks?: PlayoffWeek[];
 }
 
 export interface SeasonStatisticsReadModel {
