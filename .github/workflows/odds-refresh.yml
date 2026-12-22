@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   observe:
-    name: Observe market lines and persist isolated state
+    name: Observe Odds
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -97,7 +97,7 @@ jobs:
           PY
 
   publish_source:
-    name: Source-validated scoped Odds publication
+    name: Publish Odds Source
     needs: observe
     if: ${{ needs.observe.outputs.publish == 'true' }}
     uses: ./.github/workflows/sync-nfl-source-data.yml
