@@ -34,6 +34,8 @@ export class PlayoffReplayComponent {
   @Input() modeLabel = '';
   /** Weeks without a real game only matter where real lineups count (not for Best Ball). */
   @Input() showNoRealGame = false;
+  /** Real (Standard) playoffs: plain title without the hypothetical marking. */
+  @Input() actual = false;
 
   readonly identityElements: readonly TeamIdentityElement[] = ['logo', 'abbr'];
   view: PlayoffReplayView | null = null;

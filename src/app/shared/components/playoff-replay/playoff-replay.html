@@ -1,7 +1,9 @@
-<section class="pr" *ngIf="view && bracket" aria-label="Playoff replay">
+<section class="pr" *ngIf="view && bracket" [attr.aria-label]="actual ? 'Playoffs' : 'Playoff replay'">
   <div class="pr__head">
-    <h3 class="pr__title">Playoff replay <span class="pr__chip">Hypothetical</span></h3>
-    <p class="pr__sub">The real bracket, with teams seeded by the {{ modeLabel }} table. The real playoffs are unchanged.</p>
+    <h3 class="pr__title" *ngIf="!actual">Playoff replay <span class="pr__chip">Hypothetical</span></h3>
+    <h3 class="pr__title" *ngIf="actual">Playoffs</h3>
+    <p class="pr__sub" *ngIf="!actual">The real bracket, with teams seeded by the {{ modeLabel }} table. The real playoffs are unchanged.</p>
+    <p class="pr__sub" *ngIf="actual">The real bracket and final places of this season.</p>
   </div>
 
   <app-playoff-bracket [view]="bracket" variant="full" [interactive]="false"></app-playoff-bracket>
