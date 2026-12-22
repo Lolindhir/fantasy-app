@@ -2,16 +2,16 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-events",
   "generated_at": "2026-12-22T04:22:22.012623Z",
-  "input_fingerprint": "0f5195778f4af42dbb350877ea0eadb1797354e3a936603f3677bc7c3b91c8eb",
+  "input_fingerprint": "7fc5bb70256ed69ed22188a1c21f1cbf8a0153612fbc99a83e56d3a0ae531289",
   "source": {
     "movement_signals": {
       "path": "fantasy-management/generated/operations/free-agent-movement-signals.json",
       "dataset_id": "free-agent-movement-signals",
-      "input_fingerprint": "3deea83f225512d5581b235f9a15d1836a57d927eca2c2780316aa1c7350f15e"
+      "input_fingerprint": "0ef6248c45d82fe5ab4fbbbb34aa1fd25153b5c91bb0ac1b99328e9081d48f62"
     },
     "previous_movement_signals": {
       "status": "available",
-      "input_fingerprint": "876d86fd920f731e0f3e5cef97ca50b4449d9ddfc739cf4feec90b7b7ed03093"
+      "input_fingerprint": "3deea83f225512d5581b235f9a15d1836a57d927eca2c2780316aa1c7350f15e"
     },
     "comparison_policy": "stable material state ignores window churn; pure materiality-contract migrations with identical evidence are silently rebaselined; contract plus evidence changes fail open"
   },
@@ -23,26 +23,71 @@
       "TE",
       "WR"
     ],
-    "current_discovery_count": 239,
+    "current_discovery_count": 240,
     "previous_discovery_count": 239,
-    "event_count": 0,
-    "event_type_counts": {},
-    "event_priority_counts": {},
+    "event_count": 1,
+    "event_type_counts": {
+      "new": 1
+    },
+    "event_priority_counts": {
+      "high": 1
+    },
     "baseline_mode": "comparison"
   },
   "contract_migration": {
     "status": "not_needed",
     "current_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
     "previous_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
-    "current_evidence_fingerprint": "4bfbf539d030ea0664779a39077b01ae5f6721dadcabd959a49b00636ad6315d",
-    "previous_evidence_fingerprint": "bd09a4f54537b043367eb024d4778586754b5b38913c0fc1ae0b9624f558881a",
+    "current_evidence_fingerprint": "5f60d788f274626c15681d684ad4ea030922f6dc97e1afa7ea8f8d9a65089e50",
+    "previous_evidence_fingerprint": "4bfbf539d030ea0664779a39077b01ae5f6721dadcabd959a49b00636ad6315d",
     "contract_changed": false,
     "evidence_changed": true,
-    "comparison_event_count_before_suppression": 0,
+    "comparison_event_count_before_suppression": 1,
     "suppressed_event_count": 0,
     "suppressed_event_type_counts": {}
   },
-  "events": [],
+  "events": [
+    {
+      "player_id": "7204",
+      "name": "Reggie Gilliam",
+      "position": "RB",
+      "event_type": "new",
+      "event_priority": "high",
+      "current_research_priority": "high",
+      "previous_research_priority": null,
+      "current_state_hash": "b8f824968e173adbe736ecc9c8a8297214cc421586184903cd469905f48cbb84",
+      "previous_state_hash": null,
+      "changed_dimensions": [
+        "new_discovery",
+        "structural_change"
+      ],
+      "current_material_families": [
+        "injury_availability"
+      ],
+      "previous_material_families": [],
+      "current_replacement_classification": "unknown",
+      "previous_replacement_classification": null,
+      "threshold_summary": [],
+      "cross_signal_summary": [],
+      "structural_changes": [
+        {
+          "family": "injury_availability",
+          "kind": "injury_flag_change",
+          "severity": "high",
+          "from": false,
+          "to": true
+        },
+        {
+          "family": "injury_availability",
+          "kind": "injury_designation_change",
+          "severity": "medium",
+          "from": null,
+          "to": "Questionable"
+        }
+      ],
+      "final_roster_recommendation": null
+    }
+  ],
   "quality": {
     "status": "warning",
     "movement_quality_status": "warning",
