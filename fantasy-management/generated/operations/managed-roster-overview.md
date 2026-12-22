@@ -1,6 +1,6 @@
 # Mighty Giants – Current Roster Overview
 
-Generated: `2026-12-21T09:49:43.059408Z`  
+Generated: `2026-12-22T04:22:22.012623Z`  
 Evaluation mode: `hybrid_manual_v1`  
 Taxi phase: `locked`
 
