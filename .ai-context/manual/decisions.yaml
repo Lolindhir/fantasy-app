@@ -2380,6 +2380,14 @@ decisions:
         - Modules with a deep_only case need the marker kept current; the inventory validation checks Fast family registration but not marker coverage.
         - The Fast budget (about 3 minutes per block) and the question whether Deep parts can be extracted as Fast are working rules in ai-guidance ciMaintenance and the architecture review, not gates.
 
+    amendment20261222: >-
+      Issue #1880 K5/K6 (Robert 2026-12-22, finer routing, standard risk, no gate change): .ai-context/manual files are routed per file by their actual
+      test readers (table CONTRACT_ROUTES, evidence guard test) instead of selecting every Fast family; unlisted files stay fail-closed. Semantically benign
+      workflow-YAML edits (top-level name/run-name, checkout fetch-depth, same-action version ref, comments; #1146) select only the tests reading that workflow,
+      mixed changes take the union, everything else including build.yml, scheduler and health workflows, tools/ci_*, the inventory and workflow-schedules.json
+      stays fail-closed. Health snapshot builder and participation source get their own rules. A single-Deep dispatch runs Core plus the chosen category only
+      (Merge Gate mode deep); no nfl_shard input because the Merge Gate parity check needs all NFL matrix jobs. Full Audit only on real cause.
+
   - id: ADR-068
     title: Separate NFL regression suites from production source validation
     status: accepted
