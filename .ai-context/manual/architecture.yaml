@@ -781,3 +781,13 @@ playerSeasonPointsSharedDerived:
   rules:
     - Sleeper-basis points (started, benched, idle) and PlayerWeekFantasy-basis points stay apart and the rest is reported, never absorbed.
     - The write prefix data-derived/player-season-points for the existing league-live and update-history writers was approved by Robert on 2026-12-22 (package C2).
+
+bestTeamsSharedDerived:
+  contract: .ai-context/manual/best-teams.yaml
+  architectureDecision: ADR-111
+  trackingIssue: 1959
+  logicalLayer: Shared Derived Data
+  physicalPath: data-derived/best-teams/<CanonicalLeagueID>/<Season>.json
+  rules:
+    - Sole owner of the best-team selection; reads only the persisted player-season-points product and the central slot resolver.
+    - Written by the existing league-live and update-history writers after approval of the elevated write prefix; no new workflow, credential or permission.

@@ -61,6 +61,7 @@ from derived_data_lib.models.registry import get_model  # noqa: E402
 from player_season_points_sources import load_and_compute as compute_player_season_points  # noqa: E402
 from derived_data_lib.player_season_points import PlayerSeasonPointsError  # noqa: E402
 from best_teams_sources import load_and_compute as compute_best_teams  # noqa: E402
+from derived_data_lib.best_teams import BestTeamsError  # noqa: E402
 import league_standings_sources as standings_sources  # noqa: E402
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver, provider_draft_names  # noqa: E402
 
@@ -499,9 +500,15 @@ def materialize_best_teams(
     if unknown:
         raise standings_sources.StandingsSourceError(f"Seasons not in the league manifest: {unknown}; available: {available}")
     summary: dict[str, Any] = {"Product": BEST_TEAMS, "CanonicalLeagueID": league_id, "Seasons": []}
+    failed: list[str] = []
     for season in (sorted(set(seasons)) if seasons else available):
         model_id = model_for(metadata, season, "BestTeam")
-        document = compute_best_teams(repo_root, league_id, season, model_id=model_id, derived_root=out_root)
+        try:
+            document = compute_best_teams(repo_root, league_id, season, model_id=model_id, derived_root=out_root)
+        except (BestTeamsError, OSError, ValueError) as error:
+            # One broken or missing input season must not stop the others; the last product of that season stays untouched.
+            failed.append(f"{season}: {error}")
+            continue
         text = serialize(document)
         path = league_history_path(out_root, BEST_TEAMS, league_id, season)
         unchanged = path.is_file() and path.read_text(encoding="utf-8") == text
@@ -517,6 +524,7 @@ def materialize_best_teams(
             "Unchanged": 1 if unchanged else 0,
             "Written" if not check_only else "WouldWrite": 0 if unchanged else 1,
         })
+    summary["Failed"] = failed
     return summary
 
 
@@ -614,6 +622,10 @@ def main() -> int:
         print(f"derived_data materialize failed: {error}", file=sys.stderr)
         return 1
     print(json.dumps(results, indent=2, sort_keys=True))
+    failed_seasons = [f"{r['CanonicalLeagueID']} {item}" for r in results for item in r.get("Failed", [])]
+    if failed_seasons:
+        print("derived_data materialize failed for: " + "; ".join(failed_seasons), file=sys.stderr)
+        return 1
     if args.check and any(s.get("WouldWrite") for r in results for s in r["Seasons"]):
         return EXIT_CHANGED
     return 0

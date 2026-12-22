@@ -127,3 +127,53 @@ class BestTeamsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MaterializeIsolationAndKeyTests(unittest.TestCase):
+    def test_membership_key_is_unique_and_countable(self):
+        doc = build()
+        keys = [
+            (doc["Season"], b["Period"]["Kind"], b["Period"]["Phase"], b["Scope"], b["CanonicalLeagueRosterID"], b["Metric"], m["SlotID"], m["CanonicalPlayerID"])
+            for b in doc["BestTeams"] for m in b["Lineup"]
+        ]
+        self.assertEqual(len(keys), len(set(keys)))
+        count = sum(1 for b in doc["BestTeams"] if b["Scope"] == "league" and b["Metric"] == "ScoredPoints"
+                    for m in b["Lineup"] if m["CanonicalPlayerID"] == "qb1")
+        self.assertEqual(2, count)  # regular and season; the player never started in the playoffs
+
+    def test_never_started_player_absent_from_scored_in_every_phase(self):
+        doc = build()
+        for b in doc["BestTeams"]:
+            if b["Metric"] == "ScoredPoints":
+                self.assertNotIn("bench1", {m["CanonicalPlayerID"] for m in b["Lineup"]})
+
+    def test_equal_swaps_are_only_unused_equal_point_candidates(self):
+        best = pick(build(), "league", "ScoredPoints", "regular")
+        used = {m["CanonicalPlayerID"] for m in best["Lineup"]}
+        for m in best["Lineup"]:
+            for other in m["EqualSwaps"]:
+                self.assertNotIn(other, used)
+
+    def test_materialize_isolates_a_failing_season(self):
+        import tempfile
+        from unittest import mock
+        import derived_data
+        calls = []
+
+        def fake(repo_root, league, season, **kw):
+            calls.append(season)
+            if season == 2024:
+                raise BestTeamsError("missing input")
+            return {"Source": {"Coverage": "complete"}, "BestTeams": []}
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(derived_data, "compute_best_teams", fake), \
+                mock.patch.object(derived_data.standings_sources, "manifest", lambda *a: {}), \
+                mock.patch.object(derived_data.standings_sources, "manifest_seasons", lambda m: [2024, 2025]), \
+                mock.patch.object(derived_data, "load_league_metadata", lambda *a: {}), \
+                mock.patch.object(derived_data, "validate_against_manifest", lambda *a: None), \
+                mock.patch.object(derived_data, "model_for", lambda *a: "best-team-v1"):
+            summary = derived_data.materialize_best_teams(Path(tmp), Path(tmp) / "out", "lg", None, False)
+        self.assertEqual([2024, 2025], calls)
+        self.assertEqual(1, len(summary["Failed"]))
+        self.assertEqual([2025], [s["Season"] for s in summary["Seasons"]])

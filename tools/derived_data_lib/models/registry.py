@@ -55,7 +55,7 @@ if len(_REGISTRY) != len(_MODULES):
 _SELECTION = {module.MODEL_ID: selection for selection, modules in
               ((SELECTABLE, _SELECTABLE_MODULES), (FIXED, _FIXED_MODULES), (PREPUBLICATION, _PREPUBLICATION_MODULES)) for module in modules}
 
-KINDS = ("auto-cut", "awards", "grading", "injury-impact", "league-formats", "lifecycle", "playoff-odds", "player-contribution", "playoff-replay", "repairability", "rivalry", "roster-cap", "salary", "salary-cap", "schedule-outlook", "season-stats", "standings", "team-range", "trade-review", "weekly-recap", "win-prob") + tuple(module.KIND for module in _FIXED_MODULES)
+KINDS = ("auto-cut", "awards", "best-team", "grading", "injury-impact", "league-formats", "lifecycle", "playoff-odds", "player-contribution", "playoff-replay", "repairability", "rivalry", "roster-cap", "salary", "salary-cap", "schedule-outlook", "season-stats", "standings", "team-range", "trade-review", "weekly-recap", "win-prob") + tuple(module.KIND for module in _FIXED_MODULES)
 
 
 class UnknownModelError(ValueError):

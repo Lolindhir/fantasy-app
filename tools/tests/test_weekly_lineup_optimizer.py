@@ -110,3 +110,13 @@ class FillSlotsOptInTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FillSlotsNeverMismatchTests(unittest.TestCase):
+    def test_default_keeps_empty_slot_for_only_negative(self) -> None:
+        result = maximize_lineup([slot("RB-1", "RB")], [player("a", "RB", "-2")])
+        self.assertEqual(0, len(result.assignments if hasattr(result, "assignments") else result))
+
+    def test_fill_never_uses_ineligible_player(self) -> None:
+        result = maximize_lineup([slot("RB-1", "RB")], [player("q", "QB", "9")], fill_slots=True)
+        self.assertEqual(0, len(result.assignments if hasattr(result, "assignments") else result))

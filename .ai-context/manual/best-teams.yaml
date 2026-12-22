@@ -35,8 +35,11 @@ playerCounting: >-
 coverage: Source.Coverage and Source.LeagueScoredWeek / StatsFinalWeek are carried; a partial source gives a partial product, never invented players.
 publication:
   writers: league-live.yml (running season, fail-soft) and update-history.yml (completed seasons, fail-soft), after player-season-points, via tools/derived_data.py materialize --product best-teams
-  prefix: data-derived/best-teams (elevated effect, approved by Robert 2026-12-22)
+  prefix: data-derived/best-teams (elevated effect, pending Robert's targeted approval; date to be entered then)
   restore: completed seasons are rebuilt in the read-only restore probe after player-season-points; the running season is a snapshot and skipped
   noOp: written only on a byte difference; a data-derived-only commit triggers no deploy
+membershipKey: Season, Period (Kind, Phase, later Week), Scope, CanonicalLeagueRosterID, Metric, SlotID, CanonicalPlayerID; unique within a document (tested).
+invalidation: Digest of the player-season-points document, league.json RosterPositions and the selected model ID; any change recomputes the season.
+semantics: UnfilledSlotIDs means no legal candidate for that slot. A best-team sum is not comparable with team results (CustomPoints are not attributed to players).
 rollback: Remove the prefix and the materializer call from both workflows; generated files stay inert or are removed by a normal commit.
-nonGoals: [App file, Angular view, award or record rules (Issue #1919), NFL total, free-agent team, week period delivery]
+nonGoals: ["App file", "Angular view", "award or record rules (Issue 1919)", "NFL total", "free-agent team", "week period delivery"]

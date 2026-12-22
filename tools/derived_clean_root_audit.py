@@ -262,7 +262,12 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
     if product == BEST_TEAMS:
         # Reads the player-season-points documents built just before it in the same root (upstream before downstream).
         seasons = seasons_for_scope(root, league, "history")
-        return _written(materialize_best_teams(root, output, league, seasons, False)) if seasons else 0, 0
+        if not seasons:
+            return 0, 0
+        summary = materialize_best_teams(root, output, league, seasons, False)
+        if summary.get("Failed"):
+            raise RuntimeError("best-teams not restorable: " + "; ".join(summary["Failed"]))
+        return _written(summary), 0
     if product == MATCHUP_CONTEXT:
         try:
             summaries = materialize_matchup_context(root, output, league, "history", datetime.now(timezone.utc))
