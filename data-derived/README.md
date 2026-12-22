@@ -176,7 +176,7 @@ Consumer-specific publication and identity adaptation happen downstream. The
 shared layer remains keyed by `CanonicalPlayerID`; App/Sleeper identity joins
 belong to the later App publisher.
 
-The existing weekly `APP • Data • Standings` scheduler target runs a separate
+The existing weekly `App • Standings` scheduler target runs a separate
 `historical_pwf` job. It re-generates every registered league's **finalized**
 PlayerWeekFantasy week from canonical NFL and League inputs using
 `tools/historical_pwf_batch.py --write`. The original Standings and current-week
@@ -246,7 +246,7 @@ read-only audits (including the narrowly governed 2025/W06 divergence).
 A blocked canonical candidate prevents the entire batch write;
 unchanged output is a semantic no-op.
 
-The existing weekly `APP • Data • Standings` target schedules **three
+The existing weekly `App • Standings` target schedules **three
 independent jobs**: Standings, historical PlayerWeekFantasy and historical
 TeamWeekPerformance. The TWP publisher uses
 `tools/rebuild_and_publish.py` with **only**

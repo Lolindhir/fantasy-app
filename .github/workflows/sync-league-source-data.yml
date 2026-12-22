@@ -1,4 +1,5 @@
-name: Data • League Source Sync
+name: Source • League
+run-name: "${{ format('Source • League · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && 'push' || github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || 'call') }}"
 
 on:
   pull_request:
@@ -676,7 +677,7 @@ jobs:
               "phase": os.environ["PHASE"],
               "exitCode": int(os.environ["EXIT_CODE"]),
               "recordedAtUtc": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-              "workflow": "Data • League Source Sync",
+              "workflow": "Source • League",
               "runId": os.environ.get("GITHUB_RUN_ID"),
               "runAttempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
               "materializationScope": os.environ.get("MATERIALIZATION_SCOPE") or "full",

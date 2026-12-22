@@ -439,11 +439,11 @@ class FastLaneContractTests(unittest.TestCase):
         cls.jobs = cls.workflow["jobs"]
 
     def test_cp41_display_names_do_not_change_required_job_checks(self):
-        self.assertEqual("CI • Repository Validation", self.workflow["name"])
-        self.assertEqual(
-            "${{ github.event_name == 'pull_request' && 'CI • Repository Validation' || 'CI • Full Repository Audit' }}",
-            self.workflow["run-name"],
-        )
+        self.assertEqual("CI • Tests", self.workflow["name"])
+        run_name = self.workflow["run-name"]
+        self.assertIn("format('CI • Tests · PR #{0}', github.event.pull_request.number)", run_name)
+        self.assertIn("format('CI • Audit · Deep {0}', inputs.scope)", run_name)
+        self.assertIn("'CI • Audit · full'", run_name)
         # Required check uses an independent, stable job name, never a
         # workflow-display label.
         self.assertEqual("CI / Merge Gate", self.jobs["merge-gate"]["name"])
