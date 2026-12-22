@@ -159,6 +159,13 @@ export class WeeklyTabComponent {
 
   private readonly pointsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+  /** True when the median result differs from the real matchup result (win became loss or the reverse). Missing values never count. */
+  medianFlipped(teamID: number, week: number): boolean {
+    const cell = this.formatCell(teamID, week);
+    const real = cell.real, median = cell.outcome;
+    return !!real && !!median && real !== median && (real === 'W' || real === 'L') && (median === 'W' || median === 'L');
+  }
+
   /** Highest Best Ball score of a week (ties all marked); display only, from the published Best Ball mode. */
   isBestBallHigh(teamID: number, week: number): boolean {
     const stats = this.data()?.statistics;

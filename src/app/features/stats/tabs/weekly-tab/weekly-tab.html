@@ -19,7 +19,7 @@
           <button type="button" class="stats-chip" *ngIf="medianAvailable()" [class.stats-chip--active]="effectiveGridMode() === 'median'" [attr.aria-pressed]="effectiveGridMode() === 'median'" (click)="selectGridMode('median')">vs. Median</button>
         </div>
 
-        <p class="weekly-hypo" *ngIf="hypothetical()"><strong>Hypothetical:</strong> {{ effectiveGridMode() === 'bestball' ? 'the best possible lineup of the full roster each week, with the result it would have had.' : 'the result against the weekly league median (large), with the real points and matchup result below.' }} Real results are unchanged.</p>
+        <p class="weekly-hypo" *ngIf="hypothetical()"><strong>Hypothetical:</strong> {{ effectiveGridMode() === 'bestball' ? 'the best possible lineup of the full roster each week, with the result it would have had.' : 'the result against the weekly league median (large), with the real points and matchup result below. Tinted cells are where the median changes the real result.' }} Real results are unchanged.</p>
 
         <div class="season-grid-scroll">
           <table class="season-grid">
@@ -50,7 +50,8 @@
                     [class.season-grid-cell--high]="effectiveGridMode() === 'points' ? row.cells[index].isWeekHigh : effectiveGridMode() === 'efficiency' ? isEfficiencyHigh(row.teamID, week.week) : effectiveGridMode() === 'bestball' ? isBestBallHigh(row.teamID, week.week) : false"
                     [class.season-grid-cell--win]="!hypothetical() && row.cells[index].outcome === 'win'"
                     [class.season-grid-cell--loss]="!hypothetical() && row.cells[index].outcome === 'loss'"
-                    [class.season-grid-cell--hypo]="hypothetical()">
+                    [class.season-grid-cell--hypo]="hypothetical()"
+                    [class.season-grid-cell--flip]="effectiveGridMode() === 'median' && medianFlipped(row.teamID, week.week)">
                     <ng-container *ngIf="hypothetical(); else realCells">
                       <ng-container *ngIf="formatCell(row.teamID, week.week) as cell">
                         <ng-container *ngIf="effectiveGridMode() === 'median'; else bestBallCell">

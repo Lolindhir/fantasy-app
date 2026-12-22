@@ -200,5 +200,14 @@ describe('WeeklyTabComponent', () => {
     expect(host.querySelector('.weekly-hypo')).not.toBeNull();
     const highs = host.querySelectorAll('.season-grid-cell--high');
     expect(highs.length).toBeLessThanOrEqual(host.querySelectorAll('.season-grid-cell--hypo').length);
+
+    ([...host.querySelectorAll('.weekly-modes .stats-chip')].find(chip => chip.textContent?.trim() === 'vs. Median') as HTMLElement).click();
+    lastFixture!.detectChanges();
+    const flips = [...host.querySelectorAll('.season-grid-cell--flip')];
+    flips.forEach(cell => {
+      const lead = cell.querySelector('.season-grid-outcome--lead')?.textContent?.trim();
+      const real = cell.querySelector('.season-grid-sub')?.textContent?.split('·')[1]?.trim();
+      expect(lead).not.toBe(real);
+    });
   });
 });
