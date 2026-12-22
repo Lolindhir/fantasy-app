@@ -425,6 +425,15 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ci.select_from_event({"inputs": {"scope": "everything"}}, self.inventory)
 
+    def test_single_deep_dispatch_runs_only_core_and_its_category(self):
+        # K6 (#1880): no Fast family and no Fast block on a manual single-Deep run.
+        for scope in ci.GROUPS:
+            result = ci.select_from_event({"inputs": {"scope": scope}}, self.inventory)
+            self.assertEqual("deep", result["mode"])
+            self.assertEqual([], result["selected"])
+            self.assertEqual([], result["blocks"])
+            self.assertEqual([scope], result["deep"])
+
     def test_identity_mapping_selects_full_cross_provider_closure(self):
         self.assertEqual(set(ci.GROUPS), set(self.choose(
             "data-source/nfl/identities/provider-mappings.json")["selected"]))
@@ -550,6 +559,10 @@ class FastLaneContractTests(unittest.TestCase):
         import yaml
         cls.workflow = yaml.safe_load((ci.ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8"))
         cls.jobs = cls.workflow["jobs"]
+        cls.inventory = json.loads((ci.ROOT / ".github/ci-test-inventory.json").read_text(encoding="utf-8"))
+
+    def choose(self, *paths):
+        return ci.select([{"filename": p, "status": "modified"} for p in paths], self.inventory)
 
     def test_cp41_display_names_do_not_change_required_job_checks(self):
         self.assertEqual("CI • Tests", self.workflow["name"])
@@ -899,6 +912,99 @@ jobs:
         self.assertFalse(ci.timeout_only_yaml(base, base))
         self.assertFalse(ci.timeout_only_yaml(base, base.replace(
             "timeout-minutes: 10", "")))
+
+    BASE_WF = (
+        "name: Old name\nrun-name: old\non:\n  push:\n    branches: [main]\n"
+        "permissions:\n  contents: read\nconcurrency:\n  group: g\n"
+        "jobs:\n  build:\n    name: Job A\n    runs-on: ubuntu-latest\n"
+        "    env:\n      X: '1'\n    steps:\n"
+        "      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n"
+        "      - name: Step\n        run: echo hi\n")
+
+    def test_benign_workflow_classes_are_accepted(self):
+        base = self.BASE_WF
+        for variant in (
+            base.replace("name: Old name", "name: New name").replace("run-name: old", "run-name: new"),
+            base.replace("fetch-depth: 1", "fetch-depth: 0"),
+            base.replace("checkout@v4", "checkout@v5"),
+            "# comment\n" + base,
+        ):
+            self.assertTrue(ci.benign_workflow_yaml(base, variant), variant)
+
+    def test_non_benign_workflow_changes_stay_fail_closed(self):
+        base = self.BASE_WF
+        for variant in (
+            base.replace("branches: [main]", "branches: [main, dev]"),          # trigger
+            base.replace("contents: read", "contents: write"),                   # permissions
+            base.replace("group: g", "group: h"),                                # concurrency
+            base.replace("X: '1'", "X: '2'"),                                    # env
+            base.replace("echo hi", "echo bye"),                                 # command
+            base.replace("name: Job A", "name: Job B"),                          # job display name
+            base.replace("name: Step", "name: Step2"),                           # step display name
+            base.replace("  build:", "  build2:"),                               # job set
+            base.replace("actions/checkout@v4", "other/checkout@v4"),            # other action
+            base + "  extra:\n    runs-on: ubuntu-latest\n    steps: []\n",   # new job
+            "jobs: [",                                                            # unparseable
+        ):
+            self.assertFalse(ci.benign_workflow_yaml(base, variant), variant)
+
+    def _event_with(self, files, versions):
+        from unittest.mock import patch
+        event = {"repository": {"full_name": "Lolindhir/fantasy-app"},
+                 "pull_request": {"number": 7, "base": {"sha": "a" * 40},
+                                  "head": {"sha": "b" * 40}, "changed_files": len(files)}}
+        with patch.object(ci, "pr_changes", return_value=files), \
+             patch.object(ci, "_repo_file_at", side_effect=versions), \
+             patch.dict("os.environ", {"GITHUB_TOKEN": "test"}):
+            return ci.select_from_event(event, self.inventory)
+
+    def test_benign_workflow_edit_selects_only_its_readers(self):
+        path = ".github/workflows/odds-refresh.yml"
+        renamed = self.BASE_WF.replace("name: Old name", "name: New name")
+        result = self._event_with([{"filename": path, "status": "modified"}],
+                                  [self.BASE_WF, renamed])
+        self.assertFalse(result["uncertain"])
+        self.assertLess(len(result["selected"]), len(ci.GROUPS))
+        self.assertIn("market-restore", result["selected"])  # test_odds_refresh_activation reads it
+        self.assertEqual("verified-workflow-benign", result["reasons"][0]["rule"])
+
+    def test_non_benign_or_excluded_workflow_edit_is_fully_selected(self):
+        path = ".github/workflows/odds-refresh.yml"
+        trigger = self.BASE_WF.replace("branches: [main]", "branches: [dev]")
+        result = self._event_with([{"filename": path, "status": "modified"}],
+                                  [self.BASE_WF, trigger])
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertTrue(result["uncertain"])
+        for excluded in (".github/workflows/build.yml", ".github/workflows/scheduler.yml",
+                         ".github/workflows/workflow-health-snapshot.yml"):
+            result = self._event_with([{"filename": excluded, "status": "modified"}], [])
+            self.assertEqual(set(ci.GROUPS), set(result["selected"]), excluded)
+            self.assertEqual(set(ci.BLOCKS), set(result["blocks"]), excluded)
+
+    def test_mixed_benign_workflow_and_other_change_is_the_union(self):
+        path = ".github/workflows/odds-refresh.yml"
+        renamed = self.BASE_WF.replace("name: Old name", "name: New name")
+        files = [{"filename": path, "status": "modified"},
+                 {"filename": "tools/external_source/adapter.py", "status": "modified"}]
+        result = self._event_with(files, [self.BASE_WF, renamed])
+        expected = set(self.choose("tools/external_source/adapter.py")["selected"])
+        self.assertTrue(expected <= set(result["selected"]))
+        # a non-benign sibling workflow edit keeps the whole selection fail-closed
+        files = [{"filename": path, "status": "modified"},
+                 {"filename": ".github/workflows/fm-daily.yml", "status": "modified"}]
+        result = self._event_with(files, [self.BASE_WF, renamed, self.BASE_WF,
+                                          self.BASE_WF.replace("echo hi", "echo x")])
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+
+    def test_ci_policy_files_remain_fail_closed_with_benign_workflow(self):
+        for other in ("tools/ci_merge_gate.py", ".github/ci-test-inventory.json",
+                      ".github/workflow-schedules.json"):
+            files = [{"filename": ".github/workflows/odds-refresh.yml", "status": "modified"},
+                     {"filename": other, "status": "modified"}]
+            renamed = self.BASE_WF.replace("name: Old name", "name: New name")
+            result = self._event_with(files, [self.BASE_WF, renamed])
+            self.assertEqual(set(ci.GROUPS), set(result["selected"]), other)
+            self.assertTrue(result["uncertain"], other)
 
     def test_timeout_only_event_routing_does_not_hide_other_changes(self):
         from unittest.mock import patch

@@ -591,6 +591,83 @@ def timeout_only_yaml(before: str, after: str) -> bool:
     return changes > 0 and old_copy == new_copy
 
 
+# Issue #1880 K5b / #1146: workflow-YAML change classes. A workflow edit is "benign"
+# only if the semantic YAML tree is identical after removing exactly the allowed
+# classes: top-level name/run-name, checkout fetch-depth and the version ref of a
+# `uses:` reference (same action path). Comments and formatting never reach the tree.
+# Triggers, permissions, concurrency, env/secrets, the job set, job/step names, commands
+# and publish guards are all compared, so any change there is not benign (fail-closed).
+# CI-owning workflows stay out (Merge Gate lives in build.yml; scheduler/monitoring
+# workflows change only together in K8).
+BENIGN_EXCLUDED = {
+    ".github/workflows/build.yml",
+    ".github/workflows/scheduler.yml",
+    ".github/workflows/workflow-health-snapshot.yml",
+}
+
+
+def benign_workflow_yaml(before: str, after: str) -> bool:
+    import yaml
+
+    def normalize(text: str):
+        data = yaml.safe_load(text)
+        if not isinstance(data, dict) or not isinstance(data.get("jobs"), dict):
+            raise ValueError("not a workflow")
+        data = json.loads(json.dumps(data))
+        data.pop("name", None)
+        data.pop("run-name", None)
+        for job in data["jobs"].values():
+            if not isinstance(job, dict):
+                raise ValueError("unexpected job shape")
+            uses = job.get("uses")
+            if isinstance(uses, str) and "@" in uses:
+                job["uses"] = uses.split("@", 1)[0]
+            steps = job.get("steps")
+            if steps is None:
+                continue
+            if not isinstance(steps, list):
+                raise ValueError("unexpected steps shape")
+            for step in steps:
+                if not isinstance(step, dict):
+                    raise ValueError("unexpected step shape")
+                ref = step.get("uses")
+                if isinstance(ref, str) and "@" in ref:
+                    action = ref.split("@", 1)[0]
+                    step["uses"] = action
+                    if action.startswith("actions/checkout") and isinstance(step.get("with"), dict):
+                        step["with"].pop("fetch-depth", None)
+        return data
+
+    try:
+        return normalize(before) == normalize(after)
+    except (ValueError, TypeError, AttributeError, yaml.YAMLError):
+        return False
+
+
+def workflow_reader_route(path: str, inventory: dict) -> tuple[set[str], set[str]]:
+    """Families/blocks of every non-Core test that references this workflow file."""
+    families: set[str] = set()
+    blocks: set[str] = set()
+    name = Path(path).name
+    root = Path(__file__).resolve().parent.parent
+    for entry in inventory.get("tests", []):
+        test_path = entry["path"]
+        try:
+            text = (root / test_path).read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            return set(GROUPS), set(BLOCKS)
+        if name not in text and path not in text:
+            continue
+        families.update(entry.get("fastGroups", []))
+        if test_path.endswith(".cjs"):
+            blocks.add("scheduler")
+        elif test_path.endswith(".ps1"):
+            blocks.add("powershell")
+        elif test_path.endswith((".spec.ts", ".test.ts")):
+            blocks.add("angular")
+    return families, blocks
+
+
 DISPATCH_SCOPES = ("full", *GROUPS)
 
 
@@ -615,25 +692,47 @@ def select_from_event(event: dict, inventory: dict) -> dict:
                     {"path": f"(manual Deep: {scope})", "rule": "manual-deep",
                      "groups": [scope], "blocks": []}]}
     changes = pr_changes(event)
-    result = select(changes, inventory)
-    result.update(mode="pr", deep=[])
-    if (len(changes) == 1 and changes[0].get("status") == "modified"
-            and changes[0]["filename"] in TIMEOUT_ALLOWLIST):
-        path = changes[0]["filename"]
-        pr = event["pull_request"]
-        repo = event["repository"]["full_name"]
-        try:
-            before = _repo_file_at(repo, path, pr["base"]["sha"], os.environ["GITHUB_TOKEN"])
-            after = _repo_file_at(repo, path, pr["head"]["sha"], os.environ["GITHUB_TOKEN"])
-            if timeout_only_yaml(before, after):
-                return {"mode": "pr", "selected": [], "blocks": [], "deep": [],
-                        "uncertain": False, "reasons": [
-                            {"path": path, "rule": "verified-job-timeout-only",
-                             "groups": [], "blocks": []}]}
-        except (OSError, ValueError, KeyError, TypeError, UnicodeError):
-            # Never accept an unverified timeout exception.
-            pass
-    return result
+    pr = event["pull_request"]
+    repo = event["repository"]["full_name"]
+    token = os.environ.get("GITHUB_TOKEN", "")
+    verified: list[dict] = []
+    rest: list[dict] = []
+    for item in changes:
+        path = item.get("filename")
+        if (item.get("status") == "modified" and isinstance(path, str)
+                and path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))
+                and path not in BENIGN_EXCLUDED):
+            try:
+                before = _repo_file_at(repo, path, pr["base"]["sha"], token)
+                after = _repo_file_at(repo, path, pr["head"]["sha"], token)
+                if path in TIMEOUT_ALLOWLIST and timeout_only_yaml(before, after):
+                    verified.append({"path": path, "rule": "verified-job-timeout-only",
+                                     "groups": [], "blocks": []})
+                    continue
+                if benign_workflow_yaml(before, after):
+                    families, blocks = workflow_reader_route(path, inventory)
+                    verified.append({"path": path, "rule": "verified-workflow-benign",
+                                     "groups": sorted(families), "blocks": sorted(blocks)})
+                    continue
+            except (OSError, ValueError, KeyError, TypeError, UnicodeError):
+                pass  # never accept an unverified exception
+        rest.append(item)
+    if not verified:
+        result = select(changes, inventory)
+        result.update(mode="pr", deep=[])
+        return result
+    selected = {g for v in verified for g in v["groups"]}
+    blocks = {b for v in verified for b in v["blocks"]}
+    reasons = list(verified)
+    uncertain = False
+    if rest:
+        other = select(rest, inventory)
+        selected.update(other["selected"])
+        blocks.update(other["blocks"])
+        reasons.extend(other["reasons"])
+        uncertain = other["uncertain"]
+    return {"mode": "pr", "selected": sorted(selected), "blocks": sorted(blocks), "deep": [],
+            "uncertain": uncertain, "reasons": reasons}
 
 
 def emit_route_outputs(result: dict) -> None:
