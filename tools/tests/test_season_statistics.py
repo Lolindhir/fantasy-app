@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import unittest
+from unittest import mock
 import tempfile
 from pathlib import Path
 
@@ -391,7 +392,8 @@ class PersistedProductTests(unittest.TestCase):
 
         out_root = REPO / "data-derived"
         stale = [p for p in (out_root / "season-statistics").glob("*/*.json")
-                 if json.loads(p.read_text(encoding="utf-8")).get("SchemaVersion", 1) < ss.SCHEMA_VERSION]
+                 if json.loads(p.read_text(encoding="utf-8")).get("SchemaVersion", 1) < ss.SCHEMA_VERSION
+                 or "PlayoffWeeks" not in json.loads(p.read_text(encoding="utf-8")).get("Formats", {})]
         if stale:
             self.skipTest("schema upgrade pending: the first publication of the new SchemaVersion is written by the existing writers (no-op check applies afterwards)")
         for league in sorted({p.parent.name for p in (out_root / "season-statistics").glob("*/*.json")}):
@@ -586,6 +588,44 @@ class FormatsSectionTests(unittest.TestCase):
             self.assertEqual(twp, matchup, f"{league_id} {season} week {week}")
         if not checked:
             self.skipTest("no persisted team-week-performance partition with matching matchup facts")
+
+    def test_playoff_weeks_carry_actual_and_best_ball_points_without_a_median_game(self) -> None:
+        def facts(week):
+            return [{"FantasyMatchupID": f"m{week}", "Teams": [
+                {"FantasyTeamID": "1", "FinalScore": 100.0}, {"FantasyTeamID": "2", "FinalScore": 90.0}]}]
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._twp(root, 2030, 15, [{"CanonicalLeagueRosterID": "a", "PotentialPoints": 130.0},
+                                        {"CanonicalLeagueRosterID": "b", "PotentialPoints": 110.0}])
+            with mock.patch.object(ss, "_load_matchup_rows", side_effect=lambda _d, week: [1] if week <= 16 else []), \
+                    mock.patch.object(ss, "canonical_matchup_facts", side_effect=lambda _s, week, _r: facts(week)):
+                weeks = ss._playoff_weeks(root, "lg", 2030, 15, 18, {1: "a", 2: "b"})
+        self.assertEqual([w["Week"] for w in weeks], [15, 16])
+        self.assertEqual((weeks[0]["Coverage"], weeks[1]["Coverage"]), ("complete", "missing"))
+        self.assertEqual([t["BestBallPoints"] for t in weeks[0]["Games"][0]["Teams"]], [130.0, 110.0])
+        self.assertEqual([t["BestBallPoints"] for t in weeks[1]["Games"][0]["Teams"]], [None, None])
+        self.assertEqual([t["Points"] for t in weeks[1]["Games"][0]["Teams"]], [100.0, 90.0])
+        self.assertEqual(ss._playoff_weeks(root, "lg", 2030, 15, 14, {}), [])
+
+    def test_persisted_playoff_weeks_follow_the_regular_season_and_the_twp_partitions(self) -> None:
+        base = REPO / DATA_DERIVED_ROOT / "season-statistics"
+        checked = 0
+        for path in sorted(base.glob("*/*.json")):
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            if "PlayoffWeeks" not in doc.get("Formats", {}):
+                continue
+            league_id, season = path.parts[-2], int(path.stem)
+            roster = {t["TeamID"]: t["CanonicalLeagueRosterID"] for t in doc["Teams"]}
+            for week in doc["Formats"]["PlayoffWeeks"]:
+                self.assertGreater(week["Week"], doc["RegularSeasonGames"])
+                twp = ss._potential_points(REPO, league_id, season, week["Week"])
+                for game in week["Games"]:
+                    for team in game["Teams"]:
+                        self.assertEqual(team["BestBallPoints"], twp.get(roster[team["TeamID"]]))
+                checked += 1
+        if not checked:
+            self.skipTest("no persisted product with PlayoffWeeks yet (first publication pending)")
 
     def test_persisted_products_carry_formats_consistent_with_the_actual_table(self) -> None:
         base = REPO / DATA_DERIVED_ROOT / "season-statistics"

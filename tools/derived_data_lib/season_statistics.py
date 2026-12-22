@@ -165,6 +165,33 @@ def _format_weeks(
     return result
 
 
+def _playoff_weeks(
+    repo_root: Path, league_id: str, season: int, first_week: int, last_week: int, roster_by_team: dict[int, str],
+) -> list[dict[str, Any]]:
+    """Plain facts of the played post-regular-season weeks (Issue #1948): actual and Best Ball points per team of every game.
+
+    No table, no median game and no rule: only the games that were played (byes and eliminated teams have no game) with the points and
+    the TeamWeekPerformance PotentialPoints (null when the partition is missing, never 0). The run ends at the first week without usable games.
+    """
+    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    weeks: list[dict[str, Any]] = []
+    for week in range(first_week, last_week + 1):
+        rows = _load_matchup_rows(season_dir, week)
+        facts = canonical_matchup_facts(str(season), week, rows) if rows else []
+        if not facts or any(len(m["Teams"]) != 2 for m in facts):
+            break
+        potential = _potential_points(repo_root, league_id, season, week)
+        games = []
+        for matchup in facts:
+            teams = [{"TeamID": int(t["FantasyTeamID"]), "Points": float(t["FinalScore"]),
+                      "BestBallPoints": potential.get(roster_by_team.get(int(t["FantasyTeamID"]), ""))} for t in matchup["Teams"]]
+            games.append({"FantasyMatchupID": matchup["FantasyMatchupID"], "Teams": teams})
+        values = [t["BestBallPoints"] for g in games for t in g["Teams"]]
+        coverage = "complete" if all(v is not None for v in values) else ("missing" if all(v is None for v in values) else "partial")
+        weeks.append({"Week": week, "Coverage": coverage, "Games": games})
+    return weeks
+
+
 def build_weeks(
     repo_root: Path, league_id: str, season: int, last_week: int, team_range_model: Any, win_prob_model: Any,
     roster_by_team: dict[int, str] | None = None,
@@ -250,5 +277,8 @@ def resolve(repo_root: Path, league_id: str, season: int, teams: list[dict[str, 
         "Teams": stats_teams,
         "Weeks": result["Weeks"],
         "BiggestUpset": result["BiggestUpset"],
-        "Formats": {"Model": formats_model.MODEL_ID, **formats},
+        "Formats": {
+            "Model": formats_model.MODEL_ID, **formats,
+            "PlayoffWeeks": _playoff_weeks(repo_root, league_id, season, regular_season_games + 1, scored, roster_by_team),
+        },
     }
