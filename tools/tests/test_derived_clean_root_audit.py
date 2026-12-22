@@ -427,6 +427,52 @@ class CleanRootProbeTests(unittest.TestCase):
         self.assertEqual("nondeterministic", result["Products"]["nfl-injuries"]["Status"])
         self.assertIn("nfl-injuries", result["FailedProducts"])
 
+    def _parallel_pwf(self, targets, report):
+        import concurrent.futures
+        scored = [(0, y, w) for y, w in targets]
+        with patch.object(probe, "discover_scored_weeks", return_value=scored), \
+                patch.object(probe, "materialize_historical", side_effect=report), \
+                patch.object(probe.concurrent.futures, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor):
+            return probe._build_pwf_parallel(Path("."), LEAGUE, 3)
+
+    def test_parallel_pwf_covers_every_week_exactly_once_and_sums_changes(self):
+        targets = [(2025, w) for w in range(1, 8)]
+        seen = []
+
+        def ok(root, league_id=None, seasons=None, weeks=None, write=True):
+            seen.append((seasons[0], weeks[0]))
+            return {"BlockedCount": 0, "ChangedCount": 1}
+
+        self.assertEqual(7, self._parallel_pwf(targets, ok))
+        self.assertEqual(sorted(targets), sorted(seen))
+
+    def test_parallel_pwf_blocked_week_or_crashed_worker_fails_closed(self):
+        targets = [(2025, w) for w in range(1, 5)]
+
+        def blocked(root, league_id=None, seasons=None, weeks=None, write=True):
+            return {"BlockedCount": 1, "ChangedCount": 0, "Blocked": [{"Reason": "week not final"}]}
+
+        def crash(root, league_id=None, seasons=None, weeks=None, write=True):
+            raise RuntimeError("worker died")
+
+        with self.assertRaises(ValueError):
+            self._parallel_pwf(targets, blocked)
+        with self.assertRaises(RuntimeError):
+            self._parallel_pwf(targets, crash)
+
+    def test_parallel_pwf_missing_shard_result_is_not_success(self):
+        import concurrent.futures
+        targets = [(2025, w) for w in range(1, 5)]
+
+        def short(root, league, items):
+            return [{"Season": s, "Week": w, "Blocked": 0, "Changed": 0, "Reason": ""} for s, w in items[:-1]]
+
+        with patch.object(probe, "_pwf_week_chunk", side_effect=short), \
+                patch.object(probe, "discover_scored_weeks", return_value=[(0, y, w) for y, w in targets]), \
+                patch.object(probe.concurrent.futures, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor):
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                probe._build_pwf_parallel(Path("."), LEAGUE, 2)
+
     def test_failed_pwf_build_does_not_block_official_sleeper_award_restore(self):
         self.publish_all_stable()
         self.hooks["player-week-fantasy"] = "blocked"

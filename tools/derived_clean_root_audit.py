@@ -26,6 +26,7 @@ production model selection or publication approval.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -43,7 +44,7 @@ from derived_data import (
 )
 from league_records_materialize import PRODUCT as LEAGUE_RECORDS, materialize as materialize_league_records
 from awards_materialize import SEASON as SEASON_AWARDS, WEEKLY as WEEKLY_AWARDS, materialize as materialize_awards
-from historical_pwf_batch import materialize_historical
+from historical_pwf_batch import discover_scored_weeks, materialize_historical
 from league_metadata import list_league_ids, load_league_metadata
 from league_schedule_outlook_preview import preview_all
 from derived_data_lib.league_schedule_outlook import assemble
@@ -127,6 +128,43 @@ def _blocked_reason(report: dict[str, Any]) -> str:
     return f"{report['BlockedCount']} blocked weeks, first: {reasons[:2]}"
 
 
+# Issue #1880 K2: PlayerWeekFantasy is ~85 % of the gate's runtime (one pass ~15 min, three passes).
+# Its weeks are independent partitions (every week reads canonical Source only), so they can be built by
+# several processes into disjoint files. 1 keeps the former sequential path.
+_PWF_WORKERS = 1
+
+
+def _pwf_week_chunk(root: Path, league: str | None, items: list[tuple[int, int]]) -> list[dict[str, Any]]:
+    """Worker process: build the given (season, week) partitions one by one, return per-week outcomes."""
+    outcomes = []
+    for season, week in items:
+        report = materialize_historical(root, league_id=league, seasons=[season], weeks=[week], write=True)
+        outcomes.append({
+            "Season": season, "Week": week, "Blocked": int(report["BlockedCount"]),
+            "Changed": int(report.get("ChangedCount", 0)),
+            "Reason": _blocked_reason(report) if report["BlockedCount"] else "",
+        })
+    return outcomes
+
+
+def _build_pwf_parallel(root: Path, league: str | None, workers: int) -> int:
+    targets = [(y, w) for _, y, w in discover_scored_weeks(root, league_id=league)]
+    if not targets:
+        raise ValueError("No scored PlayerWeekFantasy weeks discovered")
+    chunks = [targets[i::workers] for i in range(workers) if targets[i::workers]]
+    outcomes: list[dict[str, Any]] = []
+    with concurrent.futures.ProcessPoolExecutor(max_workers=len(chunks)) as pool:
+        for part in [pool.submit(_pwf_week_chunk, root, league, chunk) for chunk in chunks]:
+            outcomes.extend(part.result())  # a crashed worker raises here and blocks the unit (fail-closed)
+    # Completeness: a missing partial result must never pass as success.
+    if sorted((o["Season"], o["Week"]) for o in outcomes) != sorted(targets):
+        raise ValueError(f"Incomplete PlayerWeekFantasy shard results: {len(outcomes)} of {len(targets)} weeks")
+    blocked = [o for o in outcomes if o["Blocked"]]
+    if blocked:
+        raise ValueError(f"{len(blocked)} blocked shard weeks, first: {[o['Reason'] for o in blocked[:2]]}")
+    return sum(o["Changed"] for o in outcomes)
+
+
 def discover_injury_seasons(root: Path) -> list[int]:
     """Use canonical Source season directories, never published Derived output, for coverage."""
     folder = root / DATA_SOURCE_ROOT / "nfl" / "injuries"
@@ -187,6 +225,8 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
         return _written(materialize_league_teams(root, output, league, None, False)), 0
     if product == SEASON_STATISTICS:
         return _written(materialize_season_statistics(root, output, league, None, False)), 0
+    if product == PLAYER_WEEK_FANTASY and _PWF_WORKERS > 1:
+        return _build_pwf_parallel(root, league, _PWF_WORKERS), 0
     if product == PLAYER_WEEK_FANTASY:
         report = materialize_historical(root, league_id=league, write=True)
         if report["BlockedCount"]:
@@ -360,12 +400,16 @@ def _prepare(shadow: Path, source: Path, *, published: bool) -> None:
 
 def audit(
     repo_root: Path, *, leagues: list[str] | None = None, candidate_model_id: str | None = None,
-    include_awards_candidate: bool = False,
+    include_awards_candidate: bool = False, workers: int = 1,
 ) -> dict[str, Any]:
     """Rebuild every product with and without existing Derived/App files and compare with the published ones.
 
     Live repository data-derived, public/data and workflow state remain untouched.
     """
+    global _PWF_WORKERS
+    if workers < 1:
+        raise ValueError("workers must be at least 1")
+    _PWF_WORKERS = workers
     source = repo_root.resolve()
     for name in (DATA_SOURCE_ROOT, DATA_META_ROOT):
         if not (source / name).is_dir():
@@ -724,6 +768,8 @@ def main() -> int:
                         help="advisory Outlook replay inside the existing full restore, reusing built shadows")
     parser.add_argument("--include-awards-candidate", action="store_true",
                         help="advisory isolated Awards replay reusing the existing full restore roots")
+    parser.add_argument("--workers", type=int, default=1,
+                        help="processes for the independent PlayerWeekFantasy weeks (default 1 = sequential)")
     parser.add_argument("--season", action="append", type=int,
                         help="candidate-only season selection; default all configured seasons")
     parser.add_argument("--model-id",
@@ -752,7 +798,7 @@ def main() -> int:
         result = audit(
             args.repo_root, leagues=args.league,
             candidate_model_id=args.model_id if args.include_schedule_outlook_candidate else None,
-            include_awards_candidate=args.include_awards_candidate,
+            include_awards_candidate=args.include_awards_candidate, workers=args.workers,
         )
     except (OSError, ValueError) as exc:
         parser.exit(2, f"Clean-root probe could not start: {exc}\n")
