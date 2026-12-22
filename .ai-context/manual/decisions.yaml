@@ -3740,7 +3740,7 @@ decisions:
       Best-team analyses (Issue #1959) need what every player scored for the league per season split into started, benched and idle points, plus total fantasy points of
       rostered and free-agent players. TeamWeekPerformance holds only team sums, season-statistics no per-player view; deriving it in a consumer would create a second owner.
     decision: >-
-      Robert approved the plan on 2026-12-22 (E0 to E9). A new Shared Derived product player-season-points (planned path data-derived/player-season-points/<CanonicalLeagueID>/<Season>.json)
+      Robert approved the plan on 2026-12-22 (E0 to E9). A new Shared Derived product player-season-points (path data-derived/player-season-points/<CanonicalLeagueID>/<Season>.json)
       is computed by the pure function tools/derived_data_lib/player_season_points.py with the central, league-independent, versioned model player-contribution-v1. Sleeper-basis points
       (Scored, NonStarter, Idle) and PlayerWeekFantasy-basis points (Total, free agents) stay apart and the difference is reported as tolerance, audited-explained or unexplained rest.
       Starters without a matchup are idle points, not scored points; placement and consolation games count as playoff weeks; CustomPoints are not distributed. Package C1 (standard risk)
@@ -3753,3 +3753,9 @@ decisions:
       negative:
         - About 2 MB compact per season document; compaction is decided with C2.
         - The pre-publication model class must be moved to selectable when C2 adds the data-meta choice.
+
+    amendment20261222: >-
+      Issue #1959 package C2 (Robert 2026-12-22, elevated effect, explicitly approved with impact and rollback): the model player-contribution-v1 becomes selectable
+      (data-meta Models.PlayerContribution, all seasons) and the product is written compact with the weekly Rows by the existing writers league-live.yml (running season, fail-soft) and
+      update-history.yml (completed seasons, fail-soft) through tools/derived_data.py materialize; completed seasons are part of the read-only restore probe. Only the path prefix
+      data-derived/player-season-points is added; no new workflow, credential or permission, and a data-derived-only commit triggers no deploy. Rollback: remove the prefix and the call from both workflows.

@@ -26,6 +26,7 @@ $script:KnownModelIds = @{
     TradeReview = @('trade-review-v1')
     LeagueFormats = @('league-formats-v1')
     PlayoffReplay = @('playoff-replay-v1')
+    PlayerContribution = @('player-contribution-v1')
 }
 $script:TopLevelKeys = @('SchemaVersion', 'CanonicalLeagueID', 'Provider', 'CurrentProviderLeagueID', 'LeagueTimeZone', 'Owners', 'Drafts', 'Seasons')
 $script:SeasonKeys = @('CapDeadline', 'CapDeadlineBufferDays', 'Models')

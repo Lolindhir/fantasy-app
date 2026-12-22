@@ -930,5 +930,5 @@ leagueAwardsShadow:
 sharedDerivedPlayerSeasonPoints:
   architectureDecision: ADR-110
   contract: .ai-context/manual/player-season-points.yaml
-  state: pre-publication, read-only loader only (Issue #1959 package C1)
+  state: published (Issue #1959 package C2) by tools/derived_data.py materialize --product player-season-points from league-live.yml (fail-soft) and update-history.yml
   inputs: [canonical league matchups (through the TeamWeekPerformance loader), matchup-context product, player-week-fantasy product, scoring-divergences in data-meta, week finality]

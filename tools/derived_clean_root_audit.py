@@ -39,8 +39,8 @@ from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
 from derived_data import (
-    LEAGUE_DRAFTS, LEAGUE_RIVALRY, LEAGUE_STANDINGS, LEAGUE_TEAMS, LEAGUE_TRANSACTIONS, SEASON_STATISTICS,
-    materialize_league_history, materialize_league_rivalry, materialize_league_standings, materialize_league_teams, materialize_player_valuation, materialize_season_statistics, serialize,
+    LEAGUE_DRAFTS, LEAGUE_RIVALRY, LEAGUE_STANDINGS, LEAGUE_TEAMS, LEAGUE_TRANSACTIONS, PLAYER_SEASON_POINTS, SEASON_STATISTICS,
+    materialize_league_history, materialize_league_rivalry, materialize_league_standings, materialize_league_teams, materialize_player_season_points, materialize_player_valuation, materialize_season_statistics, seasons_for_scope, serialize,
 )
 from league_records_materialize import PRODUCT as LEAGUE_RECORDS, materialize as materialize_league_records
 from awards_materialize import SEASON as SEASON_AWARDS, WEEKLY as WEEKLY_AWARDS, materialize as materialize_awards
@@ -74,6 +74,7 @@ PRODUCTS = (
     PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY,
     LEAGUE_STANDINGS, SEASON_STATISTICS,
     LEAGUE_RECORDS, LEAGUE_RIVALRY, LEAGUE_TEAMS, SEASON_AWARDS, MATCHUP_CONTEXT, WEEKLY_AWARDS, WEEKLY_RECAPS,
+    PLAYER_SEASON_POINTS,
 )
 GLOBAL_PRODUCTS = frozenset({NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY})
 
@@ -109,10 +110,13 @@ def _files(root: Path, unit: Unit) -> dict[str, str]:
         # The running season's documents depend on the clock through the Decision Windows (ADR-089): a current snapshot,
         # not byte-reproducible from a clean root. Every completed season is covered.
         skip = directory / str(current_season(manifest(root, league)))
+    if product == PLAYER_SEASON_POINTS:
+        # The running season reads the current matchup-context snapshot (clock-dependent, ADR-089) and is written by League Live only.
+        skip = directory / f"{current_season(manifest(root, league))}.json"
     return {
         p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(directory.rglob("*.json"))
-        if skip is None or skip not in p.parents
+        if skip is None or (skip != p and skip not in p.parents)
     }
 
 
@@ -251,6 +255,10 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
             int(materialize_nfl_availability(root, season, out_root=output, write=True)["Written"])
             for season in discover_availability_seasons(root, output)
         ), 0
+    if product == PLAYER_SEASON_POINTS:
+        # Completed seasons only: they are reproducible from persisted canonical, PlayerWeekFantasy and matchup-context inputs of the same root.
+        seasons = seasons_for_scope(root, league, "history")
+        return _written(materialize_player_season_points(root, output, league, seasons, False)) if seasons else 0, 0
     if product == MATCHUP_CONTEXT:
         try:
             summaries = materialize_matchup_context(root, output, league, "history", datetime.now(timezone.utc))

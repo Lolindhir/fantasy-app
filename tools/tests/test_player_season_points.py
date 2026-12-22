@@ -65,9 +65,10 @@ def roster_player(doc: dict, roster: str, pid: str) -> dict:
 
 
 class ModelTests(unittest.TestCase):
-    def test_registered_but_not_selectable(self) -> None:
+    def test_registered_and_selectable(self) -> None:
         self.assertIs(model, registry.get_model(MODEL_ID, "player-contribution"))
-        self.assertNotIn(MODEL_ID, [m for ids in registry.SELECTABLE_MODEL_IDS.values() for m in ids] if hasattr(registry, "SELECTABLE_MODEL_IDS") else [])
+        self.assertEqual(registry.SELECTABLE, registry.model_selection(MODEL_ID))
+        self.assertIn(MODEL_ID, registry.model_ids(selection=registry.SELECTABLE))
 
     def test_attribution(self) -> None:
         self.assertEqual((model.ROLE_STARTED, model.STATE_MATCHUP, model.BUCKET_SCORED), model.attribute(True, True))
@@ -295,3 +296,51 @@ class PersistedStateGuard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MaterializerTests(unittest.TestCase):
+    """The product materializer writes compact documents only on a byte difference (Issue #1959 C2); constructed document, no real data."""
+
+    def run_materializer(self, out_root: Path, *, check_only: bool, seasons=None):
+        import derived_data as dd
+        from unittest.mock import patch
+
+        document = {"Coverage": {"Status": "partial"}, "Rows": [{"a": 1}], "Season": 2030}
+        with patch.object(dd.standings_sources, "manifest", return_value={}), \
+             patch.object(dd.standings_sources, "manifest_seasons", return_value=[2030, 2031]), \
+             patch.object(dd, "load_league_metadata", return_value={}), \
+             patch.object(dd, "validate_against_manifest"), \
+             patch.object(dd, "model_for", return_value=MODEL_ID), \
+             patch.object(dd, "compute_player_season_points", return_value=document) as compute_mock:
+            summary = dd.materialize_player_season_points(ROOT, out_root, LEAGUE, seasons, check_only)
+        return summary, compute_mock
+
+    def test_writes_compact_once_and_is_a_semantic_noop_afterwards(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            first, _ = self.run_materializer(out, check_only=False, seasons=[2030])
+            path = out / "player-season-points" / LEAGUE / "2030.json"
+            self.assertEqual(1, first["Seasons"][0]["Written"])
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("\n ", text)  # compact, not indented
+            self.assertFalse((out / "player-season-points" / LEAGUE / "2031.json").exists())
+            second, _ = self.run_materializer(out, check_only=False, seasons=[2030])
+            self.assertEqual(0, second["Seasons"][0]["Written"])
+            self.assertEqual(text, path.read_text(encoding="utf-8"))
+
+    def test_check_only_writes_nothing_and_default_covers_all_manifest_seasons(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            summary, compute_mock = self.run_materializer(Path(tmp), check_only=True)
+            self.assertEqual([2030, 2031], [row["Season"] for row in summary["Seasons"]])
+            self.assertEqual([1, 1], [row["WouldWrite"] for row in summary["Seasons"]])
+            self.assertEqual(2, compute_mock.call_count)
+            self.assertFalse(any(Path(tmp).rglob("*.json")))
+
+    def test_model_is_selectable_and_known_to_metadata(self):
+        import league_metadata
+
+        self.assertIn(MODEL_ID, league_metadata.KNOWN_MODEL_IDS["PlayerContribution"])

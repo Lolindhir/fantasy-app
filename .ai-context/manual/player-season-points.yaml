@@ -1,11 +1,12 @@
 schemaVersion: 1
-status: pre-publication-contract-v1
+status: active-contract-v1
 trackingIssue: 1959
 architectureDecision: ADR-110
 implementationState: >-
-  Issue #1959 package C1 (2026-12-22): model player-contribution-v1, pure function and read-only loader exist and are covered by Fast tests.
-  Nothing is written to data-derived yet. Package C2 (elevated: new write prefix data-derived/player-season-points in the existing league-live and update-history writers)
-  needs its own targeted approval with impact and rollback. No consumer reads the product yet.
+  Issue #1959 package C1 (2026-12-22, merged): model player-contribution-v1, pure function and read-only loader with Fast tests.
+  Package C2 (2026-12-22, elevated effect, explicitly approved by Robert with impact, rollback and the compact-with-Rows decision): the existing writers league-live.yml
+  (running season, fail-soft) and update-history.yml (completed seasons, fail-soft) publish data-derived/player-season-points through tools/derived_data.py materialize;
+  the model is chosen in data-meta Models.PlayerContribution and the product is part of the read-only restore probe (completed seasons). No consumer reads the product yet (C3, C4).
 
 purpose: >
   Define the Shared Derived Data product PlayerSeasonPoints: per league season what every rostered player scored for the league
@@ -15,15 +16,21 @@ purpose: >
 architecture:
   decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-064, ADR-071, ADR-110]
   logicalLayer: Shared Derived Data
-  plannedPhysicalStorage: data-derived/player-season-points/<CanonicalLeagueID>/<Season>.json (not written in C1)
+  physicalStorage: data-derived/player-season-points/<CanonicalLeagueID>/<Season>.json (compact JSON, written only on a byte difference)
   owner:
     function: tools/derived_data_lib/player_season_points.py compute(...) (pure)
     model: tools/derived_data_lib/models/player_contribution/v1.py (player-contribution-v1)
     loader: tools/player_season_points_sources.py (read-only CLI, writes nothing)
+    materializer: tools/derived_data.py materialize --product player-season-points [--scope current|history|all] (writes the product, fail-soft in the workflows)
     tests: tools/tests/test_player_season_points.py
   modelSelection: >-
-    The model is registered in the registry under the selection class pre-publication. It is neither selectable nor fixed and is not yet in
-    league_metadata.KNOWN_MODEL_IDS; the data-meta choice (Models.PlayerContribution) is part of package C2.
+    The model is registered as selectable and chosen per season in data-meta/<CanonicalLeagueID>/metadata.json under Models.PlayerContribution
+    (player-contribution-v1 for all seasons). A new model version is a new ID and is chosen from a season on.
+  publication:
+    runningSeason: league-live.yml league job, after the matchup context, PlayerWeekFantasy refresh and weekly awards of the same run; fail-soft (a failure keeps the last product and warns).
+    completedSeasons: update-history.yml, after the historical matchup context; fail-soft; the weekly run is the periodic historical pass (ADR-089).
+    restoreProbe: tools/derived_clean_root_audit.py rebuilds the completed seasons from a clean root (running season excluded like matchup-context, clock dependent snapshot).
+    rollback: Remove the path prefix and the materializer call from both workflows and the data-meta key; generated files stay inert or are removed by a normal commit.
   inputs:
     - canonical matchup rosters, starters and Sleeper PlayerPoints through team_week_performance_sources.load_verified_week_inputs (week finality, positions, slots verified)
     - data-derived/matchup-context/<CanonicalLeagueID>/<Season>/matchups.json (phase and bracket label per week and team, no new bracket logic)
@@ -55,8 +62,9 @@ invalidation:
 
 measurements:
   documentSize: >-
-    Measured on the real data (2026-12-22): about 2.0 to 2.1 MB compact per season (about 3.1 to 3.2 MB indented); PlayerSeasons (about 1,000 players with free agents) and weekly Rows dominate.
-    Whether to compact the stored document is a C2 decision.
+    Measured on the real data (2026-12-22): about 2.0 MB compact per season (about 3.1 to 3.2 MB indented); PlayerSeasons (about 1,000 players with free agents) and weekly Rows dominate.
+    Decision (Robert, 2026-12-22): store compact and keep the weekly Rows (they enable team-of-the-week style analyses); no row reduction.
+  runtime: Local build of one season takes about 4 to 8 seconds; the workflow runtime is measured after the first productive runs (Issue #1959).
 
 boundaries:
   - TeamWeekPerformance, season-statistics, trade review and roster tenure are not extended or changed by this product.
