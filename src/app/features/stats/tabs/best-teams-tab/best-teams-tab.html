@@ -1,0 +1,76 @@
+<ng-container *ngIf="ready(); else loading">
+  <section class="bt" *ngIf="doc() as document; else noData">
+    <div class="bt__head">
+      <h2 class="bt__title">Best Teams</h2>
+      <label class="bt__select">
+        <span>Season</span>
+        <select aria-label="Season" (change)="set('season', $any($event.target).value)">
+          <option *ngFor="let item of seasons()" [value]="item" [selected]="item === season()">{{ item }}</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="bt__controls">
+      <div class="bt__segment" role="group" aria-label="Scope">
+        <button type="button" [class.active]="query().scope === 'league'" (click)="set('scope', 'league')">League</button>
+        <button type="button" *ngIf="options().teamIds.length > 0" [class.active]="query().scope === 'team'" (click)="set('scope', 'team')">Team</button>
+      </div>
+      <label class="bt__select" *ngIf="query().scope === 'team'">
+        <span>Team</span>
+        <select aria-label="Team" (change)="set('team', $any($event.target).value)">
+          <option *ngFor="let id of options().teamIds" [value]="id" [selected]="id === query().teamId">{{ teamName(id) }}</option>
+        </select>
+      </label>
+      <div class="bt__segment" role="group" aria-label="Metric">
+        <button type="button" *ngFor="let metric of options().metrics" [class.active]="query().metric === metric" (click)="set('metric', metric)">{{ metricLabels[metric] }}</button>
+      </div>
+      <div class="bt__segment" role="group" aria-label="Phase">
+        <button type="button" *ngFor="let phase of options().phases" [class.active]="query().phase === phase" (click)="set('phase', phase)">{{ phaseLabels[phase] }}</button>
+      </div>
+    </div>
+
+    <p class="bt__note" *ngIf="inProgress()">Season in progress. The best team can still change.</p>
+
+    <ng-container *ngIf="view() as selection; else noSelection">
+      <ul class="bt__lineup" aria-label="Best team lineup">
+        <li *ngFor="let row of selection.rows; trackBy: trackRow" class="bt__row" [class.bt__row--empty]="!row.player">
+          <span class="bt__slot">{{ slotLabel(row.slotId) }}</span>
+          <ng-container *ngIf="row.player as player; else unfilled">
+            <span class="bt__player">
+              <button type="button" class="bt__pl" (click)="openPlayer(player)" [attr.aria-label]="'Open player details for ' + player.name">
+                <span class="bt__ph">
+                  <img *ngIf="player.picture" class="bt__photo" [src]="player.picture" alt="" loading="lazy" decoding="async" />
+                  <span *ngIf="!player.picture" class="bt__photo bt__photo--fallback">{{ player.position }}</span>
+                  <img *ngIf="nflLogo(player.playerId) as logo" class="bt__nfl" [src]="logo" alt="" />
+                </span>
+                <span class="bt__pcopy">
+                  <strong>{{ player.name }}</strong>
+                  <span *ngIf="player.position" class="bt__chip" [ngStyle]="player.position | positionStyle">{{ player.position }}</span>
+                </span>
+              </button>
+              <span class="bt__tie" *ngIf="row.tieCount > 0">Tied with {{ row.tieCount }} other {{ row.tieCount === 1 ? 'player' : 'players' }}</span>
+            </span>
+            <span class="bt__teams" *ngIf="row.teams.length > 0">
+              <span class="bt__team" *ngFor="let team of row.teams">
+                <app-team-identity [team]="teamSubject(team.teamId)" [season]="season()" [elements]="['logo']" size="small"></app-team-identity>
+                <span class="bt__team-points" *ngIf="row.teams.length > 1">{{ team.points | number:'1.1-2' }}</span>
+              </span>
+            </span>
+            <strong class="bt__points">{{ row.points | number:'1.1-2' }}</strong>
+          </ng-container>
+          <ng-template #unfilled>
+            <span class="bt__player bt__none">No eligible player</span>
+          </ng-template>
+        </li>
+      </ul>
+      <div class="bt__total">
+        <span>Total</span>
+        <strong>{{ selection.points | number:'1.1-2' }}</strong>
+      </div>
+    </ng-container>
+    <ng-template #noSelection><p class="bt__note">This selection is not available for the season.</p></ng-template>
+  </section>
+</ng-container>
+
+<ng-template #loading><p class="bt__note">Loading best teams…</p></ng-template>
+<ng-template #noData><p class="bt__note">Best Teams not available yet.</p></ng-template>

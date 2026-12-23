@@ -1,0 +1,76 @@
+:host { display: block; min-width: 0; }
+
+.bt { display: flex; flex-direction: column; gap: 10px; }
+.bt__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bt__title { margin: 0; color: #475569; font-size: 0.95rem; }
+
+.bt__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.bt__select {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: #64748b; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.045em;
+}
+.bt__select select {
+  padding: 6px 10px; border: 1px solid rgba(148, 163, 184, 0.5); border-radius: 8px;
+  background: #fff; color: #0f172a; font: inherit; font-size: 0.9rem; font-weight: 700; text-transform: none; letter-spacing: 0;
+}
+
+.bt__segment { display: inline-flex; border: 1px solid rgba(148, 163, 184, 0.5); border-radius: 9px; overflow: hidden; background: #fff; }
+.bt__segment button {
+  padding: 6px 11px; border: 0; border-right: 1px solid rgba(148, 163, 184, 0.35);
+  background: transparent; color: #475569; font: inherit; font-size: 0.82rem; font-weight: 750; cursor: pointer;
+}
+.bt__segment button:last-child { border-right: 0; }
+.bt__segment button.active { background: #e0ecff; color: #1d4ed8; }
+
+.bt__note { margin: 4px 2px 0; color: #64748b; font-size: 0.78rem; }
+
+.bt__lineup {
+  margin: 0; padding: 0; list-style: none;
+  border: 1px solid rgba(148, 163, 184, 0.32); border-radius: 12px; background: #fff; overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.bt__row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 64px; align-items: center; gap: 8px;
+  padding: 7px 10px; border-bottom: 1px solid #eef2f7;
+}
+.bt__row:last-child { border-bottom: 0; }
+.bt__row--empty { background: #f8fafc; grid-template-columns: 44px minmax(0, 1fr); }
+.bt__slot { color: #64748b; font-size: 0.72rem; font-weight: 850; text-transform: uppercase; }
+.bt__player { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bt__none { color: #94a3b8; font-size: 0.82rem; font-weight: 700; }
+.bt__tie { color: #64748b; font-size: 0.7rem; font-weight: 700; }
+.bt__teams { display: inline-flex; align-items: center; gap: 8px; }
+.bt__team { display: inline-flex; align-items: center; gap: 4px; }
+.bt__team-points { color: #64748b; font-size: 0.74rem; font-weight: 800; }
+.bt__points { color: #0f172a; font-size: 1rem; font-weight: 900; text-align: right; }
+
+.bt__total {
+  display: flex; align-items: baseline; justify-content: space-between;
+  padding: 8px 12px; border-radius: 10px; background: #f1f5f9; color: #475569; font-size: 0.82rem; font-weight: 800; text-transform: uppercase;
+}
+.bt__total strong { color: #0f172a; font-size: 1.1rem; }
+
+@media (max-width: 700px) {
+  .bt__row { grid-template-columns: 34px minmax(0, 1fr) auto 56px; }
+  .bt__teams { grid-column: 3; grid-row: 1; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; }
+  .bt__row--empty { grid-template-columns: 34px minmax(0, 1fr); }
+  .bt__head { flex-wrap: wrap; }
+}
+
+/* Compact player block: round portrait with the NFL team logo at its lower right, name above the position chip; the whole block opens Player Detail. */
+.bt__pl { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bt__ph { position: relative; display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; }
+.bt__photo { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #e5e7eb; }
+.bt__photo--fallback { display: inline-flex; align-items: center; justify-content: center; color: #334155; font-size: 0.68rem; font-weight: 800; }
+.bt__nfl { position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25)); }
+.bt__pcopy { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.bt__pcopy strong { max-width: 100%; overflow: hidden; color: #1f2937; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+.bt__chip { padding: 2px 5px; border-radius: 7px; font-size: 0.68rem; font-weight: 900; line-height: 1.15; }
+
+@media (max-width: 700px) {
+  .bt__ph { flex-basis: 32px; width: 32px; height: 32px; }
+  .bt__photo { width: 30px; height: 30px; }
+  .bt__nfl { width: 14px; height: 14px; }
+  .bt__pcopy strong { font-size: 14px; }
+}

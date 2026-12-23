@@ -7,6 +7,7 @@ import { distinctUntilChanged, map } from 'rxjs';
 
 import { SeasonTabComponent } from './tabs/season-tab/season-tab';
 import { HeadToHeadTabComponent } from './tabs/head-to-head-tab/head-to-head-tab';
+import { BestTeamsTabComponent } from './tabs/best-teams-tab/best-teams-tab';
 import { PlayerAwardsTabComponent } from './tabs/player-awards-tab/player-awards-tab';
 import { WeeklyTabComponent } from './tabs/weekly-tab/weekly-tab';
 
@@ -23,6 +24,7 @@ export const STATS_TABS: readonly StatsTab[] = [
   { id: 'season', label: 'Season' },
   { id: 'head-to-head', label: 'Head-to-Head' },
   { id: 'player-awards', label: 'Player Awards' },
+  { id: 'best-teams', label: 'Best Teams' },
   { id: 'weekly', label: 'Weekly' },
   { id: 'what-if', label: 'What If' }
 ];
@@ -30,7 +32,7 @@ export const STATS_TABS: readonly StatsTab[] = [
 @Component({
   selector: 'app-stats-page',
   standalone: true,
-  imports: [NgFor, NgIf, SeasonTabComponent, HeadToHeadTabComponent, PlayerAwardsTabComponent, WeeklyTabComponent],
+  imports: [NgFor, NgIf, SeasonTabComponent, HeadToHeadTabComponent, PlayerAwardsTabComponent, BestTeamsTabComponent, WeeklyTabComponent],
   templateUrl: './stats-page.html',
   styleUrl: './stats-page.scss'
 })

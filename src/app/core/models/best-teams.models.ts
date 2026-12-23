@@ -1,0 +1,52 @@
+/** Read model of public/data/BestTeams.json and past_seasons/BestTeams (Issue #1959, ADR-111). Display only; nothing is selected or summed here. */
+export type BestTeamMetric = 'ScoredPoints' | 'NonStarterPoints' | 'RosteredPoints';
+export type BestTeamPhase = 'regular' | 'playoffs' | 'season';
+export type BestTeamScope = 'league' | 'team';
+
+export interface BestTeamSlot {
+  SlotID: string;
+  EligiblePositions: string[];
+}
+
+export interface BestTeamTeamPoints {
+  TeamID: number;
+  Points: number;
+}
+
+export interface BestTeamLineupEntry {
+  SlotID: string;
+  CanonicalPlayerID: string;
+  /** Sleeper player ID; null when the identity is not resolved. */
+  PlayerID: string | null;
+  Name: string | null;
+  Picture?: string | null;
+  Position: string | null;
+  Points: number;
+  PositionTie?: boolean;
+  /** Canonical IDs of players with exactly equal points for this slot. */
+  EqualSwaps?: string[];
+  /** League scope only: the teams that earned the points, with their share. */
+  Teams?: BestTeamTeamPoints[];
+}
+
+export interface BestTeamSelection {
+  Scope: BestTeamScope;
+  Metric: BestTeamMetric;
+  Period: { Kind: string; Phase: BestTeamPhase };
+  Points: number;
+  Lineup: BestTeamLineupEntry[];
+  UnfilledSlotIDs: string[];
+  CandidateCount?: number;
+  /** Team scope only: the season team ID. */
+  TeamID?: number;
+}
+
+export interface BestTeamsReadModel {
+  ContractVersion: number;
+  Product: string;
+  CanonicalLeagueID: string;
+  Season: number | string;
+  Source?: { Coverage?: string; LeagueScoredWeek?: number | null; StatsFinalWeek?: number | null };
+  Slots: BestTeamSlot[];
+  BestTeams: BestTeamSelection[];
+}
