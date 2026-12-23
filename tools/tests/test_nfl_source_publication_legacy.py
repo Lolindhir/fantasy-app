@@ -58,7 +58,7 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assertFalse(source.exists())
         # Untracked canonical Combine/Draft files are removed (#1618 M3b); other canonical paths stay.
         self.assertFalse(canonical.exists())
-        other = self.put("data-canonical/nfl/rosters/2025.json")
+        other = self.put("data-canonical/nfl/schedules/2025.json")
         self.assert_status(0, self.run_helper("clean_source_worktree"))
         self.assertTrue(other.exists())
         self.assertTrue(outside.exists())
@@ -86,7 +86,7 @@ class LegacyPublicationTests(unittest.TestCase):
                     "data-canonical/nfl/combine/2024.jsonx",      # suffix
                     "data-canonical/nfl/combine/12345.json",      # five digits
                     "data-canonical/nfl/combine/2024.json\nx",    # embedded newline
-                    "data-canonical/nfl/rosters/2024.json",       # other family
+                    "data-canonical/nfl/schedules/2024.json",       # other family
                     "data-canonical/nfl/draft/sub/2024.json",     # draft subfolder
                     "data-canonical/nfl/draft/2024.json\nx",      # draft embedded newline
                     "data-canonical/nfl/snap-counts/2024.json",   # snaps need a week level
@@ -124,7 +124,7 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assertEqual({"data-source/nfl/new.json"}, set(self.git("diff", "--cached", "--name-only").split()))
         self.git("reset", "-q")
         # A pre-staged foreign path (other family, subfolder) fails the staged-diff check.
-        for foreign in ("data-canonical/nfl/rosters/2025.json", "data-canonical/nfl/combine/sub/2025.json",
+        for foreign in ("data-canonical/nfl/schedules/2025.json", "data-canonical/nfl/combine/sub/2025.json",
                         "data-canonical/nfl/draft/sub/2025.json", "data-canonical/nfl/snap-counts/2025/sub/01.json",
                         "data-canonical/nfl/player-stats/2025/sub/01.json"):
             with self.subTest(path=foreign):
@@ -148,10 +148,17 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assertEqual(RouteMode.CANONICAL, SNAP_ROUTING.mode)
         snap_directory = SNAP_ROUTING.family_dir(SNAP_DATASET).as_posix()
         self.assertIn(f'canonical_snap_dir="{snap_directory}"', text)
-        self.assertIn("canonical_combine_pattern='^data-canonical/nfl/((combine|draft)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\\.json$'", text)
+        self.assertIn("canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\\.json$'", text)
         from canonical_routing import STATS_DATASET, STATS_ROUTING
         self.assertEqual(RouteMode.CANONICAL, STATS_ROUTING.mode)
         self.assertIn(f'canonical_stats_dir="{STATS_ROUTING.family_dir(STATS_DATASET).as_posix()}"', text)
+        from canonical_routing import (LONG_GAINS_DATASET, LONG_GAINS_ROUTING, QBR_DATASET, QBR_ROUTING,
+                                       SEASON_ROSTER_DATASET, SEASON_ROSTER_ROUTING)
+        for name, dataset, routing in (("canonical_season_rosters_dir", SEASON_ROSTER_DATASET, SEASON_ROSTER_ROUTING),
+                                       ("canonical_qbr_dir", QBR_DATASET, QBR_ROUTING),
+                                       ("canonical_long_gains_dir", LONG_GAINS_DATASET, LONG_GAINS_ROUTING)):
+            self.assertEqual(RouteMode.CANONICAL, routing.mode)
+            self.assertIn(f'{name}="{routing.relative_path(dataset, 2000).parent.as_posix()}"', text)
         # No season is left on the legacy route.
         self.assertTrue(all(COMBINE_ROUTING.relative_path(COMBINE_DATASET, year).parts[0] == "data-canonical"
                             for year in range(2000, 2100)))

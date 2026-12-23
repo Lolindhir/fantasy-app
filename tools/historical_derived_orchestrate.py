@@ -26,8 +26,10 @@ _WEEK_INPUT = re.compile(
 # #1618 M4a-2/M4b-1: the player-stats and weekly-rosters families live under the canonical root; same forward-rebuild rule.
 _STATS_INPUT = re.compile(
     r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/(?:player-stats|weekly-rosters)/(\d{4})/(\d{2})\.json$")
+# #1618 M4b-2: the season roster file lives under the canonical root; same NFL-season dependency rule.
+_CANONICAL_SEASON_INPUT = re.compile(r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/rosters/(\d{4})\.json$")
 _SEASON_INPUT = re.compile(
-    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/(?:game-finality|rosters|schedules)/(\d{4})\.json|"
+    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/(?:game-finality|schedules)/(\d{4})\.json|"
     r"leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/league\.json)$"
 )
 
@@ -71,6 +73,11 @@ def select_targets(
                           if ((t[1] > year or (t[1] == year and t[2] >= leg))
                               if forward else t[1:] == (year, leg))
                           and (league is None or t[0] == league))
+            continue
+        canonical_season = _CANONICAL_SEASON_INPUT.fullmatch(path)
+        if canonical_season:
+            year = int(canonical_season.group(1))
+            chosen.update(t for t in targets if t[1] >= year)
             continue
         season_match = _SEASON_INPUT.fullmatch(path)
         if season_match:

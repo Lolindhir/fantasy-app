@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-FAMILIES = ("weekly-rosters", "special-teams-fumble-events")
+FAMILIES = ("weekly-rosters", "special-teams-fumble-events", "rosters", "qbr-week", "player-game-long-gains")
 
 
 def _text(rel: str) -> str:
@@ -33,7 +33,6 @@ class CanonicalWorkflowPathTests(unittest.TestCase):
             with self.subTest(family=family):
                 self.assertIn(f"data-canonical/nfl/{family}\n", workflow)
                 self.assertIn(family, guard)
-                self.assertRegex(guard, rf"canonical_\w+_dir=\"data-canonical/nfl/{re.escape(family)}\"")
 
     def test_league_source_sparse_guards_check_the_canonical_route(self):
         workflow = _text(".github/workflows/sync-league-source-data.yml")

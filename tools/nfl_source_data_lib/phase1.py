@@ -595,6 +595,7 @@ def _build_rosters(
                 observation_season=observation_season,
                 payload=payload,
                 force=force,
+                path_override=_week_owner().season_partition_path(repo_root, "nfl/rosters", season),
             )
             outputs.append((path, effective))
             preserved += int(was_preserved)
@@ -883,6 +884,7 @@ def _build_player_game_long_gains(
             observation_season=observation_season,
             payload=candidate,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/player-game-long-gains", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -1216,7 +1218,7 @@ def _qbr_materialized_seasons(
     (frozen or explicitly repaired), never speculatively.
     """
     seasons = {observation_season}
-    directory = repo_root / DATA_SOURCE_ROOT / "nfl/qbr-week"
+    directory = repo_root / _week_owner().family_relative_root("qbr-week")
     if directory.is_dir():
         for path in directory.glob("*.json"):
             if re.fullmatch(r"\d{4}", path.stem):
@@ -1369,6 +1371,7 @@ def _build_qbr_week(
             observation_season=observation_season,
             payload=payload,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/qbr-week", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)

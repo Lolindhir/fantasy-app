@@ -193,7 +193,7 @@
     },
     {
       "id": "population-nfl-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/rosters/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:roster_basis",
@@ -454,7 +454,7 @@
     },
     {
       "id": "historical-position-season",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/rosters/*.json",
       "reader": "tools/team_week_performance_sources.py:_read_json",
       "caller": "tools/team_week_performance_sources.py:resolve_week_positions",
@@ -1579,7 +1579,7 @@
     },
     {
       "id": "players-history-qbr",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/qbr-week/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_qbr_index",
@@ -1588,7 +1588,7 @@
     },
     {
       "id": "players-history-long-gains",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-game-long-gains/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_long_gain_index",

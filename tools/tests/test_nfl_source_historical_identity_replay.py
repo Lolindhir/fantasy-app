@@ -1083,7 +1083,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             # check when facts are equal; otherwise require unchanged ownership
             # for every continuing GSIS rather than rejecting legitimate facts.
             # Frozen historical weekly rosters below retain full field parity.
-            current_roster = "data-source/nfl/rosters/2026.json"
+            current_roster = "data-canonical/nfl/rosters/2026.json"
             if current_roster in changed:
                 old_current = json.loads((SOURCE / current_roster).read_text(encoding="utf-8"))
                 new_current = json.loads((root / current_roster).read_text(encoding="utf-8"))
@@ -1139,8 +1139,8 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 )
                 fixed.add(live_odds)
             for live_observation in (
-                "data-source/nfl/qbr-week/2026.json",
-                "data-source/nfl/player-game-long-gains/2026.json",
+                "data-canonical/nfl/qbr-week/2026.json",
+                "data-canonical/nfl/player-game-long-gains/2026.json",
             ):
                 if live_observation in changed:
                     old_obs = json.loads((SOURCE / live_observation).read_text(encoding="utf-8"))

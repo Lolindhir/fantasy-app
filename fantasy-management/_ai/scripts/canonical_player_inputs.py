@@ -107,10 +107,12 @@ def source_files(root: Path, league_id: str, season: int) -> list[tuple[str, Pat
     if newest:
         files.append(("player_valuation", newest[-1]))
     files.append(("canonical_player_profiles", root / players_population.PROFILES_PATH))
-    rosters = root / "data-source" / "nfl" / "rosters"
-    roster = rosters / f"{season}.json"
-    used_season = season if roster.is_file() else season - 1
-    files.append(("canonical_nfl_rosters", rosters / f"{used_season}.json"))
+    roster_dataset = canonical_routing.SEASON_ROSTER_DATASET
+    used_season = season if canonical_routing.existing_season_partition(root, roster_dataset, season) else season - 1
+    roster_path = canonical_routing.existing_season_partition(root, roster_dataset, used_season)
+    if roster_path is None:
+        raise CanonicalPlayerInputsError(f"Canonical season roster is missing for {used_season}")
+    files.append(("canonical_nfl_rosters", roster_path))
     # #1618 M4b-1: the weekly-rosters family has one route owner (tools/canonical_routing.py).
     for path in canonical_routing.week_partition_files(root, canonical_routing.ROSTER_DATASET, used_season):
         files.append((f"canonical_nfl_weekly_rosters_{path.stem}", path))

@@ -494,7 +494,7 @@ assert games[1]['Projection'] is None
         self.put(ROOTS["source"] / "nfl" / "identities" / "players.json", {"Players": []})
         availability = ROOTS["source"] / "nfl" / "player-availability" / "espn.json"
         self.put(availability, {"Records": []})
-        self.put(ROOTS["source"] / "nfl" / "rosters" / (year + ".json"),
+        self.put(ROOTS["canonical"] / "nfl" / "rosters" / (year + ".json"),
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
         self.put(ROOTS["canonical"] / "nfl" / "weekly-rosters" / year / "01.json",
                  {"Records": [{"CanonicalPlayerID": "c1"}]})

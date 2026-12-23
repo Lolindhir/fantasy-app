@@ -263,7 +263,7 @@ class LongGainsCanonicalTests(unittest.TestCase):
 
             self.assertEqual(0, preserved)
             ((path, payload),) = outputs
-            self.assertEqual("data-source/nfl/player-game-long-gains/2026.json", str(path.relative_to(root)))
+            self.assertEqual("data-canonical/nfl/player-game-long-gains/2026.json", str(path.relative_to(root)))
             self.assertFalse(payload["Finalized"])
             self.assertEqual(["2026_07_AAA_BBB", "2026_07_CCC_DDD"], [g["GameID"] for g in payload["Games"]])
             rush = next(r for r in payload["Records"] if r["GainType"] == "LongRush")
