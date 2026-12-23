@@ -117,7 +117,7 @@ QBR_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 LONG_GAINS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
 # #1618 M4b-3: schedules, game-finality and schedule-odds (live path; Node and PowerShell read the same route,
-# see tools/nfl-game-window.cjs and CanonicalPaths.psm1, held equal by test_canonical_route_parity).
+# see tools/nfl-game-window.cjs and the PowerShell schedule modules, held equal by test_canonical_workflow_paths).
 SCHEDULE_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 FINALITY_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 ODDS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
