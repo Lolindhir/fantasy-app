@@ -219,6 +219,7 @@ dataPlatformTarget:
       - Existing partition preflight verifies tracked bytes and fails closed before writes.
       - New partition admission and materializer integration are not implemented by this checkpoint.
       - No production callers or write-scope expansion until separately approved cutover.
+      - The canonical league matchup partitions have one path and read owner, tools/league_matchup_roster_sources.py (Issue #1959 C6, guard tools/tests/test_matchup_partition_owner.py); a later routing of that family changes this module and the Source writers only.
 
   principle: >
     Repository location does not define domain ownership. Data that can serve
