@@ -12,6 +12,7 @@ Usage:
   best_teams_app_publish.py write [--league ID] [--scope current|history|all] [--fail-on-error]
 
 The App files carry the product document unchanged. Additions are display fields only, nothing is selected or computed:
+  * a lineup entry with equal-point alternatives: ``EqualSwapPlayers`` (CanonicalPlayerID, Position, PlayerID, Name, Picture of each, same order as EqualSwaps; league-wide also the earning ``Teams`` of each);
   * every lineup entry: ``PlayerID`` (Sleeper, the App key; null when the canonical player has no unique Sleeper ID), ``Name`` and ``Picture``;
   * every team-scoped selection: ``TeamID`` of that season;
   * every league-wide lineup entry: ``Teams``, the rosters that earned points for that player in the phase and metric (``TeamID`` of that season and the
@@ -122,8 +123,16 @@ def render(document: dict[str, Any], teams: dict[str, int], join: dict[tuple[str
         lineup = []
         for entry in selection.get("Lineup", []):
             shown = {**entry, **display.lookup(entry["CanonicalPlayerID"], season)}
+            if entry.get("EqualSwaps"):
+                positions = entry.get("EqualSwapPositions") or [None] * len(entry["EqualSwaps"])  # absent in documents older than the field
+                shown["EqualSwapPlayers"] = [
+                    {"CanonicalPlayerID": other, "Position": position, **display.lookup(other, season)}
+                    for other, position in zip(entry["EqualSwaps"], positions, strict=True)
+                ]
             if league_wide:
                 shown["Teams"] = list(join.get((entry["CanonicalPlayerID"], phase, selection["Metric"]), []))
+                for other in shown.get("EqualSwapPlayers", []):
+                    other["Teams"] = list(join.get((other["CanonicalPlayerID"], phase, selection["Metric"]), []))
             lineup.append(shown)
         rendered = {**selection, "Lineup": lineup}
         if not league_wide:

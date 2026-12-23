@@ -69,9 +69,10 @@ export class BestTeamsTabComponent {
     return playerId ? this.nflLogos().get(playerId) ?? null : null;
   }
 
-  /** Opens Player Detail (full when the player is published, reduced otherwise). */
-  openPlayer(player: { canonicalId: string; playerId: string | null; name: string; position: string | null; picture: string | null }): void {
-    void this.playerDetail.openIdentity({ ID: player.playerId ?? player.canonicalId, Name: player.name, Position: player.position, Picture: player.picture });
+  /** Opens Player Detail: full when the player is in Players.json, reduced from the published reference otherwise. */
+  async openPlayer(player: { canonicalId: string; playerId: string | null; name: string; position: string | null; picture: string | null }): Promise<void> {
+    if (player.playerId && await this.playerDetail.open(player.playerId, () => true)) return;
+    await this.playerDetail.openIdentity({ ID: player.playerId ?? player.canonicalId, Name: player.name, Position: player.position, Picture: player.picture });
   }
 
   readonly ready = computed(() => this.data() !== undefined);
