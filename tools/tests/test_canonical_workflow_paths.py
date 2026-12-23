@@ -33,6 +33,7 @@ class CanonicalWorkflowPathTests(unittest.TestCase):
             with self.subTest(family=family):
                 self.assertIn(f"data-canonical/nfl/{family}\n", workflow)
                 self.assertIn(family, guard)
+                self.assertRegex(guard, rf'(?m)^canonical_\w+_dir="data-canonical/nfl/{re.escape(family)}"$')
 
     def test_league_source_sparse_guards_check_the_canonical_route(self):
         workflow = _text(".github/workflows/sync-league-source-data.yml")
