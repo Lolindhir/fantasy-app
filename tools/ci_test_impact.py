@@ -386,10 +386,10 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
     if path.startswith((f"{DATA_SOURCE_ROOT}/nfl/identities/", f"{DATA_SOURCE_ROOT}/nfl/providers/",
                         f"{DATA_SOURCE_ROOT}/providers/")):
         return ALL.copy(), "cross-provider-identity"
-    # #1618 H4: explicit pilot route, intentionally no narrowing until the
+    # #1618 H4: explicit Combine family route, intentionally no narrowing until the
     # cutover/consumer DAG has been independently validated.
-    if path == f"{DATA_CANONICAL_ROOT}/nfl/combine/2024.json":
-        return ALL.copy(), "Canonical-Combine-pilot:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/combine/"):
+        return ALL.copy(), "Canonical-Combine-family:fail-closed"
     if path.startswith(f"{DATA_CANONICAL_ROOT}/"):
         return ALL.copy(), "Canonical-unknown-partition:fail-closed"
     if path.startswith(f"{DATA_SOURCE_ROOT}/nfl/"):

@@ -990,7 +990,7 @@ combine:
   providerDataset: nflverse.combine
   upstream: nflverse/nflverse-data
   provenance: NFL Combine data courtesy of Pro Football Reference
-  canonicalPath: data-canonical/nfl/combine/2024.json (M3a pilot, #1618) and data-source/nfl/combine/<season>.json (every other accepted season until M3b); routing in tools/canonical_routing.py COMBINE_ROUTING
+  canonicalPath: data-canonical/nfl/combine/<season>.json for every season (M3a moved 2024, M3b the rest, #1618); routing in tools/canonical_routing.py COMBINE_ROUTING (CANONICAL, no legacy exception)
   identity:
     masterKey: CanonicalPlayerID
     authoritativeJoin: PFR provider mapping

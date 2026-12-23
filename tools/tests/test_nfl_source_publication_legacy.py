@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -58,9 +59,9 @@ class LegacyPublicationTests(unittest.TestCase):
         outside = self.put("outside.txt")
         self.assert_status(0, self.run_helper("clean_source_worktree"))
         self.assertFalse(source.exists())
-        # Exact pilot only (#1618 M3a): the untracked pilot is removed, other canonical paths stay.
+        # Untracked canonical Combine files are removed (#1618 M3b); other canonical paths stay.
         self.assertFalse(canonical.exists())
-        other = self.put("data-canonical/nfl/combine/2025.json")
+        other = self.put("data-canonical/nfl/draft/2025.json")
         self.assert_status(0, self.run_helper("clean_source_worktree"))
         self.assertTrue(other.exists())
         self.assertTrue(outside.exists())
@@ -74,50 +75,61 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assert_status(1, result)
         self.assertIn("Unexpected changes outside data-source/", result.stderr)
         outside.unlink()
-        # Exactly the pilot is admitted, only in the full scope, never a canonical glob.
-        pilot = self.put("data-canonical/nfl/combine/2024.json")
+        # The whole Combine family is admitted, only in the full scope.
+        years = [self.put(f"data-canonical/nfl/combine/{year}.json") for year in (2000, 2024, 2027)]
         self.assert_status(0, self.run_helper("assert_source_data_only"))
         self.assert_status(1, self.run_helper("assert_source_data_only", "game-finality"))
-        sibling = self.put("data-canonical/nfl/combine/2025.json")
-        result = self.run_helper("assert_source_data_only")
-        self.assert_status(1, result)
-        self.assertIn("data-canonical/nfl/combine/2025.json", result.stderr)
-        sibling.unlink()
-        # NUL-safe: a path with a newline cannot hide behind the pattern check.
-        weird = self.put("data-canonical/nfl/combine/2024.json\nx")
-        self.assert_status(1, self.run_helper("assert_source_data_only"))
-        weird.unlink()
-        pilot.unlink()
+        for year in years:
+            year.unlink()
 
-    def test_staging_admits_only_data_source_and_exact_pilot(self):
-        pilot = self.put("data-canonical/nfl/combine/2024.json")
+    def test_combine_guard_rejects_lookalike_paths(self):
+        """The anchored regex admits exactly <root>/nfl/combine/<4 digits>.json, nothing else."""
+        for bad in ("data-canonical/nfl/combine/sub/2024.json",   # subfolder (a glob would allow it)
+                    "data-canonical/nfl/combine/abcd.json",       # not a year
+                    "data-canonical/nfl/combine/2024.jsonx",      # suffix
+                    "data-canonical/nfl/combine/12345.json",      # five digits
+                    "data-canonical/nfl/combine/2024.json\nx",    # embedded newline
+                    "data-canonical/nfl/draft/2024.json",         # other family
+                    "data-canonical/nfl/combine2/2024.json"):
+            with self.subTest(path=bad):
+                path = self.put(bad)
+                result = self.run_helper("assert_source_data_only")
+                self.assert_status(1, result)
+                path.unlink()
+                shutil.rmtree(self.root / "data-canonical", ignore_errors=True)
+
+    def test_staging_admits_only_data_source_and_combine_family(self):
         changed = self.put("data-source/nfl/new.json")
+        self.put("data-canonical/nfl/combine/2024.json")
+        self.put("data-canonical/nfl/combine/2027.json")
         self.assert_status(0, self.run_helper("stage_canonical_write_set"))
         staged = set(self.git("diff", "--cached", "--name-only").split())
-        self.assertEqual({"data-canonical/nfl/combine/2024.json", "data-source/nfl/new.json"}, staged)
+        self.assertEqual({"data-canonical/nfl/combine/2024.json",
+                          "data-canonical/nfl/combine/2027.json", "data-source/nfl/new.json"}, staged)
         self.git("reset", "-q")
-        # Pilot is not staged outside the full scope.
+        # The Combine family is not staged outside the full scope.
         self.assert_status(0, self.run_helper("stage_canonical_write_set", "game-finality"))
         self.assertEqual({"data-source/nfl/new.json"}, set(self.git("diff", "--cached", "--name-only").split()))
         self.git("reset", "-q")
-        # A pre-staged foreign path fails the staged-diff check.
-        foreign = self.put("data-canonical/nfl/combine/2025.json")
-        self.git("add", "--", "data-canonical/nfl/combine/2025.json")
-        self.assert_status(1, self.run_helper("stage_canonical_write_set"))
-        _ = (pilot, changed)
+        # A pre-staged foreign path (other family, subfolder) fails the staged-diff check.
+        for foreign in ("data-canonical/nfl/draft/2025.json", "data-canonical/nfl/combine/sub/2025.json"):
+            with self.subTest(path=foreign):
+                self.put(foreign)
+                self.git("add", "--", foreign)
+                self.assert_status(1, self.run_helper("stage_canonical_write_set"))
+                self.git("reset", "-q")
+        _ = changed
 
-    def test_pilot_constant_matches_routing(self):
+    def test_combine_family_constant_matches_routing(self):
         from canonical_routing import COMBINE_DATASET, COMBINE_ROUTING, RouteMode
-        canonical = [season for season in range(2000, 2100)
-                     if COMBINE_ROUTING.relative_path(COMBINE_DATASET, season).parts[0] == "data-canonical"
-                     and season not in COMBINE_ROUTING.legacy_exceptions]
-        self.assertEqual(RouteMode.TRANSITION, COMBINE_ROUTING.mode)
+        self.assertEqual(RouteMode.CANONICAL, COMBINE_ROUTING.mode)
         text = HELPER.read_text(encoding="utf-8")
-        for season in canonical[:1]:
-            pilot = COMBINE_ROUTING.relative_path(COMBINE_DATASET, season).as_posix()
-            self.assertIn(f'canonical_combine_pilot="{pilot}"', text)
-        # Every season below 2027 other than 2024 is a legacy exception: exactly one pilot.
-        self.assertEqual([2024], [s for s in canonical if s < 2027])
+        directory = COMBINE_ROUTING.relative_path(COMBINE_DATASET, 2024).parent.as_posix()
+        self.assertIn(f'canonical_combine_dir="{directory}"', text)
+        self.assertIn("canonical_combine_pattern='^" + directory + "/[0-9]{4}\\.json$'", text)
+        # No season is left on the legacy route.
+        self.assertTrue(all(COMBINE_ROUTING.relative_path(COMBINE_DATASET, year).parts[0] == "data-canonical"
+                            for year in range(2000, 2100)))
 
     def test_scoped_canonical_guard_all_scopes(self):
         cases = {

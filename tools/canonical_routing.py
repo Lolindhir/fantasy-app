@@ -59,12 +59,10 @@ class FamilyRouting:
         return Path(root, *COMBINE_DATASET.split("/"), f"{season}.json")
 
 
-# #1618 M3a: only the 2024 partition is canonical; every other accepted season stays a
-# legacy exception until M3b moves them. The set is the explicit accepted inventory, not a
-# rule, so a new season can never silently fall onto either route (see production_combine_paths).
-COMBINE_ROUTING = FamilyRouting(
-    RouteMode.TRANSITION, frozenset(set(range(2000, 2027)) - {2024}),
-)
+# #1618 M3b: the whole Combine family is canonical (data-canonical/nfl/combine/<season>.json).
+# There is no legacy exception left; a season under data-source is a wrong route and fails closed,
+# and a new season is created directly under data-canonical.
+COMBINE_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
 
 class CombineRoutingError(ValueError):
@@ -234,7 +232,8 @@ def production_combine_paths(
     so convergence passes and the workflow's second pass may legitimately enrich an accepted
     partition (the write-set guards of the workflow limit what may change). Fail closed when
     one season exists on both routes or on the wrong route, and when a season without an
-    accepted partition would be admitted outside a legacy-only family.
+    accepted partition would be admitted while the family is in a partial transition. In LEGACY and
+    CANONICAL mode a new season simply takes the single route of the family.
     """
     existing: dict[int, Path] = {}
     for root in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
@@ -262,9 +261,8 @@ def production_combine_paths(
             raise CombineRoutingError(
                 f"Combine season {season} is on the wrong route: found {current}, expected {target}")
         paths[season] = target
-    if new and routing.mode is not RouteMode.LEGACY:
+    if new and routing.mode is RouteMode.TRANSITION:
         raise CombineRoutingError(
-            f"New Combine season(s) {new} have no approved route: the Combine family is in "
-            "transition (#1618). Move the remaining legacy partitions (M3b) and route the new "
-            "season through an explicit admission before the next full NFL Source Sync.")
+            f"New Combine season(s) {new} have no approved route: the family is in a partial "
+            "transition, so an unlisted season could land on either route (#1618).")
     return MappingProxyType(paths)
