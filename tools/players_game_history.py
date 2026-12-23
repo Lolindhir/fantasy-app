@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from historical_fantasy_scoring import number, read_json  # noqa: E402
 from nfl_source_data_lib.teams import NflTeamRegistry  # noqa: E402
+import canonical_routing  # noqa: E402
 from data_roots import DATA_SOURCE_ROOT
 
 TEAM_SPELLING_KIND = "provider-spelling"
@@ -111,11 +112,12 @@ def _week_final(repo_root: Path, season: int) -> dict[tuple[str, int], bool]:
 
 
 def _partition_records(repo_root: Path, dataset: str, season: int) -> list[tuple[int, list[dict[str, Any]]]]:
-    directory = repo_root / DATA_SOURCE_ROOT / "nfl" / dataset / str(season)
-    if not directory.is_dir():
-        raise GameHistoryError(f"Canonical partition directory missing: {directory}")
+    # #1618 M4a: week families resolve through the family owner (route-checked, fail closed).
+    directory = canonical_routing.week_partition_dir(repo_root, f"nfl/{dataset}", season)
+    if directory is None:
+        raise GameHistoryError(f"Canonical partition directory missing: {dataset}/{season}")
     out = []
-    for path in sorted(directory.glob("*.json")):
+    for path in canonical_routing.week_partition_files(repo_root, f"nfl/{dataset}", season):
         payload = read_json(path)
         out.append((int(payload["Week"]), payload.get("Records") or []))
     return out
@@ -197,10 +199,10 @@ def build_game_histories(
             if game_id not in games:
                 raise GameHistoryError(f"player-stats row of {cid} week {week} names game '{game_id}' missing in the canonical schedule")
             stat_rows[(cid, game_id)] = record
-    snap_dir = repo_root / DATA_SOURCE_ROOT / "nfl/snap-counts" / str(season)
-    if snap_dir.is_dir():
+    snap_files = canonical_routing.week_partition_files(repo_root, canonical_routing.SNAP_DATASET, season)
+    if snap_files:
         stats_weeks = {week for week, _ in _partition_records(repo_root, "player-stats", season)}
-        for path in sorted(snap_dir.glob("*.json")):
+        for path in snap_files:
             payload = read_json(path)
             if int(payload["Week"]) not in stats_weeks:
                 continue  # points need the stats partition of that week

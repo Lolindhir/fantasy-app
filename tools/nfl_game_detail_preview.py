@@ -13,6 +13,7 @@ import json
 import sys
 from pathlib import Path
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from derived_data_lib.nfl_game_detail import build_nfl_game_detail
 from derived_data_lib.nfl_game_detail_core import (
@@ -56,9 +57,8 @@ def preview(
     if core_v1:
         if pbp_csv_gz is not None or expected_sha256 is not None:
             raise ValueError("--core-v1 cannot be combined with original PBP flags")
-        nfl_source = repo_root / DATA_SOURCE_ROOT / "nfl"
         def optional_partition(name: str) -> dict | None:
-            path = nfl_source / name / f"{season}" / f"{week:02d}.json"
+            path = canonical_routing.week_partition_read_path(repo_root, f"nfl/{name}", season, week)
             return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
         return build_nfl_game_detail_core(
             index, game_id, optional_partition("player-stats"),
@@ -120,8 +120,10 @@ def preview(
         return json.loads(path.read_text(encoding="utf-8"))
 
     gains = optional_json(nfl_source / "player-game-long-gains" / f"{season}.json")
-    stats = optional_json(nfl_source / "player-stats" / f"{season}" / f"{week:02d}.json")
-    snaps = optional_json(nfl_source / "snap-counts" / f"{season}" / f"{week:02d}.json")
+    stats = optional_json(canonical_routing.week_partition_read_path(
+        repo_root, canonical_routing.STATS_DATASET, season, week))
+    snaps = optional_json(canonical_routing.week_partition_read_path(
+        repo_root, canonical_routing.SNAP_DATASET, season, week))
     return build_nfl_game_detail(index, game_id, gains, stats, snaps)
 
 

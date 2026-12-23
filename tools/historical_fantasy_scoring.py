@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 from typing import Any
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 
 # Sleeper scoring keys are intentionally mapped to canonical nflverse raw-stat fields.
@@ -314,7 +315,7 @@ def find_player_record(repo_root: Path, season: int, week: int, player_id: str) 
 
 
 def snap_context(repo_root: Path, season: int, week: int, player_id: str) -> dict[str, Any] | None:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/snap-counts" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.SNAP_DATASET, season, week)
     if not path.exists():
         return None
     rows = [row for row in read_json(path).get("Records", []) if row.get("CanonicalPlayerID") == player_id]

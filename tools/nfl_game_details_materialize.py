@@ -17,6 +17,7 @@ import re
 import sys
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from derived_data_lib.nfl_game_detail import _season_index
 from derived_data_lib.nfl_game_detail_core import build_nfl_game_detail_v2
@@ -39,12 +40,13 @@ def _json(path: Path) -> dict[str, Any] | None:
 
 
 def _week_partition(
-    source: Path, dataset: str, season: int, week: int,
+    repo_root: Path, dataset: str, season: int, week: int,
     cache: dict[tuple[str, int], dict[str, Any] | None],
 ) -> dict[str, Any] | None:
     key = (dataset, week)
     if key not in cache:
-        payload = _json(source / dataset / str(season) / f"{week:02d}.json")
+        payload = _json(canonical_routing.week_partition_read_path(
+            repo_root, f"nfl/{dataset}", season, week))
         if payload is not None and (
             payload.get("SchemaVersion") != 2
             or payload.get("Season") != season
@@ -95,7 +97,6 @@ def plan_season(
     # hard-coded year. Absent evidence produces v2 with unavailable PBP.
     pbp = (pbp_store or AcceptedPBPSeasons(repo_root)).get(season, games)
     source_plays, source_sha = pbp if pbp is not None else ({}, None)
-    src = repo_root / DATA_SOURCE_ROOT / "nfl"
     target = derived / "nfl-games" / "details" / str(season)
     by_week = defaultdict(list)
     for game_id, game in games.items():
@@ -116,8 +117,8 @@ def plan_season(
     skipped = 0
     pbp_observed = 0
     for week in sorted(by_week):
-        stats = _week_partition(src, "player-stats", season, week, cache)
-        snaps = _week_partition(src, "snap-counts", season, week, cache)
+        stats = _week_partition(repo_root, "player-stats", season, week, cache)
+        snaps = _week_partition(repo_root, "snap-counts", season, week, cache)
         evidence = _game_evidence_ids(stats, "player-stats") | _game_evidence_ids(snaps, "snap-counts")
         unknown = evidence.difference(by_week[week])
         if unknown:

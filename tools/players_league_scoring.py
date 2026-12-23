@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from historical_fantasy_scoring import number, read_json, score_record  # noqa: E402
 from player_week_fantasy import build_scoring_profile_identity  # noqa: E402
 from players_game_history import GAME_HISTORY_SEASON_TYPES, build_game_histories  # noqa: E402
+import canonical_routing  # noqa: E402
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 from nfl_source_data_lib.identity_redirect import load_redirect_map  # noqa: E402
@@ -104,10 +105,11 @@ AMBIGUOUS_FUMBLE_MESSAGE = "ambiguous fumble-team relation"
 
 
 def _partition_files(repo_root: Path, dataset: str, season: int) -> list[Path]:
-    directory = repo_root / DATA_SOURCE_ROOT / "nfl" / dataset / str(season)
-    if not directory.is_dir():
-        raise FileNotFoundError(f"Canonical partition directory missing: {directory}")
-    return sorted(directory.glob("*.json"))
+    # #1618 M4a: week families resolve through the family owner (route-checked, fail closed).
+    directory = canonical_routing.week_partition_dir(repo_root, f"nfl/{dataset}", season)
+    if directory is None:
+        raise FileNotFoundError(f"Canonical partition directory missing: {dataset}/{season}")
+    return canonical_routing.week_partition_files(repo_root, f"nfl/{dataset}", season)
 
 
 def build_weekly_scores(
@@ -141,7 +143,8 @@ def build_weekly_scores(
             elif payload.get("Finalized") is not True:
                 raise ValueError(f"Historical player-stats partition is not finalized: {stats_file}")
             snaps: dict[str, int] = defaultdict(int)
-            snap_path = repo_root / DATA_SOURCE_ROOT / "nfl/snap-counts" / str(season) / stats_file.name
+            snap_path = canonical_routing.week_partition_read_path(
+                repo_root, canonical_routing.SNAP_DATASET, season, int(stats_file.stem))
             if snap_path.exists():
                 for record in read_json(snap_path)["Records"]:
                     if record.get("CanonicalPlayerID") in wanted:

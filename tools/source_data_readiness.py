@@ -15,6 +15,7 @@ from nfl_source_data_lib.history import (
     known_unavailable_reason,
     known_unavailable_week_reason,
 )
+import canonical_routing
 from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir
 from league_metadata import list_league_ids
 
@@ -73,7 +74,7 @@ def render_path(template: str, season: int) -> str:
 
 
 def canonical_partition_count(repo_root: Path, canonical: str, season: int) -> int:
-    root = repo_root / DATA_SOURCE_ROOT / "nfl" / canonical
+    root = repo_root / canonical_routing.family_relative_root(canonical)
     file_path = root / f"{season}.json"
     if file_path.exists():
         return 1
@@ -319,7 +320,7 @@ def build_nfl_readiness(repo_root: Path) -> dict[str, Any]:
             "CurrentSeasonMayBeUnavailable": dataset.get("availabilityPolicy") == "current-season-may-be-unavailable",
             "Seasons": rows,
             "RawLastChange": git_last_change(repo_root, str(Path(DATA_SOURCE_ROOT) / dataset["rawPath"].replace("{season}", "*"))),
-            "CanonicalLastChange": git_last_change(repo_root, f"{DATA_SOURCE_ROOT}/nfl/{policy['canonical']}"),
+            "CanonicalLastChange": git_last_change(repo_root, canonical_routing.family_relative_root(str(policy['canonical']))),
         }
 
         if dataset_id == SPECIAL_TEAMS_FUMBLE_EVENTS_DATASET_ID:

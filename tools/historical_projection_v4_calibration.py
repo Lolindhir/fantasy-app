@@ -23,6 +23,7 @@ from historical_projection_v3_calibration import (
     _v3_projection,
     build_v3_examples,
 )
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 
 RECENT_WINDOW = 3
@@ -67,7 +68,7 @@ def _snap_pct_by_player(
     season: int,
     week: int,
 ) -> dict[str, float]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/snap-counts" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.SNAP_DATASET, season, week)
     payload = _require_finalized_partition(path, season, week)
     records = payload.get("Records")
     if not isinstance(records, list):
