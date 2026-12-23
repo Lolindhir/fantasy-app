@@ -573,6 +573,8 @@ def _build_rosters(
                     observation_season=observation_season,
                     payload=payload,
                     force=force,
+                    # #1618 M4b-1: the family owner resolves the route (a wrong route fails closed).
+                    path_override=_week_owner().week_partition_path(repo_root, "nfl/weekly-rosters", season, week),
                 )
                 outputs.append((path, effective))
                 preserved += int(was_preserved)
@@ -1060,6 +1062,9 @@ def _build_special_teams_fumble_events(
                 observation_season=observation_season,
                 payload=candidate,
                 force=force,
+                # #1618 M4b-1: the family owner resolves the route (a wrong route fails closed).
+                path_override=_week_owner().week_partition_path(
+                    repo_root, "nfl/special-teams-fumble-events", season, week),
             )
             outputs.append((path, effective))
             preserved += int(was_preserved)

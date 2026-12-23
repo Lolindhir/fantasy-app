@@ -20,7 +20,7 @@ architecture:
   physicalStorage: data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<week>.json
   implementationFoundation: tools/player_week_fantasy.py
   rules:
-    - data-source/nfl/weekly-rosters/<season>/<week>.json remains the authoritative canonical week-scoped NFL player anchor when present. For the live App refresh only, a missing target partition permits a provisional, exactly one-week-old same-season canonical roster; historical/backtest materialization stays strict.
+    - data-canonical/nfl/weekly-rosters/<season>/<week>.json remains the authoritative canonical week-scoped NFL player anchor when present. For the live App refresh only, a missing target partition permits a provisional, exactly one-week-old same-season canonical roster; historical/backtest materialization stays strict.
     - PlayerWeekFantasy never mutates or enriches canonical NFL source records in place.
     - public/data is an App delivery layer and is not the shared domain owner.
     - FantasyGameContext, Players/Free Agents and later Fantasy Operations are consumers, not independent scoring owners.
@@ -188,7 +188,7 @@ dependencies:
       - PredictionRange
     key: SettingsHash
   weeklyPlayerAnchor:
-    owner: data-source/nfl/weekly-rosters/<season>/<week>.json
+    owner: data-canonical/nfl/weekly-rosters/<season>/<week>.json
     liveRefreshFallback: >
       Only when the target-week NFL weekly roster partition is absent, the current App
       refresh may use the immediately previous week's same-season canonical NFL roster

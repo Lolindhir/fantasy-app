@@ -23,6 +23,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import canonical_routing  # noqa: E402
 from data_roots import DATA_SOURCE_ROOT  # noqa: E402
 from derived_data_lib.player_valuation import GameRef, PlayerBasis  # noqa: E402
 from historical_fantasy_scoring import read_json  # noqa: E402
@@ -125,8 +126,8 @@ def _roster_records(repo_root: Path, season: int) -> tuple[list[dict[str, Any]],
         raise SourceError(f"Canonical NFL roster missing for {season}: {path}")
     records = list(read_json(path)["Records"])
     final_team: dict[str, str] = {}
-    weekly_dir = nfl / "weekly-rosters" / str(season)
-    for weekly_path in sorted(weekly_dir.glob("*.json"), key=lambda p: int(p.stem)) if weekly_dir.is_dir() else []:
+    for weekly_path in sorted(canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, season),
+                              key=lambda p: int(p.stem)):
         for record in read_json(weekly_path)["Records"]:
             records.append(record)
             if record.get("GameType", "REG") == "REG" and record.get("Team"):

@@ -17,6 +17,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, data_derived_dir, data_meta_dir, data_source_dir
 from derived_data import materialize_league_standings
 from league_metadata import list_league_ids, load_league_metadata, model_for
@@ -185,8 +186,8 @@ class HistoricalBaselineTests(unittest.TestCase):
         from derived_data import serialize
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for source in (data_source_dir(ROOT), data_meta_dir(ROOT)):
-                (root / source.name).symlink_to(source, target_is_directory=True)
+            canonical_routing.mirror_data_roots(ROOT, root)
+            (root / data_meta_dir(ROOT).name).symlink_to(data_meta_dir(ROOT), target_is_directory=True)
             derived = data_derived_dir(root)
             derived.mkdir()
             stats = data_derived_dir(ROOT) / "season-statistics"
@@ -519,8 +520,8 @@ class HistoricalBaselineTests(unittest.TestCase):
         for league in list_league_ids(data_meta_dir(ROOT)):
             with self.subTest(league=league), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                for source in (data_source_dir(ROOT), data_meta_dir(ROOT)):
-                    (root / source.name).symlink_to(source, target_is_directory=True)
+                canonical_routing.mirror_data_roots(ROOT, root)
+                (root / data_meta_dir(ROOT).name).symlink_to(data_meta_dir(ROOT), target_is_directory=True)
                 derived = data_derived_dir(root)
                 derived.mkdir()
                 for source in data_derived_dir(ROOT).iterdir():

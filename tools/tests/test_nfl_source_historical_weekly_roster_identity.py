@@ -335,7 +335,7 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
         remaining_unresolved: list[tuple[int, int, str | None]] = []
         for season, week in ((2024, 1), (2024, 2), (2025, 1)):
             payload = json.loads((root / (
-                f"data-source/nfl/weekly-rosters/{season}/{week:02d}.json"
+                f"data-canonical/nfl/weekly-rosters/{season}/{week:02d}.json"
             )).read_text(encoding="utf-8"))
             for row in payload["Records"]:
                 if (row.get("Position") in {"QB", "RB", "WR", "TE", "FB", "K"}

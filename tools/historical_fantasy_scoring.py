@@ -202,7 +202,7 @@ def load_special_teams_fumble_events_for_player(
     week: int,
     player_id: str,
 ) -> list[dict[str, Any]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.FUMBLE_DATASET, season, week)
     if not path.exists():
         raise ValueError(
             "Canonical special-teams fumble evidence is missing; zero-by-absence is not allowed: "

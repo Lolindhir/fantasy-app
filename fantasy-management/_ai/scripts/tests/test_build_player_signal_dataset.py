@@ -344,12 +344,12 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/nfl/weekly-rosters/2026/01.json",
+            "data-canonical/nfl/weekly-rosters/2026/01.json",
             self.canonical_roster_document(["canonical-1", "canonical-2"], week=1),
         )
         self.write_json(
             root,
-            "data-source/nfl/weekly-rosters/2026/02.json",
+            "data-canonical/nfl/weekly-rosters/2026/02.json",
             self.canonical_roster_document(["canonical-1"], week=2),
         )
         self.write_json(
@@ -870,7 +870,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             config_path = self.prepare_root(root)
             self.write_json(
                 root,
-                "data-source/nfl/weekly-rosters/2026/02.json",
+                "data-canonical/nfl/weekly-rosters/2026/02.json",
                 self.canonical_roster_document(["canonical-1", "canonical-3"], week=2),
             )
 

@@ -95,7 +95,7 @@ class PersistedIdentityInvariants(unittest.TestCase):
                 self.assertEqual("ambiguous", conflict["Status"])
 
     def test_weekly_roster_rows_have_an_existing_canonical_owner(self):
-        files = sorted((self.repo_root / "data-source/nfl/weekly-rosters").glob("*/*.json"))
+        files = sorted((self.repo_root / "data-canonical/nfl/weekly-rosters").glob("*/*.json"))
         self.assertTrue(files, "No weekly roster partitions found")
         # Frozen partitions may still name a retired duplicate; the redirect ledger
         # resolves it to a live owner (readers use resolve_loaded).

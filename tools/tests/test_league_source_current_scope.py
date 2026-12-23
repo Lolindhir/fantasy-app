@@ -205,7 +205,7 @@ class SourceValidationSparseCheckoutContracts(unittest.TestCase):
         )
         self.assertNotIn("data-source", selected)  # would pull multi-GB historical sources
         self.assertNotIn("data-canonical/nfl/player-stats", selected)
-        self.assertNotIn("data-source/nfl/weekly-rosters", selected)
+        self.assertNotIn("data-canonical/nfl/weekly-rosters", selected)
         self.assertNotIn("filter: blob:none", workflow)  # checkout filter overrides sparse input
         self.assertEqual(4, workflow.count("remote.origin.partialclonefilter"))  # + sync verify (G5 E1)
 
@@ -306,7 +306,7 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
                 "data-source/providers/sleeper/leagues/1/league.json": "{}",
                 "data-source/_sync/keep.json": "{}",
                 "data-canonical/nfl/player-stats/2001.json": "history",
-                "data-source/nfl/weekly-rosters/2001/1.json": "history",
+                "data-canonical/nfl/weekly-rosters/2001/1.json": "history",
             }.items():
                 (seed / rel).parent.mkdir(parents=True, exist_ok=True)
                 (seed / rel).write_text(body)

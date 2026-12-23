@@ -119,8 +119,7 @@ def roster_basis(repo_root: Path, season: int) -> tuple[set[str], dict[str, Any]
                 f"No canonical NFL roster for {season} or {used_season}; refusing to publish an empty population"
             )
     ids = _canonical_ids(read_json(rosters / f"{used_season}.json"), f"rosters/{used_season}.json")
-    weekly_dir = repo_root / DATA_SOURCE_ROOT / "nfl/weekly-rosters" / str(used_season)
-    weekly_files = sorted(weekly_dir.glob("*.json")) if weekly_dir.is_dir() else []
+    weekly_files = canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, used_season)
     for path in weekly_files:
         ids |= _canonical_ids(read_json(path), f"weekly-rosters/{used_season}/{path.name}")
     return ids, {

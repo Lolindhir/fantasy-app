@@ -2,7 +2,7 @@
 """Canonical NFL roster membership evidence for Fantasy Operations population.
 
 Membership is resolved only from persisted canonical NFL roster facts
-(``data-source/nfl/rosters`` and ``data-source/nfl/weekly-rosters``) by
+(``data-source/nfl/rosters`` and ``data-canonical/nfl/weekly-rosters``) by
 CanonicalPlayerID. Provider team fields (Sleeper Team, Tank01 TeamAbbr/IsFreeAgent)
 and name matching never create membership.
 """
@@ -18,6 +18,12 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import build_fantasy_operations_inputs as ops  # noqa: E402
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(_REPO_ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT / "tools"))
+
+import canonical_routing  # noqa: E402
 
 
 class CanonicalNflMembershipError(RuntimeError):
@@ -96,7 +102,9 @@ def in_roster_membership(
 
 
 def list_weekly_roster_partitions(root: Path, season: int) -> list[tuple[int, Path]]:
-    directory = root / "data-source" / "nfl" / "weekly-rosters" / str(season)
+    directory = canonical_routing.week_partition_dir(root, canonical_routing.ROSTER_DATASET, season)
+    if directory is None:
+        directory = root / "data-canonical" / "nfl" / "weekly-rosters" / str(season)
     if not directory.is_dir():
         raise CanonicalNflMembershipError(
             f"Canonical weekly-roster directory is missing for season {season}: {directory}"

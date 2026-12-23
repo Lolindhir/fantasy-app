@@ -42,6 +42,7 @@ from players_league_scoring import (  # noqa: E402,F401
     played_weeks,
     season_view,
 )
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 import canonical_routing
 from league_metadata import LeagueMetadataError, data_meta_root, default_league_id  # noqa: E402
@@ -734,7 +735,8 @@ def sleeper_gate(repo_root: Path, league_id: str | None = None) -> dict[str, Any
             records = {r["CanonicalPlayerID"]: r for r in read_json(stats_path)["Records"]
                        if r.get("SeasonType", "REG") == "REG" and r.get("CanonicalPlayerID")}
             events: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            events_path = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season) / f"{week:02d}.json"
+            events_path = canonical_routing.week_partition_read_path(
+                repo_root, canonical_routing.FUMBLE_DATASET, season, week)
             if events_path.exists():
                 for event in read_json(events_path)["Records"]:
                     events[event.get("CanonicalPlayerID")].append(event)

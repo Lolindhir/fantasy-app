@@ -714,7 +714,7 @@ def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None
                 },
                 "sources": [
                     "data-source/nfl/rosters/<season>.json",
-                    "data-source/nfl/weekly-rosters/<season>/<week>.json",
+                    "data-canonical/nfl/weekly-rosters/<season>/<week>.json",
                 ],
                 "semantics": "canonical_nfl_roster_evidence_by_canonical_player_id_provider_team_fields_are_not_membership",
             },

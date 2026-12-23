@@ -16,7 +16,8 @@ TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
 from ci_tier import deep_only  # noqa: E402
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
+import canonical_routing  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
 from forecast_dependency_trace import (  # noqa: E402
     ROOTS, TraceError, classify_reads, load_rules, trace_python,
 )
@@ -216,7 +217,7 @@ class ForecastTraceTests(unittest.TestCase):
                      {"Teams": [{"CanonicalLeagueRosterID": "r", "EfficiencyPercent": 75}]})
             self.put(Path(DATA_SOURCE_ROOT, "leagues", league, "seasons", str(season), "matchups", "week-1.json"),
                      [{"RosterID": 1}])
-            self.put(Path(DATA_SOURCE_ROOT, "nfl", "weekly-rosters", str(season), "01.json"),
+            self.put(Path(DATA_CANONICAL_ROOT, "nfl", "weekly-rosters", str(season), "01.json"),
                      {"Records": [{"CanonicalPlayerID": "c"}]})
         child = (
             "from pathlib import Path; from derived_data_lib import season_statistics as s; "
@@ -432,6 +433,8 @@ assert resolve_loaded(path, rows) == [{'CanonicalPlayerID': 'live'},
         self.assertFalse(any(event.get("write") for event in result.events))
 
     def test_missing_roster_is_an_attempt_not_a_success(self):
+        # A missing week inside an existing family; an absent family is a routing error (#1618 M4b-1).
+        self.put(Path(DATA_CANONICAL_ROOT, "nfl", "weekly-rosters", "2025", "02.json"), {"Records": []})
         result = self.run_code("""
 from pathlib import Path
 from derived_data_lib.weekly_recaps import _weekly_roster_rows
@@ -493,7 +496,7 @@ assert games[1]['Projection'] is None
         self.put(availability, {"Records": []})
         self.put(ROOTS["source"] / "nfl" / "rosters" / (year + ".json"),
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
-        self.put(ROOTS["source"] / "nfl" / "weekly-rosters" / year / "01.json",
+        self.put(ROOTS["canonical"] / "nfl" / "weekly-rosters" / year / "01.json",
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
         self.put(ROOTS["canonical"] / "nfl" / "draft" / (year + ".json"),
                  {"Picks": [{"CanonicalPlayerID": "c1"}]})
@@ -682,10 +685,10 @@ with patch.object(m.source, 'load_season_inputs', side_effect=lambda *a: f.input
         # for disk efficiency. The trace guard prohibits Python mutation of
         # those roots and linked upstream products; generated targets are real
         # scratch directories. No repository publisher is invoked.
-        for key in ("source", "canonical", "meta"):
-            upstream = checkout / ROOTS[key]
-            if upstream.is_dir():
-                (self.root / ROOTS[key]).symlink_to(upstream, target_is_directory=True)
+        # Strict family owner: no symlink on a partition route, so source and canonical are mirrored.
+        canonical_routing.mirror_data_roots(checkout, self.root)
+        if (checkout / ROOTS["meta"]).is_dir():
+            (self.root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
         out = self.root / ROOTS["derived"]
         out.mkdir()
         for product in ("player-week-fantasy", "team-week-performance"):
@@ -805,10 +808,10 @@ print('AC6A_WRITES=' + json.dumps(summaries))
             current = current_season(lineage)
             seasons[league] = [year for year in manifest_seasons(lineage) if year <= current]
             self.assertIn(current, seasons[league])
-        for key in ("source", "canonical", "meta"):
-            upstream = checkout / ROOTS[key]
-            if upstream.is_dir():
-                (self.root / ROOTS[key]).symlink_to(upstream, target_is_directory=True)
+        # Strict family owner: no symlink on a partition route, so source and canonical are mirrored.
+        canonical_routing.mirror_data_roots(checkout, self.root)
+        if (checkout / ROOTS["meta"]).is_dir():
+            (self.root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
         out = self.root / ROOTS["derived"]
         out.mkdir()
         for product in ("player-week-fantasy", "team-week-performance", "season-statistics",
@@ -956,10 +959,10 @@ print('AC6A_WRITES=' + json.dumps(summaries))
         selections = [(league, year, sorted({min(weeks), max(weeks)}))
                       for (league, year), weeks in sorted(by_season.items())]
         leagues = list_league_ids(checkout / ROOTS["meta"])
-        for key in ("source", "canonical", "meta"):
-            upstream = checkout / ROOTS[key]
-            if upstream.is_dir():
-                (self.root / ROOTS[key]).symlink_to(upstream, target_is_directory=True)
+        # Strict family owner: no symlink on a partition route, so source and canonical are mirrored.
+        canonical_routing.mirror_data_roots(checkout, self.root)
+        if (checkout / ROOTS["meta"]).is_dir():
+            (self.root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
         out = self.root / ROOTS["derived"]
         out.mkdir()
         for name in ("PlayerWeekFantasy.json", "League.json", "Players.json"):
@@ -1073,10 +1076,9 @@ print('AC6A_WRITES=' + json.dumps([r['ChangedCount'] for r in reports]))
                 lineage = manifest(checkout, league)
                 current = current_season(lineage)
                 years = [year for year in manifest_seasons(lineage) if year <= current]
-                for key in ("source", "canonical", "meta"):
-                    upstream = checkout / ROOTS[key]
-                    if upstream.is_dir():
-                        (root / ROOTS[key]).symlink_to(upstream, target_is_directory=True)
+                canonical_routing.mirror_data_roots(checkout, root)
+                if (checkout / ROOTS["meta"]).is_dir():
+                    (root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
                 out = root / ROOTS["derived"]
                 out.mkdir()
                 for product in ("player-week-fantasy", "player-valuation", "season-statistics",

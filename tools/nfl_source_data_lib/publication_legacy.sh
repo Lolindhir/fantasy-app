@@ -11,8 +11,10 @@ canonical_combine_dir="data-canonical/nfl/combine"
 canonical_draft_dir="data-canonical/nfl/draft"
 canonical_snap_dir="data-canonical/nfl/snap-counts"
 canonical_stats_dir="data-canonical/nfl/player-stats"
+canonical_roster_dir="data-canonical/nfl/weekly-rosters"
+canonical_fumble_dir="data-canonical/nfl/special-teams-fumble-events"
 # #1618 M4a: the snap-counts and player-stats families are week partitioned: <season>/<week>.json, nothing else.
-canonical_combine_pattern='^data-canonical/nfl/((combine|draft)/[0-9]{4}|(snap-counts|player-stats)/[0-9]{4}/[0-9]{2})\.json$'
+canonical_combine_pattern='^data-canonical/nfl/((combine|draft)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\.json$'
 
 clean_source_worktree() {
   git clean -fd -- data-source
@@ -21,6 +23,8 @@ clean_source_worktree() {
   git clean -fd -- "$canonical_draft_dir"
   git clean -fd -- "$canonical_snap_dir"
   git clean -fd -- "$canonical_stats_dir"
+  git clean -fd -- "$canonical_roster_dir"
+  git clean -fd -- "$canonical_fumble_dir"
 }
 
 # NUL-safe list of changed paths (no renames, every untracked file); paths with newlines or
@@ -48,7 +52,7 @@ assert_source_data_only() {
   done < <(changed_paths_nul)
   if (( ${#unexpected[@]} > 0 )); then
     printf 'Unexpected changes outside data-source/ (full scope also allows %s and %s):\n' "$canonical_combine_dir/<year>.json" "$canonical_draft_dir/<year>.json" >&2
-    printf '   and %s/<year>/<week>.json, %s/<year>/<week>.json\n' "$canonical_snap_dir" "$canonical_stats_dir" >&2
+    printf '   and %s/<year>/<week>.json, %s/<year>/<week>.json, %s/<year>/<week>.json, %s/<year>/<week>.json\n' "$canonical_snap_dir" "$canonical_stats_dir" "$canonical_roster_dir" "$canonical_fumble_dir" >&2
     printf ' - %s\n' "${unexpected[@]}" >&2
     return 1
   fi
@@ -62,6 +66,8 @@ stage_canonical_write_set() {
     git add -- "$canonical_draft_dir"
     [[ -d "$canonical_snap_dir" ]] && git add -- "$canonical_snap_dir"
     [[ -d "$canonical_stats_dir" ]] && git add -- "$canonical_stats_dir"
+    [[ -d "$canonical_roster_dir" ]] && git add -- "$canonical_roster_dir"
+    [[ -d "$canonical_fumble_dir" ]] && git add -- "$canonical_fumble_dir"
   fi
   local path
   while IFS= read -r -d '' path; do

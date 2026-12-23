@@ -430,7 +430,7 @@ class SpecialTeamsFumbleCanonicalTests(unittest.TestCase):
             by_week = {payload["Week"]: (path, payload) for path, payload in outputs}
             empty_path, empty_payload = by_week[8]
             self.assertEqual(
-                root / "data-source/nfl/special-teams-fumble-events/2025/08.json",
+                root / "data-canonical/nfl/special-teams-fumble-events/2025/08.json",
                 empty_path,
             )
             self.assertTrue(empty_payload["Finalized"])

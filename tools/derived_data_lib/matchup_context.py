@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from league_matchup_roster_sources import (
     MatchupPartitionEmpty, MatchupPartitionMissing, MatchupRosterSourceError, partition_dir, partition_path, read_partition,
@@ -449,7 +450,7 @@ def _row_team_abbr(team_ref: Any, direct: Any) -> Any:
 
 def weekly_assignment_map(repo_root: Path, season: int, week: int) -> dict[str, list[str]] | None:
     """CanonicalPlayerID to the sorted NFL team abbreviations of the player in that week (None when the roster is missing)."""
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, season, week)
     if not path.is_file():
         return None
     document = _read(path, "Canonical weekly roster")

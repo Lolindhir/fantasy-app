@@ -23,6 +23,8 @@ def write_json(path: Path, payload: object) -> None:
 
 
 def build_repo(root: Path) -> None:
+    for family in ("weekly-rosters", "special-teams-fumble-events"):
+        (root / "data-canonical" / "nfl" / family).mkdir(parents=True, exist_ok=True)
     write_json(
         root / "data-source" / "leagues" / "league-a" / "seasons" / "2026" / "league.json",
         {
@@ -306,6 +308,7 @@ class FinalActualCoverageGateTests(unittest.TestCase):
     """Shared week-final definition (ADR-071): incomplete stats coverage never yields final 0 points."""
 
     def _repo(self, root: Path, covered_teams: list[str]) -> None:
+        (root / "data-canonical" / "nfl" / "special-teams-fumble-events").mkdir(parents=True, exist_ok=True)
         write_json(root / "data-source/nfl/game-finality/2026.json", {
             "Season": 2026,
             "Weeks": [{"GameType": "REG", "Week": 3, "ApplicableGameCount": 2,
@@ -360,6 +363,7 @@ class TargetWeeklyRosterFallbackTests(unittest.TestCase):
     def test_current_week_is_authoritative_even_when_provisional_is_enabled(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / "data-canonical" / "nfl" / "weekly-rosters").mkdir(parents=True, exist_ok=True)
             write_json(refresh.weekly_roster_path(root, 2026, 3), {
                 "Season": 2026, "Week": 3,
                 "Records": [{"Position": "WR", "CanonicalPlayerID": "previous", "Team": "OLD"}],
@@ -378,6 +382,7 @@ class TargetWeeklyRosterFallbackTests(unittest.TestCase):
     def test_provisional_uses_only_immediately_previous_week_in_same_season(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / "data-canonical" / "nfl" / "weekly-rosters").mkdir(parents=True, exist_ok=True)
             write_json(refresh.weekly_roster_path(root, 2026, 3), {
                 "Season": 2026, "Week": 3,
                 "Records": [
@@ -402,6 +407,7 @@ class TargetWeeklyRosterFallbackTests(unittest.TestCase):
     def test_provisional_rejects_wrong_week_and_duplicate_identity(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / "data-canonical" / "nfl" / "weekly-rosters").mkdir(parents=True, exist_ok=True)
             previous = refresh.weekly_roster_path(root, 2026, 3)
             write_json(previous, {
                 "Season": 2026, "Week": 2, "Records": []
@@ -423,6 +429,7 @@ class RefreshErrorTests(unittest.TestCase):
     def test_generator_failure_is_not_swallowed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / "data-canonical" / "nfl" / "weekly-rosters").mkdir(parents=True, exist_ok=True)
             build_repo(root)
             write_json(refresh.weekly_roster_path(root, 2026, 4), {"Records": []})
             with mock.patch.object(

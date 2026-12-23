@@ -1053,7 +1053,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             baseline = snapshot(root)
             old_rosters = {
                 (year, week): json.loads((root /
-                    f"data-source/nfl/weekly-rosters/{year}/{week:02d}.json").read_text(encoding="utf-8"))
+                    f"data-canonical/nfl/weekly-rosters/{year}/{week:02d}.json").read_text(encoding="utf-8"))
                 for year, week in TARGETS
             }
             datasets = {d.id: d for d in load_registry(root) if d.materialize}
@@ -1076,7 +1076,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 "data-source/nfl/identities/provider-mappings.json",
                 "data-source/audits/nfl-source-data-audit.json",
             }
-            prefixes = ("data-source/nfl/weekly-rosters/", "data-canonical/nfl/player-stats/",
+            prefixes = ("data-canonical/nfl/weekly-rosters/", "data-canonical/nfl/player-stats/",
                         "data-source/nfl/identities/provider-mappings/")
             # Current-season roster facts are mutable between provider raw
             # fetch and canonical publication. Preserve the strict identity-only
@@ -1106,7 +1106,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 )
                 fixed.add(current_roster)
 
-            weekly_changed = [p for p in changed if p.startswith("data-source/nfl/weekly-rosters/")]
+            weekly_changed = [p for p in changed if p.startswith("data-canonical/nfl/weekly-rosters/")]
             weekly_filled = 0
             live_weekly_refreshes = 0
             for relative_path in weekly_changed:
@@ -1235,7 +1235,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                     print(f"#1756 current {product} identity diff: {path} safe={safe} changes={changes}", flush=True)
                     if safe:
                         fixed.add(path)
-                elif path.startswith(f"data-source/nfl/special-teams-fumble-events/{season}/"):
+                elif path.startswith(f"data-canonical/nfl/special-teams-fumble-events/{season}/"):
                     if not (SOURCE / path).exists() or not (root / path).exists():
                         continue
                     a = json.loads((SOURCE / path).read_text(encoding="utf-8"))
@@ -1298,7 +1298,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                              "Existing historical mapping conflict provenance was lost")
 
             for year, week in TARGETS:
-                path = root / f"data-source/nfl/weekly-rosters/{year}/{week:02d}.json"
+                path = root / f"data-canonical/nfl/weekly-rosters/{year}/{week:02d}.json"
                 result = json.loads(path.read_text(encoding="utf-8"))
                 safe, filled = safe_frozen_enrichment(old_rosters[(year, week)], result)
                 unresolved = [
@@ -1359,7 +1359,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             # Guard: PWF-relevant rows of the target weeks must be identity
             # resolved in the persisted source, as the replay shard requires.
             for year, week in TARGETS:
-                path = SOURCE / f"data-source/nfl/weekly-rosters/{year}/{week:02d}.json"
+                path = SOURCE / f"data-canonical/nfl/weekly-rosters/{year}/{week:02d}.json"
                 records = json.loads(path.read_text(encoding="utf-8"))["Records"]
                 unresolved = [
                     r for r in records

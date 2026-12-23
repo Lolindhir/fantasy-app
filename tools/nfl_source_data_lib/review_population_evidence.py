@@ -77,8 +77,7 @@ def population_evidence(repo_root: Path, season: int) -> PopulationEvidence:
 
     path = nfl / "rosters" / f"{roster_season}.json"
     take(_records(load_json(path), "Records", str(path)), REASON_ROSTER, str(path))
-    weekly = nfl / "weekly-rosters" / str(roster_season)
-    for item in sorted(weekly.glob("*.json")) if weekly.is_dir() else []:
+    for item in canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, roster_season):
         take(_records(load_json(item), "Records", str(item)), REASON_ROSTER, str(item))
     # #1618 M4: Draft route owner (wrong or double route fails closed, absence only on the right route).
     draft = canonical_routing.existing_draft_partition(repo_root, season)
