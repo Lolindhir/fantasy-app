@@ -67,8 +67,9 @@ jobs:
            python3 tools/injury_impact_app_publish.py write &&
            { python3 tools/derived_data.py materialize --product player-season-points --scope history > /dev/null ||
              echo "::warning title=player-season-points not materialized::kept the last product"; } &&
-           { python3 tools/derived_data.py materialize --product best-teams --scope history > /dev/null ||
-             echo "::warning title=best-teams not materialized::kept the last product"; } &&
+           { python3 tools/derived_data.py materialize --product best-teams --scope history > /dev/null &&
+             python3 tools/best_teams_app_publish.py write --scope history ||
+             echo "::warning title=best-teams not materialized::kept the last product and App files"; } &&
            { if python3 tools/derived_data.py materialize --product season-statistics --scope all > /dev/null; then
                if python3 tools/league_records_materialize.py --write; then
                  python3 tools/league_records_materialize.py --check > /dev/null || exit 1;

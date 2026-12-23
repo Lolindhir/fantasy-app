@@ -594,6 +594,8 @@ dataSources:
       - Schedule
       - Standings
       - Teams
+      - SeasonStatistics
+      - BestTeams
     updateMode:
       automatic: Requested by request scripts after potential past-season file updates; written only when path, existence or content hash changes.
       manual: workflow_dispatch on the Update Past Seasons Index workflow or local RequestPastSeasonsIndex.ps1 after manually moving historical files.
@@ -673,6 +675,17 @@ dataSources:
       Consumer delivery of the persisted Shared Derived product nfl-games (Issue #1760): games with scores of final games, implied points,
       the FantasyGameContext game key, bye teams and the fantasy-week flags of the league season. Written only on a semantic difference by League Live
       (current season) and update-history (earlier league seasons from the manifest); Timestamps.json key NflSchedule (current file).
+
+  bestTeams:
+    path: public/data/BestTeams.json and public/data/past_seasons/BestTeams/BestTeams_<season>.json
+    generator: tools/best_teams_app_publish.py
+    contract: .ai-context/manual/best-teams.yaml (appDelivery)
+    category: generated-output
+    role: Best teams of a league season (Stats tab Best Teams)
+    description: >
+      Consumer delivery of the persisted Shared Derived product best-teams (Issue #1959 package C4, ADR-111). The product document is carried unchanged; the generator only
+      adds display fields (PlayerID Sleeper, Name, Picture, TeamID of the season and, for league-wide lineups, the rosters that earned the points) and selects or computes
+      nothing. Written only on a semantic difference by League Live (current season) and update-history (completed seasons); Timestamps.json key BestTeams (current file).
 
   externalMarketSources:
     path: data-source/external-registry.json
