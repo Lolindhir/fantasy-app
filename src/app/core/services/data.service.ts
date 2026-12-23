@@ -31,6 +31,7 @@ import type { PlayerAwardHistoryReadModel } from '../models/player-award-history
 import { parseAwardCatalog, type AwardCatalogReadModel } from '../models/award-catalog.models';
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
+import type { BestTeamsReadModel } from '../models/best-teams.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
 import { TRADE_REVIEW_SCHEMA_VERSIONS, type TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
@@ -379,6 +380,31 @@ export class DataService {
         )).pipe(map(results => ({
           current,
           bySeason: new Map(results.filter((r): r is readonly [string, SeasonStatisticsReadModel] => r !== null))
+        })));
+      })
+    );
+  }
+
+  /** Current and archived Best Teams documents by season; files that are unavailable never block the caller. */
+  getAllBestTeams(): Observable<{ current: BestTeamsReadModel | null; bySeason: Map<string, BestTeamsReadModel> }> {
+    return forkJoin({
+      current: this.dataApiService.getBestTeamsRaw().pipe(catchError(() => of(null))),
+      index: this.getPastSeasonsIndex().pipe(catchError(() => of(null)))
+    }).pipe(
+      switchMap(({ current, index }) => {
+        const entries = (index?.Seasons ?? [])
+          .map(entry => ({ season: String(entry.Season), path: entry.Resources?.BestTeams }))
+          .filter((item, _, all) => item.path?.Exists && item.path.Path
+            && all.filter(candidate => candidate.season === item.season).length === 1);
+        if (entries.length === 0) return of({ current, bySeason: new Map<string, BestTeamsReadModel>() });
+        return forkJoin(entries.map(item =>
+          this.dataApiService.getPastBestTeamsRaw(item.path!.Path as string).pipe(
+            map(doc => String(doc.Season) === item.season ? [item.season, doc] as const : null),
+            catchError(() => of(null))
+          )
+        )).pipe(map(results => ({
+          current,
+          bySeason: new Map(results.filter((r): r is readonly [string, BestTeamsReadModel] => r !== null))
         })));
       })
     );
