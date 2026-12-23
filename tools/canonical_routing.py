@@ -437,3 +437,34 @@ def week_partition_read_path(
     routing = routing or _week_routing(dataset)
     _week_family_dir(repo_root, dataset, routing, require_family=True)
     return _real_route(repo_root, routing.week_path(dataset, season, week))
+
+
+def mirror_data_roots(source_root: Path, destination: Path, *, canonical: bool = True) -> None:
+    """Stage read-only data roots in a scratch checkout for strict family readers.
+
+    The family owner rejects a symlink anywhere on a partition route, so data-source
+    and data-source/nfl become real directories with symlinked children, and the
+    reserved data-canonical root is mirrored with hardlinks (copy as fallback).
+    """
+    import os
+    import shutil
+
+    from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
+
+    base = Path(DATA_SOURCE_ROOT)
+    for rel in (base, base / "nfl"):
+        (destination / rel).mkdir(parents=True, exist_ok=True)
+        if not (source_root / rel).is_dir():
+            continue
+        for child in sorted((source_root / rel).iterdir()):
+            if rel == base and child.name == "nfl":
+                continue
+            (destination / rel / child.name).symlink_to(child, target_is_directory=child.is_dir())
+    if canonical and (source_root / DATA_CANONICAL_ROOT).is_dir():
+        def _link_or_copy(src: str, dst: str) -> None:
+            try:
+                os.link(src, dst)
+            except OSError:
+                shutil.copy2(src, dst)
+        shutil.copytree(source_root / DATA_CANONICAL_ROOT, destination / DATA_CANONICAL_ROOT,
+                        copy_function=_link_or_copy)

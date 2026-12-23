@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from canonical_routing import mirror_data_roots
 from data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
 from derived_data import (
     LEAGUE_DRAFTS, LEAGUE_RIVALRY, LEAGUE_STANDINGS, LEAGUE_TEAMS, BEST_TEAMS, LEAGUE_TRANSACTIONS, PLAYER_SEASON_POINTS, SEASON_STATISTICS,
@@ -399,8 +400,8 @@ def _classify(empty: dict[str, Any], normal: dict[str, Any], published: dict[str
 
 
 def _prepare(shadow: Path, source: Path, *, published: bool) -> None:
-    for name in (DATA_SOURCE_ROOT, DATA_META_ROOT):
-        (shadow / name).symlink_to(source / name, target_is_directory=True)
+    (shadow / DATA_META_ROOT).symlink_to(source / DATA_META_ROOT, target_is_directory=True)
+    mirror_data_roots(source, shadow)
     (shadow / "public/data").mkdir(parents=True)
     # PowerShell bridge of TeamWeekPerformance (existing FantasyRelevance slot rules).
     if (source / "public/requests").is_dir():
