@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-signals",
   "generated_at": "2026-12-23T04:22:10.768349Z",
-  "input_fingerprint": "363abab29a2cba9257565c1d4e14876d63d28dddaf42834802beb7fb62f9d93a",
+  "input_fingerprint": "1c88a4575a9bf793445da6ce8c952ce607377fc8243289ac8bb8b6aba5423b84",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants",
@@ -48,7 +48,7 @@
     },
     {
       "id": "canonical_nfl_rosters",
-      "path": "data-source/nfl/rosters/2026.json",
+      "path": "data-canonical/nfl/rosters/2026.json",
       "content_sha256": "6decca753f64150baf0d0b1aebcef5968b047f51b8ee0554549028d9e572ffea",
       "source_timestamp": null
     },
@@ -163,7 +163,7 @@
     {
       "id": "canonical_sleeper_players",
       "path": "data-source/nfl/platform/sleeper/players.json",
-      "content_sha256": "a0b443c798c7fc5df769366d75473174c01b18113a156636a3607bdce16afd9a",
+      "content_sha256": "f7b421d33d98788bcc7a5d3ab12bc82494b22c350ec4f0705091de71f1901896",
       "source_timestamp": null
     },
     {
@@ -823,7 +823,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "IR",
         "description": "Stinger",
         "reported_date": null,
         "return_date": null,
@@ -5175,13 +5175,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Sprain",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -5339,10 +5339,9 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "high",
+        "injury_priority": "routine",
         "role_opportunity_priority": "routine",
         "reasons": [
-          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -7290,7 +7289,7 @@
     "coverage": {
       "managed_roster_ids": 37,
       "resolved_players": 37,
-      "players_with_current_injury_signal": 11,
+      "players_with_current_injury_signal": 10,
       "primary_adp_applicable": 0,
       "primary_adp_listed": 0,
       "sources": {
