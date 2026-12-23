@@ -52,8 +52,8 @@
 .bt__total strong { color: #0f172a; font-size: 1.1rem; }
 
 @media (max-width: 700px) {
-  .bt__row { grid-template-columns: 34px minmax(0, 1fr) 56px; }
-  .bt__teams { grid-column: 2 / 4; grid-row: 2; flex-wrap: wrap; gap: 6px; }
+  .bt__row { grid-template-columns: 34px minmax(0, 1fr) auto 56px; }
+  .bt__teams { grid-column: 3; grid-row: 1; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; }
   .bt__row--empty { grid-template-columns: 34px minmax(0, 1fr); }
   .bt__head { flex-wrap: wrap; }
 }
@@ -69,3 +69,14 @@
 .bt__player ::ng-deep .player-identity-meta { display: flex; align-items: center; gap: 5px; color: #6b7280; font-size: 0.74rem; font-weight: 800; }
 .bt__player ::ng-deep .player-identity-position { padding: 2px 5px; border-radius: 7px; font-size: 0.68rem; font-weight: 900; line-height: 1.15; }
 .bt__player ::ng-deep .player-identity-nfl-logo { width: 18px; height: 18px; object-fit: contain; }
+
+/* Mobile: same compact player block as the player tables (name on top, portrait, NFL logo and position chip below). */
+@media (max-width: 700px) {
+  .bt__player ::ng-deep .player-identity { grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 4px; row-gap: 2px; align-items: center; }
+  .bt__player ::ng-deep .player-identity-main { display: contents; }
+  .bt__player ::ng-deep .player-identity-main strong { grid-column: 1 / -1; grid-row: 1; font-size: 14px; }
+  .bt__player ::ng-deep .player-identity-picture { grid-column: 1; grid-row: 2; width: 28px; height: 28px; border-radius: 4px; object-fit: contain; }
+  .bt__player ::ng-deep .player-identity-meta { grid-column: 2; grid-row: 2; gap: 3px; justify-self: start; }
+  .bt__player ::ng-deep .player-identity-nfl-logo { order: -1; }
+  .bt__player ::ng-deep .player-identity-meta > span:last-child { display: none; }
+}
