@@ -524,6 +524,6 @@ Die Forschung in Issue #1344 hat die Pakete als vollständige Systeme simuliert 
 
 **Fünf Finanzachsen (Empfehlung):** Seller Relief volles Gehalt bei Trade, 50 bis 95 % bei einem Cut je nach Haltedauer (gezählt in überstandenen Cap Deadlines); Buyer Burden volles Gehalt; Roster Capacity 45 Plätze plus Puffer bis 110 % in der Saison; ligaweite Schuld keine Überzugsschuld, Dead Cap im Modell rund 2 % des Caps je aktivem Team; spätere Rückzahlung Dead Cap zählt noch an der nächsten Cap Deadline.
 
-**Puffer und Drafts (Robert 23.12.2026):** 110 % in der Saison; Cap Deadline unter 100 % vor dem Rookie Draft, ab dem Rookie Draft gilt der Puffer einschließlich der Drafts; ein Move über 110 % ist ungültig. Alternative für die Liga: keine Grenze.
+**Cap in der Saison (Robert 23.12.2026 abends):** immer 100 %; der Überzug am Saisonende wird automatisch zu Dead Cap für die nächste Cap Deadline, ohne Prüfung durch den Commissioner. Alternative: Puffer 110 % mit Prüfung. **Puffer und Drafts (frühere Fassung, Alternative):** 110 % in der Saison; Cap Deadline unter 100 % vor dem Rookie Draft, ab dem Rookie Draft gilt der Puffer einschließlich der Drafts; ein Move über 110 % ist ungültig. Alternative für die Liga: keine Grenze.
 
 **Noch offen für die Liga:** Startzeitpunkt und Übergang, Treppe nach den Drafts (empfohlen ohne 125-%-Stufe), Dead Cap als Aufschlag oder Retained Salary, Anrechnung von IR und Taxi, exakte Preisparameter. Die Abschnitte 1 bis 10 bleiben als Hintergrund gültig; Abschnitt 10 beschreibt den Stand vom Oktober.
