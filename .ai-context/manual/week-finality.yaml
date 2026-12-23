@@ -21,7 +21,7 @@ evidence:
     source: data-source/nfl/game-finality/<season>.json
   NflStatsComplete:
     rule: The player-stats partition of the week exists and its REG records cover every team that plays that week.
-    source: data-source/nfl/player-stats/<season>/<WW>.json plus data-source/nfl/schedules/<season>.json
+    source: data-canonical/nfl/player-stats/<season>/<WW>.json plus data-source/nfl/schedules/<season>.json
     note: Team-level check; a single missing player inside a covered team is not detected (see boundaries).
   LeagueScored:
     rule: Week is at or before WeekStructure.LastScoredLeg (an absent value counts as 0).

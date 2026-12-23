@@ -14,16 +14,18 @@ import tempfile
 from pathlib import Path
 from typing import Sequence
 
-from data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
 from canonical_routing import mirror_data_roots
 from historical_pwf_batch import discover_scored_weeks, materialize_historical
 from team_week_performance_materialize import materialize as materialize_twp
 
 Target = tuple[str, int, int]
 _WEEK_INPUT = re.compile(
-    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/(?:weekly-rosters|player-stats)/(\d{4})/(\d{2})\.json|"
+    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/weekly-rosters/(\d{4})/(\d{2})\.json|"
     r"leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/matchups/week-(\d+)\.json)$"
 )
+# #1618 M4a-2: the player-stats family lives under the canonical root; same forward-rebuild rule as rosters.
+_STATS_INPUT = re.compile(r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/player-stats/(\d{4})/(\d{2})\.json$")
 _SEASON_INPUT = re.compile(
     r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/(?:game-finality|rosters|schedules)/(\d{4})\.json|"
     r"leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/league\.json)$"
@@ -55,10 +57,14 @@ def select_targets(
         if not path or path.startswith("/") or ".." in Path(path).parts or "\\" in path:
             raise ValueError(f"Invalid changed path: {path!r}")
         weekly = _WEEK_INPUT.fullmatch(path)
-        if weekly:
-            year = int(weekly.group(1) or weekly.group(4))
-            leg = int(weekly.group(2) or weekly.group(5))
-            league = weekly.group(3)
+        stats = _STATS_INPUT.fullmatch(path)
+        if weekly or stats:
+            if stats:
+                year, leg, league = int(stats.group(1)), int(stats.group(2)), None
+            else:
+                year = int(weekly.group(1) or weekly.group(4))
+                leg = int(weekly.group(2) or weekly.group(5))
+                league = weekly.group(3)
             # NFL history feeds rolling projections and calibration across
             # seasons. Rebuild this week and all later scored weeks, including
             # future seasons; league matchups are week-local by contrast.

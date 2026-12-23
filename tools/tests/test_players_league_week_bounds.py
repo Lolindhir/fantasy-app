@@ -33,7 +33,7 @@ def write(root: Path, structure, final_weeks, incomplete_stats_weeks=()) -> None
     schedules.mkdir(parents=True)
     games = [{"GameType": "REG", "Week": w, "HomeTeam": "AAA", "AwayTeam": "BBB"} for w, _ in final_weeks]
     (schedules / f"{SEASON}.json").write_text(json.dumps({"Games": games}), encoding="utf-8")
-    stats = root / "data-source/nfl/player-stats" / str(SEASON)
+    stats = root / "data-canonical/nfl/player-stats" / str(SEASON)
     stats.mkdir(parents=True)
     for week, _ in final_weeks:
         teams = ["AAA"] if week in incomplete_stats_weeks else ["AAA", "BBB"]
@@ -62,7 +62,7 @@ class WeekBoundsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write(root, {"ExpectedLastLeagueWeek": 17, "PlayoffStartWeek": 14}, [(1, True), (2, True)])
-            (root / "data-source/nfl/player-stats" / str(SEASON) / "02.json").unlink()
+            (root / "data-canonical/nfl/player-stats" / str(SEASON) / "02.json").unlink()
             result = scoring.resolve_league_week_bounds(root, LEAGUE, SEASON)
         self.assertEqual(1, result["FinalScoredWeek"])
 

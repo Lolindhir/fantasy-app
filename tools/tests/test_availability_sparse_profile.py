@@ -91,9 +91,9 @@ class AvailabilitySparseProfileTest(unittest.TestCase):
         observed_at = "2026-01-01T00:00:00Z"
         with tempfile.TemporaryDirectory() as tmp:
             sparse = materialize(Path(tmp) / "sparse", profile())
-            full = materialize(Path(tmp) / "full", ["/tools/", "/data-source/", "/data-meta/"])
-            self.assertFalse((sparse / "data-source" / "nfl" / "player-stats").exists())
-            self.assertTrue((full / "data-source" / "nfl" / "player-stats").exists())
+            full = materialize(Path(tmp) / "full", ["/tools/", "/data-source/", "/data-canonical/", "/data-meta/"])
+            self.assertFalse((sparse / "data-canonical" / "nfl" / "player-stats").exists())
+            self.assertTrue((full / "data-canonical" / "nfl" / "player-stats").exists())
             results = {}
             for name, tree in (("sparse", sparse), ("full", full)):
                 season = availability.current_source_season(tree)

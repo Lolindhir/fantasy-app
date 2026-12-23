@@ -316,7 +316,7 @@ class FinalActualCoverageGateTests(unittest.TestCase):
             {"GameType": "REG", "Week": 3, "HomeTeam": "AAA", "AwayTeam": "BBB"},
             {"GameType": "REG", "Week": 3, "HomeTeam": "CCC", "AwayTeam": "DDD"},
         ]})
-        write_json(root / "data-source/nfl/player-stats/2026/03.json", {
+        write_json(root / "data-canonical/nfl/player-stats/2026/03.json", {
             "Season": 2026, "Week": 3,
             "Records": [{"CanonicalPlayerID": f"p-{team}", "Team": team, "SeasonType": "REG",
                          "Stats": {"game_id": "g1"}} for team in covered_teams],

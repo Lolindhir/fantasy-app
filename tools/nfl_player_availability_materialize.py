@@ -45,6 +45,12 @@ def _snap_weeks(repo_root: Path, season: int) -> dict[int, dict]:
         repo_root, canonical_routing.SNAP_DATASET, season) if p.stem.isdigit()}
 
 
+def _stats_weeks(repo_root: Path, season: int) -> dict[int, dict]:
+    # #1618 M4a-2: the player-stats family lives under data-canonical; the owner checks the route.
+    return {int(p.stem): _load(p) for p in canonical_routing.week_partition_files(
+        repo_root, canonical_routing.STATS_DATASET, season) if p.stem.isdigit()}
+
+
 def serialize(document: dict) -> str:
     """Header fields indented, one record per line: reviewable diffs at a bounded size."""
     head = {k: v for k, v in document.items() if k != "Records"}
@@ -76,7 +82,7 @@ def build(repo_root: Path, season: int, derived_root: Path | None = None) -> dic
         injuries=_load(injury_path) if injury_path.is_file() else None,
         rosters=_weeks(nfl / "weekly-rosters" / str(season)),
         snap_counts=_snap_weeks(repo_root, season),
-        player_stats=_weeks(nfl / "player-stats" / str(season)),
+        player_stats=_stats_weeks(repo_root, season),
         schedule=_load(nfl / "schedules" / f"{season}.json"),
         finality=_load(nfl / "game-finality" / f"{season}.json"),
         player_pfr_tokens=pfr_tokens(nfl),

@@ -43,7 +43,7 @@ def build(root: Path, *, scored: int, final_weeks, stats: dict[int, tuple[str, .
     ]
     write(root / f"data-source/nfl/schedules/{SEASON}.json", {"Games": games})
     for week, teams in stats.items():
-        write(root / f"data-source/nfl/player-stats/{SEASON}/{week:02d}.json",
+        write(root / f"data-canonical/nfl/player-stats/{SEASON}/{week:02d}.json",
               {"Records": [{"Team": team, "SeasonType": "REG"} for team in teams]})
 
 
@@ -67,6 +67,24 @@ class SyntheticTimelineTest(unittest.TestCase):
         step = self.resolve(scored=7, final_weeks=set(range(1, 8)), stats={**done, 7: TEAMS})
         self.assertEqual((7, 7), (step["LeagueScoredWeek"], step["StatsFinalWeek"]))
         self.assertEqual([], step["Weeks"][6]["Pending"])
+
+    def test_sparse_checkout_without_stats_family_means_no_stats_evidence(self):
+        # #1618 M4a-2: the League Live Standings job checks out no player-stats family.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, scored=3, final_weeks=set(range(1, 4)), stats={})
+            self.assertFalse((root / "data-canonical/nfl/player-stats").exists())
+            step = resolve_week_finality(root, LEAGUE, SEASON)
+            self.assertEqual((3, 0), (step["LeagueScoredWeek"], step["StatsFinalWeek"]))
+
+    def test_wrong_or_double_stats_route_still_fails_closed(self):
+        from canonical_routing import CombineRoutingError
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, scored=3, final_weeks=set(range(1, 4)), stats={1: TEAMS})
+            write(root / f"data-source/nfl/player-stats/{SEASON}/01.json", {"Records": []})
+            with self.assertRaises(CombineRoutingError):
+                resolve_week_finality(root, LEAGUE, SEASON)
 
     def test_stats_before_league_scoring(self):
         step = self.resolve(scored=0, final_weeks={1}, stats={1: TEAMS})

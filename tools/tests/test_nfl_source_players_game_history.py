@@ -50,13 +50,13 @@ class GameHistoryFixture:
         ]})
         write(self.root, f"data-source/nfl/game-finality/{SEASON}.json", {"Season": SEASON, "Weeks": [
             {"GameType": "REG", "Week": 1, "WeekFinal": True}, {"GameType": "REG", "Week": 2, "WeekFinal": False}]})
-        write(self.root, f"data-source/nfl/player-stats/{SEASON}/01.json", {"Season": SEASON, "Week": 1, "Records": [
+        write(self.root, f"data-canonical/nfl/player-stats/{SEASON}/01.json", {"Season": SEASON, "Week": 1, "Records": [
             stat_row(QB, "LA", "2026_01_SF_LA", 1, "QB", attempts=30, completions=20, passing_yards=300, passing_tds=3,
                      passing_interceptions=0, carries=1, rushing_yards=-2),
             stat_row(KR, "SF", "2026_01_SF_LA", 1, "K", fg_att=2, fg_made=1, fg_missed=1, fg_long=44, pat_att=3, pat_made=3),
             stat_row(RB, "SF", "2026_01_SF_LA", 1, "RB", carries=3, rushing_yards=4, targets=2, receptions=1, receiving_yards=5),
         ]})
-        write(self.root, f"data-source/nfl/player-stats/{SEASON}/02.json", {"Season": SEASON, "Week": 2, "Records": [
+        write(self.root, f"data-canonical/nfl/player-stats/{SEASON}/02.json", {"Season": SEASON, "Week": 2, "Records": [
             stat_row(RB, "SF", "2026_02_LA_SF", 2, "RB", carries=5, rushing_yards=11),
         ]})
         write(self.root, f"data-canonical/nfl/snap-counts/{SEASON}/01.json", {"Season": SEASON, "Week": 1, "Records": [
@@ -170,7 +170,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(counters["games_skipped_points_unavailable"], 1)
 
     def test_game_missing_in_schedule_fails_closed(self) -> None:
-        write(self.fx.root, f"data-source/nfl/player-stats/{SEASON}/03.json", {"Season": SEASON, "Week": 3, "Records": [
+        write(self.fx.root, f"data-canonical/nfl/player-stats/{SEASON}/03.json", {"Season": SEASON, "Week": 3, "Records": [
             stat_row(RB, "SF", "2026_03_XX_YY", 3, "RB", carries=1)]})
         with self.assertRaises(gh.GameHistoryError):
             self.fx.build()

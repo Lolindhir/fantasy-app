@@ -95,7 +95,7 @@ DRAFT_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 # #1618 M4a-1: the NFL snap-counts family (data-canonical/nfl/snap-counts/<season>/<week>.json).
 SNAP_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 # #1618 M4a-2 flips this to CANONICAL together with the 587 player-stats files.
-STATS_ROUTING = FamilyRouting(RouteMode.LEGACY)
+STATS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
 
 def _week_routing(dataset: str) -> FamilyRouting:

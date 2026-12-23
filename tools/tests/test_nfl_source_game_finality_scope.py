@@ -400,7 +400,7 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             audit_path.parent.mkdir(parents=True, exist_ok=True)
             audit_sentinel = '{"sentinel":"full-audit"}\n'
             audit_path.write_text(audit_sentinel, encoding="utf-8")
-            foreign_path = root / "data-source/nfl/player-stats/2026/01.json"
+            foreign_path = root / "data-canonical/nfl/player-stats/2026/01.json"
             foreign_path.parent.mkdir(parents=True, exist_ok=True)
             foreign_sentinel = '{"sentinel":"foreign"}\n'
             foreign_path.write_text(foreign_sentinel, encoding="utf-8")

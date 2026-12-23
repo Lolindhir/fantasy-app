@@ -989,7 +989,7 @@ def _final_actual_inputs(
     if not week_final:
         return False, {}, {}
 
-    stats_path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+    stats_path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
     if not stats_path.exists():
         return False, {}, {}
     # Shared week-final definition (ADR-071, #897): an incomplete stats partition (teams missing)

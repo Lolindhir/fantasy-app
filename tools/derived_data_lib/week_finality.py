@@ -21,6 +21,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 
 NFL_REGULAR_SEASON_MAX_WEEK = 18
@@ -128,7 +129,11 @@ def _playing_teams(repo_root: Path, season: int) -> dict[int, set[str]] | None:
 
 
 def _stats_complete(repo_root: Path, season: int, week: int, playing: dict[int, set[str]] | None) -> bool:
-    stats_path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+    # #1618 M4a-2: deliberately an optional reader. League Live's Standings job checks out a sparse
+    # tree without the stats family (it needs LeagueScoredWeek only), so an absent family means
+    # "no stats evidence" (NflStatsComplete false), exactly as before. A wrong or double route
+    # still fails closed in the writer-side owner call.
+    stats_path = canonical_routing.week_partition_path(repo_root, canonical_routing.STATS_DATASET, season, week)
     if playing is None or not stats_path.is_file():
         return False
     covered = {

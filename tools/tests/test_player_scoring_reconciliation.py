@@ -164,7 +164,7 @@ class PlayerScoringReconciliationTests(unittest.TestCase):
 
 class RealCanonicalLeagueEvidenceTest(unittest.TestCase):
     def test_2025_w06_caleb_canonical_nfl_scoring_matches_expected_exception(self):
-        if not (REPO_ROOT / "data-source/nfl/player-stats/2025").exists():
+        if not (REPO_ROOT / "data-canonical/nfl/player-stats/2025").exists():
             self.skipTest("Full canonical NFL source not mounted")
         from historical_fantasy_scoring_parity import build_parity_report
 
