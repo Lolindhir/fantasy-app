@@ -117,7 +117,7 @@ C (mehrjährige Verträge) wird nicht empfohlen. Der Dead Cap in 3.5 übernimmt 
 3. Was passiert, wenn ein Team an der Cap Deadline über dem Cap liegt (Sanktion, Frist, Zwangs-Cut durch den Commissioner). Wird hier bewusst nicht vorgeschlagen.
 4. Cap in der Saison: Robert: 100 % mit automatischem Dead Cap für den Überzug am Saisonende (fester Betrag, bestätigt); Alternative 110 % mit Prüfung. Empfohlen: Move über 110 % ungültig; ab Rookie Draft gilt der Puffer (Treppe 100/110 % ohne 125-%-Stufe, Robert bestätigt noch).
 5. Zählen IR- und Taxi-Spieler voll? Empfehlung ja, damit es keine Lücke gibt.
-6. Dead Cap als Aufschlag (empfohlen) oder als Retained Salary wie im Konzeptpapier (neues Team zahlt nur den Rest).
+6. Dead Cap als Aufschlag: entschieden [Robert, 23.12.2026: neues Team zahlt das volle Gehalt, um es einfach zu halten].
 7. Exakte Preisparameter (Kurve, Elite-Aufschlag) vor der Umsetzung, mit einer Gehaltsliste für 2027 zur Prüfung durch die Liga.
 8. Ratifizierung des Nordsterns ist getrennt davon offen.
 

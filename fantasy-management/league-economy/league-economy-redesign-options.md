@@ -526,4 +526,6 @@ Die Forschung in Issue #1344 hat die Pakete als vollständige Systeme simuliert 
 
 **Cap in der Saison (Robert 23.12.2026 abends):** immer 100 %; der Überzug am Saisonende wird als fester Betrag automatisch zu Dead Cap für die nächste Cap Deadline (dazu Dead Cap aus Cuts in der Offseason), ohne Prüfung durch den Commissioner. Alternative: Puffer 110 % mit Prüfung. **Puffer und Drafts (frühere Fassung, Alternative):** 110 % in der Saison; Cap Deadline unter 100 % vor dem Rookie Draft, ab dem Rookie Draft gilt der Puffer einschließlich der Drafts; ein Move über 110 % ist ungültig. Alternative für die Liga: keine Grenze.
 
-**Noch offen für die Liga:** Startzeitpunkt und Übergang, Treppe nach den Drafts (empfohlen ohne 125-%-Stufe), Dead Cap als Aufschlag oder Retained Salary, Anrechnung von IR und Taxi, exakte Preisparameter. Die Abschnitte 1 bis 10 bleiben als Hintergrund gültig; Abschnitt 10 beschreibt den Stand vom Oktober.
+**Entschieden (Robert 23.12.2026):** Dead Cap als Aufschlag, das neue Team zahlt das volle Gehalt. Mit dem Cap von 100 % und dem automatischen Überzug am Saisonende braucht es keine Treppe nach den Drafts; Rookie Draft und Free Agent Draft zählen einfach in den Überzug.
+
+**Noch offen für die Liga:** Startzeitpunkt und Übergang, Anrechnung von IR und Taxi, exakte Preisparameter. Die Abschnitte 1 bis 10 bleiben als Hintergrund gültig; Abschnitt 10 beschreibt den Stand vom Oktober.
