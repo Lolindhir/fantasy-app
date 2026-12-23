@@ -193,7 +193,9 @@ def _build_nfl_injuries(root: Path) -> int:
     so resolve that existing audit-owned Source link before reading; Derived
     output always stays inside the shadow, never in the real repository.
     """
-    source_root = (root / DATA_SOURCE_ROOT).resolve().parent
+    # data-source in the shadow is a real directory of symlinked children (strict family
+    # owner); the real repository root was recorded when the shadow was prepared.
+    source_root = _REAL_SOURCE_ROOTS.get(root.resolve(), (root / DATA_SOURCE_ROOT).resolve().parent)
     written = 0
     for season in discover_injury_seasons(root):
         relative = f"{DATA_DERIVED_ROOT}/{NFL_INJURIES}/{season}.json"
@@ -399,7 +401,11 @@ def _classify(empty: dict[str, Any], normal: dict[str, Any], published: dict[str
     return result
 
 
+_REAL_SOURCE_ROOTS: dict[Path, Path] = {}
+
+
 def _prepare(shadow: Path, source: Path, *, published: bool) -> None:
+    _REAL_SOURCE_ROOTS[shadow.resolve()] = source.resolve()
     (shadow / DATA_META_ROOT).symlink_to(source / DATA_META_ROOT, target_is_directory=True)
     mirror_data_roots(source, shadow)
     (shadow / "public/data").mkdir(parents=True)
