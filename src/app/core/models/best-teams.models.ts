@@ -13,6 +13,13 @@ export interface BestTeamTeamPoints {
   Points: number;
 }
 
+export interface BestTeamAlternative {
+  CanonicalPlayerID: string;
+  PlayerID: string | null;
+  Name: string | null;
+  Picture?: string | null;
+}
+
 export interface BestTeamLineupEntry {
   SlotID: string;
   CanonicalPlayerID: string;
@@ -25,6 +32,8 @@ export interface BestTeamLineupEntry {
   PositionTie?: boolean;
   /** Canonical IDs of players with exactly equal points for this slot. */
   EqualSwaps?: string[];
+  /** The same alternatives with display fields (name, picture, Sleeper ID), in EqualSwaps order. */
+  EqualSwapPlayers?: BestTeamAlternative[];
   /** League scope only: the teams that earned the points, with their share. */
   Teams?: BestTeamTeamPoints[];
 }

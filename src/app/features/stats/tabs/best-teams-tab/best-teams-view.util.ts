@@ -37,6 +37,8 @@ export interface BestTeamRow {
   teams: { teamId: number; points: number }[];
   /** Players with exactly equal points for this slot. */
   tieCount: number;
+  /** The tied players themselves (name, picture), when the published document carries them. */
+  alternatives: { canonicalId: string; playerId: string | null; name: string; picture: string | null; position: string | null }[];
 }
 
 export interface BestTeamView {
@@ -88,7 +90,7 @@ export function buildBestTeamView(doc: BestTeamsReadModel | null | undefined, qu
   const rows: BestTeamRow[] = doc.Slots.map(slot => {
     const entry = bySlot.get(slot.SlotID);
     if (!entry) {
-      return { slotId: slot.SlotID, eligible: slot.EligiblePositions, player: null, points: null, teams: [], tieCount: 0 };
+      return { slotId: slot.SlotID, eligible: slot.EligiblePositions, player: null, points: null, teams: [], tieCount: 0, alternatives: [] };
     }
     return {
       slotId: slot.SlotID,
@@ -102,7 +104,14 @@ export function buildBestTeamView(doc: BestTeamsReadModel | null | undefined, qu
       },
       points: entry.Points,
       teams: (entry.Teams ?? []).map(team => ({ teamId: team.TeamID, points: team.Points })),
-      tieCount: entry.EqualSwaps?.length ?? 0
+      tieCount: entry.EqualSwaps?.length ?? 0,
+      alternatives: (entry.EqualSwapPlayers ?? []).map(other => ({
+        canonicalId: other.CanonicalPlayerID,
+        playerId: other.PlayerID ?? null,
+        name: other.Name?.trim() || 'Unknown player',
+        picture: other.Picture ?? null,
+        position: null
+      }))
     };
   });
   return { points: selection.Points, rows, unfilledCount: rows.filter(row => row.player === null).length };

@@ -22,7 +22,7 @@ function doc(season: number, overrides: Partial<BestTeamsReadModel> = {}): BestT
       {
         Scope: 'league', Metric: 'ScoredPoints', Period: { Kind: 'phase', Phase: 'regular' }, Points: 30.5, UnfilledSlotIDs: ['TE-1'],
         Lineup: [
-          { SlotID: 'RB-1', CanonicalPlayerID: 'c2', PlayerID: '2', Name: 'Runner', Position: 'RB', Points: 10.5, EqualSwaps: ['c9'], Teams: [{ TeamID: 7, Points: 6 }, { TeamID: 8, Points: 4.5 }] },
+          { SlotID: 'RB-1', CanonicalPlayerID: 'c2', PlayerID: '2', Name: 'Runner', Position: 'RB', Points: 10.5, EqualSwaps: ['c9'], EqualSwapPlayers: [{ CanonicalPlayerID: 'c9', PlayerID: '9', Name: 'Twin Runner', Picture: null }], Teams: [{ TeamID: 7, Points: 6 }, { TeamID: 8, Points: 4.5 }] },
           { SlotID: 'QB-1', CanonicalPlayerID: 'c1', PlayerID: '1', Name: 'Passer', Position: 'QB', Points: 20, Teams: [{ TeamID: 7, Points: 20 }] }
         ]
       },
@@ -47,6 +47,7 @@ describe('best teams view', () => {
     expect(view.unfilledCount).toBe(1);
     expect(view.points).toBe(30.5); // as published, never summed here
     expect(view.rows[1].tieCount).toBe(1);
+    expect(view.rows[1].alternatives.map(other => other.name)).toEqual(['Twin Runner']);
     expect(view.rows[1].teams).toEqual([{ teamId: 7, points: 6 }, { teamId: 8, points: 4.5 }]);
   });
 
@@ -105,7 +106,8 @@ describe('BestTeamsTabComponent', () => {
     expect(Array.from(root.querySelectorAll('.bt__slot')).map(node => node.textContent?.trim())).toEqual(['QB 1', 'RB 1', 'TE 1']);
     expect(root.querySelector('.bt__total strong')?.textContent).toContain('30.5');
     expect(root.querySelector('.bt__none')?.textContent).toContain('No eligible player');
-    expect(root.querySelector('.bt__tie')?.textContent).toContain('Tied with 1 other player');
+    expect(root.querySelector('.bt__tie')?.textContent).toContain('Tied');
+    expect(root.querySelector('.bt__alt-name')?.textContent).toContain('Twin Runner');
   });
 
   it('lists the current and archived seasons, newest first', () => {

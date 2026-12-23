@@ -12,6 +12,7 @@ Usage:
   best_teams_app_publish.py write [--league ID] [--scope current|history|all] [--fail-on-error]
 
 The App files carry the product document unchanged. Additions are display fields only, nothing is selected or computed:
+  * a lineup entry with equal-point alternatives: ``EqualSwapPlayers`` (CanonicalPlayerID, PlayerID, Name, Picture of each, same order as EqualSwaps);
   * every lineup entry: ``PlayerID`` (Sleeper, the App key; null when the canonical player has no unique Sleeper ID), ``Name`` and ``Picture``;
   * every team-scoped selection: ``TeamID`` of that season;
   * every league-wide lineup entry: ``Teams``, the rosters that earned points for that player in the phase and metric (``TeamID`` of that season and the
@@ -122,6 +123,10 @@ def render(document: dict[str, Any], teams: dict[str, int], join: dict[tuple[str
         lineup = []
         for entry in selection.get("Lineup", []):
             shown = {**entry, **display.lookup(entry["CanonicalPlayerID"], season)}
+            if entry.get("EqualSwaps"):
+                shown["EqualSwapPlayers"] = [
+                    {"CanonicalPlayerID": other, **display.lookup(other, season)} for other in entry["EqualSwaps"]
+                ]
             if league_wide:
                 shown["Teams"] = list(join.get((entry["CanonicalPlayerID"], phase, selection["Metric"]), []))
             lineup.append(shown)

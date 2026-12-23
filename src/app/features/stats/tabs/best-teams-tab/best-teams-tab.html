@@ -48,7 +48,18 @@
                   <span *ngIf="player.position" class="bt__chip" [ngStyle]="player.position | positionStyle">{{ player.position }}</span>
                 </span>
               </button>
-              <span class="bt__tie" *ngIf="row.tieCount > 0">Tied with {{ row.tieCount }} other {{ row.tieCount === 1 ? 'player' : 'players' }}</span>
+              <span class="bt__alts" *ngIf="row.alternatives.length > 0">
+                <span class="bt__tie">Tied</span>
+                <button type="button" class="bt__alt" *ngFor="let other of row.alternatives" (click)="openPlayer(other)" [attr.aria-label]="'Open player details for ' + other.name">
+                  <span class="bt__ph bt__ph--small">
+                    <img *ngIf="other.picture" class="bt__photo" [src]="other.picture" alt="" loading="lazy" decoding="async" />
+                    <span *ngIf="!other.picture" class="bt__photo bt__photo--fallback">?</span>
+                    <img *ngIf="nflLogo(other.playerId) as logo" class="bt__nfl" [src]="logo" alt="" />
+                  </span>
+                  <span class="bt__alt-name">{{ other.name }}</span>
+                </button>
+              </span>
+              <span class="bt__tie" *ngIf="row.tieCount > 0 && row.alternatives.length === 0">Tied with {{ row.tieCount }} other {{ row.tieCount === 1 ? 'player' : 'players' }}</span>
             </span>
             <span class="bt__teams" *ngIf="row.teams.length > 0">
               <span class="bt__team" *ngFor="let team of row.teams">
