@@ -107,7 +107,7 @@ describe('BestTeamsTabComponent', () => {
     expect(root.querySelector('.bt__total strong')?.textContent).toContain('30.5');
     expect(root.querySelector('.bt__none')?.textContent).toContain('No eligible player');
     expect(root.querySelector('.bt__tie')?.textContent).toContain('Tied');
-    expect(root.querySelector('.bt__alt-name')?.textContent).toContain('Twin Runner');
+    expect(root.querySelector('.bt__player .bt__pl:nth-of-type(2) strong')?.textContent).toContain('Twin Runner');
   });
 
   it('lists the current and archived seasons, newest first', () => {
