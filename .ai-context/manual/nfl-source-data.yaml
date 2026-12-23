@@ -430,9 +430,9 @@ canonicalOutputs:
   scheduleOdds: data-source/nfl/schedule-odds/<season>.json
   gameFinality: data-source/nfl/game-finality/<season>.json
   rosters: data-source/nfl/rosters/<season>.json
-  weeklyRosters: data-source/nfl/weekly-rosters/<season>/<week>.json
+  weeklyRosters: data-canonical/nfl/weekly-rosters/<season>/<week>.json
   playerStats: data-canonical/nfl/player-stats/<season>/<week>.json
-  specialTeamsFumbleEvents: data-source/nfl/special-teams-fumble-events/<season>/<week>.json
+  specialTeamsFumbleEvents: data-canonical/nfl/special-teams-fumble-events/<season>/<week>.json
   playerGameLongGains: data-source/nfl/player-game-long-gains/<season>.json
   snapCounts: data-canonical/nfl/snap-counts/<season>/<week>.json
   qbrWeek: data-source/nfl/qbr-week/<season>.json
@@ -668,7 +668,7 @@ specialTeamsFumbleEventContract:
   upstream: nflverse play-by-play csv.gz
   upstreamRetention: transient
   providerProjectionPath: data-source/providers/nflverse/special-teams-fumble-events/raw-<season>.json
-  canonicalPath: data-source/nfl/special-teams-fumble-events/<season>/<week>.json
+  canonicalPath: data-canonical/nfl/special-teams-fumble-events/<season>/<week>.json
   projectionRule: >
     Persist only nflverse PBP rows with special=1 and at least one forced-fumble
     or fumble-recovery player ID. Full play-by-play is not retained.
@@ -853,7 +853,7 @@ operationalDatasetEvaluation:
   rosters:
     recommendedRole: primary-canonical-for-nfl-membership
     canonicalSeasonPath: data-source/nfl/rosters/<season>.json
-    canonicalWeeklyPath: data-source/nfl/weekly-rosters/<season>/<week>.json
+    canonicalWeeklyPath: data-canonical/nfl/weekly-rosters/<season>/<week>.json
     primaryFor:
       - NFL-Teamzugehoerigkeit und saisonale Roster-Historie
       - In-Season-Teamwechsel ueber Weekly Rosters

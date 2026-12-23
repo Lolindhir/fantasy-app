@@ -150,7 +150,8 @@ def build_weekly_scores(
                     if record.get("CanonicalPlayerID") in wanted:
                         snaps[record["CanonicalPlayerID"]] += int(record.get("OffenseSnaps") or 0)
             events: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            events_path = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season) / stats_file.name
+            events_path = canonical_routing.week_partition_read_path(
+                repo_root, canonical_routing.FUMBLE_DATASET, season, int(stats_file.stem))
             events_ok = False
             if events_path.exists():
                 events_payload = read_json(events_path)

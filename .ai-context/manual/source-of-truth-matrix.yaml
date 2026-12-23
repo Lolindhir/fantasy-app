@@ -653,7 +653,7 @@ playerWeekFantasy:
   physicalOwner: data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<week>.json
   identity: CanonicalPlayerID + CanonicalLeagueID + Season + Week + ScoringProfile.SettingsHash
   primaryInputs:
-    weeklyPlayerAnchor: data-source/nfl/weekly-rosters/<season>/<week>.json
+    weeklyPlayerAnchor: data-canonical/nfl/weekly-rosters/<season>/<week>.json
     scoringProfile: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/league.json::ScoringSettings
     actualScoring: canonical NFL scoring evidence via tools/historical_fantasy_scoring.py
     projection: canonical historical scoring plus snap/usage evidence under the selected scoring profile

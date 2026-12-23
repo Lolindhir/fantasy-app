@@ -21,11 +21,11 @@ from team_week_performance_materialize import materialize as materialize_twp
 
 Target = tuple[str, int, int]
 _WEEK_INPUT = re.compile(
-    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/weekly-rosters/(\d{4})/(\d{2})\.json|"
-    r"leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/matchups/week-(\d+)\.json)$"
+    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/matchups/week-(\d+)\.json)$"
 )
-# #1618 M4a-2: the player-stats family lives under the canonical root; same forward-rebuild rule as rosters.
-_STATS_INPUT = re.compile(r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/player-stats/(\d{4})/(\d{2})\.json$")
+# #1618 M4a-2/M4b-1: the player-stats and weekly-rosters families live under the canonical root; same forward-rebuild rule.
+_STATS_INPUT = re.compile(
+    r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/(?:player-stats|weekly-rosters)/(\d{4})/(\d{2})\.json$")
 _SEASON_INPUT = re.compile(
     r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/(?:game-finality|rosters|schedules)/(\d{4})\.json|"
     r"leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/league\.json)$"
@@ -62,9 +62,7 @@ def select_targets(
             if stats:
                 year, leg, league = int(stats.group(1)), int(stats.group(2)), None
             else:
-                year = int(weekly.group(1) or weekly.group(4))
-                leg = int(weekly.group(2) or weekly.group(5))
-                league = weekly.group(3)
+                year, leg, league = int(weekly.group(2)), int(weekly.group(3)), weekly.group(1)
             # NFL history feeds rolling projections and calibration across
             # seasons. Rebuild this week and all later scored weeks, including
             # future seasons; league matchups are week-local by contrast.

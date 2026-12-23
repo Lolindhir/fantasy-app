@@ -23,9 +23,11 @@ COMBINE_DATASET = "nfl/combine"
 DRAFT_DATASET = "nfl/draft"
 SNAP_DATASET = "nfl/snap-counts"
 STATS_DATASET = "nfl/player-stats"
+ROSTER_DATASET = "nfl/weekly-rosters"
+FUMBLE_DATASET = "nfl/special-teams-fumble-events"
 _FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET})
 # Week-partitioned families: <root>/nfl/<family>/<season>/<week:02d>.json (#1618 M4a).
-_WEEK_FAMILIES = frozenset({SNAP_DATASET, STATS_DATASET})
+_WEEK_FAMILIES = frozenset({SNAP_DATASET, STATS_DATASET, ROSTER_DATASET, FUMBLE_DATASET})
 _SEASON_FILE = re.compile(r"([1-9][0-9]{3})\.json")
 _COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
@@ -96,11 +98,15 @@ DRAFT_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 SNAP_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 # #1618 M4a-2 flips this to CANONICAL together with the 587 player-stats files.
 STATS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+# #1618 M4b-1: weekly rosters and special-teams fumble events follow the same week-family owner.
+ROSTER_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+FUMBLE_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
 
 def _week_routing(dataset: str) -> FamilyRouting:
     # Resolved at call time so a replay checkout of a fixed pre-move commit can patch the routing.
-    routes = {SNAP_DATASET: SNAP_ROUTING, STATS_DATASET: STATS_ROUTING}
+    routes = {SNAP_DATASET: SNAP_ROUTING, STATS_DATASET: STATS_ROUTING,
+              ROSTER_DATASET: ROSTER_ROUTING, FUMBLE_DATASET: FUMBLE_ROUTING}
     if dataset not in routes:
         raise ValueError(f"Unsupported canonical week dataset: {dataset!r}")
     return routes[dataset]
@@ -418,6 +424,15 @@ def week_partition_files(
     return files
 
 
+def week_partition_family_seasons(
+    repo_root: Path, dataset: str, routing: "FamilyRouting | None" = None,
+) -> "list[Path]":
+    """Reader owner: the season directories of a week family (strict family check)."""
+    routing = routing or _week_routing(dataset)
+    family = _week_family_dir(repo_root, dataset, routing, require_family=True)
+    return sorted(p for p in family.iterdir() if p.is_dir() and not p.is_symlink())
+
+
 def family_relative_root(canonical: str) -> str:
     """Repository-relative root of an NFL canonical family by its short name (readiness/tooling)."""
     dataset = f"nfl/{canonical}"
@@ -458,7 +473,7 @@ def mirror_data_roots(source_root: Path, destination: Path, *, canonical: bool =
         except OSError:
             shutil.copy2(src, dst)
 
-    family_names = {SNAP_DATASET.split("/", 1)[1], STATS_DATASET.split("/", 1)[1]}
+    family_names = {d.split("/", 1)[1] for d in _WEEK_FAMILIES}
     base = Path(DATA_SOURCE_ROOT)
     for rel in (base, base / "nfl"):
         (destination / rel).mkdir(parents=True, exist_ok=True)

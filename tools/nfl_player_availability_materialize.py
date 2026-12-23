@@ -80,7 +80,8 @@ def build(repo_root: Path, season: int, derived_root: Path | None = None) -> dic
     return derive_nfl_player_availability(
         season,
         injuries=_load(injury_path) if injury_path.is_file() else None,
-        rosters=_weeks(nfl / "weekly-rosters" / str(season)),
+        rosters={int(p.stem): _load(p) for p in canonical_routing.week_partition_files(
+            repo_root, canonical_routing.ROSTER_DATASET, season) if p.stem.isdigit()},
         snap_counts=_snap_weeks(repo_root, season),
         player_stats=_stats_weeks(repo_root, season),
         schedule=_load(nfl / "schedules" / f"{season}.json"),
@@ -106,9 +107,9 @@ def materialize(repo_root: Path, season: int, *, out_root: Path | None = None, w
     }
 
 
-def _has_roster_status(season_dir: Path) -> bool:
+def _has_roster_status(repo_root: Path, season: int) -> bool:
     """A roster season is a signal source only when its status column is populated (older seasons carry no status)."""
-    first = next(iter(sorted(season_dir.glob("*.json"))), None)
+    first = next(iter(canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, season)), None)
     return first is not None and any(r.get("Status") is not None for r in _load(first).get("Records", []))
 
 
@@ -118,8 +119,8 @@ def discover_seasons(repo_root: Path, derived_root: Path | None = None) -> list[
     derived = derived_root or (repo_root / DATA_DERIVED_ROOT)
     injury = {int(p.stem) for p in (derived / "nfl-injuries").glob("*.json") if p.stem.isdigit()}
     rostered = {
-        int(p.name) for p in ((nfl / "weekly-rosters").iterdir() if (nfl / "weekly-rosters").is_dir() else ())
-        if p.name.isdigit() and _has_roster_status(p)
+        int(p.name) for p in canonical_routing.week_partition_family_seasons(repo_root, canonical_routing.ROSTER_DATASET)
+        if p.name.isdigit() and _has_roster_status(repo_root, int(p.name))
     }
     scheduled = {int(p.stem) for p in (nfl / "schedules").glob("*.json") if p.stem.isdigit()}
     finals = {int(p.stem) for p in (nfl / "game-finality").glob("*.json") if p.stem.isdigit()}

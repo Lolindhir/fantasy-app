@@ -13,7 +13,7 @@
     },
     {
       "id": "recaps-roster",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
       "caller": "tools/derived_data_lib/historical_pregame_inputs.py:_weekly_roster_rows",
@@ -202,7 +202,7 @@
     },
     {
       "id": "population-weekly-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:roster_basis",
@@ -445,7 +445,7 @@
     },
     {
       "id": "historical-position-weekly",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/team_week_performance_sources.py:_read_json",
       "caller": "tools/team_week_performance_sources.py:resolve_week_positions",
@@ -553,7 +553,7 @@
     },
     {
       "id": "context-weekly-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:weekly_assignment_map",
@@ -1075,7 +1075,7 @@
     },
     {
       "id": "pwf-required-roster",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1111,7 +1111,7 @@
     },
     {
       "id": "pwf-required-events",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/special-teams-fumble-events/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1138,7 +1138,7 @@
     },
     {
       "id": "pwf-fit-events",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/special-teams-fumble-events/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
@@ -1543,7 +1543,7 @@
     },
     {
       "id": "players-scoring-events",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/special-teams-fumble-events/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:build_weekly_scores",

@@ -450,7 +450,7 @@ class TrackedReferenceEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             paths = {
-                "data-source/nfl/weekly-rosters/2025/01.json": [
+                "data-canonical/nfl/weekly-rosters/2025/01.json": [
                     {"CanonicalPlayerID": a, "OtherID": a},
                     {"CanonicalPlayerID": c},
                 ],
@@ -473,7 +473,7 @@ class TrackedReferenceEvidenceTests(unittest.TestCase):
             self.assertEqual([b], report["IDsWithoutObservedReferences"])
             self.assertEqual(6, report["LexicalOccurrences"])
             by_path = {row["Path"]: row for row in report["Files"]}
-            source = by_path["data-source/nfl/weekly-rosters/2025/01.json"]
+            source = by_path["data-canonical/nfl/weekly-rosters/2025/01.json"]
             self.assertTrue(source["CanonicalNFLReaderScope"])
             refs = {row["CanonicalPlayerID"]: row for row in source["References"]}
             self.assertEqual(1, refs[a]["CanonicalFieldOccurrences"])

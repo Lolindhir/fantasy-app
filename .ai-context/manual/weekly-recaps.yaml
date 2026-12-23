@@ -108,13 +108,13 @@ selectionRules:
 inputs:
   - matchup_context.resolve (tools/derived_data_lib/matchup_context.py)
   - tools/derived_data_lib/nfl_schedule_games.py build_schedule (canonical schedule and finality)
-  - data-source/nfl/weekly-rosters/<season>/<WW>.json
+  - data-canonical/nfl/weekly-rosters/<season>/<WW>.json
   - data-source/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<n>.json
   - data-derived/league-standings/<CanonicalLeagueID>/<season>.json
   - data-derived/team-week-performance/<CanonicalLeagueID>/<season>/<WW>.json
   - tools/derived_data_lib/week_finality.py
   - data-meta/<CanonicalLeagueID>/metadata.json (league manifest and the models TeamRange, WinProb and WeeklyRecap)
-  - data-source/nfl/weekly-rosters, data-source/nfl/rosters and data-source/leagues/<CanonicalLeagueID>/seasons/<season>/league.json (RosterPositions) for the PlayerAwards positions and slots (weekly-recap-v2)
+  - data-canonical/nfl/weekly-rosters, data-source/nfl/rosters and data-source/leagues/<CanonicalLeagueID>/seasons/<season>/league.json (RosterPositions) for the PlayerAwards positions and slots (weekly-recap-v2)
 
 consumers:
   app: public/data/WeeklyRecaps.json and public/data/past_seasons/WeeklyRecaps/WeeklyRecaps_<season>.json via tools/weekly_recaps_app_publish.py (Angular reads them; no Fantasy Management reader)

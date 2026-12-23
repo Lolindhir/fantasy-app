@@ -111,8 +111,8 @@ def source_files(root: Path, league_id: str, season: int) -> list[tuple[str, Pat
     roster = rosters / f"{season}.json"
     used_season = season if roster.is_file() else season - 1
     files.append(("canonical_nfl_rosters", rosters / f"{used_season}.json"))
-    weekly_dir = root / "data-source" / "nfl" / "weekly-rosters" / str(used_season)
-    for path in sorted(weekly_dir.glob("*.json")) if weekly_dir.is_dir() else []:
+    # #1618 M4b-1: the weekly-rosters family has one route owner (tools/canonical_routing.py).
+    for path in canonical_routing.week_partition_files(root, canonical_routing.ROSTER_DATASET, used_season):
         files.append((f"canonical_nfl_weekly_rosters_{path.stem}", path))
     # #1618 M4: path adjustment only; the Draft route has one owner (tools/canonical_routing.py).
     draft = canonical_routing.existing_draft_partition(root, season)

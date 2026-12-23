@@ -283,8 +283,9 @@ class DeterminismTests(unittest.TestCase):
             games = [game(1, "AAA", "BBB")]
             (nfl / "schedules" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": games}))
             (nfl / "game-finality" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": [{"GameID": games[0]["GameID"], "Final": True}]}))
-            (nfl / "weekly-rosters" / str(SEASON)).mkdir(parents=True)
-            (nfl / "weekly-rosters" / str(SEASON) / "01.json").write_text(json.dumps({"Week": 1, "Records": [roster(player(1), "AAA", "RES", "R01")]}))
+            roster_dir = root / "data-canonical" / "nfl" / "weekly-rosters" / str(SEASON)
+            roster_dir.mkdir(parents=True)
+            (roster_dir / "01.json").write_text(json.dumps({"Week": 1, "Records": [roster(player(1), "AAA", "RES", "R01")]}))
             (nfl / "identities").mkdir(parents=True)
             (nfl / "identities" / "players.json").write_text(json.dumps({"Players": [
                 {"CanonicalPlayerID": player(1), "IDs": {"PFR": "OWN-1"}, "IDAliases": {"PFR": ["OWN-ALIAS"]}},
@@ -589,7 +590,7 @@ class PersistedStateGuard(unittest.TestCase):
             injuries = json.loads(injuries_path.read_text(encoding="utf-8")) if injuries_path.is_file() else None
             schedule = json.loads((nfl / "schedules" / f"{season}.json").read_text(encoding="utf-8"))
             rosters = {int(p.stem): json.loads(p.read_text(encoding="utf-8"))
-                       for p in sorted((nfl / "weekly-rosters" / str(season)).glob("*.json"))}
+                       for p in sorted((repo / "data-canonical" / "nfl" / "weekly-rosters" / str(season)).glob("*.json"))}
             expected = expected_population_keys(season, injuries=injuries, rosters=rosters, schedule=schedule,
                                                 healthy_positions=positions)
             witness = population.get("RecordKeysSha256")

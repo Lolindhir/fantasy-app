@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from league_matchup_roster_sources import partition_dir, partition_path
 
@@ -1009,7 +1010,7 @@ def resolve_historical_season(
 
     season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
     league_file = season_dir / "league.json"
-    roster_dir = repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season)
+    roster_dir = canonical_routing.week_partition_dir(repo_root, canonical_routing.ROSTER_DATASET, season) or Path("/nonexistent-weekly-rosters")
     if not league_file.is_file() or not partition_dir(season_dir).is_dir() or not roster_dir.is_dir():
         raise MatchupContextError(f"Historical FantasyGameContext {season} requires canonical league matchups, the canonical NFL schedule and canonical weekly NFL roster evidence.")
     league = _read(league_file, "Canonical league source")

@@ -85,7 +85,7 @@ function:
 inputs:
   leagueSource: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, members.json, rosters.json, matchups/week-<n>.json)
   nflSchedule: data-source/nfl/schedules/<season>.json plus data-source/nfl/game-finality/<season>.json (App game IDs through derived_data_lib/nfl_schedule_games.build_schedule, as in decision-windows.yaml)
-  weeklyRosters: data-source/nfl/weekly-rosters/<season>/<week>.json (history only; week-specific NFL team and position)
+  weeklyRosters: data-canonical/nfl/weekly-rosters/<season>/<week>.json (history only; week-specific NFL team and position)
   markets: data-derived/nfl-games/<season>.json (market-implied points; nullable)
   neutralTeamOrder: data-derived/league-standings/<CanonicalLeagueID>/<season>.json (All-Time Overall order, domain.yaml neutralOrdering)
   projections: data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<week>.json; the Sleeper player ID join goes through data-source/nfl/identities (IDs.Sleeper), as in tools/player_week_fantasy_app_publish.py

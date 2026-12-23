@@ -16,7 +16,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
 from ci_tier import deep_only  # noqa: E402
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
 from forecast_dependency_trace import (  # noqa: E402
     ROOTS, TraceError, classify_reads, load_rules, trace_python,
 )
@@ -216,7 +216,7 @@ class ForecastTraceTests(unittest.TestCase):
                      {"Teams": [{"CanonicalLeagueRosterID": "r", "EfficiencyPercent": 75}]})
             self.put(Path(DATA_SOURCE_ROOT, "leagues", league, "seasons", str(season), "matchups", "week-1.json"),
                      [{"RosterID": 1}])
-            self.put(Path(DATA_SOURCE_ROOT, "nfl", "weekly-rosters", str(season), "01.json"),
+            self.put(Path(DATA_CANONICAL_ROOT, "nfl", "weekly-rosters", str(season), "01.json"),
                      {"Records": [{"CanonicalPlayerID": "c"}]})
         child = (
             "from pathlib import Path; from derived_data_lib import season_statistics as s; "
@@ -432,6 +432,8 @@ assert resolve_loaded(path, rows) == [{'CanonicalPlayerID': 'live'},
         self.assertFalse(any(event.get("write") for event in result.events))
 
     def test_missing_roster_is_an_attempt_not_a_success(self):
+        # A missing week inside an existing family; an absent family is a routing error (#1618 M4b-1).
+        self.put(Path(DATA_CANONICAL_ROOT, "nfl", "weekly-rosters", "2025", "02.json"), {"Records": []})
         result = self.run_code("""
 from pathlib import Path
 from derived_data_lib.weekly_recaps import _weekly_roster_rows
@@ -493,7 +495,7 @@ assert games[1]['Projection'] is None
         self.put(availability, {"Records": []})
         self.put(ROOTS["source"] / "nfl" / "rosters" / (year + ".json"),
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
-        self.put(ROOTS["source"] / "nfl" / "weekly-rosters" / year / "01.json",
+        self.put(ROOTS["canonical"] / "nfl" / "weekly-rosters" / year / "01.json",
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
         self.put(ROOTS["canonical"] / "nfl" / "draft" / (year + ".json"),
                  {"Picks": [{"CanonicalPlayerID": "c1"}]})

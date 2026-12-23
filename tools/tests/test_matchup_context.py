@@ -78,7 +78,7 @@ class Fixture:
         ]
         self.write(self.root / f"data-source/nfl/schedules/{SEASON}.json", {"SchemaVersion": 2, "Season": SEASON, "Games": games})
         self.write_finality(g1=True, g2=False)
-        self.write(self.root / f"data-source/nfl/weekly-rosters/{SEASON}/01.json", {"SchemaVersion": 2, "Season": SEASON, "Week": 1, "Records": [
+        self.write(self.root / f"data-canonical/nfl/weekly-rosters/{SEASON}/01.json", {"SchemaVersion": 2, "Season": SEASON, "Week": 1, "Records": [
             {"CanonicalPlayerID": "NFLP-1", "Team": "AAA"}, {"CanonicalPlayerID": "NFLP-2", "Team": "AAA"}]})
 
     def close(self):
@@ -454,7 +454,7 @@ class ByeStarterTests(unittest.TestCase):
         self.write_roster(3, [("NFLP-1", "AAA"), ("NFLP-9", "EEE")])
 
     def write_roster(self, week, players):
-        self.fx.write(self.fx.root / f"data-source/nfl/weekly-rosters/{SEASON}/{week:02d}.json", {
+        self.fx.write(self.fx.root / f"data-canonical/nfl/weekly-rosters/{SEASON}/{week:02d}.json", {
             "SchemaVersion": 2, "Season": SEASON, "Week": week, "Records": [{"CanonicalPlayerID": p, "Team": t} for p, t in players]})
 
     def state(self):
@@ -465,7 +465,7 @@ class ByeStarterTests(unittest.TestCase):
         self.assertEqual("final", self.state())
 
     def test_a_missing_neighbour_roster_keeps_the_bye_unknown(self):
-        (self.fx.root / f"data-source/nfl/weekly-rosters/{SEASON}/03.json").unlink()
+        (self.fx.root / f"data-canonical/nfl/weekly-rosters/{SEASON}/03.json").unlink()
         self.assertEqual("unknown", self.state())
 
     def test_disagreeing_neighbour_teams_keep_the_bye_unknown(self):

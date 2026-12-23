@@ -68,8 +68,9 @@ class PopulationFixture:
             write(self.root, f"data-source/nfl/rosters/{SEASON}.json", records(roster))
         if previous_roster is not None:
             write(self.root, f"data-source/nfl/rosters/{SEASON - 1}.json", records(previous_roster))
+        (self.root / "data-canonical/nfl/weekly-rosters").mkdir(parents=True, exist_ok=True)
         if weekly:
-            write(self.root, f"data-source/nfl/weekly-rosters/{SEASON}/01.json", records(list(weekly)))
+            write(self.root, f"data-canonical/nfl/weekly-rosters/{SEASON}/01.json", records(list(weekly)))
         write(self.root, f"data-canonical/nfl/draft/{SEASON}.json", {"Picks": [{"CanonicalPlayerID": f"NFLP-{i}"} for i in draft]})
         write(self.root, f"data-source/leagues/{LEAGUE}/seasons/{SEASON}/rosters.json", [
             {"Players": [{"ProviderMappings": [{"Provider": "Sleeper", "ProviderPlayerID": i}]} for i in owned]}])

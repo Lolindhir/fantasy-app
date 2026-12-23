@@ -32,7 +32,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT, data_meta_dir  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 
 REPORT_VERSION = 1
@@ -301,7 +301,7 @@ def capture_tracked_reference_evidence(repo_root: Path, affected_ids: set[str], 
             # Match the existing resolve_loaded path scope, not an imagined
             # generic redirect policy for App, League, Derived or platform.
             reader_scope = (relative.suffix == ".json"
-                            and relative.parts[:2] == (DATA_SOURCE_ROOT, "nfl")
+                            and relative.parts[:2] in {(DATA_SOURCE_ROOT, "nfl"), (DATA_CANONICAL_ROOT, "nfl")}
                             and relative.parts[2] not in {"identities", "platform"})
             fields = Counter()
             if reader_scope:

@@ -48,7 +48,7 @@ class HistoricalDerivedSelectionTests(unittest.TestCase):
             changed_paths=["data-meta/nfl-reise/metadata.json"]), self.targets)
         self.assertEqual(pipeline.select_targets(
             self.targets, mode="incremental",
-            changed_paths=["data-source/nfl/weekly-rosters/2030/01.json"]), [])
+            changed_paths=["data-canonical/nfl/weekly-rosters/2030/01.json"]), [])
         with self.assertRaisesRegex(ValueError, "Invalid changed path"):
             pipeline.select_targets(self.targets, mode="incremental",
                                     changed_paths=["../data-source/nfl/foo.json"])

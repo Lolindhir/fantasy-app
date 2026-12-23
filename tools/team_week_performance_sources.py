@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from weekly_lineup_optimizer import StartingSlot
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 from league_matchup_roster_sources import MatchupPartitionMissing, MatchupRosterSourceError, matchup_path, read_partition
 from derived_data_lib.decision_windows import DecisionWindowsError, slot_definitions, slot_eligible
@@ -97,7 +98,7 @@ def resolve_week_positions(
     finalized same-season roster, then consistent finalized PRIOR NFL seasons.
     Never use mutable current player profiles or unfinalized season rosters.
     """
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/weekly-rosters" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, season, week)
     payload = _read_json(path)
     if not isinstance(payload, dict) or payload.get("Season") != season or payload.get("Week") != week:
         raise WeekSourceNotReady(f"NFL weekly roster season/week mismatch: {path}")

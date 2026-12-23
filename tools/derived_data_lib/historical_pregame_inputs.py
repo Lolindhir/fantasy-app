@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from league_matchup_roster_sources import MatchupPartitionMissing, MatchupRosterSourceError, partition_path, read_partition
 from .matchup_context import collection, value_of
@@ -92,7 +93,7 @@ def _load_matchup_rows(season_dir: Path, week: int) -> list[Any] | None:
 
 
 def _weekly_roster_rows(repo_root: Path, season: int, week: int) -> list[Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, season, week)
     try:
         document = _read(path, f"WeeklyRecaps canonical weekly-roster evidence for {season} Week {week}")
     except WeeklyRecapsError as exc:

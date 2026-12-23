@@ -115,7 +115,7 @@ jobs:
             [[ -e "$path" ]] || { echo "Missing required current-scope input: $path" >&2; exit 1; }
           done
           [[ ! -e "data-canonical/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
-          [[ ! -e "data-source/nfl/weekly-rosters" ]] || { echo "Historical rosters unexpectedly checked out" >&2; exit 1; }
+          [[ ! -e "data-canonical/nfl/weekly-rosters" ]] || { echo "Historical rosters unexpectedly checked out" >&2; exit 1; }
           echo "G5 current-scope sparse/blobless checkout verified (read-only; no downstream writer affected)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Setup Python
@@ -194,7 +194,7 @@ jobs:
             [[ -e "$path" ]] || { echo "Missing required current-scope input: $path" >&2; exit 1; }
           done
           [[ ! -e "data-canonical/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
-          [[ ! -e "data-source/nfl/weekly-rosters" ]] || { echo "Historical rosters unexpectedly checked out" >&2; exit 1; }
+          [[ ! -e "data-canonical/nfl/weekly-rosters" ]] || { echo "Historical rosters unexpectedly checked out" >&2; exit 1; }
           echo "G5 current-scope sparse/blobless checkout verified (read-only; no downstream writer affected)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Setup Python

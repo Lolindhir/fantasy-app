@@ -27,7 +27,7 @@ ABSENT_BOTH = ["package.json", "package-lock.json", "src/app/a.ts", "fantasy-man
 PLAYERS_ONLY = ["tools/players_app_publish.py", "data-derived/player-valuation/l/2026/week-01.json",
                 "data-source/nfl/identities/players.json", "data-source/nfl/platform/sleeper/players.json",
                 "data-canonical/nfl/player-stats/2025/1.json", "data-canonical/nfl/snap-counts/2026/1.json", "data-source/nfl/snap-counts/2025/1.json",
-                "data-source/nfl/weekly-rosters/2026/1.json", "data-source/nfl/special-teams-fumble-events/2024/1.json",
+                "data-canonical/nfl/weekly-rosters/2026/1.json", "data-canonical/nfl/special-teams-fumble-events/2024/1.json",
                 "data-source/nfl/qbr-week/2026.json", "data-source/nfl/rosters/2026.json", "data-canonical/nfl/draft/2026.json",
                 "data-source/nfl/player-profiles/nflverse.json", "data-source/nfl/player-game-long-gains/2026.json",
                 "public/data/Players.json"]

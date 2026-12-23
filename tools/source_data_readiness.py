@@ -142,10 +142,9 @@ def build_special_teams_fumble_historical_coverage(repo_root: Path, season: int)
     blocking_incomplete_weeks = [
         week for week in incomplete_weeks if week not in known_unavailable_week_numbers
     ]
-    season_dir = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season)
     partition_paths = {
         int(path.stem): path
-        for path in season_dir.glob("*.json")
+        for path in canonical_routing.week_partition_files(repo_root, canonical_routing.FUMBLE_DATASET, season)
         if path.stem.isdigit()
     }
     missing_weeks = [week for week in expected_weeks if week not in partition_paths]

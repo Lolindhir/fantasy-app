@@ -857,12 +857,12 @@ sharedDerivedData:
       outputPattern: data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<week>.json
       implementation: tools/player_week_fantasy_materialize.py
       inputs:
-        - data-source/nfl/weekly-rosters/<season>/<week>.json
+        - data-canonical/nfl/weekly-rosters/<season>/<week>.json
         - data-source/nfl/schedules/<season>.json
         - data-source/nfl/game-finality/<season>.json
         - data-canonical/nfl/player-stats/**
         - data-canonical/nfl/snap-counts/**
-        - data-source/nfl/special-teams-fumble-events/**
+        - data-canonical/nfl/special-teams-fumble-events/**
         - data-source/leagues/<CanonicalLeagueID>/seasons/<scoring-season>/league.json::ScoringSettings
       outputSemantics:
         - scoring-specific Actual

@@ -111,7 +111,7 @@ class SourceDataReadinessTests(unittest.TestCase):
         finalized: bool = True,
     ) -> None:
         self.write_json(
-            f"data-source/nfl/special-teams-fumble-events/{season}/{week:02d}.json",
+            f"data-canonical/nfl/special-teams-fumble-events/{season}/{week:02d}.json",
             {
                 "Season": season,
                 "Week": week,
