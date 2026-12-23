@@ -60,6 +60,7 @@ class SharedHistoricalInputTests(unittest.TestCase):
             season_dir = root / DATA_SOURCE_ROOT / "leagues" / "test" / "seasons" / "2025"
             self.assertIsNone(inputs._load_matchup_rows(season_dir, 1))
             self.assertEqual({}, inputs._pwf_projections(root, "test", 2025, 1))
+            (root / "data-canonical" / "nfl" / "weekly-rosters").mkdir(parents=True)
             with self.assertRaises(wr.EvidenceGap):
                 inputs._weekly_roster_rows(root, 2025, 1)
             target = root / DATA_DERIVED_ROOT / "player-week-fantasy" / "test" / "2025" / "01.json"
