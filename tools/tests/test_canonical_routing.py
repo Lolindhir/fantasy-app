@@ -9,7 +9,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from canonical_routing import (COMBINE_DATASET, COMBINE_ROUTING, FamilyRouting,
+from canonical_routing import (COMBINE_DATASET, COMBINE_ROUTING, CombineRoutingError, FamilyRouting,
+                               production_combine_paths,
                                RouteMode, preflight_accepted_combine)
 from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 
@@ -41,12 +42,10 @@ class CanonicalRoutingTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"Season": season, "Finalized": True, "Records": []}))
 
-    def preflight(self, routing=COMBINE_ROUTING):
+    def preflight(self, routing=FamilyRouting()):
         return preflight_accepted_combine(self.root, self.base, routing)
 
     def test_default_dormant_legacy_and_complete_inventory(self):
-        self.assertEqual(RouteMode.LEGACY, COMBINE_ROUTING.mode)
-        self.assertEqual(frozenset(), COMBINE_ROUTING.legacy_exceptions)
         snapshot = self.preflight()
         self.assertEqual({2024, 2025}, set(snapshot.partitions))
         self.assertEqual(self.legacy, snapshot.path_for(2024))
@@ -135,6 +134,36 @@ class CanonicalRoutingTests(unittest.TestCase):
         self.canonical.symlink_to(self.legacy)
         with self.assertRaises(ValueError):
             self.preflight()
+
+    def test_production_route_is_m3a_transition(self):
+        self.assertEqual(RouteMode.TRANSITION, COMBINE_ROUTING.mode)
+        self.assertNotIn(2024, COMBINE_ROUTING.legacy_exceptions)
+        self.assertEqual(set(range(2000, 2027)) - {2024}, set(COMBINE_ROUTING.legacy_exceptions))
+        self.assertEqual(Path("data-canonical/nfl/combine/2024.json"),
+                         COMBINE_ROUTING.relative_path(COMBINE_DATASET, 2024))
+        self.assertEqual(Path("data-source/nfl/combine/2025.json"),
+                         COMBINE_ROUTING.relative_path(COMBINE_DATASET, 2025))
+
+    def test_production_paths_resolve_both_routes_and_fail_closed(self):
+        routing = FamilyRouting(RouteMode.TRANSITION, frozenset({2025}))
+        self.write(self.canonical, 2024)
+        self.legacy.unlink()
+        paths = production_combine_paths(self.root, routing, {2024, 2025})
+        self.assertEqual(self.canonical, paths[2024])
+        self.assertEqual(self.legacy.parent / "2025.json", paths[2025])
+        # A recreated legacy copy is a second route.
+        self.write(self.legacy, 2024)
+        with self.assertRaises(CombineRoutingError):
+            production_combine_paths(self.root, routing, {2024, 2025})
+        self.legacy.unlink()
+        # Wrong route for an accepted season.
+        with self.assertRaises(CombineRoutingError):
+            production_combine_paths(self.root, FamilyRouting(RouteMode.TRANSITION, frozenset({2024, 2025})),
+                                     {2024, 2025})
+        # A new season has no approved route in transition (clear diagnostic), but is legacy-only fine.
+        with self.assertRaisesRegex(CombineRoutingError, "New Combine season.*2027.*M3b"):
+            production_combine_paths(self.root, routing, {2024, 2025, 2027})
+        self.assertIn(2027, production_combine_paths(self.root, FamilyRouting(), {2027}))
 
     def test_invalid_key_or_policy(self):
         for dataset, season in (("nflverse.combine", 2024), (COMBINE_DATASET, True),

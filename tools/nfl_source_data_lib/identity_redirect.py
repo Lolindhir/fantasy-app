@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
 
@@ -536,16 +536,17 @@ def read_json_resolved(path: Path, repo_root: Path) -> Any:
 def resolve_loaded(path: Path, payload: Any) -> Any:
     """Resolve retired CanonicalPlayerIDs of a payload read from a canonical NFL partition.
 
-    The repository root is derived from the path (the ancestor holding the data-source root);
+    The repository root is derived from the path (the ancestor holding the data-source or data-canonical root);
     files outside ``<data-source>/nfl`` and the identity files themselves are returned unchanged.
     """
     # Derive the logical namespace from the supplied path, not its symlink target.
     # Scratch/restore readers may link immutable source partitions into a separate
     # root; redirect inputs must be opened through that same root.
     parts = Path(os.path.abspath(path)).parts
-    if DATA_SOURCE_ROOT not in parts:
+    root_name = next((r for r in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT) if r in parts), None)
+    if root_name is None:
         return payload
-    index = len(parts) - 1 - parts[::-1].index(DATA_SOURCE_ROOT)
+    index = len(parts) - 1 - parts[::-1].index(root_name)
     tail = parts[index + 1 :]
     if len(tail) < 2 or tail[0] != "nfl" or tail[1] in {"identities", "platform"}:
         return payload
@@ -570,20 +571,33 @@ def _row_lists(value_: Any, path: tuple[str, ...] = ()):
 def scan_partition_collisions(
     repo_root: Path, redirect: Mapping[str, str], data_source_root: str = DATA_SOURCE_ROOT
 ) -> list[str]:
-    """R2 gate: files under data-source/nfl where resolving would merge two rows of one key.
+    """R2 gate: files under data-source/nfl and data-canonical/nfl where resolving would merge two rows of one key.
 
+    Both roots are scanned, so a partition moved to data-canonical (#1618 M3a) stays covered.
     Only files that mention a retired ID are parsed. Identity and platform files are skipped.
     Returns human-readable findings; an empty list means no collision.
     """
-    base = Path(repo_root) / data_source_root / "nfl"
     retired = set(redirect)
     findings: list[str] = []
-    if not retired or not base.is_dir():
-        return findings
+    roots = [data_source_root]
+    if data_source_root == DATA_SOURCE_ROOT:
+        roots.append(DATA_CANONICAL_ROOT)
+    for root in roots:
+        base = Path(repo_root) / root / "nfl"
+        if not retired or not base.is_dir():
+            continue
+        prefix = "" if root == data_source_root else f"{root}/"
+        findings.extend(_scan_base(base, retired, redirect, prefix))
+    return findings
+
+
+def _scan_base(base: Path, retired: set[str], redirect: Mapping[str, str], prefix: str) -> list[str]:
+    findings: list[str] = []
     for path in sorted(base.rglob("*.json")):
         relative = path.relative_to(base)
         if relative.parts[0] in {"identities", "platform"}:
             continue
+        label = prefix + relative.as_posix()
         text = path.read_text(encoding="utf-8-sig")
         hits = [h for h in _ID_PATTERN.findall(text) if h in retired]
         if not hits:
@@ -592,11 +606,11 @@ def scan_partition_collisions(
                             if _.group(1) in retired)
         if resolved_hits != len(hits):
             findings.append(
-                f"{relative.as_posix()} retired ID outside a CanonicalPlayerID field "
+                f"{label} retired ID outside a CanonicalPlayerID field "
                 f"({len(hits) - resolved_hits} occurrences); the resolver cannot translate it"
             )
         for list_path, rows in _row_lists(json.loads(text)):
             keys = tuple(f for f in _KEY_FIELDS if any(f in row for row in rows))
             for key in partition_collisions(rows, redirect, key_fields=keys):
-                findings.append(f"{relative.as_posix()} {'.'.join(list_path)} key={key!r}")
+                findings.append(f"{label} {'.'.join(list_path)} key={key!r}")
     return findings

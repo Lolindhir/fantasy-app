@@ -169,8 +169,11 @@ class CanonicalMigrationReplay(unittest.TestCase):
             # Once routing activates, retain explicit legacy shadow as the
             # reference for this regression; no obsolete production caller.
             def replay(commit):
-                if legacy_reference and COMBINE_ROUTING.mode is RouteMode.LEGACY:
-                    return materialize(root, datasets, force=False)
+                if legacy_reference:
+                    # Production routes Combine in transition since M3a; the reference arm is the
+                    # pre-M3a all-legacy layout, so route it explicitly.
+                    with mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting(RouteMode.LEGACY)):
+                        return materialize(root, datasets, force=False)
                 if identity_ledger_schema(root) == 2:
                     # Persisted V2 (#1768): the public writer always selects
                     # isolated V2, so the routed shadow must use the same mode.
