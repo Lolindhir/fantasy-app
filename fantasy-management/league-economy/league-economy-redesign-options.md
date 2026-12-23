@@ -516,12 +516,12 @@ Nicht umgekehrt.
 
 Die Forschung in Issue #1344 hat die Pakete als vollständige Systeme simuliert und mit den echten Kadern den Übergang 2027 gerechnet. Ergebnis und Regelvorschlag stehen im Detail in `benchmark/2026-12-23-cp8-5-gesamtbewertung-und-regelvorschlag.md`. Dieses Papier übernimmt nur die Kurzfassung; die Formeln bleiben in den Detailpapieren.
 
-**Empfehlung:** jährliches Leistungs-Salary mit Positionskritikalität für Veteranen, dreijährige Rookie-Verträge (100/125/150 %), volle Anrechnung aller gehaltenen Spieler, 45 Kaderplätze (Roberts Wahl; die Forschung hatte 40 empfohlen), Cap aus dem Markt mit Faktor 0,9, kein Dead Cap. Erst entscheidet die Liga über das Modell, danach getrennt über den Start (Robert bevorzugt 2028; Empfehlung: 2027 heutiges Salary mit 45 Plätzen). Konkrete Beispiele aus den heutigen Kadern: `benchmark/2026-12-23-cp8-6-beispiele-und-startoptionen.md`. Das entspricht am ehesten Paket A (Competitive Reload) ohne die Dead-Cap-Logik aus Abschnitt 3.
+**Empfehlung:** jährliches Leistungs-Salary mit Positionskritikalität für Veteranen, dreijährige Rookie-Verträge (100/125/150 %), volle Anrechnung aller gehaltenen Spieler, 45 Kaderplätze (Roberts Wahl; die Forschung hatte 40 empfohlen), Cap aus dem Markt mit Faktor 0,9, der das ganze Jahr bei jedem Add, Claim und Trade gilt, Rookie-Vertrag nur für das Draft-Team, kein Dead Cap. Erst entscheidet die Liga über das Modell, danach getrennt über den Start (Robert bevorzugt 2028; Empfehlung: 2027 heutiges Salary mit 45 Plätzen). Konkrete Beispiele aus den heutigen Kadern: `benchmark/2026-12-23-cp8-6-beispiele-und-startoptionen.md`. Das entspricht am ehesten Paket A (Competitive Reload) ohne die Dead-Cap-Logik aus Abschnitt 3.
 
-**Warum:** Die Kadergröße ist der stärkste Hebel gegen dauerhaft überlegene Kader, volle Anrechnung macht das Cap erst wirksam, und ein Dead Cap ändert in der Simulation nichts Messbares. Gutes Management zahlt sich in jedem geprüften System aus.
+**Warum:** Die Kadergröße ist der stärkste Hebel gegen dauerhaft überlegene Kader, volle Anrechnung macht das Cap erst wirksam, ein ganzjähriger Cap halbiert den Vorteil durch Waiver-Aufwand (`benchmark/2026-12-23-cp8-7-cap-ganzjaehrig-und-rookie-bindung.md`), und ein Dead Cap ändert in der Simulation nichts Messbares. Gutes Management zahlt sich in jedem geprüften System aus.
 
 **Alternative:** heutiges Salary mit 45 Plätzen. Einfacher, aber das Cap bindet dann praktisch nicht.
 
 **Fünf Finanzachsen (Empfehlung):** Seller Relief volles Gehalt; Buyer Burden volles Gehalt; Roster Capacity 45 Plätze plus Cap; ligaweite Schuld keine; spätere Rückzahlung keine.
 
-**Noch offen für die Liga:** Startzeitpunkt und Übergang, Folge eines Cap-Verstoßes, Prüfung während der Saison, Anrechnung von IR und Taxi, exakte Preisparameter. Die Abschnitte 1 bis 10 bleiben als Hintergrund gültig; Abschnitt 10 beschreibt den Stand vom Oktober.
+**Noch offen für die Liga:** Startzeitpunkt und Übergang, Folge eines Cap-Verstoßes, Anrechnung von IR und Taxi, exakte Preisparameter. Die Abschnitte 1 bis 10 bleiben als Hintergrund gültig; Abschnitt 10 beschreibt den Stand vom Oktober.

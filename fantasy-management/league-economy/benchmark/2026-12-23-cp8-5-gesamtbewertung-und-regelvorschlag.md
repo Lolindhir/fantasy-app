@@ -74,6 +74,7 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 - Jahr 1 aus 65 % Fantasy-Rookie-Draft und 35 % NFL-Draft auf Basis des Vorjahres-Caps [bestätigt].
 - Jahr 2 = 125 %, Jahr 3 = 150 % des Jahr-1-Gehalts, ab Jahr 4 Veteranen-Salary [bestätigt].
 - **Übergang:** Rookies der Jahrgänge 2025 und 2026 bekommen rückwirkend einen Rookie-Vertrag, als wären sie unter dem neuen System gedraftet (Variante T1) [Empfehlung]. Das verhindert, dass ein Breakout im zweiten Jahr sofort voll bezahlt wird (Beispiel Jeremiyah Love 2027: 2,2 Mio. statt 17,2 Mio.).
+- Ein Rookie-Vertrag entsteht nur durch den Rookie Draft und geht per Trade mit. Wird der Spieler gecuttet, endet er; wer ihn danach verpflichtet, zahlt das normale Gehalt [Empfehlung mit geringem Gewicht, CP8.7].
 - Die Rookie-Draft-Reihenfolge bleibt wie bestätigt (5. → 1.01, 6. → 1.02, 4. → 1.03, 3. → 1.04, 2. → 1.05, 1. → 1.06) [bestätigt, nicht Teil dieser Forschung].
 
 ### 3.4 Salary Cap
@@ -81,7 +82,7 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 - Cap = Summe der Gehälter der besten (20 × Teamzahl) Spieler im Markt × 0,9 / Teamzahl [Empfehlung für den Faktor; die Herleitung aus dem Markt ist bestätigt].
 - **Start [Robert, 23.12.2026]:** Zuerst legt sich die Liga auf das Modell fest, den Start entscheidet sie danach getrennt. Robert bevorzugt den vollen Start 2028. Optionen, Übergangslast je Team und Spielerbeispiele: `2026-12-23-cp8-6-beispiele-und-startoptionen.md`. Empfehlung dort: 2027 heutiges Salary mit 45 Plätzen, neues System voll ab 2028 [Empfehlung; offen].
 - Rookie-Übergang: alle Rookies seit 2025 bekommen beim Start rückwirkend Rookie-Verträge, als wären sie unter dem neuen System gedraftet.
-- Geprüft wird an der **Cap Deadline** mit den neuen Gehältern: Summe aller gehaltenen Spieler ≤ Cap [Empfehlung].
+- **Der Cap gilt das ganze Jahr** ab Veröffentlichung der neuen Gehälter: Jeder Add, Waiver-Claim und Trade muss das Team unter dem Cap lassen (Summe aller gehaltenen Spieler ≤ Cap). An der Cap Deadline werden die neuen Gehälter wirksam [Empfehlung, CP8.7: nur an der Deadline geprüft liefen 5,8 von 6 Teams in der Saison über den Cap, und der Waiver-Aktivitätsvorteil war doppelt so groß].
 - Die App zeigt je Team Summe, Cap und Raum. Sleeper kennt keinen Cap; der Commissioner prüft.
 
 ### 3.5 Kein Dead Cap
@@ -107,7 +108,7 @@ B (Dead Cap) und C (mehrjährige Verträge) werden nicht empfohlen.
 1. Kadergröße: Robert hat 45 gewählt (23.12.2026); die Liga bestätigt im Gesamtpaket.
 2. Start und Übergang (zweiter Schritt): Optionen a) bis e) in CP8.6, Empfehlung c), Robert bevorzugt 2028.
 3. Was passiert, wenn ein Team an der Cap Deadline über dem Cap liegt (Sanktion, Frist, Zwangs-Cut durch den Commissioner). Wird hier bewusst nicht vorgeschlagen.
-4. Wird der Cap auch während der Saison geprüft (z. B. bei Free-Agent-Adds)? Heute nur am Stichtag.
+4. Was bei einem Verstoß gegen den ganzjährigen Cap passiert (rückgängig machen, Frist). Empfehlung: Cap ganzjährig (CP8.7); die Folge eines Verstoßes entscheidet die Liga.
 5. Zählen IR- und Taxi-Spieler voll? Empfehlung ja, damit es keine Lücke gibt.
 6. Exakte Preisparameter (Kurve, Elite-Aufschlag) vor der Umsetzung, mit einer Gehaltsliste für 2027 zur Prüfung durch die Liga.
 7. Ratifizierung des Nordsterns ist getrennt davon offen.

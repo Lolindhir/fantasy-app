@@ -27,6 +27,8 @@ const S0={...BASE,price:'v1',count:20,slots:30,taxi:true};
 const A={...BASE};
 export const VARIANTS={
  S0, 'S0-full':{...S0,count:'full'}, 'S0-45':{...S0,slots:45}, 'S0-45full':{...S0,slots:45,count:'full'}, 'S0-45full-f1.0':{...S0,slots:45,count:'full',factor:1.0},
+ // CP8.7 (Issue #1344): rookie contract only for the drafting team; a rookie signed later pays the regular salary.
+ 'A-bind':{...A,rookieBind:true}, 'A-40-bind':{...A,slots:40,rookieBind:true},
  A, 'A-30':{...A,slots:30}, 'A-40':{...A,slots:40}, 'A-50':{...A,slots:50},
  'A-top20':{...A,count:20}, 'A-top30':{...A,count:30}, 'A-f1.0':{...A,factor:1}, 'A-phase':{...A,factor:[1.06,1,.95,.9]}, 'A-phase1':{...A,factor:[1.06,.9]}, 'A-f0.8':{...A,factor:.8},
  'A-nocrit':{...A,crit:false}, 'A-flatmin':{...A,minimum:'flat'}, 'A+RG':{...A,dead:'rookie'},
@@ -70,6 +72,9 @@ export function buildKernel(src,cfg){
  rep("const sigma=(t,channel)=>t.id===focus&&","const sigma=(t,channel,year)=>(year===undefined||year<SKILLEND)&&t.id===focus&&");
  rep("base+sigma(t,channel)*signalNoise","base+sigma(t,channel,year)*signalNoise");
  rep("years.push({year:Y,careerHash,","years.push({nw:KEEPWORLD?nextWorld:undefined,year:Y,careerHash,");
+ // CP8.7 hooks: rookie binding and per-player salary export for the in-season cap layer (inactive by default).
+ if(cfg.rookieBind)rep('const rookie=p.year<=3&&p.rookieBase!=null;','const rookie=p.year<=3&&p.rookieBase!=null&&kind==="rookie";');
+ rep('ids:[...t.players],outcome:outcome(t.players,taxi)};','ids:[...t.players],sal:KEEPWORLD?Object.fromEntries(t.players.map(id=>[id,salaryFor(id)])):undefined,outcome:outcome(t.players,taxi)};');
  return new Function('CFG','SWAP','SKILLEND','KEEPWORLD',body+'\nreturn evaluate;');
 }
 
