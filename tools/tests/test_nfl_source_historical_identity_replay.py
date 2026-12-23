@@ -1029,6 +1029,9 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             root = Path(scratch)
             # Real copies, NEVER hardlinks or symlinks for writable canonical data.
             shutil.copytree(SOURCE / "data-source", root / "data-source")
+            # M3a (#1618): the Combine 2024 pilot partition lives under data-canonical.
+            if (SOURCE / "data-canonical").is_dir():
+                shutil.copytree(SOURCE / "data-canonical", root / "data-canonical")
             app = root / "public/data"
             app.mkdir(parents=True)
             players = SOURCE / "public/data/Players.json"
