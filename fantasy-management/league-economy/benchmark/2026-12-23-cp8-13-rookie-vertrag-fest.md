@@ -36,3 +36,28 @@ Gleiche Seeds und Kennzahl, System A mit anderer Kadergröße:
 | A, 50 Plätze | 64 % | 63 / 65 / 67 / 63 / 63 | 12,1 | 2,6-fach |
 
 Befund: 50 Plätze halten gedraftete Rookies nicht länger als 45 (gleich im Mittel, je Seed gemischt 2 zu 3). Der Startvorsprung bleibt gleich, aber die Cap-Cuts steigen deutlich, weil mehr gehaltene Spieler voll zählen. Das bestätigt CP8.1: Über 45 Plätze hinaus bringt die Kadergröße im neuen System nur mehr Cap-Druck.
+
+## Nachtrag 2: Warum 50 Plätze nicht helfen (Frage Robert, 23.12.2026)
+
+Abgänge gedrafteter Rookies vom Draft-Team, Summe über 5 Seeds und 10 Saisons (1.500 gedraftete Rookies je System), Skript `cp8_13_rookie_exits.mjs`:
+
+| System | Cut wegen vollem Kader | Cut wegen Cap | Trade | NFL-Abgang |
+|---|---|---|---|---|
+| nur 45 Plätze, heutiges Salary | 606 | 0 | 0 | 18 |
+| A, 45 Plätze | 548 | 68 | 6 | 20 |
+| A, 50 Plätze | 317 | 243 | 7 | 22 |
+
+- Mit 50 Plätzen sinken die Cuts wegen vollem Kader stark, dafür steigen die Cap-Cuts fast im selben Maß. Grund: Der Cap ergibt sich aus den 20 besten Spielern je Team im Markt und wächst nicht mit der Kadergröße. Mehr Plätze heißen also mehr Gehalt unter demselben Cap.
+- Cap-Cuts treffen vor allem Erstrunden-Rookies (45 Plätze: 44 von 68; 50 Plätze: 114 von 243), deren Rookie-Vertrag teuer ist, meist im zweiten Jahr. Günstige Spätrunden-Rookies gehen fast nur wegen vollem Kader.
+- Das Minimum ist also nicht der Engpass. Bei 45 Plätzen ist es der Kaderplatz, bei 50 der Cap.
+
+Gegenprobe mit höherem Cap (Faktor 1,0 statt 0,9):
+
+| System | Rookies nach 2+ Jahren beim Draft-Team | Startvorsprung J1-5 | Cap-Cuts Liga/Jahr |
+|---|---|---|---|
+| A, 45, Faktor 0,9 | 64 % | 12,0 | 3,4 |
+| A, 45, Faktor 1,0 | 67 % | 15,0 | 1,0 |
+| A, 50, Faktor 0,9 | 64 % | 12,1 | 8,9 |
+| A, 50, Faktor 1,0 | 67 % | 17,9 | 4,0 |
+
+Ein höherer Cap hält Rookies etwas länger (+3 Prozentpunkte), lässt starke Kader aber länger vorn (Startvorsprung 15 bzw. 18 statt 12). Das ist ein Zielkonflikt zwischen Rookie-Bindung und Angreifbarkeit (Nordstern-Ziele 1 und 3). Variante `A-50-f1.0` wurde für diesen Nachtrag mit `{...A-50, factor:1}` gerechnet.
