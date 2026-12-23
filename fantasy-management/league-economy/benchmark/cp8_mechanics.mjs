@@ -28,7 +28,7 @@ const A={...BASE};
 export const VARIANTS={
  S0, 'S0-full':{...S0,count:'full'}, 'S0-45':{...S0,slots:45},
  A, 'A-30':{...A,slots:30}, 'A-40':{...A,slots:40}, 'A-50':{...A,slots:50},
- 'A-top20':{...A,count:20}, 'A-top30':{...A,count:30}, 'A-f1.0':{...A,factor:1}, 'A-f0.8':{...A,factor:.8},
+ 'A-top20':{...A,count:20}, 'A-top30':{...A,count:30}, 'A-f1.0':{...A,factor:1}, 'A-phase':{...A,factor:[1.06,1,.95,.9]}, 'A-phase1':{...A,factor:[1.06,.9]}, 'A-f0.8':{...A,factor:.8},
  'A-nocrit':{...A,crit:false}, 'A-flatmin':{...A,minimum:'flat'}, 'A+RG':{...A,dead:'rookie'},
  B:{...A,dead:'retained'}, C:{...A,dead:'guaranteed',term:'multi'}, 'C-nodead':{...A,term:'multi'}
 };
@@ -49,8 +49,8 @@ export function buildKernel(src,cfg){
  const rep=(a,b,n=1)=>{assert(body.split(a).length===n+1,'kernel anchor ('+n+') '+a);body=body.split(a).join(b);};
  rep('const s0=mode==="S0",retained=mode==="B",fixed=mode==="C",max=s0?30:slots;',
   'const s0=CFG.price==="v1",retained=CFG.dead==="retained",fixed=CFG.term==="multi",max=CFG.slots;');
- rep('worldCap(new Map([...w].map(([id,p])=>[id,{price:P.get(id)??0}])),.9):worldCap(w,.9)','worldCap(new Map([...w].map(([id,p])=>[id,{price:P.get(id)??0}])),CFG.factor):worldCap(w,CFG.factor)');
- rep('const cap=worldCap(w,.9);','const cap=worldCap(w,CFG.factor);');
+ rep('worldCap(new Map([...w].map(([id,p])=>[id,{price:P.get(id)??0}])),.9):worldCap(w,.9)','worldCap(new Map([...w].map(([id,p])=>[id,{price:P.get(id)??0}])),CFG.factor):worldCap(w,typeof CFG.factor==="number"?CFG.factor:CFG.factor[CFG.factor.length-1])');
+ rep('const cap=worldCap(w,.9);','const cap=worldCap(w,typeof CFG.factor==="number"?CFG.factor:CFG.factor[Math.min(CFG.factor.length-1,Y-2027)]);');
  rep('const used=(ids,y=Y)=>top(ids.map(id=>salaryFor(id,y)),s0?20:ids.length);','const used=(ids,y=Y)=>top(ids.map(id=>salaryFor(id,y)),CFG.count==="full"?ids.length:CFG.count);');
  rep('const taxiFor=ids=>{if(!s0)return [];','const taxiFor=ids=>{if(!CFG.taxi)return [];');
  rep('t.taxi<=(s0?2:0)','t.taxi<=(CFG.taxi?2:0)');
