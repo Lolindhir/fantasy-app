@@ -2,18 +2,20 @@
 # Source once before the retry loop; do not enable new routes or alter the
 # existing guards/counters here. The workflow retains publication ownership.
 
-# #1618 M3b: the whole Combine family lives under data-canonical/nfl/combine/<year>.json.
+# #1618 M3b/M4: the Combine and Draft families live under data-canonical/nfl/<family>/<year>.json.
 # The write-set guards admit exactly this path shape, only in the full scope. A bash glob is
 # not used because `*` would also match `/`; the anchored regex admits no subfolder, no
 # non-year name and no embedded newline. tools/tests/test_nfl_source_publication_legacy.py
 # pins the family to tools/canonical_routing.py.
 canonical_combine_dir="data-canonical/nfl/combine"
-canonical_combine_pattern='^data-canonical/nfl/combine/[0-9]{4}\.json$'
+canonical_draft_dir="data-canonical/nfl/draft"
+canonical_combine_pattern='^data-canonical/nfl/(combine|draft)/[0-9]{4}\.json$'
 
 clean_source_worktree() {
   git clean -fd -- data-source
   # Combine family only: an untracked canonical Combine file is removed, tracked bytes come from reset --hard.
   git clean -fd -- "$canonical_combine_dir"
+  git clean -fd -- "$canonical_draft_dir"
 }
 
 # NUL-safe list of changed paths (no renames, every untracked file); paths with newlines or
@@ -40,7 +42,7 @@ assert_source_data_only() {
     unexpected+=("$path")
   done < <(changed_paths_nul)
   if (( ${#unexpected[@]} > 0 )); then
-    printf 'Unexpected changes outside data-source/ (full scope also allows %s):\n' "$canonical_combine_dir/<year>.json" >&2
+    printf 'Unexpected changes outside data-source/ (full scope also allows %s and %s):\n' "$canonical_combine_dir/<year>.json" "$canonical_draft_dir/<year>.json" >&2
     printf ' - %s\n' "${unexpected[@]}" >&2
     return 1
   fi
@@ -51,6 +53,7 @@ stage_canonical_write_set() {
   git add -- data-source
   if [[ "${materialization_scope:-}" == "full" ]]; then
     git add -- "$canonical_combine_dir"
+    git add -- "$canonical_draft_dir"
   fi
   local path
   while IFS= read -r -d '' path; do

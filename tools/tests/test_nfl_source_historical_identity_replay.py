@@ -1211,7 +1211,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 if owner != current_lookup.get((provider, token)):
                     return None
                 return owner
-            draft_path = root / f"data-source/nfl/draft/{season}.json"
+            draft_path = root / f"data-canonical/nfl/draft/{season}.json"
             draft_index = _draft_index({season: json.loads(draft_path.read_text(encoding="utf-8"))})
             for path in changed:
                 if path in (f"data-source/nfl/combine/{season}.json",

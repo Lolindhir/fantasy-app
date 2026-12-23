@@ -390,6 +390,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
     # cutover/consumer DAG has been independently validated.
     if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/combine/"):
         return ALL.copy(), "Canonical-Combine-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/draft/"):
+        return ALL.copy(), "Canonical-Draft-family:fail-closed"
     if path.startswith(f"{DATA_CANONICAL_ROOT}/"):
         return ALL.copy(), "Canonical-unknown-partition:fail-closed"
     if path.startswith(f"{DATA_SOURCE_ROOT}/nfl/"):

@@ -192,7 +192,7 @@ class NflSourceIdentityHistoryTests(unittest.TestCase):
             paths = [
                 root / "data-source/nfl/identities/players.json",
                 *sorted((root / "data-source/nfl/identities/provider-mappings").glob("*.json")),
-                root / "data-source/nfl/draft/2025.json",
+                root / "data-canonical/nfl/draft/2025.json",
                 root / "data-source/audits/nfl-source-data-audit.json",
             ]
             self.assertTrue(any(path.name == "_index.json" for path in paths))

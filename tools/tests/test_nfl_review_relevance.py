@@ -38,7 +38,9 @@ class PopulationEvidenceTests(unittest.TestCase):
             root = Path(tmp)
             write(root, f"nfl/rosters/{SEASON - 1}.json", {"Records": [row("fant", "QB"), row("line", "OT")]})
             write(root, f"nfl/weekly-rosters/{SEASON - 1}/01.json", {"Records": [row("nopos", None)]})
-            write(root, f"nfl/draft/{SEASON}.json", {"Picks": [row("rookie", "WR")]})
+            draft = root / "data-canonical/nfl/draft" / f"{SEASON}.json"
+            draft.parent.mkdir(parents=True, exist_ok=True)
+            draft.write_text(json.dumps({"Picks": [row("rookie", "WR")]}), encoding="utf-8")
             evidence = population_evidence(root, SEASON)
             self.assertTrue(evidence.used_previous_season_roster)
             self.assertTrue(evidence.is_relevant("fant"))

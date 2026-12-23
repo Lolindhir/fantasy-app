@@ -461,6 +461,12 @@ class RoutingTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(set(ci.GROUPS), set(self.choose(path)["selected"]))
 
+    def test_canonical_draft_family_is_fail_closed(self):
+        result = ci.select([{"filename": "data-canonical/nfl/draft/2024.json", "status": "modified"}],
+                           self.inventory)
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertEqual("Canonical-Draft-family:fail-closed", result["reasons"][0]["rule"])
+
     def test_canonical_combine_pilot_keeps_all_fast_lanes(self):
         for status in ("added", "modified", "renamed", "removed"):
             with self.subTest(status=status):
@@ -476,7 +482,7 @@ class RoutingTests(unittest.TestCase):
                 )
 
     def test_other_canonical_paths_remain_unknown_and_fail_closed(self):
-        for path in ("data-canonical/nfl/draft/2024.json", "data-canonical/README.md"):
+        for path in ("data-canonical/nfl/rosters/2024.json", "data-canonical/README.md"):
             with self.subTest(path=path):
                 result = self.choose(path)
                 self.assertEqual(set(ci.GROUPS), set(result["selected"]))

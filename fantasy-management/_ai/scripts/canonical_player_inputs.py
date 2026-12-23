@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import canonical_routing  # noqa: E402
 import players_population  # noqa: E402
 from player_age import age_at as shared_age_at  # noqa: E402
 
@@ -113,7 +114,8 @@ def source_files(root: Path, league_id: str, season: int) -> list[tuple[str, Pat
     weekly_dir = root / "data-source" / "nfl" / "weekly-rosters" / str(used_season)
     for path in sorted(weekly_dir.glob("*.json")) if weekly_dir.is_dir() else []:
         files.append((f"canonical_nfl_weekly_rosters_{path.stem}", path))
-    draft = root / "data-source" / "nfl" / "draft" / f"{season}.json"
-    if draft.is_file():
+    # #1618 M4: path adjustment only; the Draft route has one owner (tools/canonical_routing.py).
+    draft = canonical_routing.existing_draft_partition(root, season)
+    if draft is not None:
         files.append(("canonical_nfl_draft", draft))
     return files

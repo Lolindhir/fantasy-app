@@ -136,7 +136,7 @@ matrix:
       - pick within round / overall pick
       - drafting NFL team
       - drafted/undrafted/not-yet-drafted/unknown status
-    durableCanonicalPrimary: nflverse draft-picks normalized to data-source/nfl/draft/<season>.json
+    durableCanonicalPrimary: nflverse draft-picks normalized to data-canonical/nfl/draft/<season>.json
     currentRuntimePrimary: canonical data-source for NFL Draft history; fantasy-league Drafts.json is a separate domain
     secondary:
       - provider raw draft evidence retained as provenance
@@ -171,7 +171,7 @@ matrix:
     guards:
       - same-season duplicate PFR claims from distinguishable rows are quarantined as ambiguous
       - exact duplicate raw rows fail closed
-      - canonical Draft link comes from data-source/nfl/draft rather than upstream Combine draft fields
+      - canonical Draft link comes from data-canonical/nfl/draft rather than upstream Combine draft fields
 
   nflSchedule:
     facts:
@@ -562,7 +562,7 @@ matrix:
     migrationState: retained-domain-owner
     guards:
       - explicit SleeperDraftID bindings are authoritative and never fall back to another provider draft
-      - NFL Draft history under data-source/nfl/draft is a separate domain
+      - NFL Draft history under data-canonical/nfl/draft is a separate domain
       - duplicate DraftKey/PickKey/provider IDs fail closed according to provider-join-invariants.yaml
 
 unresolvedDecisionsBeforeAppGeneratorDag:

@@ -42,6 +42,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import canonical_routing  # noqa: E402
 from historical_fantasy_scoring import read_json  # noqa: E402
 from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError  # noqa: E402
 from players_league_scoring import (  # noqa: E402
@@ -131,8 +132,9 @@ def roster_basis(repo_root: Path, season: int) -> tuple[set[str], dict[str, Any]
 
 
 def draft_basis(repo_root: Path, season: int) -> set[str]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/draft" / f"{season}.json"
-    if not path.is_file():
+    # #1618 M4: the Draft route has one owner; absence is empty only on the correct route.
+    path = canonical_routing.existing_draft_partition(repo_root, season)
+    if path is None:
         return set()
     picks = read_json(path).get("Picks")
     if not isinstance(picks, list):
