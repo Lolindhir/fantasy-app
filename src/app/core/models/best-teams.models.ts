@@ -18,6 +18,9 @@ export interface BestTeamAlternative {
   PlayerID: string | null;
   Name: string | null;
   Picture?: string | null;
+  Position?: string | null;
+  /** League scope only: the teams that earned this alternative's points. */
+  Teams?: BestTeamTeamPoints[];
 }
 
 export interface BestTeamLineupEntry {

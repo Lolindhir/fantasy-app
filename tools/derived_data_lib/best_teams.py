@@ -79,6 +79,7 @@ def _select(model: Any, slots: Sequence[StartingSlot], candidates: list[dict[str
         lineup.append({
             "SlotID": assignment.slot_id, "CanonicalPlayerID": candidate["Player"], "Position": candidate["Position"],
             "Points": model.quantize(candidate["Points"]), "PositionTie": candidate["PositionTie"], "EqualSwaps": alternatives,
+            "EqualSwapPositions": [by_player[other]["Position"] for other in alternatives],
         })
     return {
         "Points": model.quantize(result.points), "Lineup": lineup,

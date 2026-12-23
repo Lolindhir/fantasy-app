@@ -88,9 +88,12 @@ class RenderTests(unittest.TestCase):
     def test_equal_swaps_carry_display_fields_in_order(self) -> None:
         source = product()
         source["BestTeams"][0]["Lineup"][0]["EqualSwaps"] = [P2, P3]
+        source["BestTeams"][0]["Lineup"][0]["EqualSwapPositions"] = ["WR", "TE"]
         shown = app.render(source, TEAMS, app.team_join(points_document(), TEAMS), self.display)["BestTeams"][0]["Lineup"]
         self.assertEqual([P2, P3], [o["CanonicalPlayerID"] for o in shown[0]["EqualSwapPlayers"]])
         self.assertEqual("Player Two", shown[0]["EqualSwapPlayers"][0]["Name"])
+        self.assertEqual(["WR", "TE"], [o["Position"] for o in shown[0]["EqualSwapPlayers"]])
+        self.assertTrue(all("Teams" in o for o in shown[0]["EqualSwapPlayers"]) == ("Teams" in shown[0]))
         self.assertIsNone(shown[0]["EqualSwapPlayers"][1]["Name"])  # unresolved stays null
         self.assertNotIn("EqualSwapPlayers", shown[1])  # no ties, no field
 

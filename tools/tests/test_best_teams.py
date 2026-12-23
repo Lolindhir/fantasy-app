@@ -87,6 +87,7 @@ class BestTeamsTests(unittest.TestCase):
         flex = next(m for m in best["Lineup"] if m["SlotID"] == "FLEX-1")
         other = {"rb1", "wr1"} - {flex["CanonicalPlayerID"]}
         self.assertEqual(other, set(flex["EqualSwaps"]))
+        self.assertEqual(len(flex["EqualSwaps"]), len(flex["EqualSwapPositions"]))
 
     def test_invariants_every_member_started_eligible_and_unique(self):
         doc = build()

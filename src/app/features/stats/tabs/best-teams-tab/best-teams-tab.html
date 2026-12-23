@@ -37,6 +37,7 @@
           <span class="bt__slot">{{ slotLabel(row.slotId) }}</span>
           <ng-container *ngIf="row.player as player; else unfilled">
             <span class="bt__player">
+              <span class="bt__line">
               <button type="button" class="bt__pl" (click)="openPlayer(player)" [attr.aria-label]="'Open player details for ' + player.name">
                 <span class="bt__ph">
                   <img *ngIf="player.picture" class="bt__photo" [src]="player.picture" alt="" loading="lazy" decoding="async" />
@@ -48,26 +49,36 @@
                   <span *ngIf="player.position" class="bt__chip" [ngStyle]="player.position | positionStyle">{{ player.position }}</span>
                 </span>
               </button>
+                <span class="bt__teams" *ngIf="row.teams.length > 0">
+                  <span class="bt__team" *ngFor="let team of row.teams">
+                    <app-team-identity [team]="teamSubject(team.teamId)" [season]="season()" [elements]="['logo']" size="small"></app-team-identity>
+                    <span class="bt__team-points" *ngIf="row.teams.length > 1">{{ team.points | number:'1.1-2' }}</span>
+                  </span>
+                </span>
+              </span>
               <ng-container *ngIf="row.alternatives.length > 0">
                 <span class="bt__tie">Tied</span>
-                <button type="button" class="bt__pl" *ngFor="let other of row.alternatives" (click)="openPlayer(other)" [attr.aria-label]="'Open player details for ' + other.name">
+                <span class="bt__line" *ngFor="let other of row.alternatives">
+                <button type="button" class="bt__pl" (click)="openPlayer(other)" [attr.aria-label]="'Open player details for ' + other.name">
                   <span class="bt__ph">
                     <img *ngIf="other.picture" class="bt__photo" [src]="other.picture" alt="" loading="lazy" decoding="async" />
-                    <span *ngIf="!other.picture" class="bt__photo bt__photo--fallback">?</span>
+                    <span *ngIf="!other.picture" class="bt__photo bt__photo--fallback">{{ other.position ?? '?' }}</span>
                     <img *ngIf="nflLogo(other.playerId) as logo" class="bt__nfl" [src]="logo" alt="" />
                   </span>
                   <span class="bt__pcopy">
                     <strong>{{ other.name }}</strong>
+                    <span *ngIf="other.position" class="bt__chip" [ngStyle]="other.position | positionStyle">{{ other.position }}</span>
                   </span>
                 </button>
+                <span class="bt__teams" *ngIf="other.teams.length > 0">
+                  <span class="bt__team" *ngFor="let team of other.teams">
+                    <app-team-identity [team]="teamSubject(team.teamId)" [season]="season()" [elements]="['logo']" size="small"></app-team-identity>
+                    <span class="bt__team-points" *ngIf="other.teams.length > 1">{{ team.points | number:'1.1-2' }}</span>
+                  </span>
+                </span>
+                </span>
               </ng-container>
               <span class="bt__tie" *ngIf="row.tieCount > 0 && row.alternatives.length === 0">Tied with {{ row.tieCount }} other {{ row.tieCount === 1 ? 'player' : 'players' }}</span>
-            </span>
-            <span class="bt__teams" *ngIf="row.teams.length > 0">
-              <span class="bt__team" *ngFor="let team of row.teams">
-                <app-team-identity [team]="teamSubject(team.teamId)" [season]="season()" [elements]="['logo']" size="small"></app-team-identity>
-                <span class="bt__team-points" *ngIf="row.teams.length > 1">{{ team.points | number:'1.1-2' }}</span>
-              </span>
             </span>
             <strong class="bt__points">{{ row.points | number:'1.1-2' }}</strong>
           </ng-container>

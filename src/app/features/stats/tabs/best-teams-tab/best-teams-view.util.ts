@@ -38,7 +38,7 @@ export interface BestTeamRow {
   /** Players with exactly equal points for this slot. */
   tieCount: number;
   /** The tied players themselves (name, picture), when the published document carries them. */
-  alternatives: { canonicalId: string; playerId: string | null; name: string; picture: string | null; position: string | null }[];
+  alternatives: { canonicalId: string; playerId: string | null; name: string; picture: string | null; position: string | null; teams: { teamId: number; points: number }[] }[];
 }
 
 export interface BestTeamView {
@@ -110,7 +110,8 @@ export function buildBestTeamView(doc: BestTeamsReadModel | null | undefined, qu
         playerId: other.PlayerID ?? null,
         name: other.Name?.trim() || 'Unknown player',
         picture: other.Picture ?? null,
-        position: null
+        position: other.Position ?? null,
+        teams: (other.Teams ?? []).map(team => ({ teamId: team.TeamID, points: team.Points }))
       }))
     };
   });
