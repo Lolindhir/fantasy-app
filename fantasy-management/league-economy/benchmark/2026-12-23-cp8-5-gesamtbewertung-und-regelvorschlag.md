@@ -1,0 +1,140 @@
+# CP8.5 Gesamtbewertung und Regelvorschlag Salary 2027 (Forschungsergebnis, keine Ligaregel)
+
+Issue #1344, Research-Branch `research/1344-cp6i-starter-ceiling-20261119`, Stand 23.12.2026.
+
+> **Status:** Vorschlag aus der Forschung. Nichts davon ist beschlossen oder technisch aktiv. Der Nordstern (`fantasy-management/league-context/league-philosophy.md`) ist unverändert und noch nicht vollständig ratifiziert. Die bestätigte Rookie-Draft-Reihenfolge und die Legacy-Anreize bleiben unberührt.
+
+Kennzeichnung in diesem Papier:
+
+- **[aktiv]** heute geltende Ligaregel
+- **[bestätigt]** bereits bestätigte Konzeptentscheidung (Detailpapiere unter `salary/`)
+- **[Robert]** Präferenz aus dem Auftrag vom 23.12.2026
+- **[Empfehlung]** Ergebnis dieser Forschung
+- **[offen]** Ligaentscheidung, die noch fällt
+
+## 1. Ergebnis in einem Satz
+
+Empfohlen wird **System A**: jährliches Leistungs-Salary für Veteranen, dreijährige Rookie-Verträge, **volle Anrechnung aller gehaltenen Spieler**, **40 Kaderplätze**, Cap aus dem Markt mit Faktor 0,9 ab 2027, **kein Dead Cap**. Die einzige ernsthafte Alternative ist das einfachere **S0 mit 45 Plätzen** (heutiges Salary, nur mehr Plätze).
+
+## 2. Vergleich der Systeme
+
+Simulation: eingefrorener CP7e-Kernel mit CP8-Erweiterungen, 6 Teams, 10 Jahre, 5 Seeds je Variante (CP8.1, `2026-12-23-cp8-1-mechanics-aggregate.json`), Management-Faktorial 20 Läufe (CP8.2). Kennzahlen in Punkten pro Spiel bzw. Anteilen. "Startvorsprung" misst, wie lange ein heute überlegener Kader vorn bleibt (kleiner = angreifbarer). "Skill-Effekt" misst den Vorteil eines besser gemanagten Teams (größer = Management zahlt sich mehr aus).
+
+| System | Startvorsprung J1-5 | J6-10 | Skill-Effekt J1-5 | J6-10 | Cap-Cuts/Team/Jahr | Kaderbindung 3+ Jahre | FA-Moves/Team/Jahr |
+|---|---|---|---|---|---|---|---|
+| S0 heute (30 Plätze, Top-20 zählen) | 28,5 | 5,7 | 13,5 | 14,2 | 0 | 53 % | 1,5 |
+| S0 mit 45 Plätzen | 13,3 | 1,4 | 4,7 | 13,6 | 0 | 68 % | 2,7 |
+| **A, 40 Plätze** | **8,3** | **−0,6** | **6,6** | **10,4** | **0,7** | **63 %** | **0,5** |
+| A, 45 Plätze | 12,0 | 1,3 | 6,2 | 10,9 | 3,7 | 67 % | 1,5 |
+| B (A + ein Zyklus Retained Salary) | 11,1 | 0,4 | 4,1 | 11,2 | 4,3 | 67 % | 1,8 |
+| C (mehrjährig mit Garantien) | 8,8 | 1,8 | 5,9 | 10,0 | 33,8 | 52 % | 6,0 |
+
+A mit 40 gegen A mit 45 Plätzen: Startvorsprung −3,7 (5/5 Seeds), Cap-Cuts −3,0 (5/5), FA-Moves −1,0 (5/5), Kaderbindung −4 Prozentpunkte (5/5), Skill-Effekt ohne klare Richtung.
+
+### Was die Mechaniken einzeln bewirken (CP8.1)
+
+- **Kadergröße** ist der stärkste Hebel. Mehr Plätze machen starke Startkader angreifbarer und Kader stabiler. Über 45 hinaus bringt es nichts außer mehr Cap-Cuts.
+- **Volle Anrechnung** macht das Cap erst bindend. Mit Top-20-Anrechnung spielt das Cap praktisch keine Rolle (S0-45: 0 Cap-Cuts).
+- **Positionskritikalität** senkt den Startvorsprung (ohne sie 15,2 statt 12,0).
+- **Gleitendes Minimum** nach NFL-Erfahrung hilft leicht gegenüber einem flachen Minimum.
+- **Dead Cap** (B) ist in der Wirkung gleich A, bringt aber Regelaufwand (CP8.3).
+- **Mehrjährige Verträge mit Garantien** (C) zerstören die Kaderstabilität.
+- **Cap-Faktor:** 0,8 senkt den Management-Effekt, 1,0 oder höher macht das Cap fast wirkungslos.
+
+### Management und Aktivität (CP8.2)
+
+- Gutes Management (Draft, Trades, Kaderplanung) bringt in allen Systemen einen klaren Vorteil. Langfristig ist er unter S0-45 am größten (13,6), unter A etwas kleiner (10,9).
+- Mehr Waiver-Aktivität (12 statt 3 Checks pro Saison) bringt +10 bis +13,5 Punkte pro Spiel, gute In-Season-Entscheidungen +7 bis +9. Das System ändert das kaum. Größere Kader senken den Aktivitätsvorteil etwas. Die Waiver-Effekte sind eine Obergrenze, weil das Modell Claims nicht knapp macht.
+- Zwei Wochen Abwesenheit kosten rund 1 Punkt pro Spiel in dieser Saison.
+
+### Übergang 2027 mit den echten Kadern (CP8.4)
+
+Stand Woche 15 2026. Unter A mit Faktor 0,9 halten die Teams zusammen 128 % des Caps (heute unter S0 109 %). Fünf von sechs Teams müssten zur Cap Deadline rund 9 bis 12 Spieler abgeben, Just Bill 22 Spieler und läge trotzdem 29 Mio. über dem Cap. Mit Faktor 1,0 wären es 5 bis 6 Cuts (Just Bill 16), ab Faktor 1,2 fast keine. Diese Zahlen sind illustrativ: Die Simulation cuttet mechanisch, echte Teams würden vorher traden.
+
+Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ein lockerer Start (ein Jahr 1,06 oder Stufen bis 0,9) lässt den Startvorsprung in den ersten fünf Jahren um 6 bis 7 Punkte steigen (4/5 bzw. 5/5 Seeds). Der Druck im ersten Jahr ist genau das, was starke Kader angreifbar macht.
+
+## 3. Regelvorschlag System A
+
+### 3.1 Kader
+
+- **40 Kaderplätze** [Empfehlung; offen: 40 oder 45]. Heute 30 + 2 Taxi [aktiv].
+- Alle gehaltenen Spieler zählen, auch IR und Taxi [Empfehlung; offen, siehe 5].
+- Sleeper begrenzt die Kadergröße selbst.
+
+### 3.2 Veteranen-Salary (ab Vertragsjahr 4 bzw. für alle Nicht-Rookie-Verträge)
+
+- Jährlich neu, aus der Leistung der letzten drei Saisons im Ligaformat [bestätigt].
+- Leistung wird mit der **Positionskritikalität** gewichtet: Wie wichtig ist der Leistungsrang dieser Position für eine Ligaaufstellung (13 Starter: 2 QB, 2 RB, 2 WR, 2 TE, 4 FLEX, 1 K). Kritikalität wird jährlich aus dem Markt berechnet, nicht statisch [bestätigt, `salary/salary-system-redesign-concept.md` Abschnitte 21 bis 26].
+- **Keine Prognosen, keine Player Ratings** als Eingabe [Robert]. Eingaben sind nur gespielte Punkte, Positionsränge und NFL-Erfahrung.
+- Preisformel (Forschungsstand, exakte Parameter vor einer Umsetzung festzulegen): Signal = Dreijahresleistung × Kritikalität, Preis steigt unter dem Referenzwert unterproportional und darüber linear mit Elite-Aufschlag.
+- **Minimum** steigt mit NFL-Erfahrung von 0,25 % auf 0,50 % des Vorjahres-Caps [bestätigt].
+
+### 3.3 Rookie-Verträge
+
+- Jahr 1 aus 65 % Fantasy-Rookie-Draft und 35 % NFL-Draft auf Basis des Vorjahres-Caps [bestätigt].
+- Jahr 2 = 125 %, Jahr 3 = 150 % des Jahr-1-Gehalts, ab Jahr 4 Veteranen-Salary [bestätigt].
+- **Übergang:** Rookies der Jahrgänge 2025 und 2026 bekommen rückwirkend einen Rookie-Vertrag, als wären sie unter dem neuen System gedraftet (Variante T1) [Empfehlung]. Das verhindert, dass ein Breakout im zweiten Jahr sofort voll bezahlt wird (Beispiel Jeremiyah Love 2027: 2,2 Mio. statt 17,2 Mio.).
+- Die Rookie-Draft-Reihenfolge bleibt wie bestätigt (5. → 1.01, 6. → 1.02, 4. → 1.03, 3. → 1.04, 2. → 1.05, 1. → 1.06) [bestätigt, nicht Teil dieser Forschung].
+
+### 3.4 Salary Cap
+
+- Cap = Summe der Gehälter der besten (20 × Teamzahl) Spieler im Markt × 0,9 / Teamzahl [Empfehlung für den Faktor; die Herleitung aus dem Markt ist bestätigt].
+- **Ab 2027 sofort Faktor 0,9**, Regel früh ankündigen, damit Teams bis zur Cap Deadline über Trades statt über Cuts anpassen [Empfehlung; offen].
+- Geprüft wird an der **Cap Deadline** mit den neuen Gehältern: Summe aller gehaltenen Spieler ≤ Cap [Empfehlung].
+- Die App zeigt je Team Summe, Cap und Raum. Sleeper kennt keinen Cap; der Commissioner prüft.
+
+### 3.5 Kein Dead Cap
+
+- Cuts und Trades übertragen das volle Gehalt sofort [Empfehlung]. Begründung: Dead Cap wirkt in der Simulation nicht messbar (CP8.3) und braucht ein eigenes Ledger.
+- Falls die Liga ihn trotzdem will, muss die Regel festlegen, dass am Stichtag zuerst mit den Dead Caps aller Cuts seit Veröffentlichung der neuen Gehälter geprüft und erst danach zurückgesetzt wird. Sonst ist er wirkungslos.
+
+### 3.6 Was der Vorschlag ausdrücklich nicht enthält
+
+- Keine Begrenzung von Transaktionen oder Waiver-Checks [Robert].
+- Keine Sanktion und kein automatischer Cut bei Verstoß (siehe 5).
+- Keine Änderung an Draft-Reihenfolge oder Legacy-Anreizen.
+
+## 4. Alternativen
+
+1. **S0 mit 45 Plätzen:** heutiges Salary und Top-20-Anrechnung, nur mehr Plätze. Sehr einfach, starke Kader werden fast so angreifbar wie unter A mit 45 Plätzen, Management zahlt sich langfristig sogar etwas mehr aus. Aber das Cap bindet praktisch nicht, Bankspieler sind gratis, Rookie-Verträge und Kritikalität spielen keine Rolle. Das widerspricht der Präferenz für volle Anrechnung und Rookie-Verträge.
+2. **A mit 45 Plätzen:** höchste Kaderbindung, dafür mehr Cap-Cuts und etwas größerer Startvorsprung.
+
+B (Dead Cap) und C (mehrjährige Verträge) werden nicht empfohlen.
+
+## 5. Offene Ligaentscheidungen
+
+1. Kadergröße 40 oder 45 (Karte im Thread, Empfehlung 40).
+2. Cap 2027 sofort 0,9 oder mit Übergangsfaktor (Karte im Thread, Empfehlung sofort).
+3. Was passiert, wenn ein Team an der Cap Deadline über dem Cap liegt (Sanktion, Frist, Zwangs-Cut durch den Commissioner). Wird hier bewusst nicht vorgeschlagen.
+4. Wird der Cap auch während der Saison geprüft (z. B. bei Free-Agent-Adds)? Heute nur am Stichtag.
+5. Zählen IR- und Taxi-Spieler voll? Empfehlung ja, damit es keine Lücke gibt.
+6. Exakte Preisparameter (Kurve, Elite-Aufschlag) vor der Umsetzung, mit einer Gehaltsliste für 2027 zur Prüfung durch die Liga.
+7. Ratifizierung des Nordsterns ist getrennt davon offen.
+
+## 6. Unsicherheiten
+
+- Alle Simulationsmanager folgen derselben Logik. Echte Manager handeln anders; die Richtung der Effekte ist belastbar (meist 4/5 oder 5/5 Seeds), die genaue Größe nicht.
+- Fünf Seeds je Variante. Kleine Unterschiede (unter etwa 1 Punkt) sind nicht von Zufall zu trennen.
+- Waiver-Claims sind im Modell nicht knapp; der Aktivitätsvorteil ist eine Obergrenze.
+- Der echte Übergang 2027 ist nur statisch gerechnet (CP8.4); die Simulation startet mit cap-tauglichen Kadern.
+- Spielerstatus in der Offseason (z. B. "Inactive") wurde für den Übergang ignoriert, alle gehaltenen Spieler zählen.
+- Trade-Verhalten unter voller Anrechnung ist Modellverhalten; echte Daten gibt es nur für 12 Trades.
+- Die Kicker-Bewertung ist statisch geprüft (Kicker 1,3 bis 1,9 % des Markts), nicht dynamisch.
+
+## 7. Evidenz für das spätere Liga-Papier
+
+| Aussage | Beleg |
+|---|---|
+| Kadergröße ist der stärkste Hebel | `2026-12-23-cp8-1-mechanik-isolation.md`, Tabelle Abschnitt 2 |
+| Management zahlt sich in allen Systemen aus | `2026-12-23-cp8-2-management-faktorial.md` |
+| Dead Cap wirkt nicht messbar | `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 2 |
+| Volle Anrechnung bewegt Gehalt 1:1 mit dem Spieler | `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 1 (echte Trades) |
+| Übergangslast je Team, Gewinner und Verlierer | `2026-12-23-cp8-4-uebergang-2027.md` |
+| Lockerer Übergang hält starke Kader vorn | `2026-12-23-cp8-5-phasein-aggregate.json` |
+| Reproduktion des früheren Stands | `2026-12-23-cp8-0-reproduktion-und-cp7f.md` |
+
+Alle Läufe sind mit `cp8_mechanics.mjs`, `cp8_management.mjs` und `cp8_transition.py` aus diesem Ordner reproduzierbar; Rohdaten liegen als `.tar.gz` daneben.
+
+## 8. Fünf Finanzachsen (Pflichtangabe, AGENTS.md)
+
+Für A: Seller Relief = volles Gehalt beim Trade oder Cut; Buyer Burden = volles Gehalt; Roster Capacity = 40 Plätze und Cap binden beide; ligaweite Schuld = keine; spätere Rückzahlung = keine. Vergleich aller Systeme in `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 1.

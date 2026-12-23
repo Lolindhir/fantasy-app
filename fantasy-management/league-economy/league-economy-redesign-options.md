@@ -1,7 +1,7 @@
 # League Economy Redesign – Optionen für die Offseason
 
-> **Status:** frühes Synthese- und Diskussionspapier  
-> **Stand:** 02.10.2026
+> **Status:** Synthese- und Diskussionspapier, Entwurf mit Forschungsempfehlung  
+> **Stand:** 23.12.2026
 >
 > Dieses Dokument soll später als gemeinsame, ligaweit lesbare Entscheidungsgrundlage dienen. Es fasst drei Detaildiskussionen zusammen, ersetzt deren kanonische Konzeptpapiere aber nicht.
 >
@@ -508,3 +508,20 @@ Die wichtigste Reihenfolge lautet deshalb:
 > **Zuerst entscheiden, welches strategische Verhalten die Liga ermöglichen soll. Danach die Mechaniken darauf kalibrieren.**
 
 Nicht umgekehrt.
+
+
+---
+
+## 11. Forschungsempfehlung Dezember 2026 (Entwurf, nicht beschlossen)
+
+Die Forschung in Issue #1344 hat die Pakete als vollständige Systeme simuliert und mit den echten Kadern den Übergang 2027 gerechnet. Ergebnis und Regelvorschlag stehen im Detail in `benchmark/2026-12-23-cp8-5-gesamtbewertung-und-regelvorschlag.md`. Dieses Papier übernimmt nur die Kurzfassung; die Formeln bleiben in den Detailpapieren.
+
+**Empfehlung:** jährliches Leistungs-Salary mit Positionskritikalität für Veteranen, dreijährige Rookie-Verträge (100/125/150 %), volle Anrechnung aller gehaltenen Spieler, 40 Kaderplätze, Cap aus dem Markt mit Faktor 0,9 ab 2027, kein Dead Cap. Das entspricht am ehesten Paket A (Competitive Reload) ohne die Dead-Cap-Logik aus Abschnitt 3.
+
+**Warum:** Die Kadergröße ist der stärkste Hebel gegen dauerhaft überlegene Kader, volle Anrechnung macht das Cap erst wirksam, und ein Dead Cap ändert in der Simulation nichts Messbares. Gutes Management zahlt sich in jedem geprüften System aus.
+
+**Alternative:** heutiges Salary mit 45 Plätzen. Einfacher, aber das Cap bindet dann praktisch nicht.
+
+**Fünf Finanzachsen (Empfehlung):** Seller Relief volles Gehalt; Buyer Burden volles Gehalt; Roster Capacity 40 Plätze plus Cap; ligaweite Schuld keine; spätere Rückzahlung keine.
+
+**Noch offen für die Liga:** Kadergröße 40 oder 45, sofortiger oder gestufter Cap-Faktor, Folge eines Cap-Verstoßes, Prüfung während der Saison, Anrechnung von IR und Taxi, exakte Preisparameter. Die Abschnitte 1 bis 10 bleiben als Hintergrund gültig; Abschnitt 10 beschreibt den Stand vom Oktober.
