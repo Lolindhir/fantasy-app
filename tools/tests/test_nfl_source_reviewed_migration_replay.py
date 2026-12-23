@@ -17,7 +17,7 @@ import unittest
 from unittest.mock import patch
 
 from test_nfl_source_canonical_migration_replay import (
-    SOURCE, changed_paths, git, head, historical_checkout as scratch_checkout, status,
+    SOURCE, changed_paths, git, head, scratch_checkout, status,
 )
 from test_nfl_source_reviewed_merge_replay import (
     DECISIONS, IDENTITIES, LEDGER, PLAYERS, verified_current_migration_candidate,
