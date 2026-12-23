@@ -14,7 +14,7 @@ Kennzeichnung in diesem Papier:
 
 ## 1. Ergebnis in einem Satz
 
-Empfohlen wird **System A**: jährliches Leistungs-Salary für Veteranen, dreijährige Rookie-Verträge, **volle Anrechnung aller gehaltenen Spieler**, **40 Kaderplätze**, Cap aus dem Markt mit Faktor 0,9 ab 2027, **kein Dead Cap**. Die einzige ernsthafte Alternative ist das einfachere **S0 mit 45 Plätzen** (heutiges Salary, nur mehr Plätze).
+Empfohlen wird **System A**: jährliches Leistungs-Salary für Veteranen, dreijährige Rookie-Verträge, **volle Anrechnung aller gehaltenen Spieler**, **45 Kaderplätze**, Cap aus dem Markt mit Faktor 0,9 ab 2027, **kein Dead Cap**. Die einzige ernsthafte Alternative ist das einfachere **S0 mit 45 Plätzen** (heutiges Salary, nur mehr Plätze).
 
 ## 2. Vergleich der Systeme
 
@@ -24,8 +24,8 @@ Simulation: eingefrorener CP7e-Kernel mit CP8-Erweiterungen, 6 Teams, 10 Jahre, 
 |---|---|---|---|---|---|---|---|
 | S0 heute (30 Plätze, Top-20 zählen) | 28,5 | 5,7 | 13,5 | 14,2 | 0 | 53 % | 1,5 |
 | S0 mit 45 Plätzen | 13,3 | 1,4 | 4,7 | 13,6 | 0 | 68 % | 2,7 |
-| **A, 40 Plätze** | **8,3** | **−0,6** | **6,6** | **10,4** | **0,7** | **63 %** | **0,5** |
-| A, 45 Plätze | 12,0 | 1,3 | 6,2 | 10,9 | 3,7 | 67 % | 1,5 |
+| A, 40 Plätze | 8,3 | −0,6 | 6,6 | 10,4 | 0,7 | 63 % | 0,5 |
+| **A, 45 Plätze** | **12,0** | **1,3** | **6,2** | **10,9** | **3,7** | **67 %** | **1,5** |
 | B (A + ein Zyklus Retained Salary) | 11,1 | 0,4 | 4,1 | 11,2 | 4,3 | 67 % | 1,8 |
 | C (mehrjährig mit Garantien) | 8,8 | 1,8 | 5,9 | 10,0 | 33,8 | 52 % | 6,0 |
 
@@ -57,7 +57,7 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 
 ### 3.1 Kader
 
-- **40 Kaderplätze** [Empfehlung; offen: 40 oder 45]. Heute 30 + 2 Taxi [aktiv].
+- **45 Kaderplätze** [Robert, 23.12.2026; die Forschung hatte 40 empfohlen, siehe Tabelle]. Heute 30 + 2 Taxi [aktiv].
 - Alle gehaltenen Spieler zählen, auch IR und Taxi [Empfehlung; offen, siehe 5].
 - Sleeper begrenzt die Kadergröße selbst.
 
@@ -97,13 +97,13 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 ## 4. Alternativen
 
 1. **S0 mit 45 Plätzen:** heutiges Salary und Top-20-Anrechnung, nur mehr Plätze. Sehr einfach, starke Kader werden fast so angreifbar wie unter A mit 45 Plätzen, Management zahlt sich langfristig sogar etwas mehr aus. Aber das Cap bindet praktisch nicht, Bankspieler sind gratis, Rookie-Verträge und Kritikalität spielen keine Rolle. Das widerspricht der Präferenz für volle Anrechnung und Rookie-Verträge.
-2. **A mit 45 Plätzen:** höchste Kaderbindung, dafür mehr Cap-Cuts und etwas größerer Startvorsprung.
+2. **A mit 40 Plätzen:** starke Startkader noch angreifbarer (−3,7), weniger Cap-Cuts und FA-Moves, dafür 4 Prozentpunkte weniger Kaderbindung.
 
 B (Dead Cap) und C (mehrjährige Verträge) werden nicht empfohlen.
 
 ## 5. Offene Ligaentscheidungen
 
-1. Kadergröße 40 oder 45 (Karte im Thread, Empfehlung 40).
+1. Kadergröße: Robert hat 45 gewählt (23.12.2026); die Liga bestätigt im Gesamtpaket.
 2. Cap 2027 sofort 0,9 oder mit Übergangsfaktor (Karte im Thread, Empfehlung sofort).
 3. Was passiert, wenn ein Team an der Cap Deadline über dem Cap liegt (Sanktion, Frist, Zwangs-Cut durch den Commissioner). Wird hier bewusst nicht vorgeschlagen.
 4. Wird der Cap auch während der Saison geprüft (z. B. bei Free-Agent-Adds)? Heute nur am Stichtag.
@@ -137,4 +137,4 @@ Alle Läufe sind mit `cp8_mechanics.mjs`, `cp8_management.mjs` und `cp8_transiti
 
 ## 8. Fünf Finanzachsen (Pflichtangabe, AGENTS.md)
 
-Für A: Seller Relief = volles Gehalt beim Trade oder Cut; Buyer Burden = volles Gehalt; Roster Capacity = 40 Plätze und Cap binden beide; ligaweite Schuld = keine; spätere Rückzahlung = keine. Vergleich aller Systeme in `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 1.
+Für A: Seller Relief = volles Gehalt beim Trade oder Cut; Buyer Burden = volles Gehalt; Roster Capacity = 45 Plätze und Cap binden beide; ligaweite Schuld = keine; spätere Rückzahlung = keine. Vergleich aller Systeme in `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 1.
