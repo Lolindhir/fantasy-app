@@ -495,7 +495,7 @@ assert games[1]['Projection'] is None
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
         self.put(ROOTS["source"] / "nfl" / "weekly-rosters" / year / "01.json",
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
-        self.put(ROOTS["source"] / "nfl" / "draft" / (year + ".json"),
+        self.put(ROOTS["canonical"] / "nfl" / "draft" / (year + ".json"),
                  {"Picks": [{"CanonicalPlayerID": "c1"}]})
         code = f"""
 from pathlib import Path
