@@ -24,3 +24,15 @@ Kennzahl `draftedKeptShare` des Kernels: Anteil der vor mindestens zwei Jahren g
 Befund: Gedraftete Rookies bleiben im Vorschlag deutlich länger (64 statt 53 %, 5/5 Seeds). Der Zuwachs kommt aus den 45 Plätzen; volle Anrechnung und Cap kosten gegenüber reinen 45 Plätzen rund 5 Prozentpunkte; ob das über Trades oder Cuts geschieht, ist nicht getrennt gemessen. Den Unterschied zwischen festem Vertrag und Vertragsende beim Cut kann das Modell nicht zeigen (siehe oben).
 
 Reproduktion: `node cp8_mechanics.mjs SEED 10 VARIANT` für S0, S0-45, A, A-bind.
+
+## Nachtrag: 40 und 50 Plätze (Frage Robert, 23.12.2026)
+
+Gleiche Seeds und Kennzahl, System A mit anderer Kadergröße:
+
+| System | gedraftete Rookies nach 2+ Jahren beim Draft-Team | je Seed | Startvorsprung J1-5 | Cap-Cuts relativ zu A-45 |
+|---|---|---|---|---|
+| A, 40 Plätze | 62 % | 64 / 63 / 61 / 60 / 61 | 8,3 | 0,2-fach |
+| A, 45 Plätze | 64 % | 64 / 66 / 64 / 63 / 62 | 12,0 | 1 |
+| A, 50 Plätze | 64 % | 63 / 65 / 67 / 63 / 63 | 12,1 | 2,6-fach |
+
+Befund: 50 Plätze halten gedraftete Rookies nicht länger als 45 (gleich im Mittel, je Seed gemischt 2 zu 3). Der Startvorsprung bleibt gleich, aber die Cap-Cuts steigen deutlich, weil mehr gehaltene Spieler voll zählen. Das bestätigt CP8.1: Über 45 Plätze hinaus bringt die Kadergröße im neuen System nur mehr Cap-Druck.
