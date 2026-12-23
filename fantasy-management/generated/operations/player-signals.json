@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "player-signals",
   "generated_at": "2026-12-23T04:22:12.570939Z",
-  "input_fingerprint": "a64553c757a2199ac20733101304e1257855170bc6ceff0df6bce2f7fe17c793",
+  "input_fingerprint": "08731df2e31e7e891ca565da98b3bd2cb0a8c3dabe6b89c164019580b4a0ea3a",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants"
@@ -20,7 +20,7 @@
     "reason_counts": {
       "canonical_nfl_membership": 805,
       "canonical_nfl_recent_history": 893,
-      "league_owned": 208,
+      "league_owned": 209,
       "listed_in_external_source": 543,
       "present_in_external_signal": 152
     },
@@ -48,7 +48,7 @@
     {
       "id": "canonical_league",
       "path": "data-source/leagues/nfl-reise/seasons/2026/league.json",
-      "content_sha256": "f214e9bf4068a7fb047871d9d8b46255545c8838771fdd70a5b41552e7dcb37b",
+      "content_sha256": "45d5c6a24acb2e35f81eb79cf854c6a5c469d42f6ca698dfc48924ee0ce2cfb8",
       "source_timestamp": null
     },
     {
@@ -60,7 +60,7 @@
     {
       "id": "canonical_league_rosters",
       "path": "data-source/leagues/nfl-reise/seasons/2026/rosters.json",
-      "content_sha256": "c501d1c70a3fb85bf03356e27ba14368ef0e8412ef6a9cd3ca4b387588e59393",
+      "content_sha256": "b72d94dbe376704dd35ba58bb38a06ddb26ce27ede1bc3eb01e7d26be9030b82",
       "source_timestamp": null
     },
     {
@@ -204,7 +204,7 @@
     {
       "id": "external_signal_relevance",
       "path": "fantasy-management/generated/operations/external-signal-relevance.json",
-      "content_sha256": "820d76719bbcec83b6d8e981a0cb753b6ae619209af9fce667e1830b1b0d51f5",
+      "content_sha256": "847a2d6eab23c8cd877203819b9cf794099e73c44842907a6da6c6a4268c42e7",
       "source_timestamp": "2026-12-23T04:22:00.665755Z"
     },
     {
@@ -318820,22 +318820,12 @@
       "population_reasons": [
         "canonical_nfl_membership",
         "canonical_nfl_recent_history",
-        "league_owned",
         "listed_in_external_source",
         "present_in_external_signal"
       ],
       "ownership": {
-        "status": "opponent_rostered",
-        "teams": [
-          {
-            "team_id": 5,
-            "team_name": "Team DennisLACards",
-            "team_abbreviation": "DLC",
-            "roster_sections": [
-              "roster"
-            ]
-          }
-        ]
+        "status": "fantasy_free_agent",
+        "teams": []
       },
       "app_data": {
         "status": "Active",
@@ -350402,12 +350392,22 @@
       "population_reasons": [
         "canonical_nfl_membership",
         "canonical_nfl_recent_history",
+        "league_owned",
         "listed_in_external_source",
         "present_in_external_signal"
       ],
       "ownership": {
-        "status": "fantasy_free_agent",
-        "teams": []
+        "status": "opponent_rostered",
+        "teams": [
+          {
+            "team_id": 5,
+            "team_name": "Team DennisLACards",
+            "team_abbreviation": "DLC",
+            "roster_sections": [
+              "roster"
+            ]
+          }
+        ]
       },
       "app_data": {
         "status": "Active",
@@ -439258,11 +439258,21 @@
       "population_reasons": [
         "canonical_nfl_membership",
         "canonical_nfl_recent_history",
+        "league_owned",
         "listed_in_external_source"
       ],
       "ownership": {
-        "status": "fantasy_free_agent",
-        "teams": []
+        "status": "opponent_rostered",
+        "teams": [
+          {
+            "team_id": 2,
+            "team_name": "Ruhr Valley Packers",
+            "team_abbreviation": "RVP",
+            "roster_sections": [
+              "roster"
+            ]
+          }
+        ]
       },
       "app_data": {
         "status": "Active",
@@ -581577,9 +581587,9 @@
       }
     },
     "ownership": {
-      "fantasy_free_agent": 685,
+      "fantasy_free_agent": 684,
       "mighty_giants": 37,
-      "opponent_rostered": 171
+      "opponent_rostered": 172
     },
     "positions": {
       "K": 44,
@@ -581591,7 +581601,7 @@
     "population_reasons": {
       "canonical_nfl_membership": 805,
       "canonical_nfl_recent_history": 893,
-      "league_owned": 208,
+      "league_owned": 209,
       "listed_in_external_source": 543,
       "present_in_external_signal": 152
     },

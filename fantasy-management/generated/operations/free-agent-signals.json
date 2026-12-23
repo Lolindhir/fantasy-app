@@ -2,15 +2,15 @@
   "schema_version": 1,
   "dataset_id": "free-agent-signals",
   "generated_at": "2026-12-23T04:22:12.570939Z",
-  "input_fingerprint": "9f5105767f822bf4231be69353fed63cdc70b63af0189fdf88433b28048e552c",
+  "input_fingerprint": "b574cc72b514fb9583a7dcdfdcc7dab015f9b60f72724390b9fce99b67041257",
   "source": {
     "dataset_id": "player-signals",
     "path": "fantasy-management/generated/operations/player-signals.json",
-    "input_fingerprint": "a64553c757a2199ac20733101304e1257855170bc6ceff0df6bce2f7fe17c793"
+    "input_fingerprint": "08731df2e31e7e891ca565da98b3bd2cb0a8c3dabe6b89c164019580b4a0ea3a"
   },
   "population": {
     "source_player_count": 893,
-    "player_count": 685,
+    "player_count": 684,
     "positions": [
       "K",
       "QB",
@@ -23,7 +23,7 @@
       "QB": 91,
       "RB": 151,
       "TE": 149,
-      "WR": 260
+      "WR": 259
     },
     "selection_rule": "configured fantasy positions with ownership.status == fantasy_free_agent in player-signals"
   },
@@ -238069,6 +238069,679 @@
       }
     },
     {
+      "player_id": "5012",
+      "name": "Mark Andrews",
+      "position": "TE",
+      "nfl_team": "BAL",
+      "nfl_team_source": "canonical_sleeper_team",
+      "population_reasons": [
+        "canonical_nfl_membership",
+        "canonical_nfl_recent_history",
+        "listed_in_external_source",
+        "present_in_external_signal"
+      ],
+      "ownership": {
+        "status": "fantasy_free_agent",
+        "teams": []
+      },
+      "app_data": {
+        "status": "Active",
+        "age": 31.3,
+        "years_experience": 9,
+        "salary": 12350450,
+        "salary_projected": 8827001,
+        "is_free_agent_source_field": false,
+        "espn_id": "3116365"
+      },
+      "injury": {
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
+        "reported_date": null,
+        "return_date": null,
+        "external_verification_priority": "routine",
+        "limitations": [
+          "A missing structured signal is not proof of full health.",
+          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
+        ]
+      },
+      "role": {
+        "sleeper_depth_chart_position": "TE",
+        "sleeper_depth_chart_order": 1,
+        "coverage_status": "available",
+        "interpretation": "nominal_depth_chart_only_not_usage"
+      },
+      "source_signals": {
+        "fantasypros-dynasty-superflex-ppr": {
+          "source_id": "fantasypros-dynasty-superflex-ppr",
+          "source_kind": "expert_consensus",
+          "provider": "fantasypros",
+          "dataset_id": "dynasty-superflex-ppr",
+          "applicable": true,
+          "coverage_status": "listed",
+          "listed": true,
+          "join_method": "normalized_name_position",
+          "signals": {
+            "overall_rank": 179,
+            "percentile": 56.27,
+            "position_rank": "TE23",
+            "tier": "11"
+          },
+          "format_context": {
+            "horizon": "dynasty",
+            "scoring": "ppr",
+            "quarterback_mode": "superflex"
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:21:58.770565Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fantasycalc-dynasty-superflex-ppr-8-team": {
+          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
+          "source_kind": "market_value",
+          "provider": "fantasycalc",
+          "dataset_id": "dynasty-superflex-ppr-8-team",
+          "applicable": true,
+          "coverage_status": "listed",
+          "listed": true,
+          "join_method": "sleeper_id",
+          "signals": {
+            "overall_rank": 232,
+            "percentile": 45.26,
+            "position_rank": 31,
+            "tier": "33",
+            "value": 919,
+            "trend_30_day": -392,
+            "roster_percent": 0.9477,
+            "trade_frequency": 0.0026
+          },
+          "format_context": {
+            "horizon": "dynasty",
+            "scoring": "ppr",
+            "quarterback_mode": "superflex",
+            "team_count": 8
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:22:00.077327Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fftoday-redraft-kicker-preseason": {
+          "source_id": "fftoday-redraft-kicker-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-kicker-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "bye": null,
+            "fgm": null,
+            "fga": null,
+            "fg_pct": null,
+            "epm": null,
+            "epa": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "K",
+            "scoring": "provider_default"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.383370Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1704.95,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-kicker-preseason": {
+          "source_id": "cbs-sports-redraft-kicker-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-kicker-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "games_played": null,
+            "fgm": null,
+            "fga": null,
+            "longest_field_goal": null,
+            "fg_1_19_made": null,
+            "fg_1_19_attempts": null,
+            "fg_20_29_made": null,
+            "fg_20_29_attempts": null,
+            "fg_30_39_made": null,
+            "fg_30_39_attempts": null,
+            "fg_40_49_made": null,
+            "fg_40_49_attempts": null,
+            "fg_50_plus_made": null,
+            "fg_50_plus_attempts": null,
+            "xpm": null,
+            "xpa": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "K",
+            "scoring": "provider_default",
+            "source_format": "nonppr"
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:22:10.768349Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fftoday-redraft-qb-preseason": {
+          "source_id": "fftoday-redraft-qb-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-qb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "pass_completions": null,
+            "pass_attempts": null,
+            "pass_yards": null,
+            "pass_touchdowns": null,
+            "interceptions": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "QB",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1704.95,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-qb-preseason": {
+          "source_id": "cbs-sports-redraft-qb-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-qb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "pass_completions": null,
+            "pass_attempts": null,
+            "pass_yards": null,
+            "pass_touchdowns": null,
+            "interceptions": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "QB",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:22:12.570939Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fftoday-redraft-rb-preseason": {
+          "source_id": "fftoday-redraft-rb-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-rb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "RB",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1704.95,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-rb-preseason": {
+          "source_id": "cbs-sports-redraft-rb-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-rb-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "RB",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:22:12.570939Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fftoday-redraft-wr-preseason": {
+          "source_id": "fftoday-redraft-wr-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-wr-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "projected_fantasy_points": null,
+            "source_updated_date": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "WR",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1704.95,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-wr-preseason": {
+          "source_id": "cbs-sports-redraft-wr-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-wr-preseason",
+          "applicable": false,
+          "coverage_status": "not_applicable",
+          "listed": false,
+          "join_method": "not_applicable",
+          "signals": {
+            "rank": null,
+            "percentile": null,
+            "targets": null,
+            "receptions": null,
+            "receiving_yards": null,
+            "receiving_touchdowns": null,
+            "rush_attempts": null,
+            "rush_yards": null,
+            "rush_touchdowns": null,
+            "fumbles_lost": null,
+            "projected_fantasy_points": null,
+            "projected_fantasy_points_per_game": null
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "WR",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:22:12.570939Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fftoday-redraft-te-preseason": {
+          "source_id": "fftoday-redraft-te-preseason",
+          "source_kind": "projection",
+          "provider": "fftoday",
+          "dataset_id": "redraft-te-preseason",
+          "applicable": true,
+          "coverage_status": "listed",
+          "listed": true,
+          "join_method": "normalized_name_position",
+          "signals": {
+            "rank": 10,
+            "percentile": 85.94,
+            "receptions": 61,
+            "receiving_yards": 645,
+            "receiving_touchdowns": 6,
+            "projected_fantasy_points": 131,
+            "source_updated_date": "2026-09-06"
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "TE",
+            "scoring": "provider_default",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-10-13T03:24:59.693367Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 1704.95,
+            "status": "stale"
+          }
+        },
+        "cbs-sports-redraft-te-preseason": {
+          "source_id": "cbs-sports-redraft-te-preseason",
+          "source_kind": "projection",
+          "provider": "cbs-sports",
+          "dataset_id": "redraft-te-preseason",
+          "applicable": true,
+          "coverage_status": "listed",
+          "listed": true,
+          "join_method": "normalized_name_position",
+          "signals": {
+            "rank": 29,
+            "percentile": 71.72,
+            "targets": 10,
+            "receptions": 8,
+            "receiving_yards": 73,
+            "receiving_touchdowns": 1,
+            "fumbles_lost": 0,
+            "projected_fantasy_points": 11,
+            "projected_fantasy_points_per_game": 3.7
+          },
+          "format_context": {
+            "horizon": "season",
+            "position_scope": "TE",
+            "scoring": "provider_default",
+            "source_format": "nonppr",
+            "league_scoring_reconciliation": "derived_core_stats"
+          },
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:22:12.570939Z",
+            "max_age_hours": 72,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        }
+      },
+      "market": {
+        "fantasypros": {
+          "source_id": "fantasypros-dynasty-superflex-ppr",
+          "coverage_status": "listed",
+          "applicable": true,
+          "listed": true,
+          "join_method": "normalized_name_position",
+          "overall_rank": 179,
+          "percentile": 56.27,
+          "position_rank": "TE23",
+          "tier": "11",
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:21:58.770565Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        },
+        "fantasycalc": {
+          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
+          "coverage_status": "listed",
+          "applicable": true,
+          "listed": true,
+          "join_method": "sleeper_id",
+          "overall_rank": 232,
+          "percentile": 45.26,
+          "position_rank": 31,
+          "tier": "33",
+          "value": 919,
+          "trend_30_day": -392,
+          "roster_percent": 0.9477,
+          "trade_frequency": 0.0026,
+          "freshness": {
+            "source_timestamp": "2026-12-23T04:22:00.077327Z",
+            "max_age_hours": 48,
+            "age_hours_at_materialization": 0.0,
+            "status": "current"
+          }
+        }
+      },
+      "redraft_adp": {
+        "primary_format": null,
+        "primary_source_id": null,
+        "primary_applicability": "not_applicable",
+        "primary_listed": false,
+        "primary": null,
+        "formats": {},
+        "format_gap": null
+      },
+      "projections": {
+        "providers": {
+          "fftoday": {
+            "source_id": "fftoday-redraft-te-preseason",
+            "coverage_status": "listed",
+            "applicable": true,
+            "listed": true,
+            "join_method": "normalized_name_position",
+            "rank": 10,
+            "percentile": 85.94,
+            "receptions": 61,
+            "receiving_yards": 645,
+            "receiving_touchdowns": 6,
+            "projected_fantasy_points": 131,
+            "source_updated_date": "2026-09-06",
+            "league_scoring": {
+              "status": "reconciled_core",
+              "core_points": 161.5,
+              "policy": "Mighty Giants scoring applied only to source-projected components shared across active providers; missing stats are never imputed",
+              "included_components": [
+                {
+                  "signal": "receptions",
+                  "scoring_key": "rec",
+                  "projected_stat": 61,
+                  "multiplier": 1.0,
+                  "points": 61.0
+                },
+                {
+                  "signal": "receiving_yards",
+                  "scoring_key": "rec_yd",
+                  "projected_stat": 645,
+                  "multiplier": 0.1,
+                  "points": 64.5
+                },
+                {
+                  "signal": "receiving_touchdowns",
+                  "scoring_key": "rec_td",
+                  "projected_stat": 6,
+                  "multiplier": 6.0,
+                  "points": 36.0
+                }
+              ],
+              "excluded_nonzero_components": [
+                {
+                  "scoring_key": "rec_2pt",
+                  "multiplier": 2.0,
+                  "reason": "not projected comparably by both active providers"
+                },
+                {
+                  "scoring_key": "fum_lost",
+                  "multiplier": -2.0,
+                  "reason": "not projected comparably by both active providers"
+                }
+              ]
+            },
+            "freshness": {
+              "source_timestamp": "2026-10-13T03:24:59.693367Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 1704.95,
+              "status": "stale"
+            }
+          },
+          "cbs_sports": {
+            "source_id": "cbs-sports-redraft-te-preseason",
+            "coverage_status": "listed",
+            "applicable": true,
+            "listed": true,
+            "join_method": "normalized_name_position",
+            "rank": 29,
+            "percentile": 71.72,
+            "targets": 10,
+            "receptions": 8,
+            "receiving_yards": 73,
+            "receiving_touchdowns": 1,
+            "fumbles_lost": 0,
+            "projected_fantasy_points": 11,
+            "projected_fantasy_points_per_game": 3.7,
+            "league_scoring": {
+              "status": "reconciled_core",
+              "core_points": 21.3,
+              "policy": "Mighty Giants scoring applied only to source-projected components shared across active providers; missing stats are never imputed",
+              "included_components": [
+                {
+                  "signal": "receptions",
+                  "scoring_key": "rec",
+                  "projected_stat": 8,
+                  "multiplier": 1.0,
+                  "points": 8.0
+                },
+                {
+                  "signal": "receiving_yards",
+                  "scoring_key": "rec_yd",
+                  "projected_stat": 73,
+                  "multiplier": 0.1,
+                  "points": 7.3
+                },
+                {
+                  "signal": "receiving_touchdowns",
+                  "scoring_key": "rec_td",
+                  "projected_stat": 1,
+                  "multiplier": 6.0,
+                  "points": 6.0
+                }
+              ],
+              "excluded_nonzero_components": [
+                {
+                  "scoring_key": "rec_2pt",
+                  "multiplier": 2.0,
+                  "reason": "not projected comparably by both active providers"
+                },
+                {
+                  "scoring_key": "fum_lost",
+                  "multiplier": -2.0,
+                  "reason": "not projected comparably by both active providers"
+                }
+              ]
+            },
+            "freshness": {
+              "source_timestamp": "2026-12-23T04:22:12.570939Z",
+              "max_age_hours": 72,
+              "age_hours_at_materialization": 0.0,
+              "status": "current"
+            }
+          }
+        },
+        "summary": {
+          "applicable_provider_count": 2,
+          "listed_provider_count": 2,
+          "consensus_percentile": 78.83,
+          "percentile_spread": 14.22,
+          "provider_fantasy_points_policy": "kept_separate_not_averaged"
+        }
+      },
+      "activity": {
+        "source_id": "sleeper-trending",
+        "provider": "sleeper",
+        "dataset_id": "nfl-roster-activity-24h-top100",
+        "source_timestamp": "2026-12-23T04:22:00.665755Z",
+        "comparison": {
+          "baseline": false,
+          "comparable": true,
+          "reason": "same_configuration_previous_snapshot_available",
+          "previous_generated_at": "2026-12-22T04:22:07.817732+00:00",
+          "material_event_eligible": true,
+          "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
+        },
+        "coverage_status": "listed_in_current_union",
+        "listed": true,
+        "add": {
+          "status": "not_listed",
+          "rank": null,
+          "count": null
+        },
+        "drop": {
+          "status": "listed",
+          "rank": 65,
+          "count": 31743
+        },
+        "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
+      }
+    },
+    {
       "player_id": "13013",
       "name": "Mark Redman",
       "position": "TE",
@@ -264285,679 +264958,6 @@
           "status": "not_listed",
           "rank": null,
           "count": null
-        },
-        "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
-      }
-    },
-    {
-      "player_id": "7694",
-      "name": "Tommy Tremble",
-      "position": "TE",
-      "nfl_team": "CAR",
-      "nfl_team_source": "canonical_sleeper_team",
-      "population_reasons": [
-        "canonical_nfl_membership",
-        "canonical_nfl_recent_history",
-        "listed_in_external_source",
-        "present_in_external_signal"
-      ],
-      "ownership": {
-        "status": "fantasy_free_agent",
-        "teams": []
-      },
-      "app_data": {
-        "status": "Active",
-        "age": 26.6,
-        "years_experience": 6,
-        "salary": 1495009,
-        "salary_projected": 4128022,
-        "is_free_agent_source_field": false,
-        "espn_id": "4372780"
-      },
-      "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
-        "reported_date": null,
-        "return_date": null,
-        "external_verification_priority": "routine",
-        "limitations": [
-          "A missing structured signal is not proof of full health.",
-          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
-        ]
-      },
-      "role": {
-        "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 1,
-        "coverage_status": "available",
-        "interpretation": "nominal_depth_chart_only_not_usage"
-      },
-      "source_signals": {
-        "fantasypros-dynasty-superflex-ppr": {
-          "source_id": "fantasypros-dynasty-superflex-ppr",
-          "source_kind": "expert_consensus",
-          "provider": "fantasypros",
-          "dataset_id": "dynasty-superflex-ppr",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "overall_rank": 301,
-            "percentile": 26.29,
-            "position_rank": "TE49",
-            "tier": "14"
-          },
-          "format_context": {
-            "horizon": "dynasty",
-            "scoring": "ppr",
-            "quarterback_mode": "superflex"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:21:58.770565Z",
-            "max_age_hours": 48,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fantasycalc-dynasty-superflex-ppr-8-team": {
-          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
-          "source_kind": "market_value",
-          "provider": "fantasycalc",
-          "dataset_id": "dynasty-superflex-ppr-8-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "sleeper_id",
-          "signals": {
-            "overall_rank": 201,
-            "percentile": 52.61,
-            "position_rank": 26,
-            "tier": "32",
-            "value": 1061,
-            "trend_30_day": 894,
-            "roster_percent": 0.7906,
-            "trade_frequency": 0.0106
-          },
-          "format_context": {
-            "horizon": "dynasty",
-            "scoring": "ppr",
-            "quarterback_mode": "superflex",
-            "team_count": 8
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:00.077327Z",
-            "max_age_hours": 48,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-kicker-preseason": {
-          "source_id": "fftoday-redraft-kicker-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-kicker-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "bye": null,
-            "fgm": null,
-            "fga": null,
-            "fg_pct": null,
-            "epm": null,
-            "epa": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "K",
-            "scoring": "provider_default"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.383370Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-kicker-preseason": {
-          "source_id": "cbs-sports-redraft-kicker-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-kicker-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "games_played": null,
-            "fgm": null,
-            "fga": null,
-            "longest_field_goal": null,
-            "fg_1_19_made": null,
-            "fg_1_19_attempts": null,
-            "fg_20_29_made": null,
-            "fg_20_29_attempts": null,
-            "fg_30_39_made": null,
-            "fg_30_39_attempts": null,
-            "fg_40_49_made": null,
-            "fg_40_49_attempts": null,
-            "fg_50_plus_made": null,
-            "fg_50_plus_attempts": null,
-            "xpm": null,
-            "xpa": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "K",
-            "scoring": "provider_default",
-            "source_format": "nonppr"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:10.768349Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-qb-preseason": {
-          "source_id": "fftoday-redraft-qb-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-qb-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "pass_completions": null,
-            "pass_attempts": null,
-            "pass_yards": null,
-            "pass_touchdowns": null,
-            "interceptions": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "QB",
-            "scoring": "provider_default",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.693367Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-qb-preseason": {
-          "source_id": "cbs-sports-redraft-qb-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-qb-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "pass_completions": null,
-            "pass_attempts": null,
-            "pass_yards": null,
-            "pass_touchdowns": null,
-            "interceptions": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "fumbles_lost": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "QB",
-            "scoring": "provider_default",
-            "source_format": "nonppr",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:12.570939Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-rb-preseason": {
-          "source_id": "fftoday-redraft-rb-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-rb-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "RB",
-            "scoring": "provider_default",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.693367Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-rb-preseason": {
-          "source_id": "cbs-sports-redraft-rb-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-rb-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "targets": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "fumbles_lost": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "RB",
-            "scoring": "provider_default",
-            "source_format": "nonppr",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:12.570939Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-wr-preseason": {
-          "source_id": "fftoday-redraft-wr-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-wr-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "WR",
-            "scoring": "provider_default",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.693367Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-wr-preseason": {
-          "source_id": "cbs-sports-redraft-wr-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-wr-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "targets": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "fumbles_lost": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "WR",
-            "scoring": "provider_default",
-            "source_format": "nonppr",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:12.570939Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-te-preseason": {
-          "source_id": "fftoday-redraft-te-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-te-preseason",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 46,
-            "percentile": 29.69,
-            "receptions": 22,
-            "receiving_yards": 215,
-            "receiving_touchdowns": 2,
-            "projected_fantasy_points": 44.5,
-            "source_updated_date": "2026-09-06"
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "TE",
-            "scoring": "provider_default",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.693367Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-te-preseason": {
-          "source_id": "cbs-sports-redraft-te-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-te-preseason",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 30,
-            "percentile": 70.71,
-            "targets": 11,
-            "receptions": 8,
-            "receiving_yards": 73,
-            "receiving_touchdowns": 1,
-            "fumbles_lost": 0,
-            "projected_fantasy_points": 11,
-            "projected_fantasy_points_per_game": 3.7
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "TE",
-            "scoring": "provider_default",
-            "source_format": "nonppr",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:12.570939Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        }
-      },
-      "market": {
-        "fantasypros": {
-          "source_id": "fantasypros-dynasty-superflex-ppr",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "overall_rank": 301,
-          "percentile": 26.29,
-          "position_rank": "TE49",
-          "tier": "14",
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:21:58.770565Z",
-            "max_age_hours": 48,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fantasycalc": {
-          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "sleeper_id",
-          "overall_rank": 201,
-          "percentile": 52.61,
-          "position_rank": 26,
-          "tier": "32",
-          "value": 1061,
-          "trend_30_day": 894,
-          "roster_percent": 0.7906,
-          "trade_frequency": 0.0106,
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:00.077327Z",
-            "max_age_hours": 48,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        }
-      },
-      "redraft_adp": {
-        "primary_format": null,
-        "primary_source_id": null,
-        "primary_applicability": "not_applicable",
-        "primary_listed": false,
-        "primary": null,
-        "formats": {},
-        "format_gap": null
-      },
-      "projections": {
-        "providers": {
-          "fftoday": {
-            "source_id": "fftoday-redraft-te-preseason",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 46,
-            "percentile": 29.69,
-            "receptions": 22,
-            "receiving_yards": 215,
-            "receiving_touchdowns": 2,
-            "projected_fantasy_points": 44.5,
-            "source_updated_date": "2026-09-06",
-            "league_scoring": {
-              "status": "reconciled_core",
-              "core_points": 55.5,
-              "policy": "Mighty Giants scoring applied only to source-projected components shared across active providers; missing stats are never imputed",
-              "included_components": [
-                {
-                  "signal": "receptions",
-                  "scoring_key": "rec",
-                  "projected_stat": 22,
-                  "multiplier": 1.0,
-                  "points": 22.0
-                },
-                {
-                  "signal": "receiving_yards",
-                  "scoring_key": "rec_yd",
-                  "projected_stat": 215,
-                  "multiplier": 0.1,
-                  "points": 21.5
-                },
-                {
-                  "signal": "receiving_touchdowns",
-                  "scoring_key": "rec_td",
-                  "projected_stat": 2,
-                  "multiplier": 6.0,
-                  "points": 12.0
-                }
-              ],
-              "excluded_nonzero_components": [
-                {
-                  "scoring_key": "rec_2pt",
-                  "multiplier": 2.0,
-                  "reason": "not projected comparably by both active providers"
-                },
-                {
-                  "scoring_key": "fum_lost",
-                  "multiplier": -2.0,
-                  "reason": "not projected comparably by both active providers"
-                }
-              ]
-            },
-            "freshness": {
-              "source_timestamp": "2026-10-13T03:24:59.693367Z",
-              "max_age_hours": 72,
-              "age_hours_at_materialization": 1704.95,
-              "status": "stale"
-            }
-          },
-          "cbs_sports": {
-            "source_id": "cbs-sports-redraft-te-preseason",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 30,
-            "percentile": 70.71,
-            "targets": 11,
-            "receptions": 8,
-            "receiving_yards": 73,
-            "receiving_touchdowns": 1,
-            "fumbles_lost": 0,
-            "projected_fantasy_points": 11,
-            "projected_fantasy_points_per_game": 3.7,
-            "league_scoring": {
-              "status": "reconciled_core",
-              "core_points": 21.3,
-              "policy": "Mighty Giants scoring applied only to source-projected components shared across active providers; missing stats are never imputed",
-              "included_components": [
-                {
-                  "signal": "receptions",
-                  "scoring_key": "rec",
-                  "projected_stat": 8,
-                  "multiplier": 1.0,
-                  "points": 8.0
-                },
-                {
-                  "signal": "receiving_yards",
-                  "scoring_key": "rec_yd",
-                  "projected_stat": 73,
-                  "multiplier": 0.1,
-                  "points": 7.3
-                },
-                {
-                  "signal": "receiving_touchdowns",
-                  "scoring_key": "rec_td",
-                  "projected_stat": 1,
-                  "multiplier": 6.0,
-                  "points": 6.0
-                }
-              ],
-              "excluded_nonzero_components": [
-                {
-                  "scoring_key": "rec_2pt",
-                  "multiplier": 2.0,
-                  "reason": "not projected comparably by both active providers"
-                },
-                {
-                  "scoring_key": "fum_lost",
-                  "multiplier": -2.0,
-                  "reason": "not projected comparably by both active providers"
-                }
-              ]
-            },
-            "freshness": {
-              "source_timestamp": "2026-12-23T04:22:12.570939Z",
-              "max_age_hours": 72,
-              "age_hours_at_materialization": 0.0,
-              "status": "current"
-            }
-          }
-        },
-        "summary": {
-          "applicable_provider_count": 2,
-          "listed_provider_count": 2,
-          "consensus_percentile": 50.2,
-          "percentile_spread": 41.02,
-          "provider_fantasy_points_policy": "kept_separate_not_averaged"
-        }
-      },
-      "activity": {
-        "source_id": "sleeper-trending",
-        "provider": "sleeper",
-        "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-23T04:22:00.665755Z",
-        "comparison": {
-          "baseline": false,
-          "comparable": true,
-          "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-22T04:22:07.817732+00:00",
-          "material_event_eligible": true,
-          "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
-        },
-        "coverage_status": "listed_in_current_union",
-        "listed": true,
-        "add": {
-          "status": "listed",
-          "rank": 7,
-          "count": 231336
-        },
-        "drop": {
-          "status": "listed",
-          "rank": 100,
-          "count": 18044
         },
         "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
       }
@@ -327792,670 +327792,6 @@
           "applicable_provider_count": 2,
           "listed_provider_count": 0,
           "consensus_percentile": null,
-          "percentile_spread": null,
-          "provider_fantasy_points_policy": "kept_separate_not_averaged"
-        }
-      },
-      "activity": {
-        "source_id": "sleeper-trending",
-        "provider": "sleeper",
-        "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-23T04:22:00.665755Z",
-        "comparison": {
-          "baseline": false,
-          "comparable": true,
-          "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-22T04:22:07.817732+00:00",
-          "material_event_eligible": true,
-          "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
-        },
-        "coverage_status": "not_listed_in_current_union",
-        "listed": false,
-        "add": {
-          "status": "not_listed",
-          "rank": null,
-          "count": null
-        },
-        "drop": {
-          "status": "not_listed",
-          "rank": null,
-          "count": null
-        },
-        "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
-      }
-    },
-    {
-      "player_id": "13670",
-      "name": "Harrison Wallace III",
-      "position": "WR",
-      "nfl_team": "ARI",
-      "nfl_team_source": "canonical_sleeper_team",
-      "population_reasons": [
-        "canonical_nfl_membership",
-        "canonical_nfl_recent_history",
-        "listed_in_external_source"
-      ],
-      "ownership": {
-        "status": "fantasy_free_agent",
-        "teams": []
-      },
-      "app_data": {
-        "status": "Active",
-        "age": 23.7,
-        "years_experience": 1,
-        "salary": 0,
-        "salary_projected": 2675756,
-        "is_free_agent_source_field": false,
-        "espn_id": "4699354"
-      },
-      "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
-        "reported_date": null,
-        "return_date": null,
-        "external_verification_priority": "routine",
-        "limitations": [
-          "A missing structured signal is not proof of full health.",
-          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
-        ]
-      },
-      "role": {
-        "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 1,
-        "coverage_status": "available",
-        "interpretation": "nominal_depth_chart_only_not_usage"
-      },
-      "source_signals": {
-        "fantasypros-dynasty-superflex-ppr": {
-          "source_id": "fantasypros-dynasty-superflex-ppr",
-          "source_kind": "expert_consensus",
-          "provider": "fantasypros",
-          "dataset_id": "dynasty-superflex-ppr",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "overall_rank": null,
-            "percentile": null,
-            "position_rank": null,
-            "tier": null
-          },
-          "format_context": {
-            "horizon": "dynasty",
-            "scoring": "ppr",
-            "quarterback_mode": "superflex"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:21:58.770565Z",
-            "max_age_hours": 48,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fantasycalc-dynasty-superflex-ppr-8-team": {
-          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
-          "source_kind": "market_value",
-          "provider": "fantasycalc",
-          "dataset_id": "dynasty-superflex-ppr-8-team",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "sleeper_id",
-          "signals": {
-            "overall_rank": 177,
-            "percentile": 58.29,
-            "position_rank": 60,
-            "tier": "30",
-            "value": 1243,
-            "trend_30_day": 1101,
-            "roster_percent": 0.9258,
-            "trade_frequency": 0.0122
-          },
-          "format_context": {
-            "horizon": "dynasty",
-            "scoring": "ppr",
-            "quarterback_mode": "superflex",
-            "team_count": 8
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:00.077327Z",
-            "max_age_hours": 48,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-kicker-preseason": {
-          "source_id": "fftoday-redraft-kicker-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-kicker-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "bye": null,
-            "fgm": null,
-            "fga": null,
-            "fg_pct": null,
-            "epm": null,
-            "epa": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "K",
-            "scoring": "provider_default"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.383370Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-kicker-preseason": {
-          "source_id": "cbs-sports-redraft-kicker-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-kicker-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "games_played": null,
-            "fgm": null,
-            "fga": null,
-            "longest_field_goal": null,
-            "fg_1_19_made": null,
-            "fg_1_19_attempts": null,
-            "fg_20_29_made": null,
-            "fg_20_29_attempts": null,
-            "fg_30_39_made": null,
-            "fg_30_39_attempts": null,
-            "fg_40_49_made": null,
-            "fg_40_49_attempts": null,
-            "fg_50_plus_made": null,
-            "fg_50_plus_attempts": null,
-            "xpm": null,
-            "xpa": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "K",
-            "scoring": "provider_default",
-            "source_format": "nonppr"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:10.768349Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-qb-preseason": {
-          "source_id": "fftoday-redraft-qb-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-qb-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "pass_completions": null,
-            "pass_attempts": null,
-            "pass_yards": null,
-            "pass_touchdowns": null,
-            "interceptions": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "QB",
-            "scoring": "provider_default",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.693367Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-qb-preseason": {
-          "source_id": "cbs-sports-redraft-qb-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-qb-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "pass_completions": null,
-            "pass_attempts": null,
-            "pass_yards": null,
-            "pass_touchdowns": null,
-            "interceptions": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "fumbles_lost": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "QB",
-            "scoring": "provider_default",
-            "source_format": "nonppr",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:12.570939Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-rb-preseason": {
-          "source_id": "fftoday-redraft-rb-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-rb-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "RB",
-            "scoring": "provider_default",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.693367Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-rb-preseason": {
-          "source_id": "cbs-sports-redraft-rb-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-rb-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "targets": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "fumbles_lost": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "RB",
-            "scoring": "provider_default",
-            "source_format": "nonppr",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:12.570939Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-wr-preseason": {
-          "source_id": "fftoday-redraft-wr-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-wr-preseason",
-          "applicable": true,
-          "coverage_status": "not_listed",
-          "listed": false,
-          "join_method": "missing",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "WR",
-            "scoring": "provider_default",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.693367Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-wr-preseason": {
-          "source_id": "cbs-sports-redraft-wr-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-wr-preseason",
-          "applicable": true,
-          "coverage_status": "listed",
-          "listed": true,
-          "join_method": "normalized_name_position",
-          "signals": {
-            "rank": 32,
-            "percentile": 68.69,
-            "targets": 21,
-            "receptions": 14,
-            "receiving_yards": 160,
-            "receiving_touchdowns": 1,
-            "rush_attempts": 0,
-            "rush_yards": 1,
-            "rush_touchdowns": 0,
-            "fumbles_lost": 0,
-            "projected_fantasy_points": 19.7,
-            "projected_fantasy_points_per_game": 6.6
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "WR",
-            "scoring": "provider_default",
-            "source_format": "nonppr",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:12.570939Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fftoday-redraft-te-preseason": {
-          "source_id": "fftoday-redraft-te-preseason",
-          "source_kind": "projection",
-          "provider": "fftoday",
-          "dataset_id": "redraft-te-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "TE",
-            "scoring": "provider_default",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-10-13T03:24:59.693367Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 1704.95,
-            "status": "stale"
-          }
-        },
-        "cbs-sports-redraft-te-preseason": {
-          "source_id": "cbs-sports-redraft-te-preseason",
-          "source_kind": "projection",
-          "provider": "cbs-sports",
-          "dataset_id": "redraft-te-preseason",
-          "applicable": false,
-          "coverage_status": "not_applicable",
-          "listed": false,
-          "join_method": "not_applicable",
-          "signals": {
-            "rank": null,
-            "percentile": null,
-            "targets": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "fumbles_lost": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null
-          },
-          "format_context": {
-            "horizon": "season",
-            "position_scope": "TE",
-            "scoring": "provider_default",
-            "source_format": "nonppr",
-            "league_scoring_reconciliation": "derived_core_stats"
-          },
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:12.570939Z",
-            "max_age_hours": 72,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        }
-      },
-      "market": {
-        "fantasypros": {
-          "source_id": "fantasypros-dynasty-superflex-ppr",
-          "coverage_status": "not_listed",
-          "applicable": true,
-          "listed": false,
-          "join_method": "missing",
-          "overall_rank": null,
-          "percentile": null,
-          "position_rank": null,
-          "tier": null,
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:21:58.770565Z",
-            "max_age_hours": 48,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        },
-        "fantasycalc": {
-          "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
-          "coverage_status": "listed",
-          "applicable": true,
-          "listed": true,
-          "join_method": "sleeper_id",
-          "overall_rank": 177,
-          "percentile": 58.29,
-          "position_rank": 60,
-          "tier": "30",
-          "value": 1243,
-          "trend_30_day": 1101,
-          "roster_percent": 0.9258,
-          "trade_frequency": 0.0122,
-          "freshness": {
-            "source_timestamp": "2026-12-23T04:22:00.077327Z",
-            "max_age_hours": 48,
-            "age_hours_at_materialization": 0.0,
-            "status": "current"
-          }
-        }
-      },
-      "redraft_adp": {
-        "primary_format": null,
-        "primary_source_id": null,
-        "primary_applicability": "not_applicable",
-        "primary_listed": false,
-        "primary": null,
-        "formats": {},
-        "format_gap": null
-      },
-      "projections": {
-        "providers": {
-          "fftoday": {
-            "source_id": "fftoday-redraft-wr-preseason",
-            "coverage_status": "not_listed",
-            "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "receptions": null,
-            "receiving_yards": null,
-            "receiving_touchdowns": null,
-            "rush_attempts": null,
-            "rush_yards": null,
-            "rush_touchdowns": null,
-            "projected_fantasy_points": null,
-            "source_updated_date": null,
-            "league_scoring": {
-              "status": "not_listed",
-              "core_points": null,
-              "policy": "no league score is inferred for an unlisted provider row",
-              "included_components": [],
-              "excluded_nonzero_components": []
-            },
-            "freshness": {
-              "source_timestamp": "2026-10-13T03:24:59.693367Z",
-              "max_age_hours": 72,
-              "age_hours_at_materialization": 1704.95,
-              "status": "stale"
-            }
-          },
-          "cbs_sports": {
-            "source_id": "cbs-sports-redraft-wr-preseason",
-            "coverage_status": "listed",
-            "applicable": true,
-            "listed": true,
-            "join_method": "normalized_name_position",
-            "rank": 32,
-            "percentile": 68.69,
-            "targets": 21,
-            "receptions": 14,
-            "receiving_yards": 160,
-            "receiving_touchdowns": 1,
-            "rush_attempts": 0,
-            "rush_yards": 1,
-            "rush_touchdowns": 0,
-            "fumbles_lost": 0,
-            "projected_fantasy_points": 19.7,
-            "projected_fantasy_points_per_game": 6.6,
-            "league_scoring": {
-              "status": "reconciled_core",
-              "core_points": 36.1,
-              "policy": "Mighty Giants scoring applied only to source-projected components shared across active providers; missing stats are never imputed",
-              "included_components": [
-                {
-                  "signal": "receptions",
-                  "scoring_key": "rec",
-                  "projected_stat": 14,
-                  "multiplier": 1.0,
-                  "points": 14.0
-                },
-                {
-                  "signal": "receiving_yards",
-                  "scoring_key": "rec_yd",
-                  "projected_stat": 160,
-                  "multiplier": 0.1,
-                  "points": 16.0
-                },
-                {
-                  "signal": "receiving_touchdowns",
-                  "scoring_key": "rec_td",
-                  "projected_stat": 1,
-                  "multiplier": 6.0,
-                  "points": 6.0
-                },
-                {
-                  "signal": "rush_yards",
-                  "scoring_key": "rush_yd",
-                  "projected_stat": 1,
-                  "multiplier": 0.1,
-                  "points": 0.1
-                },
-                {
-                  "signal": "rush_touchdowns",
-                  "scoring_key": "rush_td",
-                  "projected_stat": 0,
-                  "multiplier": 6.0,
-                  "points": 0.0
-                }
-              ],
-              "excluded_nonzero_components": [
-                {
-                  "scoring_key": "rush_2pt",
-                  "multiplier": 2.0,
-                  "reason": "not projected comparably by both active providers"
-                },
-                {
-                  "scoring_key": "rec_2pt",
-                  "multiplier": 2.0,
-                  "reason": "not projected comparably by both active providers"
-                },
-                {
-                  "scoring_key": "fum_lost",
-                  "multiplier": -2.0,
-                  "reason": "not projected comparably by both active providers"
-                }
-              ]
-            },
-            "freshness": {
-              "source_timestamp": "2026-12-23T04:22:12.570939Z",
-              "max_age_hours": 72,
-              "age_hours_at_materialization": 0.0,
-              "status": "current"
-            }
-          }
-        },
-        "summary": {
-          "applicable_provider_count": 2,
-          "listed_provider_count": 1,
-          "consensus_percentile": 68.69,
           "percentile_spread": null,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
