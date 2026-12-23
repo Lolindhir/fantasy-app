@@ -32,3 +32,15 @@ Robert: 50 Plätze, Faktor 0,9 bleibt. Gegenprobe Faktor 0,8 (Variante `A-50-f0.
 | A, 50, Faktor 1,0 | 17,9 | 9,1 | 4,4 | 48,4 | 67 % | 10,8 |
 
 Faktor 0,8 macht starke Kader angreifbarer, aber die Teams können die 50 Plätze nicht mehr füllen (rund 43 belegt), Rookies gehen deutlich häufiger (57 %) und Management zahlt sich weniger aus. 0,9 liegt bei allen drei Zielen in der Mitte und ist bei Management am besten.
+
+## Nachtrag Faktor 0,95 (Cap etwa Top 18 je Team = 13 Starter plus 5 Backups, Wunsch Robert)
+
+Gemessen mit Gehältern 2027: Top 16 je Team ohne Faktor entspricht 0,9 × Top 20 auf 0,8 % genau, Top 18 liegt 6,2 % höher (etwa Faktor 0,95), Faktor 1,0 entspricht Top 20.
+
+| 50 Plätze, Faktor | Startvorsprung J1-5 | Management-Vorteil J6-10 | gedraftete Rookies beim Draft-Team | Cap-Cuts Liga/Jahr | Waiver-Vorteil |
+|---|---|---|---|---|---|
+| 0,9 (etwa Top 16) | 12,1 | 12,0 | 64 % | 9,8 | 10,0 |
+| 0,95 (etwa Top 18) | 16,0 | 10,8 | 65 % | 7,1 | 10,6 |
+| 1,0 (Top 20) | 17,9 | 9,1 | 67 % | 4,4 | 10,8 |
+
+Fünf statt drei teure Backups bringen bei der Rookie-Bindung fast nichts (+1 Punkt), kosten aber Angreifbarkeit (16,0 statt 12,1) und Management-Vorteil (10,8 statt 12,0).
