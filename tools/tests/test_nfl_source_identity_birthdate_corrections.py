@@ -1188,7 +1188,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                 datasets["nflverse.draft-picks"], finalization_policy="freeze-prior-seasons",
             )
             self.assertTrue(materialize(root, datasets)["converged"])
-            draft = root / "data-source/nfl/draft/2025.json"
+            draft = root / "data-canonical/nfl/draft/2025.json"
             ledger = root / "data-source/nfl/identities/redirects.json"
             old_draft = draft.read_bytes()
             effective = load_redirect_map(root)

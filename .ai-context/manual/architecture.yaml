@@ -208,12 +208,13 @@ dataPlatformTarget:
   status: logical-target-current-paths-transitional
   canonicalRootPreparation:
     issue: 1618
-    checkpoint: M3b-combine-family
+    checkpoint: M4-draft-family
     root: data-canonical
-    status: active-combine-family
+    status: active-combine-and-draft-families
     locator: tools/canonical_routing.py
     rules:
-      - Only the Combine family is modeled. Since M3b (coordinator approval within Robert's delegation of 2026-12-23, after the M3a pilot of Combine 2024) COMBINE_ROUTING is CANONICAL: every Combine season lives at data-canonical/nfl/combine/<season>.json, no legacy exception remains, and a new season (expected with the 2027 data) is created directly under data-canonical.
+      - M4 (#1618): the NFL Draft family (data-canonical/nfl/draft/<season>.json, 47 seasons) moved the same way; writer and every reader (players_population, review_population_evidence, FM canonical_player_inputs) go through tools/canonical_routing.py (production_draft_paths, existing_draft_partition), which fails closed on wrong or double route. The FM salary-simulation analysis snapshot is not rebuilt.
+      - Only the Combine family was modeled before M4. Since M3b (coordinator approval within Robert's delegation of 2026-12-23, after the M3a pilot of Combine 2024) COMBINE_ROUTING is CANONICAL: every Combine season lives at data-canonical/nfl/combine/<season>.json, no legacy exception remains, and a new season (expected with the 2027 data) is created directly under data-canonical.
       - The production writer (tools/nfl_source_data_lib/materialize.py) reads and writes every Combine partition through tools/canonical_routing.py production_combine_paths; there is no existence fallback. A season on both routes or on the wrong route (any Combine file left under data-source) fails closed with a diagnostic; in CANONICAL mode a new season takes the single route of the family, only a partial TRANSITION rejects an unlisted season.
       - The M3a pilot shadow machinery (pinned-tree admission plan, pilot write-set validator, legacy/transition Deep arms and their Merge Gate comparison) was removed in M3b PR 2 (Robert 2026-12-23); only the strict no-op helpers shadow_snapshot and assert_shadow_noop remain for #1768. The production path takes no HEAD pin, so convergence passes and the workflow second pass may enrich an accepted partition; the workflow guards (anchored regex ^data-canonical/nfl/combine/[0-9]{4}\.json$ instead of a glob, NUL-safe write-set and staged-diff check, combineFilesChanged=0 in the strict second pass) bound the write set.
       - The identity collision gate (scan_partition_collisions) and the redirect reader scan both data-source/nfl and data-canonical/nfl.

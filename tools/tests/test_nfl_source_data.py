@@ -237,7 +237,7 @@ class NflSourceDataTests(unittest.TestCase):
             self.assertTrue(all("CanonicalPlayerID" in row for row in canonical["Players"]))
             self.assertTrue(all("NFLPlayerID" not in row for row in canonical["Players"]))
 
-            draft = json.loads((root / "data-source/nfl/draft/2025.json").read_text())
+            draft = json.loads((root / "data-canonical/nfl/draft/2025.json").read_text())
             self.assertEqual(by_sleeper["S1"]["CanonicalPlayerID"], draft["Picks"][0]["CanonicalPlayerID"])
             self.assertNotIn("NFLPlayerID", draft["Picks"][0])
             self.assertEqual(1, draft["Picks"][0]["PositionInRound"])

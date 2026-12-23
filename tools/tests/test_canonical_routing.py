@@ -159,7 +159,7 @@ class CanonicalRoutingTests(unittest.TestCase):
             production_combine_paths(self.root, FamilyRouting(RouteMode.TRANSITION, frozenset({2024, 2025})),
                                      {2024, 2025})
         # A new season has no approved route in a partial transition (clear diagnostic).
-        with self.assertRaisesRegex(CombineRoutingError, "New Combine season.*2027"):
+        with self.assertRaisesRegex(CombineRoutingError, "New nfl/combine season.*2027"):
             production_combine_paths(self.root, routing, {2024, 2025, 2027})
         self.assertIn(2027, production_combine_paths(self.root, FamilyRouting(), {2027}))
 
@@ -194,3 +194,43 @@ class CanonicalRoutingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DraftOwnerTests(unittest.TestCase):
+    """#1618 M4: the Draft route has one owner for writer and readers."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+
+    def put(self, root, season):
+        path = self.root / root / "nfl/draft" / f"{season}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"Season": season, "Picks": []}))
+        return path
+
+    def test_reader_sees_canonical_route_and_empty_only_when_absent(self):
+        from canonical_routing import existing_draft_partition
+        canonical = self.put(DATA_CANONICAL_ROOT, 2024)
+        self.assertEqual(canonical, existing_draft_partition(self.root, 2024))
+        self.assertIsNone(existing_draft_partition(self.root, 2025))
+
+    def test_reader_fails_closed_on_wrong_or_double_route(self):
+        from canonical_routing import existing_draft_partition
+        self.put(DATA_SOURCE_ROOT, 2024)
+        with self.assertRaises(CombineRoutingError):
+            existing_draft_partition(self.root, 2024)  # legacy file must not read as empty
+        self.put(DATA_CANONICAL_ROOT, 2024)
+        with self.assertRaises(CombineRoutingError):
+            existing_draft_partition(self.root, 2024)  # both routes
+
+    def test_writer_paths_are_canonical_and_reject_wrong_route(self):
+        from canonical_routing import production_draft_paths
+        self.put(DATA_CANONICAL_ROOT, 2024)
+        paths = production_draft_paths(self.root, {2024, 2027})
+        self.assertEqual({2024, 2027}, set(paths))
+        self.assertTrue(all(DATA_CANONICAL_ROOT in p.parts for p in paths.values()))
+        self.put(DATA_SOURCE_ROOT, 2025)
+        with self.assertRaises(CombineRoutingError):
+            production_draft_paths(self.root, {2025})

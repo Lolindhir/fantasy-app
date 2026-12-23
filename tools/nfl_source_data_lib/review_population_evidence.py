@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 from .common import load_json
 from .fantasy_roster_evidence import LeagueRosterEvidence
@@ -79,8 +80,9 @@ def population_evidence(repo_root: Path, season: int) -> PopulationEvidence:
     weekly = nfl / "weekly-rosters" / str(roster_season)
     for item in sorted(weekly.glob("*.json")) if weekly.is_dir() else []:
         take(_records(load_json(item), "Records", str(item)), REASON_ROSTER, str(item))
-    draft = nfl / "draft" / f"{season}.json"
-    if draft.is_file():
+    # #1618 M4: Draft route owner (wrong or double route fails closed, absence only on the right route).
+    draft = canonical_routing.existing_draft_partition(repo_root, season)
+    if draft is not None:
         take(_records(load_json(draft), "Picks", str(draft)), REASON_DRAFT, str(draft))
     fantasy = {}
     for cid, found in positions.items():

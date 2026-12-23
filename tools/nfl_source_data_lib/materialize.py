@@ -54,6 +54,7 @@ def _draft_payloads(
     observation_season: int,
     *,
     force: bool,
+    paths: Mapping[int, Path],
 ) -> tuple[dict[int, dict[str, Any]], int]:
     payloads: dict[int, dict[str, Any]] = {}
     preserved = 0
@@ -67,7 +68,7 @@ def _draft_payloads(
         }
         payload, was_preserved = effective_partition_payload(
             dataset,
-            path=repo_root / DATA_SOURCE_ROOT / "nfl/draft" / f"{season}.json",
+            path=paths[season],
             candidate=candidate,
             partition_season=season,
             observation_season=observation_season,
@@ -529,12 +530,16 @@ def _materialize(
         )
     draft_dataset = datasets["nflverse.draft-picks"]
     draft_grouped, _ = build_draft_files(draft_dataset, canonical)
+    import canonical_routing
+    # #1618 M4: one owner for the Draft route, used for reading (freeze/preserve) and writing.
+    draft_paths = canonical_routing.production_draft_paths(repo_root, set(draft_grouped))
     draft_payloads, draft_partitions_preserved = _draft_payloads(
         repo_root,
         draft_dataset,
         draft_grouped,
         observation_season,
         force=force,
+        paths=draft_paths,
     )
     drafted_internal_ids = _drafted_internal_ids(draft_payloads)
 
@@ -747,7 +752,7 @@ def _materialize(
     provider_mappings_changed = write_provider_mappings(repo_root, provider_mapping_payload)
     draft_changed = 0
     for season, payload in draft_payloads.items():
-        if write_json_if_changed(repo_root / DATA_SOURCE_ROOT / "nfl/draft" / f"{season}.json", payload):
+        if write_json_if_changed(draft_paths[season], payload):
             draft_changed += 1
     combine_changed = 0
     for season, payload in combine_payloads.items():

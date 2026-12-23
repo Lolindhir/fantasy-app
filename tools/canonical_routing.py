@@ -20,6 +20,8 @@ else:
     from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 
 COMBINE_DATASET = "nfl/combine"
+DRAFT_DATASET = "nfl/draft"
+_FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET})
 _SEASON_FILE = re.compile(r"([1-9][0-9]{3})\.json")
 _COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
@@ -51,12 +53,12 @@ class FamilyRouting:
             raise ValueError("Legacy exceptions require transition mode")
 
     def relative_path(self, dataset: str, season: int) -> Path:
-        if dataset != COMBINE_DATASET:
+        if dataset not in _FAMILIES:
             raise ValueError(f"Unsupported canonical dataset: {dataset!r}")
         _season(season)
         legacy = self.mode is RouteMode.LEGACY or season in self.legacy_exceptions
         root = DATA_SOURCE_ROOT if legacy else DATA_CANONICAL_ROOT
-        return Path(root, *COMBINE_DATASET.split("/"), f"{season}.json")
+        return Path(root, *dataset.split("/"), f"{season}.json")
 
 
 # #1618 M3b: the whole Combine family is canonical (data-canonical/nfl/combine/<season>.json).
@@ -65,8 +67,14 @@ class FamilyRouting:
 COMBINE_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
 
+# #1618 M4: the NFL Draft family follows the Combine family (data-canonical/nfl/draft/<season>.json).
+# Writer and every reader resolve the path through this module only (production_draft_paths,
+# existing_draft_partition); a season on the wrong route or on both routes fails closed.
+DRAFT_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+
+
 class CombineRoutingError(ValueError):
-    """The production Combine route is ambiguous or a new season has no approved route."""
+    """The production Combine/Draft route is ambiguous or a new season has no approved route."""
 
 
 def _git(root: Path, *args: str) -> bytes:
@@ -226,6 +234,41 @@ def preflight_accepted_combine(
 def production_combine_paths(
     repo_root: Path, routing: FamilyRouting, seasons: "set[int] | frozenset[int]",
 ) -> Mapping[int, Path]:
+    return production_family_paths(repo_root, COMBINE_DATASET, routing, seasons)
+
+
+def production_draft_paths(
+    repo_root: Path, seasons: "set[int] | frozenset[int]", routing: "FamilyRouting | None" = None,
+) -> Mapping[int, Path]:
+    return production_family_paths(repo_root, DRAFT_DATASET, routing or DRAFT_ROUTING, seasons)
+
+
+def existing_draft_partition(
+    repo_root: Path, season: int, routing: "FamilyRouting | None" = None,
+) -> "Path | None":
+    """Reader owner: the accepted Draft partition of one season, or None when it does not exist.
+
+    None means absent on the CORRECT route only. A file on the wrong route, or on both routes,
+    raises, so a reader can never silently see an empty Draft after a route change.
+    """
+    _season(season)
+    target = repo_root / (routing or DRAFT_ROUTING).relative_path(DRAFT_DATASET, season)
+    found = []
+    for root in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
+        path = _real_route(repo_root, Path(root, *DRAFT_DATASET.split("/"), f"{season}.json"))
+        if path.is_file():
+            found.append(path)
+    if len(found) > 1:
+        raise CombineRoutingError(f"Draft season {season} exists on both routes")
+    if found and found[0] != target:
+        raise CombineRoutingError(
+            f"Draft season {season} is on the wrong route: found {found[0]}, expected {target}")
+    return target if found else None
+
+
+def production_family_paths(
+    repo_root: Path, dataset: str, routing: FamilyRouting, seasons: "set[int] | frozenset[int]",
+) -> Mapping[int, Path]:
     """Resolve the production read and write path of every Combine candidate season.
 
     Unlike the pinned shadow preflight this inspects only the current tree, once per call,
@@ -237,32 +280,32 @@ def production_combine_paths(
     """
     existing: dict[int, Path] = {}
     for root in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
-        directory = _real_route(repo_root, Path(root, *COMBINE_DATASET.split("/")))
+        directory = _real_route(repo_root, Path(root, *dataset.split("/")))
         if not directory.is_dir():
             continue
         for path in sorted(directory.iterdir()):
             match = _SEASON_FILE.fullmatch(path.name)
             if not match or path.is_symlink() or not path.is_file():
-                raise CombineRoutingError(f"Unexpected Combine route entry: {path}")
+                raise CombineRoutingError(f"Unexpected {dataset} route entry: {path}")
             season = int(match.group(1))
             if season in existing:
                 raise CombineRoutingError(
-                    f"Combine season {season} exists on both routes "
+                    f"{dataset} season {season} exists on both routes "
                     f"({existing[season].parent.parent.parent.name} and {root})")
             existing[season] = path
     paths: dict[int, Path] = {}
     new: list[int] = []
     for season in sorted(seasons):
-        target = repo_root / routing.relative_path(COMBINE_DATASET, season)
+        target = repo_root / routing.relative_path(dataset, season)
         current = existing.get(season)
         if current is None:
             new.append(season)
         elif current != target:
             raise CombineRoutingError(
-                f"Combine season {season} is on the wrong route: found {current}, expected {target}")
+                f"{dataset} season {season} is on the wrong route: found {current}, expected {target}")
         paths[season] = target
     if new and routing.mode is RouteMode.TRANSITION:
         raise CombineRoutingError(
-            f"New Combine season(s) {new} have no approved route: the family is in a partial "
+            f"New {dataset} season(s) {new} have no approved route: the family is in a partial "
             "transition, so an unlisted season could land on either route (#1618).")
     return MappingProxyType(paths)
