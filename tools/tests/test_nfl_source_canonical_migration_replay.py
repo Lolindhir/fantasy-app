@@ -98,6 +98,15 @@ def scratch_checkout(base: str):
             git(SOURCE, "worktree", "remove", "--force", str(root))
 
 
+@contextmanager
+def historical_checkout(base: str):
+    # Pre-M3a commits keep every Combine partition under data-source, so the
+    # current materializer must resolve them through the LEGACY route (#1618 M3a).
+    with mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting(RouteMode.LEGACY)):
+        with scratch_checkout(base) as root:
+            yield root
+
+
 # The public entry point wraps _materialize in the convergence loop (Issue #1779) and adds these
 # call-level fields; the routed arm calls _materialize directly. Compare only the shared result.
 # reviewedLedgerCandidate is added only by the converging wrapper; the ledger

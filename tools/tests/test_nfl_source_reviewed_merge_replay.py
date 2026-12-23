@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from test_nfl_source_canonical_migration_replay import (
-    SOURCE, changed_paths, git, head, scratch_checkout, status,
+    SOURCE, changed_paths, git, head, historical_checkout as scratch_checkout, status,
 )
 from ci_tier import deep_only
 from data_roots import DATA_SOURCE_ROOT
