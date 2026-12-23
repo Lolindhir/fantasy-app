@@ -319,7 +319,7 @@
     },
     {
       "id": "finality-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/derived_data_lib/week_finality.py:_read",
       "caller": "tools/derived_data_lib/week_finality.py:_stats_complete",
@@ -1093,7 +1093,7 @@
     },
     {
       "id": "pwf-required-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1102,7 +1102,7 @@
     },
     {
       "id": "pwf-required-snaps",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1120,7 +1120,7 @@
     },
     {
       "id": "pwf-fit-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
@@ -1129,7 +1129,7 @@
     },
     {
       "id": "pwf-fit-snaps",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
@@ -1525,7 +1525,7 @@
     },
     {
       "id": "players-scoring-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:build_weekly_scores",
@@ -1534,7 +1534,7 @@
     },
     {
       "id": "players-scoring-snaps",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:build_weekly_scores",
@@ -1570,7 +1570,7 @@
     },
     {
       "id": "players-history-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_partition_records",
@@ -1597,7 +1597,7 @@
     },
     {
       "id": "players-history-snaps",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:build_game_histories",
