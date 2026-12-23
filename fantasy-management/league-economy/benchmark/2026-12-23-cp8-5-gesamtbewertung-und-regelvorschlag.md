@@ -73,8 +73,8 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 
 - Jahr 1 aus 65 % Fantasy-Rookie-Draft und 35 % NFL-Draft auf Basis des Vorjahres-Caps [bestätigt].
 - Jahr 2 = 125 %, Jahr 3 = 150 % des Jahr-1-Gehalts, ab Jahr 4 Veteranen-Salary [bestätigt].
-- **Übergang:** Rookies der Jahrgänge 2025 und 2026 bekommen rückwirkend einen Rookie-Vertrag, als wären sie unter dem neuen System gedraftet (Variante T1) [Empfehlung]. Das verhindert, dass ein Breakout im zweiten Jahr sofort voll bezahlt wird (Beispiel Jeremiyah Love 2027: 2,2 Mio. statt 17,2 Mio.).
-- Ein Rookie-Vertrag entsteht nur durch den Rookie Draft und geht per Trade mit. Wird der Spieler gecuttet, endet er; wer ihn danach verpflichtet, zahlt das normale Gehalt [Empfehlung mit geringem Gewicht, CP8.7].
+- **Übergang:** Rookies der Jahrgänge 2025 und 2026 bekommen rückwirkend einen Rookie-Vertrag, als wären sie unter dem neuen System gedraftet (Variante T1) [Empfehlung]. Das verhindert, dass ein später Breakout sofort voll bezahlt wird (Beispiele 2027: Fannin 4,4 statt 16,0 Mio., Shough 5,6 statt 14,4 Mio.); frühe Picks werden dagegen teurer (Love 17,2 statt 3,2 Mio.; Korrektur 23.12.2026).
+- Ein Rookie-Vertrag entsteht nur durch den Rookie Draft und gilt drei Jahre fest, egal wo der Spieler ist: Er geht per Trade mit und bleibt auch nach einem Cut bestehen; wer den Spieler danach verpflichtet, übernimmt den Rookie-Vertrag [Robert, 23.12.2026; ersetzt die CP8.7-Fassung, nach der der Vertrag beim Cut endete]. Spieler, die im Rookie Draft niemand gewählt hat, bekommen keinen Rookie-Vertrag und zahlen das normale Gehalt [Annahme]. Der Dead Cap eines gecutteten Rookies richtet sich nach dem Rookie-Gehalt. Im Modell ändert das nichts, weil Rookies außerhalb des Drafts dort nie mit Rookie-Vertrag verpflichtet werden (CP8.7).
 - Die Rookie-Draft-Reihenfolge bleibt wie bestätigt (5. → 1.01, 6. → 1.02, 4. → 1.03, 3. → 1.04, 2. → 1.05, 1. → 1.06) [bestätigt, nicht Teil dieser Forschung].
 
 ### 3.4 Salary Cap
