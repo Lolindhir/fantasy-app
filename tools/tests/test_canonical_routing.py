@@ -192,8 +192,6 @@ class CanonicalRoutingTests(unittest.TestCase):
                          .relative_path(COMBINE_DATASET, 2024))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class DraftOwnerTests(unittest.TestCase):
@@ -329,3 +327,57 @@ class StatsFamilyOwnerTests(WeekFamilyOwnerTests):
         self.put(DATA_SOURCE_ROOT)
         with self.assertRaises(CombineRoutingError):
             week_partition_path(self.root, "nfl/player-stats", 2024, 3)
+
+
+class SeasonFileOwnerTests(unittest.TestCase):
+    """#1618 M4b-2: rosters, qbr-week and player-game-long-gains share the season-file owner."""
+
+    DATASETS = ("nfl/rosters", "nfl/qbr-week", "nfl/player-game-long-gains")
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+
+    def put(self, root, dataset, season):
+        path = self.root / root / dataset / f"{season}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"Season": season}))
+        return path
+
+    def test_reader_canonical_absent_wrong_and_double_route(self):
+        from canonical_routing import existing_season_partition, season_family_dir, season_partition_path
+        for dataset in self.DATASETS:
+            with self.subTest(dataset=dataset):
+                canonical = self.put(DATA_CANONICAL_ROOT, dataset, 2024)
+                self.assertEqual(canonical, existing_season_partition(self.root, dataset, 2024))
+                self.assertIsNone(existing_season_partition(self.root, dataset, 2025))
+                self.assertEqual(canonical.parent, season_family_dir(self.root, dataset))
+                self.assertEqual(canonical, season_partition_path(self.root, dataset, 2024))
+                legacy = self.put(DATA_SOURCE_ROOT, dataset, 2024)
+                with self.assertRaises(CombineRoutingError):
+                    existing_season_partition(self.root, dataset, 2024)  # both routes
+                canonical.unlink()
+                with self.assertRaises(CombineRoutingError):
+                    existing_season_partition(self.root, dataset, 2024)  # wrong route
+                with self.assertRaises(CombineRoutingError):
+                    season_partition_path(self.root, dataset, 2024)
+                legacy.unlink()
+
+    def test_absent_family_directory_fails_closed(self):
+        from canonical_routing import existing_season_partition, season_family_dir
+        for dataset in self.DATASETS:
+            with self.subTest(dataset=dataset):
+                with self.assertRaises(CombineRoutingError):
+                    existing_season_partition(self.root, dataset, 2024)
+                with self.assertRaises(CombineRoutingError):
+                    season_family_dir(self.root, dataset)
+
+    def test_production_routes_are_canonical(self):
+        import canonical_routing as cr
+        for routing in (cr.SEASON_ROSTER_ROUTING, cr.QBR_ROUTING, cr.LONG_GAINS_ROUTING):
+            self.assertEqual(cr.RouteMode.CANONICAL, routing.mode)
+
+
+if __name__ == "__main__":
+    unittest.main()
