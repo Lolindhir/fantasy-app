@@ -270,8 +270,9 @@ jobs:
           python3 tools/injury_impact_app_publish.py write &&
           { python3 tools/derived_data.py materialize --product player-season-points --scope current > /dev/null ||
             echo "::warning title=player-season-points not materialized::kept the last product"; } &&
-          { python3 tools/derived_data.py materialize --product best-teams --scope current > /dev/null ||
-            echo "::warning title=best-teams not materialized::kept the last product"; } &&
+          { python3 tools/derived_data.py materialize --product best-teams --scope current > /dev/null &&
+            python3 tools/best_teams_app_publish.py write --scope current ||
+            echo "::warning title=best-teams not materialized::kept the last product and App file"; } &&
           pwsh ./public/requests/RequestLeaguePublication.ps1 &&
           python3 tools/team_cap_outlook_materialize.py &&
           python3 tools/team_cap_outlook_app_publish.py write'
