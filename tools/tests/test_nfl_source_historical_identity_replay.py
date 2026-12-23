@@ -1216,7 +1216,8 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             for path in changed:
                 if path in (f"data-source/nfl/combine/{season}.json",
                             f"data-canonical/nfl/combine/{season}.json") or path.startswith(
-                        f"data-source/nfl/snap-counts/{season}/"):
+                        f"data-source/nfl/snap-counts/{season}/") or path.startswith(
+                        f"data-canonical/nfl/snap-counts/{season}/"):
                     if not (SOURCE / path).exists() or not (root / path).exists():
                         continue
                     a = json.loads((SOURCE / path).read_text(encoding="utf-8"))
@@ -1352,6 +1353,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nfl-1061-downstream-") as scratch:
             root = Path(scratch)
             (root / "data-source").symlink_to(SOURCE / "data-source", target_is_directory=True)
+            (root / "data-canonical").symlink_to(SOURCE / "data-canonical", target_is_directory=True)
             shutil.copytree(SOURCE / "data-meta", root / "data-meta")
             shutil.copytree(SOURCE / "public/requests/utils", root / "public/requests/utils")
             # Guard: PWF-relevant rows of the target weeks must be identity
