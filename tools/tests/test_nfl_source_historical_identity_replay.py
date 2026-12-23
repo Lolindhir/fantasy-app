@@ -11,6 +11,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
+from canonical_routing import mirror_data_roots  # noqa: E402
 from ci_tier import deep_only  # noqa: E402
 from nfl_source_data_lib.common import load_registry  # noqa: E402
 from nfl_source_data_lib.materialize import materialize  # noqa: E402
@@ -1352,16 +1353,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
         """
         with tempfile.TemporaryDirectory(prefix="nfl-1061-downstream-") as scratch:
             root = Path(scratch)
-            # Real data-source and data-source/nfl directories with symlinked children: the
-            # strict family owner rejects a symlink anywhere on the (absent) legacy route.
-            for rel in ("data-source", "data-source/nfl"):
-                (root / rel).mkdir(parents=True, exist_ok=True)
-                for child in sorted((SOURCE / rel).iterdir()):
-                    if rel == "data-source" and child.name == "nfl":
-                        continue
-                    (root / rel / child.name).symlink_to(child, target_is_directory=child.is_dir())
-            # Real copy: the owner rejects a symlink anywhere on the active canonical route too.
-            shutil.copytree(SOURCE / "data-canonical", root / "data-canonical")
+            mirror_data_roots(SOURCE, root)
             shutil.copytree(SOURCE / "data-meta", root / "data-meta")
             shutil.copytree(SOURCE / "public/requests/utils", root / "public/requests/utils")
             # Guard: PWF-relevant rows of the target weeks must be identity

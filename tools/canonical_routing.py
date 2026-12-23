@@ -443,14 +443,22 @@ def mirror_data_roots(source_root: Path, destination: Path, *, canonical: bool =
     """Stage read-only data roots in a scratch checkout for strict family readers.
 
     The family owner rejects a symlink anywhere on a partition route, so data-source
-    and data-source/nfl become real directories with symlinked children, and the
-    reserved data-canonical root is mirrored with hardlinks (copy as fallback).
+    and data-source/nfl become real directories with symlinked children, the week
+    families (their routes are checked on both sides) and the reserved data-canonical
+    root are mirrored with hardlinks (copy as fallback).
     """
     import os
     import shutil
 
     from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 
+    def _link_or_copy(src: str, dst: str) -> None:
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
+
+    family_names = {SNAP_DATASET.split("/", 1)[1], STATS_DATASET.split("/", 1)[1]}
     base = Path(DATA_SOURCE_ROOT)
     for rel in (base, base / "nfl"):
         (destination / rel).mkdir(parents=True, exist_ok=True)
@@ -459,12 +467,10 @@ def mirror_data_roots(source_root: Path, destination: Path, *, canonical: bool =
         for child in sorted((source_root / rel).iterdir()):
             if rel == base and child.name == "nfl":
                 continue
+            if rel == base / "nfl" and child.name in family_names and child.is_dir():
+                shutil.copytree(child, destination / rel / child.name, copy_function=_link_or_copy)
+                continue
             (destination / rel / child.name).symlink_to(child, target_is_directory=child.is_dir())
     if canonical and (source_root / DATA_CANONICAL_ROOT).is_dir():
-        def _link_or_copy(src: str, dst: str) -> None:
-            try:
-                os.link(src, dst)
-            except OSError:
-                shutil.copy2(src, dst)
         shutil.copytree(source_root / DATA_CANONICAL_ROOT, destination / DATA_CANONICAL_ROOT,
                         copy_function=_link_or_copy)
