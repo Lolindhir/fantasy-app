@@ -13,6 +13,7 @@ if _TOOLS_DIR not in _sys.path:
     _sys.path.insert(0, _TOOLS_DIR)
 
 from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+import canonical_routing  # noqa: E402
 
 POSTSEASON_TYPES = {"WC", "DIV", "CON", "SB"}
 VALID_PHASES = {
@@ -38,7 +39,7 @@ def _as_date(value: date | datetime | str | None) -> date:
 
 
 def _load_schedule(root: Path, season: int) -> dict[str, Any]:
-    path = root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, season)
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
@@ -79,7 +80,7 @@ def _schedule_bounds(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _available_seasons(root: Path) -> list[int]:
-    directory = root / DATA_SOURCE_ROOT / "nfl" / "schedules"
+    directory = canonical_routing.season_family_dir(root, canonical_routing.SCHEDULE_DATASET)
     seasons = []
     for path in directory.glob("*.json"):
         try:
@@ -180,6 +181,6 @@ def resolve_nfl_season_context(
         },
         "source": {
             "kind": "canonical_nfl_schedule",
-            "path": f"{DATA_SOURCE_ROOT}/nfl/schedules/{resolved_season}.json",
+            "path": canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, resolved_season),
         },
     }

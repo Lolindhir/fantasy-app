@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from league_matchup_roster_sources import matchup_relpath, partition_relpath
 from ..models import registry
 from ..models.awards import v3
@@ -64,7 +65,7 @@ def _finality_receipts(scope: Scope, finality: dict, weeks: list[int], playoff: 
                       f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/league.json",
                       "scored-week-bounds-v1", {"StartWeek": finality["StartWeek"], "Weeks": weeks,
                                                 "PlayoffStartWeek": playoff, "LastLeagueWeek": finality["LastLeagueWeek"]}),
-        input_receipt("nfl-finality", f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json",
+        input_receipt("nfl-finality", canonical_routing.season_relative_path(canonical_routing.FINALITY_DATASET, scope.season),
                       "league-scored-finality-v1",
                       [{k: row[k] for k in ("Week", "NflGamesFinal", "LeagueScored")}
                        for row in finality.get("Weeks", []) if row["Week"] in weeks]),

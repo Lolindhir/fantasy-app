@@ -153,7 +153,7 @@ class GlobalNflGamesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root_text:
             root = Path(root_text)
             for subdir, doc in zip(("schedules", "game-finality", "schedule-odds"), inputs()):
-                target = root / DATA_SOURCE_ROOT / "nfl" / subdir / "2026.json"
+                target = root / "data-canonical" / "nfl" / subdir / "2026.json"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(json.dumps(doc), encoding="utf-8")
             self.assertEqual(discover_seasons(root), [2026])
@@ -171,7 +171,7 @@ class GlobalNflGamesTests(unittest.TestCase):
             materialize(root, 2026, out_root=other, write=True)
             self.assertEqual(target.read_bytes(), (other / "nfl-games" / "2026.json").read_bytes())
             # Price-only changes neither rewrite nor invalidate global NFL Game.
-            input_path = root / DATA_SOURCE_ROOT / "nfl" / "schedule-odds" / "2026.json"
+            input_path = root / "data-canonical" / "nfl" / "schedule-odds" / "2026.json"
             payload = json.loads(input_path.read_text(encoding="utf-8"))
             payload["Games"][0]["AwayMoneyline"] += 50
             input_path.write_text(json.dumps(payload), encoding="utf-8")
@@ -2283,7 +2283,7 @@ class KickoffUtcTests(unittest.TestCase):
             local = datetime.strptime(f"{day} {time}", "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("America/New_York"))
             return local.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-        base = TOOLS.parent / DATA_SOURCE_ROOT / "nfl" / "schedules"
+        base = TOOLS.parent / "data-canonical" / "nfl" / "schedules"
         seasons = sorted(int(p.stem) for p in base.glob("*.json") if p.stem.isdigit())
         self.assertTrue(seasons)
         compared = 0

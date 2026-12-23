@@ -406,6 +406,9 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return ALL.copy(), "Canonical-Qbr-family:fail-closed"
     if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/player-game-long-gains/"):
         return ALL.copy(), "Canonical-LongGains-family:fail-closed"
+    if path.startswith((f"{DATA_CANONICAL_ROOT}/nfl/schedules/", f"{DATA_CANONICAL_ROOT}/nfl/game-finality/",
+                        f"{DATA_CANONICAL_ROOT}/nfl/schedule-odds/")):
+        return ALL.copy(), "Canonical-Schedule-family:fail-closed"
     if path.startswith(f"{DATA_CANONICAL_ROOT}/"):
         return ALL.copy(), "Canonical-unknown-partition:fail-closed"
     if path.startswith(f"{DATA_SOURCE_ROOT}/nfl/"):

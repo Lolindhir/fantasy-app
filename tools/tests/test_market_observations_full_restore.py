@@ -50,7 +50,7 @@ def _source_only_clone(root: Path) -> Path:
         shutil.copytree(sharded, identities / "provider-mappings")
     else:
         shutil.copy2(legacy, identities / "provider-mappings.json")
-    shutil.copytree(original / "nfl" / "schedules", replica / "nfl" / "schedules")
+    shutil.copytree(original.parent / "data-canonical" / "nfl" / "schedules", replica.parent / "data-canonical" / "nfl" / "schedules")
 
     datasets = load_registry(REPO_ROOT)["datasets"]
     for dataset in datasets:

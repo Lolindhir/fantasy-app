@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
 from .common import Dataset, load_json, write_json_if_changed
 from .materialize import _observation_season
 from .phase1 import _build_schedule_odds, _build_schedules
@@ -11,7 +11,7 @@ from .phase1 import _build_schedule_odds, _build_schedules
 SCHEDULE_DATASET_ID = "nflverse.schedules"
 ODDS_DATASET_ID = "nflverse.schedule-odds"
 SCHEDULE_ODDS_SCOPE = "schedule-odds"
-ODDS_WRITE_SET = f"{DATA_SOURCE_ROOT}/nfl/schedule-odds/**"
+ODDS_WRITE_SET = f"{canonical_routing.family_relative_root('schedule-odds')}/**"
 
 
 def materialize_schedule_odds(
@@ -44,7 +44,7 @@ def materialize_schedule_odds(
 
     for path, effective in schedule_outputs:
         relative = path.relative_to(repo_root).as_posix()
-        if not relative.startswith(f"{DATA_SOURCE_ROOT}/nfl/schedules/"):
+        if not relative.startswith(f"{canonical_routing.family_relative_root('schedules')}/"):
             raise ValueError(f"Unexpected canonical schedule read path: {relative}")
         if load_json(path) != effective:
             raise ValueError(
@@ -59,7 +59,7 @@ def materialize_schedule_odds(
     changed_paths: list[str] = []
     for path, payload in odds_outputs:
         relative = path.relative_to(repo_root).as_posix()
-        if not relative.startswith(f"{DATA_SOURCE_ROOT}/nfl/schedule-odds/"):
+        if not relative.startswith(f"{canonical_routing.family_relative_root('schedule-odds')}/"):
             raise ValueError(f"Unexpected canonical Odds output path: {relative}")
         if write_json_if_changed(path, payload):
             changed_paths.append(relative)

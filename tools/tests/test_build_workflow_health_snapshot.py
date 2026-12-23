@@ -60,7 +60,7 @@ class ProviderEvidenceTests(unittest.TestCase):
                             "updatedAt": "2026-12-07T04:24:00Z"},
             "latestRelevantRun": {"id": 3},
         }
-        self.write("data-source/nfl/schedules/2026.json", {"Season": 2026, "Games": [
+        self.write("data-canonical/nfl/schedules/2026.json", {"Season": 2026, "Games": [
             {"GameType": "REG", "GameDay": "2026-09-09", "Week": 1},
             {"GameType": "REG", "GameDay": "2027-01-10", "Week": 18},
         ]})

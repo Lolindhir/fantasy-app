@@ -483,7 +483,7 @@ Legacy workflow and helper files may remain only where another explicitly docume
 
 Fantasy Operations behandelt zeitabhängige Source-Relevanz datengetrieben statt über versteckte Scheduler-Sonderlogik.
 
-Der gemeinsame NFL Season Context wird deterministisch aus kanonischen Schedule-Fakten aufgelöst. Der erste Resolver ist `tools/nfl_season_context.py` und verwendet `data-source/nfl/schedules/<season>.json`. Er unterscheidet mindestens `pre_regular_season`, `regular_season`, `postseason` und `post_regular_season`. Consumer dürfen diese Semantik nicht separat aus Sleeper rekonstruieren.
+Der gemeinsame NFL Season Context wird deterministisch aus kanonischen Schedule-Fakten aufgelöst. Der erste Resolver ist `tools/nfl_season_context.py` und verwendet `data-canonical/nfl/schedules/<season>.json`. Er unterscheidet mindestens `pre_regular_season`, `regular_season`, `postseason` und `post_regular_season`. Consumer dürfen diese Semantik nicht separat aus Sleeper rekonstruieren.
 
 Für externe Source-Datasets gelten getrennte Zustände:
 1. **technical refresh** — Provider erreichbar und technischer Vertrag valide;
@@ -503,7 +503,7 @@ Der gemeinsame NFL Season Context wird in Fantasy Operations zusätzlich in eine
 Der aktuelle Runtime-Contract wird zusammen mit Source Freshness publiziert:
 
 ```text
-data-source/nfl/schedules/<season>.json
+data-canonical/nfl/schedules/<season>.json
 → shared NFL Season Context
 → Fantasy Operations Consumer Activity Policy
 → generated/operations/source-freshness.json -> consumer_activity

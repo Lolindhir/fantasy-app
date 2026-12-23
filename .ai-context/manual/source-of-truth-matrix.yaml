@@ -183,7 +183,7 @@ matrix:
       - game identity
       - final scores when published by schedule dataset
     durableCanonicalPrimary: nflverse schedules
-    currentRuntimePrimary: data-source/nfl/schedules/<season>.json plus game-finality/<season>.json consumed by CanonicalScheduleUtils.psm1::Get-CanonicalAppSchedule in RequestSchedule.ps1 (#347 G2, renamed in G4); kickoff is Eastern local time converted with the IANA zone America/New_York
+    currentRuntimePrimary: data-canonical/nfl/schedules/<season>.json plus game-finality/<season>.json consumed by CanonicalScheduleUtils.psm1::Get-CanonicalAppSchedule in RequestSchedule.ps1 (#347 G2, renamed in G4); kickoff is Eastern local time converted with the IANA zone America/New_York
     secondary: none-required
     fallback:
       - none; a missing or inconsistent canonical schedule fails closed and the last published Schedule.json stays
@@ -205,7 +205,7 @@ matrix:
       - explicit Final state
       - derived all-games-final week closure
     durableCanonicalPrimary: nflverse released-games evidence normalized by canonical game_id
-    currentRuntimePrimary: data-source/nfl/game-finality/<season>.json consumed by CanonicalScheduleUtils.psm1 in RequestSchedule.ps1
+    currentRuntimePrimary: data-canonical/nfl/game-finality/<season>.json consumed by CanonicalScheduleUtils.psm1 in RequestSchedule.ps1
     secondary:
       - nflverse schedules own canonical game identity, game type and final score fields
     fallback:
@@ -469,7 +469,7 @@ matrix:
   byeWeek:
     facts:
       - current-season bye week used in player read model
-    durableCanonicalPrimary: data-source/nfl/schedules/<season>.json (nflverse schedules)
+    durableCanonicalPrimary: data-canonical/nfl/schedules/<season>.json (nflverse schedules)
     derivedOwner: tools/player_valuation_sources.py::team_bye_weeks
     currentRuntimePrimary: canonical NFL REG schedule via team_bye_weeks, consumed by Python Players read model and PlayerValuation (#1226)
     secondary: []
@@ -810,7 +810,7 @@ playersReadModelFieldInventory:
       layer: sharedDerived
       currentProducer: Python Players read model and PlayerValuation inputs using canonical NFL schedules and team mappings (ADR-076, #1226)
       matrixKey: byeWeek
-      targetOwner: derivation from canonical data-source/nfl/schedules/<season>.json
+      targetOwner: derivation from canonical data-canonical/nfl/schedules/<season>.json
       consumers:
         - not read by Angular; used by the Python Players read model and PlayerValuation to derive GamesPotential
     seasonStatsAndPoints:
@@ -898,7 +898,7 @@ playersReadModelFieldInventory:
       verified: true
       evidence: >
         2026-10-04: ByeWeek is 4 for 1104 rows and 5 for 164 rows; none of the 1268
-        rows matches the team's actual bye week in data-source/nfl/schedules/2026.json.
+        rows matches the team's actual bye week in data-canonical/nfl/schedules/2026.json.
         Games.json only holds games already fetched, so the first week without a
         fetched game is taken as bye.
       effect: >
@@ -1434,7 +1434,7 @@ productiveEdgeAudit: {
       "id": "nfl-schedule-bye",
       "type": "shared-derived",
       "status": "verified",
-      "source": "data-source/nfl/schedules/<Season>.json",
+      "source": "data-canonical/nfl/schedules/<Season>.json",
       "owner": "tools/player_valuation_sources.py::team_bye_weeks",
       "product": "team-by-bye-week",
       "consumers": [

@@ -32,8 +32,8 @@ jobs:
           sparse-checkout: |
             /.github/workflow-schedules.json
             /tools/*.cjs
-            /data-source/nfl/schedules/
-            /data-source/nfl/game-finality/
+            /data-canonical/nfl/schedules/
+            /data-canonical/nfl/game-finality/
 
       - name: Verify scheduler inputs (fall back to a complete checkout)
         shell: bash
@@ -43,7 +43,7 @@ jobs:
           for path in .github/workflow-schedules.json tools/run-workflow-scheduler-entry.cjs tools/run-workflow-scheduler-runtime.cjs tools/run-workflow-scheduler.cjs tools/run-project-field-sync-scheduler.cjs tools/run-workflow-scheduler-summary.cjs tools/nfl-game-window.cjs; do
             [[ -f "$path" ]] || { echo "::warning::Missing scheduler input in sparse checkout: $path"; missing=1; }
           done
-          [[ -d data-source/nfl/schedules && -d data-source/nfl/game-finality ]] || { echo "::warning::Missing NFL schedule/finality partitions in sparse checkout"; missing=1; }
+          [[ -d data-canonical/nfl/schedules && -d data-canonical/nfl/game-finality ]] || { echo "::warning::Missing NFL schedule/finality partitions in sparse checkout"; missing=1; }
           if (( missing != 0 )); then
             echo "Falling back to a complete checkout (behavior-preserving)."
             git sparse-checkout disable

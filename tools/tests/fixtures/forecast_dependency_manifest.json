@@ -301,7 +301,7 @@
     },
     {
       "id": "finality-games",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/derived_data_lib/week_finality.py:_read",
       "caller": "tools/derived_data_lib/week_finality.py:_games_final_rows",
@@ -310,7 +310,7 @@
     },
     {
       "id": "finality-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/week_finality.py:_read",
       "caller": "tools/derived_data_lib/week_finality.py:_playing_teams",
@@ -391,7 +391,7 @@
     },
     {
       "id": "recaps-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
       "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips",
@@ -409,7 +409,7 @@
     },
     {
       "id": "schedule-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
       "caller": null,
@@ -418,7 +418,7 @@
     },
     {
       "id": "schedule-finality",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
       "caller": null,
@@ -535,7 +535,7 @@
     },
     {
       "id": "context-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:schedule_games",
@@ -544,7 +544,7 @@
     },
     {
       "id": "context-finality",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:finality_map",
@@ -958,7 +958,7 @@
     },
     {
       "id": "pwf-required-finality",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1084,7 +1084,7 @@
     },
     {
       "id": "pwf-required-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1480,7 +1480,7 @@
     },
     {
       "id": "players-byes",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_valuation_sources.py:team_bye_weeks",
@@ -1552,7 +1552,7 @@
     },
     {
       "id": "players-history-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_index_games",
@@ -1561,7 +1561,7 @@
     },
     {
       "id": "players-history-finality",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_week_final",

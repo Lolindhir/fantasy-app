@@ -331,8 +331,8 @@ def build_repo(root: Path, *, status: str = "in_season", drafts=None, final_week
             finality_games.append({"GameID": game_id, "GameType": "REG", "Week": week, "Final": week <= final_weeks})
         weeks.append({"GameType": "REG", "Week": week, "ApplicableGameCount": 2, "FinalGameCount": 2 if week <= final_weeks else 0,
                       "WeekFinal": week <= final_weeks})
-    write(root / f"data-source/nfl/schedules/{SEASON}.json", {"SchemaVersion": 1, "Season": SEASON, "SourceDataset": "nflverse.schedules", "Finalized": False, "Games": schedule_games})
-    write(root / f"data-source/nfl/game-finality/{SEASON}.json", {"SchemaVersion": 1, "Season": SEASON, "SourceDataset": "nflverse.game-finality",
+    write(root / f"data-canonical/nfl/schedules/{SEASON}.json", {"SchemaVersion": 1, "Season": SEASON, "SourceDataset": "nflverse.schedules", "Finalized": False, "Games": schedule_games})
+    write(root / f"data-canonical/nfl/game-finality/{SEASON}.json", {"SchemaVersion": 1, "Season": SEASON, "SourceDataset": "nflverse.game-finality",
                                                                   "ScheduleDataset": "nflverse.schedules", "Finalized": False, "Games": finality_games, "Weeks": weeks})
 
 
@@ -406,8 +406,8 @@ class LoaderTests(unittest.TestCase):
 
     def test_every_missing_input_fails_closed(self) -> None:
         for missing in (f"data-meta/{LEAGUE}/metadata.json", f"data-source/leagues/{LEAGUE}/seasons/{SEASON}/league.json",
-                        f"data-derived/league-drafts/{LEAGUE}/{SEASON}.json", f"data-source/nfl/schedules/{SEASON}.json",
-                        f"data-source/nfl/game-finality/{SEASON}.json", "data-source/nfl/teams.json"):
+                        f"data-derived/league-drafts/{LEAGUE}/{SEASON}.json", f"data-canonical/nfl/schedules/{SEASON}.json",
+                        f"data-canonical/nfl/game-finality/{SEASON}.json", "data-source/nfl/teams.json"):
             with self.subTest(missing=missing):
                 shutil_root = Path(tempfile.mkdtemp(dir=self.root))
                 build_repo(shutil_root)

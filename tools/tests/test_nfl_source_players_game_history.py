@@ -43,12 +43,12 @@ class GameHistoryFixture:
         self.root = Path(self.tmp.name)
         (self.root / "data-source/nfl").mkdir(parents=True)
         shutil.copy(ROOT / "data-source/nfl/teams.json", self.root / "data-source/nfl/teams.json")
-        write(self.root, f"data-source/nfl/schedules/{SEASON}.json", {"Season": SEASON, "Games": [
+        write(self.root, f"data-canonical/nfl/schedules/{SEASON}.json", {"Season": SEASON, "Games": [
             game("2026_01_SF_LA", 1, "2026-09-13", "SF", "LA", AwayScore=27, HomeScore=7),
             game("2026_02_LA_SF", 2, "2026-09-20", "LA", "SF"),
             game("2026_02_WAS_KC", 2, "2026-09-20", "WAS", "KC"),
         ]})
-        write(self.root, f"data-source/nfl/game-finality/{SEASON}.json", {"Season": SEASON, "Weeks": [
+        write(self.root, f"data-canonical/nfl/game-finality/{SEASON}.json", {"Season": SEASON, "Weeks": [
             {"GameType": "REG", "Week": 1, "WeekFinal": True}, {"GameType": "REG", "Week": 2, "WeekFinal": False}]})
         write(self.root, f"data-canonical/nfl/player-stats/{SEASON}/01.json", {"Season": SEASON, "Week": 1, "Records": [
             stat_row(QB, "LA", "2026_01_SF_LA", 1, "QB", attempts=30, completions=20, passing_yards=300, passing_tds=3,

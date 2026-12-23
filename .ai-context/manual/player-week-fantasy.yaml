@@ -355,7 +355,7 @@ productionMaterialization:
       explicitly selected ScoringSettings. A SettingsHash change therefore invalidates
       Actual, Projection and PredictionRange without requiring a code change.
   currentSeasonFinality:
-    authority: data-source/nfl/game-finality/<season>.json::Weeks[].WeekFinal
+    authority: data-canonical/nfl/game-finality/<season>.json::Weeks[].WeekFinal
     rule: >
       Current-season source partitions may remain lifecycle Finalized=false while
       completed weeks are valid history. Only canonical REG WeekFinal=true weeks

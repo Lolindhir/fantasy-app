@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_source_data_lib.common import download
 from odds_observation_buffer import plan_observation, read_upstream_lines, serialize_state
 
@@ -63,9 +64,8 @@ def run(
     state_output: Path | None = None,
     observed_at: datetime,
 ) -> dict:
-    source = root / DATA_SOURCE_ROOT / "nfl"
-    schedule = _load(source / "schedules" / f"{season}.json")
-    odds = _load(source / "schedule-odds" / f"{season}.json")
+    schedule = _load(canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, season))
+    odds = _load(canonical_routing.season_partition_path(root, canonical_routing.ODDS_DATASET, season))
     expected = {row["GameID"] for row in schedule["Games"]}
     upstream = read_upstream_lines(upstream_csv, season, expected)
     if state_input is not None and not state_input.is_file():

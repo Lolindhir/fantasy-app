@@ -211,8 +211,8 @@ jobs:
             /data-source/*.json
             /data-source/nfl/*.json
             /data-source/leagues/*/manifest.json
-            /data-source/nfl/schedules/
-            /data-source/nfl/game-finality/
+            /data-canonical/nfl/schedules/
+            /data-canonical/nfl/game-finality/
             /data-source/providers/nflverse/schedules/
             /data-source/providers/nflverse/game-finality/
             /data-source/providers/espn/schedule/
@@ -233,7 +233,7 @@ jobs:
           set -euo pipefail
           missing=0
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "::warning::Sparse checkout disabled"; missing=1; }
-          for path in tools/nfl_source_data.py tools/git_transient.py data-source/registry.json data-source/leagues/nfl-reise/manifest.json data-source/nfl/teams.json data-source/nfl/schedules data-source/nfl/game-finality data-source/providers/nflverse/schedules/raw-latest.csv data-source/providers/nflverse/schedules/metadata.json data-source/providers/nflverse/game-finality/raw-latest.csv data-source/providers/nflverse/game-finality/metadata.json; do
+          for path in tools/nfl_source_data.py tools/git_transient.py data-source/registry.json data-source/leagues/nfl-reise/manifest.json data-source/nfl/teams.json data-canonical/nfl/schedules data-canonical/nfl/game-finality data-source/providers/nflverse/schedules/raw-latest.csv data-source/providers/nflverse/schedules/metadata.json data-source/providers/nflverse/game-finality/raw-latest.csv data-source/providers/nflverse/game-finality/metadata.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || echo "::warning::Blobless Git filter missing; sparse checkout still limits the working tree"
@@ -484,11 +484,11 @@ jobs:
             echo "- Materialization scope: $materialization_scope"
             if [[ "$materialization_scope" == "game-finality" ]]; then
               echo "- Scoped raw datasets: nflverse.schedules + nflverse.game-finality"
-              echo "- Canonical write-set: data-source/nfl/schedules/** + data-source/nfl/game-finality/**"
+              echo "- Canonical write-set: data-canonical/nfl/schedules/** + data-canonical/nfl/game-finality/**"
               echo "- Full NFL audit: read/write disabled for scoped materialization"
             elif [[ "$materialization_scope" == "schedule-odds" ]]; then
               echo "- Scoped read dependencies: schedule raw + published canonical schedule"
-              echo "- Canonical write-set: data-source/nfl/schedule-odds/** only"
+              echo "- Canonical write-set: data-canonical/nfl/schedule-odds/** only"
               echo "- Full NFL audit: read/write disabled for scoped materialization"
             elif [[ "$materialization_scope" == "injuries" ]]; then
               echo "- Scoped raw: data-source/providers/nflverse/injuries/raw-<season>.csv and metadata-<season>.json"
@@ -575,6 +575,9 @@ jobs:
             data-canonical/nfl/rosters
             data-canonical/nfl/qbr-week
             data-canonical/nfl/player-game-long-gains
+            data-canonical/nfl/schedules
+            data-canonical/nfl/game-finality
+            data-canonical/nfl/schedule-odds
             public/data/Players.json
             public/data/past_seasons
             tools
@@ -589,8 +592,8 @@ jobs:
               data-source/providers/nflverse/schedules
               data-source/providers/nflverse/schedule-odds
               data-source/providers/espn/schedule
-              data-source/nfl/schedules
-              data-source/nfl/schedule-odds
+              data-canonical/nfl/schedules
+              data-canonical/nfl/schedule-odds
               tools
               .github/workflows/sync-nfl-source-data.yml
             )
@@ -602,7 +605,7 @@ jobs:
               data-source/providers/nflverse/injuries
               data-source/nfl/injuries
               data-source/nfl/identities/players.json
-              data-source/nfl/schedules
+              data-canonical/nfl/schedules
               'data-source/leagues/*/manifest.json'
               tools
               .github/workflows/sync-nfl-source-data.yml

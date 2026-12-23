@@ -84,8 +84,8 @@ def build(repo_root: Path, season: int, derived_root: Path | None = None) -> dic
             repo_root, canonical_routing.ROSTER_DATASET, season) if p.stem.isdigit()},
         snap_counts=_snap_weeks(repo_root, season),
         player_stats=_stats_weeks(repo_root, season),
-        schedule=_load(nfl / "schedules" / f"{season}.json"),
-        finality=_load(nfl / "game-finality" / f"{season}.json"),
+        schedule=_load(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)),
+        finality=_load(canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)),
         player_pfr_tokens=pfr_tokens(nfl),
         participation_plays=participation_plays(nfl, season),
     )
@@ -122,8 +122,8 @@ def discover_seasons(repo_root: Path, derived_root: Path | None = None) -> list[
         int(p.name) for p in canonical_routing.week_partition_family_seasons(repo_root, canonical_routing.ROSTER_DATASET)
         if p.name.isdigit() and _has_roster_status(repo_root, int(p.name))
     }
-    scheduled = {int(p.stem) for p in (nfl / "schedules").glob("*.json") if p.stem.isdigit()}
-    finals = {int(p.stem) for p in (nfl / "game-finality").glob("*.json") if p.stem.isdigit()}
+    scheduled = {int(p.stem) for p in canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET).glob("*.json") if p.stem.isdigit()}
+    finals = {int(p.stem) for p in canonical_routing.season_family_dir(repo_root, canonical_routing.FINALITY_DATASET).glob("*.json") if p.stem.isdigit()}
     seasons = sorted((injury | rostered) & scheduled & finals)
     if not seasons:
         raise ValueError("No NFL player availability seasons discovered")

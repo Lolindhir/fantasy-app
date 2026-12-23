@@ -20,7 +20,7 @@ function Get-CanonicalNflTeamByeWeeks {
         [Parameter(Mandatory = $true)][string]$RepoRoot
     )
 
-    $path = Join-Path (Get-DataSourceRoot -RepoRoot $RepoRoot) "nfl/schedules/$Season.json"
+    $path = Join-Path (Get-DataCanonicalRoot -RepoRoot $RepoRoot) "nfl/schedules/$Season.json"
     if (-not (Test-Path $path)) {
         throw "Canonical NFL schedule is required for bye weeks: $path"
     }

@@ -32,7 +32,7 @@ class LeagueSourceTransactionTargetingTests(unittest.TestCase):
 
     @staticmethod
     def _write_schedule(root: Path, season: int, last_week: int = 18) -> None:
-        path = root / "data-source" / "nfl" / "schedules" / f"{season}.json"
+        path = root / "data-canonical" / "nfl" / "schedules" / f"{season}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps(

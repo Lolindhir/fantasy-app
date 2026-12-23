@@ -460,7 +460,7 @@ class NflPbpHistoricalFranchiseSourceAuditTests(unittest.TestCase):
         ):
             with self.subTest(season=season), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                schedule = root / f"data-source/nfl/schedules/{season}.json"
+                schedule = root / f"data-canonical/nfl/schedules/{season}.json"
                 schedule.parent.mkdir(parents=True)
                 schedule.write_text(json.dumps({
                     "SchemaVersion": 2,
@@ -567,7 +567,7 @@ class NflPbpCurrentSourceTests(unittest.TestCase):
 
     @staticmethod
     def _identity_schedule(root):
-        path = root / "data-source/nfl/schedules/2026.json"
+        path = root / "data-canonical/nfl/schedules/2026.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({
             "SchemaVersion": 2, "Season": 2026,
@@ -829,7 +829,7 @@ class NflPbpHistoricalReconciliationTests(unittest.TestCase):
 
     @staticmethod
     def _root(root, years):
-        base = root / "data-source/nfl/schedules"
+        base = root / "data-canonical/nfl/schedules"
         base.mkdir(parents=True)
         for year in years:
             (base / f"{year}.json").write_text("{}")

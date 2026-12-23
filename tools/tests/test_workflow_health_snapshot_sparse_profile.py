@@ -22,7 +22,7 @@ PROVIDER_INPUTS = [
       ("fantasypros", "fantasycalc", "fantasy-football-calculator", "fftoday", "cbs-sports", "sleeper")],
     "data-source/providers/fantasy-football-calculator/observation.json",
     "data-source/external-registry.json",
-    "data-source/nfl/schedules/2026.json",
+    "data-canonical/nfl/schedules/2026.json",
 ]
 FILES = [
     *PROVIDER_INPUTS,
@@ -91,7 +91,7 @@ class SnapshotSparseProfileTest(unittest.TestCase):
         expected = {
             "/.github/", "/tools/", "/.ai-context/manual/workflow-monitoring.yaml", "/workflow-health.json",
             *("/" + path for path in PROVIDER_INPUTS if "/schedules/" not in path),
-            "/data-source/nfl/schedules/",
+            "/data-canonical/nfl/schedules/",
         }
         self.assertEqual(expected, set(prof))
         policy = yaml.safe_load((ROOT / ".ai-context/manual/workflow-monitoring.yaml").read_text(encoding="utf-8"))

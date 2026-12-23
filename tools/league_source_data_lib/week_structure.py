@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 from typing import Any
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 
 STANDARD_PLAYOFF_FORMATS = {
     "one-week-rounds",
@@ -14,7 +15,7 @@ STANDARD_PLAYOFF_FORMATS = {
 
 
 def resolve_nfl_regular_season_week_ceiling(repo_root: Path, season: int) -> int:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     if not path.exists():
         raise FileNotFoundError(
             f"Canonical NFL schedule is required for league week acquisition: {path}"

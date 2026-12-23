@@ -28,8 +28,12 @@ FUMBLE_DATASET = "nfl/special-teams-fumble-events"
 SEASON_ROSTER_DATASET = "nfl/rosters"
 QBR_DATASET = "nfl/qbr-week"
 LONG_GAINS_DATASET = "nfl/player-game-long-gains"
+SCHEDULE_DATASET = "nfl/schedules"
+FINALITY_DATASET = "nfl/game-finality"
+ODDS_DATASET = "nfl/schedule-odds"
 # Season-file families: <root>/nfl/<family>/<season>.json (#1618 M4b-2 adds rosters, qbr-week, long gains).
-_FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET, SEASON_ROSTER_DATASET, QBR_DATASET, LONG_GAINS_DATASET})
+_FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET, SEASON_ROSTER_DATASET, QBR_DATASET, LONG_GAINS_DATASET,
+                       SCHEDULE_DATASET, FINALITY_DATASET, ODDS_DATASET})
 # Week-partitioned families: <root>/nfl/<family>/<season>/<week:02d>.json (#1618 M4a).
 _WEEK_FAMILIES = frozenset({SNAP_DATASET, STATS_DATASET, ROSTER_DATASET, FUMBLE_DATASET})
 _SEASON_FILE = re.compile(r"([1-9][0-9]{3})\.json")
@@ -112,12 +116,20 @@ SEASON_ROSTER_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 QBR_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 LONG_GAINS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
+# #1618 M4b-3: schedules, game-finality and schedule-odds (live path; Node and PowerShell read the same route,
+# see tools/nfl-game-window.cjs and CanonicalPaths.psm1, held equal by test_canonical_route_parity).
+SCHEDULE_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+FINALITY_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+ODDS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+
 
 def _season_routing(dataset: str) -> FamilyRouting:
     # Resolved at call time so a replay checkout of a fixed pre-move commit can patch the routing.
     routes = {COMBINE_DATASET: COMBINE_ROUTING, DRAFT_DATASET: DRAFT_ROUTING,
               SEASON_ROSTER_DATASET: SEASON_ROSTER_ROUTING, QBR_DATASET: QBR_ROUTING,
-              LONG_GAINS_DATASET: LONG_GAINS_ROUTING}
+              LONG_GAINS_DATASET: LONG_GAINS_ROUTING,
+              SCHEDULE_DATASET: SCHEDULE_ROUTING, FINALITY_DATASET: FINALITY_ROUTING,
+              ODDS_DATASET: ODDS_ROUTING}
     if dataset not in routes:
         raise ValueError(f"Unsupported canonical season dataset: {dataset!r}")
     return routes[dataset]
@@ -352,6 +364,12 @@ def season_partition_path(
         raise CombineRoutingError(
             f"{dataset} season {season} is on the wrong route or on both routes: found {other}, expected {relative}")
     return _real_route(repo_root, relative)
+
+
+def season_relative_path(dataset: str, season: int, routing: "FamilyRouting | None" = None) -> str:
+    """POSIX repo-relative path of one season file on its route (for provenance labels and git pathspecs)."""
+    _season(season)
+    return (routing or _season_routing(dataset)).relative_path(dataset, season).as_posix()
 
 
 def season_family_dir(

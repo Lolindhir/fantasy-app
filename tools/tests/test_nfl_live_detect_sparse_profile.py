@@ -62,9 +62,9 @@ class NflLiveDetectSparseTest(unittest.TestCase):
             git(origin, "init", "-q", "-b", "main")
             git(origin, "config", "uploadpack.allowFilter", "true")
             git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
-            base = commit(origin, {".github/x.yml": "a", "data-source/nfl/game-finality/2026.json": "1", "data-source/nfl/schedules/2026.json": "1", "data-source/nfl/other/a.json": "1"}, "base")
-            commit(origin, {"data-source/nfl/game-finality/2026.json": "2"}, "finality")
-            commit(origin, {"data-source/nfl/schedules/2026.json": "2"}, "schedule")
+            base = commit(origin, {".github/x.yml": "a", "data-canonical/nfl/game-finality/2026.json": "1", "data-canonical/nfl/schedules/2026.json": "1", "data-source/nfl/other/a.json": "1"}, "base")
+            commit(origin, {"data-canonical/nfl/game-finality/2026.json": "2"}, "finality")
+            commit(origin, {"data-canonical/nfl/schedules/2026.json": "2"}, "schedule")
             other = commit(origin, {"data-source/nfl/other/a.json": "2"}, "other")
             head = other
             cases = {

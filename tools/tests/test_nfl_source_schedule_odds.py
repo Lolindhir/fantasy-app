@@ -266,7 +266,7 @@ class CanonicalScheduleOddsMaterializationTests(unittest.TestCase):
             self.assertEqual(1, audit["gamesWithCompleteLines"])
             self.assertEqual(0, audit["gamesWithoutCompleteLines"])
             path, payload = result[0]
-            self.assertEqual(root / DATA_SOURCE_ROOT / "nfl/schedule-odds/2026.json", path)
+            self.assertEqual(root / "data-canonical" / "nfl/schedule-odds/2026.json", path)
             self.assertEqual("nflverse.schedule-odds", payload["SourceDataset"])
             self.assertFalse(payload["Finalized"])
             row = payload["Games"][0]
@@ -374,12 +374,12 @@ class ScopedOddsMaterializationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             datasets = self._fixture(root, [game()])
-            schedule = root / DATA_SOURCE_ROOT / "nfl/schedules/2026.json"
+            schedule = root / "data-canonical" / "nfl/schedules/2026.json"
             before = schedule.read_bytes()
             first = self._run(root, datasets)
             self.assertEqual(1, first["oddsFilesChanged"])
             self.assertEqual(
-                ["data-source/nfl/schedule-odds/2026.json"], first["oddsChangedPaths"]
+                ["data-canonical/nfl/schedule-odds/2026.json"], first["oddsChangedPaths"]
             )
             self.assertEqual(before, schedule.read_bytes())
             second = self._run(root, datasets)
@@ -403,7 +403,7 @@ class ScopedOddsMaterializationTests(unittest.TestCase):
                 root, odds, idx, 2026, force=False
             )
             actual = json.loads(
-                (root / DATA_SOURCE_ROOT / "nfl/schedule-odds/2026.json").read_text()
+                (root / "data-canonical" / "nfl/schedule-odds/2026.json").read_text()
             )
             self.assertEqual(expected[0][1], actual)
             self.assertEqual(4.5, actual["Games"][0]["SpreadLine"])
@@ -418,9 +418,9 @@ class ScopedOddsMaterializationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing or stale"):
                 self._run(root, datasets)
             self.assertFalse(
-                (root / DATA_SOURCE_ROOT / "nfl/schedule-odds/2026.json").exists()
+                (root / "data-canonical" / "nfl/schedule-odds/2026.json").exists()
             )
-            (root / DATA_SOURCE_ROOT / "nfl/schedules/2026.json").unlink()
+            (root / "data-canonical" / "nfl/schedules/2026.json").unlink()
             with self.assertRaisesRegex(ValueError, "missing or stale"):
                 self._run(root, datasets)
 
@@ -441,7 +441,7 @@ class ScopedOddsMaterializationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid NFL odds number"):
                 self._run(root, datasets)
             self.assertFalse(
-                (root / DATA_SOURCE_ROOT / "nfl/schedule-odds/2026.json").exists()
+                (root / "data-canonical" / "nfl/schedule-odds/2026.json").exists()
             )
 
     def test_historical_partition_stays_frozen(self) -> None:
@@ -452,7 +452,7 @@ class ScopedOddsMaterializationTests(unittest.TestCase):
             )
             odds = datasets["nflverse.schedule-odds"]
             self.assertEqual(1, self._run(root, datasets)["oddsFilesChanged"])
-            path = root / DATA_SOURCE_ROOT / "nfl/schedule-odds/2025.json"
+            path = root / "data-canonical" / "nfl/schedule-odds/2025.json"
             before = path.read_bytes()
             write_upstream(
                 odds.raw_path, [game("2025_01_AAA_BBB", season="2025", spread_line="9")]

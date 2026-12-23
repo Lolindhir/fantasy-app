@@ -33,7 +33,7 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
         self.week = 1
         self.canon = self.root / f"data-source/leagues/{self.league}/seasons/{self.season}"
         self.raw = self.root / f"data-source/providers/sleeper/leagues/{self.provider}"
-        self._write("data-source/nfl/game-finality/2026.json", {
+        self._write("data-canonical/nfl/game-finality/2026.json", {
             "Season": 2026,
             "Weeks": [
                 {"GameType": "REG", "Week": 1, "WeekFinal": True,
@@ -169,7 +169,7 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
                     data["ContentSha256"] = "0" * 64
                     path.write_text(json.dumps(data), encoding="utf-8")
                 else:
-                    path = self.root / "data-source/nfl/game-finality/2026.json"
+                    path = self.root / "data-canonical/nfl/game-finality/2026.json"
                     original = path.read_bytes()
                     data = json.loads(original)
                     data["Games"][0]["GameID"] = "other-game"
@@ -292,7 +292,7 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
         self._write(league_path, {
             "WeekStructure": {"StartWeek": 1, "ExpectedLastLeagueWeek": 2, "LastScoredLeg": 2},
         })
-        finality = self.root / "data-source/nfl/game-finality/2026.json"
+        finality = self.root / "data-canonical/nfl/game-finality/2026.json"
         data = json.loads(finality.read_text(encoding="utf-8"))
         data["Weeks"][1]["WeekFinal"] = True
         data["Weeks"][1]["FinalGameCount"] = 1

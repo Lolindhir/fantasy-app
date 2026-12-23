@@ -129,17 +129,17 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             expected_schedule = next(
                 payload
                 for path, payload in full_outputs
-                if path.as_posix().endswith("data-source/nfl/schedules/2026.json")
+                if path.as_posix().endswith("data-canonical/nfl/schedules/2026.json")
             )
             expected_finality = next(
                 payload
                 for path, payload in full_outputs
-                if path.as_posix().endswith("data-source/nfl/game-finality/2026.json")
+                if path.as_posix().endswith("data-canonical/nfl/game-finality/2026.json")
             )
 
             first = materialize_game_finality(root, datasets)
-            schedule_path = root / "data-source/nfl/schedules/2026.json"
-            finality_path = root / "data-source/nfl/game-finality/2026.json"
+            schedule_path = root / "data-canonical/nfl/schedules/2026.json"
+            finality_path = root / "data-canonical/nfl/game-finality/2026.json"
             actual_schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
             actual_finality = json.loads(finality_path.read_text(encoding="utf-8"))
             self.assertEqual(expected_schedule, actual_schedule)
@@ -147,11 +147,11 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             self.assertEqual(full_audit["schedules"], first["scheduleDiagnostics"])
             self.assertEqual(full_audit["gameFinality"], first["gameFinalityDiagnostics"])
             self.assertEqual(1, first["scheduleFilesChanged"])
-            self.assertEqual(["data-source/nfl/schedules/2026.json"], first["scheduleChangedPaths"])
+            self.assertEqual(["data-canonical/nfl/schedules/2026.json"], first["scheduleChangedPaths"])
             self.assertEqual(1, first["gameFinalityFilesChanged"])
-            self.assertEqual(["data-source/nfl/game-finality/2026.json"], first["gameFinalityChangedPaths"])
+            self.assertEqual(["data-canonical/nfl/game-finality/2026.json"], first["gameFinalityChangedPaths"])
             self.assertEqual(
-                ["data-source/nfl/schedules/**", "data-source/nfl/game-finality/**"],
+                ["data-canonical/nfl/schedules/**", "data-canonical/nfl/game-finality/**"],
                 first["writeSet"],
             )
 
@@ -191,7 +191,7 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             self.assertEqual(0, changed["scheduleFilesChanged"])
             self.assertEqual(1, changed["gameFinalityFilesChanged"])
             payload = json.loads(
-                (root / "data-source/nfl/game-finality/2026.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/game-finality/2026.json").read_text(encoding="utf-8")
             )
             self.assertTrue(all(game["Final"] for game in payload["Games"]))
             self.assertTrue(payload["Weeks"][0]["WeekFinal"])
@@ -220,13 +220,13 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             self.assertEqual(1, changed["scheduleFilesChanged"])
             self.assertEqual(0, changed["gameFinalityFilesChanged"])
             schedule_payload = json.loads(
-                (root / "data-source/nfl/schedules/2026.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/schedules/2026.json").read_text(encoding="utf-8")
             )
             game = schedule_payload["Games"][0]
             self.assertEqual(31, game["AwayScore"])
             self.assertEqual(20, game["HomeScore"])
             finality_payload = json.loads(
-                (root / "data-source/nfl/game-finality/2026.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/game-finality/2026.json").read_text(encoding="utf-8")
             )
             self.assertTrue(finality_payload["Games"][0]["Final"])
             self.assertTrue(finality_payload["Weeks"][0]["WeekFinal"])
@@ -251,7 +251,7 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             self.assertEqual(1, changed["scheduleFilesChanged"])
             self.assertEqual(1, changed["gameFinalityFilesChanged"])
             payload = json.loads(
-                (root / "data-source/nfl/game-finality/2026.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/game-finality/2026.json").read_text(encoding="utf-8")
             )
             self.assertEqual(2, payload["Weeks"][0]["ApplicableGameCount"])
             self.assertEqual(1, payload["Weeks"][0]["FinalGameCount"])
@@ -265,8 +265,8 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             write_csv(schedules.raw_path, SCHEDULE_FIELDS, [schedule_row("2026_01_A_B")])
             write_csv(finality.raw_path, ["game_id"], [{"game_id": "2026_01_A_B"}])
             materialize_game_finality(root, datasets)
-            schedule_path = root / "data-source/nfl/schedules/2026.json"
-            finality_path = root / "data-source/nfl/game-finality/2026.json"
+            schedule_path = root / "data-canonical/nfl/schedules/2026.json"
+            finality_path = root / "data-canonical/nfl/game-finality/2026.json"
             schedule_path.unlink()
             finality_path.unlink()
 
@@ -292,7 +292,7 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             write_csv(finality.raw_path, ["game_id"], [{"game_id": "2026_01_A_B"}])
             materialize_game_finality(root, datasets)
             payload_2026 = json.loads(
-                (root / "data-source/nfl/game-finality/2026.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/game-finality/2026.json").read_text(encoding="utf-8")
             )
             self.assertFalse(payload_2026["Finalized"])
 
@@ -300,10 +300,10 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             switched = materialize_game_finality(root, datasets)
             self.assertEqual(1, switched["gameFinalityFilesChanged"])
             payload_2026 = json.loads(
-                (root / "data-source/nfl/game-finality/2026.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/game-finality/2026.json").read_text(encoding="utf-8")
             )
             payload_2027 = json.loads(
-                (root / "data-source/nfl/game-finality/2027.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/game-finality/2027.json").read_text(encoding="utf-8")
             )
             self.assertTrue(payload_2026["Finalized"])
             self.assertFalse(payload_2027["Finalized"])
@@ -356,8 +356,8 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             )
             write_csv(finality.raw_path, ["game_id"], [{"game_id": "2026_01_A_B"}])
             materialize_game_finality(root, datasets)
-            schedule_path = root / "data-source/nfl/schedules/2026.json"
-            finality_path = root / "data-source/nfl/game-finality/2026.json"
+            schedule_path = root / "data-canonical/nfl/schedules/2026.json"
+            finality_path = root / "data-canonical/nfl/game-finality/2026.json"
             schedule_before = schedule_path.read_text(encoding="utf-8")
             finality_before = finality_path.read_text(encoding="utf-8")
 
@@ -409,10 +409,10 @@ class ScopedGameFinalityMaterializationTests(unittest.TestCase):
             self.assertEqual(audit_sentinel, audit_path.read_text(encoding="utf-8"))
             self.assertEqual(foreign_sentinel, foreign_path.read_text(encoding="utf-8"))
             self.assertTrue(
-                all(path.startswith("data-source/nfl/schedules/") for path in result["scheduleChangedPaths"])
+                all(path.startswith("data-canonical/nfl/schedules/") for path in result["scheduleChangedPaths"])
             )
             self.assertTrue(
-                all(path.startswith("data-source/nfl/game-finality/") for path in result["gameFinalityChangedPaths"])
+                all(path.startswith("data-canonical/nfl/game-finality/") for path in result["gameFinalityChangedPaths"])
             )
 
 

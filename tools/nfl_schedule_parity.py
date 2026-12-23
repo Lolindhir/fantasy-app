@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only kickoff freshness check of the canonical NFL schedule against ESPN (Issue: kickoff freshness).
 
-The canonical schedule (data-source/nfl/schedules/<season>.json, nflverse) is the only schedule truth. nflverse can
+The canonical schedule (data-canonical/nfl/schedules/<season>.json, nflverse) is the only schedule truth. nflverse can
 lag behind NFL flex scheduling, so a green sync does not prove current kickoff times. This tool compares the
 kickoff instant of every upcoming, not yet scored game with the ESPN scoreboard (an independent observation, joined
 by the ESPN game ID already stored in ProviderGameIDs) and REPORTS differences. It never writes data and never
@@ -28,6 +28,7 @@ from typing import Any, Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+import canonical_routing  # noqa: E402
 from derived_data_lib.nfl_games import kickoff_utc  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -147,7 +148,7 @@ def render_summary(result: dict[str, Any]) -> str:
 
 
 def run(repo_root: Path, season: int, today: date, lookahead_days: int, fetcher: Fetcher) -> dict[str, Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     games = json.loads(path.read_text(encoding="utf-8")).get("Games")
     if not isinstance(games, list) or not games:
         raise ValueError(f"Canonical NFL schedule {season} contains no games.")

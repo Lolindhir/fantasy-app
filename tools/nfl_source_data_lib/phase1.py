@@ -199,6 +199,7 @@ def _build_schedules(
             observation_season=observation_season,
             payload=payload,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/schedules", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -307,6 +308,7 @@ def _build_schedule_odds(
             observation_season=observation_season,
             payload=payload,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/schedule-odds", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -393,6 +395,7 @@ def _build_game_finality(
             observation_season=observation_season,
             payload=payload,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/game-finality", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -719,7 +722,7 @@ def _build_player_stats(
 
 
 def _historical_week_finality(repo_root: Path, season: int) -> dict[int, bool]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json"
+    path = _week_owner().season_partition_path(repo_root, "nfl/game-finality", season)
     if not path.exists():
         raise ValueError(
             f"Historical special-teams fumble materialization requires persisted game-finality evidence: {path}"

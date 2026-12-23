@@ -63,7 +63,7 @@ jobs:
             /.github/scripts/
             /tools/
             /data-source/leagues/*/manifest.json
-            /data-source/nfl/schedules/
+            /data-canonical/nfl/schedules/
             /data-source/providers/espn/schedule/
 
       - name: Setup Python
@@ -137,8 +137,8 @@ jobs:
             finality=true; schedule=true; run=true
             reason="base commit $BASE could not be fetched; running conservatively"
           else
-            if [[ -n "$(git diff --name-only "$BASE" HEAD -- data-source/nfl/game-finality)" ]]; then finality=true; fi
-            if [[ -n "$(git diff --name-only "$BASE" HEAD -- data-source/nfl/schedules)" ]]; then schedule=true; fi
+            if [[ -n "$(git diff --name-only "$BASE" HEAD -- data-canonical/nfl/game-finality)" ]]; then finality=true; fi
+            if [[ -n "$(git diff --name-only "$BASE" HEAD -- data-canonical/nfl/schedules)" ]]; then schedule=true; fi
             if [[ "$finality" == "true" || "$schedule" == "true" ]]; then run=true; fi
             reason="finality_changed=$finality schedule_changed=$schedule since $BASE"
           fi
@@ -195,7 +195,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/
-            /data-source/nfl/schedules/
+            /data-canonical/nfl/schedules/
             /data-source/leagues/*/manifest.json
 
       - name: Compare canonical kickoff times with ESPN

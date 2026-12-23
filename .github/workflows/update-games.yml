@@ -35,15 +35,15 @@ jobs:
             /data-meta/
             /data-source/leagues/
             /data-source/nfl/teams.json
-            /data-source/nfl/schedules/
-            /data-source/nfl/game-finality/
+            /data-canonical/nfl/schedules/
+            /data-canonical/nfl/game-finality/
 
       - name: Verify sparse inputs (fall back to a complete checkout)
         shell: bash
         run: |
           set -euo pipefail
           missing=0
-          for path in tools/rebuild_and_publish.py public/requests/RequestSchedule.ps1 data-meta data-source/leagues data-source/nfl/schedules data-source/nfl/game-finality data-source/nfl/teams.json public/data/Schedule.json public/data/Timestamps.json; do
+          for path in tools/rebuild_and_publish.py public/requests/RequestSchedule.ps1 data-meta data-source/leagues data-canonical/nfl/schedules data-canonical/nfl/game-finality data-source/nfl/teams.json public/data/Schedule.json public/data/Timestamps.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing Games sparse input: $path"; missing=1; }
           done
           if (( missing != 0 )); then

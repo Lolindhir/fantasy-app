@@ -837,7 +837,7 @@ notesForAIAgents:
 sharedDerivedContexts:
   nflSeasonContext:
     resolver: tools/nfl_season_context.py
-    input: data-source/nfl/schedules/<season>.json
+    input: data-canonical/nfl/schedules/<season>.json
     inputRole: canonical NFL schedule facts
     outputRole: deterministic shared product semantics consumed at runtime
     rule: >
@@ -858,8 +858,8 @@ sharedDerivedData:
       implementation: tools/player_week_fantasy_materialize.py
       inputs:
         - data-canonical/nfl/weekly-rosters/<season>/<week>.json
-        - data-source/nfl/schedules/<season>.json
-        - data-source/nfl/game-finality/<season>.json
+        - data-canonical/nfl/schedules/<season>.json
+        - data-canonical/nfl/game-finality/<season>.json
         - data-canonical/nfl/player-stats/**
         - data-canonical/nfl/snap-counts/**
         - data-canonical/nfl/special-teams-fumble-events/**

@@ -20,7 +20,7 @@ class CurrentTransactionWindowTests(unittest.TestCase):
     def _root(self) -> tuple[tempfile.TemporaryDirectory, Path]:
         temporary = tempfile.TemporaryDirectory()
         root = Path(temporary.name)
-        schedule = root / "data-source" / "nfl" / "schedules" / "2026.json"
+        schedule = root / "data-canonical" / "nfl" / "schedules" / "2026.json"
         schedule.parent.mkdir(parents=True)
         schedule.write_text(
             json.dumps(

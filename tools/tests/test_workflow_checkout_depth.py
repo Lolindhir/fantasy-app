@@ -153,8 +153,8 @@ class SchedulerSparseCheckoutTest(unittest.TestCase):
             [
                 "/.github/workflow-schedules.json",
                 "/tools/*.cjs",
-                "/data-source/nfl/schedules/",
-                "/data-source/nfl/game-finality/",
+                "/data-canonical/nfl/schedules/",
+                "/data-canonical/nfl/game-finality/",
             ],
             patterns,
         )
@@ -173,7 +173,7 @@ class SchedulerSparseCheckoutTest(unittest.TestCase):
             for forbidden in ("data-meta", "data-derived", "public/data", "fantasy-management"):
                 self.assertNotIn(forbidden, source, f"{name} reads {forbidden}, not in the sparse profile")
         window = (ROOT / "tools" / "nfl-game-window.cjs").read_text(encoding="utf-8")
-        self.assertIn("scheduleDir: 'data-source/nfl'", window)
+        self.assertIn("scheduleDir: 'data-canonical/nfl'", window)
         self.assertIn("'schedules'", window)
         self.assertIn("'game-finality'", window)
         # no other scheduler module may read data-source

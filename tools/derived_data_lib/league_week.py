@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 
 from .nfl_games import kickoff_utc
 
@@ -50,7 +51,7 @@ def _read(path: Path) -> Any | None:
 
 def regular_kickoffs_ms(repo_root: Path, season: int) -> dict[int, list[int]] | None:
     """Regular-season kickoffs (epoch ms) per NFL week from the canonical schedule; None when unusable. Never raises."""
-    schedule = _read(repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json")
+    schedule = _read(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season))
     if not isinstance(schedule, dict) or schedule.get("Season") != season or not isinstance(schedule.get("Games"), list):
         return None
     weeks: dict[int, list[int]] = {}

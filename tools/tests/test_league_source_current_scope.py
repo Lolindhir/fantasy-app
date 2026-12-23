@@ -30,7 +30,7 @@ REQUIRED_INPUTS = (
     "data-meta",
     "data-source/leagues",
     "data-source/providers/sleeper",
-    "data-source/nfl/schedules",
+    "data-canonical/nfl/schedules",
     "data-source/nfl/identities",
 )
 
@@ -200,7 +200,7 @@ class SourceValidationSparseCheckoutContracts(unittest.TestCase):
             {
                 "tools", ".github/workflows", "data-meta",
                 "data-source/leagues", "data-source/providers/sleeper",
-                "data-source/nfl/schedules", "data-source/nfl/identities",
+                "data-canonical/nfl/schedules", "data-source/nfl/identities",
             }, selected,
         )
         self.assertNotIn("data-source", selected)  # would pull multi-GB historical sources
@@ -250,7 +250,7 @@ class SourceValidationSparseCheckoutContracts(unittest.TestCase):
             "data-source/league-registry.json",
             "data-meta/nfl-reise/metadata.json",
             "data-source/leagues/nfl-reise/manifest.json",
-            "data-source/nfl/schedules/2026.json",
+            "data-canonical/nfl/schedules/2026.json",
             "data-source/nfl/identities/players.json",
             "data-source/providers/sleeper",
         ):
@@ -277,7 +277,7 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
         profile = self._profile()
         for required in (
             "/tools/", "/data-meta/", "/data-source/leagues/", "/data-source/providers/sleeper/",
-            "/data-source/nfl/schedules/", "/data-source/nfl/identities/", "/data-source/_sync/",
+            "/data-canonical/nfl/schedules/", "/data-source/nfl/identities/", "/data-source/_sync/",
             "/data-source/*.json",
         ):
             self.assertIn(required, profile)

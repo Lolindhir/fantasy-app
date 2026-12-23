@@ -46,7 +46,7 @@ class SourceOnlyRestoreFixture(unittest.TestCase):
         self.ranking_root = dataset_dir(self.root, self.dataset)
         save_json(self.registry, {"schemaVersion": 1, "datasets": [self.dataset]})
         save_json(
-            self.root / "data-source" / "nfl" / "schedules" / "2026.json",
+            self.root / "data-canonical" / "nfl" / "schedules" / "2026.json",
             {"Season": 2026, "Games": [
                 {"GameType": "REG", "GameDay": "2026-09-06"},
                 {"GameType": "REG", "GameDay": "2026-12-31"},
@@ -195,7 +195,7 @@ class SourceOnlyRestoreFixture(unittest.TestCase):
 
     def test_source_correction_is_limited_to_discovered_season_partition(self) -> None:
         save_json(
-            self.root / "data-source" / "nfl" / "schedules" / "2027.json",
+            self.root / "data-canonical" / "nfl" / "schedules" / "2027.json",
             {"Season": 2027, "Games": [
                 {"GameType": "REG", "GameDay": "2027-09-06"},
                 {"GameType": "REG", "GameDay": "2027-12-31"},

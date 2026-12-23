@@ -19,6 +19,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 from derived_data_lib.nfl_games import kickoff_epoch  # noqa: E402
+import canonical_routing  # noqa: E402
 from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError  # noqa: E402
 
 from analyze_kicker_streaming import (
@@ -64,8 +65,8 @@ def _kickoff_epoch(game_day: str, game_time: str | None, game_id: str = "") -> s
 
 def load_canonical_schedule(repo_root: Path, season: int, registry: NflTeamRegistry) -> list[dict[str, Any]]:
     """Build the schedule rows this script joins on from canonical NFL schedule and game-finality facts."""
-    schedule = load_json(repo_root / f"data-source/nfl/schedules/{season}.json")
-    finality = load_json(repo_root / f"data-source/nfl/game-finality/{season}.json")
+    schedule = load_json(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season))
+    finality = load_json(canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season))
     for label, payload, dataset in (("schedule", schedule, "nflverse.schedules"), ("game finality", finality, "nflverse.game-finality")):
         if not isinstance(payload, dict) or int(payload.get("Season", -1)) != season or payload.get("SourceDataset") != dataset:
             raise KickerWeeklyResearchPlanError(f"Canonical NFL {label} for season {season} is missing or inconsistent")
