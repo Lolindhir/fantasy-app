@@ -684,13 +684,10 @@ class FastLaneContractTests(unittest.TestCase):
         modules = runner.modules_for_lane(ci.read_inventory(), "deep", "nfl-identity-replay")
         parts = [runner.apply_shard(modules, shard) for shard in runner.SHARDS]
         expected = Counter(modules)
-        expected[f"tools/tests/{runner.CANONICAL_MODULE}"] = len(runner.CANONICAL_ARMS)
         expected[f"tools/tests/{runner.REVIEWED_MODULE}"] = len(runner.REVIEWED_CASES)
         expected[f"tools/tests/{runner.REPLAY_MODULE}"] = len(runner.REPLAY_CASES)
         self.assertEqual(expected, Counter(sum(parts, [])))
         self.assertTrue(all(parts))
-        self.assertEqual({"legacy", "transition"}, set(runner.CANONICAL_ARMS.values()))
-        self.assertEqual(2, len(runner.CANONICAL_ARMS))
         self.assertEqual(["tools/tests/test_nfl_source_reviewed_migration_replay.py"],
                          runner.apply_shard(modules, "migration-rollback"))
         job = self.jobs["deep-nfl"]
@@ -772,70 +769,16 @@ class FastLaneContractTests(unittest.TestCase):
                              + " ".join(pins[key] for key in keys), step["run"])
         self.assertEqual({"contents": "read"}, job["permissions"])
 
-    def test_canonical_shards_require_complete_report_comparison_at_existing_merge_gate(self):
-        import ast
+    def test_retired_canonical_arms_leave_no_shard_artifact_or_gate_step(self):
         from tools import ci_suite_runner as runner
-        path = ci.ROOT / "tools/tests" / runner.CANONICAL_MODULE
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        cases = [m.name for cls in tree.body if isinstance(cls, ast.ClassDef)
-                 for m in cls.body if isinstance(m, ast.FunctionDef) and m.name.startswith("test_")]
-        self.assertEqual(["test_real_full_materializer_routing_parity_and_recovery"], cases)
-        deep = self.jobs["deep-nfl"]
-        uploads = [s for s in deep["steps"] if s.get("uses", "").startswith("actions/upload-artifact@")]
-        self.assertEqual(1, len(uploads))
-        self.assertEqual("${{ startsWith(matrix.shard, 'canonical-') }}", uploads[0]["if"])
-        self.assertEqual({"name": "nfl-${{ matrix.shard }}",
-                          "path": "${{ runner.temp }}/${{ matrix.shard }}.json",
-                          "if-no-files-found": "error", "overwrite": True}, uploads[0]["with"])
-        gate = self.jobs["merge-gate"]
-        downloads = [s for s in gate["steps"] if s.get("uses", "").startswith("actions/download-artifact@")]
-        self.assertEqual(["nfl-canonical-legacy", "nfl-canonical-transition"],
-                         [s["with"]["name"] for s in downloads])
-        comparison = [s for s in gate["steps"] if "--compare-reports" in s.get("run", "")]
-        self.assertEqual(1, len(comparison))
-        for step in downloads + comparison:
-            self.assertEqual("${{ needs.selector.outputs.deep_nfl == 'true' && needs.deep-nfl.result == 'success' }}", step["if"])
-            self.assertNotIn("continue-on-error", step)
-        self.assertIn("canonical-legacy.json", comparison[0]["run"])
-        self.assertIn("canonical-transition.json", comparison[0]["run"])
-        self.assertLess(gate["steps"].index(comparison[0]), next(
-            i for i, step in enumerate(gate["steps"]) if "tools/ci_merge_gate.py" in step.get("run", "")))
-
-    def test_canonical_report_comparison_rejects_wrong_base_missing_or_drifting_evidence(self):
-        from copy import deepcopy
-        from tools.tests.test_nfl_source_canonical_migration_replay import (
-            LEGACY_PILOT, compare_arm_reports,
-        )
-        base = "a" * 40
-        inventory = {LEGACY_PILOT.as_posix(): [0o644, "b" * 64],
-                     "data-source/example.json": [0o644, "c" * 64]}
-        old = {"version": 1, "arm": "legacy", "base": base, "observation": 2026,
-               "pilotBlob": "d" * 40, "inventories": [deepcopy(inventory) for _ in range(3)],
-               "results": ["e" * 64, "f" * 64]}
-        new = dict(deepcopy(old), arm="transition")
-        with tempfile.TemporaryDirectory() as tmp:
-            a, b = Path(tmp) / "legacy.json", Path(tmp) / "transition.json"
-            a.write_text(json.dumps(old), encoding="utf-8")
-            b.write_text(json.dumps(new), encoding="utf-8")
-            compare_arm_reports(a, b, base)
-            for label, change in (
-                ("wrong base", lambda x: x.update(base="0" * 40)),
-                ("wrong arm", lambda x: x.update(arm="legacy")),
-                ("wrong pilot", lambda x: x.update(pilotBlob="0" * 40)),
-                ("missing inventory", lambda x: x["inventories"].pop()),
-                ("missing path", lambda x: x["inventories"][0].pop("data-source/example.json")),
-                ("mode mismatch", lambda x: x["inventories"][0]["data-source/example.json"].__setitem__(0, 0o600)),
-                ("digest mismatch", lambda x: x["results"].__setitem__(0, "0" * 64)),
-                ("second drift", lambda x: x["inventories"][2]["data-source/example.json"].__setitem__(1, "0" * 64)),
-            ):
-                candidate = deepcopy(new)
-                change(candidate)
-                b.write_text(json.dumps(candidate), encoding="utf-8")
-                with self.subTest(label=label), self.assertRaises(AssertionError):
-                    compare_arm_reports(a, b, base)
-            b.unlink()
-            with self.assertRaises(FileNotFoundError):
-                compare_arm_reports(a, b, base)
+        self.assertFalse(hasattr(runner, "CANONICAL_ARMS"))
+        self.assertFalse([s for s in runner.SHARDS if s.startswith("canonical-")])
+        for job in ("deep-nfl", "merge-gate"):
+            for step in self.jobs[job]["steps"]:
+                self.assertNotIn("canonical", step.get("name", "").lower())
+                self.assertNotIn("--compare-reports", step.get("run", ""))
+                self.assertFalse(step.get("uses", "").startswith(
+                    ("actions/upload-artifact@", "actions/download-artifact@")))
 
     def test_dispatch_scope_options_cover_full_and_every_deep_group(self):
         options = self.workflow[True]["workflow_dispatch"]["inputs"]["scope"]["options"]

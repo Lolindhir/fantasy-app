@@ -15,7 +15,6 @@ sys.path.insert(0, str(TOOLS))
 from canonical_routing import FamilyRouting, RouteMode
 from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 from nfl_source_data_lib.combine import build_combine_files
-from nfl_source_data_lib.combine_admission import plan_combine_shadow
 from nfl_source_data_lib.common import (
     CANONICAL_SCHEMA_VERSION,
     Dataset,
@@ -25,7 +24,7 @@ from nfl_source_data_lib.common import (
     planned_dataset_ids,
 )
 from nfl_source_data_lib.lifecycle import effective_partition_payload
-from nfl_source_data_lib.materialize import materialize, _materialize
+from nfl_source_data_lib.materialize import materialize
 
 
 COMBINE_FIELDS = [
@@ -65,7 +64,7 @@ def combine_dataset(raw_path: Path) -> Dataset:
     )
 
 
-class CombineAdmissionTests(unittest.TestCase):
+class CombineProductionRouteTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -111,61 +110,6 @@ class CombineAdmissionTests(unittest.TestCase):
         self.metadata.update(contentHashSha256=hashlib.sha256(self.raw.read_bytes()).hexdigest(),
                              rowCount=len(self.rows), columns=COMBINE_FIELDS)
         self.meta.write_text(json.dumps(self.metadata))
-
-    def plan(self, approved=frozenset({2027})):
-        return plan_combine_shadow(
-            self.root, self.base, FamilyRouting(RouteMode.TRANSITION),
-            [{"CanonicalPlayerID": "NFLP-new", "IDs": {"PFR": "NewPfr"}}], {},
-            approved_new_seasons=approved,
-        )
-
-    def test_verified_new_partition_plan_is_read_only(self):
-        plan = self.plan()
-        self.assertEqual(frozenset({2027}), plan.new_seasons)
-        self.assertEqual(self.old, plan.paths[2024])
-        self.assertEqual(self.old.with_name("2027.json"), plan.paths[2027])
-        self.assertEqual("NFLP-new", plan.grouped[2027][0]["CanonicalPlayerID"])
-        self.assertEqual("unresolved", plan.grouped[2024][0]["IdentityResolution"]["Status"])
-        self.assertFalse(plan.paths[2027].exists())
-        self.assertEqual("", self.git("status", "--porcelain"))
-
-    def test_scope_and_missing_accepted_partition_rejected(self):
-        with self.assertRaisesRegex(ValueError, "exact approved shadow scope"):
-            self.plan(frozenset())
-        self.old.unlink()
-        with self.assertRaises(FileNotFoundError):
-            self.plan()
-        self.assertFalse(self.old.exists())
-
-    def test_untracked_revision_or_bad_digest_rejected(self):
-        self.raw.write_bytes(self.raw.read_bytes() + b"\n")
-        with self.assertRaisesRegex(ValueError, "accepted Git blob"):
-            self.plan()
-        self.metadata["contentHashSha256"] = "0" * 64
-        self.meta.write_text(json.dumps(self.metadata))
-        self.base = self.commit()
-        with self.assertRaisesRegex(ValueError, "does not attest"):
-            self.plan()
-
-    def test_missing_source_coverage_and_future_season_rejected(self):
-        self.rows = self.rows[1:]
-        self.write_source()
-        self.base = self.commit()
-        with self.assertRaisesRegex(ValueError, "missing from source candidates"):
-            self.plan()
-        self.rows.append({"season": "2024", "pfr_id": "OldPfr"})
-        self.metadata["retrievedAtUtc"] = "2026-03-01T00:00:00Z"
-        self.write_source()
-        self.base = self.commit()
-        with self.assertRaisesRegex(ValueError, "later than the source observation"):
-            self.plan()
-
-    def test_revalidate_detects_source_race(self):
-        plan = self.plan()
-        self.meta.write_bytes(self.meta.read_bytes() + b" ")
-        with self.assertRaisesRegex(ValueError, "accepted Git blob"):
-            plan.revalidate_inputs()
-
 
     def seed_full_shadow(self):
         # Exercise the actual full materializer, not mocked identities or Draft.
@@ -259,44 +203,6 @@ class CombineAdmissionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "both routes"):
                 materialize(self.root, datasets)
             legacy.unlink()
-
-    def test_full_shadow_materializer_byte_parity_and_second_pass(self):
-        datasets, routing, legacy = self.seed_full_shadow()
-        before = self.old.read_bytes()
-        with mock.patch("nfl_source_data_lib.materialize._observation_season",
-                        return_value=2027):
-            for _ in range(2):
-                result = _materialize(self.root, datasets, shadow_commit=self.base,
-                                      shadow_routing=routing)
-                self.assert_noop(result)
-                self.assertEqual(1, result["combinePartitionsPreserved"])
-                self.assertEqual("", self.git("status", "--porcelain"))
-                self.assertEqual(before, self.old.read_bytes())
-                self.assertFalse(legacy.exists())
-
-    def test_full_shadow_missing_partition_fails_before_any_write_even_force(self):
-        datasets, routing, legacy = self.seed_full_shadow()
-        self.old.unlink()
-        before = self.git("status", "--porcelain")
-        with mock.patch("nfl_source_data_lib.materialize.write_json_if_changed") as writer:
-            for force in (False, True):
-                with self.assertRaises(FileNotFoundError):
-                    _materialize(self.root, datasets, shadow_commit=self.base,
-                                 shadow_routing=routing, force=force)
-            writer.assert_not_called()
-        self.assertEqual(before, self.git("status", "--porcelain"))
-        self.assertFalse(self.old.exists())
-        self.assertFalse(legacy.exists())
-
-    def test_full_shadow_rejects_dirty_audit_input_before_any_write(self):
-        datasets, routing, _ = self.seed_full_shadow()
-        players = self.root / "public/data/Players.json"
-        players.write_bytes(players.read_bytes() + b" ")
-        with mock.patch("nfl_source_data_lib.materialize.write_json_if_changed") as writer:
-            with self.assertRaisesRegex(ValueError, "clean pinned worktree"):
-                _materialize(self.root, datasets, shadow_commit=self.base,
-                             shadow_routing=routing)
-            writer.assert_not_called()
 
 
 class RegistryCombineTests(unittest.TestCase):

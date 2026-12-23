@@ -26,8 +26,7 @@ COVERED = {"build", "build-indirect"}
 LANES = ("core", "fast", "deep")
 # Partition the complete registered NFL Deep suite. Named expensive modules
 # run separately, while "builders" covers all remaining (including new) modules.
-# For reviewed merge, run exact unittest IDs; for Canonical, run the two
-# independent arms and require their complete same-tree parity at Merge Gate.
+# For reviewed merge and the historical replay, run exact unittest IDs.
 SHARD_MODULES = {
     "historical-roster": ("test_nfl_source_historical_weekly_roster_identity.py",),
     "migration-rollback": ("test_nfl_source_reviewed_migration_replay.py",),
@@ -37,8 +36,6 @@ SHARD_MODULES = {
     "builder-app-bridge": ("test_nfl_source_app_espn_identity_bridge_repository.py",),
     "builder-placeholder": ("test_nfl_source_placeholder_gsis_upgrade.py",),
 }
-CANONICAL_MODULE = "test_nfl_source_canonical_migration_replay.py"
-CANONICAL_ARMS = {"canonical-legacy": "legacy", "canonical-transition": "transition"}
 REVIEWED_MODULE = "test_nfl_source_reviewed_merge_replay.py"
 REVIEWED_CASES = {
     "reviewed-population": "CurrentReviewedMigrationPopulation.test_migration_candidate_from_independent_historical_evidence",
@@ -58,10 +55,10 @@ REPLAY_CASES = {
 # 27, 15 minutes) start first so the short shards fill the remaining slots and the
 # audit wall time stays bound by the longest case, not by queueing.
 SHARD_START_ORDER = (
-    "reviewed-merge-replay", "reviewed-v2-application", "canonical-transition",
-    "historical-replay", "canonical-legacy", "reviewed-provider-graph",
+    "reviewed-merge-replay", "reviewed-v2-application",
+    "historical-replay", "reviewed-provider-graph",
 )
-_ALL_SHARDS = (*CANONICAL_ARMS, *SHARD_MODULES, *REPLAY_CASES, *REVIEWED_CASES, "builders")
+_ALL_SHARDS = (*SHARD_MODULES, *REPLAY_CASES, *REVIEWED_CASES, "builders")
 SHARDS = (*SHARD_START_ORDER, *(s for s in _ALL_SHARDS if s not in SHARD_START_ORDER))
 
 
@@ -71,12 +68,11 @@ def apply_shard(modules: list[str], shard: str | None) -> list[str]:
     if shard not in SHARDS:
         raise ValueError(f"Unknown shard: {shard}")
     named = {f"tools/tests/{name}" for names in SHARD_MODULES.values() for name in names}
-    named.update(f"tools/tests/{name}" for name in (CANONICAL_MODULE, REVIEWED_MODULE, REPLAY_MODULE))
+    named.update(f"tools/tests/{name}" for name in (REVIEWED_MODULE, REPLAY_MODULE))
     if shard == "builders":
         chosen = [m for m in modules if m not in named]
     else:
-        shard_modules = ((CANONICAL_MODULE,) if shard in CANONICAL_ARMS
-                         else (REVIEWED_MODULE,) if shard in REVIEWED_CASES
+        shard_modules = ((REVIEWED_MODULE,) if shard in REVIEWED_CASES
                          else (REPLAY_MODULE,) if shard in REPLAY_CASES
                          else SHARD_MODULES[shard])
         chosen = [m for m in modules if m in {f"tools/tests/{n}" for n in shard_modules}]
@@ -137,15 +133,8 @@ def module_command(path: str, args: argparse.Namespace) -> tuple[list[str], dict
     # modified it as a global side-effect. Make that prerequisite explicit
     # for every isolated subprocess, irrespective of execution order.
     env = os.environ.copy()
-    # A partial canonical arm is admitted only by its explicit Deep shard;
-    # ordinary local/full unsharded runs still perform both arms and compare.
     env.pop("NFL_CANONICAL_REPLAY_ARM", None)
-    report = env.pop("NFL_CANONICAL_REPLAY_REPORT", None)
-    if args.shard in CANONICAL_ARMS:
-        if not report:
-            raise ValueError("Canonical shard requires an explicit parity report path")
-        env["NFL_CANONICAL_REPLAY_ARM"] = CANONICAL_ARMS[args.shard]
-        env["NFL_CANONICAL_REPLAY_REPORT"] = report
+    env.pop("NFL_CANONICAL_REPLAY_REPORT", None)
     exact = (
         (REVIEWED_MODULE, REVIEWED_CASES[args.shard]) if args.shard in REVIEWED_CASES
         else (REPLAY_MODULE, REPLAY_CASES[args.shard]) if args.shard in REPLAY_CASES

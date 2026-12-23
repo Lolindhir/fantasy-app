@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Mapping, TYPE_CHECKING
+from typing import Any, Mapping
 
 from .audit import build_audit
 from .combine import build_combine_files
@@ -34,10 +34,6 @@ from .provider_mappings import (build_provider_mapping_payload, retire_merged_du
 from .canonical_identity import provider_mapping_lookup
 from .provisional_reconciliation import reconcile_provisional_app_mappings
 from data_roots import DATA_SOURCE_ROOT
-
-if TYPE_CHECKING:
-    from canonical_routing import FamilyRouting
-    from .combine_admission import CombineAdmissionPlan
 
 
 def _observation_season(repo_root: Path) -> int:
@@ -432,8 +428,6 @@ def _materialize_converged(
 
 def _materialize(
     repo_root: Path, datasets: dict[str, Dataset], *, force: bool = False,
-    shadow_commit: str | None = None, shadow_routing: FamilyRouting | None = None,
-    approved_new_seasons: frozenset[int] = frozenset(),
     reviewed_previous: list[dict[str, Any]] | None = None,
     persist_reviewed: bool = False,
     _reviewed_suspensions: dict[str, ReviewedDecisionDrift] | None = None,
@@ -444,19 +438,16 @@ def _materialize(
 ) -> dict[str, Any]:
     """One full materializer pass; callers own convergence and publication.
 
-    The routing shadow and V1 receipt collection remain test-only. V2 uses
-    the same writer through the isolated, version-checked public entry.
+    V1 receipt collection remains test-only. V2 uses the same writer through
+    the isolated, version-checked public entry.
     """
-    # The Combine routing shadow (#1618) is test-only. Under persisted V2 it is
-    # permitted only on the isolated V2 path, exactly like the public writer.
     if persist_reviewed and (reviewed_previous is not None
-                             or (shadow_commit is not None and _reviewed_suspensions is None)
                              or (force and _reviewed_suspensions is None)):
-        raise ValueError("V2 persistence shadow cannot combine with supplied receipts, unisolated force or unisolated routing shadow")
+        raise ValueError("V2 persistence shadow cannot combine with supplied receipts or unisolated force")
     if _migration_receipts is not None and force:
         raise ValueError("reviewed migration cannot combine with force")
-    if reviewed_previous is not None and (shadow_commit is not None or force):
-        raise ValueError("Reviewed receipt shadow cannot combine with force or routing shadow")
+    if reviewed_previous is not None and force:
+        raise ValueError("Reviewed receipt shadow cannot combine with force")
     if _reviewed_suspensions is not None and not persist_reviewed:
         raise ValueError("reviewed isolation requires persisted V2 shadow")
     if _migration_receipts is not None and not (persist_reviewed and _reviewed_suspensions is not None):
@@ -469,18 +460,6 @@ def _materialize(
         persisted_automatic, reviewed_previous = _prepare_reviewed_migration(repo_root, _migration_receipts)
     elif persist_reviewed:
         persisted_automatic, reviewed_previous = load_reviewed_ledger(repo_root)
-    if shadow_commit is None:
-        if shadow_routing is not None or approved_new_seasons:
-            raise ValueError("Shadow routing requires a pinned commit")
-    else:
-        from .combine_admission import require_clean_combine_shadow
-        if shadow_routing is None:
-            raise ValueError("Shadow commit requires an explicit route")
-        if "nflverse.combine" not in datasets:
-            raise ValueError("Combine shadow requires the full materializer scope")
-        require_clean_combine_shadow(repo_root, shadow_commit, shadow_routing)
-        if force:
-            raise ValueError("Force is not permitted in a Combine shadow")
     for dataset in datasets.values():
         if dataset.is_season_partitioned:
             continue
@@ -671,29 +650,17 @@ def _materialize(
     combine_conflicts: list[dict[str, Any]] = []
     combine_partitions_preserved = 0
     combine_dataset = datasets.get("nflverse.combine")
-    combine_plan: CombineAdmissionPlan | None = None
     combine_paths: Mapping[int, Path] | None = None
     if combine_dataset is not None:
-        if shadow_commit is not None:
-            from .combine_admission import plan_combine_shadow
-            combine_plan = plan_combine_shadow(
-                repo_root, shadow_commit, shadow_routing, canonical, draft_payloads,
-                approved_new_seasons=approved_new_seasons,
-            )
-            if combine_plan.dataset != combine_dataset:
-                raise ValueError("Shadow Combine dataset differs from accepted registry")
-            combine_grouped, combine_conflicts = combine_plan.grouped, combine_plan.conflicts
-            combine_paths = combine_plan.paths
-        else:
-            combine_grouped, combine_conflicts = build_combine_files(
-                combine_dataset,
-                canonical,
-                draft_payloads,
-            )
-            # Production route (#1618 M3a): read and write through the family routing.
-            import canonical_routing
-            combine_paths = canonical_routing.production_combine_paths(
-                repo_root, canonical_routing.COMBINE_ROUTING, set(combine_grouped))
+        combine_grouped, combine_conflicts = build_combine_files(
+            combine_dataset,
+            canonical,
+            draft_payloads,
+        )
+        # Production route (#1618 M3b): read and write through the family routing.
+        import canonical_routing
+        combine_paths = canonical_routing.production_combine_paths(
+            repo_root, canonical_routing.COMBINE_ROUTING, set(combine_grouped))
         combine_payloads, combine_partitions_preserved = _combine_payloads(
             repo_root,
             combine_dataset,
@@ -769,11 +736,6 @@ def _materialize(
     # Relevance is presentation-only. Keep deterministic core warnings here;
     # the existing post-publication review queue enriches the accepted result.
     # No optional league roster reads or volatile classification affect writes.
-
-    if combine_plan is not None:
-        # Revalidate before the very first write, including non-Combine outputs.
-        require_clean_combine_shadow(repo_root, shadow_commit, shadow_routing)
-        combine_plan.revalidate_inputs()
 
     identity_changed = write_json_if_changed(
         repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", identity_payload
