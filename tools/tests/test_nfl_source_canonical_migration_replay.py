@@ -98,6 +98,15 @@ def scratch_checkout(base: str):
             git(SOURCE, "worktree", "remove", "--force", str(root))
 
 
+@contextmanager
+def historical_checkout(base: str):
+    # Pre-M3a commits keep every Combine partition under data-source, so the
+    # current materializer must resolve them through the LEGACY route (#1618 M3a).
+    with mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting(RouteMode.LEGACY)):
+        with scratch_checkout(base) as root:
+            yield root
+
+
 # The public entry point wraps _materialize in the convergence loop (Issue #1779) and adds these
 # call-level fields; the routed arm calls _materialize directly. Compare only the shared result.
 # reviewedLedgerCandidate is added only by the converging wrapper; the ledger
@@ -169,8 +178,11 @@ class CanonicalMigrationReplay(unittest.TestCase):
             # Once routing activates, retain explicit legacy shadow as the
             # reference for this regression; no obsolete production caller.
             def replay(commit):
-                if legacy_reference and COMBINE_ROUTING.mode is RouteMode.LEGACY:
-                    return materialize(root, datasets, force=False)
+                if legacy_reference:
+                    # Production routes Combine in transition since M3a; the reference arm is the
+                    # pre-M3a all-legacy layout, so route it explicitly.
+                    with mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting(RouteMode.LEGACY)):
+                        return materialize(root, datasets, force=False)
                 if identity_ledger_schema(root) == 2:
                     # Persisted V2 (#1768): the public writer always selects
                     # isolated V2, so the routed shadow must use the same mode.

@@ -59,8 +59,16 @@ class FamilyRouting:
         return Path(root, *COMBINE_DATASET.split("/"), f"{season}.json")
 
 
-# Remains legacy until the separately approved cutover.
-COMBINE_ROUTING = FamilyRouting()
+# #1618 M3a: only the 2024 partition is canonical; every other accepted season stays a
+# legacy exception until M3b moves them. The set is the explicit accepted inventory, not a
+# rule, so a new season can never silently fall onto either route (see production_combine_paths).
+COMBINE_ROUTING = FamilyRouting(
+    RouteMode.TRANSITION, frozenset(set(range(2000, 2027)) - {2024}),
+)
+
+
+class CombineRoutingError(ValueError):
+    """The production Combine route is ambiguous or a new season has no approved route."""
 
 
 def _git(root: Path, *args: str) -> bytes:
@@ -215,3 +223,48 @@ def preflight_accepted_combine(
     if staged:
         raise ValueError("Staged Combine changes differ from the accepted Git tree")
     return AcceptedSnapshot(base_commit, MappingProxyType(accepted), root, routing)
+
+
+def production_combine_paths(
+    repo_root: Path, routing: FamilyRouting, seasons: "set[int] | frozenset[int]",
+) -> Mapping[int, Path]:
+    """Resolve the production read and write path of every Combine candidate season.
+
+    Unlike the pinned shadow preflight this inspects only the current tree, once per call,
+    so convergence passes and the workflow's second pass may legitimately enrich an accepted
+    partition (the write-set guards of the workflow limit what may change). Fail closed when
+    one season exists on both routes or on the wrong route, and when a season without an
+    accepted partition would be admitted outside a legacy-only family.
+    """
+    existing: dict[int, Path] = {}
+    for root in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
+        directory = _real_route(repo_root, Path(root, *COMBINE_DATASET.split("/")))
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.iterdir()):
+            match = _SEASON_FILE.fullmatch(path.name)
+            if not match or path.is_symlink() or not path.is_file():
+                raise CombineRoutingError(f"Unexpected Combine route entry: {path}")
+            season = int(match.group(1))
+            if season in existing:
+                raise CombineRoutingError(
+                    f"Combine season {season} exists on both routes "
+                    f"({existing[season].parent.parent.parent.name} and {root})")
+            existing[season] = path
+    paths: dict[int, Path] = {}
+    new: list[int] = []
+    for season in sorted(seasons):
+        target = repo_root / routing.relative_path(COMBINE_DATASET, season)
+        current = existing.get(season)
+        if current is None:
+            new.append(season)
+        elif current != target:
+            raise CombineRoutingError(
+                f"Combine season {season} is on the wrong route: found {current}, expected {target}")
+        paths[season] = target
+    if new and routing.mode is not RouteMode.LEGACY:
+        raise CombineRoutingError(
+            f"New Combine season(s) {new} have no approved route: the Combine family is in "
+            "transition (#1618). Move the remaining legacy partitions (M3b) and route the new "
+            "season through an explicit admission before the next full NFL Source Sync.")
+    return MappingProxyType(paths)

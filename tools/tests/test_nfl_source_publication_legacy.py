@@ -58,7 +58,11 @@ class LegacyPublicationTests(unittest.TestCase):
         outside = self.put("outside.txt")
         self.assert_status(0, self.run_helper("clean_source_worktree"))
         self.assertFalse(source.exists())
-        self.assertTrue(canonical.exists())
+        # Exact pilot only (#1618 M3a): the untracked pilot is removed, other canonical paths stay.
+        self.assertFalse(canonical.exists())
+        other = self.put("data-canonical/nfl/combine/2025.json")
+        self.assert_status(0, self.run_helper("clean_source_worktree"))
+        self.assertTrue(other.exists())
         self.assertTrue(outside.exists())
         self.assertEqual("accepted", (self.root / "data-source/tracked.json").read_text())
 
@@ -70,8 +74,50 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assert_status(1, result)
         self.assertIn("Unexpected changes outside data-source/", result.stderr)
         outside.unlink()
-        self.put("data-canonical/nfl/combine/2024.json")
+        # Exactly the pilot is admitted, only in the full scope, never a canonical glob.
+        pilot = self.put("data-canonical/nfl/combine/2024.json")
+        self.assert_status(0, self.run_helper("assert_source_data_only"))
+        self.assert_status(1, self.run_helper("assert_source_data_only", "game-finality"))
+        sibling = self.put("data-canonical/nfl/combine/2025.json")
+        result = self.run_helper("assert_source_data_only")
+        self.assert_status(1, result)
+        self.assertIn("data-canonical/nfl/combine/2025.json", result.stderr)
+        sibling.unlink()
+        # NUL-safe: a path with a newline cannot hide behind the pattern check.
+        weird = self.put("data-canonical/nfl/combine/2024.json\nx")
         self.assert_status(1, self.run_helper("assert_source_data_only"))
+        weird.unlink()
+        pilot.unlink()
+
+    def test_staging_admits_only_data_source_and_exact_pilot(self):
+        pilot = self.put("data-canonical/nfl/combine/2024.json")
+        changed = self.put("data-source/nfl/new.json")
+        self.assert_status(0, self.run_helper("stage_canonical_write_set"))
+        staged = set(self.git("diff", "--cached", "--name-only").split())
+        self.assertEqual({"data-canonical/nfl/combine/2024.json", "data-source/nfl/new.json"}, staged)
+        self.git("reset", "-q")
+        # Pilot is not staged outside the full scope.
+        self.assert_status(0, self.run_helper("stage_canonical_write_set", "game-finality"))
+        self.assertEqual({"data-source/nfl/new.json"}, set(self.git("diff", "--cached", "--name-only").split()))
+        self.git("reset", "-q")
+        # A pre-staged foreign path fails the staged-diff check.
+        foreign = self.put("data-canonical/nfl/combine/2025.json")
+        self.git("add", "--", "data-canonical/nfl/combine/2025.json")
+        self.assert_status(1, self.run_helper("stage_canonical_write_set"))
+        _ = (pilot, changed)
+
+    def test_pilot_constant_matches_routing(self):
+        from canonical_routing import COMBINE_DATASET, COMBINE_ROUTING, RouteMode
+        canonical = [season for season in range(2000, 2100)
+                     if COMBINE_ROUTING.relative_path(COMBINE_DATASET, season).parts[0] == "data-canonical"
+                     and season not in COMBINE_ROUTING.legacy_exceptions]
+        self.assertEqual(RouteMode.TRANSITION, COMBINE_ROUTING.mode)
+        text = HELPER.read_text(encoding="utf-8")
+        for season in canonical[:1]:
+            pilot = COMBINE_ROUTING.relative_path(COMBINE_DATASET, season).as_posix()
+            self.assertIn(f'canonical_combine_pilot="{pilot}"', text)
+        # Every season below 2027 other than 2024 is a legacy exception: exactly one pilot.
+        self.assertEqual([2024], [s for s in canonical if s < 2027])
 
     def test_scoped_canonical_guard_all_scopes(self):
         cases = {
@@ -291,7 +337,7 @@ class LegacyPublicationTests(unittest.TestCase):
     def test_legacy_second_pass_counters_and_exit_codes(self):
         expected = {
             "full": {"identityChanged": False, "providerMappingsChanged": False,
-                     "draftFilesChanged": 0, "auditChanged": False},
+                     "draftFilesChanged": 0, "combineFilesChanged": 0, "auditChanged": False},
             "game-finality": {"scheduleFilesChanged": 0, "scheduleChangedPaths": [],
                               "gameFinalityFilesChanged": 0, "gameFinalityChangedPaths": []},
             "schedule-odds": {"oddsFilesChanged": 0, "oddsChangedPaths": []},
@@ -313,9 +359,9 @@ class LegacyPublicationTests(unittest.TestCase):
                     del changed[key]
                     log.write_text(json.dumps(changed))
                     self.assert_status(1, self.run_helper('assert_semantic_noop "$1" "$materialization_scope"', scope, str(log)))
-        # H3 counter expansion is deliberately NOT active in M2b.
-        log.write_text(json.dumps(dict(expected["full"], combineFilesChanged=1, phase1FilesChanged=1)))
-        self.assert_status(0, self.run_helper('assert_semantic_noop "$1" "$materialization_scope"', "full", str(log)))
+        # H3 (#1618 M3a): a changed Combine partition in the second pass is never a no-op.
+        log.write_text(json.dumps(dict(expected["full"], combineFilesChanged=1)))
+        self.assert_status(1, self.run_helper('assert_semantic_noop "$1" "$materialization_scope"', "full", str(log)))
 
     def test_explicit_v2_contract_never_falls_back_to_legacy_noop(self):
         counters = {"identityChanged": False, "providerMappingsChanged": False,

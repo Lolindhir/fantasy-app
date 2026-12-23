@@ -98,7 +98,7 @@ def _combine_payloads(
     observation_season: int,
     *,
     force: bool,
-    paths: Mapping[int, Path] | None = None,
+    paths: Mapping[int, Path],
 ) -> tuple[dict[int, dict[str, Any]], int]:
     payloads: dict[int, dict[str, Any]] = {}
     preserved = 0
@@ -112,8 +112,7 @@ def _combine_payloads(
         }
         payload, was_preserved = effective_partition_payload(
             dataset,
-            path=(paths[season] if paths is not None else
-                  repo_root / DATA_SOURCE_ROOT / "nfl/combine" / f"{season}.json"),
+            path=paths[season],
             candidate=candidate,
             partition_season=season,
             observation_season=observation_season,
@@ -691,6 +690,10 @@ def _materialize(
                 canonical,
                 draft_payloads,
             )
+            # Production route (#1618 M3a): read and write through the family routing.
+            import canonical_routing
+            combine_paths = canonical_routing.production_combine_paths(
+                repo_root, canonical_routing.COMBINE_ROUTING, set(combine_grouped))
         combine_payloads, combine_partitions_preserved = _combine_payloads(
             repo_root,
             combine_dataset,
@@ -786,8 +789,7 @@ def _materialize(
             draft_changed += 1
     combine_changed = 0
     for season, payload in combine_payloads.items():
-        path = (combine_paths[season] if combine_paths is not None else
-                repo_root / DATA_SOURCE_ROOT / "nfl/combine" / f"{season}.json")
+        path = combine_paths[season]
         if write_json_if_changed(path, payload):
             combine_changed += 1
     phase1_changed = 0

@@ -163,7 +163,7 @@ data-source/providers/nflverse/combine/raw-latest.csv
 Canonical Combine data is season-partitioned at:
 
 ```text
-data-source/nfl/combine/<season>.json
+data-source/nfl/combine/<season>.json   (2024 moved to data-canonical/nfl/combine/2024.json by #1618 M3a; the rest follows in M3b)
 ```
 
 Combine identity resolves to `CanonicalPlayerID` only through an unambiguous PFR provider mapping. `player_name`, position and school are descriptive evidence and never authoritative identity joins. `cfb_id` remains provenance rather than a matching shortcut.

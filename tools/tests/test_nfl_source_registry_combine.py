@@ -209,8 +209,10 @@ class CombineAdmissionTests(unittest.TestCase):
             {"ID": "S2", "Name": "New", "Position": "RB"},
         ]))
         self.old.unlink()
+        # Baseline is the legacy (pre-M3a) layout; the shadow rehearses the move to canonical.
         with mock.patch("nfl_source_data_lib.materialize._observation_season",
-                        return_value=2027):
+                        return_value=2027), \
+                mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting()):
             materialize(self.root, datasets)
             baseline = materialize(self.root, datasets)
         self.assert_noop(baseline)
@@ -227,6 +229,36 @@ class CombineAdmissionTests(unittest.TestCase):
             self.assertIs(result[key], False, key)
         for key in ("draftFilesChanged", "combineFilesChanged", "phase1FilesChanged"):
             self.assertEqual(0, result[key], key)
+
+    def test_production_route_is_canonical_and_tolerates_dirty_passes(self):
+        """#1618 M3a: the real writer reads and writes the pilot at data-canonical only.
+
+        There is no HEAD-blob pin on this path, so convergence passes and the workflow's
+        second pass may run on a tree where an earlier pass changed the accepted partition.
+        """
+        datasets, _, legacy = self.seed_full_shadow()
+        canonical_pilot = self.root / DATA_CANONICAL_ROOT / "nfl/combine/2024.json"
+        canonical_pilot.parent.mkdir(parents=True, exist_ok=True)
+        self.old.rename(canonical_pilot)
+        routing = FamilyRouting(RouteMode.TRANSITION, frozenset({2027}))
+        with mock.patch("nfl_source_data_lib.materialize._observation_season", return_value=2027), \
+                mock.patch("canonical_routing.COMBINE_ROUTING", routing):
+            # Pass 1 legitimately changes the accepted partition (dirty tree), pass 2 must still run.
+            payload = json.loads(canonical_pilot.read_text(encoding="utf-8"))
+            payload["Finalized"] = False
+            canonical_pilot.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            first = materialize(self.root, datasets)
+            second = materialize(self.root, datasets)
+            self.assertTrue(first["converged"])
+            self.assert_noop(second)
+            self.assertFalse(legacy.exists(), "production writer must not recreate the legacy route")
+            self.assertTrue(canonical_pilot.exists())
+            # A recreated legacy copy is a second route and fails closed.
+            legacy.parent.mkdir(parents=True, exist_ok=True)
+            legacy.write_bytes(canonical_pilot.read_bytes())
+            with self.assertRaisesRegex(ValueError, "both routes"):
+                materialize(self.root, datasets)
+            legacy.unlink()
 
     def test_full_shadow_materializer_byte_parity_and_second_pass(self):
         datasets, routing, legacy = self.seed_full_shadow()

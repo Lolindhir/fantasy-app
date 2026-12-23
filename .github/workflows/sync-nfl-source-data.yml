@@ -565,6 +565,9 @@ jobs:
             data-source/audits
             data-source/historical-identity-backfill.json
             'data-source/leagues/*/manifest.json'
+            # #1618 M3a: the one canonical Combine partition and the population audit input
+            data-canonical/nfl/combine/2024.json
+            public/data/Players.json
             public/data/past_seasons
             tools
             .github/workflows/sync-nfl-source-data.yml
@@ -1176,7 +1179,7 @@ jobs:
             printf 'Validated canonical data-source changes:\n'
             printf ' - %s\n' "${changed[@]}"
 
-            git add -- data-source
+            stage_canonical_write_set
             if git diff --cached --quiet; then
               if [[ "$reviewed_migration" == "true" ]]; then
                 echo "Approved initial migration produced no staged ledger change." >&2

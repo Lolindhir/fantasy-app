@@ -2,23 +2,64 @@
 # Source once before the retry loop; do not enable new routes or alter the
 # existing guards/counters here. The workflow retains publication ownership.
 
+# #1618 M3a: exactly one partition lives under data-canonical (Combine 2024). The write-set
+# guards below admit this single path, only in the full scope, never a data-canonical glob.
+# tools/tests/test_nfl_source_publication_legacy.py pins it to tools/canonical_routing.py.
+canonical_combine_pilot="data-canonical/nfl/combine/2024.json"
+
 clean_source_worktree() {
   git clean -fd -- data-source
+  # Exact pilot only: a recreated untracked pilot is removed, tracked bytes come from reset --hard.
+  git clean -fd -- "$canonical_combine_pilot"
+}
+
+# NUL-safe list of changed paths (no renames, every untracked file); paths with newlines or
+# unusual quoting cannot smuggle a name past the pattern checks.
+changed_paths_nul() {
+  git status --porcelain=v1 -z --no-renames --untracked-files=all | python3 -c '
+import sys
+for entry in sys.stdin.buffer.read().split(b"\0"):
+    if entry:
+        sys.stdout.buffer.write(entry[3:] + b"\0")
+'
 }
 
 assert_source_data_only() {
-  mapfile -t changed < <(git status --porcelain=v1 | sed -E 's/^.. //')
+  local path
   unexpected=()
-  for path in "${changed[@]}"; do
-    if [[ "$path" != data-source/* ]]; then
-      unexpected+=("$path")
+  while IFS= read -r -d '' path; do
+    if [[ "$path" == data-source/* ]]; then
+      continue
     fi
-  done
+    if [[ "${materialization_scope:-}" == "full" && "$path" == "$canonical_combine_pilot" ]]; then
+      continue
+    fi
+    unexpected+=("$path")
+  done < <(changed_paths_nul)
   if (( ${#unexpected[@]} > 0 )); then
-    printf 'Unexpected changes outside data-source/:\n' >&2
+    printf 'Unexpected changes outside data-source/ (full scope also allows exactly %s):\n' "$canonical_combine_pilot" >&2
     printf ' - %s\n' "${unexpected[@]}" >&2
     return 1
   fi
+}
+
+# Stage only data-source and the exact pilot; verify the staged diff NUL-safely afterwards.
+stage_canonical_write_set() {
+  git add -- data-source
+  if [[ "${materialization_scope:-}" == "full" ]]; then
+    git add -- "$canonical_combine_pilot"
+  fi
+  local path
+  while IFS= read -r -d '' path; do
+    if [[ "$path" == data-source/* ]]; then
+      continue
+    fi
+    if [[ "${materialization_scope:-}" == "full" && "$path" == "$canonical_combine_pilot" ]]; then
+      continue
+    fi
+    echo "Unexpected staged path: $path" >&2
+    return 1
+  done < <(git diff --cached --name-only -z --no-renames)
 }
 
 assert_scoped_raw_write_set() {
@@ -153,6 +194,7 @@ else:
         "identityChanged": False,
         "providerMappingsChanged": False,
         "draftFilesChanged": 0,
+        "combineFilesChanged": 0,
         "auditChanged": False,
     }
 # Detect V2 from the actual written ledger as well as the result, so

@@ -253,7 +253,7 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
         audit_at = source.index(audit_cmd)
         self.assertGreater(audit_at, source.index("Second idempotency check (attempt"))
         self.assertLess(audit_at, source.index("python tools/nfl_source_data.py audit"))
-        self.assertLess(audit_at, source.index("git add -- data-source\n"))
+        self.assertLess(audit_at, source.index("stage_canonical_write_set\n"))
         section = source[source.rindex('if [[ "$materialization_scope" == "full" ]]; then', 0, audit_at):audit_at]
         self.assertIn("post_audit_log", section)
         self.assertIn('write_failure_diagnostic "post-materialize-audit"', source)
