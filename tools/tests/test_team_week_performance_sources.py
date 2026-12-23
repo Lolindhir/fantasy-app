@@ -44,6 +44,7 @@ class SourcesTest(unittest.TestCase):
         (league_dir / "matchups/week-4.json").write_text(json.dumps(self.roster), encoding="utf-8")
         nfl = self.root / "data-canonical/nfl/weekly-rosters/2024"
         nfl.mkdir(parents=True)
+        (self.root / "data-canonical/nfl/rosters").mkdir(parents=True, exist_ok=True)
         (nfl / "04.json").write_text(json.dumps({"Season": 2024, "Week": 4,
             "Records": [{"CanonicalPlayerID": "a", "Position": "WR"},
                         {"CanonicalPlayerID": "b", "Position": "RB"}]}), encoding="utf-8")
@@ -104,7 +105,7 @@ class SourcesTest(unittest.TestCase):
         weekly.write_text(json.dumps({"Season": 2024, "Week": 4,
             "Records": [{"CanonicalPlayerID": "a", "Position": "WR"}]}))
         season = self.root / "data-canonical/nfl/rosters/2024.json"
-        season.parent.mkdir(parents=True)
+        season.parent.mkdir(parents=True, exist_ok=True)
         season.write_text(json.dumps({"Season": 2024, "Finalized": True,
             "Records": [{"CanonicalPlayerID": "b", "Position": "RB"}]}))
         self.assertEqual(resolve_week_positions(self.root, 2024, 4, self.roster), {"a": "WR", "b": "RB"})
@@ -114,7 +115,7 @@ class SourcesTest(unittest.TestCase):
         weekly.write_text(json.dumps({"Season": 2024, "Week": 4,
             "Records": [{"CanonicalPlayerID": "a", "Position": "WR"}]}))
         season = self.root / "data-canonical/nfl/rosters/2024.json"
-        season.parent.mkdir(parents=True)
+        season.parent.mkdir(parents=True, exist_ok=True)
         season.write_text(json.dumps({"Season": 2024, "Finalized": False,
             "Records": [{"CanonicalPlayerID": "b", "Position": "RB"}]}))
         with self.assertRaisesRegex(WeekSourceNotReady, "Missing historical week"):
@@ -143,7 +144,7 @@ class SourcesTest(unittest.TestCase):
         weekly.write_text(json.dumps({"Season": 2024, "Week": 4,
             "Records": [{"CanonicalPlayerID": "a", "Position": "WR"}]}))
         historical = self.root / "data-canonical/nfl/rosters/2023.json"
-        historical.parent.mkdir(parents=True)
+        historical.parent.mkdir(parents=True, exist_ok=True)
         historical.write_text(json.dumps({"Season": 2023, "Finalized": True,
             "Records": [{"CanonicalPlayerID": "b", "Position": "RB"}]}))
         self.assertEqual(resolve_week_positions(self.root, 2024, 4, self.roster),
@@ -154,7 +155,7 @@ class SourcesTest(unittest.TestCase):
         weekly.write_text(json.dumps({"Season": 2024, "Week": 4,
             "Records": [{"CanonicalPlayerID": "a", "Position": "WR"}]}))
         historical = self.root / "data-canonical/nfl/rosters"
-        historical.mkdir(parents=True)
+        historical.mkdir(parents=True, exist_ok=True)
         (historical / "2024.json").write_text(json.dumps({
             "Season": 2024, "Finalized": True,
             "Records": [{"CanonicalPlayerID": "b", "Position": "RB"}]}))
@@ -169,7 +170,7 @@ class SourcesTest(unittest.TestCase):
         weekly.write_text(json.dumps({"Season": 2024, "Week": 4,
             "Records": [{"CanonicalPlayerID": "a", "Position": "WR"}]}))
         historical = self.root / "data-canonical/nfl/rosters/2023.json"
-        historical.parent.mkdir(parents=True)
+        historical.parent.mkdir(parents=True, exist_ok=True)
         historical.write_text(json.dumps({"Season": 2023, "Finalized": False,
             "Records": [{"CanonicalPlayerID": "b", "Position": "RB"}]}))
         future = historical.parent / "2025.json"
@@ -183,7 +184,7 @@ class SourcesTest(unittest.TestCase):
         weekly.write_text(json.dumps({"Season": 2024, "Week": 4,
             "Records": [{"CanonicalPlayerID": "a", "Position": "WR"}]}))
         historical = self.root / "data-canonical/nfl/rosters"
-        historical.mkdir(parents=True)
+        historical.mkdir(parents=True, exist_ok=True)
         for year, position in [(2022, "WR"), (2023, "RB")]:
             (historical / f"{year}.json").write_text(json.dumps({
                 "Season": year, "Finalized": True,

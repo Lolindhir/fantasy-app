@@ -24,10 +24,11 @@ SEASON = 3001
 
 def write(root, rel, payload):
     # #1618 M4b-1: the weekly-rosters family lives under the canonical root.
-    path = root / ("data-canonical" if rel.startswith("nfl/weekly-rosters/") else "data-source") / rel
+    path = root / ("data-canonical" if rel.startswith(("nfl/weekly-rosters/", "nfl/rosters/")) else "data-source") / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     # Strict family reader: an absent family directory is an error, so every fixture root has it.
     (root / "data-canonical/nfl/weekly-rosters").mkdir(parents=True, exist_ok=True)
+    (root / "data-canonical/nfl/rosters").mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload), encoding="utf-8")
 
 
@@ -54,6 +55,8 @@ class PopulationEvidenceTests(unittest.TestCase):
 
     def test_missing_roster_basis_is_an_error_not_an_empty_population(self):
         with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "data-canonical/nfl/rosters").mkdir(parents=True)
+            (Path(tmp) / "data-canonical/nfl/weekly-rosters").mkdir(parents=True)
             with self.assertRaises(ReviewPopulationEvidenceError):
                 population_evidence(Path(tmp), SEASON)
 
