@@ -25,7 +25,7 @@ FILES = [
     "data-source/providers/nflverse/schedules/raw-latest.csv", "data-source/providers/nflverse/schedules/metadata.json",
     "data-source/providers/nflverse/game-finality/raw-latest.csv", "data-source/providers/nflverse/game-finality/metadata.json",
     "data-source/providers/nflverse/player-stats/2026/raw.csv", "data-source/providers/sleeper/players/p.json",
-    "data-source/nfl/player-stats/2026/1.json", "data-source/nfl/weekly-rosters/2026/1.json",
+    "data-canonical/nfl/player-stats/2026/1.json", "data-source/nfl/weekly-rosters/2026/1.json",
     "data-source/nfl/identities/i.json", "data-source/_sync/keep.json",
     "data-derived/player-valuation/a.json", "public/data/League.json", "public/data/past_seasons/p.json",
     "fantasy-management/f.md", "src/app/a.ts",
@@ -40,7 +40,7 @@ READ_OR_WRITTEN = [
 ]
 ABSENT = [
     "data-source/providers/nflverse/player-stats/2026/raw.csv", "data-source/providers/sleeper/players/p.json",
-    "data-source/nfl/player-stats/2026/1.json", "data-source/nfl/weekly-rosters/2026/1.json",
+    "data-canonical/nfl/player-stats/2026/1.json", "data-source/nfl/weekly-rosters/2026/1.json",
     "data-source/nfl/identities/i.json", "data-source/leagues/nfl-reise/seasons/2026/league.json",
     "data-derived/player-valuation/a.json", "public/data/League.json", "fantasy-management/f.md", "src/app/a.ts",
 ]
@@ -158,7 +158,7 @@ class GameFinalitySparseProfileTest(unittest.TestCase):
             clean = git(a, "clean", "-fd", "--", "data-source", check=False)
             self.assertEqual(0, clean.returncode, clean.stderr)
             self.assertTrue((a / "data-source/_sync/other.json").exists())
-            self.assertFalse((a / "data-source/nfl/player-stats").exists())
+            self.assertFalse((a / "data-canonical/nfl/player-stats").exists())
             self.assertEqual("", git(a, "status", "--porcelain=v1").stdout)
 
             # raw write -> git add -- data-source/providers must stage the changed raw files with rc 0
@@ -209,7 +209,7 @@ class GameFinalitySparseProfileTest(unittest.TestCase):
             self.assertEqual(0, rebase.returncode, rebase.stderr)
             push = git(a, "push", url, "HEAD:main", check=False)
             self.assertEqual(0, push.returncode, push.stderr)
-            self.assertFalse((a / "data-source/nfl/player-stats").exists())
+            self.assertFalse((a / "data-canonical/nfl/player-stats").exists())
 
 
 if __name__ == "__main__":

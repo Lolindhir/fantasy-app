@@ -699,6 +699,8 @@ def _build_player_stats(
                 observation_season=observation_season,
                 payload=payload,
                 force=force,
+                # #1618 M4a-2: the family owner resolves the route (a wrong route fails closed).
+                path_override=_week_owner().week_partition_path(repo_root, "nfl/player-stats", season, week),
             )
             outputs.append((path, effective))
             preserved += int(was_preserved)

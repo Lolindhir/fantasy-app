@@ -31,7 +31,7 @@ FILES = [
     "AGENTS.md", "tools/build_workflow_health_snapshot.py", "tools/tests/test_build_workflow_health_snapshot.py",
     ".ai-context/manual/workflow-monitoring.yaml", ".ai-context/manual/domain.yaml",
     ".github/workflow-schedules.json", ".github/workflows/a.yml", ".github/workflows/b.yaml",
-    "data-source/nfl/player-stats/2026/1.json", "data-derived/player-valuation/a.json",
+    "data-canonical/nfl/player-stats/2026/1.json", "data-derived/player-valuation/a.json",
     "public/data/League.json", "src/app/a.ts", "fantasy-management/f.md",
 ]
 NEEDED = [
@@ -43,7 +43,7 @@ NEEDED = [
 ABSENT = [
     "data-source/market/_status/unrelated.json",
     "data-source/providers/fantasy-football-calculator/redraft-ppr-8-team/raw.json",
-    "data-source/nfl/player-stats/2026/1.json", "data-derived/player-valuation/a.json", "public/data/League.json",
+    "data-canonical/nfl/player-stats/2026/1.json", "data-derived/player-valuation/a.json", "public/data/League.json",
     "src/app/a.ts", "fantasy-management/f.md", ".ai-context/manual/domain.yaml",
 ]
 

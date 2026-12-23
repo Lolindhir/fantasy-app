@@ -204,7 +204,7 @@ class SourceValidationSparseCheckoutContracts(unittest.TestCase):
             }, selected,
         )
         self.assertNotIn("data-source", selected)  # would pull multi-GB historical sources
-        self.assertNotIn("data-source/nfl/player-stats", selected)
+        self.assertNotIn("data-canonical/nfl/player-stats", selected)
         self.assertNotIn("data-source/nfl/weekly-rosters", selected)
         self.assertNotIn("filter: blob:none", workflow)  # checkout filter overrides sparse input
         self.assertEqual(4, workflow.count("remote.origin.partialclonefilter"))  # + sync verify (G5 E1)
@@ -305,7 +305,7 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
                 "data-source/leagues/l/seasons/2026/league.json": "{}",
                 "data-source/providers/sleeper/leagues/1/league.json": "{}",
                 "data-source/_sync/keep.json": "{}",
-                "data-source/nfl/player-stats/2001.json": "history",
+                "data-canonical/nfl/player-stats/2001.json": "history",
                 "data-source/nfl/weekly-rosters/2001/1.json": "history",
             }.items():
                 (seed / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -330,7 +330,7 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
 
             a, b = sparse_clone("a"), sparse_clone("b")
             self.assertTrue((a / "tools/a.py").exists())
-            self.assertFalse((a / "data-source/nfl/player-stats").exists())
+            self.assertFalse((a / "data-canonical/nfl/player-stats").exists())
             helper = [sys.executable, str(REPO / "tools" / "git_transient.py")]
 
             # competing writer pushes first
@@ -355,15 +355,15 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
             self._git(a, "clean", "-fdq", "--", "data-source/providers/sleeper/leagues",
                       "data-source/leagues", "data-source/_sync")
             self.assertEqual('{"b":1}', (a / "data-source/leagues/l/seasons/2026/league.json").read_text())
-            self.assertFalse((a / "data-source/nfl/player-stats").exists())
+            self.assertFalse((a / "data-canonical/nfl/player-stats").exists())
             write_and_commit()
             ok = subprocess.run(helper + ["push", url, "HEAD:main"], cwd=a, capture_output=True, text=True)
             self.assertEqual(0, ok.returncode, ok.stderr)
             # a path outside the profile cannot be staged silently
-            (a / "data-source/nfl/player-stats").mkdir(parents=True, exist_ok=True)
-            (a / "data-source/nfl/player-stats/new.json").write_text("x")
+            (a / "data-canonical/nfl/player-stats").mkdir(parents=True, exist_ok=True)
+            (a / "data-canonical/nfl/player-stats/new.json").write_text("x")
             status = self._git(a, "status", "--porcelain=v1", "--untracked-files=all").stdout
-            self.assertIn("data-source/nfl/player-stats/new.json", status)  # visible to assert_league_source_only
+            self.assertIn("data-canonical/nfl/player-stats/new.json", status)  # visible to assert_league_source_only
 
 
 if __name__ == "__main__":

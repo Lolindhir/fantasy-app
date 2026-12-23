@@ -306,7 +306,7 @@ def league_season_path(repo_root: Path, league_id: str, season: int) -> Path:
 
 
 def find_player_record(repo_root: Path, season: int, week: int, player_id: str) -> dict[str, Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
     payload = read_json(path)
     matches = [row for row in payload.get("Records", []) if row.get("CanonicalPlayerID") == player_id]
     if len(matches) != 1:

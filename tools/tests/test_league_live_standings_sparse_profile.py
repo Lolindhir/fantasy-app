@@ -20,6 +20,9 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from canonical_routing import mirror_data_roots  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "league-live.yml"
 WEEKLY_WORKFLOW = ROOT / ".github" / "workflows" / "update-standings.yml"
@@ -64,6 +67,12 @@ def build_tree(base: Path, entries: list[str]) -> Path:
     for entry in entries:
         for rel in expand(entry.strip("/")):
             if rel in OUTPUTS_COPIED or not (ROOT / rel).exists():
+                continue
+            if rel in ("data-source", "data-canonical"):
+                # #1618: strict family routes reject a symlink on the route, so stage real route dirs.
+                if not (base / "data-source").exists() and not (base / "data-canonical").exists():
+                    wants_canonical = any(e.strip("/") == "data-canonical" for e in entries)
+                    mirror_data_roots(ROOT, base, canonical=wants_canonical)
                 continue
             link(ROOT / rel, base / rel)
     for rel in OUTPUTS_COPIED:
@@ -140,12 +149,12 @@ class StandingsSparseProfileTest(unittest.TestCase):
 
     def test_forced_regeneration_is_identical_without_the_excluded_data(self) -> None:
         profile = standings_profile()
-        everything = ["/tools/", "/data-meta/", "/data-source/", "/data-derived/", "/public/data/", "/.github/"]
+        everything = ["/tools/", "/data-meta/", "/data-source/", "/data-canonical/", "/data-derived/", "/public/data/", "/.github/"]
         with tempfile.TemporaryDirectory() as tmp:
             sparse = build_tree(Path(tmp) / "sparse", profile)
             full = build_tree(Path(tmp) / "full", everything)
-            self.assertFalse((sparse / "data-source" / "nfl" / "player-stats").exists())
-            self.assertTrue((full / "data-source" / "nfl" / "player-stats").exists())
+            self.assertFalse((sparse / "data-canonical" / "nfl" / "player-stats").exists())
+            self.assertTrue((full / "data-canonical" / "nfl" / "player-stats").exists())
             self.assertEqual(regenerate(full), regenerate(sparse))
             for path in (sparse / "data-derived/league-standings").glob("*/*.json"):
                 document = json.loads(path.read_text(encoding="utf-8"))

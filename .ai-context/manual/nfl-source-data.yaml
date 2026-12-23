@@ -431,7 +431,7 @@ canonicalOutputs:
   gameFinality: data-source/nfl/game-finality/<season>.json
   rosters: data-source/nfl/rosters/<season>.json
   weeklyRosters: data-source/nfl/weekly-rosters/<season>/<week>.json
-  playerStats: data-source/nfl/player-stats/<season>/<week>.json
+  playerStats: data-canonical/nfl/player-stats/<season>/<week>.json
   specialTeamsFumbleEvents: data-source/nfl/special-teams-fumble-events/<season>/<week>.json
   playerGameLongGains: data-source/nfl/player-game-long-gains/<season>.json
   snapCounts: data-canonical/nfl/snap-counts/<season>/<week>.json
@@ -829,7 +829,7 @@ operationalDatasetEvaluation:
 
   playerStats:
     recommendedRole: primary-canonical
-    canonicalPath: data-source/nfl/player-stats/<season>/<week>.json
+    canonicalPath: data-canonical/nfl/player-stats/<season>/<week>.json
     primaryFor:
       - woechentliche NFL-Player-Rohstats
       - historische Passing-, Rushing-, Receiving-, Kicking- und Return-Statistik

@@ -101,9 +101,7 @@ def _usage_by_week(
     result: dict[int, dict[str, dict[str, Any]]] = {}
 
     for week in range(first_week, last_week + 1):
-        stats_path = (
-            repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
-        )
+        stats_path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
         payload = _require_finalized_partition(stats_path, season, week)
         records = payload.get("Records")
         if not isinstance(records, list):

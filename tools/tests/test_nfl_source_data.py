@@ -636,7 +636,7 @@ class NflPbpCurrentSourceTests(unittest.TestCase):
             self.assertFalse(manifest["SourceCompletenessCertified"])
             self.assertNotIn("PBPMetricMVPCount", manifest["Audit"])
             self.assertFalse((root / "data-derived").exists())
-            self.assertFalse((root / "data-source/nfl/player-stats").exists())
+            self.assertFalse((root / "data-canonical/nfl/player-stats").exists())
 
     def test_original_source_identity_rejects_unknown_game_context_and_duplicate_play(self):
         cases = (

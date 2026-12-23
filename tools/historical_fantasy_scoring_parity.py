@@ -16,6 +16,7 @@ from historical_fantasy_scoring import (
     score_record,
 )
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
 from league_matchup_roster_sources import matchup_path
 
 
@@ -48,7 +49,7 @@ def _player_points_for_week(repo_root: Path, league_id: str, season: int, week: 
 
 
 def _player_stats_for_week(repo_root: Path, season: int, week: int) -> dict[str, dict[str, Any]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
     payload = read_json(path)
     rows = payload.get("Records") if isinstance(payload, dict) else None
     if not isinstance(rows, list):

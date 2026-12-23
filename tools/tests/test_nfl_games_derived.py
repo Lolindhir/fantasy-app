@@ -259,7 +259,7 @@ class NflGameDetailReadOnlyPreviewTests(unittest.TestCase):
             source_path = root / DATA_SOURCE_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
             index_path.parent.mkdir(parents=True)
             (root / "data-canonical" / "nfl" / "snap-counts").mkdir(parents=True)
-            (root / DATA_SOURCE_ROOT / "nfl" / "player-stats").mkdir(parents=True)
+            (root / DATA_CANONICAL_ROOT / "nfl" / "player-stats").mkdir(parents=True)
             source_path.parent.mkdir(parents=True)
             index_path.write_text(json.dumps(build_nfl_games(*inputs())), encoding="utf-8")
             source_path.write_text(json.dumps(_preview_gains()), encoding="utf-8")
@@ -653,7 +653,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             root = Path(tmp)
             docs = {
                 root / DATA_DERIVED_ROOT / "nfl-games" / "2026.json": build_nfl_games(*inputs()),
-                root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
                 root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
             }
             for path, doc in docs.items():
@@ -678,7 +678,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             root = Path(temp)
             docs = {
                 root / DATA_DERIVED_ROOT / "nfl-games" / "2026.json": build_nfl_games(*inputs()),
-                root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
                 root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
             }
             for path, doc in docs.items():
@@ -699,7 +699,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             self.assertEqual(plan_game_details(root, 2026, write=True)["ChangedOrNew"], 0)
             first_bytes = target.read_bytes()
             # Source partition metadata outside the actual game evidence is irrelevant.
-            stats_path = root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "06.json"
+            stats_path = root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json"
             stats = json.loads(stats_path.read_text(encoding="utf-8"))
             stats["UnrelatedSourceMetadata"] = "no-change"
             stats_path.write_text(json.dumps(stats), encoding="utf-8")
@@ -788,7 +788,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             root = Path(temp)
             docs = {
                 root / "data-derived" / "nfl-games" / "2026.json": build_nfl_games(*inputs()),
-                root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
                 root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
             }
             for path, doc in docs.items():
@@ -803,7 +803,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
 
     def test_real_canonical_2026_week_10_complete_game_join(self):
         root = TOOLS.parent
-        stats = root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "10.json"
+        stats = root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "10.json"
         snaps = root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "10.json"
         if not stats.is_file() or not snaps.is_file():
             self.skipTest("2026 week 10 canonical source partitions not available")
@@ -1924,7 +1924,7 @@ class NflGameDetailV2AcceptedSeasonPublisherTests(unittest.TestCase):
             root = Path(tmp)
             docs = {
                 root / DATA_DERIVED_ROOT / "nfl-games/2026.json": build_nfl_games(*inputs()),
-                root / DATA_SOURCE_ROOT / "nfl/player-stats/2026/06.json": _week_stats(),
+                root / DATA_CANONICAL_ROOT / "nfl/player-stats/2026/06.json": _week_stats(),
                 root / DATA_CANONICAL_ROOT / "nfl/snap-counts/2026/06.json": _week_snaps(),
             }
             for path, payload in docs.items():
@@ -2089,7 +2089,7 @@ class NflPbpOriginalSeasonReconciliationTests(unittest.TestCase):
                 "AwayTeam": "ARI", "HomeTeam": "NO", "Final": True,
             }],
         }), encoding="utf-8")
-        stats = root / "data-source/nfl/player-stats/2025/01.json"
+        stats = root / "data-canonical/nfl/player-stats/2025/01.json"
         stats.parent.mkdir(parents=True, exist_ok=True)
         stats.write_text(json.dumps({
             "SchemaVersion": 2, "Season": 2025, "Week": 1,

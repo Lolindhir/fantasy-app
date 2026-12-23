@@ -22,11 +22,11 @@ COMMON = ["tools/rebuild_and_publish.py", ".github/workflows/x.yml",
           "data-source/nfl/game-finality/2026.json", "data-source/nfl/teams.json", "public/data/Timestamps.json",
           "public/data/backup/a.json"]
 ABSENT_BOTH = ["package.json", "package-lock.json", "src/app/a.ts", "fantasy-management/f.md", "research/r.md", "data-source/market/m.json",
-               "data-source/providers/nflverse/raw.json", "data-source/nfl/player-stats/2019/1.json",
+               "data-source/providers/nflverse/raw.json", "data-canonical/nfl/player-stats/2019/1.json",
                "public/assets/a.png"]
 PLAYERS_ONLY = ["tools/players_app_publish.py", "data-derived/player-valuation/l/2026/week-01.json",
                 "data-source/nfl/identities/players.json", "data-source/nfl/platform/sleeper/players.json",
-                "data-source/nfl/player-stats/2025/1.json", "data-canonical/nfl/snap-counts/2026/1.json", "data-source/nfl/snap-counts/2025/1.json",
+                "data-canonical/nfl/player-stats/2025/1.json", "data-canonical/nfl/snap-counts/2026/1.json", "data-source/nfl/snap-counts/2025/1.json",
                 "data-source/nfl/weekly-rosters/2026/1.json", "data-source/nfl/special-teams-fumble-events/2024/1.json",
                 "data-source/nfl/qbr-week/2026.json", "data-source/nfl/rosters/2026.json", "data-canonical/nfl/draft/2026.json",
                 "data-source/nfl/player-profiles/nflverse.json", "data-source/nfl/player-game-long-gains/2026.json",
@@ -94,7 +94,7 @@ class PlayersGamesSparseProfileTest(unittest.TestCase):
 
     def test_games_profile_has_no_player_data(self) -> None:
         present = apply("update-games.yml", COMMON + PLAYERS_ONLY)
-        self.assertNotIn("data-source/nfl/player-stats/2025/1.json", present)
+        self.assertNotIn("data-canonical/nfl/player-stats/2025/1.json", present)
         self.assertNotIn("data-derived/player-valuation/l/2026/week-01.json", present)
 
     def test_verify_paths_exist_in_profile(self) -> None:

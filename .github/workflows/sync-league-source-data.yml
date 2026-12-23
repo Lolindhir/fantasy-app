@@ -114,7 +114,7 @@ jobs:
           for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-source/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-source/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
             [[ -e "$path" ]] || { echo "Missing required current-scope input: $path" >&2; exit 1; }
           done
-          [[ ! -e "data-source/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
+          [[ ! -e "data-canonical/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
           [[ ! -e "data-source/nfl/weekly-rosters" ]] || { echo "Historical rosters unexpectedly checked out" >&2; exit 1; }
           echo "G5 current-scope sparse/blobless checkout verified (read-only; no downstream writer affected)." >> "$GITHUB_STEP_SUMMARY"
 
@@ -193,7 +193,7 @@ jobs:
           for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-source/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-source/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
             [[ -e "$path" ]] || { echo "Missing required current-scope input: $path" >&2; exit 1; }
           done
-          [[ ! -e "data-source/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
+          [[ ! -e "data-canonical/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
           [[ ! -e "data-source/nfl/weekly-rosters" ]] || { echo "Historical rosters unexpectedly checked out" >&2; exit 1; }
           echo "G5 current-scope sparse/blobless checkout verified (read-only; no downstream writer affected)." >> "$GITHUB_STEP_SUMMARY"
 

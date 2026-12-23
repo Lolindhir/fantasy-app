@@ -47,7 +47,7 @@ class SourceDataReadinessTests(unittest.TestCase):
         self.write_text(f"data-source/providers/nflverse/player-stats/raw-{season}.csv")
         self.write_json(f"data-source/providers/nflverse/player-stats/metadata-{season}.json", {"availabilityStatus": "available"})
         self.write_json(
-            f"data-source/nfl/player-stats/{season}/1.json",
+            f"data-canonical/nfl/player-stats/{season}/1.json",
             {"Season": season, "Week": 1, "Records": records or []},
         )
 

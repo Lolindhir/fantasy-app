@@ -90,9 +90,9 @@ class OddsObserverSparseProfileTest(unittest.TestCase):
             csv_path = Path(tmp) / "games.csv"
             write_upstream_csv(csv_path, season)
             sparse = link_tree(Path(tmp) / "sparse", observer_profile())
-            full = link_tree(Path(tmp) / "full", ["/tools/", "/data-source/", "/data-meta/", "/public/data/"])
-            self.assertFalse((sparse / "data-source" / "nfl" / "player-stats").exists())
-            self.assertTrue((full / "data-source" / "nfl" / "player-stats").exists())
+            full = link_tree(Path(tmp) / "full", ["/tools/", "/data-source/", "/data-canonical/", "/data-meta/", "/public/data/"])
+            self.assertFalse((sparse / "data-canonical" / "nfl" / "player-stats").exists())
+            self.assertTrue((full / "data-canonical" / "nfl" / "player-stats").exists())
             self.assertEqual(observe(full, season, csv_path), observe(sparse, season, csv_path))
 
 

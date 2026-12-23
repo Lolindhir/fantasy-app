@@ -1076,7 +1076,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 "data-source/nfl/identities/provider-mappings.json",
                 "data-source/audits/nfl-source-data-audit.json",
             }
-            prefixes = ("data-source/nfl/weekly-rosters/", "data-source/nfl/player-stats/",
+            prefixes = ("data-source/nfl/weekly-rosters/", "data-canonical/nfl/player-stats/",
                         "data-source/nfl/identities/provider-mappings/")
             # Current-season roster facts are mutable between provider raw
             # fetch and canonical publication. Preserve the strict identity-only
