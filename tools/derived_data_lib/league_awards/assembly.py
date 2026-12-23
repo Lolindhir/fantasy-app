@@ -12,6 +12,7 @@ from typing import Any
 
 from data_roots import data_derived_dir, data_source_dir
 from derived_data import read_season_statistics
+from league_matchup_roster_sources import read_partition_optional
 from league_metadata import model_for
 from league_standings_sources import manifest_seasons
 from team_week_performance import audit_snapshot_provenance
@@ -82,7 +83,7 @@ def build_weekly_partition(repo_root: Path, league: str, lineage: dict, season: 
     matchups, twp, provenance = {}, {}, {}
     _, league_source = _league_source(repo_root, league, season)
     for week in range(finality["StartWeek"], finality["LeagueScoredWeek"] + 1):
-        rows = _optional(source / "matchups" / f"week-{week}.json")
+        rows = read_partition_optional(source, week)
         matchups[week] = [] if rows is None else rows if isinstance(rows, list) else [rows]
         twp[week] = _optional(derived / "team-week-performance" / league / str(season) / f"{week:02d}.json")
         if twp[week] is not None:

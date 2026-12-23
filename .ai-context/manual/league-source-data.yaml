@@ -854,6 +854,22 @@ matchupEmptyStarterSlots:
     positions. Real starters still require unambiguous NFL game-finality evidence;
     an absent/invalid count cannot authorize finalization.
 
+matchupPartitionConsumerReadBoundary:
+  issue: 1959
+  checkpoint: C6
+  owner: tools/league_matchup_roster_sources.py
+  appliesTo: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<n>.json
+  rule: >
+    Exactly one module knows the path of the canonical matchup partitions and reads them: path and label builders
+    (matchup_path, matchup_relpath, partition_path, partition_relpath), the week listing and the raw reader with typed errors
+    (missing, empty, invalid) plus the roster view of league-trade-review. Production consumers under tools/ call it and translate the
+    typed errors into their own error type and text, so their fail-closed behaviour is unchanged. Persisted evidence labels
+    stay byte-identical. The reader does not call the identity redirect, which never changes files outside data-source/nfl
+    (proved by test). The Source writers and readiness audit own the writing side and are listed as reviewed exceptions.
+  guard: tools/tests/test_matchup_partition_owner.py (fast; fails for any other tool that builds the path, stale exceptions fail too)
+  canonicalRootMigration: >
+    The later move to data-canonical (Issue #1618) changes this module and the Source writers only.
+
 fullLeagueRefreshWitness:
   issue: 1263
   checkpoint: C9c.3

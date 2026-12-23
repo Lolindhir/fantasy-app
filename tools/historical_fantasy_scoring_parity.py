@@ -16,18 +16,11 @@ from historical_fantasy_scoring import (
     score_record,
 )
 from data_roots import DATA_SOURCE_ROOT
+from league_matchup_roster_sources import matchup_path
 
 
 def _player_points_for_week(repo_root: Path, league_id: str, season: int, week: int) -> dict[str, float]:
-    path = (
-        repo_root
-        / DATA_SOURCE_ROOT / "leagues"
-        / league_id
-        / "seasons"
-        / str(season)
-        / "matchups"
-        / f"week-{week}.json"
-    )
+    path = matchup_path(repo_root, league_id, season, week)
     payload = read_json(path)
     if not isinstance(payload, list):
         raise ValueError(f"Canonical League matchup payload must be an array: {path}")

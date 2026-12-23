@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from league_matchup_roster_sources import MatchupPartitionMissing, MatchupRosterSourceError, partition_path, read_partition
 from .matchup_context import collection, value_of
 
 
@@ -37,6 +38,16 @@ def _read(path: Path, what: str) -> Any:
         raise WeeklyRecapsError(f"{what} is missing: {path}") from exc
     except json.JSONDecodeError as exc:
         raise WeeklyRecapsError(f"{what} is unreadable: {path}: {exc}") from exc
+
+
+def _read_matchup_partition(path: Path, what: str) -> Any:
+    """Partition read through the single matchup owner; the error texts equal :func:`_read`."""
+    try:
+        return read_partition(path)
+    except MatchupPartitionMissing as exc:
+        raise WeeklyRecapsError(f"{what} is missing: {path}") from exc
+    except MatchupRosterSourceError as exc:
+        raise WeeklyRecapsError(f"{what} is unreadable: {path}: {exc.__cause__ or exc}") from exc
 
 
 def roster_identity_map(rows: list[Any]) -> dict[str, dict[str, dict[str, str]]]:
@@ -73,10 +84,10 @@ def _pwf_projections(repo_root: Path, league_id: str, season: int, week: int) ->
 
 
 def _load_matchup_rows(season_dir: Path, week: int) -> list[Any] | None:
-    path = season_dir / "matchups" / f"week-{week}.json"
+    path = partition_path(season_dir, week)
     if not path.is_file():
         return None
-    payload = _read(path, f"Canonical matchups week {week}")
+    payload = _read_matchup_partition(path, f"Canonical matchups week {week}")
     return payload if isinstance(payload, list) else [payload]
 
 

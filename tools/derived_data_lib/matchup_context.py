@@ -20,6 +20,10 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from league_matchup_roster_sources import (
+    MatchupPartitionEmpty, MatchupPartitionMissing, MatchupRosterSourceError, partition_dir, partition_path, read_partition,
+    season_dir as league_season_dir,
+)
 
 from .nfl_games import kickoff_utc as shared_kickoff_utc
 from .playoff_brackets import load_season_brackets
@@ -73,6 +77,18 @@ def to_int(value: Any) -> int:
         return int(float(str(value))) if not isinstance(value, int) else value
     except ValueError as exc:
         raise MatchupContextError(f"Cannot convert '{value}' to an integer.") from exc
+
+
+def _read_matchup_partition(path: Path, what: str) -> Any:
+    """Partition read through the single matchup owner; the error texts equal :func:`_read`."""
+    try:
+        return read_partition(path)
+    except MatchupPartitionMissing as exc:
+        raise MatchupContextError(f"{what} not found at {path}.") from exc
+    except MatchupPartitionEmpty as exc:
+        raise MatchupContextError(f"{what} is empty at {path}.") from exc
+    except MatchupRosterSourceError as exc:
+        raise MatchupContextError(f"{what} at {path} is not valid JSON: {exc.__cause__}") from exc
 
 
 def _read(path: Path, what: str) -> Any:
@@ -278,8 +294,8 @@ def current_matchup_rows(repo_root: Path, league_id: str, season: int, week: int
     """Strictly validated current-week rows in the legacy Sleeper shape (Get-CanonicalCurrentMatchupRows); raises on any defect."""
     if season < 1 or week < 1:
         raise MatchupContextError("Canonical current matchup Season and Week must be positive.")
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "matchups" / f"week-{week}.json"
-    payload = _read(path, f"Canonical current matchup source for {league_id}/{season} Week {week}")
+    path = partition_path(league_season_dir(repo_root, league_id, season), week)
+    payload = _read_matchup_partition(path, f"Canonical current matchup source for {league_id}/{season} Week {week}")
     rows = payload if isinstance(payload, list) else [payload]
     seen: set[str] = set()
     result: list[dict[str, Any]] = []
@@ -670,8 +686,7 @@ def build_matchups_model(
     live_rows = live_rows or []
     season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
     league_file = season_dir / "league.json"
-    matchup_dir = season_dir / "matchups"
-    if not league_file.is_file() or not matchup_dir.is_dir():
+    if not league_file.is_file() or not partition_dir(season_dir).is_dir():
         raise MatchupContextError(f"Canonical league matchup source is incomplete for {league_id} season {season}.")
     league_source = _read(league_file, "Canonical league source")
     games = schedule_games(repo_root, season)
@@ -702,9 +717,9 @@ def build_matchups_model(
         week_games = [g for g in games if to_int(value_of(g, "Week")) == week]
         kickoffs = sorted(k for k in (kickoff_utc(g) for g in week_games) if k)
         first_kickoff = kickoffs[0] if kickoffs else None
-        matchup_file = matchup_dir / f"week-{week}.json"
+        matchup_file = partition_path(season_dir, week)
         if matchup_file.is_file():
-            payload = _read(matchup_file, f"Canonical matchups week {week}")
+            payload = _read_matchup_partition(matchup_file, f"Canonical matchups week {week}")
             rows = payload if isinstance(payload, list) else [payload]
         else:
             rows = []

@@ -11,6 +11,7 @@ import math
 from typing import Any, Mapping
 
 from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT
+from league_matchup_roster_sources import partition_relpath
 from .catalog import build_catalog, semantic_digest
 from ..models import registry
 
@@ -385,7 +386,7 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                  and roles.count("matchup-award-witnesses") == len(expected), "Incomplete weekly input receipts")
         for role, path_for, projection in (
             ("team-week-performance", lambda w: f"{DATA_DERIVED_ROOT}/team-week-performance/{scope.league}/{scope.season}/{w:02d}.json", "awards-consumed-v1"),
-            ("matchup-award-witnesses", lambda w: f"{source_base}/matchups/week-{w}.json", "award-identity-projection-v1"),
+            ("matchup-award-witnesses", lambda w: partition_relpath(source_base, w), "award-identity-projection-v1"),
         ):
             _require(all(sum(r["Role"] == role and r["Path"] == path_for(w)
                              and r["ProjectionID"] == projection for r in receipts) == 1
@@ -425,7 +426,7 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                         and source_by_week[(eligibility_source, w)]["State"] == "evaluated"]
             actual = [r for r in receipts if r["Role"] == WEEKLY_SELECTION_ROLE]
             _require(len(actual) == len(selected) and all(
-                sum(r["Path"] == f"{source_base}/matchups/week-{w}.json"
+                sum(r["Path"] == partition_relpath(source_base, w)
                     and r["ProjectionID"] == WEEKLY_SELECTION_PROJECTION and r["State"] == "present"
                     for r in actual) == 1 for w in selected), "Wrong source player selection receipt inventory")
             _require(set(roles) <= set(required) | {
@@ -455,7 +456,7 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                              r["Finality"] == "final" and r["ReasonCode"] is None for r in player),
                          "Contradictory evaluated recap results")
             witness_receipt = next(r for r in receipts if r["Role"] == "matchup-award-witnesses"
-                                   and r["Path"] == f"{source_base}/matchups/week-{w}.json")
+                                   and r["Path"] == partition_relpath(source_base, w))
             twp_state = source_by_week[("team-week-performance", w)]["State"]
             _require(witness_receipt["State"] == "present" or
                      (twp_state == "missing" and not any(r["ResultState"] == "awarded" for r in player)),

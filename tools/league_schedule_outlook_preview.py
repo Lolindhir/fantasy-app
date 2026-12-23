@@ -26,6 +26,7 @@ from data_roots import data_derived_dir, data_source_dir
 from derived_data_lib.models.registry import get_model
 from derived_data_lib.models.schedule_outlook import matchup_forecast_v1
 from derived_data_lib.week_finality import resolve_week_finality
+from league_matchup_roster_sources import MatchupRosterSourceError, partition_path, read_partition
 from league_standings_sources import build_teams
 
 MODEL_ID = "schedule-outlook-v1"
@@ -41,6 +42,17 @@ def _document(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (ValueError, UnicodeError) as exc:
+        raise ScheduleOutlookSourceError(f"Invalid JSON source: {path}") from exc
+
+
+def _matchup_document(season_dir: Path, week: int) -> Any:
+    """Matchup partition of a week through the single owner; same errors as :func:`_document`."""
+    path = partition_path(season_dir, week)
+    if not path.is_file():
+        raise ScheduleOutlookSourceError(f"Missing required source: {path}")
+    try:
+        return read_partition(path)
+    except MatchupRosterSourceError as exc:
         raise ScheduleOutlookSourceError(f"Invalid JSON source: {path}") from exc
 
 
@@ -136,14 +148,14 @@ class SeasonInputs:
 
     def pairings(self, week: int) -> list[dict[str, str]]:
         if week not in self._pairings:
-            raw = _document(self.season_dir / "matchups" / f"week-{week}.json")
+            raw = _matchup_document(self.season_dir, week)
             self._pairings[week] = normalize_week_pairings(raw, week=week, canonical_rosters=self.roster_ids)
         return self._pairings[week]
 
     def results(self, week: int) -> dict[str, tuple[str, float]]:
         """Played result of one scored week: roster -> (matchup, points). Points are used only for W/L/T."""
         if week not in self._results:
-            raw = _document(self.season_dir / "matchups" / f"week-{week}.json")
+            raw = _matchup_document(self.season_dir, week)
             found: dict[str, tuple[str, float]] = {}
             for row in raw if isinstance(raw, list) else []:
                 rid, match, points = (row.get("CanonicalLeagueRosterID"), row.get("CanonicalLeagueMatchupID"),
@@ -198,7 +210,7 @@ class SeasonInputs:
             raise ScheduleOutlookSourceError("Invalid previous-season PlayoffStartWeek")
         found: list[float] = []
         for week in range(1, start):
-            rows = _document(previous_dir / "matchups" / f"week-{week}.json")
+            rows = _matchup_document(previous_dir, week)
             for row in rows if isinstance(rows, list) else []:
                 points = row.get("Points") if isinstance(row, dict) else None
                 if isinstance(points, bool) or not isinstance(points, (int, float)):

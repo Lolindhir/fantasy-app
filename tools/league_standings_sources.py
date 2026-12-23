@@ -15,6 +15,9 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from league_matchup_roster_sources import (  # noqa: E402
+    MatchupPartitionEmpty, MatchupPartitionMissing, MatchupRosterSourceError, partition_path, read_partition,
+)
 from derived_data_lib.league_standings import SeasonInputs  # noqa: E402
 from derived_data_lib.league_teams import team_name as league_team_name  # noqa: E402
 from derived_data_lib.week_finality import resolve_week_finality  # noqa: E402
@@ -53,6 +56,18 @@ def _read(path: Path) -> Any:
         return json.loads(text)
     except json.JSONDecodeError as error:
         raise StandingsSourceError(f"Could not read canonical standings source {path}: {error}") from error
+
+
+def _read_matchup_partition(path: Path) -> Any:
+    """Partition read through the single matchup owner; the error texts equal :func:`_read`."""
+    try:
+        return read_partition(path)
+    except MatchupPartitionEmpty as error:
+        raise StandingsSourceError(f"Canonical standings source is empty: {path}") from error
+    except MatchupPartitionMissing:
+        raise
+    except MatchupRosterSourceError as error:
+        raise StandingsSourceError(f"Could not read canonical standings source {path}: {error.__cause__}") from error
 
 
 def _list(payload: Any) -> list[Any]:
@@ -185,11 +200,11 @@ def weekly_matchups(season_dir: Path, max_week: int) -> list[dict[str, Any]]:
     """Per-week matchup facts of the regular season; weeks without a file are omitted (movement then stops there)."""
     weeks = []
     for week in range(1, max_week + 1):
-        path = season_dir / "matchups" / f"week-{week}.json"
+        path = partition_path(season_dir, week)
         if not path.is_file():
             continue
         entries = []
-        for matchup in _list(_read(path)):
+        for matchup in _list(_read_matchup_partition(path)):
             mapping = next((m for m in matchup.get("ProviderMappings") or [] if m.get("Provider") == "Sleeper"), None)
             if mapping is None:
                 continue

@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from league_matchup_roster_sources import matchup_relpath, partition_relpath
 from ..models import registry
 from ..models.awards import v3
 
@@ -225,7 +226,7 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
                                 "Freshness": provenance}
                                if twp is not None else None, week=week, present=twp is not None))
         inputs.append(input_receipt("matchup-award-witnesses",
-                                    f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/matchups/week-{week}.json",
+                                    matchup_relpath(scope.league, scope.season, week),
                                     "award-identity-projection-v1", {"Identities": identities,
                                       "RosterPopulation": _projection(rows, ("CanonicalLeagueRosterID", "Week", "ProviderMappings"))},
                                     present=bool(rows)))
@@ -246,7 +247,7 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
                                     [eligibility[w] for w in expected]))
         for week in sorted(selections):
             inputs.append(input_receipt(contracts.WEEKLY_SELECTION_ROLE,
-                                        f"{source_base}/matchups/week-{week}.json",
+                                        partition_relpath(source_base, week),
                                         contracts.WEEKLY_SELECTION_PROJECTION, selections[week]))
     doc = _envelope("weekly-awards", scope, {"WeeklyRecap": model}, expected, evaluated, gaps, sources, inputs)
     doc["Weeks"] = weeks
