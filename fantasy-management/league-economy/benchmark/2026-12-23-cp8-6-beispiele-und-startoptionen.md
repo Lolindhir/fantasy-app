@@ -38,14 +38,14 @@ Grund: Heute bekommt jeder QB wegen seiner hohen Rohpunkte viel Gehalt. Neu zäh
 
 | Spieler | Team | NFL-Jahr 2027 | heute | neu mit Rookie-Vertrag | neu ohne Rookie-Vertrag |
 |---|---|---|---|---|---|
-| Jeremiyah Love (RB) | Mighty Giants | 2 | 2,2 | 2,2 | 17,2 |
+| Jeremiyah Love (RB) | Mighty Giants | 2 | 2,2 | 17,2 | 3,2 |
 | Tyler Shough (QB) | Mighty Giants | 3 | 16,9 | 5,6 | 14,4 |
 | Harold Fannin Jr. (TE) | Mighty Giants | 3 | 12,9 | 4,4 | 16,0 |
 | Tetairoa McMillan (WR) | Mighty Giants | 3 | 20,2 | 14,2 | 19,2 |
 | Ashton Jeanty (RB) | DennisLACards | 3 | 20,9 | 21,9 | 18,8 |
 | Carnell Tate (WR) | TimpaBay | 2 | 9,9 | 18,2 | 9,6 |
 
-Der Rookie-Vertrag richtet sich nach Draftposition (Fantasy und NFL), nicht nach der Leistung. Spät gedraftete Breakouts bleiben drei Jahre günstig, früh gedraftete Spieler wie Tate sind von Anfang an teurer.
+Der Rookie-Vertrag richtet sich nach Draftposition (Fantasy und NFL), nicht nach der Leistung. Spät gedraftete Breakouts bleiben drei Jahre günstig, früh gedraftete Spieler wie Tate (Pick 1.01) und Love (Pick 1.02) sind von Anfang an teurer. Love kostet heute 2,2 Mio., weil er als Rookie noch kaum Punkte hat; mit Rookie-Vertrag wären es 17,2 Mio., ohne 3,2 Mio. (Korrektur 23.12.2026: die Zeile hatte die Werte vertauscht).
 
 ### Bankspieler zählen
 
