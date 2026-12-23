@@ -238,13 +238,13 @@ def production_combine_paths(
 
 
 def production_draft_paths(
-    repo_root: Path, seasons: "set[int] | frozenset[int]", routing: FamilyRouting = DRAFT_ROUTING,
+    repo_root: Path, seasons: "set[int] | frozenset[int]", routing: "FamilyRouting | None" = None,
 ) -> Mapping[int, Path]:
-    return production_family_paths(repo_root, DRAFT_DATASET, routing, seasons)
+    return production_family_paths(repo_root, DRAFT_DATASET, routing or DRAFT_ROUTING, seasons)
 
 
 def existing_draft_partition(
-    repo_root: Path, season: int, routing: FamilyRouting = DRAFT_ROUTING,
+    repo_root: Path, season: int, routing: "FamilyRouting | None" = None,
 ) -> "Path | None":
     """Reader owner: the accepted Draft partition of one season, or None when it does not exist.
 
@@ -252,7 +252,7 @@ def existing_draft_partition(
     raises, so a reader can never silently see an empty Draft after a route change.
     """
     _season(season)
-    target = repo_root / routing.relative_path(DRAFT_DATASET, season)
+    target = repo_root / (routing or DRAFT_ROUTING).relative_path(DRAFT_DATASET, season)
     found = []
     for root in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
         path = _real_route(repo_root, Path(root, *DRAFT_DATASET.split("/"), f"{season}.json"))

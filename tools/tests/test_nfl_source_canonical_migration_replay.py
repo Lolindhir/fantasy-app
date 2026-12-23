@@ -84,9 +84,11 @@ def scratch_checkout(base: str):
 
 @contextmanager
 def historical_checkout(base: str):
-    # Pre-M3a commits keep every Combine partition under data-source, so the
+    # Pre-M3a/M4 commits keep every Combine and Draft partition under data-source, so the
     # current materializer must resolve them through the LEGACY route (#1618 M3a).
-    with mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting(RouteMode.LEGACY)):
+    # The same holds for the Draft family before M4 (#1618).
+    with mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
+            mock.patch("canonical_routing.DRAFT_ROUTING", FamilyRouting(RouteMode.LEGACY)):
         with scratch_checkout(base) as root:
             yield root
 
