@@ -61,3 +61,14 @@ Gegenprobe mit höherem Cap (Faktor 1,0 statt 0,9):
 | A, 50, Faktor 1,0 | 67 % | 17,9 | 4,0 |
 
 Ein höherer Cap hält Rookies etwas länger (+3 Prozentpunkte), lässt starke Kader aber länger vorn (Startvorsprung 15 bzw. 18 statt 12). Das ist ein Zielkonflikt zwischen Rookie-Bindung und Angreifbarkeit (Nordstern-Ziele 1 und 3). Variante `A-50-f1.0` wurde für diesen Nachtrag mit `{...A-50, factor:1}` gerechnet.
+
+Je Draftrunde (Cuts wegen vollem Kader plus Cap-Cuts, je Runde 300 gedraftete Rookies; Runden 4 und 5 zusammen 600):
+
+| Runde | A, 45 Plätze | A, 50 Plätze |
+|---|---|---|
+| 1 | 150 | 168 |
+| 2 | 148 | 140 |
+| 3 | 138 | 116 |
+| 4 und 5 | 180 | 136 |
+
+Korrektur der Einordnung (nach Rückfrage Robert): 50 Plätze halten Spätrunden-Rookies deutlich länger (Lotterie-Effekt), nur Erstrunden-Rookies gehen häufiger, weil ihr teurer Vertrag unter demselben Cap enger wird; im Gesamtwert gleicht sich das aus. Die Angreifbarkeit starker Kader hängt am Cap-Faktor, nicht an 45 oder 50 Plätzen (12,0 gegen 12,1). Entscheidung 45 oder 50 liegt bei Robert.
