@@ -983,7 +983,7 @@
         },
         {
           "FantasyTeamID": 2,
-          "AffectedRosteredPlayerCount": 10,
+          "AffectedRosteredPlayerCount": 11,
           "AffectedStarterCount": 2,
           "Players": [
             {
@@ -996,6 +996,12 @@
               "PlayerID": "12711",
               "NFLTeamID": "BAL",
               "GameID": "20261227_CLE@BAL",
+              "IsStarter": false
+            },
+            {
+              "PlayerID": "13670",
+              "NFLTeamID": "ARI",
+              "GameID": "20261227_ARI@NO",
               "IsStarter": false
             },
             {
@@ -1260,12 +1266,6 @@
               "IsStarter": false
             },
             {
-              "PlayerID": "5012",
-              "NFLTeamID": "BAL",
-              "GameID": "20261227_CLE@BAL",
-              "IsStarter": false
-            },
-            {
               "PlayerID": "6797",
               "NFLTeamID": "LAC",
               "GameID": "20261227_LAC@MIA",
@@ -1288,6 +1288,12 @@
               "NFLTeamID": "PIT",
               "GameID": "20261227_CAR@PIT",
               "IsStarter": true
+            },
+            {
+              "PlayerID": "7694",
+              "NFLTeamID": "CAR",
+              "GameID": "20261227_CAR@PIT",
+              "IsStarter": false
             },
             {
               "PlayerID": "8112",
@@ -2438,6 +2444,16 @@
     },
     {
       "FantasyTeamID": 2,
+      "PlayerID": "13670",
+      "NFLTeamID": "ARI",
+      "Kind": "scheduled",
+      "GameID": "20261227_ARI@NO",
+      "DecisionWindowID": "2026-12-27T18:00:00Z",
+      "StartsAtUtc": "2026-12-27T18:00:00Z",
+      "IsStarter": false
+    },
+    {
+      "FantasyTeamID": 2,
       "PlayerID": "1466",
       "NFLTeamID": "KC",
       "Kind": "scheduled",
@@ -3558,16 +3574,6 @@
     },
     {
       "FantasyTeamID": 5,
-      "PlayerID": "5012",
-      "NFLTeamID": "BAL",
-      "Kind": "scheduled",
-      "GameID": "20261227_CLE@BAL",
-      "DecisionWindowID": "2026-12-27T18:00:00Z",
-      "StartsAtUtc": "2026-12-27T18:00:00Z",
-      "IsStarter": false
-    },
-    {
-      "FantasyTeamID": 5,
       "PlayerID": "5927",
       "NFLTeamID": "WAS",
       "Kind": "scheduled",
@@ -3645,6 +3651,16 @@
       "DecisionWindowID": "2026-12-27T18:00:00Z",
       "StartsAtUtc": "2026-12-27T18:00:00Z",
       "IsStarter": true
+    },
+    {
+      "FantasyTeamID": 5,
+      "PlayerID": "7694",
+      "NFLTeamID": "CAR",
+      "Kind": "scheduled",
+      "GameID": "20261227_CAR@PIT",
+      "DecisionWindowID": "2026-12-27T18:00:00Z",
+      "StartsAtUtc": "2026-12-27T18:00:00Z",
+      "IsStarter": false
     },
     {
       "FantasyTeamID": 5,
@@ -5352,15 +5368,15 @@
       },
       {
         "FantasyTeamID": "2",
-        "ActiveRosterPlayerCount": 29,
+        "ActiveRosterPlayerCount": 30,
         "StarterCount": 13,
-        "BenchCount": 16,
+        "BenchCount": 17,
         "IRCount": 5,
         "TaxiCount": 0,
         "UnlockedStarterCount": 13,
         "LockedActiveStarterCount": 0,
         "CompletedStarterCount": 0,
-        "EligibleBenchCandidateCount": 16,
+        "EligibleBenchCandidateCount": 17,
         "HasRemainingScoringPath": true,
         "Slots": [
           {
@@ -5765,6 +5781,35 @@
             "EligibleUnlockedSlotIDs": [
               "TE-1",
               "TE-2",
+              "FLEX-1",
+              "FLEX-2",
+              "FLEX-3",
+              "FLEX-4"
+            ],
+            "IsBenchCandidate": true,
+            "HasDirectScoringPath": false,
+            "HasAlternativePath": true,
+            "ScoringAvailability": {
+              "State": "unknown",
+              "ProviderStatus": null,
+              "Source": "ESPN",
+              "FirstObservedAtUtc": null,
+              "ObservedAtUtc": null
+            }
+          },
+          {
+            "PlayerID": "13670",
+            "Placement": "bench",
+            "Position": "WR",
+            "GameState": "unlocked",
+            "GameID": "20261227_ARI@NO",
+            "DecisionWindowID": "2026-12-27T18:00:00Z",
+            "StartsAtUtc": "2026-12-27T18:00:00Z",
+            "LineupSlotID": null,
+            "LineupSlotType": null,
+            "EligibleUnlockedSlotIDs": [
+              "WR-1",
+              "WR-2",
               "FLEX-1",
               "FLEX-2",
               "FLEX-3",
@@ -9357,35 +9402,6 @@
             }
           },
           {
-            "PlayerID": "5012",
-            "Placement": "bench",
-            "Position": "TE",
-            "GameState": "unlocked",
-            "GameID": "20261227_CLE@BAL",
-            "DecisionWindowID": "2026-12-27T18:00:00Z",
-            "StartsAtUtc": "2026-12-27T18:00:00Z",
-            "LineupSlotID": null,
-            "LineupSlotType": null,
-            "EligibleUnlockedSlotIDs": [
-              "TE-1",
-              "TE-2",
-              "FLEX-1",
-              "FLEX-2",
-              "FLEX-3",
-              "FLEX-4"
-            ],
-            "IsBenchCandidate": true,
-            "HasDirectScoringPath": false,
-            "HasAlternativePath": true,
-            "ScoringAvailability": {
-              "State": "unknown",
-              "ProviderStatus": null,
-              "Source": "ESPN",
-              "FirstObservedAtUtc": null,
-              "ObservedAtUtc": null
-            }
-          },
-          {
             "PlayerID": "6797",
             "Placement": "bench",
             "Position": "QB",
@@ -9423,6 +9439,35 @@
             "EligibleUnlockedSlotIDs": [
               "RB-1",
               "RB-2",
+              "FLEX-1",
+              "FLEX-2",
+              "FLEX-3",
+              "FLEX-4"
+            ],
+            "IsBenchCandidate": true,
+            "HasDirectScoringPath": false,
+            "HasAlternativePath": true,
+            "ScoringAvailability": {
+              "State": "unknown",
+              "ProviderStatus": null,
+              "Source": "ESPN",
+              "FirstObservedAtUtc": null,
+              "ObservedAtUtc": null
+            }
+          },
+          {
+            "PlayerID": "7694",
+            "Placement": "bench",
+            "Position": "TE",
+            "GameState": "unlocked",
+            "GameID": "20261227_CAR@PIT",
+            "DecisionWindowID": "2026-12-27T18:00:00Z",
+            "StartsAtUtc": "2026-12-27T18:00:00Z",
+            "LineupSlotID": null,
+            "LineupSlotType": null,
+            "EligibleUnlockedSlotIDs": [
+              "TE-1",
+              "TE-2",
               "FLEX-1",
               "FLEX-2",
               "FLEX-3",
