@@ -29,7 +29,7 @@ export const VARIANTS={
  S0, 'S0-full':{...S0,count:'full'}, 'S0-45':{...S0,slots:45}, 'S0-45full':{...S0,slots:45,count:'full'}, 'S0-45full-f1.0':{...S0,slots:45,count:'full',factor:1.0},
  // CP8.7 (Issue #1344): rookie contract only for the drafting team; a rookie signed later pays the regular salary.
  'A-bind':{...A,rookieBind:true}, 'A-40-bind':{...A,slots:40,rookieBind:true},
- A, 'A-30':{...A,slots:30}, 'A-40':{...A,slots:40}, 'A-50':{...A,slots:50},
+ A, 'A-30':{...A,slots:30}, 'A-40':{...A,slots:40}, 'A-50':{...A,slots:50}, 'A-50-f1.0':{...A,slots:50,factor:1}, // CP8.14: Robert's main proposal (2026-12-23)
  'A-top20':{...A,count:20}, 'A-top30':{...A,count:30}, 'A-f1.0':{...A,factor:1}, 'A-phase':{...A,factor:[1.06,1,.95,.9]}, 'A-phase1':{...A,factor:[1.06,.9]}, 'A-f0.8':{...A,factor:.8},
  'A-nocrit':{...A,crit:false}, 'A-flatmin':{...A,minimum:'flat'}, 'A+RG':{...A,dead:'rookie'},
  B:{...A,dead:'retained'}, C:{...A,dead:'guaranteed',term:'multi'}, 'C-nodead':{...A,term:'multi'}
