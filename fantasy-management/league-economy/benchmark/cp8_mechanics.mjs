@@ -74,7 +74,7 @@ export function buildKernel(src,cfg){
  rep("years.push({year:Y,careerHash,","years.push({nw:KEEPWORLD?nextWorld:undefined,year:Y,careerHash,");
  // CP8.7 hooks: rookie binding and per-player salary export for the in-season cap layer (inactive by default).
  if(cfg.rookieBind)rep('const rookie=p.year<=3&&p.rookieBase!=null;','const rookie=p.year<=3&&p.rookieBase!=null&&kind==="rookie";');
- rep('ids:[...t.players],outcome:outcome(t.players,taxi)};','ids:[...t.players],sal:KEEPWORLD?Object.fromEntries(t.players.map(id=>[id,salaryFor(id)])):undefined,outcome:outcome(t.players,taxi)};');
+ rep('ids:[...t.players],outcome:outcome(t.players,taxi)};','ids:[...t.players],sal:KEEPWORLD?Object.fromEntries(t.players.map(id=>[id,salaryFor(id)])):undefined,acq:KEEPWORLD?Object.fromEntries(t.players.map(id=>[id,cohort.get(id)?.since??Y])):undefined,outcome:outcome(t.players,taxi)};');
  return new Function('CFG','SWAP','SKILLEND','KEEPWORLD',body+'\nreturn evaluate;');
 }
 

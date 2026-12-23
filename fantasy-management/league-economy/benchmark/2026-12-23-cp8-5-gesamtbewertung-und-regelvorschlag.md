@@ -14,7 +14,7 @@ Kennzeichnung in diesem Papier:
 
 ## 1. Ergebnis in einem Satz
 
-Empfohlen wird **System A**: jährliches Leistungs-Salary für Veteranen, dreijährige Rookie-Verträge, **volle Anrechnung aller gehaltenen Spieler**, **45 Kaderplätze**, Cap aus dem Markt mit Faktor 0,9, **50 % Dead Cap für Cuts in der Saison mit Überzug ins Folgejahr bis höchstens 110 % des Caps** (Roberts Richtung vom 23.12.2026, CP8.8). Die einzige ernsthafte Alternative ist das einfachere **S0 mit 45 Plätzen** (heutiges Salary, nur mehr Plätze).
+Empfohlen wird **System A**: jährliches Leistungs-Salary für Veteranen, dreijährige Rookie-Verträge, **volle Anrechnung aller gehaltenen Spieler**, **45 Kaderplätze**, Cap aus dem Markt mit Faktor 0,9, **Dead Cap nach Haltedauer für jeden Cut (50/30/15/5 %), der bis zur nächsten Cap Deadline zählt, und in der Saison ein Puffer bis höchstens 110 % des Caps** (Roberts Richtung vom 23.12.2026, CP8.8/CP8.9). Die einzige ernsthafte Alternative ist das einfachere **S0 mit 45 Plätzen** (heutiges Salary, nur mehr Plätze).
 
 ## 2. Vergleich der Systeme
 
@@ -37,7 +37,7 @@ A mit 40 gegen A mit 45 Plätzen: Startvorsprung −3,7 (5/5 Seeds), Cap-Cuts �
 - **Volle Anrechnung** macht das Cap erst bindend. Mit Top-20-Anrechnung spielt das Cap praktisch keine Rolle (S0-45: 0 Cap-Cuts).
 - **Positionskritikalität** senkt den Startvorsprung (ohne sie 15,2 statt 12,0).
 - **Gleitendes Minimum** nach NFL-Erfahrung hilft leicht gegenüber einem flachen Minimum.
-- **Dead Cap** (B) ist in der Wirkung gleich A, bringt aber Regelaufwand (CP8.3).
+- **Dead Cap nach Haltedauer in der Offseason** (B) ändert Startvorsprung und Kaderbindung nicht, fördert aber Trades leicht (CP8.9). In der Saison schafft ein Dead Cap Bindung an neue Entscheidungen (CP8.8/CP8.9).
 - **Mehrjährige Verträge mit Garantien** (C) zerstören die Kaderstabilität.
 - **Cap-Faktor:** 0,8 senkt den Management-Effekt, 1,0 oder höher macht das Cap fast wirkungslos.
 
@@ -82,21 +82,22 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 - Cap = Summe der Gehälter der besten (20 × Teamzahl) Spieler im Markt × 0,9 / Teamzahl [Empfehlung für den Faktor; die Herleitung aus dem Markt ist bestätigt].
 - **Start [Robert, 23.12.2026]:** Zuerst legt sich die Liga auf das Modell fest, den Start entscheidet sie danach getrennt. Robert bevorzugt den vollen Start 2028. Optionen, Übergangslast je Team und Spielerbeispiele: `2026-12-23-cp8-6-beispiele-und-startoptionen.md`. Empfehlung dort: 2027 heutiges Salary mit 45 Plätzen, neues System voll ab 2028 [Empfehlung; offen].
 - Rookie-Übergang: alle Rookies seit 2025 bekommen beim Start rückwirkend Rookie-Verträge, als wären sie unter dem neuen System gedraftet.
-- **Cap in der Saison [Robert, Empfehlung, CP8.7/CP8.8]:** Ab der Cap Deadline darf ein Team über den Cap gehen, aber Gehälter plus Dead Cap dürfen 110 % des Caps nicht übersteigen. Was bei Veröffentlichung der neuen Gehälter über 100 % liegt, wird im nächsten Jahr als Überzug angerechnet. Begründung: Nur an der Deadline geprüft liefen 5,8 von 6 Teams in der Saison über den Cap; ohne Obergrenze schiebt die Liga 13 bis 15 % des Caps ins Folgejahr, mit 110 % rund 9 %.
-- Die App zeigt je Team Gehälter, Dead Cap, Überzug und Raum. Sleeper kennt keinen Cap; der Commissioner prüft die 110 %-Grenze.
+- **Cap in der Saison [Robert, Empfehlung, CP8.7–CP8.9]:** Ab der Cap Deadline darf ein Team über den Cap gehen, aber Gehälter plus Dead Cap dürfen 110 % des Caps nicht übersteigen. An der nächsten Cap Deadline muss jedes Team wieder unter 100 % liegen (neue Gehälter plus Dead Cap). Es gibt keine Überzugsschuld. Begründung: Nur an der Deadline geprüft liefen 5,8 von 6 Teams in der Saison über den Cap. 150 % ist praktisch keine Grenze (kein Team kommt über rund 118 %); dann stehen aktive Teams am Saisonende rund 18 % über dem Cap und müssen das an der Deadline abbauen. Mit 110 % sind es rund 9 % [Wertentscheidung Robert: Höhe des Puffers].
+- Die App zeigt je Team Gehälter, Dead Cap und Raum. Sleeper kennt keinen Cap; der Commissioner prüft die 110 %-Grenze.
 
-### 3.5 Dead Cap für Cuts in der Saison
+### 3.5 Dead Cap für jeden Cut, nach Haltedauer
 
-- Wer ab der Cap Deadline einen Spieler cuttet, behält 50 % seines Gehalts als Dead Cap bis zur Veröffentlichung der neuen Gehälter [Robert, Empfehlung, CP8.8]. Trades erzeugen keinen Dead Cap.
-- Wirkung: Schnelle Revisionen (Spieler in derselben Saison geholt und wieder abgegeben) sinken beim aktiven Team von 4,3 (ganzjähriger Cap ohne Dead Cap) auf 0,5 bis 0,8. Wer viel bewegt, bezahlt im Folgejahr.
-- Cuts vor der Cap Deadline (mit den neuen Gehältern) bleiben frei, damit der jährliche Neuanfang möglich bleibt [Empfehlung]. Ein Dead Cap im Offseason-Modell wirkte nicht messbar (CP8.3).
+- Jeder Cut, in der Saison wie in der Offseason, kostet Dead Cap nach Haltedauer im Team: 50 % des aktuellen Gehalts im ersten Jahr, 30 % im zweiten, 15 % im dritten, 5 % ab dem vierten (Staffel aus `salary/salary-dead-cap-concept.md`) [Robert, Empfehlung, CP8.9]. Trades erzeugen keinen Dead Cap und beenden die Haltedauer.
+- Der Dead Cap zählt bis einschließlich zur nächsten Cap Deadline und verfällt danach. Ein Cut in der Saison zählt also noch bei der nächsten Prüfung mit; ohne das steigen die schnellen Revisionen von 0,8 auf 2,0 bis 2,5 (CP8.9) [Empfehlung].
+- Wirkung in der Saison: Schnelle Revisionen (Spieler in derselben Saison geholt und wieder abgegeben) sinken beim aktiven Team von 4,3 (ganzjähriger Cap ohne Dead Cap) auf rund 0,9. Lange gehaltene Spieler bleiben billig abzugeben (Dead Cap im Mittel rund 2 % des Caps statt 6 bis 8 % bei pauschal 50 %).
+- Wirkung in der Offseason: Trades im Kern fast verdoppelt (0,27 auf 0,51 pro Jahr, 4/5 Seeds), sonst neutral (CP8.1 Variante B). Damit er wirkt, schließt die Prüfung an der Deadline den Dead Cap der Cuts seit Veröffentlichung der neuen Gehälter ein (CP8.3).
 - Option: Mindestbetrag je Cut (0,5 % des Caps), bindet auch billige Spieler stärker [offen].
 
 ### 3.6 Was der Vorschlag ausdrücklich nicht enthält
 
 - Keine Begrenzung von Transaktionen oder Waiver-Checks [Robert].
 - Keine Sanktion und kein automatischer Cut bei Verstoß (siehe 5).
-- Keine Regel für Teams, die den Überzug Jahr für Jahr weiterschieben [Robert: spätere Frage].
+- Kein Überzug, der über die nächste Cap Deadline hinaus weitergeschoben wird; damit entfällt die Frage nach dauerhaftem Verschleppen.
 - Keine Änderung an Draft-Reihenfolge oder Legacy-Anreizen.
 
 ## 4. Alternativen
@@ -104,17 +105,18 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 1. **S0 mit 45 Plätzen:** heutiges Salary und Top-20-Anrechnung, nur mehr Plätze. Sehr einfach, starke Kader werden fast so angreifbar wie unter A mit 45 Plätzen, Management zahlt sich langfristig sogar etwas mehr aus. Aber das Cap bindet praktisch nicht, Bankspieler sind gratis, Rookie-Verträge und Kritikalität spielen keine Rolle. Das widerspricht der Präferenz für volle Anrechnung und Rookie-Verträge.
 2. **A mit 40 Plätzen:** starke Startkader noch angreifbarer (−3,7), weniger Cap-Cuts und FA-Moves, dafür 4 Prozentpunkte weniger Kaderbindung.
 
-B (Dead Cap über mehrjährige Rest-Gehälter) und C (mehrjährige Verträge) werden nicht empfohlen. Der Dead Cap in 3.5 ist einfacher: ein Jahr, 50 %, nur für Cuts in der Saison.
+C (mehrjährige Verträge) wird nicht empfohlen. Der Dead Cap in 3.5 übernimmt die Staffel von B, ist aber einfacher: Er ist ein Aufschlag beim abgebenden Team, das neue Team zahlt das normale Gehalt. Das Konzept in `salary/salary-dead-cap-concept.md` sieht stattdessen vor, dass das neue Team nur den nicht zurückbehaltenen Rest zahlt (Retained Salary). Das braucht ein Gehalt je Spieler und Cut, einen Sonderfall für das Mindestgehalt und mehrfache Cuts. In der Saison ist nur der Aufschlag gerechnet [Empfehlung: Aufschlag; offen].
 
 ## 5. Offene Ligaentscheidungen
 
 1. Kadergröße: Robert hat 45 gewählt (23.12.2026); die Liga bestätigt im Gesamtpaket.
 2. Start und Übergang (zweiter Schritt): Optionen a) bis e) in CP8.6, Empfehlung c), Robert bevorzugt 2028.
 3. Was passiert, wenn ein Team an der Cap Deadline über dem Cap liegt (Sanktion, Frist, Zwangs-Cut durch den Commissioner). Wird hier bewusst nicht vorgeschlagen.
-4. Was bei Überschreiten der 110 %-Grenze passiert (rückgängig machen, Frist) und was mit Teams passiert, die den Überzug jedes Jahr weiterschieben.
+4. Höhe des Puffers in der Saison (Empfehlung 110 %; 150 % wirkt wie keine Grenze) und was bei Überschreiten passiert (rückgängig machen, Frist).
 5. Zählen IR- und Taxi-Spieler voll? Empfehlung ja, damit es keine Lücke gibt.
-6. Exakte Preisparameter (Kurve, Elite-Aufschlag) vor der Umsetzung, mit einer Gehaltsliste für 2027 zur Prüfung durch die Liga.
-7. Ratifizierung des Nordsterns ist getrennt davon offen.
+6. Dead Cap als Aufschlag (empfohlen) oder als Retained Salary wie im Konzeptpapier (neues Team zahlt nur den Rest).
+7. Exakte Preisparameter (Kurve, Elite-Aufschlag) vor der Umsetzung, mit einer Gehaltsliste für 2027 zur Prüfung durch die Liga.
+8. Ratifizierung des Nordsterns ist getrennt davon offen.
 
 ## 6. Unsicherheiten
 
@@ -134,7 +136,8 @@ B (Dead Cap über mehrjährige Rest-Gehälter) und C (mehrjährige Verträge) we
 | Management zahlt sich in allen Systemen aus | `2026-12-23-cp8-2-management-faktorial.md` |
 | Cap nur an der Deadline ist wirkungslos | `2026-12-23-cp8-7-cap-ganzjaehrig-und-rookie-bindung.md` |
 | Dead Cap in der Saison schafft Bindung, Überzug braucht eine Obergrenze | `2026-12-23-cp8-8-dead-cap-und-ueberzug.md` |
-| Dead Cap im Offseason-Modell wirkt nicht messbar | `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 2 |
+| Dead Cap nach Haltedauer, Puffer 150 % gegen 110 %, Dead Cap in der Offseason fördert Trades leicht | `2026-12-23-cp8-9-dead-cap-haltedauer-und-150.md` |
+| Dead Cap im Offseason-Modell nur mit Prüfung vor dem Reset wirksam | `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 2 |
 | Volle Anrechnung bewegt Gehalt 1:1 mit dem Spieler | `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 1 (echte Trades) |
 | Übergangslast je Team, Gewinner und Verlierer | `2026-12-23-cp8-4-uebergang-2027.md` |
 | Lockerer Übergang hält starke Kader vorn | `2026-12-23-cp8-5-phasein-aggregate.json` |
@@ -144,4 +147,4 @@ Alle Läufe sind mit `cp8_mechanics.mjs`, `cp8_management.mjs` und `cp8_transiti
 
 ## 8. Fünf Finanzachsen (Pflichtangabe, AGENTS.md)
 
-Für A mit Dead Cap und Überzug: Seller Relief = volles Gehalt beim Trade und vor der Cap Deadline, 50 % bei einem Cut in der Saison; Buyer Burden = volles Gehalt; Roster Capacity = 45 Plätze und Cap mit Puffer bis 110 %; ligaweite Schuld = im Modell rund 9 % des Caps je Team; spätere Rückzahlung = Überzug im nächsten Jahr. Vergleich aller Systeme in `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 1.
+Für A mit Dead Cap nach Haltedauer und Puffer: Seller Relief = volles Gehalt beim Trade, bei einem Cut 50 bis 95 % je nach Haltedauer; Buyer Burden = volles Gehalt; Roster Capacity = 45 Plätze und Cap mit Puffer bis 110 % in der Saison; ligaweite Schuld = keine Überzugsschuld, Dead Cap im Modell rund 2 % des Caps je aktivem Team; spätere Rückzahlung = Dead Cap zählt noch an der nächsten Cap Deadline, danach nicht mehr. Vergleich aller Systeme in `2026-12-23-cp8-3-markt-finanzachsen.md`, Abschnitt 1.
