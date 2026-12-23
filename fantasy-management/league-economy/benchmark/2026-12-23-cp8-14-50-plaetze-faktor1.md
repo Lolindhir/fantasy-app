@@ -20,3 +20,15 @@ Saison (Wochenschicht, `cp8_12_overage_penalty.mjs`, Variante A-50-f1.0): Vortei
 3. Den Waiver-Vorteil halbiert der Dead Cap auch hier (23 auf 11). Ob er auch mit heutigem Salary so wirkt, ist nicht gerechnet.
 
 Offene Entscheidung (Robert): Hauptvorschlag so übernehmen, Faktor 0,9 beibehalten oder S0-50 plus Dead Cap prüfen.
+
+## Entscheidung und Nachtrag Faktor 0,8 (23.12.2026)
+
+Robert: 50 Plätze, Faktor 0,9 bleibt. Gegenprobe Faktor 0,8 (Variante `A-50-f0.8`, gleiche Seeds):
+
+| System | Startvorsprung J1-5 | Management-Vorteil J6-10 | Cap-Cuts Liga/Jahr | belegte Plätze im Schnitt | gedraftete Rookies noch beim Draft-Team (Mittel) | Waiver-Vorteil |
+|---|---|---|---|---|---|---|
+| A, 50, Faktor 0,8 | 7,9 | 9,9 | 16,1 | 42,8 | 57 % | 10,7 |
+| A, 50, Faktor 0,9 | 12,1 | 12,0 | 9,8 | 46,5 | 64 % | – |
+| A, 50, Faktor 1,0 | 17,9 | 9,1 | 4,4 | 48,4 | 67 % | 10,8 |
+
+Faktor 0,8 macht starke Kader angreifbarer, aber die Teams können die 50 Plätze nicht mehr füllen (rund 43 belegt), Rookies gehen deutlich häufiger (57 %) und Management zahlt sich weniger aus. 0,9 liegt bei allen drei Zielen in der Mitte und ist bei Management am besten.
