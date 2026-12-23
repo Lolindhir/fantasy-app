@@ -77,7 +77,8 @@ describe('best teams view', () => {
 
 describe('BestTeamsTabComponent', () => {
   function create(current: BestTeamsReadModel | null, past: BestTeamsReadModel[] = [], fail = false) {
-    const dataService = jasmine.createSpyObj<DataService>('DataService', ['getAllBestTeams']);
+    const dataService = jasmine.createSpyObj<DataService>('DataService', ['getAllBestTeams', 'getPlayerIdentitySummaries']);
+    dataService.getPlayerIdentitySummaries.and.returnValue(of([{ ID: 'p1', Name: 'A', Position: 'QB', Picture: null, TeamNFL: { Logo: 'logo.png' } } as never]));
     dataService.getAllBestTeams.and.returnValue(fail ? throwError(() => new Error('x')) : of({
       current, bySeason: new Map(past.map(item => [String(item.Season), item]))
     }));

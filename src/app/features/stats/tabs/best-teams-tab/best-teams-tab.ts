@@ -2,11 +2,12 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 import type { BestTeamMetric, BestTeamPhase, BestTeamScope } from '../../../../core/models/best-teams.models';
 import { DataService } from '../../../../core/services/data.service';
-import { PlayerIdentityComponent } from '../../../../shared/components/player-identity/player-identity';
+import { PositionStylePipe } from '../../../../shared/pipes/position-style.pipe';
+import { PlayerDetailDialogService } from '../../../../shared/services/player-detail-dialog.service';
 import { TeamIdentityComponent, type TeamIdentitySubject } from '../../../../shared/components/team-identity/team-identity';
 import { DEFAULT_TEAM_AVATAR, TeamSeasonService, type TeamSeasonLookup } from '../../../../shared/services/team-season.service';
 import {
@@ -19,7 +20,7 @@ type QueryKey = 'season' | 'phase' | 'metric' | 'scope' | 'team';
 @Component({
   selector: 'app-stats-best-teams-tab',
   standalone: true,
-  imports: [CommonModule, PlayerIdentityComponent, TeamIdentityComponent],
+  imports: [CommonModule, PositionStylePipe, TeamIdentityComponent],
   templateUrl: './best-teams-tab.html',
   styleUrl: './best-teams-tab.scss'
 })
@@ -28,6 +29,7 @@ export class BestTeamsTabComponent {
   private readonly teamSeasons = inject(TeamSeasonService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly playerDetail = inject(PlayerDetailDialogService);
 
   readonly metricLabels = METRIC_LABELS;
   readonly phaseLabels = PHASE_LABELS;
@@ -48,6 +50,29 @@ export class BestTeamsTabComponent {
 
   private readonly lookup = toSignal(this.teamSeasons.getLookup().pipe(catchError(() => of(null as TeamSeasonLookup | null))), { initialValue: null });
   private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+
+  /** NFL team logo per Sleeper player ID (display lookup only; a missing player simply has no badge). */
+  private readonly nflLogos = toSignal(
+    this.dataService.getAllBestTeams().pipe(
+      switchMap(result => {
+        const docs = [result.current, ...result.bySeason.values()];
+        const ids = [...new Set(docs.flatMap(doc => (doc?.BestTeams ?? []).flatMap(sel => sel.Lineup.map(entry => entry.PlayerID)).filter((id): id is string => !!id)))];
+        return this.dataService.getPlayerIdentitySummaries(ids);
+      }),
+      map(players => new Map(players.map(player => [String(player.ID), player.TeamNFL?.Logo ?? null] as const))),
+      catchError(() => of(new Map<string, string | null>()))
+    ),
+    { initialValue: new Map<string, string | null>() }
+  );
+
+  nflLogo(playerId: string | null): string | null {
+    return playerId ? this.nflLogos().get(playerId) ?? null : null;
+  }
+
+  /** Opens Player Detail (full when the player is published, reduced otherwise). */
+  openPlayer(player: { canonicalId: string; playerId: string | null; name: string; position: string | null; picture: string | null }): void {
+    void this.playerDetail.openIdentity({ ID: player.playerId ?? player.canonicalId, Name: player.name, Position: player.position, Picture: player.picture });
+  }
 
   readonly ready = computed(() => this.data() !== undefined);
   readonly seasons = computed(() => [...(this.data()?.bySeason.keys() ?? [])].sort((a, b) => Number(b) - Number(a)));
