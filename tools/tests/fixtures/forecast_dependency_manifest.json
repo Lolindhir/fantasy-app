@@ -24,10 +24,10 @@
       "id": "recaps-matchups",
       "root": "source",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
-      "caller": "tools/derived_data_lib/historical_pregame_inputs.py:_load_matchup_rows",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/derived_data_lib/historical_pregame_inputs.py:_read_matchup_partition",
       "role": "input",
-      "note": "Recorded matchup facts. Shared historical adapter for Stats and Recaps; stable rule ID retained."
+      "note": "Recorded matchup facts. Shared historical adapter for Stats and Recaps; stable rule ID retained. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "stats-twp",
@@ -285,10 +285,10 @@
       "id": "standings-matchups",
       "root": "source",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/league_standings_sources.py:_read",
-      "caller": "tools/league_standings_sources.py:weekly_matchups",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/league_standings_sources.py:_read_matchup_partition",
       "role": "input",
-      "note": "Reviewed existing historical materializer input."
+      "note": "Reviewed existing historical materializer input. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "finality-structure",
@@ -528,19 +528,10 @@
       "id": "context-weeks",
       "root": "source",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/derived_data_lib/matchup_context.py:_read",
-      "caller": "tools/derived_data_lib/matchup_context.py:build_matchups_model",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/derived_data_lib/matchup_context.py:_read_matchup_partition",
       "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
-    },
-    {
-      "id": "context-current-rows",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/derived_data_lib/matchup_context.py:_read",
-      "caller": "tools/derived_data_lib/matchup_context.py:current_matchup_rows",
-      "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
+      "note": "Reviewed existing production read boundary; runtime coverage pending. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "context-schedule",
@@ -573,15 +564,6 @@
       "id": "context-fg-history-league",
       "root": "source",
       "pattern": "leagues/*/seasons/*/league.json",
-      "reader": "tools/derived_data_lib/matchup_context.py:_read",
-      "caller": "tools/derived_data_lib/fantasy_game_context.py:resolve_historical_season",
-      "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
-    },
-    {
-      "id": "context-fg-history-matchups",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/matchups/week-*.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/fantasy_game_context.py:resolve_historical_season",
       "role": "input",
@@ -879,28 +861,10 @@
       "id": "outlook-pairings",
       "root": "source",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/league_schedule_outlook_preview.py:_document",
-      "caller": "tools/league_schedule_outlook_preview.py:pairings",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/league_schedule_outlook_preview.py:_matchup_document",
       "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
-    },
-    {
-      "id": "outlook-results",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/league_schedule_outlook_preview.py:_document",
-      "caller": "tools/league_schedule_outlook_preview.py:results",
-      "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
-    },
-    {
-      "id": "outlook-previous-points",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/league_schedule_outlook_preview.py:_document",
-      "caller": "tools/league_schedule_outlook_preview.py:previous_points",
-      "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
+      "note": "Reviewed existing production read boundary; runtime coverage pending. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "outlook-previous-points-league",
@@ -987,10 +951,10 @@
       "id": "twp-matchups",
       "root": "source",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/team_week_performance_sources.py:_read_json",
-      "caller": "tools/team_week_performance_sources.py:load_verified_week_inputs",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/team_week_performance_sources.py:_read_matchup_partition",
       "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
+      "note": "Reviewed existing production read boundary; runtime coverage pending. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "pwf-required-finality",
