@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-signals",
   "generated_at": "2026-12-23T04:22:10.768349Z",
-  "input_fingerprint": "da718faf9f781694ba8234944d4d9ccdbd58d9042fd7431b0970ca344492403e",
+  "input_fingerprint": "014a14736bbf70716901b194f6bbc907feaf44fbcadd2b83b213fe64fe3613ee",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants",
@@ -43,19 +43,19 @@
     {
       "id": "canonical_player_profiles",
       "path": "data-source/nfl/player-profiles/nflverse.json",
-      "content_sha256": "7ca59b139dd79519248558843a13a8dfe958101c7d60e666f362781baba0bae3",
+      "content_sha256": "099aca6b64dd4cb3c518b0734a36872ba256bbfc1792a0b54104f0a4e99d9c77",
       "source_timestamp": null
     },
     {
       "id": "canonical_nfl_rosters",
       "path": "data-source/nfl/rosters/2026.json",
-      "content_sha256": "1e05204fe418869038cf6976f31bdbb97b85b2ca5305e1faa8bd450983ee5052",
+      "content_sha256": "dbc7a723bd2591226817655b7a26a0c609650ffd72817e6cd46e1414d140e50d",
       "source_timestamp": null
     },
     {
       "id": "canonical_nfl_weekly_rosters_01",
       "path": "data-source/nfl/weekly-rosters/2026/01.json",
-      "content_sha256": "287c7a030dc9e2b40c608582db86704319a79c8e6c51714bbf0ff4b39b204019",
+      "content_sha256": "f5fbf974f1155e851c1e024b4e65134e1f1a191613b4d2bb420c9e5ce9bdc2b8",
       "source_timestamp": null
     },
     {
@@ -145,7 +145,7 @@
     {
       "id": "canonical_nfl_weekly_rosters_16",
       "path": "data-source/nfl/weekly-rosters/2026/16.json",
-      "content_sha256": "182add91cb2703b22f098a27ff321aac752ffee3ebe41470a80090be59393753",
+      "content_sha256": "f04894bf840d03d796bb847466e67cb54f943b4eecdcbbc0e49e635d61075eee",
       "source_timestamp": null
     },
     {
@@ -157,13 +157,13 @@
     {
       "id": "canonical_player_identities",
       "path": "data-source/nfl/identities/players.json",
-      "content_sha256": "1570f7503ae1b4db1ceaea42301d289f415887b8b01ff8f6c2076e491796342a",
+      "content_sha256": "a86812fb32730457c857da9d6e5be157b6d46ad3ff0829d70549bf371872c61e",
       "source_timestamp": null
     },
     {
       "id": "canonical_sleeper_players",
       "path": "data-source/nfl/platform/sleeper/players.json",
-      "content_sha256": "705cd756bdea9e0f7700a981d1f1269d3722339b94b6eb742100c83b4923b7fd",
+      "content_sha256": "99178319ffed9d2882212c75f6fa9aeced7a4016b33b8e5b9d89dd64f5afa039",
       "source_timestamp": null
     },
     {
@@ -823,7 +823,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Out",
+        "designation": "Questionable",
         "description": "Stinger",
         "reported_date": null,
         "return_date": null,
@@ -2905,13 +2905,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Arm",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -3069,10 +3069,9 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "high",
+        "injury_priority": "routine",
         "role_opportunity_priority": "routine",
         "reasons": [
-          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -5178,8 +5177,8 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Out",
-        "description": "Knee",
+        "designation": "Questionable",
+        "description": "Sprain",
         "reported_date": null,
         "return_date": null,
         "external_verification_priority": "high",
@@ -5366,13 +5365,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Concussion",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -5530,10 +5529,9 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "high",
+        "injury_priority": "routine",
         "role_opportunity_priority": "routine",
         "reasons": [
-          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -7292,7 +7290,7 @@
     "coverage": {
       "managed_roster_ids": 37,
       "resolved_players": 37,
-      "players_with_current_injury_signal": 13,
+      "players_with_current_injury_signal": 11,
       "primary_adp_applicable": 0,
       "primary_adp_listed": 0,
       "sources": {

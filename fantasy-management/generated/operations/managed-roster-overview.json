@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
   "generated_at": "2026-12-23T04:22:10.768349Z",
-  "input_fingerprint": "439250a75920a9b89394a0fd1f00a5f4381a4d482f311428078a3d9c9e91d6fb",
+  "input_fingerprint": "49f3a709d785778c7d23a5a9600917f96424ba8798b7d7293daae7c8d3233a73",
   "sources": [
     {
       "id": "canonical_league_settings",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "332620e97b5d6e76cfdef2783cd422283c382df67cd7de836e424a600f4d71dc"
+      "content_sha256": "a2a7f637e0dd2739423ce8c51a2b05cf8c000365ac3cbff08f0ca6d6efb56f65"
     },
     {
       "id": "roster_evaluation_state",
@@ -463,13 +463,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Arm",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -1283,7 +1283,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Out",
+        "designation": "Questionable",
         "description": "Stinger",
         "reported_date": null,
         "return_date": null,
@@ -1346,8 +1346,8 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Out",
-        "description": "Knee",
+        "designation": "Questionable",
+        "description": "Sprain",
         "reported_date": null,
         "return_date": null,
         "external_verification_priority": "high",
@@ -1533,13 +1533,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Concussion",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
