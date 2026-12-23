@@ -256,7 +256,7 @@ class NflGameDetailReadOnlyPreviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             index_path = root / "data-derived" / "nfl-games" / "2026.json"
-            source_path = root / DATA_SOURCE_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
+            source_path = root / DATA_CANONICAL_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
             index_path.parent.mkdir(parents=True)
             (root / "data-canonical" / "nfl" / "snap-counts").mkdir(parents=True)
             (root / DATA_CANONICAL_ROOT / "nfl" / "player-stats").mkdir(parents=True)
@@ -270,7 +270,7 @@ class NflGameDetailReadOnlyPreviewTests(unittest.TestCase):
 
     def test_canonical_2026_existing_source_preview(self):
         root = TOOLS.parent
-        source = root / DATA_SOURCE_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
+        source = root / DATA_CANONICAL_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
         if not source.exists():
             self.skipTest("Canonical 2026 long-gains not in this checkout")
         game_id = json.loads(source.read_text(encoding="utf-8"))["Games"][0]["GameID"]
@@ -791,6 +791,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
                 root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
                 root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
             }
+            (root / DATA_CANONICAL_ROOT / "nfl" / "player-game-long-gains").mkdir(parents=True)
             for path, doc in docs.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(doc), encoding="utf-8")

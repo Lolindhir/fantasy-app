@@ -107,18 +107,17 @@ def _canonical_ids(document: Any, source: str) -> set[str]:
 
 def roster_basis(repo_root: Path, season: int) -> tuple[set[str], dict[str, Any]]:
     """Canonical roster membership of the season; previous season while the current one is unpublished."""
-    rosters = repo_root / DATA_SOURCE_ROOT / "nfl/rosters"
-    current = rosters / f"{season}.json"
+    owner, dataset = canonical_routing, canonical_routing.SEASON_ROSTER_DATASET
     used_season = season
     previous = False
-    if not current.is_file():
+    if owner.existing_season_partition(repo_root, dataset, season) is None:
         used_season = season - 1
         previous = True
-        if not (rosters / f"{used_season}.json").is_file():
+        if owner.existing_season_partition(repo_root, dataset, used_season) is None:
             raise PopulationError(
                 f"No canonical NFL roster for {season} or {used_season}; refusing to publish an empty population"
             )
-    ids = _canonical_ids(read_json(rosters / f"{used_season}.json"), f"rosters/{used_season}.json")
+    ids = _canonical_ids(read_json(owner.existing_season_partition(repo_root, dataset, used_season)), f"rosters/{used_season}.json")
     weekly_files = canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, used_season)
     for path in weekly_files:
         ids |= _canonical_ids(read_json(path), f"weekly-rosters/{used_season}/{path.name}")

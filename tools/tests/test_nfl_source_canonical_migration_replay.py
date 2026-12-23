@@ -92,7 +92,10 @@ def historical_checkout(base: str):
             mock.patch("canonical_routing.SNAP_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
             mock.patch("canonical_routing.STATS_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
             mock.patch("canonical_routing.ROSTER_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.FUMBLE_ROUTING", FamilyRouting(RouteMode.LEGACY)):
+            mock.patch("canonical_routing.FUMBLE_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
+            mock.patch("canonical_routing.SEASON_ROSTER_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
+            mock.patch("canonical_routing.QBR_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
+            mock.patch("canonical_routing.LONG_GAINS_ROUTING", FamilyRouting(RouteMode.LEGACY)):
         with scratch_checkout(base) as root:
             yield root
 

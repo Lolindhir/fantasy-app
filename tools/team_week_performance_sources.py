@@ -152,8 +152,9 @@ def resolve_week_positions(
     if missing:
         # A finalized season roster is historical (not a mutable current-state
         # snapshot); its season-scoped position can fill unmatched inactive rows.
-        season_path = repo_root / DATA_SOURCE_ROOT / "nfl/rosters" / f"{season}.json"
-        if season_path.is_file():
+        season_path = canonical_routing.existing_season_partition(
+            repo_root, canonical_routing.SEASON_ROSTER_DATASET, season)
+        if season_path is not None:
             season_doc = _read_json(season_path)
             if not isinstance(season_doc, dict) or season_doc.get("Season") != season:
                 raise WeekSourceNotReady(f"NFL season roster identity mismatch: {season_path}")
@@ -177,34 +178,33 @@ def resolve_week_positions(
         # for a player who has no current-season NFL roster row (e.g. IR).
         # Match by CanonicalPlayerID and reject disagreements across years.
         historical_positions: dict[str, str] = {}
-        historical_dir = repo_root / DATA_SOURCE_ROOT / "nfl/rosters"
-        if historical_dir.is_dir():
-            for prior_path in sorted(historical_dir.glob("*.json")):
-                if not prior_path.stem.isdecimal():
+        historical_dir = canonical_routing.season_family_dir(repo_root, canonical_routing.SEASON_ROSTER_DATASET)
+        for prior_path in sorted(historical_dir.glob("*.json")):
+            if not prior_path.stem.isdecimal():
+                continue
+            prior_season = int(prior_path.stem)
+            if prior_season >= season:
+                continue
+            prior_doc = _read_json(prior_path)
+            if not isinstance(prior_doc, dict) or prior_doc.get("Season") != prior_season:
+                raise WeekSourceNotReady(f"Historical NFL roster identity mismatch: {prior_path}")
+            if prior_doc.get("Finalized") is not True:
+                continue
+            prior_rows = prior_doc.get("Records")
+            if not isinstance(prior_rows, list):
+                raise WeekSourceNotReady(f"Finalized historical NFL roster missing Records: {prior_path}")
+            for row in prior_rows:
+                if not isinstance(row, dict):
+                    raise WeekSourceNotReady(f"Invalid historical NFL roster row: {prior_path}")
+                player_id, position = row.get("CanonicalPlayerID"), row.get("Position")
+                if player_id not in missing or not isinstance(position, str) or not position.strip():
                     continue
-                prior_season = int(prior_path.stem)
-                if prior_season >= season:
-                    continue
-                prior_doc = _read_json(prior_path)
-                if not isinstance(prior_doc, dict) or prior_doc.get("Season") != prior_season:
-                    raise WeekSourceNotReady(f"Historical NFL roster identity mismatch: {prior_path}")
-                if prior_doc.get("Finalized") is not True:
-                    continue
-                prior_rows = prior_doc.get("Records")
-                if not isinstance(prior_rows, list):
-                    raise WeekSourceNotReady(f"Finalized historical NFL roster missing Records: {prior_path}")
-                for row in prior_rows:
-                    if not isinstance(row, dict):
-                        raise WeekSourceNotReady(f"Invalid historical NFL roster row: {prior_path}")
-                    player_id, position = row.get("CanonicalPlayerID"), row.get("Position")
-                    if player_id not in missing or not isinstance(position, str) or not position.strip():
-                        continue
-                    position = position.strip().upper()
-                    if player_id in historical_positions and historical_positions[player_id] != position:
-                        raise WeekSourceNotReady(
-                            f"Conflicting finalized prior-season positions for {player_id}"
-                        )
-                    historical_positions[player_id] = position
+                position = position.strip().upper()
+                if player_id in historical_positions and historical_positions[player_id] != position:
+                    raise WeekSourceNotReady(
+                        f"Conflicting finalized prior-season positions for {player_id}"
+                    )
+                historical_positions[player_id] = position
         positions.update(historical_positions)
     missing = sorted(owned - positions.keys())
     if missing:

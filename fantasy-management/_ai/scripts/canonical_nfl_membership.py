@@ -2,7 +2,7 @@
 """Canonical NFL roster membership evidence for Fantasy Operations population.
 
 Membership is resolved only from persisted canonical NFL roster facts
-(``data-source/nfl/rosters`` and ``data-canonical/nfl/weekly-rosters``) by
+(``data-canonical/nfl/rosters`` and ``data-canonical/nfl/weekly-rosters``) by
 CanonicalPlayerID. Provider team fields (Sleeper Team, Tank01 TeamAbbr/IsFreeAgent)
 and name matching never create membership.
 """
@@ -104,10 +104,10 @@ def in_roster_membership(
 def list_weekly_roster_partitions(root: Path, season: int) -> list[tuple[int, Path]]:
     directory = canonical_routing.week_partition_dir(root, canonical_routing.ROSTER_DATASET, season)
     if directory is None:
-        directory = root / "data-canonical" / "nfl" / "weekly-rosters" / str(season)
-    if not directory.is_dir():
+        # The route owner resolved the family; a season without data is an error here, never a hand-built path.
         raise CanonicalNflMembershipError(
-            f"Canonical weekly-roster directory is missing for season {season}: {directory}"
+            f"Canonical weekly-roster directory is missing for season {season} on the route "
+            f"{canonical_routing.family_relative_root('weekly-rosters')} (route owner: tools/canonical_routing.py)"
         )
     partitions: list[tuple[int, Path]] = []
     for path in directory.glob("*.json"):
@@ -181,11 +181,10 @@ def load_current_season_membership(
     * ``current_history``: season roster or any current-season weekly roster.
     """
 
-    season_roster_path = root / "data-source" / "nfl" / "rosters" / f"{season}.json"
-    if not season_roster_path.is_file():
-        raise CanonicalNflMembershipError(
-            f"Canonical season roster is missing for {season}: {season_roster_path}"
-        )
+    season_roster_path = canonical_routing.existing_season_partition(
+        root, canonical_routing.SEASON_ROSTER_DATASET, season)
+    if season_roster_path is None:
+        raise CanonicalNflMembershipError(f"Canonical season roster is missing for {season}")
     season_membership = build_roster_membership_index(
         ops.load_json(season_roster_path),
         identity_by_sleeper,

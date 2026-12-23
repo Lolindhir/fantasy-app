@@ -124,8 +124,8 @@ def _partition_records(repo_root: Path, dataset: str, season: int) -> list[tuple
 
 
 def _qbr_index(repo_root: Path, season: int) -> dict[tuple[str, str], float | None]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/qbr-week" / f"{season}.json"
-    if not path.exists():
+    path = canonical_routing.existing_season_partition(repo_root, canonical_routing.QBR_DATASET, season)
+    if path is None:
         return {}
     payload = read_json(path)
     index: dict[tuple[str, str], float | None] = {}
@@ -138,8 +138,8 @@ def _qbr_index(repo_root: Path, season: int) -> dict[tuple[str, str], float | No
 def _long_gain_index(
     repo_root: Path, season: int
 ) -> tuple[dict[tuple[str, str, str], int], set[str]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/player-game-long-gains" / f"{season}.json"
-    if not path.exists():
+    path = canonical_routing.existing_season_partition(repo_root, canonical_routing.LONG_GAINS_DATASET, season)
+    if path is None:
         return {}, set()
     payload = read_json(path)
     covered = {str(game["GameID"]) for game in payload.get("Games") or []}

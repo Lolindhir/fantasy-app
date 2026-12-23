@@ -667,6 +667,8 @@ class ReviewQueueTests(unittest.TestCase):
             # No teams dataset in this small fixture; keep the actual detector
             # usable without pretending a near-duplicate observation exists.
             (root / "data-source/nfl/teams.json").write_text(json.dumps({"Teams": []}))
+            for family in ("rosters", "weekly-rosters"):
+                (root / "data-canonical/nfl" / family).mkdir(parents=True, exist_ok=True)
             before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
             with patch("league_metadata.list_league_ids", return_value=["new-league"]), \
                  patch("league_metadata.load_league_metadata", return_value={"CurrentProviderLeagueID": "987"}):

@@ -67,9 +67,9 @@ class GameHistoryFixture:
             # special-teams-only player without a stat line: a played game with zero points
             {"CanonicalPlayerID": QB, "GameID": "2026_02_LA_SF", "GameType": "REG", "Team": "LA", "OffenseSnaps": 0, "OffensePct": 0.0},
         ]})
-        write(self.root, f"data-source/nfl/qbr-week/{SEASON}.json", {"Season": SEASON, "Games": [], "Records": (
+        write(self.root, f"data-canonical/nfl/qbr-week/{SEASON}.json", {"Season": SEASON, "Games": [], "Records": (
             [{"CanonicalPlayerID": QB, "GameID": "2026_01_SF_LA", "QBRTotal": 83.6}] if with_qbr else [])})
-        write(self.root, f"data-source/nfl/player-game-long-gains/{SEASON}.json", {
+        write(self.root, f"data-canonical/nfl/player-game-long-gains/{SEASON}.json", {
             "Season": SEASON,
             "Games": [{"GameID": g} for g in long_gain_games],
             "Records": [

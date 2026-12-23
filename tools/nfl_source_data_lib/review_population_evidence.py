@@ -58,9 +58,10 @@ def population_evidence(repo_root: Path, season: int) -> PopulationEvidence:
 
     nfl = repo_root / DATA_SOURCE_ROOT / "nfl"
     roster_season, previous = season, False
-    if not (nfl / "rosters" / f"{season}.json").is_file():
+    roster_dataset = canonical_routing.SEASON_ROSTER_DATASET
+    if canonical_routing.existing_season_partition(repo_root, roster_dataset, season) is None:
         roster_season, previous = season - 1, True
-        if not (nfl / "rosters" / f"{roster_season}.json").is_file():
+        if canonical_routing.existing_season_partition(repo_root, roster_dataset, roster_season) is None:
             raise ReviewPopulationEvidenceError(f"No canonical NFL roster for {season} or {roster_season}")
     reasons: dict[str, set[str]] = {}
     positions: dict[str, set[str]] = {}
@@ -75,7 +76,7 @@ def population_evidence(repo_root: Path, season: int) -> PopulationEvidence:
                 if isinstance(value, str) and value.strip():
                     found.add(value.strip().upper())
 
-    path = nfl / "rosters" / f"{roster_season}.json"
+    path = canonical_routing.existing_season_partition(repo_root, roster_dataset, roster_season)
     take(_records(load_json(path), "Records", str(path)), REASON_ROSTER, str(path))
     for item in canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, roster_season):
         take(_records(load_json(item), "Records", str(item)), REASON_ROSTER, str(item))

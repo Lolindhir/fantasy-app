@@ -339,7 +339,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/nfl/rosters/2026.json",
+            "data-canonical/nfl/rosters/2026.json",
             self.canonical_roster_document(["canonical-1", "canonical-2"]),
         )
         self.write_json(
@@ -886,7 +886,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_path = self.prepare_root(root)
-            (root / "data-source/nfl/rosters/2026.json").unlink()
+            (root / "data-canonical/nfl/rosters/2026.json").unlink()
             with self.assertRaisesRegex(
                 MODULE.PlayerSignalMaterializationError, "Canonical NFL roster membership"
             ):
