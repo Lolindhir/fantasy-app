@@ -20,6 +20,7 @@ import type { WeeklyRecapsReadModel } from '../models/weekly-recap.models';
 import type { PlayerAwardHistoryReadModel } from '../models/player-award-history.models';
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
+import type { BestTeamsReadModel } from '../models/best-teams.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
 import type { TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
@@ -57,6 +58,7 @@ export interface PastSeasonIndexEntry {
     FantasyGameContext?: PastSeasonResourceIndex;
     WeeklyRecaps?: PastSeasonResourceIndex;
     SeasonStatistics?: PastSeasonResourceIndex;
+    BestTeams?: PastSeasonResourceIndex;
     NflSchedule?: PastSeasonResourceIndex;
   };
 }
@@ -159,6 +161,14 @@ export class DataApiService {
 
   getSeasonStatisticsRaw(): Observable<SeasonStatisticsReadModel> {
     return this.http.get<SeasonStatisticsReadModel>('data/SeasonStatistics.json');
+  }
+
+  getBestTeamsRaw(): Observable<BestTeamsReadModel> {
+    return this.http.get<BestTeamsReadModel>('data/BestTeams.json');
+  }
+
+  getPastBestTeamsRaw(path: string): Observable<BestTeamsReadModel> {
+    return this.getPastResource<BestTeamsReadModel>(path, 'BestTeams');
   }
 
   getScheduleOutlookRaw(): Observable<ScheduleOutlookReadModel> {
