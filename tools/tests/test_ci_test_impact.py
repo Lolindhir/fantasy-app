@@ -467,6 +467,12 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(set(ci.GROUPS), set(result["selected"]))
         self.assertEqual("Canonical-Draft-family:fail-closed", result["reasons"][0]["rule"])
 
+    def test_canonical_snaps_family_is_fail_closed(self):
+        result = ci.select([{"filename": "data-canonical/nfl/snap-counts/2024/01.json", "status": "modified"}],
+                           self.inventory)
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertEqual("Canonical-Snaps-family:fail-closed", result["reasons"][0]["rule"])
+
     def test_canonical_combine_pilot_keeps_all_fast_lanes(self):
         for status in ("added", "modified", "renamed", "removed"):
             with self.subTest(status=status):

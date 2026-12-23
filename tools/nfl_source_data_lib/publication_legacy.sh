@@ -9,13 +9,16 @@
 # pins the family to tools/canonical_routing.py.
 canonical_combine_dir="data-canonical/nfl/combine"
 canonical_draft_dir="data-canonical/nfl/draft"
-canonical_combine_pattern='^data-canonical/nfl/(combine|draft)/[0-9]{4}\.json$'
+canonical_snap_dir="data-canonical/nfl/snap-counts"
+# #1618 M4a-1: the snap-counts family is week partitioned: <season>/<week>.json, nothing else.
+canonical_combine_pattern='^data-canonical/nfl/((combine|draft)/[0-9]{4}|snap-counts/[0-9]{4}/[0-9]{2})\.json$'
 
 clean_source_worktree() {
   git clean -fd -- data-source
   # Combine family only: an untracked canonical Combine file is removed, tracked bytes come from reset --hard.
   git clean -fd -- "$canonical_combine_dir"
   git clean -fd -- "$canonical_draft_dir"
+  git clean -fd -- "$canonical_snap_dir"
 }
 
 # NUL-safe list of changed paths (no renames, every untracked file); paths with newlines or
@@ -43,6 +46,7 @@ assert_source_data_only() {
   done < <(changed_paths_nul)
   if (( ${#unexpected[@]} > 0 )); then
     printf 'Unexpected changes outside data-source/ (full scope also allows %s and %s):\n' "$canonical_combine_dir/<year>.json" "$canonical_draft_dir/<year>.json" >&2
+    printf '   and %s/<year>/<week>.json\n' "$canonical_snap_dir" >&2
     printf ' - %s\n' "${unexpected[@]}" >&2
     return 1
   fi
@@ -54,6 +58,7 @@ stage_canonical_write_set() {
   if [[ "${materialization_scope:-}" == "full" ]]; then
     git add -- "$canonical_combine_dir"
     git add -- "$canonical_draft_dir"
+    [[ -d "$canonical_snap_dir" ]] && git add -- "$canonical_snap_dir"
   fi
   local path
   while IFS= read -r -d '' path; do

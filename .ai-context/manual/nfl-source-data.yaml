@@ -434,7 +434,7 @@ canonicalOutputs:
   playerStats: data-source/nfl/player-stats/<season>/<week>.json
   specialTeamsFumbleEvents: data-source/nfl/special-teams-fumble-events/<season>/<week>.json
   playerGameLongGains: data-source/nfl/player-game-long-gains/<season>.json
-  snapCounts: data-source/nfl/snap-counts/<season>/<week>.json
+  snapCounts: data-canonical/nfl/snap-counts/<season>/<week>.json
   qbrWeek: data-source/nfl/qbr-week/<season>.json
   playerProfiles: data-source/nfl/player-profiles/nflverse.json
   sleeperPlayers: data-source/nfl/platform/sleeper/players.json
@@ -880,7 +880,7 @@ operationalDatasetEvaluation:
 
   snapCounts:
     recommendedRole: primary-canonical
-    canonicalPath: data-source/nfl/snap-counts/<season>/<week>.json
+    canonicalPath: data-canonical/nfl/snap-counts/<season>/<week>.json
     primaryFor:
       - offensive, defensive und Special-Teams-Snaps pro Spiel
       - historische Snap-Anteile und Snap-Counts

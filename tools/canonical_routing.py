@@ -296,6 +296,9 @@ def existing_draft_partition(
     if found and found[0] != target:
         raise CombineRoutingError(
             f"Draft season {season} is on the wrong route: found {found[0]}, expected {target}")
+    if not found and not _real_route(repo_root, target.parent).is_dir():
+        # #1618 M4a review condition 1: an absent family directory is a route error, not an empty family.
+        raise CombineRoutingError(f"Draft family directory is absent on its route: {target.parent}")
     return target if found else None
 
 
