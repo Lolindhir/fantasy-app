@@ -68,6 +68,7 @@ function Get-Config {
     $WeeklyRecapsFileHistoricalPrefix = Join-Path $WeeklyRecapsArchiveDir "WeeklyRecaps_"
     $WeeklyRecapsFileHistoricalSuffix = ".json"
     $SeasonStatisticsArchiveDir = Join-Path $PastSeasonsDir "SeasonStatistics"
+    $BestTeamsArchiveDir = Join-Path $PastSeasonsDir "BestTeams"
     $NflScheduleArchiveDir = Join-Path $PastSeasonsDir "NflSchedule"
 
     $PastSeasonScheduleFileHistoricalPrefix = Join-Path $PastSeasonsDir "Schedule_"
@@ -106,6 +107,12 @@ function Get-Config {
             Key = "SeasonStatistics"
             Directory = $SeasonStatisticsArchiveDir
             Prefix = "SeasonStatistics_"
+            Suffix = ".json"
+        },
+        @{
+            Key = "BestTeams"
+            Directory = $BestTeamsArchiveDir
+            Prefix = "BestTeams_"
             Suffix = ".json"
         },
         @{

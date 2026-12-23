@@ -42,4 +42,9 @@ membershipKey: Season, Period (Kind, Phase, later Week), Scope, CanonicalLeagueR
 invalidation: Digest of the player-season-points document, league.json RosterPositions and the selected model ID; any change recomputes the season.
 semantics: UnfilledSlotIDs means no legal candidate for that slot. A best-team sum is not comparable with team results (CustomPoints are not attributed to players).
 rollback: Remove the prefix and the materializer call from both workflows; generated files stay inert or are removed by a normal commit.
-nonGoals: ["App file", "Angular view", "award or record rules (Issue 1919)", "NFL total", "free-agent team", "week period delivery"]
+nonGoals: ["Angular view", "award or record rules (Issue 1919)", "NFL total", "free-agent team", "week period delivery"]
+appDelivery:
+  generator: tools/best_teams_app_publish.py (write --scope current|history|all)
+  files: public/data/BestTeams.json (running season, Timestamps.json key BestTeams) and public/data/past_seasons/BestTeams/BestTeams_<season>.json (completed league seasons)
+  rule: The product document is carried unchanged (Points, Lineup order, UnfilledSlotIDs, EqualSwaps); the generator selects and computes nothing. It only adds display fields to each lineup entry (PlayerID Sleeper or null, Name, Picture from the shared league-history player resolver) and the team join. League-scope entries carry Teams (TeamID and Points of the rosters that earned them, only rosters with a candidate week of the metric; sorted by points, then TeamID); team-scope selections carry TeamID of the season (league-teams product).
+  failure: Fail-soft in both writers; a missing product or unknown roster keeps the last App file and warns. Written only on a semantic difference.
