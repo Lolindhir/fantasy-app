@@ -59,7 +59,7 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 
 ### 3.1 Kader
 
-- **50 Kaderplätze** [Robert, 23.12.2026, CP8.14; zuvor 45, die Forschung hatte 40 empfohlen]. Heute 30 + 2 Taxi [aktiv]. Mit 50 Plätzen und Faktor 0,9: Startvorsprung 12,1, Management-Vorteil J6-10 12,0, Kaderbindung 69 %, Cap-Cuts ligaweit rund 10 pro Jahr, Spätrunden-Rookies bleiben länger (CP8.13/CP8.14). Faktor 1,0 und 0,8 geprüft und verworfen (CP8.14).
+- **50 Kaderplätze** [Robert, 23.12.2026, CP8.14; zuvor 45, die Forschung hatte 40 empfohlen]. Heute 30 + 2 Taxi [aktiv]. Mit 50 Plätzen und Faktor 0,9: Startvorsprung 12,1, Management-Vorteil J6-10 12,0, Kaderbindung 69 %, Cap-Cuts ligaweit rund 10 pro Jahr, Spätrunden-Rookies bleiben länger (CP8.13/CP8.14). Faktoren 0,8, 0,95 und 1,0 geprüft und verworfen (CP8.14). Begründung für den Faktor [Robert, 23.12.2026]: Der Cap reicht für eine volle Startaufstellung (13) plus etwa drei teure Backups zu Marktpreisen (0,9 × Top 20 entspricht etwa den Gehältern der Top 16 je Team); den Rest des Kaders füllt man mit günstigen Spielern.
 - Alle gehaltenen Spieler zählen, auch IR und Taxi [Empfehlung; offen, siehe 5].
 - Sleeper begrenzt die Kadergröße selbst.
 
