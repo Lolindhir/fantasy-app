@@ -100,7 +100,9 @@ S0price = {k: p['s0'] for k, p in players.items()}
 AT1, AT2 = dynamic('T1'), dynamic('T2')
 # (price, counted players or None = all held, cap factor)
 systems = {'S0': (S0price, 20, .9), 'A-T1': (AT1, None, .9), 'A-T2': (AT2, None, .9), 'A-T1-top30': (AT1, 30, .9),
-           'A-T1-top25': (AT1, 25, .9), 'A-T1-f1.0': (AT1, None, 1.0), 'A-T1-f1.2': (AT1, None, 1.2)}
+           'A-T1-top25': (AT1, 25, .9), 'A-T1-f1.0': (AT1, None, 1.0), 'A-T1-f1.2': (AT1, None, 1.2),
+           'S0-full': (S0price, None, .9), 'S0-full-f1.0': (S0price, None, 1.0), 'S0-full-f1.1': (S0price, None, 1.1), 'S0-full-f1.2': (S0price, None, 1.2),
+           'A-T1-f1.1': (AT1, None, 1.1)}
 caps = {k: cap_from(v[0], v[2]) for k, v in systems.items()}
 SLOTS = {'QB': 2, 'RB': 2, 'WR': 2, 'TE': 2, 'K': 1}
 def starter_index(ids):
@@ -168,7 +170,9 @@ for f in ('Transactions_2025.json', 'Transactions.json'):
         trades.append({'season': t['Season'], 'week': t.get('LeagueWeek', t['Week']), 'picks': len(t['DraftPicks'] or []), 'sides': sides})
 res = {'schema': 'cp8-transition-v1', 'snapshot': {'season': L['Season'], 'asOfFinalScoredWeek': TCO['AsOfFinalScoredWeek'], 'cap2026': prevCap,
        'publishedCapProjected2027': TCO['SalaryCapProjected']}, 'salaryV1Parity': f'{parity}/{len(P)}', 'draftMatch': match, 'caps2027': caps,
-       'teams': teams, 'trades': trades, 'largestDecreases': moves[:12], 'largestIncreases': moves[-12:][::-1],
+       'teams': teams, 'trades': trades,
+       'players': sorted(({'name': players[i]['name'], 'pos': players[i]['pos'], 'nflYear2027': players[i]['year27'], 'team': next(t['Team'] for t in L['Teams'] if i in t['Roster']),
+                    'S0': S0price[i], 'A-T1': systems['A-T1'][0][i], 'A-T2': systems['A-T2'][0][i]} for i in rostered), key=lambda r: -r['A-T1']), 'largestDecreases': moves[:12], 'largestIncreases': moves[-12:][::-1],
        'note': 'Provisional: the 2026 season is not final; 2027 rookies, retirements and FA are unknown and excluded.'}
 json.dump(res, open(out, 'w'), indent=1, ensure_ascii=False)
 print('caps', caps, 'parity', res['salaryV1Parity'], 'draft', match['fantasy'], match['nfl'], match['nflUnmatched'][:10])

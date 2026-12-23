@@ -26,7 +26,7 @@ const BASE={price:'dyn',count:'full',slots:45,taxi:false,factor:.9,dead:'none',t
 const S0={...BASE,price:'v1',count:20,slots:30,taxi:true};
 const A={...BASE};
 export const VARIANTS={
- S0, 'S0-full':{...S0,count:'full'}, 'S0-45':{...S0,slots:45},
+ S0, 'S0-full':{...S0,count:'full'}, 'S0-45':{...S0,slots:45}, 'S0-45full':{...S0,slots:45,count:'full'}, 'S0-45full-f1.0':{...S0,slots:45,count:'full',factor:1.0},
  A, 'A-30':{...A,slots:30}, 'A-40':{...A,slots:40}, 'A-50':{...A,slots:50},
  'A-top20':{...A,count:20}, 'A-top30':{...A,count:30}, 'A-f1.0':{...A,factor:1}, 'A-phase':{...A,factor:[1.06,1,.95,.9]}, 'A-phase1':{...A,factor:[1.06,.9]}, 'A-f0.8':{...A,factor:.8},
  'A-nocrit':{...A,crit:false}, 'A-flatmin':{...A,minimum:'flat'}, 'A+RG':{...A,dead:'rookie'},
