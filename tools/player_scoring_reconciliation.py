@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, data_meta_dir
+from league_matchup_roster_sources import matchup_path, matchup_relpath
 from player_week_fantasy import load_scoring_profile_identity
 
 CONTRACT_VERSION = 1
@@ -187,7 +188,7 @@ def reconcile(
         "Season": season,
         "Week": week,
         "ScoringProfile": {"SettingsHash": scoring_hash},
-        "LeagueSource": f"{DATA_SOURCE_ROOT}/leagues/{league}/seasons/{season}/matchups/week-{week}.json",
+        "LeagueSource": matchup_relpath(league, season, week),
         "CalculatedSource": pwf_path.relative_to(root).as_posix(),
         "State": state,
         "Compared": compared,
@@ -241,9 +242,7 @@ def main() -> int:
     if (league.get("CanonicalLeagueID") != args.league or league.get("Season") != args.season
             or bounds.get("LastScoredLeg", 0) < args.week or not final or not game_ids):
         raise ValueError("League/NFL week is not canonically finalized")
-    matchup_path = (root / DATA_SOURCE_ROOT / "leagues" / args.league / "seasons"
-                    / str(args.season) / "matchups" / f"week-{args.week}.json")
-    matchups = json.loads(matchup_path.read_text(encoding="utf-8"))
+    matchups = json.loads(matchup_path(root, args.league, args.season, args.week).read_text(encoding="utf-8"))
     model = {"CanonicalLeagueID": args.league, "Season": args.season, "Week": args.week,
              "ScoringProfile": load_scoring_profile_identity(root, args.league, args.season)}
     report = reconcile(root, model, matchups, require_pwf=True)

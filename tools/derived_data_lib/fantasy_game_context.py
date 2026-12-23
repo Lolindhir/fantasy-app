@@ -16,11 +16,13 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from league_matchup_roster_sources import partition_dir, partition_path
 
 from .matchup_context import (
     MatchupContextError,
     _blank,
     _read,
+    _read_matchup_partition,
     _sleeper_mapping_strict,
     _text,
     current_matchup_rows,
@@ -1007,9 +1009,8 @@ def resolve_historical_season(
 
     season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
     league_file = season_dir / "league.json"
-    matchup_dir = season_dir / "matchups"
     roster_dir = repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season)
-    if not league_file.is_file() or not matchup_dir.is_dir() or not roster_dir.is_dir():
+    if not league_file.is_file() or not partition_dir(season_dir).is_dir() or not roster_dir.is_dir():
         raise MatchupContextError(f"Historical FantasyGameContext {season} requires canonical league matchups, the canonical NFL schedule and canonical weekly NFL roster evidence.")
     league = _read(league_file, "Canonical league source")
     last_week = to_int(value_of(value_of(league, "WeekStructure"), "FinalLeagueWeek"))
@@ -1026,10 +1027,10 @@ def resolve_historical_season(
     team_key = make_team_key(NflTeamRegistry.load(repo_root))
     weeks: list[dict[str, Any]] = []
     for week in range(1, last_week + 1):
-        matchup_file = matchup_dir / f"week-{week}.json"
+        matchup_file = partition_path(season_dir, week)
         if not matchup_file.is_file():
             continue
-        payload = _read(matchup_file, f"Canonical matchups week {week}")
+        payload = _read_matchup_partition(matchup_file, f"Canonical matchups week {week}")
         facts = canonical_matchup_facts(str(season), week, payload if isinstance(payload, list) else [payload])
         if not facts:
             continue

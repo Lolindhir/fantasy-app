@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 from weekly_lineup_optimizer import StartingSlot
 from data_roots import DATA_SOURCE_ROOT
+from league_matchup_roster_sources import MatchupPartitionMissing, MatchupRosterSourceError, matchup_path, read_partition
 from derived_data_lib.decision_windows import DecisionWindowsError, slot_definitions, slot_eligible
 
 
@@ -28,6 +29,17 @@ def _read_json(path: Path) -> Any:
 
         return resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
     except (OSError, json.JSONDecodeError) as exc:
+        raise WeekSourceNotReady(f"Invalid canonical source: {path}") from exc
+
+
+def _read_matchup_partition(repo_root: Path, canonical_league_id: str, season: int, week: int) -> Any:
+    """Canonical matchup rows of the week through the single partition owner, with the historical error texts of this reader."""
+    path = matchup_path(repo_root, canonical_league_id, season, week)
+    try:
+        return read_partition(path)
+    except MatchupPartitionMissing as exc:
+        raise WeekSourceNotReady(f"Required canonical source is missing: {path}") from exc
+    except MatchupRosterSourceError as exc:
         raise WeekSourceNotReady(f"Invalid canonical source: {path}") from exc
 
 
@@ -238,10 +250,7 @@ def load_verified_week_inputs(
     """
     _, league = _league_source(repo_root, canonical_league_id, season)
     evidence = validate_final_week(repo_root, league, season, week, nfl_finality=nfl_finality)
-    matchups = _read_json(
-        repo_root / DATA_SOURCE_ROOT / "leagues" / canonical_league_id / "seasons" / str(season)
-        / "matchups" / f"week-{week}.json"
-    )
+    matchups = _read_matchup_partition(repo_root, canonical_league_id, season, week)
     if not isinstance(matchups, list) or not matchups:
         raise WeekSourceNotReady("Missing canonical fantasy team matchup rows")
     league_settings = league.get("Settings")

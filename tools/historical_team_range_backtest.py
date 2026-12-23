@@ -30,6 +30,7 @@ if str(TOOLS) not in sys.path:
 from derived_data_lib.models.team_range.v1 import player_sigma, team_ranges, z_for_level  # noqa: E402
 from player_week_fantasy import PRIMARY_INTERVAL_LEVEL, PUBLISHED_INTERVAL_LEVELS  # noqa: E402
 from data_roots import DATA_SOURCE_ROOT
+from league_matchup_roster_sources import matchup_path
 
 LEAGUE_ID = "nfl-reise"
 
@@ -91,7 +92,7 @@ def collect(
                 failed_weeks.append({"Season": season, "Week": week, "Error": str(exc)[:160]})
                 continue
             by_player = {record["CanonicalPlayerID"]: record["Projection"] for record in dataset["Records"]}
-            partition = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "matchups" / f"week-{week}.json"
+            partition = matchup_path(repo_root, league_id, season, week)
             for entry in json.loads(partition.read_text(encoding="utf-8")):
                 starters = [item["CanonicalPlayerID"] for item in entry["Starters"] if item.get("CanonicalPlayerID")]
                 key = {"Season": season, "Week": week, "Roster": entry["CanonicalLeagueRosterID"]}
