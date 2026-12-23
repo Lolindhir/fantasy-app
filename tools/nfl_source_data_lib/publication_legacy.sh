@@ -2,15 +2,18 @@
 # Source once before the retry loop; do not enable new routes or alter the
 # existing guards/counters here. The workflow retains publication ownership.
 
-# #1618 M3a: exactly one partition lives under data-canonical (Combine 2024). The write-set
-# guards below admit this single path, only in the full scope, never a data-canonical glob.
-# tools/tests/test_nfl_source_publication_legacy.py pins it to tools/canonical_routing.py.
-canonical_combine_pilot="data-canonical/nfl/combine/2024.json"
+# #1618 M3b: the whole Combine family lives under data-canonical/nfl/combine/<year>.json.
+# The write-set guards admit exactly this path shape, only in the full scope. A bash glob is
+# not used because `*` would also match `/`; the anchored regex admits no subfolder, no
+# non-year name and no embedded newline. tools/tests/test_nfl_source_publication_legacy.py
+# pins the family to tools/canonical_routing.py.
+canonical_combine_dir="data-canonical/nfl/combine"
+canonical_combine_pattern='^data-canonical/nfl/combine/[0-9]{4}\.json$'
 
 clean_source_worktree() {
   git clean -fd -- data-source
-  # Exact pilot only: a recreated untracked pilot is removed, tracked bytes come from reset --hard.
-  git clean -fd -- "$canonical_combine_pilot"
+  # Combine family only: an untracked canonical Combine file is removed, tracked bytes come from reset --hard.
+  git clean -fd -- "$canonical_combine_dir"
 }
 
 # NUL-safe list of changed paths (no renames, every untracked file); paths with newlines or
@@ -31,30 +34,30 @@ assert_source_data_only() {
     if [[ "$path" == data-source/* ]]; then
       continue
     fi
-    if [[ "${materialization_scope:-}" == "full" && "$path" == "$canonical_combine_pilot" ]]; then
+    if [[ "${materialization_scope:-}" == "full" && "$path" =~ $canonical_combine_pattern ]]; then
       continue
     fi
     unexpected+=("$path")
   done < <(changed_paths_nul)
   if (( ${#unexpected[@]} > 0 )); then
-    printf 'Unexpected changes outside data-source/ (full scope also allows exactly %s):\n' "$canonical_combine_pilot" >&2
+    printf 'Unexpected changes outside data-source/ (full scope also allows %s):\n' "$canonical_combine_dir/<year>.json" >&2
     printf ' - %s\n' "${unexpected[@]}" >&2
     return 1
   fi
 }
 
-# Stage only data-source and the exact pilot; verify the staged diff NUL-safely afterwards.
+# Stage only data-source and the Combine family; verify the staged diff NUL-safely afterwards.
 stage_canonical_write_set() {
   git add -- data-source
   if [[ "${materialization_scope:-}" == "full" ]]; then
-    git add -- "$canonical_combine_pilot"
+    git add -- "$canonical_combine_dir"
   fi
   local path
   while IFS= read -r -d '' path; do
     if [[ "$path" == data-source/* ]]; then
       continue
     fi
-    if [[ "${materialization_scope:-}" == "full" && "$path" == "$canonical_combine_pilot" ]]; then
+    if [[ "${materialization_scope:-}" == "full" && "$path" =~ $canonical_combine_pattern ]]; then
       continue
     fi
     echo "Unexpected staged path: $path" >&2

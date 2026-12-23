@@ -15,7 +15,7 @@ from nfl_source_data_lib.history import (
     known_unavailable_reason,
     known_unavailable_week_reason,
 )
-from data_roots import DATA_SOURCE_ROOT, data_meta_dir
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir
 from league_metadata import list_league_ids
 
 LARGE_FILE_BYTES = 5 * 1024 * 1024
@@ -494,26 +494,33 @@ def build_league_readiness(repo_root: Path) -> dict[str, Any]:
 
 
 def build_storage_audit(repo_root: Path) -> dict[str, Any]:
-    source_root = repo_root / DATA_SOURCE_ROOT
     files = []
     total = 0
-    for path in source_root.rglob("*"):
-        if not path.is_file():
-            continue
-        size = path.stat().st_size
-        total += size
-        if size >= LARGE_FILE_BYTES:
-            files.append(
-                {
-                    "Path": str(path.relative_to(repo_root)),
-                    "Bytes": size,
-                    "LastChange": git_last_change(repo_root, str(path.relative_to(repo_root))),
-                }
-            )
+    canonical_total = 0
+    # #1618 M3b: moved partitions stay observable; data-canonical is counted separately so the
+    # established TotalSourceDataBytes keeps its meaning (data-source only).
+    for root_name in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
+        for path in (repo_root / root_name).rglob("*"):
+            if not path.is_file():
+                continue
+            size = path.stat().st_size
+            if root_name == DATA_SOURCE_ROOT:
+                total += size
+            else:
+                canonical_total += size
+            if size >= LARGE_FILE_BYTES:
+                files.append(
+                    {
+                        "Path": str(path.relative_to(repo_root)),
+                        "Bytes": size,
+                        "LastChange": git_last_change(repo_root, str(path.relative_to(repo_root))),
+                    }
+                )
     files.sort(key=lambda item: (-item["Bytes"], item["Path"]))
     return {
         "schemaVersion": 1,
         "TotalSourceDataBytes": total,
+        "TotalCanonicalDataBytes": canonical_total,
         "LargeFileThresholdBytes": LARGE_FILE_BYTES,
         "LargeFiles": files,
         "LargeFileCount": len(files),

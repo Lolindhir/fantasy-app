@@ -208,14 +208,14 @@ dataPlatformTarget:
   status: logical-target-current-paths-transitional
   canonicalRootPreparation:
     issue: 1618
-    checkpoint: M3a-combine-2024-pilot
+    checkpoint: M3b-combine-family
     root: data-canonical
-    status: active-pilot-one-partition
+    status: active-combine-family
     locator: tools/canonical_routing.py
     rules:
-      - Only the Combine family is modeled. Since M3a (Robert's approval 2026-12-23) COMBINE_ROUTING is TRANSITION: Combine 2024 lives at data-canonical/nfl/combine/2024.json, the other 26 accepted seasons stay legacy exceptions until M3b.
-      - The production writer (tools/nfl_source_data_lib/materialize.py) reads and writes every Combine partition through tools/canonical_routing.py production_combine_paths; there is no existence fallback. A season on both routes, on the wrong route or without an approved route fails closed with a diagnostic (a new Combine season, expected with the 2027 data in early 2027, turns the full NFL Source Sync red until M3b and an explicit admission exist).
-      - The pinned Git commit tree owns the accepted inventory for the shadow rehearsal only. The production path takes no HEAD pin, so convergence passes and the workflow second pass may enrich an accepted partition; the workflow guards (exact pilot path, NUL-safe write-set and staged-diff check, combineFilesChanged=0 in the strict second pass) bound the write set.
+      - Only the Combine family is modeled. Since M3b (coordinator approval within Robert's delegation of 2026-12-23, after the M3a pilot of Combine 2024) COMBINE_ROUTING is CANONICAL: every Combine season lives at data-canonical/nfl/combine/<season>.json, no legacy exception remains, and a new season (expected with the 2027 data) is created directly under data-canonical.
+      - The production writer (tools/nfl_source_data_lib/materialize.py) reads and writes every Combine partition through tools/canonical_routing.py production_combine_paths; there is no existence fallback. A season on both routes or on the wrong route (any Combine file left under data-source) fails closed with a diagnostic; in CANONICAL mode a new season takes the single route of the family, only a partial TRANSITION rejects an unlisted season.
+      - The pinned Git commit tree owns the accepted inventory for the shadow rehearsal only. The production path takes no HEAD pin, so convergence passes and the workflow second pass may enrich an accepted partition; the workflow guards (anchored regex ^data-canonical/nfl/combine/[0-9]{4}\.json$ instead of a glob, NUL-safe write-set and staged-diff check, combineFilesChanged=0 in the strict second pass) bound the write set.
       - The identity collision gate (scan_partition_collisions) and the redirect reader scan both data-source/nfl and data-canonical/nfl.
       - Rollback after the merge is a reverse-move PR using the latest accepted bytes from data-canonical, never a hand edit or force-push.
       - The canonical league matchup partitions have one path and read owner, tools/league_matchup_roster_sources.py (Issue #1959 C6, guard tools/tests/test_matchup_partition_owner.py); a later routing of that family changes this module and the Source writers only.

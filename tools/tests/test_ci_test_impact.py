@@ -470,14 +470,13 @@ class RoutingTests(unittest.TestCase):
                 self.assertEqual(set(ci.BLOCKS), set(result["blocks"]))
                 self.assertTrue(result["uncertain"])
                 self.assertEqual(
-                    "Canonical-Combine-pilot:fail-closed" if status in ("added", "modified")
+                    "Canonical-Combine-family:fail-closed" if status in ("added", "modified")
                     else f"{status}-cannot-assume-equivalence:fail-closed",
                     result["reasons"][0]["rule"],
                 )
 
     def test_other_canonical_paths_remain_unknown_and_fail_closed(self):
-        for path in ("data-canonical/nfl/combine/2025.json",
-                     "data-canonical/nfl/draft/2024.json", "data-canonical/README.md"):
+        for path in ("data-canonical/nfl/draft/2024.json", "data-canonical/README.md"):
             with self.subTest(path=path):
                 result = self.choose(path)
                 self.assertEqual(set(ci.GROUPS), set(result["selected"]))
