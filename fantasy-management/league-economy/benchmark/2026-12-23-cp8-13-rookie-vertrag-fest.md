@@ -21,6 +21,6 @@ Kennzahl `draftedKeptShare` des Kernels: Anteil der vor mindestens zwei Jahren g
 | A (Vorschlag, 45 Plätze) | 64 % | 64 / 66 / 64 / 63 / 62 |
 | A-bind (Vertrag endet bei Wechsel) | 64 % | identisch mit A |
 
-Befund: Gedraftete Rookies bleiben im Vorschlag deutlich länger (64 statt 53 %, 5/5 Seeds). Der Zuwachs kommt aus den 45 Plätzen; volle Anrechnung und Cap kosten gegenüber reinen 45 Plätzen rund 5 Prozentpunkte, weil manche Teams für den Cap Rookies abgeben (meist per Trade, denn ein Trade beendet die Zählung). Der feste Rookie-Vertrag ändert an dieser Kennzahl im Modell nichts.
+Befund: Gedraftete Rookies bleiben im Vorschlag deutlich länger (64 statt 53 %, 5/5 Seeds). Der Zuwachs kommt aus den 45 Plätzen; volle Anrechnung und Cap kosten gegenüber reinen 45 Plätzen rund 5 Prozentpunkte; ob das über Trades oder Cuts geschieht, ist nicht getrennt gemessen. Der feste Rookie-Vertrag ändert an dieser Kennzahl im Modell nichts.
 
 Reproduktion: `node cp8_mechanics.mjs SEED 10 VARIANT` für S0, S0-45, A, A-bind.
