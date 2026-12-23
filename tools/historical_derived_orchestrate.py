@@ -26,11 +26,10 @@ _WEEK_INPUT = re.compile(
 # #1618 M4a-2/M4b-1: the player-stats and weekly-rosters families live under the canonical root; same forward-rebuild rule.
 _STATS_INPUT = re.compile(
     r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/(?:player-stats|weekly-rosters)/(\d{4})/(\d{2})\.json$")
-# #1618 M4b-2: the season roster file lives under the canonical root; same NFL-season dependency rule.
-_CANONICAL_SEASON_INPUT = re.compile(r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/rosters/(\d{4})\.json$")
+# #1618 M4b-2/M4b-3: the season roster, schedule and game-finality files live under the canonical root; same NFL-season dependency rule.
+_CANONICAL_SEASON_INPUT = re.compile(r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/(?:rosters|game-finality|schedules)/(\d{4})\.json$")
 _SEASON_INPUT = re.compile(
-    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/(?:game-finality|schedules)/(\d{4})\.json|"
-    r"leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/league\.json)$"
+    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/league\.json$"
 )
 
 
@@ -81,13 +80,11 @@ def select_targets(
             continue
         season_match = _SEASON_INPUT.fullmatch(path)
         if season_match:
-            year = int(season_match.group(1) or season_match.group(3))
-            league = season_match.group(2)
-            # NFL season evidence can be a historical projection/calibration
-            # dependency for future seasons; a league's own settings are local.
-            chosen.update(t for t in targets
-                          if (t[1] >= year if league is None else t[1] == year)
-                          and (league is None or t[0] == league))
+            year = int(season_match.group(2))
+            league = season_match.group(1)
+            # A league's own settings are local to that league season (NFL season evidence
+            # is matched by the canonical season input above).
+            chosen.update(t for t in targets if t[1] == year and t[0] == league)
             continue
         # Unexpected source, code, metadata or scoring change: recompute all.
         return targets

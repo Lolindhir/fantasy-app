@@ -11,7 +11,6 @@ import math
 from typing import Any, Mapping
 
 from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT
-import canonical_routing  # noqa: E402
 from league_matchup_roster_sources import partition_relpath
 from .catalog import build_catalog, semantic_digest
 from ..models import registry
@@ -367,7 +366,7 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
     facts_source = not weekly and any(r["Role"] == product and r["ProjectionID"] == SEASON_FACTS_PROJECTION for r in receipts)
     required = {
         "scored-week-bounds": (f"{source_base}/league.json", "scored-week-bounds-v1"),
-        "nfl-finality": (canonical_routing.season_relative_path(canonical_routing.FINALITY_DATASET, scope.season), "league-scored-finality-v1"),
+        "nfl-finality": (f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json", "league-scored-finality-v1"),
         "same-season-roster-identity": (f"{source_base}/rosters.json", "season-team-identity-v1"),
         product: (f"{DATA_DERIVED_ROOT}/{product}/{scope.league}/{scope.season}.json",
                   SEASON_FACTS_PROJECTION if facts_source else "awards-consumed-v1"),

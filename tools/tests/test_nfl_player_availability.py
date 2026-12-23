@@ -278,11 +278,12 @@ class DeterminismTests(unittest.TestCase):
             nfl = root / "data-source" / "nfl"
             (root / "data-canonical" / "nfl" / "snap-counts").mkdir(parents=True)
             (root / "data-canonical" / "nfl" / "player-stats").mkdir(parents=True)
-            (nfl / "schedules").mkdir(parents=True)
-            (nfl / "game-finality").mkdir(parents=True)
+            canon = root / "data-canonical" / "nfl"
+            (canon / "schedules").mkdir(parents=True)
+            (canon / "game-finality").mkdir(parents=True)
             games = [game(1, "AAA", "BBB")]
-            (nfl / "schedules" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": games}))
-            (nfl / "game-finality" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": [{"GameID": games[0]["GameID"], "Final": True}]}))
+            (canon / "schedules" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": games}))
+            (canon / "game-finality" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": [{"GameID": games[0]["GameID"], "Final": True}]}))
             roster_dir = root / "data-canonical" / "nfl" / "weekly-rosters" / str(SEASON)
             roster_dir.mkdir(parents=True)
             (roster_dir / "01.json").write_text(json.dumps({"Week": 1, "Records": [roster(player(1), "AAA", "RES", "R01")]}))
@@ -588,7 +589,7 @@ class PersistedStateGuard(unittest.TestCase):
             nfl = repo / "data-source" / "nfl"
             injuries_path = repo / "data-derived" / "nfl-injuries" / f"{season}.json"
             injuries = json.loads(injuries_path.read_text(encoding="utf-8")) if injuries_path.is_file() else None
-            schedule = json.loads((nfl / "schedules" / f"{season}.json").read_text(encoding="utf-8"))
+            schedule = json.loads((repo / "data-canonical" / "nfl" / "schedules" / f"{season}.json").read_text(encoding="utf-8"))
             rosters = {int(p.stem): json.loads(p.read_text(encoding="utf-8"))
                        for p in sorted((repo / "data-canonical" / "nfl" / "weekly-rosters" / str(season)).glob("*.json"))}
             expected = expected_population_keys(season, injuries=injuries, rosters=rosters, schedule=schedule,
