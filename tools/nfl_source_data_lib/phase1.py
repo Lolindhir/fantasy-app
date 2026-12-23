@@ -89,6 +89,11 @@ def _scalar(value: Any) -> int | float | str | bool | None:
         return text
 
 
+def _week_owner():
+    import canonical_routing
+    return canonical_routing
+
+
 def _canonical_partition(
     repo_root: Path,
     dataset: Dataset,
@@ -99,8 +104,9 @@ def _canonical_partition(
     payload: dict[str, Any],
     force: bool,
     approved_snap_pfr_bindings: frozenset[tuple[str, str]] = frozenset(),
+    path_override: Path | None = None,
 ) -> tuple[Path, dict[str, Any], bool]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / relative_path
+    path = path_override or repo_root / DATA_SOURCE_ROOT / "nfl" / relative_path
     effective, preserved = effective_partition_payload(
         dataset,
         path=path,
@@ -1148,6 +1154,8 @@ def _build_snap_counts(
                 payload=payload,
                 force=force,
                 approved_snap_pfr_bindings=approved_snap_pfr_bindings,
+                # #1618 M4a-1: the family owner resolves the route (a wrong route fails closed).
+                path_override=_week_owner().week_partition_path(repo_root, "nfl/snap-counts", season, week),
             )
             outputs.append((path, effective))
             preserved += int(was_preserved)

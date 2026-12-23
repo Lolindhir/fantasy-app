@@ -53,7 +53,10 @@ class CleanRootProbeTests(unittest.TestCase):
         return hook(root, existing, extra) if hook else "stable"
 
     def check_isolation(self, root: Path):
-        self.assertTrue((root / "data-source").is_symlink())
+        # Real route directories (strict family owner), never a symlinked root.
+        self.assertTrue((root / "data-source").is_dir() and not (root / "data-source").is_symlink())
+        self.assertTrue((root / "data-source" / "nfl").is_dir())
+        self.assertFalse((root / "data-source" / "nfl").is_symlink())
         self.assertTrue((root / "data-meta").is_symlink())
         self.assertNotEqual(root.resolve(), self.root.resolve())
 
@@ -634,7 +637,7 @@ class ScheduleOutlookCandidateRestoreTests(unittest.TestCase):
         def preview(shadow, league, year):
             self.assertEqual(LEAGUE, league)
             self.assertEqual(2024, year)
-            self.assertTrue((shadow / "data-source").is_symlink())
+            self.assertTrue((shadow / "data-source").is_dir() and not (shadow / "data-source").is_symlink())
             self.assertTrue((shadow / "data-meta").is_symlink())
             self.assertFalse((shadow / "public/data/Players.json").exists())
             self.assertEqual(

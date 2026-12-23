@@ -498,7 +498,7 @@ class SourceDataReadinessTests(unittest.TestCase):
             "data-source/providers/nflverse/snap-counts/metadata-2013.json",
             {"availabilityStatus": "available"},
         )
-        self.write_json("data-source/nfl/snap-counts/2013/1.json", {"Season": 2013, "Week": 1})
+        self.write_json("data-canonical/nfl/snap-counts/2013/1.json", {"Season": 2013, "Week": 1})
 
         with patch.dict(
             HISTORICAL_BANDS,

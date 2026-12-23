@@ -276,6 +276,7 @@ class DeterminismTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             nfl = root / "data-source" / "nfl"
+            (root / "data-canonical" / "nfl" / "snap-counts").mkdir(parents=True)
             (nfl / "schedules").mkdir(parents=True)
             (nfl / "game-finality").mkdir(parents=True)
             games = [game(1, "AAA", "BBB")]

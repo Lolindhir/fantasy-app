@@ -234,3 +234,54 @@ class DraftOwnerTests(unittest.TestCase):
         self.put(DATA_SOURCE_ROOT, 2025)
         with self.assertRaises(CombineRoutingError):
             production_draft_paths(self.root, {2025})
+
+
+class WeekFamilyOwnerTests(unittest.TestCase):
+    """#1618 M4a-1: the week-partitioned snap-counts family has one route and a strict reader."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+
+    def put(self, base, week=1, season=2024):
+        path = self.root / base / "nfl/snap-counts" / str(season) / f"{week:02d}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}", encoding="utf-8")
+        return path
+
+    def test_reader_returns_canonical_files_sorted(self):
+        from canonical_routing import week_partition_files
+        self.put(DATA_CANONICAL_ROOT, 2)
+        self.put(DATA_CANONICAL_ROOT, 1)
+        files = week_partition_files(self.root, "nfl/snap-counts", 2024)
+        self.assertEqual(["01.json", "02.json"], [p.name for p in files])
+        self.assertTrue(all(DATA_CANONICAL_ROOT in p.parts for p in files))
+
+    def test_reader_rejects_legacy_family(self):
+        from canonical_routing import week_partition_files, week_partition_read_path
+        self.put(DATA_SOURCE_ROOT)
+        with self.assertRaises(CombineRoutingError):
+            week_partition_files(self.root, "nfl/snap-counts", 2024)
+        with self.assertRaises(CombineRoutingError):
+            week_partition_read_path(self.root, "nfl/snap-counts", 2024, 1)
+
+    def test_reader_rejects_double_route(self):
+        from canonical_routing import week_partition_read_path
+        self.put(DATA_CANONICAL_ROOT)
+        self.put(DATA_SOURCE_ROOT)
+        with self.assertRaises(CombineRoutingError):
+            week_partition_read_path(self.root, "nfl/snap-counts", 2024, 1)
+
+    def test_reader_rejects_absent_family_directory(self):
+        from canonical_routing import week_partition_read_path
+        with self.assertRaises(CombineRoutingError):
+            week_partition_read_path(self.root, "nfl/snap-counts", 2024, 1)
+
+    def test_writer_rejects_wrong_route_and_targets_canonical(self):
+        from canonical_routing import week_partition_path
+        target = week_partition_path(self.root, "nfl/snap-counts", 2024, 3)
+        self.assertEqual(self.root / DATA_CANONICAL_ROOT / "nfl/snap-counts/2024/03.json", target)
+        self.put(DATA_SOURCE_ROOT)
+        with self.assertRaises(CombineRoutingError):
+            week_partition_path(self.root, "nfl/snap-counts", 2024, 3)

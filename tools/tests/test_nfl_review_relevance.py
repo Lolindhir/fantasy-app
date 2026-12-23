@@ -88,6 +88,7 @@ class RelevanceClassificationTests(unittest.TestCase):
     def population(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / "data-canonical/nfl/draft").mkdir(parents=True)
             write(root, f"nfl/rosters/{SEASON}.json", {"Records": [row("fant", "RB"), row("line", "OT")]})
             return population_evidence(root, SEASON)
 

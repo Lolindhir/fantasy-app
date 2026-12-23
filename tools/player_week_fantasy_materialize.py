@@ -66,6 +66,7 @@ from player_week_fantasy import (
     build_scoring_profile_identity,
     derive_actual_points,
 )
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from league_metadata import data_meta_root, default_league_id
 
@@ -255,7 +256,7 @@ def _current_partition_records(
     season: int,
     week: int,
 ) -> list[dict[str, Any]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / relative_path / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, f"nfl/{relative_path}", season, week)
     payload = _require_object(path)
     if payload.get("Season") != season or payload.get("Week") != week:
         raise ValueError(f"Current-season canonical partition season/week mismatch: {path}")

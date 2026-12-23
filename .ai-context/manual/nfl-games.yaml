@@ -197,7 +197,7 @@ futureGameDetailDirection:
       interpret but must not independently reimplement the shared formula.
   teamSnapUsagePreview:
     status: historical-read-only-preview;team-snap-core-published
-    input: data-source/nfl/snap-counts/<season>/<week>.json
+    input: data-canonical/nfl/snap-counts/<season>/<week>.json
     identity: GameID + Team + Offense/Defense/SpecialTeams
     calculation: >-
       Infer an integer team play count for each of the three units only if
@@ -687,7 +687,7 @@ futureGameDetailDirection:
       detailSchemaVersion: 2
       readInputs:
         - data-source/nfl/player-stats/<season>/<week>.json
-        - data-source/nfl/snap-counts/<season>/<week>.json
+        - data-canonical/nfl/snap-counts/<season>/<week>.json
       gameWeekSelection: >-
         The canonical nfl-games season index supplies the Week for the requested
         GameID. Only that single weekly player-stats and snap-counts partition

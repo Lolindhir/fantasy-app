@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Sequence
 
 from data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
+from canonical_routing import mirror_data_roots
 from historical_pwf_batch import discover_scored_weeks, materialize_historical
 from team_week_performance_materialize import materialize as materialize_twp
 
@@ -84,11 +85,15 @@ def select_targets(
 
 def _stage(root: Path, destination: Path) -> None:
     """Symlink immutable input readers; copy only owned Derived output products."""
-    for name in (DATA_SOURCE_ROOT, DATA_META_ROOT, "public"):
+    for name in (DATA_META_ROOT, "public"):
         source = root / name
         if not source.is_dir():
             raise ValueError(f"Missing source input directory: {source}")
         (destination / name).symlink_to(source, target_is_directory=True)
+    source_root = root / DATA_SOURCE_ROOT
+    if not source_root.is_dir():
+        raise ValueError(f"Missing source input directory: {source_root}")
+    mirror_data_roots(root, destination)
     derived = destination / DATA_DERIVED_ROOT
     derived.mkdir()
     for product in ("player-week-fantasy", "team-week-performance"):

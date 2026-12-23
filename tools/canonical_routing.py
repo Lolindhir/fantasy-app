@@ -21,7 +21,11 @@ else:
 
 COMBINE_DATASET = "nfl/combine"
 DRAFT_DATASET = "nfl/draft"
+SNAP_DATASET = "nfl/snap-counts"
+STATS_DATASET = "nfl/player-stats"
 _FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET})
+# Week-partitioned families: <root>/nfl/<family>/<season>/<week:02d>.json (#1618 M4a).
+_WEEK_FAMILIES = frozenset({SNAP_DATASET, STATS_DATASET})
 _SEASON_FILE = re.compile(r"([1-9][0-9]{3})\.json")
 _COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
@@ -60,6 +64,21 @@ class FamilyRouting:
         root = DATA_SOURCE_ROOT if legacy else DATA_CANONICAL_ROOT
         return Path(root, *dataset.split("/"), f"{season}.json")
 
+    def week_path(self, dataset: str, season: int, week: int) -> Path:
+        if dataset not in _WEEK_FAMILIES:
+            raise ValueError(f"Unsupported canonical week dataset: {dataset!r}")
+        _season(season)
+        if type(week) is not int or not 1 <= week <= 99:
+            raise ValueError(f"Invalid canonical week: {week!r}")
+        return self.family_dir(dataset) / str(season) / f"{week:02d}.json"
+
+    def family_dir(self, dataset: str) -> Path:
+        """Family directory on the family's route (week families take no per-season exceptions)."""
+        if dataset not in _WEEK_FAMILIES:
+            raise ValueError(f"Unsupported canonical week dataset: {dataset!r}")
+        root = DATA_SOURCE_ROOT if self.mode is RouteMode.LEGACY else DATA_CANONICAL_ROOT
+        return Path(root, *dataset.split("/"))
+
 
 # #1618 M3b: the whole Combine family is canonical (data-canonical/nfl/combine/<season>.json).
 # There is no legacy exception left; a season under data-source is a wrong route and fails closed,
@@ -71,6 +90,20 @@ COMBINE_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 # Writer and every reader resolve the path through this module only (production_draft_paths,
 # existing_draft_partition); a season on the wrong route or on both routes fails closed.
 DRAFT_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+
+
+# #1618 M4a-1: the NFL snap-counts family (data-canonical/nfl/snap-counts/<season>/<week>.json).
+SNAP_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+# #1618 M4a-2 flips this to CANONICAL together with the 587 player-stats files.
+STATS_ROUTING = FamilyRouting(RouteMode.LEGACY)
+
+
+def _week_routing(dataset: str) -> FamilyRouting:
+    # Resolved at call time so a replay checkout of a fixed pre-move commit can patch the routing.
+    routes = {SNAP_DATASET: SNAP_ROUTING, STATS_DATASET: STATS_ROUTING}
+    if dataset not in routes:
+        raise ValueError(f"Unsupported canonical week dataset: {dataset!r}")
+    return routes[dataset]
 
 
 class CombineRoutingError(ValueError):
@@ -263,6 +296,9 @@ def existing_draft_partition(
     if found and found[0] != target:
         raise CombineRoutingError(
             f"Draft season {season} is on the wrong route: found {found[0]}, expected {target}")
+    if not found and not _real_route(repo_root, target.parent).is_dir():
+        # #1618 M4a review condition 1: an absent family directory is a route error, not an empty family.
+        raise CombineRoutingError(f"Draft family directory is absent on its route: {target.parent}")
     return target if found else None
 
 
@@ -309,3 +345,132 @@ def production_family_paths(
             f"New {dataset} season(s) {new} have no approved route: the family is in a partial "
             "transition, so an unlisted season could land on either route (#1618).")
     return MappingProxyType(paths)
+
+
+def _week_family_dir(
+    repo_root: Path, dataset: str, routing: FamilyRouting, *, require_family: bool,
+) -> Path:
+    """Fail closed unless the week family lives on exactly its own route.
+
+    A family directory on the wrong route, or on both routes, always raises. A family directory
+    that is absent on the correct route raises only for readers (``require_family``): a missing
+    week is "not yet published" only inside an existing family, never because a checkout or a
+    route change hid the whole family (#1618 M4a review condition 1).
+    """
+    target = _real_route(repo_root, routing.family_dir(dataset))
+    own_root = DATA_SOURCE_ROOT if routing.mode is RouteMode.LEGACY else DATA_CANONICAL_ROOT
+    other_root = DATA_CANONICAL_ROOT if own_root == DATA_SOURCE_ROOT else DATA_SOURCE_ROOT
+    other = _real_route(repo_root, Path(other_root, *dataset.split("/")))
+    if other.exists():
+        raise CombineRoutingError(
+            f"{dataset} family is on the wrong route or on both routes: found {other}, expected {target}")
+    if target.exists() and not target.is_dir():
+        raise CombineRoutingError(f"{dataset} route is not a directory: {target}")
+    if require_family and not target.is_dir():
+        raise CombineRoutingError(
+            f"{dataset} family directory is absent on its route ({target}); refusing to read it as "
+            "empty (missing checkout or wrong route)")
+    return target
+
+
+def week_partition_path(
+    repo_root: Path, dataset: str, season: int, week: int, routing: "FamilyRouting | None" = None,
+) -> Path:
+    """Writer owner: the path of one week partition (wrong or double route raises)."""
+    routing = routing or _week_routing(dataset)
+    _week_family_dir(repo_root, dataset, routing, require_family=False)
+    return _real_route(repo_root, routing.week_path(dataset, season, week))
+
+
+def existing_week_partition(
+    repo_root: Path, dataset: str, season: int, week: int, routing: "FamilyRouting | None" = None,
+) -> "Path | None":
+    """Reader owner: the week partition, or None when this week is absent on the correct route."""
+    routing = routing or _week_routing(dataset)
+    _week_family_dir(repo_root, dataset, routing, require_family=True)
+    path = _real_route(repo_root, routing.week_path(dataset, season, week))
+    return path if path.is_file() else None
+
+
+def week_partition_dir(
+    repo_root: Path, dataset: str, season: int, routing: "FamilyRouting | None" = None,
+) -> "Path | None":
+    """Reader owner: the season directory of a week family, or None for a season without data."""
+    routing = routing or _week_routing(dataset)
+    _week_family_dir(repo_root, dataset, routing, require_family=True)
+    _season(season)
+    season_dir = _real_route(repo_root, routing.family_dir(dataset) / str(season))
+    return season_dir if season_dir.is_dir() else None
+
+
+def week_partition_files(
+    repo_root: Path, dataset: str, season: int, routing: "FamilyRouting | None" = None,
+) -> "list[Path]":
+    """Reader owner: every week partition file of one season (empty for a season without data)."""
+    season_dir = week_partition_dir(repo_root, dataset, season, routing)
+    if season_dir is None:
+        return []
+    files = []
+    for path in sorted(season_dir.iterdir()):
+        if path.is_symlink() or not path.is_file() or not re.fullmatch(r"[0-9]{2}\.json", path.name):
+            raise CombineRoutingError(f"Unexpected {dataset} route entry: {path}")
+        files.append(path)
+    return files
+
+
+def family_relative_root(canonical: str) -> str:
+    """Repository-relative root of an NFL canonical family by its short name (readiness/tooling)."""
+    dataset = f"nfl/{canonical}"
+    if dataset in _WEEK_FAMILIES:
+        return _week_routing(dataset).family_dir(dataset).as_posix()
+    return (Path(DATA_SOURCE_ROOT) / dataset).as_posix()
+
+
+def week_partition_read_path(
+    repo_root: Path, dataset: str, season: int, week: int, routing: "FamilyRouting | None" = None,
+) -> Path:
+    """Reader owner for callers that report a missing week themselves (path may not exist).
+
+    The family check is strict, so a missing family or a wrong route raises here and a missing
+    week inside an existing family is left to the caller's own fail-closed or optional handling.
+    """
+    routing = routing or _week_routing(dataset)
+    _week_family_dir(repo_root, dataset, routing, require_family=True)
+    return _real_route(repo_root, routing.week_path(dataset, season, week))
+
+
+def mirror_data_roots(source_root: Path, destination: Path, *, canonical: bool = True) -> None:
+    """Stage read-only data roots in a scratch checkout for strict family readers.
+
+    The family owner rejects a symlink anywhere on a partition route, so data-source
+    and data-source/nfl become real directories with symlinked children, the week
+    families (their routes are checked on both sides) and the reserved data-canonical
+    root are mirrored with hardlinks (copy as fallback).
+    """
+    import os
+    import shutil
+
+    from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
+
+    def _link_or_copy(src: str, dst: str) -> None:
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
+
+    family_names = {SNAP_DATASET.split("/", 1)[1], STATS_DATASET.split("/", 1)[1]}
+    base = Path(DATA_SOURCE_ROOT)
+    for rel in (base, base / "nfl"):
+        (destination / rel).mkdir(parents=True, exist_ok=True)
+        if not (source_root / rel).is_dir():
+            continue
+        for child in sorted((source_root / rel).iterdir()):
+            if rel == base and child.name == "nfl":
+                continue
+            if rel == base / "nfl" and child.name in family_names and child.is_dir():
+                shutil.copytree(child, destination / rel / child.name, copy_function=_link_or_copy)
+                continue
+            (destination / rel / child.name).symlink_to(child, target_is_directory=child.is_dir())
+    if canonical and (source_root / DATA_CANONICAL_ROOT).is_dir():
+        shutil.copytree(source_root / DATA_CANONICAL_ROOT, destination / DATA_CANONICAL_ROOT,
+                        copy_function=_link_or_copy)

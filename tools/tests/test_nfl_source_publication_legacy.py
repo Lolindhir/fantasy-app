@@ -89,6 +89,10 @@ class LegacyPublicationTests(unittest.TestCase):
                     "data-canonical/nfl/rosters/2024.json",       # other family
                     "data-canonical/nfl/draft/sub/2024.json",     # draft subfolder
                     "data-canonical/nfl/draft/2024.json\nx",      # draft embedded newline
+                    "data-canonical/nfl/snap-counts/2024.json",   # snaps need a week level
+                    "data-canonical/nfl/snap-counts/2024/1.json", # week needs two digits
+                    "data-canonical/nfl/snap-counts/2024/01/x.json",  # snaps subfolder
+                    "data-canonical/nfl/snap-counts/2024/01.json\nx",  # snaps embedded newline
                     "data-canonical/nfl/combine2/2024.json"):
             with self.subTest(path=bad):
                 path = self.put(bad)
@@ -102,10 +106,12 @@ class LegacyPublicationTests(unittest.TestCase):
         self.put("data-canonical/nfl/combine/2024.json")
         self.put("data-canonical/nfl/combine/2027.json")
         self.put("data-canonical/nfl/draft/2026.json")
+        self.put("data-canonical/nfl/snap-counts/2026/03.json")
         self.assert_status(0, self.run_helper("stage_canonical_write_set"))
         staged = set(self.git("diff", "--cached", "--name-only").split())
         self.assertEqual({"data-canonical/nfl/combine/2024.json", "data-canonical/nfl/draft/2026.json",
-                          "data-canonical/nfl/combine/2027.json", "data-source/nfl/new.json"}, staged)
+                          "data-canonical/nfl/combine/2027.json", "data-source/nfl/new.json",
+                          "data-canonical/nfl/snap-counts/2026/03.json"}, staged)
         self.git("reset", "-q")
         # The Combine family is not staged outside the full scope.
         self.assert_status(0, self.run_helper("stage_canonical_write_set", "game-finality"))
@@ -113,7 +119,7 @@ class LegacyPublicationTests(unittest.TestCase):
         self.git("reset", "-q")
         # A pre-staged foreign path (other family, subfolder) fails the staged-diff check.
         for foreign in ("data-canonical/nfl/rosters/2025.json", "data-canonical/nfl/combine/sub/2025.json",
-                        "data-canonical/nfl/draft/sub/2025.json"):
+                        "data-canonical/nfl/draft/sub/2025.json", "data-canonical/nfl/snap-counts/2025/sub/01.json"):
             with self.subTest(path=foreign):
                 self.put(foreign)
                 self.git("add", "--", foreign)
@@ -131,7 +137,11 @@ class LegacyPublicationTests(unittest.TestCase):
         draft_directory = DRAFT_ROUTING.relative_path(DRAFT_DATASET, 2024).parent.as_posix()
         self.assertEqual(RouteMode.CANONICAL, DRAFT_ROUTING.mode)
         self.assertIn(f'canonical_draft_dir="{draft_directory}"', text)
-        self.assertIn("canonical_combine_pattern='^data-canonical/nfl/(combine|draft)/[0-9]{4}\\.json$'", text)
+        from canonical_routing import SNAP_DATASET, SNAP_ROUTING
+        self.assertEqual(RouteMode.CANONICAL, SNAP_ROUTING.mode)
+        snap_directory = SNAP_ROUTING.family_dir(SNAP_DATASET).as_posix()
+        self.assertIn(f'canonical_snap_dir="{snap_directory}"', text)
+        self.assertIn("canonical_combine_pattern='^data-canonical/nfl/((combine|draft)/[0-9]{4}|snap-counts/[0-9]{4}/[0-9]{2})\\.json$'", text)
         # No season is left on the legacy route.
         self.assertTrue(all(COMBINE_ROUTING.relative_path(COMBINE_DATASET, year).parts[0] == "data-canonical"
                             for year in range(2000, 2100)))

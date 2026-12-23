@@ -277,6 +277,7 @@ class AmbiguousEvidenceTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             partition = Path(tmp) / "data-source/nfl/player-stats/2026"
+            (Path(tmp) / "data-canonical/nfl/snap-counts").mkdir(parents=True)
             partition.mkdir(parents=True)
             records = [
                 {"CanonicalPlayerID": cid, "SeasonType": "REG", "Stats": {}, "Position": "CB"} for cid in ("A", "B")

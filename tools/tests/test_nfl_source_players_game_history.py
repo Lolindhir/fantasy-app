@@ -59,11 +59,11 @@ class GameHistoryFixture:
         write(self.root, f"data-source/nfl/player-stats/{SEASON}/02.json", {"Season": SEASON, "Week": 2, "Records": [
             stat_row(RB, "SF", "2026_02_LA_SF", 2, "RB", carries=5, rushing_yards=11),
         ]})
-        write(self.root, f"data-source/nfl/snap-counts/{SEASON}/01.json", {"Season": SEASON, "Week": 1, "Records": [
+        write(self.root, f"data-canonical/nfl/snap-counts/{SEASON}/01.json", {"Season": SEASON, "Week": 1, "Records": [
             {"CanonicalPlayerID": RB, "GameID": "2026_01_SF_LA", "GameType": "REG", "Team": "SF", "OffenseSnaps": 20, "OffensePct": 0.33},
             {"CanonicalPlayerID": QB, "GameID": "2026_01_SF_LA", "GameType": "REG", "Team": "LA", "OffenseSnaps": 60, "OffensePct": 1.0},
         ]})
-        write(self.root, f"data-source/nfl/snap-counts/{SEASON}/02.json", {"Season": SEASON, "Week": 2, "Records": [
+        write(self.root, f"data-canonical/nfl/snap-counts/{SEASON}/02.json", {"Season": SEASON, "Week": 2, "Records": [
             # special-teams-only player without a stat line: a played game with zero points
             {"CanonicalPlayerID": QB, "GameID": "2026_02_LA_SF", "GameType": "REG", "Team": "LA", "OffenseSnaps": 0, "OffensePct": 0.0},
         ]})

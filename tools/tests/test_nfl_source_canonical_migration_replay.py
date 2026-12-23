@@ -88,7 +88,8 @@ def historical_checkout(base: str):
     # current materializer must resolve them through the LEGACY route (#1618 M3a).
     # The same holds for the Draft family before M4 (#1618).
     with mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.DRAFT_ROUTING", FamilyRouting(RouteMode.LEGACY)):
+            mock.patch("canonical_routing.DRAFT_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
+            mock.patch("canonical_routing.SNAP_ROUTING", FamilyRouting(RouteMode.LEGACY)):
         with scratch_checkout(base) as root:
             yield root
 
