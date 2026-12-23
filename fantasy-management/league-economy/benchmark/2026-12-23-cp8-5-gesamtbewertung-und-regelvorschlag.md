@@ -14,7 +14,7 @@ Kennzeichnung in diesem Papier:
 
 ## 1. Ergebnis in einem Satz
 
-Empfohlen wird **System A**: jährliches Leistungs-Salary für Veteranen, dreijährige Rookie-Verträge, **volle Anrechnung aller gehaltenen Spieler**, **45 Kaderplätze**, Cap aus dem Markt mit Faktor 0,9, voll ab 2028 (2027 Vorbereitung), **kein Dead Cap**. Die einzige ernsthafte Alternative ist das einfachere **S0 mit 45 Plätzen** (heutiges Salary, nur mehr Plätze).
+Empfohlen wird **System A**: jährliches Leistungs-Salary für Veteranen, dreijährige Rookie-Verträge, **volle Anrechnung aller gehaltenen Spieler**, **45 Kaderplätze**, Cap aus dem Markt mit Faktor 0,9, **kein Dead Cap**. Die einzige ernsthafte Alternative ist das einfachere **S0 mit 45 Plätzen** (heutiges Salary, nur mehr Plätze).
 
 ## 2. Vergleich der Systeme
 
@@ -79,9 +79,8 @@ Nachtest Übergangsfaktor (CP8.5, `2026-12-23-cp8-5-phasein-aggregate.json`): Ei
 ### 3.4 Salary Cap
 
 - Cap = Summe der Gehälter der besten (20 × Teamzahl) Spieler im Markt × 0,9 / Teamzahl [Empfehlung für den Faktor; die Herleitung aus dem Markt ist bestätigt].
-- **Zeitplan [Robert, 23.12.2026]:** Das neue System greift **voll ab 2028** mit Faktor 0,9. 2027 ist Vorbereitungsjahr. Die Beispiele für die Liga (CP8.4) zeigen trotzdem, wie das System auf die heutigen Kader wirken würde, wenn es sofort gälte.
-- Für 2027 [Empfehlung; offen]: heutiges Salary unverändert, aber schon **45 Plätze**. Das ist in Sleeper sofort umsetzbar und senkt den Vorsprung starker Kader bereits deutlich (S0 mit 45 Plätzen: 13,3 statt 28,5 in J1-5). Ohne diesen Schritt entspricht 2027 einem lockeren Übergang, der laut Nachtest starke Kader länger vorn lässt. Die Simulation bildet nicht ab, dass Teams sich auf eine angekündigte Regel vorbereiten; das spricht für die Ankündigung.
-- Rookie-Übergang bei Start 2028: Jahrgänge 2025 bis 2027 bekommen rückwirkend Rookie-Verträge (2025 ist 2028 schon im Veteranen-Salary, 2026 im Vertragsjahr 3, 2027 im Vertragsjahr 2).
+- **Start [Robert, 23.12.2026]:** Zuerst legt sich die Liga auf das Modell fest, den Start entscheidet sie danach getrennt. Robert bevorzugt den vollen Start 2028. Optionen, Übergangslast je Team und Spielerbeispiele: `2026-12-23-cp8-6-beispiele-und-startoptionen.md`. Empfehlung dort: 2027 heutiges Salary mit 45 Plätzen, neues System voll ab 2028 [Empfehlung; offen].
+- Rookie-Übergang: alle Rookies seit 2025 bekommen beim Start rückwirkend Rookie-Verträge, als wären sie unter dem neuen System gedraftet.
 - Geprüft wird an der **Cap Deadline** mit den neuen Gehältern: Summe aller gehaltenen Spieler ≤ Cap [Empfehlung].
 - Die App zeigt je Team Summe, Cap und Raum. Sleeper kennt keinen Cap; der Commissioner prüft.
 
@@ -106,7 +105,7 @@ B (Dead Cap) und C (mehrjährige Verträge) werden nicht empfohlen.
 ## 5. Offene Ligaentscheidungen
 
 1. Kadergröße: Robert hat 45 gewählt (23.12.2026); die Liga bestätigt im Gesamtpaket.
-2. Start: Robert will das System voll ab 2028. Offen: gelten 2027 schon 45 Plätze (Empfehlung ja)?
+2. Start und Übergang (zweiter Schritt): Optionen a) bis e) in CP8.6, Empfehlung c), Robert bevorzugt 2028.
 3. Was passiert, wenn ein Team an der Cap Deadline über dem Cap liegt (Sanktion, Frist, Zwangs-Cut durch den Commissioner). Wird hier bewusst nicht vorgeschlagen.
 4. Wird der Cap auch während der Saison geprüft (z. B. bei Free-Agent-Adds)? Heute nur am Stichtag.
 5. Zählen IR- und Taxi-Spieler voll? Empfehlung ja, damit es keine Lücke gibt.
