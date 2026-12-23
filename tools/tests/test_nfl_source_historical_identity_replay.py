@@ -35,7 +35,7 @@ POSITIONS = {"QB", "RB", "WR", "TE", "FB", "K"}
 def snapshot(root: Path) -> dict[str, str]:
     """Hash all canonical NFL and source-audit outputs; raw evidence is input."""
     result = {}
-    for directory in ("data-source/nfl", "data-source/audits"):
+    for directory in ("data-source/nfl", "data-source/audits", "data-canonical/nfl"):
         for path in sorted((root / directory).rglob("*.json")):
             digest = hashlib.sha256()
             with path.open("rb") as handle:
@@ -1214,7 +1214,8 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             draft_path = root / f"data-source/nfl/draft/{season}.json"
             draft_index = _draft_index({season: json.loads(draft_path.read_text(encoding="utf-8"))})
             for path in changed:
-                if path == f"data-source/nfl/combine/{season}.json" or path.startswith(
+                if path in (f"data-source/nfl/combine/{season}.json",
+                            f"data-canonical/nfl/combine/{season}.json") or path.startswith(
                         f"data-source/nfl/snap-counts/{season}/"):
                     if not (SOURCE / path).exists() or not (root / path).exists():
                         continue
