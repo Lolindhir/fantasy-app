@@ -25,7 +25,11 @@ SNAP_DATASET = "nfl/snap-counts"
 STATS_DATASET = "nfl/player-stats"
 ROSTER_DATASET = "nfl/weekly-rosters"
 FUMBLE_DATASET = "nfl/special-teams-fumble-events"
-_FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET})
+SEASON_ROSTER_DATASET = "nfl/rosters"
+QBR_DATASET = "nfl/qbr-week"
+LONG_GAINS_DATASET = "nfl/player-game-long-gains"
+# Season-file families: <root>/nfl/<family>/<season>.json (#1618 M4b-2 adds rosters, qbr-week, long gains).
+_FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET, SEASON_ROSTER_DATASET, QBR_DATASET, LONG_GAINS_DATASET})
 # Week-partitioned families: <root>/nfl/<family>/<season>/<week:02d>.json (#1618 M4a).
 _WEEK_FAMILIES = frozenset({SNAP_DATASET, STATS_DATASET, ROSTER_DATASET, FUMBLE_DATASET})
 _SEASON_FILE = re.compile(r"([1-9][0-9]{3})\.json")
@@ -101,6 +105,22 @@ STATS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 # #1618 M4b-1: weekly rosters and special-teams fumble events follow the same week-family owner.
 ROSTER_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 FUMBLE_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+
+
+# #1618 M4b-2: season-file families follow the Combine/Draft owner (one <season>.json per season).
+SEASON_ROSTER_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+QBR_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+LONG_GAINS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+
+
+def _season_routing(dataset: str) -> FamilyRouting:
+    # Resolved at call time so a replay checkout of a fixed pre-move commit can patch the routing.
+    routes = {COMBINE_DATASET: COMBINE_ROUTING, DRAFT_DATASET: DRAFT_ROUTING,
+              SEASON_ROSTER_DATASET: SEASON_ROSTER_ROUTING, QBR_DATASET: QBR_ROUTING,
+              LONG_GAINS_DATASET: LONG_GAINS_ROUTING}
+    if dataset not in routes:
+        raise ValueError(f"Unsupported canonical season dataset: {dataset!r}")
+    return routes[dataset]
 
 
 def _week_routing(dataset: str) -> FamilyRouting:
@@ -282,30 +302,74 @@ def production_draft_paths(
     return production_family_paths(repo_root, DRAFT_DATASET, routing or DRAFT_ROUTING, seasons)
 
 
-def existing_draft_partition(
-    repo_root: Path, season: int, routing: "FamilyRouting | None" = None,
+def existing_season_partition(
+    repo_root: Path, dataset: str, season: int, routing: "FamilyRouting | None" = None,
 ) -> "Path | None":
-    """Reader owner: the accepted Draft partition of one season, or None when it does not exist.
+    """Reader owner: the accepted partition of one season, or None when it does not exist.
 
     None means absent on the CORRECT route only. A file on the wrong route, or on both routes,
-    raises, so a reader can never silently see an empty Draft after a route change.
+    raises, so a reader can never silently see an empty family after a route change.
     """
     _season(season)
-    target = repo_root / (routing or DRAFT_ROUTING).relative_path(DRAFT_DATASET, season)
+    routing = routing or _season_routing(dataset)
+    target = repo_root / routing.relative_path(dataset, season)
     found = []
     for root in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
-        path = _real_route(repo_root, Path(root, *DRAFT_DATASET.split("/"), f"{season}.json"))
+        path = _real_route(repo_root, Path(root, *dataset.split("/"), f"{season}.json"))
         if path.is_file():
             found.append(path)
     if len(found) > 1:
-        raise CombineRoutingError(f"Draft season {season} exists on both routes")
+        raise CombineRoutingError(f"{dataset} season {season} exists on both routes")
     if found and found[0] != target:
         raise CombineRoutingError(
-            f"Draft season {season} is on the wrong route: found {found[0]}, expected {target}")
+            f"{dataset} season {season} is on the wrong route: found {found[0]}, expected {target}")
     if not found and not _real_route(repo_root, target.parent).is_dir():
         # #1618 M4a review condition 1: an absent family directory is a route error, not an empty family.
-        raise CombineRoutingError(f"Draft family directory is absent on its route: {target.parent}")
+        raise CombineRoutingError(f"{dataset} family directory is absent on its route: {target.parent}")
     return target if found else None
+
+
+def existing_draft_partition(
+    repo_root: Path, season: int, routing: "FamilyRouting | None" = None,
+) -> "Path | None":
+    return existing_season_partition(repo_root, DRAFT_DATASET, season, routing)
+
+
+def season_partition_path(
+    repo_root: Path, dataset: str, season: int, routing: "FamilyRouting | None" = None,
+) -> Path:
+    """Writer/reader-with-own-missing-handling owner: the path of one season file (may not exist).
+
+    A season file on the wrong route or on both routes raises; the family directory may be
+    absent (the writer creates it), a reader that needs a strict family uses existing_season_partition.
+    """
+    _season(season)
+    routing = routing or _season_routing(dataset)
+    relative = routing.relative_path(dataset, season)
+    other_root = DATA_SOURCE_ROOT if relative.parts[0] == DATA_CANONICAL_ROOT else DATA_CANONICAL_ROOT
+    other = _real_route(repo_root, Path(other_root, *dataset.split("/"), f"{season}.json"))
+    if other.exists():
+        raise CombineRoutingError(
+            f"{dataset} season {season} is on the wrong route or on both routes: found {other}, expected {relative}")
+    return _real_route(repo_root, relative)
+
+
+def season_family_dir(
+    repo_root: Path, dataset: str, routing: "FamilyRouting | None" = None,
+) -> Path:
+    """Reader owner: the family directory of a season-file family (strict: absent or wrong route raises)."""
+    routing = routing or _season_routing(dataset)
+    probe = routing.relative_path(dataset, 2000).parent
+    target = _real_route(repo_root, probe)
+    other_root = DATA_SOURCE_ROOT if probe.parts[0] == DATA_CANONICAL_ROOT else DATA_CANONICAL_ROOT
+    other = _real_route(repo_root, Path(other_root, *dataset.split("/")))
+    if other.exists():
+        raise CombineRoutingError(
+            f"{dataset} family is on the wrong route or on both routes: found {other}, expected {target}")
+    if not target.is_dir():
+        raise CombineRoutingError(
+            f"{dataset} family directory is absent on its route ({target}); refusing to read it as empty")
+    return target
 
 
 def production_family_paths(
@@ -438,6 +502,8 @@ def family_relative_root(canonical: str) -> str:
     dataset = f"nfl/{canonical}"
     if dataset in _WEEK_FAMILIES:
         return _week_routing(dataset).family_dir(dataset).as_posix()
+    if dataset in _FAMILIES:
+        return _season_routing(dataset).relative_path(dataset, 2000).parent.as_posix()
     return (Path(DATA_SOURCE_ROOT) / dataset).as_posix()
 
 

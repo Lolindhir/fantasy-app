@@ -14,7 +14,11 @@ canonical_stats_dir="data-canonical/nfl/player-stats"
 canonical_roster_dir="data-canonical/nfl/weekly-rosters"
 canonical_fumble_dir="data-canonical/nfl/special-teams-fumble-events"
 # #1618 M4a: the snap-counts and player-stats families are week partitioned: <season>/<week>.json, nothing else.
-canonical_combine_pattern='^data-canonical/nfl/((combine|draft)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\.json$'
+# #1618 M4b-2: the season-file families rosters, qbr-week and player-game-long-gains share the <year>.json shape.
+canonical_season_rosters_dir="data-canonical/nfl/rosters"
+canonical_qbr_dir="data-canonical/nfl/qbr-week"
+canonical_long_gains_dir="data-canonical/nfl/player-game-long-gains"
+canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\.json$'
 
 clean_source_worktree() {
   git clean -fd -- data-source
@@ -25,6 +29,9 @@ clean_source_worktree() {
   git clean -fd -- "$canonical_stats_dir"
   git clean -fd -- "$canonical_roster_dir"
   git clean -fd -- "$canonical_fumble_dir"
+  git clean -fd -- "$canonical_season_rosters_dir"
+  git clean -fd -- "$canonical_qbr_dir"
+  git clean -fd -- "$canonical_long_gains_dir"
 }
 
 # NUL-safe list of changed paths (no renames, every untracked file); paths with newlines or
@@ -68,6 +75,9 @@ stage_canonical_write_set() {
     [[ -d "$canonical_stats_dir" ]] && git add -- "$canonical_stats_dir"
     [[ -d "$canonical_roster_dir" ]] && git add -- "$canonical_roster_dir"
     [[ -d "$canonical_fumble_dir" ]] && git add -- "$canonical_fumble_dir"
+    [[ -d "$canonical_season_rosters_dir" ]] && git add -- "$canonical_season_rosters_dir"
+    [[ -d "$canonical_qbr_dir" ]] && git add -- "$canonical_qbr_dir"
+    [[ -d "$canonical_long_gains_dir" ]] && git add -- "$canonical_long_gains_dir"
   fi
   local path
   while IFS= read -r -d '' path; do

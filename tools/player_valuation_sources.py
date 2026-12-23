@@ -121,9 +121,10 @@ def team_bye_weeks(repo_root: Path, season: int) -> dict[str, int]:
 def _roster_records(repo_root: Path, season: int) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Season roster records plus each CanonicalPlayerID's team in the latest weekly roster."""
     nfl = repo_root / DATA_SOURCE_ROOT / "nfl"
-    path = nfl / "rosters" / f"{season}.json"
-    if not path.is_file():
-        raise SourceError(f"Canonical NFL roster missing for {season}: {path}")
+    path = canonical_routing.existing_season_partition(
+        repo_root, canonical_routing.SEASON_ROSTER_DATASET, season)
+    if path is None:
+        raise SourceError(f"Canonical NFL roster missing for {season}")
     records = list(read_json(path)["Records"])
     final_team: dict[str, str] = {}
     for weekly_path in sorted(canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, season),

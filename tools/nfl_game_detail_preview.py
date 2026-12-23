@@ -119,7 +119,8 @@ def preview(
             return None
         return json.loads(path.read_text(encoding="utf-8"))
 
-    gains = optional_json(nfl_source / "player-game-long-gains" / f"{season}.json")
+    gains = optional_json(canonical_routing.existing_season_partition(
+        repo_root, canonical_routing.LONG_GAINS_DATASET, season))
     stats = optional_json(canonical_routing.week_partition_read_path(
         repo_root, canonical_routing.STATS_DATASET, season, week))
     snaps = optional_json(canonical_routing.week_partition_read_path(
