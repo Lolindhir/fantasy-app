@@ -9,13 +9,13 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-const SOURCES={
+export const SOURCES={
  cp7e:['./cp7e_decision_quality.mjs','86b83786ac1d059e2c8215effda87ee66332479d'],
  core:['../salary/simulation/cp6r_45slot_trade_strategy.mjs','d874d24f3d109ec6711f39e9145ec7a98fa81425'],
  csv:['../salary/analyses/2026-10-05-salary-simulation-players.csv','96ef8deac5930ffc3dc84dbf12cbbf4719c58489'],
  probe:['./deadcap_contract_probe.mjs','053c027050339255e3f3df013fb16d4e09ca9ab2']
 };
-const read=([p,sha])=>{const b=readFileSync(new URL(p,import.meta.url));if(createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')!==sha)throw Error('source blob mismatch '+p);return b.toString('utf8');};
+export const read=([p,sha])=>{const b=readFileSync(new URL(p,import.meta.url));if(createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')!==sha)throw Error('source blob mismatch '+p);return b.toString('utf8');};
 const assert=(x,m)=>{if(!x)throw Error(m)};
 
 // price: v1 = today's 3-season performance salary (rookies 0); dyn = performance x positional criticality,
@@ -35,14 +35,14 @@ export const VARIANTS={
 // Kicker-to-FLEX was attempted but the frozen initial-roster chooser and coverage repair hard-code
 // one kicker; a valid sensitivity needs deeper kernel changes. Reported as a static salary-share check instead.
 
-function patchCore(core,cfg){
+export function patchCore(core,cfg){
  let s=core;const rep=(a,b,n=1)=>{assert(s.split(a).length===n+1,'core anchor '+a);s=s.split(a).join(b);};
  if(!cfg.crit)rep('ps.forEach((p,i)=>ranks[p.id]=.75+.5*Math.min((CURVES[pos][i]||0)/CREF,1));','ps.forEach((p,i)=>ranks[p.id]=1);');
  if(cfg.minimum==='flat')rep('p.price=Math.max(P,rnd(min+.5*P));','p.price=Math.max(P,min);');
  if(cfg.kflex){rep("const FLEX=new Set(['RB','WR','TE']);","const FLEX=new Set(['RB','WR','TE','K']);");rep('const FIXED={QB:2,RB:2,WR:2,TE:2,K:1};','const FIXED={QB:2,RB:2,WR:2,TE:2,K:0};');rep('.slice(0,4);\n if(flex.length!==4)','.slice(0,5);\n if(flex.length!==5)');}
  return s;
 }
-function buildKernel(src,cfg){
+export function buildKernel(src,cfg){
  const start=src.indexOf('function evaluate('),end=src.indexOf('\nconst [seed=11');
  assert(start>=0&&end>start,'source boundaries');
  let body=src.slice(start,end);
@@ -66,7 +66,11 @@ function buildKernel(src,cfg){
   rep("for(const [pos,n] of [['QB',2],['RB',2],['WR',2],['TE',2],['K',1]])","for(const [pos,n] of [['QB',2],['RB',2],['WR',2],['TE',2]])");
   rep("for(const p of pool.filter(p=>['RB','WR','TE'].includes(p.pos)&&!selected.has(p.id)).sort((a,b)=>b.realized-a.realized||a.id.localeCompare(b.id)).slice(0,4))","for(const p of pool.filter(p=>['RB','WR','TE','K'].includes(p.pos)&&!selected.has(p.id)).sort((a,b)=>b.realized-a.realized||a.id.localeCompare(b.id)).slice(0,5))");
  }
- return new Function('CFG','SWAP',body+'\nreturn evaluate;');
+ // CP8.2 hooks (inactive by default): decision skill ends at SKILLEND; KEEPWORLD keeps the season world in memory.
+ rep("const sigma=(t,channel)=>t.id===focus&&","const sigma=(t,channel,year)=>(year===undefined||year<SKILLEND)&&t.id===focus&&");
+ rep("base+sigma(t,channel)*signalNoise","base+sigma(t,channel,year)*signalNoise");
+ rep("years.push({year:Y,careerHash,","years.push({nw:KEEPWORLD?nextWorld:undefined,year:Y,careerHash,");
+ return new Function('CFG','SWAP','SKILLEND','KEEPWORLD',body+'\nreturn evaluate;');
 }
 
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
@@ -77,7 +81,7 @@ export function runVariant(sources,seed,seasons,id){
  const cfg=VARIANTS[id];assert(cfg,'unknown variant '+id);
  const core=patchCore(sources.core,cfg);
  const build=buildKernel(sources.cp7e,cfg);
- const lane=(swap,focus,skill)=>build(cfg,swap)(core,sources.csv,sources.probe,seed,seasons,30,cfg.slots,[id],focus,skill)[0];
+ const lane=(swap,focus,skill)=>build(cfg,swap,Infinity,false)(core,sources.csv,sources.probe,seed,seasons,30,cfg.slots,[id],focus,skill)[0];
  const control=lane(false,-1,'control'),swap=lane(true,-1,'control'),weakSkill=lane(false,5,'joint');
  const lanes={control,swap,weakSkill};
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
