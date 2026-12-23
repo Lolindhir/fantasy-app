@@ -45,12 +45,15 @@ export function season(seed,year,world,rosters,setup,salary,cap,rule,acq){
  const sal=new Map();teams.forEach((t,i)=>{for(const p of t.ids)sal.set(p.id,salary[i][p.id]??p.price);});
  const used=t=>t.ids.reduce((s,p)=>s+sal.get(p.id),0);
  const TEN=[.5,.3,.15,.05],since=new Map();teams.forEach((t,i)=>{for(const p of t.ids)since.set(p.id,acq?.[i]?.[p.id]??year);});
- const rate=id=>rule.T?TEN[Math.min(3,Math.max(0,year-(since.get(id)??year)))]:(rule.D??0);
+ // rule.T==='dl' (Robert, 2026-12-23): tenure = Cap Deadlines survived in the team. Kernel acquisitions happen in the
+ //   offseason before the Cap Deadline, so a roster player acquired in season Y has survived one deadline; in-season adds 0.
+ const added=new Set();
+ const rate=id=>!rule.T?(rule.D??0):TEN[Math.min(3,Math.max(0,added.has(id)?0:year-(since.get(id)??year)+(rule.T==='dl'?1:0)))];
  const deadFor=(s,id)=>rule.cap==='deadline'||rule.cap==='hard'?0:Math.max(rate(id)*s,(rule.F??0)*cap);
  // trim: Robert's variant - in-season dead cap only counts toward the in-season ceiling and expires at the Cap Deadline;
  //       no debt carries, but the payroll above the cap must be cut at the Cap Deadline, which then costs tenure-1 dead cap
  //       (30 %): next-year charge = 1.3 * max(0, salary - cap).
- const charge=(u,dead)=>rule.cap==='ov'?Math.max(0,u+dead-cap):rule.cap==='full'?dead+Math.max(0,u-cap):rule.cap==='trim'?1.3*Math.max(0,u-cap):0;
+ const charge=(u,dead)=>rule.cap==='ov'?Math.max(0,u+dead-cap):rule.cap==='full'?dead+Math.max(0,u-cap):rule.cap==='trim'?(rule.T==='dl'?1.5:1.3)*Math.max(0,u-cap):0;
  const own0=P.filter(p=>rosters.some(r=>r.includes(p.id)));
  const lambda=own0.reduce((s,p)=>s+p.mean,0)/own0.reduce((s,p)=>s+p.price,0);
  const owned=new Set(teams.flatMap(x=>x.ids.map(p=>p.id)));
@@ -79,7 +82,7 @@ export function season(seed,year,world,rosters,setup,salary,cap,rule,acq){
     if(!best)break;
     if(t.added.includes(d.id))t.reversals++;t.dead+=deadFor(sal.get(d.id),d.id);
     t.ids=t.ids.filter(x=>x.id!==d.id);owned.delete(d.id);sal.delete(d.id);
-    t.ids.push(best.p);owned.add(best.p.id);sal.set(best.p.id,best.p.price);since.set(best.p.id,year);
+    t.ids.push(best.p);owned.add(best.p.id);sal.set(best.p.id,best.p.price);since.set(best.p.id,year);added.add(best.p.id);
     t.claims++;t.claimValue+=best.p.mean-d.mean;t.maxOver=Math.max(t.maxOver,used(t)-cap);t.added.push(best.p.id);
    }
   }
@@ -94,7 +97,9 @@ const CELLS={'avg-low':['avg','low'],'high-high':['high','high']};
 export const RULES={deadline:{cap:'deadline'},hard:{cap:'hard'},'ov-50-max10':{cap:'ov',D:.5,max:1.1},'ov-50-max15':{cap:'ov',D:.5,max:1.5},
  'ov-T':{cap:'ov',T:true},'ov-T-max10':{cap:'ov',T:true,max:1.1},'ov-T-max15':{cap:'ov',T:true,max:1.5},'full-T-max15':{cap:'full',T:true,max:1.5},
  'ov-T-max12':{cap:'ov',T:true,max:1.2},'ov-T-max13':{cap:'ov',T:true,max:1.3},
- 'trim-T-max15':{cap:'trim',T:true,max:1.5},'trim-T-max10':{cap:'trim',T:true,max:1.1}};
+ 'trim-T-max15':{cap:'trim',T:true,max:1.5},'trim-T-max10':{cap:'trim',T:true,max:1.1},
+ // Robert's deadline count (trim charge 1.5: in-season adds cut at the next deadline have survived no deadline, 50 %)
+ 'ov-D-max10':{cap:'ov',T:'dl',max:1.1},'ov-D':{cap:'ov',T:'dl'},'trim-D-max10':{cap:'trim',T:'dl',max:1.1},'trim-D':{cap:'trim',T:'dl'}};
 // Optional rule filter for added sensitivity runs: CP89_RULES=ov-T-max12,ov-T-max13
 const ONLY=process.env.CP89_RULES?process.env.CP89_RULES.split(','):null;
 export function runSoftCap(sources,seed,seasons,id){

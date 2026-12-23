@@ -73,8 +73,22 @@ Eine einzige Dead-Cap-Regel für das ganze Jahr, ohne Schuldenkonto:
 
 Seller Relief: Trade volles Gehalt; Cut 50 bis 95 % je nach Haltedauer. Buyer Burden: volles Gehalt. Roster Capacity: 45 Plätze, Cap mit Puffer bis 110 % in der Saison. Ligaweite Schuld: keine Überzugsschuld; Dead Cap im Modell rund 2 % des Caps je aktivem Team. Spätere Rückzahlung: Dead Cap zählt noch an der nächsten Cap Deadline, danach nicht mehr.
 
+## Nachtrag: Haltedauer nach überstandenen Cap Deadlines (Robert, 23.12.2026)
+
+Robert zählt die Haltedauer als Zahl der Cap Deadlines, die der Spieler im Team überstanden hat. Regel `-D` in `cp8_9_tenure_dead.mjs`: im Modell geschieht jeder Zugang vor der Saison in der Offseason vor der Deadline und zählt in der Saison als ein Jahr (30 %); Zugänge in der Saison zählen 0 (50 %), auch beim Abbau an der nächsten Deadline (Näherung beim Abbau: 1,5 statt 1,3 mal Überzug). Lesart der Offseason-Zugänge ist eine Annahme.
+
+| Regel | Aktivitätsvorteil | Claims aktiv | Revisionen | max. Überzug aktiv | Netto |
+|---|---|---|---|---|---|
+| ov-T-max10 (CP8.9) | 12,3 | 20,0 | 0,9 | 9,4 % | −4,7 |
+| ov-D-max10 | 12,4 | 20,9 | 1,2 | 9,5 % | −4,7 |
+| ov-D (ohne Grenze) | 12,1 | 22,1 | 0,9 | 18,4 % | −37,9 |
+| trim-D-max10 | 10,3 | 22,5 | 2,4 | 7,0 % | −1,0 |
+| trim-D (ohne Grenze) | 10,2 | 23,3 | 2,8 | 8,4 % | −8,7 |
+
+Befund: Die Zählweise ändert die Ergebnisse kaum. Die Grenze von 110 % bleibt der entscheidende Hebel gegen Verschuldung. Mittel über fünf Seeds und zehn Saisons; die Folgekosten im nächsten Jahr sind wie in CP8.8 nur mit λ genähert.
+
 ## Evidenz
 
-- `cp8_9_tenure_dead.mjs`, `2026-12-23-cp8-9-tenure-dead-aggregate.json`, `2026-12-23-cp8-9-tenure-dead-runs.tar.gz`
+- `cp8_9_tenure_dead.mjs`, `2026-12-23-cp8-9-tenure-dead-aggregate.json`, `2026-12-23-cp8-9-tenure-dead-runs.tar.gz`, Nachtrag `2026-12-23-cp8-9-deadline-tenure-runs.tar.gz` (`CP89_RULES=ov-D-max10,ov-D,trim-D-max10,trim-D`)
 - Reproduktion: `node cp8_9_tenure_dead.mjs SEED 10 A` für SEED 11, 29, 47, 83, 101; Regeln `ov-T-max12`, `ov-T-max13`, `trim-T-max10`, `trim-T-max15` mit `CP89_RULES=…` in eigenen Läufen. Die Regeln `deadline`, `hard` und `ov-50-max10` reproduzieren CP8.7/CP8.8 exakt; `ov-50-max15` ist identisch mit CP8.8 `ov-50` (ohne Obergrenze), weil 150 % nie erreicht wird.
 - Offseason: `2026-12-23-cp8-1-mechanics-aggregate.json`, Varianten `A` und `B`.
