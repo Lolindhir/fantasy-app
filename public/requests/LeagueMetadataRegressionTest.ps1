@@ -46,7 +46,7 @@ foreach ($s in $manifest.Seasons) {
     Assert-Equal 'league-formats-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'LeagueFormats') "LeagueFormats model $($s.Season)."
     Assert-Equal 'playoff-replay-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayoffReplay') "PlayoffReplay model $($s.Season)."
     Assert-Equal 'player-contribution-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayerContribution') "PlayerContribution model $($s.Season)."
-    Assert-Equal 'best-team-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'BestTeam') "BestTeam model $($s.Season)."
+    Assert-Equal 'best-team-v2' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'BestTeam') "BestTeam model $($s.Season)."
 }
 foreach ($retired in @('public/data/Metadata.json', 'public/data/Metadata.ai-doc.yaml', 'data-source/leagues/_bootstrap', 'public/requests/config.ps1')) {
     if (Test-Path (Join-Path $repoRoot $retired)) { throw "Retired legacy path still exists: $retired" }

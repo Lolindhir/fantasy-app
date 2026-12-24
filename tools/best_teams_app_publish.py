@@ -5,7 +5,9 @@
                                                                        `derived_data.py materialize --product best-teams --scope ...`)
   data-derived/player-season-points/<CanonicalLeagueID>/<season>.json  read only for the team join of league-wide selections
   data-derived/league-teams/<CanonicalLeagueID>.json                   read only for TeamID of a roster in that season
+  data-derived/best-teams/<CanonicalLeagueID>/history.json             all-time rankings (v2), input
   public/data/BestTeams.json                                           current season
+  public/data/BestTeamsHistory.json                                    all-time rankings with display fields (every league season)
   public/data/past_seasons/BestTeams/BestTeams_<season>.json           completed earlier seasons
 
 Usage:
@@ -34,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app_delivery import Writer, history_matchup_seasons, load_json, warn  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
-from derived_data import BEST_TEAMS, PLAYER_SEASON_POINTS, league_teams_path  # noqa: E402
+from derived_data import BEST_TEAMS, PLAYER_SEASON_POINTS, best_teams_history_path, league_teams_path  # noqa: E402
 from derived_data_lib.best_teams import BestTeamsError  # noqa: E402
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver  # noqa: E402
 from derived_data_lib.models.best_team.v1 import CANDIDATE_COUNTER, SCOPE_LEAGUE  # noqa: E402
@@ -144,6 +146,72 @@ def render(document: dict[str, Any], teams: dict[str, int], join: dict[tuple[str
     return {**document, "BestTeams": selections}
 
 
+def _team(teams: dict[str, int], roster: str | None) -> int | None:
+    if roster is None:
+        return None
+    if roster not in teams:
+        raise BestTeamsError(f"roster {roster} is not a team of the season")
+    return teams[roster]
+
+
+def render_v2(document: dict[str, Any], teams: dict[str, int], display: PlayerDisplay) -> dict[str, Any]:
+    """Display fields for the v2 sections (week teams, appearances, Team of the Year); nothing is selected or counted here."""
+    season = int(document["Season"])
+    extra: dict[str, Any] = {}
+    if "WeekTeams" in document:
+        weeks = []
+        for week in document["WeekTeams"]:
+            lineup = []
+            for entry in week.get("Lineup", []):
+                shown = {**entry, **display.lookup(entry["CanonicalPlayerID"], season), "TeamID": _team(teams, entry.get("CanonicalLeagueRosterID"))}
+                shown["EqualSwapPlayers"] = [
+                    {"CanonicalPlayerID": other, "Position": position, **display.lookup(other, season), "TeamID": _team(teams, roster)}
+                    for other, position, roster in zip(entry.get("EqualSwaps") or [], entry.get("EqualSwapPositions") or [], entry.get("EqualSwapRosters") or [], strict=True)
+                ]
+                lineup.append(shown)
+            weeks.append({**week, "Lineup": lineup})
+        extra["WeekTeams"] = weeks
+    if "Appearances" in document:
+        players = []
+        for player in document["Appearances"]:
+            shown = {**player, **display.lookup(player["CanonicalPlayerID"], season)}
+            for phase in ("Regular", "Playoffs"):
+                block = player.get(phase)
+                if block:
+                    shown[phase] = {**block, "Weeks": [{**w, "TeamID": _team(teams, w.get("CanonicalLeagueRosterID"))} for w in block.get("Weeks", [])]}
+            players.append(shown)
+        extra["Appearances"] = players
+    if "TeamOfTheYear" in document:
+        year = document["TeamOfTheYear"]
+        lineup = []
+        for entry in year.get("Lineup", []):
+            shown = {**entry, **display.lookup(entry["CanonicalPlayerID"], season)}
+            shown["EqualSwapPlayers"] = [
+                {"CanonicalPlayerID": other, "Position": position, **display.lookup(other, season)}
+                for other, position in zip(entry.get("EqualSwaps") or [], entry.get("EqualSwapPositions") or [], strict=True)
+            ]
+            lineup.append(shown)
+        extra["TeamOfTheYear"] = {**year, "Lineup": lineup}
+    return extra
+
+
+def render_history(document: dict[str, Any], display: PlayerDisplay, team_by_season: dict[int, dict[str, int]]) -> dict[str, Any]:
+    """BestTeamsHistory.json: the history product plus display fields; the TeamID of every appearance is the one of that season."""
+    positions: dict[str, Any] = {}
+    for position, entries in document.get("Positions", {}).items():
+        rendered = []
+        for entry in entries:
+            latest = max(season["Season"] for season in entry["Seasons"])
+            shown = {**entry, **display.lookup(entry["CanonicalPlayerID"], latest)}
+            shown["Seasons"] = [
+                {**season, "Weeks": [{**w, "TeamID": _team(team_by_season[season["Season"]], w.get("CanonicalLeagueRosterID"))} for w in season.get("Weeks", [])]}
+                for season in entry["Seasons"]
+            ]
+            rendered.append(shown)
+        positions[position] = rendered
+    return {**document, "Positions": positions}
+
+
 def build(repo_root: Path, league_id: str, season: int, display: PlayerDisplay, products: dict[int, Path]) -> dict[str, Any]:
     out_root = data_derived_dir(repo_root)
     if season not in products:
@@ -152,7 +220,19 @@ def build(repo_root: Path, league_id: str, season: int, display: PlayerDisplay, 
     if not points_path.is_file():
         raise BestTeamsError(f"player-season-points product missing for {league_id} {season}")
     teams = team_ids(out_root, league_id, season)
-    return render(load_json(products[season]), teams, team_join(load_json(points_path), teams), display)
+    document = load_json(products[season])
+    rendered = render(document, teams, team_join(load_json(points_path), teams), display)
+    return {**rendered, **render_v2(document, teams, display)}
+
+
+def build_history(repo_root: Path, league_id: str, display: PlayerDisplay) -> dict[str, Any] | None:
+    out_root = data_derived_dir(repo_root)
+    path = best_teams_history_path(out_root, league_id)
+    if not path.is_file():
+        return None
+    document = load_json(path)
+    seasons = {int(item["Season"]) for item in document.get("Seasons", [])}
+    return render_history(document, display, {season: team_ids(out_root, league_id, season) for season in seasons})
 
 
 def publish(repo_root: Path, league_id: str, scope: str, writer: Writer, *, fail: list[str]) -> None:
@@ -171,6 +251,16 @@ def publish(repo_root: Path, league_id: str, scope: str, writer: Writer, *, fail
             stamps = writer.data / "Timestamps.json"
             if "BestTeams" not in writer._stamped and stamps.is_file() and "BestTeams" not in load_json(stamps):
                 writer._stamped.append("BestTeams")  # first publication: the file may already equal the product, the freshness key must exist
+    try:
+        history = build_history(repo_root, league_id, display)
+    except EXPECTED_ERRORS as error:
+        warn("BestTeamsHistory not published", f"{type(error).__name__}: {error}")
+        history = None
+    if history is not None:
+        writer.put("BestTeamsHistory.json", history, "BestTeamsHistory")
+        stamps = writer.data / "Timestamps.json"
+        if "BestTeamsHistory" not in writer._stamped and stamps.is_file() and "BestTeamsHistory" not in load_json(stamps):
+            writer._stamped.append("BestTeamsHistory")
     if scope in ("history", "all"):
         for season in history_matchup_seasons(repo_root, league_id, current):
             try:

@@ -15,6 +15,7 @@ from .grading import v1 as grading_v1
 from .injury_impact import v1 as injury_impact_v1
 from .player_contribution import v1 as player_contribution_v1
 from .best_team import v1 as best_team_v1
+from .best_team import v2 as best_team_v2
 from .league_formats import v1 as league_formats_v1
 from .lifecycle import v1 as lifecycle_v1
 from .lifecycle import v2 as lifecycle_v2
@@ -45,7 +46,7 @@ FIXED = "fixed"
 # Registered and resolvable by ID, but not yet choosable in data-meta (pre-publication products; they move to SELECTABLE together with their data-meta key).
 PREPUBLICATION = "pre-publication"
 
-_SELECTABLE_MODULES: tuple[ModuleType, ...] = (salary_v1, salary_cap_v1, roster_cap_v1, auto_cut_v1, grading_v1, standings_v1, awards_v1, awards_v2, awards_v3, lifecycle_v1, lifecycle_v2, repairability_v1, team_range_v1, win_prob_v1, win_prob_v2, season_stats_v1, schedule_outlook_v1, schedule_outlook_v2, schedule_outlook_v3, playoff_odds_v1, playoff_odds_v2, playoff_odds_v3, playoff_odds_v4, rivalry_v1, rivalry_v2, rivalry_v3, weekly_recap_v1, weekly_recap_v2, injury_impact_v1, trade_review_v1, league_formats_v1, playoff_replay_v1, player_contribution_v1, best_team_v1)
+_SELECTABLE_MODULES: tuple[ModuleType, ...] = (salary_v1, salary_cap_v1, roster_cap_v1, auto_cut_v1, grading_v1, standings_v1, awards_v1, awards_v2, awards_v3, lifecycle_v1, lifecycle_v2, repairability_v1, team_range_v1, win_prob_v1, win_prob_v2, season_stats_v1, schedule_outlook_v1, schedule_outlook_v2, schedule_outlook_v3, playoff_odds_v1, playoff_odds_v2, playoff_odds_v3, playoff_odds_v4, rivalry_v1, rivalry_v2, rivalry_v3, weekly_recap_v1, weekly_recap_v2, injury_impact_v1, trade_review_v1, league_formats_v1, playoff_replay_v1, player_contribution_v1, best_team_v1, best_team_v2)
 _FIXED_MODULES = (legacy_v1, legend_v1, player_history_v1, records_v1, underdog_v1)
 _PREPUBLICATION_MODULES: tuple[ModuleType, ...] = ()
 _MODULES = _SELECTABLE_MODULES + _FIXED_MODULES + _PREPUBLICATION_MODULES
