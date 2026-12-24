@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SNAPSHOT = ROOT / "data-source" / "nfl" / "platform" / "sleeper" / "players.json"
+SNAPSHOT = ROOT / "data-canonical" / "nfl" / "platform" / "sleeper" / "players.json"
 MODEL = ROOT / "tools" / "derived_data_lib" / "players_read_model.py"
 
 
