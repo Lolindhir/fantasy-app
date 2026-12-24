@@ -181,7 +181,7 @@ actual:
 
 dependencies:
   scoringProfile:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/league.json::ScoringSettings
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/league.json::ScoringSettings
     invalidates:
       - Actual
       - Projection
@@ -371,7 +371,7 @@ productionMaterialization:
     targetResolution: >
       League/Season/Week are read from public/data/FantasyGameContext.json so the published
       snapshot always matches the week the Angular join requires. The Sleeper league is mapped to
-      the canonical league through data-source/leagues/*/seasons/<season>/league.json ProviderMappings.
+      the canonical league through data-canonical/leagues/*/seasons/<season>/league.json ProviderMappings.
     publicationScope:
       - data-derived/player-week-fantasy
       - public/data/PlayerWeekFantasy.json

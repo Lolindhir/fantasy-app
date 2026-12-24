@@ -13,7 +13,7 @@ from nfl_source_data_lib.materialize import materialize
 
 def _write_league_manifest(root: Path, season: int) -> None:
     """Canonical League fact that owns the current season of the NFL source layer."""
-    path = root / "data-source/leagues/test-league/manifest.json"
+    path = root / "data-canonical/leagues/test-league/manifest.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
@@ -440,7 +440,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             write_supporting_sources(root)
             # Optional league evidence must not enter the Source writer or
             # change its deterministic core warning.
-            manifest = root / "data-source/leagues/test-league/manifest.json"
+            manifest = root / "data-canonical/leagues/test-league/manifest.json"
             manifest.write_text(json.dumps({
                 "CanonicalLeagueID": "test-league",
                 "Provider": "Sleeper", "CurrentProviderLeagueID": "101",
@@ -521,7 +521,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
 
             # Invalid unrelated league review evidence must not block or
             # change the accepted Source result. Classification is post-source.
-            other_manifest = root / "data-source/leagues/other-league/manifest.json"
+            other_manifest = root / "data-canonical/leagues/other-league/manifest.json"
             other_manifest.parent.mkdir(parents=True)
             other_manifest.write_text(json.dumps({
                 "CanonicalLeagueID": "other-league", "Provider": "Sleeper",
@@ -1239,7 +1239,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             write_registry(root)
             write_players(root, "2003-03-10")
             write_supporting_sources(root)
-            manifest = root / "data-source/leagues/test-league/manifest.json"
+            manifest = root / "data-canonical/leagues/test-league/manifest.json"
             manifest.write_text(json.dumps({
                 "CanonicalLeagueID": "test-league", "Provider": "Sleeper",
                 "CurrentProviderLeagueID": "101",

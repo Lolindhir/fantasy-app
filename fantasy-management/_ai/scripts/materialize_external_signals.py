@@ -575,7 +575,7 @@ def build(
     ownership = build_ownership(teams)
     canonical_league_root = (
         root
-        / "data-source"
+        / "data-canonical"
         / "leagues"
         / canonical_league_id
     )

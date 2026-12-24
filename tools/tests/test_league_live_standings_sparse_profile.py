@@ -123,7 +123,7 @@ class StandingsSparseProfileTest(unittest.TestCase):
     def test_profile_contains_the_publication_helpers_and_outputs(self) -> None:
         profile = standings_profile()
         for required in (
-            "/.github/scripts/", "/tools/", "/data-meta/", "/data-source/leagues/",
+            "/.github/scripts/", "/tools/", "/data-meta/", "/data-canonical/leagues/",
             "/data-canonical/nfl/schedules/", "/data-canonical/nfl/game-finality/",
             "/public/data/League.json", "/public/data/Standings.json", "/public/data/Timestamps.json",
             "/data-derived/league-standings/", "/data-derived/season-statistics/",

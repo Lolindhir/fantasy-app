@@ -26,7 +26,7 @@ def build_repo(root: Path) -> None:
     for family in ("weekly-rosters", "special-teams-fumble-events"):
         (root / "data-canonical" / "nfl" / family).mkdir(parents=True, exist_ok=True)
     write_json(
-        root / "data-source" / "leagues" / "league-a" / "seasons" / "2026" / "league.json",
+        root / "data-canonical" / "leagues" / "league-a" / "seasons" / "2026" / "league.json",
         {
             "CanonicalLeagueID": "league-a",
             "Season": 2026,
@@ -170,7 +170,7 @@ class PreviousFinalizedWeekCatchupTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         build_repo(root)
-        path = root / "data-source/leagues/league-a/seasons/2026/league.json"
+        path = root / "data-canonical/leagues/league-a/seasons/2026/league.json"
         league = json.loads(path.read_text(encoding="utf-8"))
         league["WeekStructure"]["LastScoredLeg"] = 6
         write_json(path, league)
@@ -219,7 +219,7 @@ class PreviousFinalizedWeekCatchupTests(unittest.TestCase):
 
     def test_no_replay_if_provider_has_not_scored_predecessor(self):
         root = self._root()
-        path = root / "data-source/leagues/league-a/seasons/2026/league.json"
+        path = root / "data-canonical/leagues/league-a/seasons/2026/league.json"
         league = json.loads(path.read_text(encoding="utf-8"))
         league["WeekStructure"]["LastScoredLeg"] = 5
         write_json(path, league)
@@ -286,7 +286,7 @@ class PreviousFinalizedWeekCatchupTests(unittest.TestCase):
 
     def test_replay_rejects_missing_canonical_league_scoring_bounds(self):
         root = self._root()
-        path = root / "data-source/leagues/league-a/seasons/2026/league.json"
+        path = root / "data-canonical/leagues/league-a/seasons/2026/league.json"
         league = json.loads(path.read_text(encoding="utf-8"))
         del league["WeekStructure"]
         write_json(path, league)

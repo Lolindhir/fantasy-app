@@ -27,7 +27,7 @@ jobs:
           sparse-checkout: |
             /.github/scripts/
             /tools/
-            /data-source/leagues/*/manifest.json
+            /data-canonical/leagues/*/manifest.json
             /data-source/nfl/player-availability/
             /data-source/providers/espn/
 
@@ -39,7 +39,7 @@ jobs:
           for path in tools/espn_player_availability.py tools/rebuild_and_publish.py .github/scripts/Invoke-GeneratedDataCommit.ps1; do
             [[ -f "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
-          compgen -G "data-source/leagues/*/manifest.json" >/dev/null || { echo "::warning::Missing league manifests in sparse checkout"; missing=1; }
+          compgen -G "data-canonical/leagues/*/manifest.json" >/dev/null || { echo "::warning::Missing league manifests in sparse checkout"; missing=1; }
           if (( missing != 0 )); then
             git sparse-checkout disable
             echo "- Availability checkout: sparse profile incomplete, complete checkout used" >> "$GITHUB_STEP_SUMMARY"

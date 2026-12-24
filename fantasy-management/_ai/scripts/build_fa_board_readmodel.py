@@ -677,7 +677,7 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
             canonical_league_id=canonical_league_id,
         )
         canonical_league_path = (
-            root / "data-source" / "leagues" / canonical_league_id
+            root / "data-canonical" / "leagues" / canonical_league_id
             / "seasons" / str(canonical_season) / "league.json"
         )
         canonical_league = load_canonical_league_rules(
@@ -893,7 +893,7 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
 
     current_draft = draft_state.get("draft") if isinstance(draft_state.get("draft"), dict) else None
     canonical_league_root = (
-        root / "data-source" / "leagues" / canonical_league_id
+        root / "data-canonical" / "leagues" / canonical_league_id
     )
     canonical_season_root = canonical_league_root / "seasons" / str(canonical_season)
     source_records = {

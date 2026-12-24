@@ -31,7 +31,7 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
         self.league = "test-league"
         self.season = 2026
         self.week = 1
-        self.canon = self.root / f"data-source/leagues/{self.league}/seasons/{self.season}"
+        self.canon = self.root / f"data-canonical/leagues/{self.league}/seasons/{self.season}"
         self.raw = self.root / f"data-source/providers/sleeper/leagues/{self.provider}"
         self._write("data-canonical/nfl/game-finality/2026.json", {
             "Season": 2026,
@@ -46,19 +46,19 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
                 {"GameID": "g2", "GameType": "REG", "Week": 2, "Final": False},
             ],
         })
-        self._write(f"data-source/leagues/{self.league}/manifest.json", {
+        self._write(f"data-canonical/leagues/{self.league}/manifest.json", {
             "CanonicalLeagueID": self.league,
             "CurrentCanonicalLeagueSeasonID": "test-league-2026",
             "CurrentProviderLeagueID": self.provider,
             "Seasons": [{"CanonicalLeagueSeasonID": "test-league-2026", "Season": 2026,
                          "ProviderMappings": [{"Provider": "Sleeper", "ProviderLeagueID": self.provider}]}],
         })
-        self._write(f"data-source/leagues/{self.league}/seasons/2026/league.json", {
+        self._write(f"data-canonical/leagues/{self.league}/seasons/2026/league.json", {
             "WeekStructure": {"StartWeek": 1, "ExpectedLastLeagueWeek": 2, "LastScoredLeg": 1},
         })
         for name in ("members.json", "rosters.json", "winners-bracket.json", "losers-bracket.json",
                      "matchups/week-1.json", "transactions/week-1.json"):
-            self._write(f"data-source/leagues/{self.league}/seasons/2026/{name}", [])
+            self._write(f"data-canonical/leagues/{self.league}/seasons/2026/{name}", [])
         datasets = {
             "league": ("league.json", {}),
             "league-members": ("members.json", []),
@@ -148,7 +148,7 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
         self._write("untracked.json", {"untrusted": True})
         self.assertIn("clean Git revision", self._audit_full()["reasonCodes"][0])
         (self.root / "untracked.json").unlink()
-        self._write(f"data-source/leagues/{self.league}/seasons/2026/rosters.json",
+        self._write(f"data-canonical/leagues/{self.league}/seasons/2026/rosters.json",
                     [{"different": True}])
         self.assertFalse(self._audit_full()["sourceWitnessVerified"])
 
@@ -234,7 +234,7 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
         before = prepare(self.root)
         complete(self.root, before, self.raw_result, self.canonical_result, completed_at=self.at)
         old = json.loads(self._witness().read_text(encoding="utf-8"))
-        self._write(f"data-source/leagues/{self.league}/seasons/2026/rosters.json", [{"id": 1}])
+        self._write(f"data-canonical/leagues/{self.league}/seasons/2026/rosters.json", [{"id": 1}])
         complete(self.root, before, self.raw_result, self.canonical_result,
                  completed_at=datetime(2026, 11, 3, tzinfo=timezone.utc))
         new = json.loads(self._witness().read_text(encoding="utf-8"))
@@ -288,7 +288,7 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
 
     def test_new_finality_during_run_denies_witness(self):
         before = prepare(self.root)
-        league_path = f"data-source/leagues/{self.league}/seasons/2026/league.json"
+        league_path = f"data-canonical/leagues/{self.league}/seasons/2026/league.json"
         self._write(league_path, {
             "WeekStructure": {"StartWeek": 1, "ExpectedLastLeagueWeek": 2, "LastScoredLeg": 2},
         })
@@ -304,7 +304,7 @@ class LeagueRefreshWitnessTests(unittest.TestCase):
         self.assertFalse(self._witness().exists())
 
     def test_no_final_week_yields_no_writes(self):
-        self._write(f"data-source/leagues/{self.league}/seasons/2026/league.json", {
+        self._write(f"data-canonical/leagues/{self.league}/seasons/2026/league.json", {
             "WeekStructure": {"StartWeek": 1, "ExpectedLastLeagueWeek": 2, "LastScoredLeg": 0},
         })
         p = prepare(self.root)

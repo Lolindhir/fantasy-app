@@ -58,7 +58,7 @@ identity:
 
 inputs:
   sourceRosterAndScores:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-<Week>.json
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-<Week>.json
     fields:
       - CanonicalLeagueRosterID
       - Week
@@ -78,13 +78,13 @@ inputs:
       minute-by-minute acquisition eligibility. Historical ownership is
       not inferred from a current roster snapshot.
   expectedTeamPopulation:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json::Settings.num_teams
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json::Settings.num_teams
     requirement: >
       A final week must contain exactly the historical season's configured
       number of fantasy team matchup rows, with unique CanonicalLeagueRosterIDs.
       Partial team-week populations fail closed before leaderboard calculation.
   lineupDefinition:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json::RosterPositions
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json::RosterPositions
     constraint: >
       The input adapter derives slot IDs and natural-position eligibility from
       shared Python decision_windows.slot_definitions/slot_eligible, preserving

@@ -96,7 +96,7 @@ class PublishTests(unittest.TestCase):
         (root / "public" / "data").mkdir(parents=True)
         (root / "data-source" / "nfl").mkdir(parents=True)
         (root / "data-source" / "nfl" / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
-        league = root / "data-source" / "leagues" / LEAGUE
+        league = root / "data-canonical" / "leagues" / LEAGUE
         league.mkdir(parents=True)
         (league / "manifest.json").write_text(json.dumps({
             "CurrentCanonicalLeagueSeasonID": f"{LEAGUE}-2025",

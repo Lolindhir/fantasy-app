@@ -61,10 +61,10 @@ function:
 
 inputs:
   leagueSource:
-    path: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/league.json
+    path: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/league.json
     fields: Settings.leg through the lifecycle (LineupWeek), RosterPositions (starting slots), Status
   rosters:
-    path: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/rosters.json (Players, Starters, Reserve, Taxi with Sleeper provider mappings) and members/roster mapping for the FantasyTeamID (ProviderRosterID)
+    path: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/rosters.json (Players, Starters, Reserve, Taxi with Sleeper provider mappings) and members/roster mapping for the FantasyTeamID (ProviderRosterID)
     note: The same canonical rosters RequestLeague.ps1 uses for League.json Teams[] (Get-CanonicalCurrentTeamsForLeague).
   nflSchedule:
     path: data-canonical/nfl/schedules/<season>.json plus data-canonical/nfl/game-finality/<season>.json (the inputs of the data-derived/nfl-games product)

@@ -2,7 +2,7 @@
 """Canonical League ownership adapter for Fantasy Management consumers.
 
 This module exposes only shared league basis facts that already belong to
-`data-source/leagues/**`. It deliberately does not reproduce App/Fantasy
+`data-canonical/leagues/**`. It deliberately does not reproduce App/Fantasy
 derived fields such as salary, standings, awards, draft-pick readmodels or team
 windows.
 
@@ -98,7 +98,7 @@ def resolve_current_canonical_season(
     """Resolve the active season only from the Canonical League manifest."""
 
     root = repo_root.resolve()
-    manifest_path = root / "data-source" / "leagues" / canonical_league_id / "manifest.json"
+    manifest_path = root / "data-canonical" / "leagues" / canonical_league_id / "manifest.json"
     manifest = _require_object(_read_json(manifest_path), "manifest.json")
 
     if manifest.get("CanonicalLeagueID") != canonical_league_id:
@@ -150,7 +150,7 @@ def load_canonical_league_scoring_settings(
     root = repo_root.resolve()
     season = resolve_current_canonical_season(root, canonical_league_id=canonical_league_id)
     league_path = (
-        root / "data-source" / "leagues" / canonical_league_id / "seasons" / str(season) / "league.json"
+        root / "data-canonical" / "leagues" / canonical_league_id / "seasons" / str(season) / "league.json"
     )
     league = _require_object(_read_json(league_path), "league.json")
     if league.get("CanonicalLeagueID") != canonical_league_id:
@@ -199,7 +199,7 @@ def build_canonical_ownership_snapshot(
 
     season_root = (
         root
-        / "data-source"
+        / "data-canonical"
         / "leagues"
         / canonical_league_id
         / "seasons"

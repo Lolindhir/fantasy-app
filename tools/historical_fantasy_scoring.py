@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 import canonical_routing
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import league_source_dir
 
 # Sleeper scoring keys are intentionally mapped to canonical nflverse raw-stat fields.
 # Provider fantasy-point columns are never consumed here.
@@ -302,7 +302,7 @@ def score_record(
 
 
 def league_season_path(repo_root: Path, league_id: str, season: int) -> Path:
-    return repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    return league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
 
 
 def find_player_record(repo_root: Path, season: int, week: int, player_id: str) -> dict[str, Any]:

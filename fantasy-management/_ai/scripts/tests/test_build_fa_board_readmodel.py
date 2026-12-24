@@ -253,7 +253,7 @@ class Fixture:
             },
         )
         self.write(
-            "data-source/leagues/test-league/manifest.json",
+            "data-canonical/leagues/test-league/manifest.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "CurrentCanonicalLeagueSeasonID": "test-league-2026",
@@ -266,7 +266,7 @@ class Fixture:
             },
         )
         self.write(
-            "data-source/leagues/test-league/seasons/2026/league.json",
+            "data-canonical/leagues/test-league/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "Season": 2026,
@@ -275,11 +275,11 @@ class Fixture:
             },
         )
         self.write(
-            "data-source/leagues/test-league/seasons/2026/members.json",
+            "data-canonical/leagues/test-league/seasons/2026/members.json",
             members,
         )
         self.write(
-            "data-source/leagues/test-league/seasons/2026/rosters.json",
+            "data-canonical/leagues/test-league/seasons/2026/rosters.json",
             rosters,
         )
 
@@ -468,11 +468,11 @@ class FaBoardReadmodelTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             fixture = Fixture(root, [player("unknown", "Unknown")], league(), draft())
-            rosters_path = root / "data-source/leagues/test-league/seasons/2026/rosters.json"
+            rosters_path = root / "data-canonical/leagues/test-league/seasons/2026/rosters.json"
             rosters = json.loads(rosters_path.read_text(encoding="utf-8"))
             rosters[0]["ProviderOwnerUserID"] = "wrong-owner"
             fixture.write(
-                "data-source/leagues/test-league/seasons/2026/rosters.json",
+                "data-canonical/leagues/test-league/seasons/2026/rosters.json",
                 rosters,
             )
 
@@ -504,10 +504,10 @@ class FaBoardReadmodelTests(unittest.TestCase):
             with self.subTest(replacement=replacement), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 fixture = Fixture(root, [player("free", "Free")], league(), draft())
-                path = root / "data-source/leagues/test-league/seasons/2026/league.json"
+                path = root / "data-canonical/leagues/test-league/seasons/2026/league.json"
                 data = json.loads(path.read_text(encoding="utf-8"))
                 data.update(replacement)
-                fixture.write("data-source/leagues/test-league/seasons/2026/league.json", data)
+                fixture.write("data-canonical/leagues/test-league/seasons/2026/league.json", data)
                 with self.assertRaisesRegex(MODULE.FaBoardMaterializationError, error):
                     fixture.build()
 

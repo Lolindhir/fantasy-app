@@ -61,7 +61,7 @@ class PublisherTests(unittest.TestCase):
     def test_league_week_caps_and_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
             for season, ws in ((2024, {"ExpectedLastLeagueWeek": 17}), (2026, {"FinalLeagueWeek": 16, "ExpectedLastLeagueWeek": 17})):
-                d = Path(tmp) / "data-source" / "leagues" / "x" / "seasons" / str(season)
+                d = Path(tmp) / "data-canonical" / "leagues" / "x" / "seasons" / str(season)
                 d.mkdir(parents=True)
                 (d / "league.json").write_text(json.dumps({"WeekStructure": ws}))
             caps = publisher.league_week_caps(Path(tmp), "x")
@@ -73,7 +73,7 @@ class PublisherTests(unittest.TestCase):
     def test_week_caps_belong_to_the_selected_league_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             for league, season, last in (("a", 2025, 14), ("b", 2025, 17), ("b", 2026, 18)):
-                d = Path(tmp) / "data-source" / "leagues" / league / "seasons" / str(season)
+                d = Path(tmp) / "data-canonical" / "leagues" / league / "seasons" / str(season)
                 d.mkdir(parents=True)
                 (d / "league.json").write_text(json.dumps({"WeekStructure": {"ExpectedLastLeagueWeek": last}}))
             self.assertEqual(publisher.league_week_caps(Path(tmp), "a"), {2025: 14})

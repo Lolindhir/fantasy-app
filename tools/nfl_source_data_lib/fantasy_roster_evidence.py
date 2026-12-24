@@ -11,7 +11,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
 from .common import load_json
 
 
@@ -88,7 +88,7 @@ def current_fantasy_roster_evidence(
         diagnostics.append({"Path": path.relative_to(repo_root).as_posix(),
                             "Kind": "invalid-review-roster-evidence", "Detail": str(exc).replace(str(repo_root), ".")})
 
-    for path in sorted((source / "leagues").glob("*/manifest.json")):
+    for path in sorted(league_source_dir(repo_root).glob("*/manifest.json")):
         try:
             scopes.append((path, *_manifest_scope(path)))
         except (ReviewRosterEvidenceError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:

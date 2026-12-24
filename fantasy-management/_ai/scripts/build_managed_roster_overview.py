@@ -247,7 +247,7 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
         raise RosterOverviewError("canonical_league.canonical_league_id is required")
     try:
         season = resolve_current_canonical_season(root, canonical_league_id=canonical_league_id)
-        season_root = root / "data-source/leagues" / canonical_league_id / "seasons" / str(season)
+        season_root = root / "data-canonical/leagues" / canonical_league_id / "seasons" / str(season)
         league_path = season_root / "league.json"
         members_path = season_root / "members.json"
         league = _load_json(league_path)

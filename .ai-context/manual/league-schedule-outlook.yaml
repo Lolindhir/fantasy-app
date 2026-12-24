@@ -175,12 +175,12 @@ architecture:
   logicalLayer: Shared Derived Data
   proposedStorage: data-derived/league-schedule-outlook/<CanonicalLeagueID>/<Season>/after-week-<NN>.json
   existingInputs:
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/members.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/rosters.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-N.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/winners-bracket.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/losers-bracket.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/members.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/rosters.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-N.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/winners-bracket.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/losers-bracket.json
     - data-derived/season-statistics/<CanonicalLeagueID>/<Season>.json (rebuildable from accepted Source and upstream products)
     - tools/derived_data_lib/week_finality.py (LeagueScoredWeek)
     - central model registry schedule-outlook-v1

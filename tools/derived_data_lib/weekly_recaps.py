@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, league_source_dir
 import canonical_routing  # noqa: E402
 from league_metadata import data_meta_root, load_league_metadata, model_for
 
@@ -681,7 +681,7 @@ def resolve_core_with_skips(
     except MatchupContextError as exc:
         raise WeeklyRecapsError(str(exc)) from exc
 
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     pending: list[tuple[int, list[Any], list[dict[str, Any]]]] = []
     for week in range(int(finality["StartWeek"]), scored + 1):
         rows = _load_matchup_rows(season_dir, week)

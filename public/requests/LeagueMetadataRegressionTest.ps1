@@ -15,7 +15,7 @@ function Assert-Throws {
 }
 
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
-$manifest = Get-Content (Join-Path $repoRoot 'data-source/leagues/nfl-reise/manifest.json') -Raw | ConvertFrom-Json
+$manifest = Get-Content (Join-Path $repoRoot 'data-canonical/leagues/nfl-reise/manifest.json') -Raw | ConvertFrom-Json
 
 # Repository metadata: current season has a Cap Deadline and every manifest season has the first model versions.
 $all = Get-AllLeagueMetadata

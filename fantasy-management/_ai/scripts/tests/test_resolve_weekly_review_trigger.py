@@ -28,7 +28,7 @@ class WeeklyReviewTriggerTests(unittest.TestCase):
         }
 
     def manifest(self, root: Path) -> None:
-        path = root / "data-source/leagues/test/manifest.json"
+        path = root / "data-canonical/leagues/test/manifest.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({
             "CanonicalLeagueID": "test",
@@ -111,7 +111,7 @@ class WeeklyReviewTriggerTests(unittest.TestCase):
                                    side_effect=weekly.LeagueLifecycleUnavailable("missing game finality")):
                 with self.assertRaisesRegex(weekly.WeeklyReviewTriggerUnavailable, "missing game finality"):
                     weekly.resolve_trigger(root, self.trigger, at_utc="2026-11-01T20:00:00Z")
-            (root / "data-source/leagues/test/manifest.json").unlink()
+            (root / "data-canonical/leagues/test/manifest.json").unlink()
             with self.assertRaises(weekly.WeeklyReviewTriggerUnavailable):
                 weekly.resolve_trigger(root, self.trigger, at_utc="2026-11-01T20:00:00Z")
 
@@ -126,7 +126,7 @@ class WeeklyReviewTriggerTests(unittest.TestCase):
             "FinalityFingerprint": "finalized-week-fingerprint",
         }
         inputs = [
-            {"path": "data-source/leagues/test/seasons/2026/league.json", "sha256": "a" * 64},
+            {"path": "data-canonical/leagues/test/seasons/2026/league.json", "sha256": "a" * 64},
             {"path": "data-source/providers/sleeper/leagues/12345/matchups/week-7.json", "sha256": "b" * 64},
         ]
         path_rel = "data-source/_sync/league-refresh-witnesses/test/2026-week-07.json"

@@ -67,7 +67,7 @@ class CanonicalPlayerInputsTests(unittest.TestCase):
 
     def test_repository_players_carry_valuation_without_players_json(self) -> None:
         manifest = json.loads(
-            (ROOT / "data-source" / "leagues" / LEAGUE_ID / "manifest.json").read_text(encoding="utf-8")
+            (ROOT / "data-canonical" / "leagues" / LEAGUE_ID / "manifest.json").read_text(encoding="utf-8")
         )
         season = int(str(manifest["CurrentCanonicalLeagueSeasonID"]).rsplit("-", 1)[-1])
         players = module.load_players(ROOT, LEAGUE_ID, season, date(2026, 10, 15))
@@ -95,7 +95,7 @@ class CanonicalPlayerInputsTests(unittest.TestCase):
             ZoneInfo(metadata["LeagueTimeZone"])
         ).date()
         manifest = json.loads(
-            (ROOT / "data-source/leagues" / LEAGUE_ID / "manifest.json").read_text(encoding="utf-8")
+            (ROOT / "data-canonical/leagues" / LEAGUE_ID / "manifest.json").read_text(encoding="utf-8")
         )
         season = int(str(manifest["CurrentCanonicalLeagueSeasonID"]).rsplit("-", 1)[-1])
         canonical = module.load_players(ROOT, LEAGUE_ID, season, published_date)
@@ -110,7 +110,7 @@ class CanonicalPlayerInputsTests(unittest.TestCase):
 
     def test_source_files_name_the_newest_valuation_snapshot(self) -> None:
         manifest = json.loads(
-            (ROOT / "data-source" / "leagues" / LEAGUE_ID / "manifest.json").read_text(encoding="utf-8")
+            (ROOT / "data-canonical" / "leagues" / LEAGUE_ID / "manifest.json").read_text(encoding="utf-8")
         )
         season = int(str(manifest["CurrentCanonicalLeagueSeasonID"]).rsplit("-", 1)[-1])
         files = dict(module.source_files(ROOT, LEAGUE_ID, season))

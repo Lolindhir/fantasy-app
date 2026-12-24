@@ -32,7 +32,7 @@ REPO_ROOT = TOOLS.parent
 @deep_only("real-source TeamWeekPerformance replay through shared Python slot rules")
 class TeamWeekPerformanceIntegrationTests(unittest.TestCase):
     def test_real_2024_slot_bridge_preserves_special_flex(self) -> None:
-        league_path = REPO_ROOT / "data-source/leagues/nfl-reise/seasons/2024/league.json"
+        league_path = REPO_ROOT / "data-canonical/leagues/nfl-reise/seasons/2024/league.json"
         league = json.loads(league_path.read_text(encoding="utf-8"))
         slots = resolve_slots_from_league(
             league["RosterPositions"], {"qb": "QB", "rb": "RB", "wr": "WR", "te": "TE", "k": "K"},

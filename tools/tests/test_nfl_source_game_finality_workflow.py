@@ -45,7 +45,7 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
             "data-source/providers/nflverse",
             "data-source/providers/sleeper/players",
             "data-source/nfl",
-            "'data-source/leagues/*/manifest.json'",
+            "'data-canonical/leagues/*/manifest.json'",
             "tools",
         ):
             self.assertIn(f"            {path}\n", source)

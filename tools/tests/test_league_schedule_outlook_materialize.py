@@ -455,7 +455,7 @@ class RepositorySmokeTests(unittest.TestCase):
         repo = TOOLS.parent
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            year = max(source.preview_all.__globals__["data_source_dir"](repo).joinpath("leagues", "nfl-reise", "seasons").iterdir(),
+            year = max(source.preview_all.__globals__["league_source_dir"](repo).joinpath("nfl-reise", "seasons").iterdir(),
                        key=lambda p: p.name).name
             season = int(year) - 1  # a completed season with a full history
             first = mat.materialize_season(repo, out, "nfl-reise", season, MODEL, odds_model_id=ODDS, mode="full")

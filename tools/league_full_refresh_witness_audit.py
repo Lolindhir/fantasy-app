@@ -122,12 +122,15 @@ def audit_full_witness(
         if witness["InputsFingerprint"] != computed:
             raise ValueError("Witness fingerprint does not match canonical inputs")
         source_paths = [item["path"] for item in inputs]
+        # Persisted labels keep the historical data-source/leagues text (#1618 M4b-4).
+        physical_paths = [source._physical(root, Path(p)).relative_to(root).as_posix()
+                          for p in source_paths]
         if (len(source_paths) != len(set(source_paths))
                 or any(not (root / p).is_file() or (root / p).is_symlink()
-                       for p in source_paths)):
+                       for p in physical_paths)):
             raise ValueError("Untracked, duplicated, or unsafe evidence path")
         _git(root, "ls-files", "--error-unmatch", "--",
-             witness_path.as_posix(), *source_paths,
+             witness_path.as_posix(), *physical_paths,
              canonical_routing.season_relative_path(canonical_routing.FINALITY_DATASET, season))
         succeeded = _timestamp(witness["SucceededAtUtc"])
         age = (at - succeeded).total_seconds()

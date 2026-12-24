@@ -409,11 +409,13 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
     if path.startswith((f"{DATA_CANONICAL_ROOT}/nfl/schedules/", f"{DATA_CANONICAL_ROOT}/nfl/game-finality/",
                         f"{DATA_CANONICAL_ROOT}/nfl/schedule-odds/")):
         return ALL.copy(), "Canonical-Schedule-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/leagues/"):
+        return {"league-pwf-twp", "consumer-restore", "nfl-identity-replay"}, "Canonical-League-family:fail-closed"
     if path.startswith(f"{DATA_CANONICAL_ROOT}/"):
         return ALL.copy(), "Canonical-unknown-partition:fail-closed"
     if path.startswith(f"{DATA_SOURCE_ROOT}/nfl/"):
         return {"nfl-identity-replay", "league-pwf-twp", "consumer-restore"}, "NFL-canonical-source"
-    if path.startswith(f"{DATA_SOURCE_ROOT}/leagues/"):
+    if path.startswith((f"{DATA_SOURCE_ROOT}/leagues/", f"{DATA_CANONICAL_ROOT}/leagues/")):
         return {"league-pwf-twp", "consumer-restore"}, "League-canonical-source"
     if path.startswith((f"{DATA_SOURCE_ROOT}/market/", f"{DATA_SOURCE_ROOT}/external-registry.json")):
         return {"market-restore", "consumer-restore"}, "Market-source"

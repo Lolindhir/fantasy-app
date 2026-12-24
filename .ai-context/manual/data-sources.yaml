@@ -366,7 +366,7 @@ dataSources:
     description: >
       Historical completed seasons and the configured current season are derived
       productively from Canonical League data-source under
-      data-source/leagues/<CanonicalLeagueID>/seasons/<season> using league, member,
+      data-canonical/leagues/<CanonicalLeagueID>/seasons/<season> using league, member,
       roster and playoff-bracket facts. Current inputs are kept fresh by the bounded
       League Core producer before app consumers run. Shared Derived league-standings (schema 2, standings-v1)
       owns Regular Season standings, Playoffs and AllTime. Season-awards owns season selection,
@@ -399,7 +399,7 @@ dataSources:
       Record, previous = that minus one) and PlaceDelta = PreviousWeekPlace - Place
       (positive = moved up, negative = moved down, 0 = unchanged). The previous
       table is rebuilt from the canonical per-week matchups
-      (data-source/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<n>.json)
+      (data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<n>.json)
       with the same centralized standings-v1 ranking and tiebreak as the
       current table. Both fields are explicit null when no comparison exists
       (fewer than two completed weeks, missing or incomplete week facts, or weekly
@@ -488,7 +488,7 @@ dataSources:
       Consumer delivery of the Shared Derived product league-transactions (ADR-057,
       .ai-context/manual/league-history.yaml). tools/league_history_app_publish.py write renders
       Transactions.json and past_seasons/Transactions/Transactions_<season>.json from the product, which is
-      rebuilt from Canonical League transactions under data-source/leagues/** plus the manual overlay.
+      rebuilt from Canonical League transactions under data-canonical/leagues/** plus the manual overlay.
       Files are written only on a semantic difference; no generated archive is an input. The former
       PowerShell rebuild (RequestTransactions.ps1 and its modules) was removed in Issue #999 step 7.
     updateMode:
@@ -611,8 +611,8 @@ dataSources:
     issue: 1189
     description: >
       Disposable consumer outputs regenerated in the weekly update-history run (pattern of ADR-058), after the
-      Schedule archives and before the Past Seasons index. Matchups come from data-source/leagues (complete seasons);
-      FantasyGameContext comes from data-source/leagues, the canonical NFL schedule with finality and canonical weekly
+      Schedule archives and before the Past Seasons index. Matchups come from data-canonical/leagues (complete seasons);
+      FantasyGameContext comes from data-canonical/leagues, the canonical NFL schedule with finality and canonical weekly
       rosters (previous season from 2022 plus every season that already has a file). The Schedule archive is no input.
       A file is written only when it is missing or differs semantically from the freshly derived model
       (Save-HistoricalReadModelIfChanged); an existing file is never trusted as input. Incomplete evidence keeps the
@@ -753,11 +753,11 @@ dataFlow:
       stable FirstObservedAtUtc (legacy ObservedAtUtc as the same compatibility alias) so unchanged polling does not create semantic
       DecisionWindows churn. Snapshot freshness is monitored through the workflow health of sync-nfl-player-availability.yml.
 
-  - from: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/transactions/week-*.json
+  - from: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/transactions/week-*.json
     to: public/data/Transactions.json
     purpose: Adapt canonical current-season completed transaction facts to the existing app read-model contract.
 
-  - from: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/transactions/week-*.json
+  - from: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/transactions/week-*.json
     to: public/data/past_seasons/Transactions/Transactions_<season>.json
     purpose: Adapt canonical historical completed transaction facts to the existing archived read-model contract.
 
@@ -863,7 +863,7 @@ sharedDerivedData:
         - data-canonical/nfl/player-stats/**
         - data-canonical/nfl/snap-counts/**
         - data-canonical/nfl/special-teams-fumble-events/**
-        - data-source/leagues/<CanonicalLeagueID>/seasons/<scoring-season>/league.json::ScoringSettings
+        - data-canonical/leagues/<CanonicalLeagueID>/seasons/<scoring-season>/league.json::ScoringSettings
       outputSemantics:
         - scoring-specific Actual
         - V4-C pregame Projection

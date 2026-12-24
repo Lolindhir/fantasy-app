@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import canonical_routing
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
 from .common import load_json
 from .fantasy_roster_evidence import LeagueRosterEvidence
 
@@ -96,7 +96,7 @@ def population_evidence(repo_root: Path, season: int) -> PopulationEvidence:
 
 def canonical_league_roster_ids(repo_root: Path, league_id: str, season: int) -> frozenset[str]:
     """CanonicalPlayerIDs on the canonical season roster (players, reserve, taxi)."""
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "rosters.json"
+    path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "rosters.json"
     rosters = load_json(path)
     if not isinstance(rosters, list):
         raise ReviewPopulationEvidenceError(f"Invalid canonical roster list: {path}")

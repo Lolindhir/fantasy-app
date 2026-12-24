@@ -1,6 +1,6 @@
 """Guard (Issue #1959 C6): the canonical league matchup partitions have exactly one path and read owner.
 
-``tools/league_matchup_roster_sources.py`` owns ``data-source/leagues/<league>/seasons/<season>/matchups/week-<N>.json``.
+``tools/league_matchup_roster_sources.py`` owns ``data-canonical/leagues/<league>/seasons/<season>/matchups/week-<N>.json``.
 Every other production tool under ``tools/`` must go through it; a string constant that names the directory or a partition
 path outside the owner fails this test. The documented exceptions below are the Source side (the writer owns writing, not
 reading) and tools that use the word for something else. Tests are not scanned. A stale exception entry fails as well.
@@ -17,6 +17,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
 import league_matchup_roster_sources as owner  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT  # noqa: E402
 
 OWNER_FILE = "league_matchup_roster_sources.py"
 
@@ -124,7 +125,7 @@ class MatchupPartitionReaderTests(unittest.TestCase):
     def test_load_matchup_rows_modes_and_shape(self) -> None:
         root = Path(self._tmp.name).parent  # never read: use the temp tree as repo root instead
         root = Path(self._tmp.name)
-        target = root / owner.DATA_SOURCE_ROOT / "leagues" / "L" / "seasons" / "2025" / "matchups"
+        target = root / DATA_CANONICAL_ROOT / "leagues" / "L" / "seasons" / "2025" / "matchups"
         target.mkdir(parents=True)
         (target / "week-1.json").write_text("[]", encoding="utf-8")
         (target / "week-2.json").write_text("{}", encoding="utf-8")
@@ -139,7 +140,7 @@ class MatchupPartitionReaderTests(unittest.TestCase):
     def test_identity_redirect_is_a_no_op_for_league_partitions(self) -> None:
         # The former TWP and matchup-context readers called resolve_loaded; the shared reader omits it. Prove it never changed league files.
         from nfl_source_data_lib.identity_redirect import resolve_loaded
-        path = TOOLS.parent / owner.DATA_SOURCE_ROOT / "leagues" / "L" / "seasons" / "2025" / "matchups" / "week-1.json"
+        path = TOOLS.parent / DATA_CANONICAL_ROOT / "leagues" / "L" / "seasons" / "2025" / "matchups" / "week-1.json"
         payload = [{"Players": [{"CanonicalPlayerID": "NFLP-" + "0" * 20}]}]
         self.assertIs(payload, resolve_loaded(path, payload))
 

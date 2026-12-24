@@ -36,7 +36,7 @@ def enrich_from_members(
     """Join the validated canonical TeamID/member bridge to member team labels."""
     if snapshot.get("CanonicalLeagueID") != league_id or snapshot.get("Season") != season:
         raise CanonicalOwnershipError("Canonical team display league or season mismatch.")
-    member_path = root / "data-source/leagues" / league_id / "seasons" / str(season) / "members.json"
+    member_path = root / "data-canonical/leagues" / league_id / "seasons" / str(season) / "members.json"
     members = _require_list(_read_json(member_path), "members.json")
     by_id: dict[str, dict[str, Any]] = {}
     for i, raw in enumerate(members):

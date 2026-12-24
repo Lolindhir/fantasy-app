@@ -100,7 +100,7 @@ class ProductTests(unittest.TestCase):
         for season, teams in by_season.items():
             if season == current:
                 continue
-            source = json.loads((REPO / "data-source/leagues/nfl-reise/seasons" / season / "members.json").read_text(encoding="utf-8"))
+            source = json.loads((REPO / "data-canonical/leagues/nfl-reise/seasons" / season / "members.json").read_text(encoding="utf-8"))
             logos = {str((m.get("Metadata") or {}).get("avatar") or "").strip() or None for m in source}
             self.assertEqual(logos, {t["TeamAvatar"] for t in teams.values()}, season)
 
@@ -147,7 +147,7 @@ class ProductTests(unittest.TestCase):
         """The standings loader no longer keeps its own name rule: its Team equals the product's TeamName for every team."""
         import league_standings_sources as sources
         season = self.document["CurrentSeason"]
-        folder = REPO / "data-source" / "leagues" / "nfl-reise" / "seasons" / season
+        folder = REPO / "data-canonical" / "leagues" / "nfl-reise" / "seasons" / season
         members = json.loads((folder / "members.json").read_text(encoding="utf-8"))
         rosters = json.loads((folder / "rosters.json").read_text(encoding="utf-8"))
         names = {t["TeamID"]: t["TeamName"] for t in self.document["Seasons"][-1]["Teams"]}

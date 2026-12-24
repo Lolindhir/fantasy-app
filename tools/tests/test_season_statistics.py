@@ -18,7 +18,7 @@ from derived_data_lib.models.win_prob import v1 as win_prob  # noqa: E402
 from derived_data_lib import season_statistics as ss  # noqa: E402
 from derived_data_lib import weekly_recaps as wr  # noqa: E402
 from derived_data_lib import historical_pregame_inputs as inputs  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, DATA_DERIVED_ROOT  # noqa: E402
 from season_statistics_app_publish import with_team_abbreviations  # noqa: E402
 from derived_data_lib.league_teams import team_abbreviation  # noqa: E402
 
@@ -57,7 +57,7 @@ class SharedHistoricalInputTests(unittest.TestCase):
     def test_missing_and_malformed_evidence_preserve_legacy_behavior(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            season_dir = root / DATA_SOURCE_ROOT / "leagues" / "test" / "seasons" / "2025"
+            season_dir = root / DATA_CANONICAL_ROOT / "leagues" / "test" / "seasons" / "2025"
             self.assertIsNone(inputs._load_matchup_rows(season_dir, 1))
             self.assertEqual({}, inputs._pwf_projections(root, "test", 2025, 1))
             (root / "data-canonical" / "nfl" / "weekly-rosters").mkdir(parents=True)
@@ -573,7 +573,7 @@ class FormatsSectionTests(unittest.TestCase):
         checked = 0
         for path in sorted(base.glob("*/*/*.json")):
             league_id, season, week = path.parts[-3], int(path.parts[-2]), int(path.stem)
-            season_dir = REPO / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+            season_dir = REPO / DATA_CANONICAL_ROOT / "leagues" / league_id / "seasons" / str(season)
             rows = ss._load_matchup_rows(season_dir, week)
             if not rows:
                 continue

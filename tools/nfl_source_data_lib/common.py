@@ -17,7 +17,7 @@ from .source_projection import (
     project_source,
     projection_output_format,
 )
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
 
 SCHEMA_VERSION = 1
 CANONICAL_SCHEMA_VERSION = 2
@@ -525,7 +525,7 @@ def planned_dataset_ids(repo_root: Path) -> list[str]:
 
 
 def current_source_season(repo_root: Path) -> int:
-    """Current season from canonical League facts (``data-source/leagues/*/manifest.json``).
+    """Current season from canonical League facts (``data-canonical/leagues/*/manifest.json``).
 
     The NFL source layer must not depend on App delivery read models or manual
     league metadata, so nothing under ``public/data`` is read here. With several
@@ -533,7 +533,7 @@ def current_source_season(repo_root: Path) -> int:
     cannot be resolved fails closed; without any league manifest the UTC year is the last resort.
     """
     seasons: list[int] = []
-    for manifest_path in sorted((repo_root / DATA_SOURCE_ROOT / "leagues").glob("*/manifest.json")):
+    for manifest_path in sorted((league_source_dir(repo_root)).glob("*/manifest.json")):
         manifest = load_json(manifest_path, {}) or {}
         current_id = str(manifest.get("CurrentCanonicalLeagueSeasonID") or "").strip()
         matches = [

@@ -18,7 +18,7 @@ ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
 import canonical_routing
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, data_derived_dir, data_meta_dir, data_source_dir
+from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, league_source_dir, data_derived_dir, data_meta_dir, data_source_dir
 from derived_data import materialize_league_standings
 from league_metadata import list_league_ids, load_league_metadata, model_for
 from league_standings_sources import manifest, manifest_seasons, current_season
@@ -261,7 +261,7 @@ class HistoricalBaselineTests(unittest.TestCase):
                     if raw is None or raw.get("State") != "available":
                         continue
                     number = week["Week"]
-                    source = (data_source_dir(ROOT) / "leagues" / league / "seasons" / str(season)
+                    source = (league_source_dir(ROOT) / league / "seasons" / str(season)
                               / "matchups" / f"week-{number}.json")
                     with self.subTest(league=league, season=season, week=number):
                         result = weekly_witnesses.project_player_awards(raw, witness, number, model, read(source))

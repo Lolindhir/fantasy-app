@@ -125,12 +125,12 @@ class CurrentTests(RepoCase):
 
 class HistoryTests(RepoCase):
     def make_season(self, season: int, status: str) -> None:
-        write_json(self.root / "data-source" / "leagues" / LEAGUE / "seasons" / str(season) / "league.json", {"Status": status})
+        write_json(self.root / "data-canonical" / "leagues" / LEAGUE / "seasons" / str(season) / "league.json", {"Status": status})
 
     def test_matchup_history_seasons_are_complete_earlier_seasons(self):
         for season, status in ((2024, "complete"), (2025, "complete"), (2026, "in_season"), (2023, "drafting")):
             self.make_season(season, status)
-        with mock.patch.object(app_delivery, "DATA_SOURCE_ROOT", "data-source"):
+        with mock.patch.object(app_delivery, "league_source_dir", app_delivery.league_source_dir):
             self.assertEqual([2024, 2025], history_matchup_seasons(self.root, LEAGUE, 2026))
 
     def test_context_history_seasons_are_previous_plus_existing_files(self):
@@ -145,7 +145,7 @@ class HistoryTests(RepoCase):
             self.make_season(season, "complete")
         self.product(2025, MATCHUPS, {"Season": 2025})
         self.product(2025, CONTEXT_HISTORY, {"Season": 2025})
-        with mock.patch.object(app_delivery, "DATA_SOURCE_ROOT", "data-source"):
+        with mock.patch.object(app_delivery, "league_source_dir", app_delivery.league_source_dir):
             writer = Writer(self.root, NOW)
             publish.write_history(self.root, LEAGUE, writer, NOW)
             writer.finish()

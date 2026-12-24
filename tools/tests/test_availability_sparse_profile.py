@@ -70,7 +70,7 @@ class AvailabilitySparseProfileTest(unittest.TestCase):
             [
                 "/.github/scripts/",
                 "/tools/",
-                "/data-source/leagues/*/manifest.json",
+                "/data-canonical/leagues/*/manifest.json",
                 "/data-source/nfl/player-availability/",
                 "/data-source/providers/espn/",
             ],

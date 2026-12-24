@@ -39,7 +39,7 @@ from player_week_fantasy_materialize import (  # noqa: E402
     write_dataset,
 )
 import canonical_routing
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import league_source_dir
 
 
 
@@ -92,7 +92,7 @@ def refresh_previous_scored_week(
     if current_week <= 1:
         return None
     league = _read_object(
-        repo_root / DATA_SOURCE_ROOT / "leagues" / league_id
+        league_source_dir(repo_root) / league_id
         / "seasons" / str(season) / "league.json"
     )
     bounds = league.get("WeekStructure")

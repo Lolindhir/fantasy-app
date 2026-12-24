@@ -16,7 +16,7 @@ class ShadowHelperTests(unittest.TestCase):
 
     def test_league_roster_tokens_collect_all_roster_lists(self):
         with tempfile.TemporaryDirectory() as tmp:
-            season = Path(tmp) / "data-source/leagues/L/seasons/2026"
+            season = Path(tmp) / "data-canonical/leagues/L/seasons/2026"
             season.mkdir(parents=True)
             (season / "rosters.json").write_text(json.dumps(
                 [{"Players": ["1"], "Reserve": ["2"], "Taxi": None, "Starters": ["3"]}]))

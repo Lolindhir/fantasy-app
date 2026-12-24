@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import canonical_routing
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import league_source_dir
 
 NFL_REGULAR_SEASON_MAX_WEEK = 18
 EVIDENCE = ("NflGamesFinal", "NflStatsComplete", "LeagueScored")
@@ -46,7 +46,7 @@ def _positive(structure: dict, name: str, path: Path) -> int | None:
 
 
 def _structure(repo_root: Path, league_id: str, season: int) -> dict[str, int]:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     if not path.is_file():
         raise WeekFinalityError(f"Canonical league source missing: {path}")
     structure = _read(path).get("WeekStructure")

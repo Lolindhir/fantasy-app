@@ -20,7 +20,7 @@ owner:
     existing PWF, TWP, League matchups or App JSON. Later publication must use
     an approved existing classified rebuild-and-retry Derived writer.
 sources:
-  sleeper: data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-<Week>.json::PlayerPoints
+  sleeper: data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-<Week>.json::PlayerPoints
   calculated: data-derived/player-week-fantasy/<CanonicalLeagueID>/<Season>/<Week:02d>.json::Records[].Actual
   identity:
     - CanonicalLeagueID

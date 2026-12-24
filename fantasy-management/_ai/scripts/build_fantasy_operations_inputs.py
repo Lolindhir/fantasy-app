@@ -899,7 +899,7 @@ def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None
 
     canonical_league_root = (
         root
-        / "data-source"
+        / "data-canonical"
         / "leagues"
         / canonical_league_id
     )

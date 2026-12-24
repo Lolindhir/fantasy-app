@@ -183,7 +183,7 @@ class RealCanonicalLeagueEvidenceTest(unittest.TestCase):
 
     def test_2025_w06_caleb_sleeper_source_matches_exception_exactly(self):
         matchup_path = (REPO_ROOT /
-                        "data-source/leagues/nfl-reise/seasons/2025/matchups/week-6.json")
+                        "data-canonical/leagues/nfl-reise/seasons/2025/matchups/week-6.json")
         if not matchup_path.is_file():
             self.skipTest("Full canonical league source not mounted")
         source = json.loads(matchup_path.read_text(encoding="utf-8"))

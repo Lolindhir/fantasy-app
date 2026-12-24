@@ -62,7 +62,7 @@ jobs:
           sparse-checkout: |
             /.github/scripts/
             /tools/
-            /data-source/leagues/*/manifest.json
+            /data-canonical/leagues/*/manifest.json
             /data-canonical/nfl/schedules/
             /data-source/providers/espn/schedule/
 
@@ -196,7 +196,7 @@ jobs:
           sparse-checkout: |
             /tools/
             /data-canonical/nfl/schedules/
-            /data-source/leagues/*/manifest.json
+            /data-canonical/leagues/*/manifest.json
 
       - name: Compare canonical kickoff times with ESPN
         run: python3 tools/nfl_schedule_parity.py check

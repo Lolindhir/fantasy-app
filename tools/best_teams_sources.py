@@ -17,7 +17,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT, data_derived_dir  # noqa: E402
+from data_roots import data_derived_dir, league_source_dir  # noqa: E402
 from derived_data_lib.best_teams import BestTeamsError, SOURCE_PRODUCT, compute  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
 from team_week_performance_sources import WeekSourceNotReady, resolve_slots_from_league  # noqa: E402
@@ -41,7 +41,7 @@ def load_and_compute(
         source = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise BestTeamsError(f"Persisted {SOURCE_PRODUCT} document unreadable: {path}") from error
-    league_file = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    league_file = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     if not league_file.is_file():
         raise BestTeamsError(f"League season source missing: {league_file}")
     roster_positions = json.loads(league_file.read_text(encoding="utf-8-sig")).get("RosterPositions")

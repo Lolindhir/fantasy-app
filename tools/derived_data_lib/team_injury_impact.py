@@ -4,7 +4,7 @@
 
 * data-derived/nfl-player-availability/<season>.json   availability evidence (State, Available, Played), contract v2
 * data-derived/player-week-fantasy/<league>/<season>/NN.json  participation-conditional projections of the week
-* data-source/leagues/... matchups, league settings, canonical weekly NFL rosters (rostered players, positions, slots), through the
+* data-canonical/leagues/... matchups, league settings, canonical weekly NFL rosters (rostered players, positions, slots), through the
   verified week inputs of team_week_performance_sources
 * data-meta Models.InjuryImpact                          the model of the season
 

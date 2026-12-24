@@ -29,7 +29,7 @@ layers:
     responsibility: >
       ADR-054 (Issue #986): hand-maintained metadata per league, one metadata.json per
       CanonicalLeagueID. It replaced public/data/Metadata.json, public/requests/config.ps1,
-      the league defaults in ConfigUtils.psm1 and data-source/leagues/_bootstrap (removed in
+      the league defaults in ConfigUtils.psm1 and data-canonical/leagues/_bootstrap (removed in
       Issue #986 step 4); all consumers read it. Contract: .ai-context/manual/league-metadata.yaml.
     owns:
       - Provider league ID, owners, draft configuration and draft IDs
@@ -60,7 +60,7 @@ layers:
     responsibility: >
       Persists validated provider raw inputs under data-source/providers,
       provider-independent NFL facts under data-source/nfl and canonical
-      fantasy-league facts under data-source/leagues. Phase 1B is productively
+      fantasy-league facts under data-canonical/leagues. Phase 1B is productively
       accepted; this shared facts substrate is now available independently to the
       App generators and Fantasy Management without making either consumer depend
       on the other's derived read models.
@@ -172,7 +172,7 @@ sourceDataTarget:
   targetFlow: |
     nflverse / Sleeper NFL ------> data-source/providers/** ----> data-source/nfl/**
                                                                     |
-    Sleeper league APIs --------> data-source/providers/** ----> data-source/leagues/**
+    Sleeper league APIs --------> data-source/providers/** ----> data-canonical/leagues/**
                                                                     |
                                                        +------------+------------+
                                                        |                         |
@@ -725,7 +725,7 @@ leagueHistorySharedDerived:
     drafts: data-derived/league-drafts/<CanonicalLeagueID>/<season>.json
   identity: CanonicalLeagueID + Season (+ TransactionID, DraftKey, PickKey as entry identities)
   inputs:
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (transactions, drafts, picks, traded picks, rosters, league)
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (transactions, drafts, picks, traded picks, rosters, league)
     - data-meta/<CanonicalLeagueID>/metadata.json (Owners, Drafts configuration)
     - manual transaction overlay (data-meta/<CanonicalLeagueID>/transactions-manual.json since Issue #999 step 5c)
     - transitional - Standings placement for configured draft orders until Issue #987
@@ -751,7 +751,7 @@ leagueStandingsSharedDerived:
     ids:
       - standings-v1
   inputs:
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups)
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups)
     - data-meta/<CanonicalLeagueID>/metadata.json (model choice per season)
     - week finality (tools/derived_data_lib/week_finality.py, LeagueScoredWeek)
     - earlier completed standings facts (all-time chain; Most Improved belongs to season-awards)

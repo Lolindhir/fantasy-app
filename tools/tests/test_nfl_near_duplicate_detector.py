@@ -96,7 +96,7 @@ class FantasyRosterEvidenceTests(unittest.TestCase):
 
     def league(self, name, provider_id, season, rosters, total=None, positions=None):
         season_id = f"{name}-{season}"
-        self.write(self.source / "leagues" / name / "manifest.json", {
+        self.write(self.root / "data-canonical" / "leagues" / name / "manifest.json", {
             "CanonicalLeagueID": name, "Provider": "Sleeper",
             "CurrentCanonicalLeagueSeasonID": season_id,
             "CurrentProviderLeagueID": provider_id,

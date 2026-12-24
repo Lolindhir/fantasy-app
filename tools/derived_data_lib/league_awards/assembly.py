@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from data_roots import data_derived_dir, data_source_dir
+from data_roots import data_derived_dir, league_source_dir
 from derived_data import read_season_statistics
 from league_matchup_roster_sources import read_partition_optional
 from league_metadata import model_for
@@ -79,7 +79,7 @@ def build_weekly_partition(repo_root: Path, league: str, lineage: dict, season: 
     witness = _witness(repo_root, league, lineage, season)
     finality = resolve_week_finality(repo_root, league, season)
     derived = data_derived_dir(repo_root)
-    source = data_source_dir(repo_root) / "leagues" / league / "seasons" / str(season)
+    source = league_source_dir(repo_root) / league / "seasons" / str(season)
     matchups, twp, provenance = {}, {}, {}
     _, league_source = _league_source(repo_root, league, season)
     for week in range(finality["StartWeek"], finality["LeagueScoredWeek"] + 1):

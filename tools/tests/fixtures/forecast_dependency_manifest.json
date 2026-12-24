@@ -22,7 +22,7 @@
     },
     {
       "id": "recaps-matchups",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
       "reader": "tools/league_matchup_roster_sources.py:read_partition",
       "caller": "tools/derived_data_lib/historical_pregame_inputs.py:_read_matchup_partition",
@@ -76,7 +76,7 @@
     },
     {
       "id": "stats-replay-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/season_statistics.py:optional",
       "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
@@ -85,7 +85,7 @@
     },
     {
       "id": "stats-replay-winners-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/winners-bracket.json",
       "reader": "tools/derived_data_lib/season_statistics.py:optional",
       "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
@@ -94,7 +94,7 @@
     },
     {
       "id": "stats-replay-losers-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/losers-bracket.json",
       "reader": "tools/derived_data_lib/season_statistics.py:optional",
       "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
@@ -148,7 +148,7 @@
     },
     {
       "id": "dw-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/decision_windows.py:_read",
       "caller": "tools/derived_data_lib/decision_windows.py:_inputs",
@@ -157,7 +157,7 @@
     },
     {
       "id": "dw-canonical-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/rosters.json",
       "reader": "tools/derived_data_lib/decision_windows.py:_read",
       "caller": "tools/derived_data_lib/decision_windows.py:_inputs",
@@ -229,7 +229,7 @@
     },
     {
       "id": "standings-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:manifest",
@@ -238,7 +238,7 @@
     },
     {
       "id": "standings-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -247,7 +247,7 @@
     },
     {
       "id": "standings-members",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/members.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -256,7 +256,7 @@
     },
     {
       "id": "standings-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/rosters.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -265,7 +265,7 @@
     },
     {
       "id": "standings-winners-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/winners-bracket.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -274,7 +274,7 @@
     },
     {
       "id": "standings-losers-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/losers-bracket.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -283,7 +283,7 @@
     },
     {
       "id": "standings-matchups",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
       "reader": "tools/league_matchup_roster_sources.py:read_partition",
       "caller": "tools/league_standings_sources.py:_read_matchup_partition",
@@ -292,7 +292,7 @@
     },
     {
       "id": "finality-structure",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/week_finality.py:_read",
       "caller": "tools/derived_data_lib/week_finality.py:_structure",
@@ -364,7 +364,7 @@
     },
     {
       "id": "stats-lineup-slots",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/season_statistics.py:_lineup_slots",
       "caller": null,
@@ -400,7 +400,7 @@
     },
     {
       "id": "recaps-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
       "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips",
@@ -499,7 +499,7 @@
     },
     {
       "id": "recaps-scope-completed-season",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/matchup_context_materialize.py:completed_seasons",
       "caller": "tools/weekly_recaps_materialize.py:seasons_for_scope",
@@ -508,7 +508,7 @@
     },
     {
       "id": "context-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:build_matchups_model",
@@ -517,7 +517,7 @@
     },
     {
       "id": "context-resolve-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:resolve_matchups",
@@ -526,7 +526,7 @@
     },
     {
       "id": "context-weeks",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
       "reader": "tools/league_matchup_roster_sources.py:read_partition",
       "caller": "tools/derived_data_lib/matchup_context.py:_read_matchup_partition",
@@ -562,7 +562,7 @@
     },
     {
       "id": "context-fg-history-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/fantasy_game_context.py:resolve_historical_season",
@@ -571,7 +571,7 @@
     },
     {
       "id": "context-fg-current-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/fantasy_game_context.py:resolve_current_context",
@@ -589,7 +589,7 @@
     },
     {
       "id": "context-winners-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/winners-bracket.json",
       "reader": "tools/derived_data_lib/playoff_brackets.py:read",
       "caller": "tools/derived_data_lib/playoff_brackets.py:load_season_brackets",
@@ -598,7 +598,7 @@
     },
     {
       "id": "context-losers-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/losers-bracket.json",
       "reader": "tools/derived_data_lib/playoff_brackets.py:read",
       "caller": "tools/derived_data_lib/playoff_brackets.py:load_season_brackets",
@@ -607,7 +607,7 @@
     },
     {
       "id": "context-playoffs-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:resolve_playoffs",
@@ -616,7 +616,7 @@
     },
     {
       "id": "context-playoffs-winners-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/winners-bracket.json",
       "reader": "tools/derived_data_lib/matchup_context.py:optional",
       "caller": "tools/derived_data_lib/matchup_context.py:resolve_playoffs",
@@ -625,7 +625,7 @@
     },
     {
       "id": "context-playoffs-losers-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/losers-bracket.json",
       "reader": "tools/derived_data_lib/matchup_context.py:optional",
       "caller": "tools/derived_data_lib/matchup_context.py:resolve_playoffs",
@@ -643,7 +643,7 @@
     },
     {
       "id": "lifecycle-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/league_lifecycle.py:_read",
       "caller": "tools/derived_data_lib/league_lifecycle.py:load_facts",
@@ -769,7 +769,7 @@
     },
     {
       "id": "population-owned",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/rosters.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:league_owned_sleeper_ids",
@@ -832,7 +832,7 @@
     },
     {
       "id": "outlook-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:load_season_inputs",
@@ -841,7 +841,7 @@
     },
     {
       "id": "outlook-members",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/members.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:load_season_inputs",
@@ -850,7 +850,7 @@
     },
     {
       "id": "outlook-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/rosters.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:load_season_inputs",
@@ -859,7 +859,7 @@
     },
     {
       "id": "outlook-pairings",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
       "reader": "tools/league_matchup_roster_sources.py:read_partition",
       "caller": "tools/league_schedule_outlook_preview.py:_matchup_document",
@@ -868,7 +868,7 @@
     },
     {
       "id": "outlook-previous-points-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:previous_points",
@@ -877,7 +877,7 @@
     },
     {
       "id": "outlook-previous-strengths-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:previous_strengths",
@@ -904,7 +904,7 @@
     },
     {
       "id": "outlook-winners-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/winners-bracket.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:brackets",
@@ -913,7 +913,7 @@
     },
     {
       "id": "outlook-losers-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/losers-bracket.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:brackets",
@@ -940,7 +940,7 @@
     },
     {
       "id": "twp-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/team_week_performance_sources.py:_read_json",
       "caller": "tools/team_week_performance_sources.py:_league_source",
@@ -949,7 +949,7 @@
     },
     {
       "id": "twp-matchups",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
       "reader": "tools/league_matchup_roster_sources.py:read_partition",
       "caller": "tools/team_week_performance_sources.py:_read_matchup_partition",
@@ -967,7 +967,7 @@
     },
     {
       "id": "context-scope",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/matchup_context_materialize.py:completed_seasons",
       "caller": "tools/matchup_context_materialize.py:seasons_for_scope",
@@ -976,7 +976,7 @@
     },
     {
       "id": "injury-scope",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/matchup_context_materialize.py:completed_seasons",
       "caller": "tools/team_injury_impact_materialize.py:seasons_for_scope",
@@ -1021,7 +1021,7 @@
     },
     {
       "id": "pwf-batch-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "tools/historical_pwf_batch.py:discover_scored_weeks",
       "caller": null,
@@ -1039,7 +1039,7 @@
     },
     {
       "id": "twp-batch-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "tools/team_week_performance_materialize.py:discover_finalized_weeks",
       "caller": null,
@@ -1057,7 +1057,7 @@
     },
     {
       "id": "pwf-batch-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/historical_pwf_batch.py:discover_scored_weeks",
       "caller": null,
@@ -1066,7 +1066,7 @@
     },
     {
       "id": "pwf-required-scoring",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1291,7 +1291,7 @@
     },
     {
       "id": "app-history-scope",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/app_delivery.py:load_json",
       "caller": "tools/app_delivery.py:history_matchup_seasons",
@@ -1471,7 +1471,7 @@
     },
     {
       "id": "players-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_valuation_sources.py:league_manifest",
@@ -1516,7 +1516,7 @@
     },
     {
       "id": "players-scoring-settings",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:league_scoring_settings",
@@ -1606,7 +1606,7 @@
     },
     {
       "id": "fm-scoring-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "fantasy-management/_ai/scripts/canonical_league_ownership.py:_read_json",
       "caller": "fantasy-management/_ai/scripts/canonical_league_ownership.py:resolve_current_canonical_season",
@@ -1615,7 +1615,7 @@
     },
     {
       "id": "fm-scoring-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "fantasy-management/_ai/scripts/canonical_league_ownership.py:_read_json",
       "caller": "fantasy-management/_ai/scripts/canonical_league_ownership.py:load_canonical_league_scoring_settings",

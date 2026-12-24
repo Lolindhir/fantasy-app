@@ -43,7 +43,7 @@ targetFlow: |
                                           |
   League bootstrap/config ----->         |
                                           v
-                                  data-source/leagues/**
+                                  data-canonical/leagues/**
                                           |
                              +------------+------------+
                              |                         |
@@ -78,7 +78,7 @@ boundaries:
     contract: .ai-context/manual/nfl-source-data.yaml
 
   canonicalLeague:
-    pathPattern: data-source/leagues/<CanonicalLeagueID>/**
+    pathPattern: data-canonical/leagues/<CanonicalLeagueID>/**
     owns:
       - stabile logische Ligaidentitaet ueber mehrere Provider-Saisons hinweg
       - validierte saisonale League-Instanzen und Provider-Mappings
@@ -95,7 +95,7 @@ boundaries:
       Phase 2 laeuft. Die unter consumerMigrationNotes als canonical-active
       gefuehrten App-Consumer (historische und aktuelle Standings, Transactions
       und Drafts sowie League Core, Playoff-Brackets und aktuelle Matchups in
-      RequestLeague) lesen ihre League-Fakten bereits aus data-source/leagues.
+      RequestLeague) lesen ihre League-Fakten bereits aus data-canonical/leagues.
       Noch nicht migrierte App-Generatoren lesen League-Daten bis zu ihrem eigenen
       Cutover weiterhin ueber ihre heutigen Provider-Pfade. Alle erzeugen
       unveraendert public/data Readmodels.
@@ -111,7 +111,7 @@ boundaries:
       den fail-closed Canonical League Ownership/Roster Adapter und die explizite
       TeamID->CanonicalLeagueMemberID-Bridge etabliert. Checkpoint 6Q nutzt diesen
       Adapter produktiv fuer managed-roster-signals: TeamID 1 Roster, Reserve, Taxi
-      und Starter kommen direkt aus data-source/leagues. Checkpoint 6R nutzt die
+      und Starter kommen direkt aus data-canonical/leagues. Checkpoint 6R nutzt die
       gleiche Canonical-Basis produktiv fuer external-signal-relevance und damit die
       vollstaendige league-weite Roster/Reserve/Taxi-Ownership-Union. Checkpoint 6S
       nutzt dieselbe Union produktiv fuer player-signals inklusive Ownership-Status
@@ -172,7 +172,7 @@ bootstrapContract:
     - Historische Sleeper-Instanzen werden ueber previous_league_id rueckwaerts entdeckt und persistent gespeichert.
     - Beim Saisonwechsel bleibt CanonicalLeagueID unveraendert und CurrentProviderLeagueID wird auf die neue Provider-Saison aktualisiert.
     - Jede weitere unabhaengige Fantasy-Liga erhaelt einen eigenen Bootstrap und eine eigene CanonicalLeagueID.
-    - 'ADR-054 (Issue #986): Der frühere Bootstrap data-source/leagues/_bootstrap/<CanonicalLeagueID>.json ist durch die handgepflegte Liga-Metadaten-Datei data-meta/<CanonicalLeagueID>/metadata.json (.ai-context/manual/league-metadata.yaml) ersetzt und entfernt. Der League-Source-Sync liest CanonicalLeagueID, Provider und CurrentProviderLeagueID von dort (tools/league_source_data_lib/core.py load_bootstraps).'
+    - 'ADR-054 (Issue #986): Der frühere Bootstrap data-canonical/leagues/_bootstrap/<CanonicalLeagueID>.json ist durch die handgepflegte Liga-Metadaten-Datei data-meta/<CanonicalLeagueID>/metadata.json (.ai-context/manual/league-metadata.yaml) ersetzt und entfernt. Der League-Source-Sync liest CanonicalLeagueID, Provider und CurrentProviderLeagueID von dort (tools/league_source_data_lib/core.py load_bootstraps).'
 
 leagueIdentity:
   principle: >
@@ -232,7 +232,7 @@ multiLeagueModel:
   productiveSecondLeagueRequiredForPhase1BAcceptance: false
   testEvidence: multi-bootstrap-regression-test
   exampleLayout: |
-    data-source/leagues/
+    data-canonical/leagues/
       <CanonicalLeagueID-A>/
         manifest.json
         seasons/
@@ -407,12 +407,12 @@ phase2TargetedFreshnessScopes:
       - sleeper.losers-bracket
       - sleeper.matchups / exactly CurrentWeek
     canonicalWriteSet:
-      - data-source/leagues/<CanonicalLeagueID>/seasons/<current-season>/league.json
-      - data-source/leagues/<CanonicalLeagueID>/seasons/<current-season>/members.json
-      - data-source/leagues/<CanonicalLeagueID>/seasons/<current-season>/rosters.json
-      - data-source/leagues/<CanonicalLeagueID>/seasons/<current-season>/winners-bracket.json
-      - data-source/leagues/<CanonicalLeagueID>/seasons/<current-season>/losers-bracket.json
-      - data-source/leagues/<CanonicalLeagueID>/seasons/<current-season>/matchups/week-<CurrentWeek>.json
+      - data-canonical/leagues/<CanonicalLeagueID>/seasons/<current-season>/league.json
+      - data-canonical/leagues/<CanonicalLeagueID>/seasons/<current-season>/members.json
+      - data-canonical/leagues/<CanonicalLeagueID>/seasons/<current-season>/rosters.json
+      - data-canonical/leagues/<CanonicalLeagueID>/seasons/<current-season>/winners-bracket.json
+      - data-canonical/leagues/<CanonicalLeagueID>/seasons/<current-season>/losers-bracket.json
+      - data-canonical/leagues/<CanonicalLeagueID>/seasons/<current-season>/matchups/week-<CurrentWeek>.json
     excluded:
       - non-current matchup weeks
       - transactions
@@ -483,7 +483,7 @@ phase2TargetedFreshnessScopes:
       - sleeper.league
       - sleeper.matchups
     canonicalWriteSet:
-      - data-source/leagues/<CanonicalLeagueID>/seasons/<current-season>/matchups/week-<CurrentWeek>.json
+      - data-canonical/leagues/<CanonicalLeagueID>/seasons/<current-season>/matchups/week-<CurrentWeek>.json
     excluded:
       - members
       - rosters
@@ -691,14 +691,14 @@ phase1BInventory:
     currentMechanism: >
       Der Legacy-App-Pfad Get-LeaguesRecursive (Sleeper-Rekursion ueber previous_league_id)
       wurde im #347-K1-Folgeschritt entfernt; die Draft-Historie liest die Saisonliste jetzt
-      aus Get-CanonicalLeagueSeasonLeagues (data-source/leagues/<CanonicalLeagueID>/seasons).
+      aus Get-CanonicalLeagueSeasonLeagues (data-canonical/leagues/<CanonicalLeagueID>/seasons).
       Der akzeptierte Source-
       Layer nutzt dieselbe Provider-Evidenz unabhaengig davon fuer persistente
       Lineage-Discovery und Canonical-Mappings.
     persistenceState: >
       Provider-League-Objekte und previous_league_id-Evidenz werden unter
       data-source/providers/sleeper/leagues/** persistent gehalten. Der kanonische
-      Manifest-/Season-Layer unter data-source/leagues/<CanonicalLeagueID>/** bindet
+      Manifest-/Season-Layer unter data-canonical/leagues/<CanonicalLeagueID>/** bindet
       diese Provider-Instanzen fail-closed an stabile CanonicalLeagueID- und
       CanonicalLeagueSeasonID-Werte. Die produktive 2026→2025→2024-Lineage ist
       materialisiert und bestaetigt.
@@ -708,19 +708,19 @@ phase1BInventory:
         ProviderLeagueID: "1133541805053714432"
         evidence:
           - data-source/providers/sleeper/leagues/1133541805053714432/league.json
-          - data-source/leagues/cl-220306ac3f9b480fa865e124098d8f56/seasons/2024/league.json
+          - data-canonical/leagues/cl-220306ac3f9b480fa865e124098d8f56/seasons/2024/league.json
       - season: 2025
         Provider: Sleeper
         ProviderLeagueID: "1257421353431080960"
         evidence:
           - data-source/providers/sleeper/leagues/1257421353431080960/league.json
-          - data-source/leagues/cl-220306ac3f9b480fa865e124098d8f56/seasons/2025/league.json
+          - data-canonical/leagues/cl-220306ac3f9b480fa865e124098d8f56/seasons/2025/league.json
       - season: 2026
         Provider: Sleeper
         ProviderLeagueID: "1354177383984267264"
         evidence:
           - data-source/providers/sleeper/leagues/1354177383984267264/league.json
-          - data-source/leagues/cl-220306ac3f9b480fa865e124098d8f56/seasons/2026/league.json
+          - data-canonical/leagues/cl-220306ac3f9b480fa865e124098d8f56/seasons/2026/league.json
     rawPreviousEdgesPersistedToday: true
     canonicalLeagueIDAssignedToday: true
     canonicalLeagueSeasonIDsAssignedToday: true
@@ -820,7 +820,7 @@ phase1BInventory:
 consumerRules:
   sharedFacts:
     - NFL player identity and NFL facts come from data-source/nfl
-    - league membership, ownership, settings, brackets, matchups, transactions and fantasy drafts come from data-source/leagues
+    - league membership, ownership, settings, brackets, matchups, transactions and fantasy drafts come from data-canonical/leagues
   app:
     - public/data remains a generated app contract, not the shared source of truth
     - Phase 2 should preserve existing public/data shapes unless a contract change is separately approved
@@ -841,7 +841,7 @@ acceptanceOrder:
 matchupEmptyStarterSlots:
   issue: 1164
   canonicalField: EmptyStarterSlots
-  appliesTo: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<n>.json
+  appliesTo: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<n>.json
   semantics: >
     Optional positive integer on a canonical roster/matchup row, counting only
     explicit Sleeper "0" entries in the week-specific starter list. The placeholder
@@ -858,7 +858,7 @@ matchupPartitionConsumerReadBoundary:
   issue: 1959
   checkpoint: C6
   owner: tools/league_matchup_roster_sources.py
-  appliesTo: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<n>.json
+  appliesTo: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<n>.json
   rule: >
     Exactly one module knows the path of the canonical matchup partitions and reads them: path and label builders
     (matchup_path, matchup_relpath, partition_path, partition_relpath), the week listing and the raw reader with typed errors

@@ -73,7 +73,7 @@ class PopulationFixture:
         if weekly:
             write(self.root, f"data-canonical/nfl/weekly-rosters/{SEASON}/01.json", records(list(weekly)))
         write(self.root, f"data-canonical/nfl/draft/{SEASON}.json", {"Picks": [{"CanonicalPlayerID": f"NFLP-{i}"} for i in draft]})
-        write(self.root, f"data-source/leagues/{LEAGUE}/seasons/{SEASON}/rosters.json", [
+        write(self.root, f"data-canonical/leagues/{LEAGUE}/seasons/{SEASON}/rosters.json", [
             {"Players": [{"ProviderMappings": [{"Provider": "Sleeper", "ProviderPlayerID": i}]} for i in owned]}])
 
     def build(self) -> dict:

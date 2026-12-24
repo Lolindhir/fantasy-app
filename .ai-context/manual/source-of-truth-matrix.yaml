@@ -654,7 +654,7 @@ playerWeekFantasy:
   identity: CanonicalPlayerID + CanonicalLeagueID + Season + Week + ScoringProfile.SettingsHash
   primaryInputs:
     weeklyPlayerAnchor: data-canonical/nfl/weekly-rosters/<season>/<week>.json
-    scoringProfile: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/league.json::ScoringSettings
+    scoringProfile: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/league.json::ScoringSettings
     actualScoring: canonical NFL scoring evidence via tools/historical_fantasy_scoring.py
     projection: canonical historical scoring plus snap/usage evidence under the selected scoring profile
   currentConsumers:
@@ -1033,7 +1033,7 @@ consumerReadClassification:
       reads:
         legacy:League: validation-shadow
         legacy:Players: mention-only
-      note: 'C8g: canonical ownership comes exclusively from data-source/leagues, and team display from the separate operations_team_display canonical-member adapter. The only remaining App League.json access is the explicitly optional --compare-league CLI parity shadow; no production enrichment or membership input. Players.json remains a docstring mention.'
+      note: 'C8g: canonical ownership comes exclusively from data-canonical/leagues, and team display from the separate operations_team_display canonical-member adapter. The only remaining App League.json access is the explicitly optional --compare-league CLI parity shadow; no production enrichment or membership input. Players.json remains a docstring mention.'
     tools/external_source/fantasy_football_calculator_adp_core.py:
       reads:
         provider:fantasyfootballcalculator: provider-evidence-fetcher
@@ -1296,7 +1296,7 @@ consumerReadClassification:
     tools/derived_data_lib/league_teams.py:
       reads:
         provider:sleeper: display-link-construction
-      note: 'Shared Derived league-teams product (Issue #774, ADR-098): reads only canonical data-source/leagues members and rosters; the Sleeper CDN URL is the provider avatar link construction (former AvatarUtils.psm1::Get-SleeperAvatar), not a provider request.'
+      note: 'Shared Derived league-teams product (Issue #774, ADR-098): reads only canonical data-canonical/leagues members and rosters; the Sleeper CDN URL is the provider avatar link construction (former AvatarUtils.psm1::Get-SleeperAvatar), not a provider request.'
     tools/league_source_data_lib/acquire.py:
       reads:
         network: source-layer-acquisition
@@ -1580,7 +1580,7 @@ productiveEdgeAudit: {
       "id": "canonical-standings-model",
       "type": "shared-derived",
       "status": "verified",
-      "source": "data-source/leagues/<LeagueID>/seasons/<Season>/{league,members,rosters,brackets,matchups} plus canonical week finality",
+      "source": "data-canonical/leagues/<LeagueID>/seasons/<Season>/{league,members,rosters,brackets,matchups} plus canonical week finality",
       "owner": "tools/derived_data_lib/league_standings.py",
       "product": "data-derived/league-standings/<LeagueID>/<Season>.json (schema 2: regular, weekly, playoffs, all-time)",
       "consumers": [
@@ -1726,7 +1726,7 @@ productiveEdgeAudit: {
       "id": "fm-canonical-league-ownership",
       "type": "consumer-adapter",
       "status": "verified",
-      "source": "data-source/leagues canonical season and owner-registry canonical member bridge",
+      "source": "data-canonical/leagues canonical season and owner-registry canonical member bridge",
       "owner": "fantasy-management/_ai/scripts/canonical_league_ownership.py",
       "product": "Validated Fantasy Operations roster ownership snapshot",
       "consumers": [
@@ -1778,7 +1778,7 @@ productiveEdgeAudit: {
       "id": "fm-canonical-member-display",
       "type": "display-only",
       "status": "verified",
-      "source": "data-source/leagues/<LeagueID>/seasons/<Season>/members.json",
+      "source": "data-canonical/leagues/<LeagueID>/seasons/<Season>/members.json",
       "owner": "fantasy-management/_ai/scripts/operations_team_display.py",
       "product": "Operations team names and presentation abbreviations",
       "consumers": [

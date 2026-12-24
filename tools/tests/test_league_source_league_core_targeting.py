@@ -73,7 +73,7 @@ class LeagueSourceCoreTargetingTests(unittest.TestCase):
         )
 
         season_id = canonical_league_season_id(canonical_league_id, season)
-        league_root = root / "data-source" / "leagues" / canonical_league_id
+        league_root = root / "data-canonical" / "leagues" / canonical_league_id
         league_root.mkdir(parents=True, exist_ok=True)
         provider_mapping = {
             "Provider": "Sleeper",
@@ -282,12 +282,12 @@ class LeagueSourceCoreTargetingTests(unittest.TestCase):
             self.assertEqual(
                 relative_paths,
                 {
-                    "data-source/leagues/test-league/seasons/2026/league.json",
-                    "data-source/leagues/test-league/seasons/2026/members.json",
-                    "data-source/leagues/test-league/seasons/2026/rosters.json",
-                    "data-source/leagues/test-league/seasons/2026/winners-bracket.json",
-                    "data-source/leagues/test-league/seasons/2026/losers-bracket.json",
-                    "data-source/leagues/test-league/seasons/2026/matchups/week-2.json",
+                    "data-canonical/leagues/test-league/seasons/2026/league.json",
+                    "data-canonical/leagues/test-league/seasons/2026/members.json",
+                    "data-canonical/leagues/test-league/seasons/2026/rosters.json",
+                    "data-canonical/leagues/test-league/seasons/2026/winners-bracket.json",
+                    "data-canonical/leagues/test-league/seasons/2026/losers-bracket.json",
+                    "data-canonical/leagues/test-league/seasons/2026/matchups/week-2.json",
                 },
             )
             self.assertEqual(
@@ -328,7 +328,7 @@ class LeagueSourceCoreTargetingTests(unittest.TestCase):
             )
             self.assertEqual(first["CanonicalFiles"], 6)
             self.assertEqual(second["CanonicalFilesChanged"], 0)
-            season_root = root / "data-source/leagues/test-league/seasons/2026"
+            season_root = root / "data-canonical/leagues/test-league/seasons/2026"
             self.assertTrue((season_root / "matchups" / "week-2.json").exists())
             self.assertFalse((season_root / "transactions").exists())
             self.assertFalse((season_root / "drafts.json").exists())
@@ -442,7 +442,7 @@ class LeagueSourceCoreTargetingTests(unittest.TestCase):
         temporary, root = self._root_with_registry()
         try:
             self._write_fixture(root)
-            season_path = root / "data-source/leagues/test-league/seasons/2026/league.json"
+            season_path = root / "data-canonical/leagues/test-league/seasons/2026/league.json"
             baseline = json.loads(season_path.read_text(encoding="utf-8"))
             baseline["WeekStructure"]["FinalLeagueWeek"] = None
             baseline["WeekStructure"]["NFLRegularSeasonWeekCeiling"] = 18
@@ -496,7 +496,7 @@ class LeagueSourceCoreTargetingTests(unittest.TestCase):
             self._write_fixture(root)
             league_path = (
                 root
-                / "data-source"
+                / "data-canonical"
                 / "leagues"
                 / "test-league"
                 / "seasons"
@@ -523,7 +523,7 @@ class LeagueSourceCoreTargetingTests(unittest.TestCase):
 class CurrentRepositoryLeagueCoreScopeIntegrationTests(unittest.TestCase):
     def test_current_nfl_reise_core_is_materializable_from_existing_canonical_baseline(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]
-        manifest_path = repo_root / "data-source" / "leagues" / "nfl-reise" / "manifest.json"
+        manifest_path = repo_root / "data-canonical" / "leagues" / "nfl-reise" / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         provider_league_id = str(manifest["CurrentProviderLeagueID"])
         season = resolve_current_league_core_season(
@@ -544,7 +544,7 @@ class CurrentRepositoryLeagueCoreScopeIntegrationTests(unittest.TestCase):
 
         season_root = (
             repo_root
-            / "data-source"
+            / "data-canonical"
             / "leagues"
             / "nfl-reise"
             / "seasons"

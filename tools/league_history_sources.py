@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Load the inputs of the LeagueTransactions / LeagueDrafts materialization from canonical sources.
 
-Reads only data-source/leagues/<CanonicalLeagueID>/**, data-meta/<CanonicalLeagueID>/metadata.json and the
+Reads only data-canonical/leagues/<CanonicalLeagueID>/**, data-meta/<CanonicalLeagueID>/metadata.json and the
 hand-maintained manual overlay. The Standings placement for configured draft orders comes from the
 league-standings product, built in memory (Issue #987 step 4); it is only loaded when a draft needs it.
 """
@@ -13,7 +13,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import league_source_dir  # noqa: E402
 from derived_data_lib.league_history import LeagueHistoryInputs  # noqa: E402
 from derived_data_lib.league_week import load_season_calendar  # noqa: E402
 from draft_canonical_consumer import build_legacy_payload  # noqa: E402
@@ -28,7 +28,7 @@ class LeagueHistorySourceError(ValueError):
 
 
 def _manifest(repo_root: Path, league_id: str) -> dict[str, Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "manifest.json"
+    path = league_source_dir(repo_root) / league_id / "manifest.json"
     if not path.is_file():
         raise LeagueHistorySourceError(f"League manifest missing: {path}")
     return load_json(path)
@@ -88,7 +88,7 @@ def load_inputs(repo_root: Path, league_id: str) -> LeagueHistoryInputs:
         canonical_transactions[season] = build_repo_canonical_transactions(repo_root, canonical_league_id=league_id, season=season)
         payloads[season] = build_legacy_payload(repo_root, league_id, str(season))
 
-    current_rosters = load_json(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(league_year) / "rosters.json")
+    current_rosters = load_json(league_source_dir(repo_root) / league_id / "seasons" / str(league_year) / "rosters.json")
     team_ids = sorted(build_roster_provider_lookup(current_rosters).values())
 
     return LeagueHistoryInputs(

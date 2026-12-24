@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_SOURCE_ROOT, LEAGUES_LABEL_ROOT, league_source_dir
 import canonical_routing  # noqa: E402
 from derived_data_lib.week_finality import resolve_week_finality
 
@@ -70,7 +70,7 @@ def _week_finality_fingerprint(root: Path, season: int, week: int) -> str:
 
 
 def _current_candidates(root: Path) -> list[dict[str, Any]]:
-    league_root = root / DATA_SOURCE_ROOT / "leagues"
+    league_root = league_source_dir(root)
     candidates: list[dict[str, Any]] = []
     for path in sorted(league_root.glob("*/manifest.json")):
         manifest = _load(path)
@@ -114,12 +114,19 @@ def prepare(root: Path) -> dict[str, Any]:
     return {"schemaVersion": 1, "scope": "full", "candidates": _current_candidates(root)}
 
 
+def _physical(root: Path, label: Path) -> Path:
+    text = label.as_posix()
+    if text.startswith(LEAGUES_LABEL_ROOT + "/"):
+        return league_source_dir(root) / text[len(LEAGUES_LABEL_ROOT) + 1:]
+    return root / label
+
+
 def _inputs(root: Path, candidate: dict[str, Any]) -> list[dict[str, str]]:
     league, season, week = candidate["CanonicalLeagueID"], candidate["Season"], candidate["Week"]
     provider = candidate["ProviderLeagueID"]
     raw_root = Path(DATA_SOURCE_ROOT) / "providers/sleeper/leagues" / provider
-    canon_root = Path(DATA_SOURCE_ROOT) / "leagues" / league / "seasons" / str(season)
-    paths = [Path(DATA_SOURCE_ROOT) / "leagues" / league / "manifest.json"]
+    canon_root = Path(LEAGUES_LABEL_ROOT) / league / "seasons" / str(season)
+    paths = [Path(LEAGUES_LABEL_ROOT) / league / "manifest.json"]
     for template in CANONICAL_FILES:
         paths.append(canon_root / template.format(week=week))
     for template, dataset in RAW_DATASETS.items():
@@ -134,7 +141,8 @@ def _inputs(root: Path, candidate: dict[str, Any]) -> list[dict[str, str]]:
                 or meta.get("ContentSha256") != _digest(payload)):
             raise ValueError(f"Raw League acquisition metadata does not validate: {metadata}")
         paths.extend((raw, metadata))
-    return [{"path": p.as_posix(), "sha256": _file_sha(root / p)}
+    # The persisted path is a logical label (byte-stable across the canonical move); the bytes are read from the physical route.
+    return [{"path": p.as_posix(), "sha256": _file_sha(_physical(root, p))}
             for p in sorted(paths, key=str)]
 
 

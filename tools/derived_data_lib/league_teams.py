@@ -5,7 +5,7 @@ League-team identity per season: for every season of the league manifest and eve
 The values are a snapshot of the season's canonical Sleeper members and rosters; a later name or logo is never projected into an older season.
 
 This module is the single implementation of the team name rule and the team abbreviation rule (contents unchanged from the former
-CanonicalLeagueCoreUtils.psm1 / TeamUtils.psm1 / tools/team_abbreviation.py copies). Reads only data-source/leagues; no public/data file is an input.
+CanonicalLeagueCoreUtils.psm1 / TeamUtils.psm1 / tools/team_abbreviation.py copies). Reads only data-canonical/leagues; no public/data file is an input.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import league_source_dir
 
 PRODUCT = "league-teams"
 SCHEMA_VERSION = 1
@@ -182,7 +182,7 @@ def season_teams(members: list[dict[str, Any]], rosters: list[dict[str, Any]]) -
 
 def season_teams_for(repo_root: Path, league_id: str, season: str | int) -> list[dict[str, Any]]:
     """Teams of one season read from the canonical files (consumers that need the identity without the whole product)."""
-    folder = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    folder = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     return season_teams(_read_list(folder / "members.json"), _read_list(folder / "rosters.json"))
 
 
@@ -192,7 +192,7 @@ def resolve(repo_root: Path, league_id: str) -> dict[str, Any]:
 
     manifest = sources.manifest(repo_root, league_id)
     seasons = sources.manifest_seasons(manifest)
-    root = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons"
+    root = league_source_dir(repo_root) / league_id / "seasons"
     result = []
     for season in seasons:
         folder = root / str(season)

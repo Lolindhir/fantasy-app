@@ -22,7 +22,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import data_derived_dir, data_source_dir
+from data_roots import data_derived_dir, league_source_dir
 from derived_data_lib.models.registry import get_model
 from derived_data_lib.models.schedule_outlook import matchup_forecast_v1
 from derived_data_lib.week_finality import resolve_week_finality
@@ -277,7 +277,7 @@ def load_season_inputs(repo_root: Path, league_id: str, season: int) -> SeasonIn
     """Read and validate the season-level canonical facts (identity, teams, week structure, finality)."""
     if not _nonempty(league_id) or type(season) is not int:
         raise ScheduleOutlookSourceError("Invalid league/season selector")
-    season_dir = data_source_dir(repo_root) / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league = _document(season_dir / "league.json")
     if not isinstance(league, dict) or league.get("CanonicalLeagueID") != league_id or league.get("Season") != season:
         raise ScheduleOutlookSourceError("Canonical league ID/season mismatch")

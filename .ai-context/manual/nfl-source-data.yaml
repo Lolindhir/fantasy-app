@@ -116,7 +116,7 @@ registry:
 
   sourceSeason:
     resolutionOrder:
-      - data-source/leagues/*/manifest.json -> CurrentCanonicalLeagueSeasonID (latest current season across leagues; unresolvable manifest fails closed)
+      - data-canonical/leagues/*/manifest.json -> CurrentCanonicalLeagueSeasonID (latest current season across leagues; unresolvable manifest fails closed)
       - UTC calendar year as final technical fallback when no league manifest exists
     independenceRule: >
       Die NFL-Source-Schicht liest weder public/data/League.json noch

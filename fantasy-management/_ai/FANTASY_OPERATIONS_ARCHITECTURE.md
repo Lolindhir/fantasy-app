@@ -17,7 +17,7 @@ Source refreshers own acquisition and source-local normalization. They do not ma
 The productive morning refresh path uses one centrally scheduled FM Daily pipeline at 05:20 Europe/Berlin before the 07:00 monitoring window (#947):
 
 - the six provider legs run in parallel; the same pipeline materializes after all provider legs settle, including partial failure. Source/heartbeat-only pushes do not launch a second materialization;
-- relevant `League.json`, league metadata (`data-meta/<CanonicalLeagueID>/metadata.json`), `Players.json` and current-season Canonical League `drafts.json` (`data-source/leagues/*/seasons/*/drafts.json`) input changes remain immediate materialization triggers; a `Timestamps.json`-only push no longer is one (Issue #930); the App read model `Drafts.json` no longer is one;
+- relevant `League.json`, league metadata (`data-meta/<CanonicalLeagueID>/metadata.json`), `Players.json` and current-season Canonical League `drafts.json` (`data-canonical/leagues/*/seasons/*/drafts.json`) input changes remain immediate materialization triggers; a `Timestamps.json`-only push no longer is one (Issue #930); the App read model `Drafts.json` no longer is one;
 - materialization code, configuration, schema and workflow changes remain immediate triggers;
 - the former separate 06:45 Europe/Berlin catch-up was removed; the central scheduler owns the existing bounded retries;
 - a manual `workflow_dispatch` runs the full FM Daily pipeline;
@@ -99,7 +99,7 @@ The dataset joins:
 
 Projection providers remain independent. Comparable rank percentiles may be summarized across projection providers, but provider fantasy-point projections are retained separately and must not be averaged because provider scoring contracts can differ and are not Mighty-Giants scoring.
 
-The compact FA-board decision-infrastructure contract is built from freshly materialized `player-signals.json`, Canonical League ownership, canonical season rules/capacities and member-derived team display, the current-season Canonical League drafts (`data-source/leagues/<CanonicalLeagueID>/seasons/<season>/drafts.json`, classified through the league metadata `data-meta/<CanonicalLeagueID>/metadata.json` Drafts.Types) without App `Timestamps.json` since C9c.1. Since C9b.2, the shared UTC run instant (not a source timestamp) drives lifecycle and Taxi decisions:
+The compact FA-board decision-infrastructure contract is built from freshly materialized `player-signals.json`, Canonical League ownership, canonical season rules/capacities and member-derived team display, the current-season Canonical League drafts (`data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/drafts.json`, classified through the league metadata `data-meta/<CanonicalLeagueID>/metadata.json` Drafts.Types) without App `Timestamps.json` since C9c.1. Since C9b.2, the shared UTC run instant (not a source timestamp) drives lifecycle and Taxi decisions:
 
 ```text
 fantasy-management/automation/fa-board-materialization.json

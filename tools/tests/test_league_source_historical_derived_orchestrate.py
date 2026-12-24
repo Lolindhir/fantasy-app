@@ -38,7 +38,7 @@ class HistoricalDerivedSelectionTests(unittest.TestCase):
             changed_paths=["data-canonical/nfl/player-stats/2024/01.json"]), self.targets)
         self.assertEqual(pipeline.select_targets(
             self.targets, mode="incremental",
-            changed_paths=["data-source/leagues/nfl-reise/seasons/2026/matchups/week-2.json"]),
+            changed_paths=["data-canonical/leagues/nfl-reise/seasons/2026/matchups/week-2.json"]),
             [self.targets[3]])
         self.assertEqual(pipeline.select_targets(
             self.targets, mode="incremental",
@@ -161,7 +161,7 @@ class HistoricalDerivedIsolatedTests(unittest.TestCase):
     def test_incremental_target_does_not_touch_other_week(self):
         result = pipeline.preflight(
             self.root, mode="incremental",
-            changed_paths=["data-source/leagues/nfl-reise/seasons/2024/matchups/week-1.json"],
+            changed_paths=["data-canonical/leagues/nfl-reise/seasons/2024/matchups/week-1.json"],
         )
         self.assertEqual(result["TargetCount"], 1)
         self.assertEqual({call[1:] for call in self.calls}, {(2024, 1)})

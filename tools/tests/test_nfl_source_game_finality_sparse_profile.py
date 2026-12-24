@@ -20,7 +20,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "sync-nfl-source-data.yml"
 FILES = [
     "AGENTS.md", "tools/nfl_source_data.py", "tools/git_transient.py", ".github/scripts/s.sh",
     "data-source/registry.json", "data-source/league-registry.json", "data-source/nfl/teams.json",
-    "data-source/leagues/nfl-reise/manifest.json", "data-source/leagues/nfl-reise/seasons/2026/league.json",
+    "data-canonical/leagues/nfl-reise/manifest.json", "data-canonical/leagues/nfl-reise/seasons/2026/league.json",
     "data-canonical/nfl/schedules/2026.json", "data-canonical/nfl/game-finality/2026.json",
     "data-source/providers/nflverse/schedules/raw-latest.csv", "data-source/providers/nflverse/schedules/metadata.json",
     "data-source/providers/nflverse/game-finality/raw-latest.csv", "data-source/providers/nflverse/game-finality/metadata.json",
@@ -32,7 +32,7 @@ FILES = [
 ]
 READ_OR_WRITTEN = [
     "tools/nfl_source_data.py", "tools/git_transient.py", "data-source/registry.json", "data-source/nfl/teams.json",
-    "data-source/leagues/nfl-reise/manifest.json", "data-canonical/nfl/schedules/2026.json",
+    "data-canonical/leagues/nfl-reise/manifest.json", "data-canonical/nfl/schedules/2026.json",
     "data-canonical/nfl/game-finality/2026.json",
     "data-source/providers/nflverse/schedules/raw-latest.csv", "data-source/providers/nflverse/schedules/metadata.json",
     "data-source/providers/nflverse/game-finality/raw-latest.csv", "data-source/providers/nflverse/game-finality/metadata.json",
@@ -41,7 +41,7 @@ READ_OR_WRITTEN = [
 ABSENT = [
     "data-source/providers/nflverse/player-stats/2026/raw.csv", "data-source/providers/sleeper/players/p.json",
     "data-canonical/nfl/player-stats/2026/1.json", "data-canonical/nfl/weekly-rosters/2026/1.json",
-    "data-source/nfl/identities/i.json", "data-source/leagues/nfl-reise/seasons/2026/league.json",
+    "data-source/nfl/identities/i.json", "data-canonical/leagues/nfl-reise/seasons/2026/league.json",
     "data-derived/player-valuation/a.json", "public/data/League.json", "fantasy-management/f.md", "src/app/a.ts",
 ]
 

@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
 from sleeper_slot_eligibility import slot_eligible
 from league_metadata import LeagueMetadataError, data_meta_root, load_league_metadata, model_for
 from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError
@@ -1027,7 +1027,7 @@ def _inputs(repo_root: Path, league_id: str, season: int, at_utc: datetime) -> d
         lifecycle = resolve_lifecycle(repo_root, league_id, season, at_utc)
     except LifecycleError as exc:
         raise DecisionWindowsError(str(exc)) from exc
-    base = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    base = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league = _read(base / "league.json", "Canonical league source")
     provider_league_id = _sleeper_mapping(league.get("ProviderMappings"), f"Canonical league '{league_id}/{season}'", "ProviderLeagueID")
     if lifecycle["LineupWeek"] is None:

@@ -25,7 +25,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_SOURCE_ROOT, league_source_dir  # noqa: E402
 from nfl_identity_preflight import live_holders  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 
@@ -38,7 +38,7 @@ def _token(item: dict[str, Any]) -> tuple[str, str]:
 
 def _league_roster_tokens(root: Path) -> set[str]:
     tokens: set[str] = set()
-    for path in (root / DATA_SOURCE_ROOT / "leagues").glob("*/seasons/*/rosters.json"):
+    for path in (league_source_dir(root)).glob("*/seasons/*/rosters.json"):
         for roster in json.loads(path.read_text(encoding="utf-8-sig")):
             for key in ("Players", "Reserve", "Taxi", "Starters"):
                 tokens.update(str(p) for p in roster.get(key) or [] if p)

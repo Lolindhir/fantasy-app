@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from weekly_lineup_optimizer import StartingSlot
 import canonical_routing
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
 from league_matchup_roster_sources import MatchupPartitionMissing, MatchupRosterSourceError, matchup_path, read_partition
 from derived_data_lib.decision_windows import DecisionWindowsError, slot_definitions, slot_eligible
 
@@ -47,7 +47,7 @@ def _read_matchup_partition(repo_root: Path, canonical_league_id: str, season: i
 def _league_source(repo_root: Path, league_id: str, season: int) -> tuple[Path, dict]:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", league_id):
         raise ValueError("Invalid canonical league ID")
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     league = _read_json(path)
     if not isinstance(league, dict) or league.get("CanonicalLeagueID") != league_id or league.get("Season") != season:
         raise WeekSourceNotReady(f"Canonical league/season identity mismatch: {path}")

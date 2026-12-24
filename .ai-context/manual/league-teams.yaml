@@ -20,7 +20,7 @@ architecture:
     tests: tools/tests/test_league_teams.py
   rules:
     - The product is consumer-neutral and has one file per league with every manifest season (a season is a snapshot, not a model run).
-    - Inputs are only data-source/leagues/<CanonicalLeagueID>/seasons/<season>/members.json and rosters.json plus the league manifest. No public/data file is an input.
+    - Inputs are only data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/members.json and rosters.json plus the league manifest. No public/data file is an input.
     - A season row is a snapshot of that season's canonical Sleeper members and rosters. A later name, logo or manager is never projected into an older season; a missing season logo stays null and is never replaced by the current logo.
     - Manager fields (OwnerID, Owner, OwnerAvatar) and fantasy-team fields (TeamName, TeamNameSource, TeamAbbr, TeamAvatar) are separate. There is no mixed Avatar field; the manager avatar is never a fallback for the team logo.
     - The name rule and the abbreviation rule keep their previous content (formerly CanonicalLeagueCoreUtils.psm1, TeamUtils.psm1 and the standings loader); only their implementation is unified and the duplicates are removed (Issue #774 step 4).

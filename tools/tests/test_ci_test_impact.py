@@ -557,8 +557,8 @@ class RoutingTests(unittest.TestCase):
 
     def test_union_for_multicomponent_changes(self):
         groups = self.choose("data-source/market/provider/sample.json",
-                             "data-source/leagues/nfl-reise/seasons/2026/league.json")["selected"]
-        self.assertEqual({"market-restore", "consumer-restore", "league-pwf-twp"}, set(groups))
+                             "data-canonical/leagues/nfl-reise/seasons/2026/league.json")["selected"]
+        self.assertEqual({"market-restore", "consumer-restore", "league-pwf-twp", "nfl-identity-replay"}, set(groups))
 
     def test_workflow_timeout_only_is_still_full_deep_in_cp1(self):
         result = self.choose(".github/workflows/sync-nfl-source-data.yml")

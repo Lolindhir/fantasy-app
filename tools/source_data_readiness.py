@@ -16,7 +16,7 @@ from nfl_source_data_lib.history import (
     known_unavailable_week_reason,
 )
 import canonical_routing
-from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir, league_source_dir
 from league_metadata import list_league_ids
 
 LARGE_FILE_BYTES = 5 * 1024 * 1024
@@ -430,7 +430,7 @@ def build_nfl_readiness(repo_root: Path) -> dict[str, Any]:
 
 
 def build_league_readiness(repo_root: Path) -> dict[str, Any]:
-    root = repo_root / DATA_SOURCE_ROOT / "leagues"
+    root = league_source_dir(repo_root)
     leagues = []
     failures = []
     meta_root = data_meta_dir(repo_root)

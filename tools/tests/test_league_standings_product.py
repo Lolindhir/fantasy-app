@@ -74,7 +74,7 @@ WEEKS = [
 
 
 def season_fixture(root: Path, season: int, status: str, weeks: int, results=WEEKS, playoffs=True) -> None:
-    directory = root / "data-source" / "leagues" / LEAGUE / "seasons" / str(season)
+    directory = root / "data-canonical" / "leagues" / LEAGUE / "seasons" / str(season)
     played = results[:weeks]
     record = {i: "" for i in range(1, 5)}
     stats = {i: [0, 0, 0, 0.0, 0.0] for i in range(1, 5)}
@@ -152,7 +152,7 @@ class SourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             season_fixture(root, 2030, "in_season", weeks=2)
-            directory = root / "data-source/leagues" / LEAGUE / "seasons/2030"
+            directory = root / "data-canonical/leagues" / LEAGUE / "seasons/2030"
             weeks = sources.weekly_matchups(directory, 3)
             self.assertEqual([1, 2], [w["Week"] for w in weeks])
             self.assertEqual({"TeamID": 1, "MatchupID": 1, "Points": 120.0}, weeks[0]["Entries"][0])
@@ -173,7 +173,7 @@ class SourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, finality(3):
             root = Path(tmp)
             season_fixture(root, 2030, "complete", weeks=3)
-            directory = root / "data-source/leagues" / LEAGUE / "seasons/2030"
+            directory = root / "data-canonical/leagues" / LEAGUE / "seasons/2030"
             write(directory / "league.json", {"Season": 2030, "Status": "complete", "Settings": {"playoff_week_start": 1}})
             with self.assertRaisesRegex(sources.StandingsSourceError, "playoff_week_start"):
                 sources.load_season_inputs(root, LEAGUE, 2030, current=2030)
@@ -430,7 +430,7 @@ class MaterializerTests(unittest.TestCase):
     def make_repo(self, root: Path) -> None:
         season_fixture(root, 2030, "complete", 3)
         season_fixture(root, 2031, "in_season", 2, playoffs=False)
-        league_dir = root / "data-source/leagues" / LEAGUE
+        league_dir = root / "data-canonical/leagues" / LEAGUE
         write(league_dir / "manifest.json", {
             "CanonicalLeagueID": LEAGUE, "CurrentCanonicalLeagueSeasonID": f"{LEAGUE}-2031", "CurrentProviderLeagueID": "123", "Provider": "Sleeper",
             "Seasons": [{"Season": 2030}, {"Season": 2031}],
