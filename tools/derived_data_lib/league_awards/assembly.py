@@ -57,8 +57,14 @@ def build_season_family(repo_root: Path, league: str, lineage: dict, current: in
         finality = resolve_week_finality(repo_root, league, season)
         statistics = read_season_statistics(data_derived_dir(repo_root), league, season) if (
             models["Awards"] != "awards-v1") else None
+        team_weeks = None
+        if models["Awards"] in catalog.AGGREGATE_MODELS:
+            twp_root = data_derived_dir(repo_root) / "team-week-performance" / league / str(season)
+            team_weeks = {week: _optional(twp_root / f"{week:02d}.json")
+                          for week in range(finality["StartWeek"], finality["PlayoffStartWeek"])}
         docs[season] = partitions.build_season(
             witness, finality, doc, statistics, has_previous=previous is not None, previous=previous,
+            team_weeks=team_weeks,
             **({"award_model_id": models["Awards"]} if facts_only else {}))
         previous = doc
     root = Path("season-awards") / league

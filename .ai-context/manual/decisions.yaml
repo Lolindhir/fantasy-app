@@ -3806,3 +3806,9 @@ decisions:
         - One explainable counting rule across all Hall of Fame sections and future awards.
       negative:
         - Weekly counts tie more often than point sums, so the tiebreak and shared results must be shown.
+
+    amendmentC5P4: >-
+      Issue #1959 C5 package P4 (Robert 2026-12-24, release up to UI acceptance): the new immutable model awards-v4 adds Manager of the Season and Coach of the Season
+      by ADR-112 (most regular-season weekly wins, season value only as tiebreak, then shared) from the persisted team-week-performance partitions; chosen for all seasons
+      in data-meta by hand. The fixed model manager-history-v1 adds per-manager (OwnerID) aggregations to the season and weekly histories. Receipts: season sibling
+      projection award-history-occurrences-coverage-v3. No new writer, workflow, permission or write prefix. Rollback: data-meta back to awards-v3 and regenerate.

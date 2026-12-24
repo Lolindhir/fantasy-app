@@ -132,3 +132,12 @@ aggregateAwardPrinciple:
   notAffected:
     - Existing season awards with explicit season definitions (placements, Best Performer, Overperformer and similar) keep their models.
     - Statistics views (for example the Stats tab Best Teams by season points) are statistics, not awards.
+
+managerAwards:
+  issue: 1959 C5 P4
+  decision: ADR-112
+  model: awards-v4 (all seasons, data-meta Models.Awards by hand)
+  definitions: manager-of-the-season, coach-of-the-season (season, regular season only), aggregations manager-award-history (season) and manager-week-award-history (weekly)
+  rule: Most regular-season weeks won as Best Manager / Best Coach (team-week-performance); season value (Manager potential points, Coach efficiency) only breaks ties, then shared. Open while the regular season runs, unavailable with missing weeks when a partition is absent.
+  aggregation: Fixed model manager-history-v1 groups by season roster OwnerID (titles, podiums, Manager/Coach of the Season, weekly Best Manager/Coach). Season sibling receipt is award-history-occurrences-coverage-v3 (adds ManagerOccurrences). Existing team aggregations unchanged.
+  delivery: Additive ManagerAwards group in the season Standings rendering (existing publisher); no new file.
