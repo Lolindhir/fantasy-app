@@ -1,35 +1,48 @@
-<!-- Liga-Papier (Entwurf), Export des Claude Docs https://claude.ai/artifact/GXLiAvqsNhdQHDQjqGDD39, Stand 2026-12-23. Issue #1344. Nicht beschlossen, nicht aktiv. Kanonische Begründung: benchmark/2026-12-23-cp8-5-gesamtbewertung-und-regelvorschlag.md -->
+<!-- Liga-Papier (Entwurf), ursprünglich Export des Claude Docs https://claude.ai/artifact/GXLiAvqsNhdQHDQjqGDD39 vom 23.12.2026, überarbeitet nach Roberts Review am 24.12.2026. Issue #1344. Nicht beschlossen, nicht aktiv. Fachliche Referenzen: benchmark/2026-12-23-cp8-5-gesamtbewertung-und-regelvorschlag.md und league-economy-redesign-options.md Abschnitt 11. -->
 
 # Salary-Reform: Vorschlag für die Liga
 
-Entwurf · Dec 23, 2026 · @Robert
+Diskussionsentwurf · 24. Dezember 2026 · Robert
 
-## Worum es geht
+## 1. Warum wir etwas ändern möchten
 
-Wir schlagen ein neues Salary-System vor: größere Kader, jeder gehaltene Spieler zählt voll, und jede Spielerentscheidung hat einen Preis. Die Liga soll sich zuerst auf dieses Modell festlegen; wann es startet, entscheiden wir danach getrennt.
+Wir wollen eine langfristig spannende Dynasty-Liga: gute Drafts, Trades, Talententwicklung, Wirtschaftsplanung und bewusst genutzte Championship-Fenster sollen sich lohnen. Ein einmal aufgebauter Vorsprung soll ohne neue gute Entscheidungen oder wirtschaftliche Opfer nicht dauerhaft zementiert werden.
 
-Das heutige System hat drei Schwächen:
+Wir möchten weniger strukturellen Zwang zur wöchentlichen Waiver-Optimierung. Ein guter Manager darf öfter gewinnen; das System muss seinen heutigen Managementvorteil aber nicht in gleicher Höhe oder für die gleiche Dauer erhalten. Ein geringerer, weiterhin relevanter Vorteil ist akzeptabel und erwünscht, wenn die Liga dadurch angreifbarer wird und langfristige Entscheidungen wichtiger werden. Das ist Roberts Zielsetzung für diesen Vorschlag, keine neue normative Auslegung durch alle sechs Manager. Unser [Liga-Nordstern](../league-context/league-philosophy.md) bleibt unverändert.
 
-- **Starke Kader bleiben lange vorn.** In der Simulation hält ein heute überlegener Kader seinen Vorsprung in den ersten fünf Jahren bei rund 28 Punkten pro Spiel.
-- **Der Cap bindet kaum.** Nur die 20 teuersten Spieler zählen. Die übrigen 13 bis 17 Spieler eines Kaders sind gratis, und in der Saison spielt der Cap gar keine Rolle.
-- **Zeit schlägt Strategie.** Wer jeden Sonntag am Waiver Wire tauscht, gewinnt deutlich, ohne dass eine Entscheidung etwas kostet.
+Heute zählen nur die teuersten 20 gehaltenen Spieler und der Cap bindet erst an der jährlichen Deadline. Zusätzliche Spieler verursachen deshalb häufig keine marginalen Cap-Kosten. Tiefe Kader, volle Anrechnung und wirtschaftliche Folgen eigener Entscheidungen sollen das ändern. Es soll weder Ergebnisgleichheit noch ein zufälliges Spiel entstehen.
 
-Der Vorschlag ist ein Entwurf. Nichts davon ist beschlossen oder in Sleeper oder der App aktiv.
+## 2. Welche Modelle stehen zur Diskussion?
 
-## Der Vorschlag in acht Regeln
+| Modell | Was ändert sich? | Wesentlicher Trade-off |
+| --- | --- | --- |
+| Heutiges System (S0) | Nichts | Einfach, aber große Startvorteile und kostenlose Tiefe bleiben möglich. |
+| Minimalreform (S0-50) | 50 Plätze mit heutigem Salary und Top-20-Anrechnung | Verbessert bereits Angreifbarkeit und Bindung. Wirtschaftliche Tiefe bleibt begrenzt; kein festes Rookie-Gehalt. |
+| **Vollständige Reform (Roberts Favorit)** | 50 Plätze, volle Anrechnung, neue Salaries, Rookie-Verträge, Cut-Dead-Cap und nachgelagerter Cap | Mehr strategische Kosten und Chancen; geringerer Managementvorteil akzeptabel, höhere Regelkomplexität. |
+| Reform ohne Überzugsbelastung | Wie vollständige Reform, aber nur Cut-Dead-Cap und Abbau bis Deadline | Einfacherer Vollzug, aber kurzfristig teure Verstärkungen können durch spätere Trades ohne Überzugskosten abgewickelt werden. |
 
-1. **50 Kaderplätze** statt heute 30 plus 2 Taxi.
-2. **Jeder gehaltene Spieler zählt voll** gegen den Cap, auch Bank, IR und Taxi.
-3. **Veteranen-Salary jedes Jahr neu** aus den Punkten der letzten drei Saisons. Gewichtet wird, wie schwer ein Leistungsrang auf der Position zu ersetzen ist. Keine Prognosen, keine Ratings, nur gespielte Punkte. Das Minimum steigt mit der NFL-Erfahrung.
-4. **Dreijährige Rookie-Verträge**: 100 %, 125 %, 150 % des Startgehalts. Das Startgehalt richtet sich zu 65 % nach unserer Draftposition und zu 35 % nach der NFL-Draftposition, mit einem Minimum, danach Veteranen-Salary. Der Vertrag gilt die drei Jahre fest, auch nach einem Trade oder Cut; wer den Spieler übernimmt, übernimmt den Vertrag. Rookies seit 2025 bekommen beim Start rückwirkend einen solchen Vertrag.
-5. **Cap aus dem Markt:** Gehaltssumme der besten Spieler im Markt (20 je Team), geteilt durch die Teamzahl, mal 0,9. Das reicht für eine volle Startaufstellung (13) plus etwa drei teure Backups zu Marktpreisen; den Rest des Kaders füllt man mit günstigen Spielern. Wer mehr Stars will, muss anderswo sparen.
-6. **Der Cap liegt bei 100 %, in der Saison ohne Grenze.** Wer in der Saison darüber geht, muss bis zur nächsten Cap Deadline wieder darunter kommen, per Trade oder per Cut. Der Überzug selbst kostet nichts; Dead Cap entsteht nur durch Cuts.
-7. **Jeder Cut kostet Dead Cap nach Haltedauer:** 50 % des Gehalts, wenn der Spieler noch keine Cap Deadline im Team überstanden hat, dann 30 %, 15 % und 5 %. Der Dead Cap zählt bis zur nächsten Cap Deadline und verfällt danach. Trades kosten keinen Dead Cap.
-8. **Das neue Team zahlt das volle Gehalt** eines gecutteten Spielers. Der Dead Cap ist ein Aufschlag beim abgebenden Team.
+Die Minimalreform ist eine echte Alternative, nicht nur eine Notlösung. Die vollständige Reform wird vor allem wegen der gewünschten wirtschaftlichen Entscheidungen bevorzugt, nicht wegen einer nachgewiesenen sportlichen Gesamtüberlegenheit.
 
-An der Cap Deadline muss jedes Team unter 100 % liegen: neue Gehälter plus Dead Cap aus allen Cuts seit der letzten Deadline. Dead Cap ist nur, was wirklich tot ist, also der Anteil am Gehalt eines gecutteten Spielers. Theoretisch kann ein Team in der Saison 150 % erreichen und an der Deadline viel cutten; dann steht es ungefähr wie die anderen da, trägt aber den Dead Cap dieser Cuts. Platz schafft man darum besser durch Trades als durch Cuts.
+## 3. So funktioniert der bevorzugte Vorschlag
 
-Unverändert bleiben die Rookie-Draft-Reihenfolge, die Legacy-Anreize und alle Freiheiten bei Transaktionen. Es gibt keine Begrenzung von Waiver-Claims.
+1. **Bis zu 50 Kaderplätze** statt heute 30 regulären Plätzen, 5 IR und 2 Taxi. Kein zusätzlich geschützter Taxi Squad als Zielrichtung; genaue IR-/Platzkonfiguration noch gemeinsam klären.
+2. **Jeder gehaltene Spieler zählt mit vollem Salary**, auch auf der Bank und gegebenenfalls IR oder Taxi; keine kostenlosen Plätze.
+3. **Veteranen-Salary jährlich neu** aus historischer Leistung der letzten drei abgeschlossenen Saisons (einschließlich Verfügbarkeit) und Positionskritikalität: Wie schwer ist ein Leistungsrang auf seiner Position zu ersetzen? Keine Prognosen, keine Ratings. Die genaue reproduzierbare Rechenformel und Mindestgehaltsstaffel werden vor der Einführung veröffentlicht.
+4. **Dreijährige feste Rookie-Verträge**: 100 %, 125 %, 150 % des Startgehalts. Das Startgehalt richtet sich zu 65 % nach der Fantasy-Draftposition und zu 35 % nach der NFL-Draftposition (mit Minimum; auch Undrafted-Regel). Die Staffel gilt für die ursprünglichen drei Vertragsjahre auch nach Trade oder Cut; kein Neustart. Danach Veteranen-Salary. Spätere Änderungen des allgemeinen Minimums und Übergangsverträge vor Einführung präzisieren.
+5. **Cap aus dem Markt:** Summe der 120 höchsten maßgeblichen Salaries im gesamten Markt, geteilt durch sechs, mal 0,9 (allgemein: 20 × Teamzahl). Entspricht grob dem Preisniveau einer 13er-Startaufstellung plus etwa drei teuren Backups, nicht einer Garantie; auch günstige Reserven kosten Salary. Der Cap gilt für den eingefrorenen jährlichen Zyklus.
+6. **Cap 100 % mit nachgelagerter Überzugsbelastung.** Ein echter Hard Cap wäre die ideale technische Umsetzung. Da Sleeper unsere Salary-Regeln nicht nativ blockieren kann, soll ein zusätzlich durch eigene Transaktionen verursachter Überzug wirtschaftlich gebunden werden. Die App verbucht ihn als gesonderte Überzugsschuld, die bei der nächsten Cap Deadline zählt. Ein späterer Trade beseitigt die Schuld nicht. Kein automatischer Rücktausch allein wegen des Caps, kein 110-%-Puffer. Die bereits untersuchte Variante belastet jeden neuen Höchststand des Überzugs zu 100 %; die genaue Behandlung erneuter Überschreitungen unterhalb eines früheren Maximums, die Bemessungsbasis und Abgrenzung von Drafts/Neubepreisung sind vor der Abstimmung zu klären. Keine rekursive Selbstbelastung.
+7. **Cut-Dead-Cap nach überstandenen Cap Deadlines im aktuellen Team:** 0 = 50 %, 1 = 30 %, 2 = 15 %, 3+ = 5 % des zum Cut maßgeblichen Gehalts. Gilt für Cuts in Saison und Offseason. Beim Trade entsteht kein Cut-Dead-Cap, beim neuen Team beginnt die Haltedauer neu. Bereits gebuchtes Dead Cap verbleibt beim alten Team.
+8. **Neues Team zahlt das volle Gehalt** eines gecutteten Spielers, auch bei weiterlaufendem Rookie-Vertrag. Cut-Dead-Cap ist ein zusätzlicher Aufwand des entlassenden Teams, kein Rabatt für den Käufer.
+
+An der Cap Deadline vor dem Rookie Draft muss jedes Team mit neuen Gehältern, Cut-Dead-Cap und fälliger Überzugsschuld bei höchstens 100 % liegen. Erst nach bestandener Prüfung werden die fälligen Schulden zurückgesetzt und die neue Haltedauer gezählt. Trades und Cuts ermöglichen Entlastung; die tatsächliche Abwicklung bei verfehlter Deadline muss die Liga verbindlich beschließen. Die App soll Kosten, Überzug und Deadline-Prognose für alle laufend automatisch anzeigen. Sleeper bleibt Transaktionsquelle. Nur bei fehlerhaften oder tatsächlich ungültigen Transaktionen ist ggf. eine Korrektur nötig; kein regelmäßiger Commissioner-Rollback für erlaubte Überzüge.
+
+Unverändert bleiben Rookie-Draft-Reihenfolge, Legacy-Anreize und freie Trade-/Waiver-Aktivität. Es gibt keine Transaktionslimits.
+
+### Drei einfache Beispiele (hypothetisch)
+
+- **Rookie:** Gehalt 4/5/6 Mio. in den Jahren 1/2/3. Ein Cut im zweiten Jahr nach einer überstandenen Deadline kostet 30 % von 5 Mio. = 1,5 Mio. Der nächste Besitzer zahlt 5 Mio., im dritten Jahr 6 Mio.; der ursprüngliche Vertrag endet wie vorgesehen.
+- **Cut:** Ein neuer Spieler für 20 Mio. wird vor seiner ersten Deadline im Team abgegeben. 10 Mio. bleiben als Cut-Dead-Cap; netto werden 10 Mio. frei. Nach drei überstandenen Deadlines wären es 1 Mio. Aufwand und 19 Mio. Entlastung.
+- **Championship-Fenster:** Ein Team beginnt bei 90 % und investiert auf 150 % Payroll. Bei einer einmaligen 100-%-Belastung des neu erreichten Überzugs entstehen 50 % Überzugsschuld. Selbst wenn es danach sämtliche Mehrgehälter wegtradet und auf 90 oder 100 % Payroll kommt, bleiben 50 % Schuld. Bei unverändertem Cap und ohne weitere Schulden dürfte es zur Deadline nur noch 50 % Payroll haben. Das ist der Grund für den nachgelagerten Cap; die reale Folgejahres- und Stresswirkung ist noch nicht integriert validiert.
 
 ## Beispiele aus den heutigen Kadern
 
@@ -62,9 +75,9 @@ Ein Top-RB oder Top-WR ist schwer zu ersetzen, ein mittlerer QB nicht: Es gibt v
 
 Der Rookie-Vertrag richtet sich nach der Draftposition, nicht nach der Leistung. Wer spät gut draftet, profitiert drei Jahre lang. Frühe Picks werden teurer: Love (Pick 1.02) kostet heute nur 2,2 Mio., weil er als Rookie kaum Punkte hat, mit Rookie-Vertrag wären es 17,2 Mio. Tate (Pick 1.01) steigt von 9,9 auf 18,2 Mio.
 
-### Ein Trade
+### Ein Trade (vereinfachtes Rechenbeispiel)
 
-Christian McCaffrey geht zu Just Bill. Heute steigt dessen Cap-Belastung nur um 32 Mio., weil dafür ein anderer Spieler aus den Top 20 fällt. Neu steigt sie um die vollen 50 Mio. Wer Stars sammelt, zahlt ihren Preis.
+Ein Team erhält einen Spieler für 50 Mio. und gibt keinen Spieler ab. Heute kann dadurch ein bisher mitgerechneter Spieler für 18 Mio. aus den Top 20 fallen: Der Cap steigt netto nur um 32 Mio. Neu steigt die Cap-Belastung um 50 Mio. Bei einem echten Tausch sind die Gehälter aller abgegebenen und empfangenen Spieler gegenzurechnen. Eine zusätzlich ausgelöste Überzugsbelastung kommt hinzu.
 
 ### Was das für die Teams hieße
 
@@ -101,61 +114,44 @@ Angewendet auf alle echten Cuts von 2026 (Trades kosten nichts). Ein Cut vor dem
 
 Mit Dead Cap hätte natürlich jeder anders gecuttet; die Zahlen zeigen die Größenordnung, keine Prognose.
 
-## Was die Simulation zeigt
+## 4. Was die Forschung zeigt – und was nicht
 
-Starke Kader werden etwa doppelt so schnell angreifbar, Kader bleiben länger zusammen, und Waiver-Fleiß bringt nur noch halb so viel. Gerechnet ist eine Liga mit sechs Teams über zehn Jahre, je fünf Durchläufe.
+| Kennzahl (synthetische 10-Jahreswelten, fünf Seeds) | Heute (30) | S0-50 | A-50 mit neuen Salaries und Faktor 0,9, ohne Dead Cap |
+| --- | ---: | ---: | ---: |
+| Besitzvorteil starker Startkader, Jahre 1–5 | 28,5 | 13,8 | 12,1 |
+| Besitzvorteil, Jahre 6–10 | 5,7 | −0,8 | 3,5 |
+| Vorteil kontinuierlich besseren Managements eines schwachen Starts, Jahre 1–5 | 13,5 | 7,8 | 6,4 |
+| Managementvorteil, Jahre 6–10 | 14,2 | 18,2 | 12,0 |
+| Spieler mindestens drei Jahre im aktuellen Team | 53 % | 71 % | 69 % |
 
-|  | heute | neu |
-| --- | --- | --- |
-| Vorsprung eines heute überlegenen Kaders, Jahre 1 bis 5 (Punkte pro Spiel) | 28,5 | 12,1 |
-| Vorteil durch gutes Management, Jahre 6 bis 10 (Punkte pro Spiel) | 14,2 | 12,0 |
-| Spieler, die drei Jahre und länger im Team bleiben | 53 % | 69 % |
-| Vorteil eines sehr aktiven Waiver-Managers in der Saison (Punkte pro Spiel)¹ | rund 23 | rund 10 |
+Quelle CP8.14. Sportliche Werte sind zusätzliche Starterindex-Punkte, keine Meisterschaftswahrscheinlichkeiten. S0-50 ist bei den langfristigen Wettbewerbswerten mindestens gleichwertig bzw. besser; ein geringerer positiver Skill-Ertrag ist für Robert kein Misserfolg. Wichtig sind weiterhin wirksame Entscheidungen, insbesondere langfristige Qualität statt bloßer Aktivitätsintensität.
 
-¹ Gemessen mit neuen Gehältern; „heute“ heißt hier: Cap nur an der Cap Deadline, kein Dead Cap in der Saison.
+- **Kadergröße:** 50 ist ein gut begründeter Hebel. Auch Spätrunden-Rookies verbleiben bei 50 im Vergleich zu 45 häufiger im Draft-Team. CP8.13 beobachtet rund 64 % Bleibequote ausgewählter mindestens zwei Jahre alter Draftkohorten (S0 53 %); das ist keine einheitliche 24-Monats-Überlebensquote. Frühe Rookies können durch höhere Salaries häufiger zu Cap-Cuts werden. Feste Rookie-Verträge garantieren keinen Kaderplatz.
+- **Wirtschaft:** Vollständige Anrechnung bewegt die Gehälter bei Trades 1:1 mit dem Spieler. Der reine Kadergrößeneffekt ist nicht dasselbe wie die Wirkung wirtschaftlicher Regeln. S0-50 zeigt im synthetischen Kernel fast keine Cap-Cuts, die realen Kader sind aber bereits nach heutiger Regel teilweise über dem erwarteten 2027er Cap.
+- **Waiver und Cap:** In der separaten CP8.12-Wochenschicht (A-45, gleiche neue Gehälter) liegt der kombinierte Vorteil eines sehr aktiven guten Managers gegenüber einem weniger aktiven durchschnittlichen Manager ohne zusätzliche Saisondisziplin bei 22,6, mit Cut-Dead-Cap bei 10,2 und mit zusätzlicher Überzugsbelastung bei 10,8 Modellpunkten pro Spiel. Der durchschnittliche saisonale Höchstüberzug der Spielergehälter des aktiven Fokusmanagers fällt von 7,7 % auf 1,4 % (nicht der höchste Einzelwert und nicht inklusive aller Schulden). Die Überzugsbelastung beträgt im Mittel 1,8 % des Caps. Das spricht für spürbare Kosten, beweist aber weder isolierten Aktivitätseffekt noch tatsächliche Folgejahreswirkung oder Star-Mieten.
+- **Grenzen:** Kurzsichtige Modellmanager, vereinfachter Trade-/Waiver-Markt, fünf Seeds, keine vollständig integrierte Fortschreibung der wöchentlichen Schulden in den mehrjährigen Kernel, approximierte Folgekosten (λ), Rookie-Salary im Kernel bereits fest. Die CP8.14-A-50-Langzeitwerte enthalten nicht die vollständige Reform. Unter zwei Indexpunkten gilt ein Unterschied nach dem vorab definierten Forschungsmaßstab als nicht wesentlich. Kein Forecast der NFL und keine Aussage über reale Managerqualität.
 
-- **Management zahlt sich weiter aus.** Gute Drafts, Trades und Kaderplanung bringen in jedem System einen klaren Vorteil.
-- **Kadergröße ist der stärkste Hebel.** Allein 50 Plätze mit heutigem Salary senken den Vorsprung starker Kader schon von 28,5 auf 13,8. Mehr Plätze halten außerdem günstige Rookies aus späten Runden länger: Zwei Jahre nach dem Draft sind 64 % der gedrafteten Rookies noch beim eigenen Team, heute 53 %.
-- **Dead Cap in der Offseason fördert Trades.** Sie werden im Modell fast doppelt so häufig.
-- **Überziehen in der Saison hat einen Preis, aber keinen hohen.** Sehr aktive Teams stehen am Saisonende im Modell bis rund 9 % über dem Cap und bauen das an der Deadline ab. Teuer wird es nur, wer dafür Spieler cutten muss, die erst kurz im Team sind.
+## 5. Einführung und gemeinsame Entscheidung
 
-Die Richtung der Effekte ist belastbar, die genaue Größe nicht. Alle simulierten Manager folgen derselben Logik und planen nur für die laufende Saison; echte Manager planen voraus.
+Zuerst diskutiert die Liga, welches Modell sie möchte, anschließend getrennt den Zeitpunkt. Robert bevorzugt eine volle Einführung ab 2028 mit 50 Plätzen bereits 2027 unter heutigem Salary.
 
-## Zwei Schritte: erst das Modell, dann der Zeitplan
+| Startoption | 2027 | 2028 | Mechanische 2027er Abgaben-Schätzung (alle Teams) |
+| --- | --- | --- | ---: |
+| a) sofort | neues System | neues System | ca. 64 |
+| b) sofort, lockerer Markt-Cap | neues System, Faktor 1,10 statt 0,90 | neues System | ca. 19 |
+| c) erst Plätze (empfohlen) | heutiges Salary, 50 Plätze | neues System nach Freigabe | ca. 28 |
+| d) Vorbereitung | unverändert | neues System nach Freigabe | ca. 28 |
 
-Erstens beschließt die Liga das Modell. Zweitens entscheidet sie, wann und wie umgestellt wird. Empfohlen ist: 2027 heutiges Salary, aber schon mit 50 Plätzen, und ab 2028 das neue System voll.
+Quelle CP8.6: statisch mit echten Kadern nach Woche 15/2026, ohne Verhaltensänderungen, exakte Auswirkungen des vollständigen Schuldenmodells fehlen. Option b ist ein anderer jährlicher Marktfaktor, kein 110-%-Inseason-Puffer. Keine verlässliche 2028er Prognose.
 
-| Option | 2027 | 2028 | Abgaben 2027 (alle Teams, geschätzt) |
-| --- | --- | --- | --- |
-| a) sofort | neues System | neues System | rund 64 |
-| b) sofort, lockerer Cap | neues System, großzügiger Cap (110 % statt 90 % des Markts) | neues System | rund 19 |
-| c) erst Plätze (empfohlen) | heutiges Salary, 50 Plätze | neues System | rund 28, fällt auch heute an |
-| d) Vorbereitungsjahr | unverändert | neues System | rund 28, fällt auch heute an |
+Für 2027 können wir vorab eine unverbindliche neue Gehaltsliste, Rookie-Verträge und Shadow-Cap-Belastung anzeigen. Bei einem Start 2028 sind 2025er Rookies bereits Veteranen, 2026er in Jahr 3 und 2027er in Jahr 2. Vor dem Rookie Draft 2027 sollten Berechnungsbasis der Übergangsverträge und Stichtage veröffentlicht werden. Keine rückwirkenden Strafen für frühere legale Entscheidungen.
 
-Option c) geht in Sleeper sofort, bringt 2027 keine zusätzlichen Abgaben und nimmt schon gut die Hälfte des Vorsprungs starker Kader weg. Jeder kann sich ein Jahr lang auf die neuen Gehälter einstellen. Wer schneller umstellen will, sollte b) wählen statt a). Ein lockerer Start lässt starke Kader allerdings länger vorn.
+### Was noch gemeinsam entschieden bzw. vor Start überprüft werden muss
 
-Die Abgaben sind eine mechanische Schätzung, echte Teams würden vorher traden. Für 2028 lässt sich heute nichts Verlässliches sagen, weil Saison 2027, Rookies und Trades fehlen.
+- Modell, inklusive Überzugsbelastung als bevorzugtem Vollzugsmechanismus oder Cut-only-Alternative; genaue Berechnung wiederholter Überzüge und einheitlicher Transaktions-/Deadline-Timing-Regel.
+- Startoption und endgültige Freigabe vor Einführung; IR-/Taxi-/50er-Zählweise und tatsächliches Sleeper-Setup; kein Zwang zur Vollbelegung.
+- Exakte Salary-/Minimum-/Rookie-Übergangsparameter, vollständige Gehaltsliste, Repricing und Cap-Stichtage.
+- Verfahren bei Deadline-Verfehlung; keine erfundene Sanktion oder automatische Cuts. NFL-Karriereende, Rückverpflichtung, Korrekturen und Transaktionsbundles eindeutig behandeln.
+- Zulässigkeit vorab vereinbarter Leih-/Rücktauschgeschäfte separat klären; reguläre Trades bleiben frei.
 
-## Alternativen
-
-Zwei Alternativen stehen zur Wahl. Beide sind einfacher, aber jede gibt etwas vom Ziel auf.
-
-1. **Nur mehr Plätze:** heutiges Salary und heutige Top-20-Anrechnung, aber 50 Kaderplätze. Starke Kader werden fast genauso angreifbar (13,8 statt 12,1), und gutes Management zahlt sich langfristig sogar deutlich mehr aus (18,2 statt 12,0 Punkte pro Spiel). Dafür bleibt der Cap praktisch wirkungslos, Bankspieler bleiben gratis, und es gibt keine Rookie-Verträge.
-2. **Cap in der Saison mit Strafe:** Der Cap gilt die ganze Saison. Wer nach einer Transaktion über dem Cap liegt, bekommt den neuen Überzug zusätzlich als Dead Cap; er darf drüber bleiben, jeder weitere Schritt nach oben kostet wieder, nichts wird doppelt gezählt. Teams bleiben dann im Modell fast genau am Cap (höchstens rund 2 % drüber statt rund 9 %), der Vorteil aktiver Manager bleibt gleich (rund 11 Punkte pro Spiel). Es gibt keine ungültigen Moves, aber die App muss den Cap-Stand nach jeder Transaktion führen. Das macht den Cap in der Saison spürbar und Star-Mieten für die Playoffs teuer.
-
-## Was die Liga entscheiden muss
-
-- [ ] Legen wir uns auf das neue Modell fest (oder auf eine der Alternativen)?
-- [ ] Wann startet es: Option a), b), c) oder d)?
-- [ ] In der Saison frei über den Cap (Abbau bis zur Deadline) oder Strafe für jeden neuen Überzug?
-- [ ] Zählen IR- und Taxi-Spieler voll? Empfohlen ist ja, damit es keine Lücke gibt.
-- [ ] Was passiert, wenn ein Team an der Cap Deadline trotzdem über 100 % liegt? Der Vorschlag legt dafür bewusst keine Strafe fest.
-
-Vor dem Start legen wir die genaue Gehaltsformel fest und zeigen allen eine vollständige Gehaltsliste zur Prüfung.
-
-## Grenzen der Rechnung
-
-- Die simulierten Manager handeln alle gleich und denken nur an die laufende Saison. Wie stark echte Manager reagieren, weiß niemand genau.
-- Kleine Unterschiede unter etwa einem Punkt pro Spiel sind nicht von Zufall zu trennen.
-- Waiver-Claims sind im Modell nie knapp. Der Vorteil aktiver Manager ist darum eher zu hoch geschätzt.
-- Die Teamzahlen für 2027 sind statisch gerechnet, ohne Trades vor der Deadline.
+Die verbleibende Forschung soll das bevorzugte Modell gezielt validieren und kalibrieren, nicht die Grundentscheidung wieder von vorne aufrollen. Der ausführliche Forschungsstand und seine offenen Grenzen stehen in Issue #1344 und im Forschungsbranch. Kein Teil dieses Diskussionsentwurfs ist eine beschlossene oder aktive Ligaregel.

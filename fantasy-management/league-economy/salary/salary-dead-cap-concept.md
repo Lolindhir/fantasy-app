@@ -4,6 +4,8 @@
 >
 > Dieses Dokument hält den aktuellen Stand der Diskussion fest und soll als gemeinsames Konzeptpapier für die Liga dienen. Es ist bewusst menschenlesbar formuliert und wird bei materiellen Änderungen der Idee fortgeschrieben.
 
+> **Aktualitätsvermerk 24.12.2026 (Issue #1344):** Die nachfolgenden ursprünglichen Konzeptdetails dokumentieren auch frühere, inzwischen für das bevorzugte Reformpaket abgelöste Varianten. Für die aktuelle Paketbewertung gilt [CP8.5, §§3.3–3.5](../benchmark/2026-12-23-cp8-5-gesamtbewertung-und-regelvorschlag.md) in Verbindung mit [Synthese §11](../league-economy-redesign-options.md#11-forschungsempfehlung-dezember-2026-diskussionsentwurf-nicht-beschlossen). Die 65/35-Draftkurve und feste 100/125/150-%-Staffel bleiben Grundlage; Vertragsrest läuft auch nach Cut oder Trade weiter, keine neue dreijährige Laufzeit. Beim Cut bleibt der 50/30/15/5-%-Anteil (0/1/2/3+ überstandene Cap Deadlines im aktuellen Team) bis zur bestandenen nächsten Cap Deadline beim bisherigen Team; beim Käufer gilt **volles Salary**, kein Retained-Salary-Rabatt. Der neue bevorzugte nachgelagerte Hard Cap führt separat Überzugsschuld; CP8.12-Höchststandsregel ist Referenz, Detailformel noch offen. Die untenstehenden alten Retained-Salary-, Saison-Tenure- und Reset-Beispiele sind historische Konzeptvarianten und gelten nicht für das neue Vorschlagspaket. Keine Änderung einer aktiven Regel.
+
 ## Ziel
 
 Das Salary-System und ein mögliches Dead-Cap-System sollen sich wie ein zusammenhängendes Vertragsmodell anfühlen.
