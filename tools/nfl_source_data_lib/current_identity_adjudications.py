@@ -4,10 +4,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
 from .common import load_json
 
-_ADJUDICATION_PATH = Path(DATA_SOURCE_ROOT) / "nfl/identities/current-identity-adjudications.json"
 _SCHEMA_VERSION = 1
 _REASSIGNMENT_KIND = "current-provider-reassignment"
 _OVERRIDE_KIND = "upstream-claim-override"
@@ -766,7 +765,7 @@ def load_current_identity_adjudications(
     silently carrying forward into a later NFL season.
     """
 
-    path = repo_root / _ADJUDICATION_PATH
+    path = canonical_routing.identities_path(repo_root, "current-identity-adjudications.json")
     payload = load_json(path)
     if payload is None:
         return []

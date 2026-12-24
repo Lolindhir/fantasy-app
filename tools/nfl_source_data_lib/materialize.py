@@ -33,6 +33,7 @@ from .provider_mappings import (build_provider_mapping_payload, retire_merged_du
                                 hold_reviewed_secondary_intervals)
 from .canonical_identity import provider_mapping_lookup
 from .provisional_reconciliation import reconcile_provisional_app_mappings
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 
 
@@ -172,7 +173,7 @@ def _completed_reviewed_retirement_decisions(
 
 def _final_reviewed_candidate(repo_root: Path, receipts: list[dict[str, Any]]) -> dict[str, Any]:
     """Recheck the converged shadow outputs, including newly written partitions."""
-    players = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {})
+    players = load_json(canonical_routing.identities_path(repo_root, "players.json"), {})
     live = {row["CanonicalPlayerID"]: row for row in players["Players"]}
     legacy = load_redirect_map(repo_root)
     candidate = reviewed_ledger_migration_payload(
@@ -194,7 +195,7 @@ def _prepare_reviewed_migration(
     This checks compatibility, not the provenance of that evidence. No
     inferred receipt, seed write, second producer, CLI or production switch.
     """
-    ledger = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json")
+    ledger = load_json(canonical_routing.identities_path(repo_root, "redirects.json"))
     if not isinstance(ledger, dict) or type(ledger.get("SchemaVersion")) is not int or ledger["SchemaVersion"] != 1:
         raise IdentityRedirectError("reviewed migration requires an explicit V1 ledger")
     automatic = load_ledger(repo_root)
@@ -204,7 +205,7 @@ def _prepare_reviewed_migration(
     checked_automatic, receipts = validate_reviewed_ledger_payload(repo_root, candidate)
     if checked_automatic != automatic:
         raise IdentityRedirectError("reviewed migration changes automatic redirects")
-    players = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+    players = load_json(canonical_routing.identities_path(repo_root, "players.json"))
     live = {row["CanonicalPlayerID"]: row for row in players["Players"]}
     mappings = load_provider_mappings(repo_root)
     if mappings is None:
@@ -218,7 +219,7 @@ def _final_persisted_reviewed_ledger(
     repo_root: Path, expected_receipts: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Revalidate the converged on-disk V2 shadow, not merely its in-memory candidate."""
-    players = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {})
+    players = load_json(canonical_routing.identities_path(repo_root, "players.json"), {})
     live = {row["CanonicalPlayerID"]: row for row in players["Players"]}
     automatic, receipts = load_reviewed_ledger(repo_root)
     if receipts != expected_receipts:
@@ -238,7 +239,7 @@ def _final_persisted_reviewed_ledger(
     candidate = advance_reviewed_ledger(
         (), (), receipts, automatic=automatic, live_identities=live,
     )
-    if candidate != load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json"):
+    if candidate != load_json(canonical_routing.identities_path(repo_root, "redirects.json")):
         raise IdentityRedirectError("persisted reviewed ledger differs from validated payload")
     return candidate
 
@@ -611,7 +612,7 @@ def _materialize(
         and int(row["ObservedSeason"]) < observation_season
     }
     if recorded_seasons:
-        persisted = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {}
+        persisted = load_json(canonical_routing.identities_path(repo_root, "players.json"), {}) or {}
         known_ids = {row["CanonicalPlayerID"] for row in persisted.get("Players", [])}
         for year in sorted(recorded_seasons):
             reviewed_history_decisions.extend(load_current_identity_adjudications(repo_root, known_ids, year))
@@ -743,10 +744,10 @@ def _materialize(
     # No optional league roster reads or volatile classification affect writes.
 
     identity_changed = write_json_if_changed(
-        repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", identity_payload
+        canonical_routing.identities_path(repo_root, "players.json"), identity_payload
     )
     ledger_changed = write_json_if_changed(
-        repo_root / DATA_SOURCE_ROOT / "nfl/identities/redirects.json",
+        canonical_routing.identities_path(repo_root, "redirects.json"),
         reviewed_payload if persist_reviewed else ledger_payload(redirect_ledger),
     )
     provider_mappings_changed = write_provider_mappings(repo_root, provider_mapping_payload)

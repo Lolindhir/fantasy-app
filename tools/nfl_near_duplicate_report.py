@@ -45,7 +45,7 @@ def build_report(repo_root: Path, *, all_candidates: bool = False) -> dict:
     root = repo_root / DATA_SOURCE_ROOT
     season = current_source_season(repo_root)
     redirect = load_redirect_map(repo_root)
-    records = _json(root / "nfl/identities/players.json")["Players"]
+    records = _json(canonical_routing.identities_path(repo_root, "players.json"))["Players"]
     mappings = (load_provider_mappings(repo_root) or {}).get("Mappings", [])
     pairs = detect_near_duplicates(
         records,

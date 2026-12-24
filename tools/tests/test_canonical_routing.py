@@ -381,3 +381,60 @@ class SeasonFileOwnerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IdentitiesOwnerTests(unittest.TestCase):
+    """#1618 M4c-4: one owner for the identities directory and the historical identity backfill."""
+
+    def test_relative_paths_follow_the_route(self) -> None:
+        import canonical_routing as cr
+        root = DATA_CANONICAL_ROOT if cr.IDENTITIES_ROUTING.mode is not cr.RouteMode.LEGACY else DATA_SOURCE_ROOT
+        self.assertEqual(cr.identities_relative_path("players.json"), f"{root}/nfl/identities/players.json")
+        self.assertEqual(cr.identities_relative_path(), f"{root}/nfl/identities")
+        backfill = cr.identity_backfill_relative_path()
+        self.assertTrue(backfill.endswith("historical-identity-backfill.json"))
+
+    def test_copy_on_the_other_route_fails_closed(self) -> None:
+        import canonical_routing as cr
+        other = DATA_CANONICAL_ROOT if cr.identities_relative_path().startswith(DATA_SOURCE_ROOT) else DATA_SOURCE_ROOT
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(cr.identities_path(root, "players.json"), root / cr.identities_relative_path("players.json"))
+            (root / other / "nfl" / "identities").mkdir(parents=True)
+            with self.assertRaises(CombineRoutingError):
+                cr.identities_path(root, "players.json")
+
+    def test_backfill_copy_on_the_other_route_fails_closed(self) -> None:
+        import canonical_routing as cr
+        legacy = cr.IDENTITIES_ROUTING.mode is cr.RouteMode.LEGACY
+        other = (Path(DATA_CANONICAL_ROOT) / "nfl/identities/historical-identity-backfill.json" if legacy
+                 else Path(DATA_SOURCE_ROOT) / "historical-identity-backfill.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / other).parent.mkdir(parents=True)
+            (root / other).write_text("{}", encoding="utf-8")
+            with self.assertRaises(CombineRoutingError):
+                cr.identity_backfill_path(root)
+
+
+class IdentitiesNoHardPathTests(unittest.TestCase):
+    """#1618 M4c-4: production code reaches the identities directory only through the owner."""
+
+    def test_no_production_code_builds_the_identities_path_itself(self) -> None:
+        import re
+        tools = Path(__file__).resolve().parents[1]
+        pattern = re.compile(r'(DATA_SOURCE_ROOT|"data-source")[^\n]*["/]identities["/]|/ *"identities"')
+        # Reviewed exceptions: the preflight classifies both routes, ci_test_impact routing follows in the move PR,
+        # and the market dependency label is byte-stable by design.
+        allowed = {"canonical_routing.py", "nfl_identity_preflight.py", "ci_test_impact.py"}
+        offenders = []
+        for path in tools.rglob("*.py"):
+            rel = path.relative_to(tools)
+            if rel.parts[0] == "tests" or path.name in allowed or str(rel) == "external_source/identity.py":
+                continue
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                if pattern.search(line):
+                    offenders.append(f"{rel}:{number}: {line.strip()}")
+        self.assertEqual(offenders, [])

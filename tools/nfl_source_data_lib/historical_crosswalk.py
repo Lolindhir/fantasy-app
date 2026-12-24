@@ -17,6 +17,7 @@ from .common import (
     utc_now,
     write_json_if_changed,
 )
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 
 _CONFIG_KEY = "historicalIdentityBackfill"
@@ -25,7 +26,7 @@ _USER_AGENT = "Lolindhir-fantasy-app-historical-player-identity/1.0"
 
 
 def _config(repo_root: Path) -> dict[str, Any] | None:
-    raw = load_json(repo_root / DATA_SOURCE_ROOT / "historical-identity-backfill.json")
+    raw = load_json(canonical_routing.identity_backfill_path(repo_root))
     if raw is None:
         return None
     if not isinstance(raw, dict):

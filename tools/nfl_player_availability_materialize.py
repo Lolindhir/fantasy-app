@@ -60,9 +60,9 @@ def serialize(document: dict) -> str:
     return body[:-2] + ",\n" + records + "\n}\n"
 
 
-def pfr_tokens(nfl: Path) -> dict[str, list[str]]:
+def pfr_tokens(repo_root: Path) -> dict[str, list[str]]:
     """CanonicalPlayerID -> sorted PFR tokens (IDs.PFR plus IDAliases.PFR) from the canonical identities."""
-    return player_tokens(_load(nfl / "identities" / "players.json"), "PFR")
+    return player_tokens(_load(canonical_routing.identities_path(repo_root, "players.json")), "PFR")
 
 
 def participation_plays(nfl: Path, season: int) -> dict[str, dict[str, int]]:
@@ -86,7 +86,7 @@ def build(repo_root: Path, season: int, derived_root: Path | None = None) -> dic
         player_stats=_stats_weeks(repo_root, season),
         schedule=_load(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)),
         finality=_load(canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)),
-        player_pfr_tokens=pfr_tokens(nfl),
+        player_pfr_tokens=pfr_tokens(repo_root),
         participation_plays=participation_plays(nfl, season),
     )
 

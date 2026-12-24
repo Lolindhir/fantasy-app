@@ -161,7 +161,7 @@ def _trusted(asset: dict[str, Any], season: int) -> tuple[str, str]:
 def run(root: Path, token: str, *, limit: int = MAX_NEW_SEASONS_PER_RUN) -> dict[str, Any]:
     current = current_source_season(root)
     assets = upstream_assets(token)
-    owners = gsis_owners(load_json(root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {})
+    owners = gsis_owners(load_json(canonical_routing.identities_path(root, "players.json"), {}) or {})
     if not owners:
         raise ValueError("Canonical identities unavailable for participation projection")
     report: dict[str, Any] = {"Accepted": [], "Unavailable": [], "ReviewNotices": [], "Blocked": []}

@@ -12,6 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
 from nfl_source_data_lib.identity_redirect import load_redirect_map
@@ -73,7 +74,7 @@ class IdentityResolver:
         return cls(
             provider,
             load_provider_mappings(repo_root),
-            read_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json"),
+            read_json(canonical_routing.identities_path(repo_root, "players.json")),
             load_redirect_map(repo_root, DATA_SOURCE_ROOT),
             **options,
         )

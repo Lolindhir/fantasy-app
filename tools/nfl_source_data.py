@@ -135,7 +135,7 @@ def main() -> int:
         if args.datasets or len(args.seasons or []) > 1 or args.force or args.offline:
             raise ValueError("Injury canonical scope accepts only an optional single season")
         season = args.seasons[0] if args.seasons else current_source_season(repo_root)
-        identity = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+        identity = load_json(canonical_routing.identities_path(repo_root, "players.json"))
         if not isinstance(identity, dict):
             raise ValueError("Canonical player identity graph is missing for Injury materialization")
         schedule = load_json(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season))

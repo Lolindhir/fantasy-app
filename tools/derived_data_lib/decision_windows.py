@@ -1041,7 +1041,7 @@ def _inputs(repo_root: Path, league_id: str, season: int, at_utc: datetime) -> d
         population = build_population(repo_root, league_id, season)
     except (ScheduleArchiveError, PopulationError, OSError, KeyError) as exc:
         raise DecisionWindowsError(f"Decision Window input unusable: {exc}") from exc
-    identities = _read(repo_root / DATA_SOURCE_ROOT / "nfl" / "identities" / "players.json", "Canonical player identities").get("Players")
+    identities = _read(canonical_routing.identities_path(repo_root, "players.json"), "Canonical player identities").get("Players")
     snapshot_path = canonical_routing.availability_snapshot_path(repo_root)
     try:
         availability_snapshot = _read(snapshot_path, "Canonical player-availability snapshot") if snapshot_path.is_file() else None

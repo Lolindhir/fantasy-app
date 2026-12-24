@@ -254,7 +254,7 @@ def stage_next_verified_missing_injury_source(
                 or manifest.get("SourceAssetSha256") != computed_digest):
             raise ValueError("Historical source recovery conflicts with frozen Canonical provenance")
 
-    players = _json(repo_root, f"{DATA_SOURCE_ROOT}/nfl/identities/players.json")
+    players = _json(repo_root, canonical_routing.identities_relative_path("players.json"))
     schedule = _json(repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
     plan = build_injury_artifacts(
         season=season, source_csv=original, players=players,
@@ -437,7 +437,7 @@ def reconcile_accepted_injury_history(
         raise ValueError("Cannot require no-op while writing")
     if phase == "canonical":
         seasons, current = accepted_historical_injury_seasons(repo_root)
-        players = (_json(repo_root, f"{DATA_SOURCE_ROOT}/nfl/identities/players.json")
+        players = (_json(repo_root, canonical_routing.identities_relative_path("players.json"))
                    if seasons else None)
     else:
         seasons = accepted_canonical_injury_seasons(repo_root)
