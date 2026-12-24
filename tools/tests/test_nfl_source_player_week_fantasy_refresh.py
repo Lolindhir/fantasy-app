@@ -309,13 +309,13 @@ class FinalActualCoverageGateTests(unittest.TestCase):
 
     def _repo(self, root: Path, covered_teams: list[str]) -> None:
         (root / "data-canonical" / "nfl" / "special-teams-fumble-events").mkdir(parents=True, exist_ok=True)
-        write_json(root / "data-source/nfl/game-finality/2026.json", {
+        write_json(root / "data-canonical/nfl/game-finality/2026.json", {
             "Season": 2026,
             "Weeks": [{"GameType": "REG", "Week": 3, "ApplicableGameCount": 2,
                        "FinalGameCount": 2, "WeekFinal": True}],
             "Games": [{"GameType": "REG", "Week": 3, "GameID": g, "Final": True} for g in ("g1", "g2")],
         })
-        write_json(root / "data-source/nfl/schedules/2026.json", {"Games": [
+        write_json(root / "data-canonical/nfl/schedules/2026.json", {"Games": [
             {"GameType": "REG", "Week": 3, "HomeTeam": "AAA", "AwayTeam": "BBB"},
             {"GameType": "REG", "Week": 3, "HomeTeam": "CCC", "AwayTeam": "DDD"},
         ]})

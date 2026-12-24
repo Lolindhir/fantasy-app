@@ -13,6 +13,8 @@ class SourceDataReadinessTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
+        for family in ("schedules", "game-finality", "schedule-odds"):  # the strict family reader needs the directory
+            (self.root / "data-canonical" / "nfl" / family).mkdir(parents=True)
 
     def tearDown(self) -> None:
         self.temp.cleanup()
@@ -28,7 +30,7 @@ class SourceDataReadinessTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
 
     def configure_player_stats_registry(self) -> None:
-        self.write_json("data-source/nfl/schedules/2026.json", {})
+        self.write_json("data-canonical/nfl/schedules/2026.json", {})
         self.write_json(
             "data-source/registry.json",
             {
@@ -53,7 +55,7 @@ class SourceDataReadinessTests(unittest.TestCase):
 
 
     def configure_special_teams_fumble_registry(self) -> None:
-        self.write_json("data-source/nfl/schedules/2026.json", {})
+        self.write_json("data-canonical/nfl/schedules/2026.json", {})
         self.write_json(
             "data-source/registry.json",
             {
@@ -87,7 +89,7 @@ class SourceDataReadinessTests(unittest.TestCase):
     ) -> None:
         incomplete_weeks = incomplete_weeks or []
         self.write_json(
-            f"data-source/nfl/game-finality/{season}.json",
+            f"data-canonical/nfl/game-finality/{season}.json",
             {
                 "Season": season,
                 "Finalized": True,
@@ -479,7 +481,7 @@ class SourceDataReadinessTests(unittest.TestCase):
         )
 
     def test_known_unavailable_historical_partition_is_explicit_but_not_a_hard_failure(self) -> None:
-        self.write_json("data-source/nfl/schedules/2014.json", {})
+        self.write_json("data-canonical/nfl/schedules/2014.json", {})
         self.write_json(
             "data-source/registry.json",
             {

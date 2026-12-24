@@ -1,6 +1,6 @@
 """Neutral App-shaped NFL schedule games from canonical facts (Issue #1263 CP3, finding F8).
 
-Pure conversion of ``data-source/nfl/schedules`` + ``game-finality`` into the game records that Decision Windows, the lifecycle,
+Pure conversion of ``data-canonical/nfl/schedules`` + ``game-finality`` into the game records that Decision Windows, the lifecycle,
 the FantasyGameContext and the Weekly Recaps join to (and that ``Schedule.json`` / the Schedule archives deliver). It lives in the
 Shared Derived library so no derivation imports a consumer generator; ``tools/schedule_archive.py`` renders the archives from it.
 """
@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from derived_data_lib.nfl_games import kickoff_epoch as shared_kickoff_epoch
 
 POSTSEASON_TYPES = {"WC", "DIV", "CON", "SB"}
@@ -161,10 +162,9 @@ def app_game(canonical: dict[str, Any], final: bool, season: int, teams: TeamReg
 
 def build_schedule(root: Path, season: int, game_types: set[str] | None = None) -> list[dict[str, Any]]:
     """App schedule array of one season; game_types None keeps every type. Fails closed on inconsistent inputs."""
-    base = root / DATA_SOURCE_ROOT / "nfl"
     try:
-        schedule = json.loads((base / "schedules" / f"{season}.json").read_text(encoding="utf-8"))
-        finality = json.loads((base / "game-finality" / f"{season}.json").read_text(encoding="utf-8"))
+        schedule = json.loads(canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, season).read_text(encoding="utf-8"))
+        finality = json.loads(canonical_routing.season_partition_path(root, canonical_routing.FINALITY_DATASET, season).read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError) as exc:
         raise ScheduleArchiveError(f"Canonical NFL schedule/finality for {season} is unreadable: {exc}") from exc
     if schedule.get("Season") != season or finality.get("Season") != season:

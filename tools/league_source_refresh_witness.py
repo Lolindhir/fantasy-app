@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from derived_data_lib.week_finality import resolve_week_finality
 
 WITNESS_ROOT = f"{DATA_SOURCE_ROOT}/_sync/league-refresh-witnesses"
@@ -50,7 +51,7 @@ def _file_sha(path: Path) -> str:
 
 
 def _week_finality_fingerprint(root: Path, season: int, week: int) -> str:
-    path = root / DATA_SOURCE_ROOT / "nfl" / "game-finality" / f"{season}.json"
+    path = canonical_routing.season_partition_path(root, canonical_routing.FINALITY_DATASET, season)
     data = _load(path)
     rows = [r for r in data.get("Weeks", []) if r.get("GameType") == "REG" and r.get("Week") == week]
     if len(rows) != 1 or rows[0].get("WeekFinal") is not True:

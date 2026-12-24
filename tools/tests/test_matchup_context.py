@@ -76,7 +76,7 @@ class Fixture:
             {"GameID": "g2", "GameType": "REG", "Week": 1, "GameDay": "2030-09-14", "GameTime": "20:15", "AwayTeam": "CCC", "HomeTeam": "DDD"},
             {"GameID": "g3", "GameType": "REG", "Week": 2, "GameDay": "2030-09-17", "GameTime": "20:15", "AwayTeam": "AAA", "HomeTeam": "CCC"},
         ]
-        self.write(self.root / f"data-source/nfl/schedules/{SEASON}.json", {"SchemaVersion": 2, "Season": SEASON, "Games": games})
+        self.write(self.root / f"data-canonical/nfl/schedules/{SEASON}.json", {"SchemaVersion": 2, "Season": SEASON, "Games": games})
         self.write_finality(g1=True, g2=False)
         self.write(self.root / f"data-canonical/nfl/weekly-rosters/{SEASON}/01.json", {"SchemaVersion": 2, "Season": SEASON, "Week": 1, "Records": [
             {"CanonicalPlayerID": "NFLP-1", "Team": "AAA"}, {"CanonicalPlayerID": "NFLP-2", "Team": "AAA"}]})
@@ -96,7 +96,7 @@ class Fixture:
         self.write(self.season_dir / "matchups" / f"week-{week}.json", rows)
 
     def write_finality(self, g1, g2):
-        self.write(self.root / f"data-source/nfl/game-finality/{SEASON}.json", {"SchemaVersion": 2, "Season": SEASON, "Games": [
+        self.write(self.root / f"data-canonical/nfl/game-finality/{SEASON}.json", {"SchemaVersion": 2, "Season": SEASON, "Games": [
             {"GameID": "g1", "GameType": "REG", "Week": 1, "Final": g1}, {"GameID": "g2", "GameType": "REG", "Week": 1, "Final": g2}]})
 
     def model(self, now="2030-09-15T18:00:00Z", facts=None, live=None, live_week=0, evidence=True):
@@ -175,7 +175,7 @@ class HistoricalStyleTests(unittest.TestCase):
         self.assertEqual("open", self.fx.model()["Weeks"][0]["CompletionState"])
 
     def test_missing_finality_or_roster_evidence_is_unknown(self):
-        (self.fx.root / f"data-source/nfl/game-finality/{SEASON}.json").unlink()
+        (self.fx.root / f"data-canonical/nfl/game-finality/{SEASON}.json").unlink()
         self.assertEqual("unknown", self.fx.model()["Weeks"][0]["CompletionState"])
 
     def test_a_matchup_before_the_first_kickoff_is_open_with_starter_evidence(self):
@@ -440,13 +440,13 @@ class ByeStarterTests(unittest.TestCase):
         fx.league["Settings"]["playoff_week_start"] = 4
         fx.league["WeekStructure"]["PlayoffStartWeek"] = 4
         fx.write_league()
-        games = json.loads((fx.root / f"data-source/nfl/schedules/{SEASON}.json").read_text(encoding="utf-8"))
+        games = json.loads((fx.root / f"data-canonical/nfl/schedules/{SEASON}.json").read_text(encoding="utf-8"))
         games["Games"] += [
             {"GameID": "g4", "GameType": "REG", "Week": 1, "GameDay": "2030-09-10", "GameTime": "20:15", "AwayTeam": "EEE", "HomeTeam": "FFF"},
             {"GameID": "g5", "GameType": "REG", "Week": 3, "GameDay": "2030-09-24", "GameTime": "20:15", "AwayTeam": "EEE", "HomeTeam": "FFF"},
         ]
-        fx.write(fx.root / f"data-source/nfl/schedules/{SEASON}.json", games)
-        fx.write(fx.root / f"data-source/nfl/game-finality/{SEASON}.json", {"SchemaVersion": 2, "Season": SEASON, "Games": [
+        fx.write(fx.root / f"data-canonical/nfl/schedules/{SEASON}.json", games)
+        fx.write(fx.root / f"data-canonical/nfl/game-finality/{SEASON}.json", {"SchemaVersion": 2, "Season": SEASON, "Games": [
             {"GameID": g["GameID"], "GameType": "REG", "Week": g["Week"], "Final": True} for g in games["Games"]]})
         fx.write_week(2, [row(1, "NFLP-1", 5.0, matchup=2, week=2), row(2, "NFLP-9", 0.0, matchup=2, week=2)])
         self.write_roster(1, [("NFLP-1", "AAA"), ("NFLP-9", "EEE")])

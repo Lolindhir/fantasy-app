@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from league_metadata import data_meta_root, load_league_metadata, model_for
 
 from .fantasy_game_context import canonical_matchup_facts
@@ -711,7 +712,7 @@ def resolve_core_with_skips(
         schedule = build_schedule(repo_root, season)
     except ScheduleArchiveError as exc:
         raise WeeklyRecapsError(str(exc)) from exc
-    schedule_document = _read(repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json", "WeeklyRecaps canonical NFL schedule")
+    schedule_document = _read(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season), "WeeklyRecaps canonical NFL schedule")
     canonical_schedule = collection(value_of(schedule_document, "Games"))
     team_key = make_team_key(NflTeamRegistry.load(repo_root))
     metadata = load_league_metadata(league_id, data_meta_root(repo_root))

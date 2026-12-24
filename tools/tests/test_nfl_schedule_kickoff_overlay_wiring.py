@@ -137,7 +137,7 @@ class SnapshotToolTest(unittest.TestCase):
     def test_sync_writes_only_on_semantic_change(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            schedule = root / DATA_SOURCE_ROOT / "nfl/schedules/2026.json"
+            schedule = root / "data-canonical" / "nfl/schedules/2026.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text(json.dumps({"Games": self.GAMES}), encoding="utf-8")
             fetcher = self.board(("401", "2026-11-22T21:25Z"))

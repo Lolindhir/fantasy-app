@@ -1129,7 +1129,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             # isolated. Classify only the two known independently owned live
             # producer outputs, and validate their unaffected invariant fields:
             # never ignore arbitrary new changed paths or identity reassignment.
-            live_odds = "data-source/nfl/schedule-odds/2026.json"
+            live_odds = "data-canonical/nfl/schedule-odds/2026.json"
             if live_odds in changed:
                 old_odds = json.loads((SOURCE / live_odds).read_text(encoding="utf-8"))
                 new_odds = json.loads((root / live_odds).read_text(encoding="utf-8"))

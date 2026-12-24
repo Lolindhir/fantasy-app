@@ -37,8 +37,8 @@ class LeagueSourceCoreTargetingTests(unittest.TestCase):
         target = root / "data-source" / "league-registry.json"
         target.parent.mkdir(parents=True)
         target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-        schedule_source = Path(__file__).resolve().parents[2] / "data-source" / "nfl" / "schedules" / "2026.json"
-        schedule_target = root / "data-source" / "nfl" / "schedules" / "2026.json"
+        schedule_source = Path(__file__).resolve().parents[2] / "data-canonical" / "nfl" / "schedules" / "2026.json"
+        schedule_target = root / "data-canonical" / "nfl" / "schedules" / "2026.json"
         schedule_target.parent.mkdir(parents=True, exist_ok=True)
         schedule_target.write_text(schedule_source.read_text(encoding="utf-8"), encoding="utf-8")
         return temporary, root

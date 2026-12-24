@@ -150,7 +150,7 @@ class MarketProductPreflightTests(unittest.TestCase):
 
     def test_historical_snapshot_correction_dirties_only_its_season_partition(self) -> None:
         save_json(
-            self.root / "data-source" / "nfl" / "schedules" / "2027.json",
+            self.root / "data-canonical" / "nfl" / "schedules" / "2027.json",
             {"Season": 2027, "Games": [
                 {"GameType": "REG", "GameDay": "2027-09-06"},
                 {"GameType": "REG", "GameDay": "2027-12-31"},

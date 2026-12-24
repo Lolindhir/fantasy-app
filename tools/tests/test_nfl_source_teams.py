@@ -143,7 +143,7 @@ class PersistedRegistryTests(unittest.TestCase):
     def test_registry_matches_canonical_schedule_abbreviations(self):
         self.assertTrue(self.path.exists(), "data-source/nfl/teams.json must be materialized")
         registry = NflTeamRegistry.load(REPO_ROOT)
-        schedule_files = sorted((REPO_ROOT / "data-source/nfl/schedules").glob("*.json"))
+        schedule_files = sorted((REPO_ROOT / "data-canonical/nfl/schedules").glob("*.json"))
         latest = json.loads(schedule_files[-1].read_text(encoding="utf-8"))
         schedule_teams = {game[side] for game in latest["Games"] for side in ("HomeTeam", "AwayTeam")}
         self.assertEqual(set(registry.abbreviations()), schedule_teams)

@@ -97,7 +97,7 @@ class TeamKeys:
 
 
 def _index_games(repo_root: Path, season: int) -> dict[str, dict[str, Any]]:
-    schedule = read_json(repo_root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json")
+    schedule = read_json(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season))
     if int(schedule.get("Season", -1)) != season:
         raise GameHistoryError(f"Canonical schedule season mismatch for {season}")
     games = {str(game["GameID"]): game for game in schedule.get("Games") or []}
@@ -107,7 +107,7 @@ def _index_games(repo_root: Path, season: int) -> dict[str, dict[str, Any]]:
 
 
 def _week_final(repo_root: Path, season: int) -> dict[tuple[str, int], bool]:
-    payload = read_json(repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json")
+    payload = read_json(canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season))
     return {(str(w["GameType"]), int(w["Week"])): bool(w.get("WeekFinal")) for w in payload.get("Weeks") or []}
 
 

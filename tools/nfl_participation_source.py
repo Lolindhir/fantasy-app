@@ -33,6 +33,7 @@ from typing import Any, Iterable
 
 from identity_resolver import token_owners
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_source_data_lib.common import current_source_season, download, load_json, write_json_if_changed
 from nfl_pbp_source_auto import api_json
 
@@ -184,7 +185,7 @@ def run(root: Path, token: str, *, limit: int = MAX_NEW_SEASONS_PER_RUN) -> dict
                 continue
             if new_budget <= 0:
                 continue
-            schedule = load_json(root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json")
+            schedule = load_json(canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, season))
             if not schedule:
                 raise ValueError("Canonical schedule missing")
             with tempfile.TemporaryDirectory(prefix=f"nfl-participation-{season}-") as tmp:

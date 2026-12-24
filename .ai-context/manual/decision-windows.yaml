@@ -67,7 +67,7 @@ inputs:
     path: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/rosters.json (Players, Starters, Reserve, Taxi with Sleeper provider mappings) and members/roster mapping for the FantasyTeamID (ProviderRosterID)
     note: The same canonical rosters RequestLeague.ps1 uses for League.json Teams[] (Get-CanonicalCurrentTeamsForLeague).
   nflSchedule:
-    path: data-source/nfl/schedules/<season>.json plus data-source/nfl/game-finality/<season>.json (the inputs of the data-derived/nfl-games product)
+    path: data-canonical/nfl/schedules/<season>.json plus data-canonical/nfl/game-finality/<season>.json (the inputs of the data-derived/nfl-games product)
     use: Kickoff, game week, teams and Final status per regular-season game, with the App game ID (tools/derived_data_lib/nfl_schedule_games.py build_schedule, proven equal to Schedule.json).
     note: The nfl-games product itself carries the canonical GameID only; the App GameID of the output contract needs the ESPN-based conversion of nfl_schedule_games, so the function reads the same two canonical inputs the product reads.
   players:

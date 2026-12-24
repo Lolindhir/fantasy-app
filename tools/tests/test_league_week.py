@@ -96,7 +96,7 @@ class DeriveTests(unittest.TestCase):
 class CalendarTests(unittest.TestCase):
     def _repo(self, games, league=None):
         root = Path(tempfile.mkdtemp())
-        folder = root / "data-source" / "nfl" / "schedules"
+        folder = root / "data-canonical" / "nfl" / "schedules"
         folder.mkdir(parents=True)
         (folder / "2030.json").write_text(json.dumps({"Season": 2030, "Games": games}), encoding="utf-8")
         if league is not None:

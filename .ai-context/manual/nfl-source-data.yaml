@@ -335,7 +335,7 @@ scheduleOddsContract:
   issue: 1073
   providerDataset: nflverse.schedule-odds
   rawPath: data-source/providers/nflverse/schedule-odds/raw-latest.csv
-  canonicalPath: data-source/nfl/schedule-odds/<season>.json
+  canonicalPath: data-canonical/nfl/schedule-odds/<season>.json
   scope: >
     Daily full NFL Source Sync materializes season partitions from the existing raw source.
     NFL Live scoped game-finality sync never fetches or materializes odds. The normal
@@ -365,7 +365,7 @@ scheduleOddsContract:
     The intelligent Odds observer delegates to the existing NFL Source Sync with
     dataset=nflverse.schedule-odds and materialization_scope=schedule-odds.
     This mode uses the same canonical schedule and odds builders as the full
-    source materializer, but only publishes data-source/nfl/schedule-odds/**.
+    source materializer, but only publishes data-canonical/nfl/schedule-odds/**.
     Before writing odds, the evaluated source schedule must match the already
     published canonical schedules; a mismatch fails closed and requires the
     normal full Source Sync to reconcile schedule evidence.
@@ -426,9 +426,9 @@ playerProfilesContract:
   consumer: tools/players_population.py (#347 H2 - NameShort, Picture, ESPN and FantasyPros links via DisplayName/Headshot). Consumers join by CanonicalPlayerID only.
 
 canonicalOutputs:
-  schedules: data-source/nfl/schedules/<season>.json
-  scheduleOdds: data-source/nfl/schedule-odds/<season>.json
-  gameFinality: data-source/nfl/game-finality/<season>.json
+  schedules: data-canonical/nfl/schedules/<season>.json
+  scheduleOdds: data-canonical/nfl/schedule-odds/<season>.json
+  gameFinality: data-canonical/nfl/game-finality/<season>.json
   rosters: data-source/nfl/rosters/<season>.json
   weeklyRosters: data-canonical/nfl/weekly-rosters/<season>/<week>.json
   playerStats: data-canonical/nfl/player-stats/<season>/<week>.json
@@ -525,7 +525,7 @@ fullPlayByPlayTarget:
       uploaded state, download full original compressed bytes, check identical
       digest and byte length, then perform the Source-only original identity
       audit (complete GZIP/CSV stream, GameID/PlayID uniqueness, season/week/
-      team/type context against data-source/nfl/schedules/<season>.json)
+      team/type context against data-canonical/nfl/schedules/<season>.json)
       before persisting. No data-derived/nfl-games index, future PlayerStats
       partition or team-metric research replay is an original archive gate. Each accepted revision
       receives a separate immutable content-addressed repository GitHub
@@ -568,7 +568,7 @@ fullPlayByPlayTarget:
     producer: tools/nfl_pbp_source_history.py
     sourceOwnership: existing-sync-nfl-source-data-full-raw-publisher
     discovery: >-
-      Dynamically intersect canonical data-source/nfl/schedules/<season>.json
+      Dynamically intersect canonical data-canonical/nfl/schedules/<season>.json
       history with the exact nflverse pbp release CSV.GZ inventory. Never
       enumerate a hard-coded year list or derive seasons from Derived/Consumers.
       Existing accepted metadata are verified against immutable Release assets.
@@ -794,7 +794,7 @@ operationalDatasetEvaluation:
 
   schedules:
     recommendedRole: primary-canonical
-    canonicalPath: data-source/nfl/schedules/<season>.json
+    canonicalPath: data-canonical/nfl/schedules/<season>.json
     primaryFor:
       - NFL-Spielplan und historische Schedule-Metadaten
       - Saison, Woche, Game Type, Datum, Teams und Scores
@@ -812,7 +812,7 @@ operationalDatasetEvaluation:
 
   gameFinality:
     recommendedRole: canonical-finality-evidence
-    canonicalPath: data-source/nfl/game-finality/<season>.json
+    canonicalPath: data-canonical/nfl/game-finality/<season>.json
     evidence: nflverse released_games.csv
     rule: >
       Ein Score allein ist niemals Final-Nachweis. Final=true gilt nur fuer eine

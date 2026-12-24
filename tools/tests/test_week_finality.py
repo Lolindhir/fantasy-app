@@ -35,13 +35,13 @@ def build(root: Path, *, scored: int, final_weeks, stats: dict[int, tuple[str, .
          "WeekFinal": w in final_weeks}
         for w in range(1, last + 1)
     ]
-    write(root / f"data-source/nfl/game-finality/{SEASON}.json", {"Finalized": False, "Weeks": weeks})
+    write(root / f"data-canonical/nfl/game-finality/{SEASON}.json", {"Finalized": False, "Weeks": weeks})
     games = [
         {"GameType": "REG", "Week": w, "HomeTeam": TEAMS[0], "AwayTeam": TEAMS[1]} for w in range(1, last + 1)
     ] + [
         {"GameType": "REG", "Week": w, "HomeTeam": TEAMS[2], "AwayTeam": TEAMS[3]} for w in range(1, last + 1)
     ]
-    write(root / f"data-source/nfl/schedules/{SEASON}.json", {"Games": games})
+    write(root / f"data-canonical/nfl/schedules/{SEASON}.json", {"Games": games})
     for week, teams in stats.items():
         write(root / f"data-canonical/nfl/player-stats/{SEASON}/{week:02d}.json",
               {"Records": [{"Team": team, "SeasonType": "REG"} for team in teams]})
@@ -112,7 +112,7 @@ class SyntheticTimelineTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             build(root, scored=1, final_weeks={1}, stats={})
-            path = root / f"data-source/nfl/game-finality/{SEASON}.json"
+            path = root / f"data-canonical/nfl/game-finality/{SEASON}.json"
             payload = json.loads(path.read_text())
             payload["Weeks"][0]["FinalGameCount"] = 1
             write(path, payload)
@@ -130,7 +130,7 @@ class SyntheticTimelineTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             build(root, scored=17, final_weeks=set(range(1, 18)), stats={})
-            (root / f"data-source/nfl/game-finality/{SEASON}.json").unlink()
+            (root / f"data-canonical/nfl/game-finality/{SEASON}.json").unlink()
             with self.assertRaises(WeekFinalityError):
                 resolve_week_finality(root, LEAGUE, SEASON)
 

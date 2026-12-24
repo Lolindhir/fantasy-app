@@ -18,6 +18,10 @@ canonical_fumble_dir="data-canonical/nfl/special-teams-fumble-events"
 canonical_season_rosters_dir="data-canonical/nfl/rosters"
 canonical_qbr_dir="data-canonical/nfl/qbr-week"
 canonical_long_gains_dir="data-canonical/nfl/player-game-long-gains"
+canonical_schedules_dir="data-canonical/nfl/schedules"
+canonical_finality_dir="data-canonical/nfl/game-finality"
+canonical_odds_dir="data-canonical/nfl/schedule-odds"
+canonical_schedule_pattern='^data-canonical/nfl/(schedules|game-finality|schedule-odds)/[0-9]{4}\.json$'
 canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\.json$'
 
 clean_source_worktree() {
@@ -32,6 +36,22 @@ clean_source_worktree() {
   git clean -fd -- "$canonical_season_rosters_dir"
   git clean -fd -- "$canonical_qbr_dir"
   git clean -fd -- "$canonical_long_gains_dir"
+  git clean -fd -- "$canonical_schedules_dir"
+  git clean -fd -- "$canonical_finality_dir"
+  git clean -fd -- "$canonical_odds_dir"
+}
+
+# Scope-bound admission of the schedule families (M4b-3): full writes all three, game-finality writes
+# schedules + game-finality, schedule-odds writes only the odds; anything else is not admitted.
+admitted_schedule_path() {
+  local path="$1"
+  [[ "$path" =~ $canonical_schedule_pattern ]] || return 1
+  case "${materialization_scope:-}" in
+    full) return 0 ;;
+    game-finality) [[ "$path" == "$canonical_schedules_dir"/* || "$path" == "$canonical_finality_dir"/* ]] ;;
+    schedule-odds) [[ "$path" == "$canonical_odds_dir"/* ]] ;;
+    *) return 1 ;;
+  esac
 }
 
 # NUL-safe list of changed paths (no renames, every untracked file); paths with newlines or
@@ -53,6 +73,9 @@ assert_source_data_only() {
       continue
     fi
     if [[ "${materialization_scope:-}" == "full" && "$path" =~ $canonical_combine_pattern ]]; then
+      continue
+    fi
+    if admitted_schedule_path "$path"; then
       continue
     fi
     unexpected+=("$path")
@@ -79,12 +102,23 @@ stage_canonical_write_set() {
     [[ -d "$canonical_qbr_dir" ]] && git add -- "$canonical_qbr_dir"
     [[ -d "$canonical_long_gains_dir" ]] && git add -- "$canonical_long_gains_dir"
   fi
+  case "${materialization_scope:-}" in
+    full|game-finality)
+      [[ -d "$canonical_schedules_dir" ]] && git add -- "$canonical_schedules_dir"
+      [[ -d "$canonical_finality_dir" ]] && git add -- "$canonical_finality_dir" ;;
+  esac
+  case "${materialization_scope:-}" in
+    full|schedule-odds) [[ -d "$canonical_odds_dir" ]] && git add -- "$canonical_odds_dir" ;;
+  esac
   local path
   while IFS= read -r -d '' path; do
     if [[ "$path" == data-source/* ]]; then
       continue
     fi
     if [[ "${materialization_scope:-}" == "full" && "$path" =~ $canonical_combine_pattern ]]; then
+      continue
+    fi
+    if admitted_schedule_path "$path"; then
       continue
     fi
     echo "Unexpected staged path: $path" >&2
@@ -121,11 +155,11 @@ assert_scoped_canonical_write_set() {
   unexpected=()
   for path in "${changed[@]}"; do
     if [[ "$materialization_scope" == "game-finality" ]]; then
-      if [[ "$path" == data-source/nfl/schedules/* || "$path" == data-source/nfl/game-finality/* ]]; then
+      if [[ "$path" == data-canonical/nfl/schedules/* || "$path" == data-canonical/nfl/game-finality/* ]]; then
         continue
       fi
     elif [[ "$materialization_scope" == "schedule-odds" ]]; then
-      if [[ "$path" == data-source/nfl/schedule-odds/* ]]; then
+      if [[ "$path" == data-canonical/nfl/schedule-odds/* ]]; then
         continue
       fi
     elif [[ "$materialization_scope" == "injuries" ]]; then

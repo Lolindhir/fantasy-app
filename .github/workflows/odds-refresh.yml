@@ -38,14 +38,14 @@ jobs:
           sparse-checkout: |
             /tools/
             /data-source/registry.json
-            /data-source/nfl/schedules/
-            /data-source/nfl/schedule-odds/
+            /data-canonical/nfl/schedules/
+            /data-canonical/nfl/schedule-odds/
 
       - name: Verify observer sparse inputs
         shell: bash
         run: |
           set -euo pipefail
-          for path in tools/odds_observation.py tools/odds_state_publish.py data-source/registry.json data-source/nfl/schedules data-source/nfl/schedule-odds; do
+          for path in tools/odds_observation.py tools/odds_state_publish.py data-source/registry.json data-canonical/nfl/schedules data-canonical/nfl/schedule-odds; do
             [[ -e "$path" ]] || { echo "Missing observer sparse input: $path" >&2; exit 1; }
           done
           echo "- Observer checkout: sparse/blobless profile verified" >> "$GITHUB_STEP_SUMMARY"

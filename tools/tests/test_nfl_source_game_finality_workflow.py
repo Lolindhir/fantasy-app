@@ -65,7 +65,7 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
     def test_scoped_workflow_has_explicit_write_guard_and_no_full_audit(self) -> None:
         source = (WORKFLOWS / "sync-nfl-source-data.yml").read_text(encoding="utf-8")
         self.assertIn("assert_scoped_canonical_write_set", source)
-        self.assertIn('data-source/nfl/game-finality/*', PUBLICATION.read_text(encoding="utf-8"))
+        self.assertIn('data-canonical/nfl/game-finality/*', PUBLICATION.read_text(encoding="utf-8"))
         self.assertIn('materialize_args+=(--scope game-finality)', source)
         self.assertIn('if [[ "$materialization_scope" == "full" ]]; then', source)
         self.assertIn("python tools/nfl_source_data.py audit", source)
@@ -79,13 +79,13 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
         self.assertIn("schedule-odds scope does not accept a season filter", source)
         self.assertIn("materialize_args+=(--scope schedule-odds)", source)
         publication = PUBLICATION.read_text(encoding="utf-8")
-        self.assertIn('data-source/nfl/schedule-odds/*', publication)
+        self.assertIn('data-canonical/nfl/schedule-odds/*', publication)
         self.assertIn('"oddsFilesChanged": 0', publication)
         self.assertIn('"oddsChangedPaths": []', publication)
         self.assertIn("data-source/providers/nflverse/schedules", source)
         self.assertIn("data-source/providers/nflverse/schedule-odds", source)
-        self.assertIn("data-source/nfl/schedules", source)
-        self.assertIn("data-source/nfl/schedule-odds", source)
+        self.assertIn("data-canonical/nfl/schedules", source)
+        self.assertIn("data-canonical/nfl/schedule-odds", source)
         self.assertIn("inputs.materialization_scope != 'game-finality'", source)
         self.assertIn("data-derived/nfl-games", source)
 
@@ -151,7 +151,7 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
                 git(root, "clone", str(remote), str(writer))
                 git(writer, "config", "user.name", "Workflow Test")
                 git(writer, "config", "user.email", "workflow-test@example.invalid")
-                odds_path = Path("data-source/nfl/schedule-odds/2026.json")
+                odds_path = Path("data-canonical/nfl/schedule-odds/2026.json")
                 (writer / odds_path).parent.mkdir(parents=True)
                 (writer / odds_path).write_text("original\n", encoding="utf-8")
                 (writer / "other.txt").write_text("original\n", encoding="utf-8")
@@ -183,7 +183,7 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
                     "set -euo pipefail\n"
                     "push_url=origin\n"
                     "materialization_scope=schedule-odds\n"
-                    "materialize_input_pathspecs=(data-source/nfl/schedule-odds)\n"
+                    "materialize_input_pathspecs=(data-canonical/nfl/schedule-odds)\n"
                     "publish_canonical_commit() {\n" + publisher + "\n}\n"
                     "if publish_canonical_commit; then echo PUBLISHED; else echo REBUILD; fi\n"
                 )

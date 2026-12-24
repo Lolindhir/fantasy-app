@@ -21,7 +21,7 @@ FILES = [
     "AGENTS.md", "tools/nfl_source_data.py", "tools/git_transient.py", ".github/scripts/s.sh",
     "data-source/registry.json", "data-source/league-registry.json", "data-source/nfl/teams.json",
     "data-source/leagues/nfl-reise/manifest.json", "data-source/leagues/nfl-reise/seasons/2026/league.json",
-    "data-source/nfl/schedules/2026.json", "data-source/nfl/game-finality/2026.json",
+    "data-canonical/nfl/schedules/2026.json", "data-canonical/nfl/game-finality/2026.json",
     "data-source/providers/nflverse/schedules/raw-latest.csv", "data-source/providers/nflverse/schedules/metadata.json",
     "data-source/providers/nflverse/game-finality/raw-latest.csv", "data-source/providers/nflverse/game-finality/metadata.json",
     "data-source/providers/nflverse/player-stats/2026/raw.csv", "data-source/providers/sleeper/players/p.json",
@@ -32,8 +32,8 @@ FILES = [
 ]
 READ_OR_WRITTEN = [
     "tools/nfl_source_data.py", "tools/git_transient.py", "data-source/registry.json", "data-source/nfl/teams.json",
-    "data-source/leagues/nfl-reise/manifest.json", "data-source/nfl/schedules/2026.json",
-    "data-source/nfl/game-finality/2026.json",
+    "data-source/leagues/nfl-reise/manifest.json", "data-canonical/nfl/schedules/2026.json",
+    "data-canonical/nfl/game-finality/2026.json",
     "data-source/providers/nflverse/schedules/raw-latest.csv", "data-source/providers/nflverse/schedules/metadata.json",
     "data-source/providers/nflverse/game-finality/raw-latest.csv", "data-source/providers/nflverse/game-finality/metadata.json",
     "data-source/_sync/keep.json",
@@ -86,7 +86,7 @@ class GameFinalitySparseProfileTest(unittest.TestCase):
     def test_profile_includes_every_read_and_written_path_and_nothing_else_large(self) -> None:
         prof = profile()
         for required in (
-            "/tools/", "/data-source/*.json", "/data-source/nfl/schedules/", "/data-source/nfl/game-finality/",
+            "/tools/", "/data-source/*.json", "/data-canonical/nfl/schedules/", "/data-canonical/nfl/game-finality/",
             "/data-source/providers/nflverse/schedules/", "/data-source/providers/nflverse/game-finality/",
             "/data-source/_sync/",
         ):
@@ -174,15 +174,16 @@ class GameFinalitySparseProfileTest(unittest.TestCase):
             self.assertEqual(0, git(a, "push", "-q", url, "HEAD:main", check=False).returncode)
 
             # canonical write incl. new files and a failure diagnostic -> git add -- data-source with rc 0
-            (a / "data-source/nfl/game-finality/2027.json").write_text("new")
-            (a / "data-source/nfl/schedules/2026.json").write_text("changed")
+            (a / "data-canonical/nfl/game-finality/2027.json").write_text("new")
+            (a / "data-canonical/nfl/schedules/2026.json").write_text("changed")
             (a / "data-source/_sync").mkdir(parents=True, exist_ok=True)
             (a / "data-source/_sync/last-failure.game-finality.json").write_text("{}")
             status = git(a, "status", "--porcelain=v1").stdout
-            for rel in ("data-source/nfl/game-finality/2027.json", "data-source/nfl/schedules/2026.json",
+            for rel in ("data-canonical/nfl/game-finality/2027.json", "data-canonical/nfl/schedules/2026.json",
                         "data-source/_sync/last-failure.game-finality.json"):
                 self.assertIn(rel, status)
-            added = git(a, "add", "--", "data-source", check=False)
+            added = git(a, "add", "--", "data-source", "data-canonical/nfl/schedules",
+                        "data-canonical/nfl/game-finality", check=False)
             self.assertEqual(0, added.returncode, added.stderr)
             added = git(a, "add", "--", "data-source/_sync/last-failure.game-finality.json", check=False)
             self.assertEqual(0, added.returncode, added.stderr)

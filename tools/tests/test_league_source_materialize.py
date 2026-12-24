@@ -34,7 +34,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
         registry_target.parent.mkdir(parents=True, exist_ok=True)
         registry_target.write_text(registry_source.read_text(encoding="utf-8"), encoding="utf-8")
 
-        schedule_path = root / "data-source" / "nfl" / "schedules" / "2025.json"
+        schedule_path = root / "data-canonical" / "nfl" / "schedules" / "2025.json"
         schedule_path.parent.mkdir(parents=True, exist_ok=True)
         schedule_path.write_text(
             json.dumps(

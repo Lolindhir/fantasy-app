@@ -330,7 +330,7 @@ class SnapshotTests(unittest.TestCase):
 
 class SourceAdapterTests(unittest.TestCase):
     def write_schedule(self, root: Path, games: list[dict], dataset: str = "nflverse.schedules", season: int = 2030) -> None:
-        path = root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json"
+        path = root / "data-canonical" / "nfl/schedules" / f"{season}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"Season": season, "SourceDataset": dataset, "Games": games}), encoding="utf-8")
 

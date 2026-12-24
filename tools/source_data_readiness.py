@@ -54,7 +54,7 @@ def git_last_change(repo_root: Path, relative_path: str) -> str | None:
 
 
 def current_season(repo_root: Path) -> int:
-    schedules = repo_root / DATA_SOURCE_ROOT / "nfl/schedules"
+    schedules = canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET)
     values = [int(path.stem) for path in schedules.glob("*.json") if path.stem.isdigit()]
     if not values:
         raise ValueError("Cannot determine source season: no canonical schedule seasons exist")
@@ -87,7 +87,7 @@ def canonical_partition_count(repo_root: Path, canonical: str, season: int) -> i
 
 
 def build_special_teams_fumble_historical_coverage(repo_root: Path, season: int) -> dict[str, Any]:
-    finality_path = repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json"
+    finality_path = canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)
     finality = read_json(finality_path)
     contract_errors: list[str] = []
     week_finality: dict[int, bool] = {}
@@ -394,8 +394,8 @@ def build_nfl_readiness(repo_root: Path) -> dict[str, Any]:
             f"{player_identity_coverage['GSISCanonicalConflictCount']} GSIS IDs map to multiple CanonicalPlayerIDs"
         )
 
-    schedule_files = sorted((repo_root / DATA_SOURCE_ROOT / "nfl/schedules").glob("*.json"))
-    finality_files = sorted((repo_root / DATA_SOURCE_ROOT / "nfl/game-finality").glob("*.json"))
+    schedule_files = sorted(canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET).glob("*.json"))
+    finality_files = sorted(canonical_routing.season_family_dir(repo_root, canonical_routing.FINALITY_DATASET).glob("*.json"))
     return {
         "schemaVersion": 1,
         "CurrentSourceSeason": season_now,

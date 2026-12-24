@@ -90,7 +90,7 @@ def team_count(repo_root: Path, league_id: str, season: int) -> int:
 
 def team_bye_weeks(repo_root: Path, season: int) -> dict[str, int]:
     """Canonical team -> bye week (the single REG week without a game); port of Get-CanonicalNflTeamByeWeeks."""
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     if not path.is_file():
         raise SourceError(f"Canonical NFL schedule is required for bye weeks: {path}")
     schedule = read_json(path)

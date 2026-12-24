@@ -400,7 +400,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             identity = root / "data-source/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities()), encoding="utf-8")
-            schedule = root / "data-source/nfl/schedules/2022.json"
+            schedule = root / "data-canonical/nfl/schedules/2022.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text(json.dumps({"Season": 2022, "Games": [
                 {"Week": 17, "GameType": "REG", "GameID": "2022_17_DAL_TEN",
@@ -486,7 +486,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities()), encoding="utf-8")
             for season in (2010, 2024, 2025):
-                schedule = root / f"data-source/nfl/schedules/{season}.json"
+                schedule = root / f"data-canonical/nfl/schedules/{season}.json"
                 schedule.parent.mkdir(parents=True, exist_ok=True)
                 schedule.write_text(json.dumps({"Season": season, "Games": [{
                     "Week": 5, "GameType": "REG",
@@ -602,7 +602,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 year: asset(year, [report(year)]) for year in (2010, 2024, 2025)
             }
             for year in originals:
-                schedule = root / f"data-source/nfl/schedules/{year}.json"
+                schedule = root / f"data-canonical/nfl/schedules/{year}.json"
                 schedule.parent.mkdir(parents=True, exist_ok=True)
                 schedule.write_text(json.dumps({"Season": year, "Games": [{
                     "Week": 5, "GameType": "REG",
@@ -667,7 +667,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 root, phase="canonical", require_noop=True)["ChangedSeasons"])
             # Raw was published; the retry may not discover another season.
             originals[2011] = asset(2011, [report(2011)])
-            schedule = root / "data-source/nfl/schedules/2011.json"
+            schedule = root / "data-canonical/nfl/schedules/2011.json"
             schedule.write_text(json.dumps({"Season": 2011, "Games": [{
                 "Week": 5, "GameType": "REG", "GameID": "2011_05_X_HOU",
                 "HomeTeam": "HOU", "AwayTeam": "X",
@@ -700,7 +700,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             identity = root / "data-source/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities(ambiguous=True)), encoding="utf-8")
-            schedule = root / "data-source/nfl/schedules/2024.json"
+            schedule = root / "data-canonical/nfl/schedules/2024.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text(json.dumps({"Season": 2024, "Games": [{
                 "Week": 5, "GameType": "REG",
@@ -763,7 +763,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             players = root / "data-source/nfl/identities/players.json"
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps(identities()), encoding="utf-8")
-            schedule = root / "data-source/nfl/schedules/2024.json"
+            schedule = root / "data-canonical/nfl/schedules/2024.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text(json.dumps({"Season": 2024, "Games": [{
                 "Week": 5, "GameType": "REG",
@@ -867,7 +867,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                     dest = root / name
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.write_bytes(data)
-                game = root / f"data-source/nfl/schedules/{season}.json"
+                game = root / f"data-canonical/nfl/schedules/{season}.json"
                 game.parent.mkdir(parents=True, exist_ok=True)
                 game.write_text(json.dumps({"Season": season, "Games": [{
                     "Week": 5, "GameType": "REG",
@@ -919,7 +919,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 dest = root / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(data)
-            schedule = root / "data-source/nfl/schedules/2025.json"
+            schedule = root / "data-canonical/nfl/schedules/2025.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text("{}", encoding="utf-8")
             def release(contents):
@@ -980,7 +980,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             self.assertFalse((root / "data-source/providers").exists())
             self.assertFalse((root / "data-source/leagues").exists())
             self.assertFalse((root / "data-source/nfl/identities").exists())
-            self.assertFalse((root / "data-source/nfl/schedules").exists())
+            self.assertFalse((root / "data-canonical/nfl/schedules").exists())
 
     def test_weekly_injury_reconcile_uses_existing_publisher_contract(self):
         import yaml
@@ -1138,7 +1138,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps(identities()), encoding="utf-8")
             for season in (2010, 2025):
-                schedule = root / f"data-source/nfl/schedules/{season}.json"
+                schedule = root / f"data-canonical/nfl/schedules/{season}.json"
                 schedule.parent.mkdir(parents=True, exist_ok=True)
                 schedule.write_text(json.dumps({"Season": season, "Games": [{
                     "Week": 5, "GameType": "REG", "GameID": f"{season}_05_X_HOU",
@@ -1189,7 +1189,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "CurrentCanonicalLeagueSeasonID": "current",
                 "Seasons": [{"CanonicalLeagueSeasonID": "current", "Season": 2026}],
             }), encoding="utf-8")
-            sched = root / "data-source/nfl/schedules/2025.json"
+            sched = root / "data-canonical/nfl/schedules/2025.json"
             sched.parent.mkdir(parents=True)
             sched.write_text(json.dumps({"Season": 2025, "Games": [{
                 "Week": 5, "GameType": "REG", "GameID": "2025_05_X_HOU",
@@ -1279,7 +1279,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "Seasons": [{"CanonicalLeagueSeasonID": "sample-current",
                              "Season": 2026}],
             }), encoding="utf-8")
-            sched = root / "data-source/nfl/schedules/2025.json"
+            sched = root / "data-canonical/nfl/schedules/2025.json"
             sched.parent.mkdir(parents=True)
             sched.write_text("{}", encoding="utf-8")
             source = asset(2025, [report(2025)])

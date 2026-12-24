@@ -83,7 +83,7 @@ def write_game_finality(
     incomplete_weeks: list[int] | None = None,
 ) -> None:
     incomplete_weeks = incomplete_weeks or []
-    path = root / "data-source/nfl/game-finality" / f"{season}.json"
+    path = root / "data-canonical/nfl/game-finality" / f"{season}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(

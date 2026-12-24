@@ -19,7 +19,7 @@ on:
       - ".github/workflows/sync-league-source-data.yml"
       - "data-source/league-registry.json"
       - "data-meta/**"
-      - "data-source/nfl/schedules/**"
+      - "data-canonical/nfl/schedules/**"
       - "tools/league_source_data.py"
       - "tools/league_source_data_lib/**"
       - "tools/git_transient.py"
@@ -97,7 +97,7 @@ jobs:
             data-meta
             data-source/leagues
             data-source/providers/sleeper
-            data-source/nfl/schedules
+            data-canonical/nfl/schedules
             data-source/nfl/identities
 
       - name: Checkout repository
@@ -111,7 +111,7 @@ jobs:
           set -euo pipefail
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "Sparse checkout disabled" >&2; exit 1; }
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || { echo "Blobless Git filter missing" >&2; exit 1; }
-          for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-source/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-source/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
+          for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-source/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-canonical/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
             [[ -e "$path" ]] || { echo "Missing required current-scope input: $path" >&2; exit 1; }
           done
           [[ ! -e "data-canonical/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
@@ -181,7 +181,7 @@ jobs:
             data-meta
             data-source/leagues
             data-source/providers/sleeper
-            data-source/nfl/schedules
+            data-canonical/nfl/schedules
             data-source/nfl/identities
 
       - name: Verify current-scope sparse checkout inputs
@@ -190,7 +190,7 @@ jobs:
           set -euo pipefail
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "Sparse checkout disabled" >&2; exit 1; }
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || { echo "Blobless Git filter missing" >&2; exit 1; }
-          for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-source/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-source/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
+          for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-source/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-canonical/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
             [[ -e "$path" ]] || { echo "Missing required current-scope input: $path" >&2; exit 1; }
           done
           [[ ! -e "data-canonical/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
@@ -248,7 +248,7 @@ jobs:
             /data-source/nfl/*.json
             /data-source/leagues/
             /data-source/providers/sleeper/
-            /data-source/nfl/schedules/
+            /data-canonical/nfl/schedules/
             /data-source/nfl/identities/
             /data-source/_sync/
 
@@ -267,7 +267,7 @@ jobs:
           set -euo pipefail
           missing=0
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "::warning::Sparse checkout disabled"; missing=1; }
-          for path in tools/league_source_data.py tools/git_transient.py tools/rebuild_and_publish.py data-source/league-registry.json data-meta/nfl-reise/metadata.json data-source/leagues/nfl-reise/manifest.json data-source/providers/sleeper data-source/nfl/schedules/2026.json data-source/nfl/identities/players.json; do
+          for path in tools/league_source_data.py tools/git_transient.py tools/rebuild_and_publish.py data-source/league-registry.json data-meta/nfl-reise/metadata.json data-source/leagues/nfl-reise/manifest.json data-source/providers/sleeper data-canonical/nfl/schedules/2026.json data-source/nfl/identities/players.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || echo "::warning::Blobless Git filter missing; sparse checkout still limits the working tree"

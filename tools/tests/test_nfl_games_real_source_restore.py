@@ -14,7 +14,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
 from nfl_games_materialize import discover_seasons, materialize  # noqa: E402
 
 
@@ -26,7 +25,7 @@ class RealNflGamesRestoreTests(unittest.TestCase):
             empty_root = Path(temp)
             for season in seasons:
                 with self.subTest(season=season):
-                    source = ROOT / DATA_SOURCE_ROOT / "nfl"
+                    source = ROOT / "data-canonical" / "nfl"
                     inputs = [
                         json.loads((source / folder / f"{season}.json").read_text(encoding="utf-8"))
                         for folder in ("schedules", "game-finality", "schedule-odds")
@@ -57,7 +56,7 @@ class RealNflGamesRestoreTests(unittest.TestCase):
 
     def test_current_real_source_line_reconciles(self) -> None:
         season = max(discover_seasons(ROOT))
-        source = ROOT / DATA_SOURCE_ROOT / "nfl"
+        source = ROOT / "data-canonical" / "nfl"
         odds = json.loads((source / "schedule-odds" / f"{season}.json").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory(prefix="nfl-game-check-") as temp:
             summary = materialize(ROOT, season, out_root=Path(temp), write=True)

@@ -42,7 +42,7 @@ class HistoricalDerivedSelectionTests(unittest.TestCase):
             [self.targets[3]])
         self.assertEqual(pipeline.select_targets(
             self.targets, mode="incremental",
-            changed_paths=["data-source/nfl/game-finality/2024.json"]), self.targets)
+            changed_paths=["data-canonical/nfl/game-finality/2024.json"]), self.targets)
         self.assertEqual(pipeline.select_targets(
             self.targets, mode="incremental",
             changed_paths=["data-meta/nfl-reise/metadata.json"]), self.targets)

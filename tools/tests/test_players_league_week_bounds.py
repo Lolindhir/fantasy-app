@@ -22,14 +22,14 @@ def write(root: Path, structure, final_weeks, incomplete_stats_weeks=()) -> None
     league_dir.mkdir(parents=True)
     payload = {} if structure is None else {"WeekStructure": structure}
     (league_dir / "league.json").write_text(json.dumps(payload), encoding="utf-8")
-    finality = root / "data-source/nfl/game-finality"
+    finality = root / "data-canonical/nfl/game-finality"
     finality.mkdir(parents=True)
     weeks = [
         {"GameType": "REG", "Week": w, "ApplicableGameCount": 1, "FinalGameCount": 1 if final else 0, "WeekFinal": final}
         for w, final in final_weeks
     ]
     (finality / f"{SEASON}.json").write_text(json.dumps({"Weeks": weeks}), encoding="utf-8")
-    schedules = root / "data-source/nfl/schedules"
+    schedules = root / "data-canonical/nfl/schedules"
     schedules.mkdir(parents=True)
     games = [{"GameType": "REG", "Week": w, "HomeTeam": "AAA", "AwayTeam": "BBB"} for w, _ in final_weeks]
     (schedules / f"{SEASON}.json").write_text(json.dumps({"Games": games}), encoding="utf-8")

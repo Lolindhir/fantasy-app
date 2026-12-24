@@ -52,7 +52,7 @@ jobs:
             /data-source/market/_status/sleeper.json
             /data-source/providers/fantasy-football-calculator/observation.json
             /data-source/external-registry.json
-            /data-source/nfl/schedules/
+            /data-canonical/nfl/schedules/
             /workflow-health.json
 
       - name: Verify sparse inputs (fall back to a complete checkout)
@@ -71,7 +71,7 @@ jobs:
               echo "::warning::Missing tracked sparse provider input: $path"; missing=1
             fi
           done
-          if git cat-file -e HEAD:data-source/nfl/schedules 2>/dev/null && [[ ! -d data-source/nfl/schedules ]]; then
+          if git cat-file -e HEAD:data-canonical/nfl/schedules 2>/dev/null && [[ ! -d data-canonical/nfl/schedules ]]; then
             echo "::warning::Missing tracked canonical schedules"; missing=1
           fi
           if (( missing != 0 )); then

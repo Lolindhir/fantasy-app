@@ -2,7 +2,7 @@
 """Consumer generator: past-season Schedule archives public/data/past_seasons/Schedule_<season>.json (Issue #999 step 7b).
 
 The files are no static archives: they are rebuilt from the canonical NFL facts
-(data-source/nfl/schedules/<season>.json + game-finality/<season>.json) and rewritten only on a semantic difference,
+(data-canonical/nfl/schedules/<season>.json + game-finality/<season>.json) and rewritten only on a semantic difference,
 so a change of the derivation logic or a corrected canonical fact reaches them with the next weekly run.
 
 The record shape, the field order and every conversion repeat public/requests/utils/general/CanonicalScheduleUtils.psm1

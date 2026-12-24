@@ -3,8 +3,8 @@ Import-Module "$PSScriptRoot\..\ConfigUtils.psm1" -ErrorAction Stop -Force
 Import-Module "$PSScriptRoot\NflTeamRegistryUtils.psm1" -ErrorAction Stop -Force
 
 # Builds the App Schedule.json read model from canonical NFL facts (#347 G2):
-#   data-source/nfl/schedules/<season>.json   (nflverse.schedules)
-#   data-source/nfl/game-finality/<season>.json (nflverse.game-finality)
+#   data-canonical/nfl/schedules/<season>.json   (nflverse.schedules)
+#   data-canonical/nfl/game-finality/<season>.json (nflverse.game-finality)
 # No provider call is involved. Timing rule: the canonical GameTime is Eastern local time (America/New_York)
 # without a zone marker (nflverse convention). The conversion to UTC is owned by the nfl-games product module
 # (derived_data_lib/nfl_games.py, Issue #1572) and reached through tools/nfl_kickoff_times.py.
@@ -231,8 +231,8 @@ function Get-CanonicalAppSchedule {
         [string[]]$GameTypes = @('REG')
     )
 
-    $schedulePath = Join-Path (Get-DataSourceRoot -RepoRoot $RepoRoot) "nfl/schedules/$Season.json"
-    $finalityPath = Join-Path (Get-DataSourceRoot -RepoRoot $RepoRoot) "nfl/game-finality/$Season.json"
+    $schedulePath = Join-Path (Get-DataCanonicalRoot -RepoRoot $RepoRoot) "nfl/schedules/$Season.json"
+    $finalityPath = Join-Path (Get-DataCanonicalRoot -RepoRoot $RepoRoot) "nfl/game-finality/$Season.json"
     if (-not (Test-Path $schedulePath)) { throw "Canonical NFL schedule is required: $schedulePath" }
     if (-not (Test-Path $finalityPath)) { throw "Canonical NFL game finality is required: $finalityPath" }
 

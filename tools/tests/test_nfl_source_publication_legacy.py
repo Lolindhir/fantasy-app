@@ -58,7 +58,7 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assertFalse(source.exists())
         # Untracked canonical Combine/Draft files are removed (#1618 M3b); other canonical paths stay.
         self.assertFalse(canonical.exists())
-        other = self.put("data-canonical/nfl/schedules/2025.json")
+        other = self.put("data-canonical/nfl/unlisted-family/2025.json")
         self.assert_status(0, self.run_helper("clean_source_worktree"))
         self.assertTrue(other.exists())
         self.assertTrue(outside.exists())
@@ -86,7 +86,7 @@ class LegacyPublicationTests(unittest.TestCase):
                     "data-canonical/nfl/combine/2024.jsonx",      # suffix
                     "data-canonical/nfl/combine/12345.json",      # five digits
                     "data-canonical/nfl/combine/2024.json\nx",    # embedded newline
-                    "data-canonical/nfl/schedules/2024.json",       # other family
+                    "data-canonical/nfl/unlisted/2024.json",         # other family
                     "data-canonical/nfl/draft/sub/2024.json",     # draft subfolder
                     "data-canonical/nfl/draft/2024.json\nx",      # draft embedded newline
                     "data-canonical/nfl/snap-counts/2024.json",   # snaps need a week level
@@ -124,7 +124,8 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assertEqual({"data-source/nfl/new.json"}, set(self.git("diff", "--cached", "--name-only").split()))
         self.git("reset", "-q")
         # A pre-staged foreign path (other family, subfolder) fails the staged-diff check.
-        for foreign in ("data-canonical/nfl/schedules/2025.json", "data-canonical/nfl/combine/sub/2025.json",
+        for foreign in ("data-canonical/nfl/unlisted/2025.json", "data-canonical/nfl/schedules/sub/2025.json",
+                        "data-canonical/nfl/combine/sub/2025.json",
                         "data-canonical/nfl/draft/sub/2025.json", "data-canonical/nfl/snap-counts/2025/sub/01.json",
                         "data-canonical/nfl/player-stats/2025/sub/01.json"):
             with self.subTest(path=foreign):
@@ -166,10 +167,10 @@ class LegacyPublicationTests(unittest.TestCase):
     def test_scoped_canonical_guard_all_scopes(self):
         cases = {
             "full": ("data-source/nfl/combine/2024.json", None),
-            "game-finality": ("data-source/nfl/game-finality/2024/01.json",
-                              "data-source/nfl/schedule-odds/2024.json"),
-            "schedule-odds": ("data-source/nfl/schedule-odds/2024.json",
-                              "data-source/nfl/schedules/2024.json"),
+            "game-finality": ("data-canonical/nfl/game-finality/2024/01.json",
+                              "data-canonical/nfl/schedule-odds/2024.json"),
+            "schedule-odds": ("data-canonical/nfl/schedule-odds/2024.json",
+                              "data-canonical/nfl/schedules/2024.json"),
             "injuries": ("data-source/nfl/injuries/2024/01.json",
                          "data-source/nfl/injuries/2025/01.json"),
         }
@@ -186,9 +187,27 @@ class LegacyPublicationTests(unittest.TestCase):
                     other.unlink()
                 path.unlink()
                 diagnostic.unlink()
-        schedule = self.put("data-source/nfl/schedules/2024.json")
+        schedule = self.put("data-canonical/nfl/schedules/2024.json")
         self.assert_status(0, self.run_helper("assert_scoped_canonical_write_set", "game-finality"))
         schedule.unlink()
+
+    def test_schedule_families_are_admitted_only_in_their_own_scope(self):
+        """M4b-3: full writes all three, game-finality schedules + finality, schedule-odds only the odds."""
+        allowed = {
+            "full": ("schedules", "game-finality", "schedule-odds"),
+            "game-finality": ("schedules", "game-finality"),
+            "schedule-odds": ("schedule-odds",),
+        }
+        for scope in ("full", "game-finality", "schedule-odds", "injuries"):
+            for family in ("schedules", "game-finality", "schedule-odds"):
+                with self.subTest(scope=scope, family=family):
+                    path = f"data-canonical/nfl/{family}/2025.json"
+                    self.put(path)
+                    result = self.run_helper("assert_source_data_only", scope)
+                    self.assert_status(0 if family in allowed.get(scope, ()) else 1, result)
+                    (self.root / path).unlink()
+        self.put("data-canonical/nfl/schedules/sub/2025.json")
+        self.assert_status(1, self.run_helper("assert_source_data_only", "full"))
 
     def test_raw_guard_only_injury_scope(self):
         raw = self.put("data-source/providers/nflverse/injuries/raw-2024.csv")

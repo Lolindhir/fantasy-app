@@ -20,6 +20,7 @@ import urllib.request
 from typing import Any, Callable
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_injuries_materialize import _assert_bounded_path, stage_injury_season
 from nfl_injuries_phase import run_injury_phase
 from nfl_source_data_lib.injury_product_plan import (
@@ -101,7 +102,7 @@ def discover_injury_history(
         raise ValueError("Repository root does not exist")
     current = current_source_season(repo_root)
     raw_root = repo_root / f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries"
-    schedules_root = repo_root / f"{DATA_SOURCE_ROOT}/nfl/schedules"
+    schedules_root = canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET)
     persisted: set[int] = set()
     if raw_root.is_dir():
         for metadata_path in sorted(raw_root.glob("metadata-*.json")):
@@ -191,7 +192,7 @@ def preflight_next_injury_history(
     identity_file = _assert_bounded_path(
         repo_root, f"{DATA_SOURCE_ROOT}/nfl/identities/players.json")
     schedule_file = _assert_bounded_path(
-        repo_root, f"{DATA_SOURCE_ROOT}/nfl/schedules/{season}.json")
+        repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
     if not identity_file.is_file() or not schedule_file.is_file():
         raise ValueError("Historical pilot lacks persisted canonical identity or schedule")
     players = json.loads(identity_file.read_text(encoding="utf-8"))

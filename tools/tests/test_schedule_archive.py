@@ -38,12 +38,14 @@ def game(game_id, game_type, week, day, time, away, home, espn, **extra):
 
 def make_tree(root: Path, season: int, games, final) -> None:
     base = root / "data-source" / "nfl"
-    (base / "schedules").mkdir(parents=True)
-    (base / "game-finality").mkdir(parents=True)
+    canon = root / "data-canonical" / "nfl"
+    base.mkdir(parents=True)
+    (canon / "schedules").mkdir(parents=True)
+    (canon / "game-finality").mkdir(parents=True)
     (base / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
-    (base / "schedules" / f"{season}.json").write_text(
+    (canon / "schedules" / f"{season}.json").write_text(
         json.dumps({"Season": season, "SourceDataset": "nflverse.schedules", "Games": games}), encoding="utf-8")
-    (base / "game-finality" / f"{season}.json").write_text(json.dumps({
+    (canon / "game-finality" / f"{season}.json").write_text(json.dumps({
         "Season": season, "SourceDataset": "nflverse.game-finality",
         "Games": [{"GameID": g["GameID"], "Final": final[g["GameID"]]} for g in games]}), encoding="utf-8")
 
@@ -103,7 +105,7 @@ class BuildTests(unittest.TestCase):
             root = Path(tmp)
             games = [game("g1", "REG", 1, "2023-09-10", "13:00", "LA", "WAS", "1")]
             make_tree(root, 2023, games, {"g1": True})
-            path = root / "data-source" / "nfl" / "game-finality" / "2023.json"
+            path = root / "data-canonical" / "nfl" / "game-finality" / "2023.json"
             payload = json.loads(path.read_text(encoding="utf-8"))
             payload["Games"] = []
             path.write_text(json.dumps(payload), encoding="utf-8")

@@ -31,7 +31,7 @@ inputs:
   - data-canonical/nfl/weekly-rosters/<season>/<week>.json (Status, StatusDescription, Team, GameType, Position)
   - data-canonical/nfl/snap-counts/<season>/<week>.json (from 2013)
   - data-canonical/nfl/player-stats/<season>/<week>.json (from 1999, used as participation fallback)
-  - data-source/nfl/schedules/<season>.json and game-finality/<season>.json
+  - data-canonical/nfl/schedules/<season>.json and game-finality/<season>.json
 inputRules:
     - Consumers (App generator, Fantasy Injury Impact) read only the product, never these inputs for the history.
     - Seasons are discovered, not listed (injury product seasons plus roster seasons whose Status column is populated).

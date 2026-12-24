@@ -4,7 +4,7 @@ Reads the canonical facts the lifecycle model needs and calls the model chosen i
 
 * ``data-source/leagues/<league>/seasons/<season>/league.json``  provider status and settings
 * ``data-derived/league-drafts/<league>/<season>.json``          drafts of the season (product, not Drafts.json)
-* ``data-source/nfl/schedules`` + ``game-finality``                regular-season kickoffs and final games (the Schedule.json derivation of tools/schedule_archive.py, not Schedule.json)
+* ``data-canonical/nfl/schedules`` + ``game-finality``                regular-season kickoffs and final games (the Schedule.json derivation of tools/schedule_archive.py, not Schedule.json)
 * ``week_finality``                                               FinalScoredWeek and LastLeagueWeek
 * ``data-meta/<league>/metadata.json``                            Cap Deadline, buffer and the model choice
 

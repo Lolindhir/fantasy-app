@@ -93,7 +93,7 @@ def _games_final_rows(path: Path, season: int) -> tuple[dict[int, bool], bool]:
 
 
 def _games_final(repo_root: Path, season: int, weeks: range, league_complete: bool) -> dict[int, bool]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)
     if not path.is_file():
         if league_complete:
             raise WeekFinalityError(f"Game finality missing for completed season: {path}")
@@ -109,14 +109,14 @@ def _games_final(repo_root: Path, season: int, weeks: range, league_complete: bo
 
 def games_final_weeks(repo_root: Path, season: int) -> set[int]:
     """Regular-season weeks whose NFL games are all final (NflGamesFinal alone, any season)."""
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)
     if not path.is_file():
         raise WeekFinalityError(f"Game finality missing: {path}")
     return {week for week, final in _games_final_rows(path, season)[0].items() if final}
 
 
 def _playing_teams(repo_root: Path, season: int) -> dict[int, set[str]] | None:
-    schedule_path = repo_root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json"
+    schedule_path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     if not schedule_path.is_file():
         return None
     playing: dict[int, set[str]] = {}

@@ -21,8 +21,8 @@ function Get-CanonicalGameFinalityByEspnID {
         [Parameter(Mandatory = $true)][string]$RepoRoot
     )
 
-    $canonicalSchedulePath = Join-Path (Get-DataSourceRoot -RepoRoot $RepoRoot) "nfl/schedules/$Season.json"
-    $canonicalFinalityPath = Join-Path (Get-DataSourceRoot -RepoRoot $RepoRoot) "nfl/game-finality/$Season.json"
+    $canonicalSchedulePath = Join-Path (Get-DataCanonicalRoot -RepoRoot $RepoRoot) "nfl/schedules/$Season.json"
+    $canonicalFinalityPath = Join-Path (Get-DataCanonicalRoot -RepoRoot $RepoRoot) "nfl/game-finality/$Season.json"
 
     if (-not (Test-Path $canonicalSchedulePath)) {
         throw "Canonical NFL schedule is required for game finality resolution: $canonicalSchedulePath"

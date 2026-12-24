@@ -17,6 +17,7 @@ import sys
 from typing import Any, Callable
 
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_injuries_materialize import _assert_bounded_path
 from nfl_injuries_phase import run_injury_phase
 from nfl_injuries_refresh import discover_injury_history, release_api, source_asset
@@ -254,7 +255,7 @@ def stage_next_verified_missing_injury_source(
             raise ValueError("Historical source recovery conflicts with frozen Canonical provenance")
 
     players = _json(repo_root, f"{DATA_SOURCE_ROOT}/nfl/identities/players.json")
-    schedule = _json(repo_root, f"{DATA_SOURCE_ROOT}/nfl/schedules/{season}.json")
+    schedule = _json(repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
     plan = build_injury_artifacts(
         season=season, source_csv=original, players=players,
         schedule=schedule, expected_source_sha256=computed_digest,
@@ -443,7 +444,7 @@ def reconcile_accepted_injury_history(
         players = None
     planned: dict[int, dict[str, Any]] = {}
     for season in seasons:
-        schedule = (_json(repo_root, f"{DATA_SOURCE_ROOT}/nfl/schedules/{season}.json")
+        schedule = (_json(repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
                     if phase == "canonical" else None)
         planned[season] = run_injury_phase(
             repo_root, season, phase, write=False,
@@ -457,7 +458,7 @@ def reconcile_accepted_injury_history(
     results = {}
     for season in seasons:
         if write:
-            schedule = (_json(repo_root, f"{DATA_SOURCE_ROOT}/nfl/schedules/{season}.json")
+            schedule = (_json(repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
                         if phase == "canonical" else None)
             results[season] = run_injury_phase(
                 repo_root, season, phase, write=True,
@@ -492,7 +493,7 @@ def audit_frozen_injury_revisions(
     """Report upstream revisions but never fetch or replace frozen originals."""
     seasons, current = accepted_historical_injury_seasons(repo_root)
     release = fetch_release()
-    schedule_root = repo_root / f"{DATA_SOURCE_ROOT}/nfl/schedules"
+    schedule_root = canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET)
     schedules = [
         int(p.stem) for p in schedule_root.glob("*.json")
         if p.is_file() and not p.is_symlink()

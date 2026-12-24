@@ -74,7 +74,7 @@ Consumer-neutral product (Issue #1077; daily Derived publication activated after
 
 Contract: `.ai-context/manual/nfl-games.yaml`.
 
-The product joins `data-source/nfl/schedules`, `game-finality`, and
+The product joins `data-canonical/nfl/schedules`, `game-finality`, and
 `schedule-odds` by canonical GameID. It exposes football scores/finality and
 market-implied expected team points from **only SpreadLine and TotalLine**.
 Each game also carries the additive `KickoffUtc` (canonical GameDay plus Eastern GameTime as a UTC instant, null when GameTime is unknown); it is the one central kickoff conversion for consumers.

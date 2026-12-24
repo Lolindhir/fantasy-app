@@ -25,6 +25,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+import canonical_routing  # noqa: E402
 from nfl_schedule_parity import (  # noqa: E402
     SCOREBOARD_URL,
     Fetcher,
@@ -102,7 +103,7 @@ def sync(repo_root: Path, season: int, today: date, lookahead_days: int, fetcher
     from nfl_source_data_lib.common import write_json_if_changed
 
     schedule = json.loads(
-        (repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json").read_text(encoding="utf-8")
+        (canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)).read_text(encoding="utf-8")
     )
     games = schedule.get("Games")
     if not isinstance(games, list) or not games:

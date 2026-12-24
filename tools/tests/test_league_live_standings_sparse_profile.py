@@ -74,6 +74,10 @@ def build_tree(base: Path, entries: list[str]) -> Path:
                     wants_canonical = any(e.strip("/") == "data-canonical" for e in entries)
                     mirror_data_roots(ROOT, base, canonical=wants_canonical)
                 continue
+            if rel.startswith("data-canonical/") and (ROOT / rel).is_dir():
+                (base / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(ROOT / rel, base / rel)
+                continue
             link(ROOT / rel, base / rel)
     for rel in OUTPUTS_COPIED:
         source = ROOT / rel
@@ -120,7 +124,7 @@ class StandingsSparseProfileTest(unittest.TestCase):
         profile = standings_profile()
         for required in (
             "/.github/scripts/", "/tools/", "/data-meta/", "/data-source/leagues/",
-            "/data-source/nfl/schedules/", "/data-source/nfl/game-finality/",
+            "/data-canonical/nfl/schedules/", "/data-canonical/nfl/game-finality/",
             "/public/data/League.json", "/public/data/Standings.json", "/public/data/Timestamps.json",
             "/data-derived/league-standings/", "/data-derived/season-statistics/",
             "/data-derived/season-awards/", "/public/data/AwardCatalog.json",

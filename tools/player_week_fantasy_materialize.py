@@ -168,7 +168,7 @@ def _target_roster(
 
 
 def _scheduled_teams(repo_root: Path, season: int, week: int) -> set[str]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     payload = _require_object(path)
     if payload.get("Season") != season:
         raise ValueError(f"Schedule season mismatch: {path}")
@@ -203,7 +203,7 @@ def _week_finality(
     season becomes historical. WeekFinal is therefore the temporal authority for
     whether a completed current-season week may enter pregame projection history.
     """
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)
     payload = _require_object(path)
     if payload.get("Season") != season:
         raise ValueError(f"Game-finality season mismatch: {path}")

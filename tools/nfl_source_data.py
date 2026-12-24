@@ -30,6 +30,7 @@ from nfl_source_data_lib.schedule_odds_materialize import (
     materialize_schedule_odds,
 )
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_injuries_phase import run_injury_phase
 from nfl_injuries_refresh import refresh_injury_raw
 
@@ -137,7 +138,7 @@ def main() -> int:
         identity = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
         if not isinstance(identity, dict):
             raise ValueError("Canonical player identity graph is missing for Injury materialization")
-        schedule = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json")
+        schedule = load_json(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season))
         if not isinstance(schedule, dict):
             raise ValueError(f"Canonical NFL season schedule is unavailable for Injury season {season}")
         result = run_injury_phase(

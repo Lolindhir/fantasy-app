@@ -335,10 +335,10 @@ class ScoreAndMarketTests(unittest.TestCase):
                                "SpreadLine": -3, "TotalLine": 44.5}]}
             for folder, document in (("schedules", schedule),
                                      ("game-finality", finality), ("schedule-odds", odds)):
-                path = nfl / folder / "2026.json"
+                path = root / "data-canonical/nfl" / folder / "2026.json"
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(document), encoding="utf-8")
-            odds_path = nfl / "schedule-odds/2026.json"
+            odds_path = root / "data-canonical/nfl/schedule-odds/2026.json"
             derived_path = root / "data-derived/nfl-games/2026.json"
 
             def market():

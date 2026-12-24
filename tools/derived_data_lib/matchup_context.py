@@ -409,7 +409,7 @@ def kickoff_utc(game: Any) -> str | None:
 
 
 def schedule_games(repo_root: Path, season: int) -> list[dict[str, Any]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     if not path.is_file():
         raise MatchupContextError(f"Canonical NFL schedule not found for Matchups {season} at {path}.")
     document = _read(path, "Canonical NFL schedule")
@@ -417,7 +417,7 @@ def schedule_games(repo_root: Path, season: int) -> list[dict[str, Any]]:
 
 
 def finality_map(repo_root: Path, season: int) -> dict[str, Any] | None:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "game-finality" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)
     if not path.is_file():
         return None
     result: dict[str, Any] = {}
