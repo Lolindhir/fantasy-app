@@ -45,6 +45,31 @@ def is_consumer(rel: str) -> bool:
     return False
 
 
+def imported_tool_modules(text: str) -> set[str]:
+    mods: set[str] = set()
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.Import):
+            mods.update(a.name.split(".")[-1] for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                mods.add(node.module.split(".")[-1])
+            mods.update(a.name for a in node.names)
+    return mods
+
+
+PATH_OWNER_MODULES = {"data_roots", "canonical_routing"}  # define the roots; importing a non-reading name from them is no read
+
+
+def transitive_reads(text: str, root: Path) -> bool:
+    """One level: importing a non-consumer tools module that itself reads data-canonical/data-source counts as a read."""
+    for mod in imported_tool_modules(text) - PATH_OWNER_MODULES:
+        path = root / "tools" / f"{mod}.py"
+        rel = f"tools/{mod}.py"
+        if path.is_file() and not is_consumer(rel) and python_reads(path.read_text(encoding="utf-8", errors="ignore")):
+            return True
+    return False
+
+
 def python_reads(text: str) -> bool:
     tree = ast.parse(text)
     docs: set[int] = set()
@@ -77,9 +102,9 @@ def text_reads(text: str) -> bool:
     return False
 
 
-def reads_forbidden_root(rel: str, text: str) -> bool:
+def reads_forbidden_root(rel: str, text: str, root: Path = ROOT) -> bool:
     if rel.endswith(".py"):
-        return python_reads(text)
+        return python_reads(text) or transitive_reads(text, root)
     return text_reads(text)
 
 
@@ -90,7 +115,7 @@ def scan(root: Path) -> set[str]:
             if not file.is_file() or file.suffix not in (".py", ".sh", ".ps1", ".psm1"):
                 continue
             rel = file.relative_to(root).as_posix()
-            if is_consumer(rel) and reads_forbidden_root(rel, file.read_text(encoding="utf-8", errors="ignore")):
+            if is_consumer(rel) and reads_forbidden_root(rel, file.read_text(encoding="utf-8", errors="ignore"), root):
                 found.add(rel)
     return found
 
@@ -138,6 +163,17 @@ class ConsumerRoleGate(unittest.TestCase):
         self.assertFalse(is_consumer("tools/derived_data_lib/anything.py"))
         self.assertFalse(is_consumer("tools/nfl_source_data.py"))
         self.assertFalse(is_consumer("tools/tests/test_x.py"))
+
+    def test_publisher_importing_only_a_source_loader_is_a_read(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp) / "tools"
+            tools.mkdir()
+            (tools / "some_sources.py").write_text('P = "data-canonical/leagues"\n')
+            (tools / "plain_helper.py").write_text("X = 1\n")
+            self.assertTrue(reads_forbidden_root("tools/x_app_publish.py", "from some_sources import load\n", Path(tmp)))
+            self.assertTrue(reads_forbidden_root("tools/x_app_publish.py", "import some_sources\n", Path(tmp)))
+            self.assertFalse(reads_forbidden_root("tools/x_app_publish.py", "from plain_helper import X\n", Path(tmp)))
 
     def test_comparison_reports_new_stale_and_incomplete_entries(self):
         gate = {"exceptions": {"tools/a_app_publish.py": {"category": "c", "reason": "r", "removal": ""},
