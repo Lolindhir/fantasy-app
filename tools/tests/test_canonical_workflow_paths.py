@@ -137,5 +137,68 @@ class LeagueFamilyWorkflowPathTests(unittest.TestCase):
                 league_source_dir(root)
 
 
+class LegacyLeagueRouteSourceScanTests(unittest.TestCase):
+    """#1618 M4b-4 review condition (a): production code must not build the legacy League route, in any spelling.
+
+    Covers tools/, public/requests and the Fantasy Management scripts, including the split form
+    ("data-source", "leagues") that a plain text search for ``data-source/leagues`` misses.
+    Persisted labels live in tools/data_roots.py (LEAGUES_LABEL_ROOT) and are the only allowed owner.
+    """
+
+    ROOTS = ("tools", "public/requests", "fantasy-management/_ai/scripts")
+    OWNERS = {"tools/data_roots.py", "public/requests/LeagueMetadataRegressionTest.ps1"}  # label owner; test asserting the retired bootstrap is gone
+    LITERAL = re.compile(r"data-source/leagues")
+    SPLIT = re.compile(r"""["']data-source["']\s*(?:,|/)\s*["']leagues["']|DATA_SOURCE_ROOT\s*(?:,|/)\s*["']leagues["']""")
+
+    def _files(self, suffixes):
+        for root in self.ROOTS:
+            for path in (REPO / root).rglob("*"):
+                rel = path.relative_to(REPO).as_posix()
+                if path.suffix in suffixes and "/tests/" not in rel and not rel.startswith("tools/tests/") \
+                        and "/__pycache__/" not in rel and rel not in self.OWNERS:
+                    yield path, rel
+
+    def test_python_code_never_builds_the_legacy_league_route(self):
+        import ast
+        for path, rel in self._files({".py"}):
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):
+                continue
+            docstrings = set()
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    body = getattr(node, "body", [])
+                    if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant):
+                        docstrings.add(id(body[0].value))
+            for node in ast.walk(tree):
+                with self.subTest(path=rel):
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+                        self.assertIsNone(self.LITERAL.search(node.value), f"{rel}:{node.lineno} names the legacy League route")
+                    if isinstance(node, ast.Call):
+                        parts = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+                        names = [a.id for a in node.args if isinstance(a, ast.Name)]
+                        if "leagues" in parts and ("data-source" in parts or "DATA_SOURCE_ROOT" in names):
+                            self.fail(f"{rel}:{node.lineno} builds the legacy League route from parts")
+                    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div) and isinstance(node.right, ast.Constant) \
+                            and node.right.value == "leagues" and isinstance(node.left, ast.Name) \
+                            and node.left.id == "DATA_SOURCE_ROOT":
+                        self.fail(f"{rel}:{node.lineno} builds the legacy League route from parts")
+
+    def test_shell_and_powershell_never_name_the_legacy_league_route(self):
+        for path, rel in self._files({".sh", ".ps1", ".psm1", ".cjs"}):
+            for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith(("#", "//")):
+                    continue
+                with self.subTest(path=rel, line=number):
+                    self.assertIsNone(self.LITERAL.search(line) or self.SPLIT.search(line), f"{rel}:{number}: {stripped}")
+
+    def test_scan_detects_the_split_form(self):
+        self.assertTrue(self.SPLIT.search('Path("data-source", "leagues")'))
+        self.assertTrue(self.SPLIT.search("DATA_SOURCE_ROOT / 'leagues'"))
+        self.assertIsNone(self.SPLIT.search('DATA_SOURCE_ROOT / "providers" / "sleeper" / "leagues"'))
+
+
 if __name__ == "__main__":
     unittest.main()
