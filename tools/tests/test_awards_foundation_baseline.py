@@ -105,6 +105,12 @@ class HistoricalBaselineTests(unittest.TestCase):
                 if "LeaderReasons" in published:
                     self.assertEqual(award_history_renderer.render_player_leader_reasons(expected),
                                      published.pop("LeaderReasons"))
+                # Additive manager counts (ADR-112, C5 P5): rendered from the persisted
+                # weekly history by the same renderer; absent when it has none.
+                if "Managers" in published:
+                    summary = read(derived / "weekly-awards" / leagues[0] / "history.json")
+                    self.assertEqual(award_history_renderer.render_weekly_manager_rows(summary),
+                                     published.pop("Managers"))
                 self.assertEqual(published, expected)
 
     def test_c4_facts_only_season_family_exact_real_input_parity(self):
@@ -174,7 +180,8 @@ class HistoricalBaselineTests(unittest.TestCase):
                         source["ModelIDs"].pop("Awards")
                 expected["Inputs"][index] = contracts.input_receipt(
                     "sibling-season", receipt["Path"], receipt["ProjectionID"],
-                    {"Coverage": projection, "HistoryBasis": old_doc["HistoryBasis"], "Occurrences": refs})
+                    {"Coverage": projection, "HistoryBasis": old_doc["HistoryBasis"], "Occurrences": refs,
+                     "ManagerOccurrences": award_history_renderer._season_manager_refs(old_doc)})
             self.assert_exact_document(expected, new_history, context=f"{league} season award history")
             self._check_c4_materialized_family(league, lineage, current, metadata, all_facts, candidate)
 
@@ -190,9 +197,11 @@ class HistoricalBaselineTests(unittest.TestCase):
             (root / data_meta_dir(ROOT).name).symlink_to(data_meta_dir(ROOT), target_is_directory=True)
             derived = data_derived_dir(root)
             derived.mkdir()
-            stats = data_derived_dir(ROOT) / "season-statistics"
-            if stats.exists():
-                (derived / stats.name).symlink_to(stats, target_is_directory=True)
+            # Read-only inputs of the standings job (sparse profile of league-live.yml).
+            for name in ("season-statistics", "team-week-performance"):
+                source = data_derived_dir(ROOT) / name
+                if source.exists():
+                    (derived / name).symlink_to(source, target_is_directory=True)
             output = root / "public" / "data"
             output.mkdir(parents=True)
             def snapshot():
