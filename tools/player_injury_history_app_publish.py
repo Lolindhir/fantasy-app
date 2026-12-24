@@ -19,6 +19,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, league_source_dir  # noqa: E402
 from identity_resolver import active_token_index  # noqa: E402
 from derived_data_lib.nfl_player_availability import PRODUCT, PRODUCT_VERSION, RESERVE_STATUSES  # noqa: E402
@@ -177,7 +178,7 @@ def publish(repo_root: Path, writer: Writer) -> None:
         raise InjuryHistoryError(f"{PRODUCT} product is not materialized")
     league_id = default_league_id(data_meta_root(repo_root))
     players = population_players(repo_root)
-    bridge = sleeper_to_canonical(load_json(repo_root / DATA_SOURCE_ROOT / "nfl" / "identities" / "players.json"))
+    bridge = sleeper_to_canonical(load_json(canonical_routing.identities_path(repo_root, "players.json")))
     writer.put(APP_FILE, build_document(seasons, players, bridge, league_week_caps(repo_root, league_id)), TIMESTAMP_KEY)
 
 

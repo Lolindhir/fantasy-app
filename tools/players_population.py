@@ -163,7 +163,7 @@ def provider_ids_by_canonical(repo_root: Path) -> dict[str, dict[str, str]]:
 
     ESPN is the athlete ID for the ESPN profile link and the headshot fallback (H2).
     """
-    payload = read_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+    payload = read_json(canonical_routing.identities_path(repo_root, "players.json"))
     out: dict[str, dict[str, str]] = {}
     for record in payload.get("Players") or []:
         ids = record.get("IDs") or {}

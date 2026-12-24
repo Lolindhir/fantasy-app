@@ -3,14 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
 from .common import load_json
 from .provisional_reconciliation import _without_season
 
-_ADJUDICATION_PATH = Path(DATA_SOURCE_ROOT) / "nfl/identities/historical-identity-adjudications.json"
 _SCHEMA_VERSION = 1
 STALE_OWNER_RECONCILIATION_REASON = "historical_identity_adjudication_retires_stale_mapping"
-_IDENTITIES_PATH = Path(DATA_SOURCE_ROOT) / "nfl/identities/players.json"
 
 
 def _required_text(item: dict[str, Any], key: str, *, context: str) -> str:
@@ -60,7 +58,7 @@ def _load_stale_owner(
     if len(set(pairs)) != len(pairs) or len({p for p, _ in pairs}) != len(pairs):
         raise ValueError(f"{context}.RetiresStaleOwner anchors must be distinct providers")
 
-    persisted = load_json(repo_root / _IDENTITIES_PATH, {}) or {}
+    persisted = load_json(canonical_routing.identities_path(repo_root, "players.json"), {}) or {}
     players = {str(row.get("CanonicalPlayerID")): row for row in persisted.get("Players", [])}
     target, stale = players.get(target_id), players.get(stale_id)
     if target is None or stale is None:
@@ -92,7 +90,7 @@ def load_identity_adjudication_claims(
     claim retains its adjudication ID as provenance.
     """
 
-    path = repo_root / _ADJUDICATION_PATH
+    path = canonical_routing.identities_path(repo_root, "historical-identity-adjudications.json")
     payload = load_json(path)
     if payload is None:
         return []

@@ -32,6 +32,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import canonical_routing
 from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, LEAGUES_CANONICAL_RELATIVE, data_meta_dir  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 
@@ -138,7 +139,7 @@ def capture_persisted_mapping_evidence(repo_root: Path) -> dict[str, Any]:
 
     root = Path(repo_root)
     players = normalize_legacy_canonical_player_fields(
-        load_json(root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+        load_json(canonical_routing.identities_path(root, "players.json"))
     )["Players"]
     live = {row["CanonicalPlayerID"]: row for row in players}
     if len(live) != len(players):
@@ -599,7 +600,7 @@ def build_nflverse_players_graph_diff(repo_root: Path, candidate_raw: Path, *,
 def build_report(repo_root: Path) -> dict[str, Any]:
     payload = load_provider_mappings(repo_root) or {}
     identities = json.loads(
-        (Path(repo_root) / DATA_SOURCE_ROOT / "nfl/identities/players.json").read_text(encoding="utf-8")
+        (canonical_routing.identities_path(repo_root, "players.json")).read_text(encoding="utf-8")
     )
     by_id = {r["CanonicalPlayerID"]: r for r in identities.get("Players", [])}
     return _mapping_conflict_report(payload, by_id, _identity_token_owners(by_id.values()))
@@ -882,7 +883,7 @@ def build_review_queue(repo_root: Path, materialization_result: dict[str, Any], 
         diagnostics.append({"Kind": "live-roster-freshness-not-verified",
                             "Detail": "persisted league rosters differ from, or could not be compared with, the live provider read"})
     payload = load_provider_mappings(repo_root) or {}
-    identities = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+    identities = load_json(canonical_routing.identities_path(repo_root, "players.json"))
     live = {row["CanonicalPlayerID"]: row for row in identities["Players"]}
     redirect = load_redirect_map(repo_root)
     identity_owners = _identity_token_owners(live.values())

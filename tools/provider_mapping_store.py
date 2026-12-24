@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+from canonical_routing import identities_path
 
 LEGACY_RELATIVE = "nfl/identities/provider-mappings.json"
 SHARD_DIR_RELATIVE = "nfl/identities/provider-mappings"
@@ -30,11 +30,11 @@ _INDEX_LIST_KEYS = ("Conflicts", "HistoricalResolutionConflicts", "HistoricalMap
 
 
 def legacy_path(repo_root: Path) -> Path:
-    return Path(repo_root) / DATA_SOURCE_ROOT / LEGACY_RELATIVE
+    return identities_path(repo_root, "provider-mappings.json")
 
 
 def shard_dir(repo_root: Path) -> Path:
-    return Path(repo_root) / DATA_SOURCE_ROOT / SHARD_DIR_RELATIVE
+    return identities_path(repo_root, "provider-mappings")
 
 
 def _read(path: Path) -> Any:

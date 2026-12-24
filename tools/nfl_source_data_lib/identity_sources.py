@@ -18,6 +18,7 @@ from .identity_model import (
     ids_from_ff,
     ids_from_players,
 )
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
 
@@ -115,7 +116,7 @@ def _replay_signature(
 def _existing_weak_replay_index(
     repo_root: Path,
 ) -> dict[tuple[tuple[tuple[str, str], ...], str, str, str], set[str]]:
-    payload = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {}
+    payload = load_json(canonical_routing.identities_path(repo_root, "players.json"), {}) or {}
     index: dict[tuple[tuple[tuple[str, str], ...], str, str, str], set[str]] = defaultdict(set)
     for row in payload.get("Players", []) or []:
         ids = {
@@ -215,7 +216,7 @@ def historical_weekly_roster_identity_candidates(
         if (value := candidate.ids.get("GSIS"))
     }
     existing = load_json(
-        repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}
+        canonical_routing.identities_path(repo_root, "players.json"), {}
     ) or {}
     existing_players = existing.get("Players", []) or []
     roster_owned_gsis: set[str] = set()

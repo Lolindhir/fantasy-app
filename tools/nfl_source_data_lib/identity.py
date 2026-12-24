@@ -56,6 +56,7 @@ from .identity_sources import (
     validate_reviewed_override_source_gsis_anchors,
 )
 from .provider_mappings import CURRENT_ADJUDICATION_REASON
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 from provider_mapping_store import load_provider_mappings
 
@@ -128,7 +129,7 @@ class UnionFind:
 
 def existing_identity_candidates(repo_root: Path) -> list[IdentityCandidate]:
     payload = normalize_legacy_canonical_player_fields(
-        load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {}
+        load_json(canonical_routing.identities_path(repo_root, "players.json"), {}) or {}
     )
     result: list[IdentityCandidate] = []
     for row in payload.get("Players", []):
@@ -741,7 +742,7 @@ def current_identity_adjudication_state(
     suppressing the upstream claim for as long as the upstream still makes it.
     """
     persisted = normalize_legacy_canonical_player_fields(
-        load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {}
+        load_json(canonical_routing.identities_path(repo_root, "players.json"), {}) or {}
     )
     players = [row for row in persisted.get("Players", []) if isinstance(row, dict)]
     known_ids = {
@@ -785,7 +786,7 @@ def current_identity_adjudication_state(
 
 def load_pair_vetoes(repo_root: Path) -> set[tuple[str, str]]:
     """Hand-maintained groups (normalized name, birth date) the automatic pair rule must skip."""
-    payload = load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/duplicate-pair-vetoes.json", {}) or {}
+    payload = load_json(canonical_routing.identities_path(repo_root, "duplicate-pair-vetoes.json"), {}) or {}
     result: set[tuple[str, str]] = set()
     for index, item in enumerate(payload.get("Vetoes") or []):
         name, birth = normalize_person_name(item.get("Name")), str(item.get("BirthDate") or "").strip()
@@ -801,7 +802,7 @@ def load_decision_ids_any_season(repo_root: Path) -> set[str]:
     Season-bound decisions are inactive after a season change, but the identities they own must
     not become automatic merge targets then, or the first build of the new season would differ.
     """
-    path = Path(repo_root) / DATA_SOURCE_ROOT / "nfl/identities/current-identity-adjudications.json"
+    path = canonical_routing.identities_path(repo_root, "current-identity-adjudications.json")
     if not path.is_file():
         return set()
     return set(re.findall(r"NFLP-[0-9a-f]{20}", path.read_text(encoding="utf-8-sig")))
@@ -1508,7 +1509,7 @@ def _plan_secondary_holds(repo_root, datasets, season, adjudications, candidates
     if not suspects:
         return [], None
     persisted = normalize_legacy_canonical_player_fields(
-        load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {})
+        load_json(canonical_routing.identities_path(repo_root, "players.json"), {}) or {})
     players = persisted.get("Players", [])
     mappings = normalize_legacy_canonical_player_fields(load_provider_mappings(repo_root, {}) or {})
     linked = {c.ids["Sleeper"] for c in candidates if c.ids.get("Sleeper")}
@@ -1967,7 +1968,7 @@ def _preflight_new_bridge_holds(repo_root, datasets, season, adjudications):
     actual later hard graph collision retains its original hard guard. Do not
     expand the hold set after a failure or choose a conflicting owner by rank.
     """
-    root = repo_root / DATA_SOURCE_ROOT / "nfl/identities"
+    root = canonical_routing.identities_path(repo_root)
     before = normalize_legacy_canonical_player_fields(load_json(root / "players.json", {}) or {}).get("Players", [])
     if not before or not {"nflverse.players", "nflverse.ff-player-ids"} <= datasets.keys():
         return before, [], [], []
@@ -2392,7 +2393,7 @@ def _build_identities_attempt(
                     if _isolate_reviewed_drift:
                         if persisted_absence_state is None:
                             persisted = normalize_legacy_canonical_player_fields(
-                                load_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {}
+                                load_json(canonical_routing.identities_path(repo_root, "players.json"), {}) or {}
                             )
                             persisted_absence_state = (
                                 persisted.get("Players", []),

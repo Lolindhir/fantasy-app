@@ -140,6 +140,13 @@ AVAILABILITY_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 PLATFORM_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 PROFILES_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
+# #1618 M4c-4: the canonical player identities (players.json, redirects.json, the provider-mappings shard
+# directory and the hand-maintained adjudications) and the historical identity backfill. PR A introduces the
+# owner with LEGACY routing (no move); PR B flips this to CANONICAL together with the move.
+IDENTITIES_ROUTING = FamilyRouting(RouteMode.LEGACY)
+IDENTITIES_DATASET = "nfl/identities"
+IDENTITY_BACKFILL_NAME = "historical-identity-backfill.json"
+
 # Persisted injury manifests name every week file by its historical physical path. That text is a
 # byte-stable LABEL (the manifest bytes are hashed by the Derived readers); the route is resolved here.
 INJURY_LABEL_ROOT = DATA_SOURCE_ROOT
@@ -674,7 +681,8 @@ def mirror_data_roots(source_root: Path, destination: Path, *, canonical: bool =
         except OSError:
             shutil.copy2(src, dst)
 
-    family_names = {d.split("/", 1)[1] for d in _WEEK_FAMILIES}
+    # #1618 M4c-4: the identities directory is read through a strict owner as well (no symlink on its route).
+    family_names = {d.split("/", 1)[1] for d in _WEEK_FAMILIES} | {IDENTITIES_DATASET.split("/", 1)[1]}
     base = Path(DATA_SOURCE_ROOT)
     for rel in (base, base / "nfl"):
         (destination / rel).mkdir(parents=True, exist_ok=True)
@@ -683,6 +691,9 @@ def mirror_data_roots(source_root: Path, destination: Path, *, canonical: bool =
         for child in sorted((source_root / rel).iterdir()):
             if rel == base and child.name == "nfl":
                 continue
+            if rel == base and child.name == IDENTITY_BACKFILL_NAME and child.is_file():
+                _link_or_copy(str(child), str(destination / rel / child.name))
+                continue
             if rel == base / "nfl" and child.name in family_names and child.is_dir():
                 shutil.copytree(child, destination / rel / child.name, copy_function=_link_or_copy)
                 continue
@@ -690,3 +701,39 @@ def mirror_data_roots(source_root: Path, destination: Path, *, canonical: bool =
     if canonical and (source_root / DATA_CANONICAL_ROOT).is_dir():
         shutil.copytree(source_root / DATA_CANONICAL_ROOT, destination / DATA_CANONICAL_ROOT,
                         copy_function=_link_or_copy)
+
+
+def identities_relative_path(*tail: str) -> str:
+    """POSIX repo-relative path of the identities family (or a file below it) on its route (#1618 M4c-4)."""
+    return "/".join([_mode_root(IDENTITIES_ROUTING), *IDENTITIES_DATASET.split("/"), *tail])
+
+
+def identities_path(repo_root: Path, *tail: str) -> Path:
+    """Owner for the identities directory or one file below it.
+
+    A copy of the family on the other route raises (fail closed), so a restore by path from an old commit
+    cannot silently create a second route.
+    """
+    relative = identities_relative_path()
+    other_root = DATA_CANONICAL_ROOT if relative.startswith(DATA_SOURCE_ROOT + "/") else DATA_SOURCE_ROOT
+    other = _real_route(repo_root, Path(other_root, *IDENTITIES_DATASET.split("/")))
+    if other.exists():
+        raise CombineRoutingError(f"{IDENTITIES_DATASET} is on the wrong route or on both routes: found {other}")
+    return _real_route(repo_root, Path(relative, *tail))
+
+
+def identity_backfill_relative_path() -> str:
+    """POSIX repo-relative path of the historical identity backfill on its route (#1618 M4c-4)."""
+    if IDENTITIES_ROUTING.mode is RouteMode.LEGACY:
+        return f"{DATA_SOURCE_ROOT}/{IDENTITY_BACKFILL_NAME}"
+    return identities_relative_path(IDENTITY_BACKFILL_NAME)
+
+
+def identity_backfill_path(repo_root: Path) -> Path:
+    """Reader owner of the historical identity backfill; a copy on the other route raises."""
+    relative = identity_backfill_relative_path()
+    other = DATA_CANONICAL_ROOT + "/" + "/".join([*IDENTITIES_DATASET.split("/"), IDENTITY_BACKFILL_NAME]) \
+        if relative.startswith(DATA_SOURCE_ROOT + "/") else f"{DATA_SOURCE_ROOT}/{IDENTITY_BACKFILL_NAME}"
+    if _real_route(repo_root, Path(other)).exists():
+        raise CombineRoutingError(f"{IDENTITY_BACKFILL_NAME} is on the wrong route or on both routes: found {other}")
+    return _real_route(repo_root, Path(relative))

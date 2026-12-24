@@ -366,7 +366,7 @@ assert load_redirect_map(Path.cwd()) == {'retired': 'live', 'automatic-retired':
         profiles = source / "nfl/player-profiles"
         profiles.mkdir()
         (profiles / "nflverse.json").write_text("{}")
-        (self.root / DATA_SOURCE_ROOT).symlink_to(source, target_is_directory=True)
+        canonical_routing.mirror_data_roots(Path(upstream.name), self.root, canonical=False)
         result = self.run_code("""
 from pathlib import Path
 from data_roots import DATA_SOURCE_ROOT
@@ -414,7 +414,7 @@ assert load_ledger(Path.cwd()) == {'automatic-retired': 'automatic-live'}
         profiles = source / "nfl/player-profiles"
         profiles.mkdir()
         (profiles / "nflverse.json").write_text("{}")
-        (self.root / DATA_SOURCE_ROOT).symlink_to(source, target_is_directory=True)
+        canonical_routing.mirror_data_roots(Path(upstream.name), self.root, canonical=False)
         result = self.run_code("""
 from pathlib import Path
 from data_roots import DATA_SOURCE_ROOT

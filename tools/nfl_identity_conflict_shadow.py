@@ -25,6 +25,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT, league_source_dir  # noqa: E402
 from nfl_identity_preflight import live_holders  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
@@ -46,7 +47,7 @@ def _league_roster_tokens(root: Path) -> set[str]:
 
 
 def _adjudication_tokens(root: Path) -> set[tuple[str, str]]:
-    path = root / DATA_SOURCE_ROOT / "nfl/identities/current-identity-adjudications.json"
+    path = canonical_routing.identities_path(root, "current-identity-adjudications.json")
     tokens: set[tuple[str, str]] = set()
     if not path.exists():
         return tokens

@@ -245,7 +245,7 @@ def load_sleeper_keyed_view(
         / str(season)
         / f"{week:02d}.json"
     )
-    identity_path = repo_root / DATA_SOURCE_ROOT / "nfl" / "identities" / "players.json"
+    identity_path = canonical_routing.identities_path(repo_root, "players.json")
     sleeper_path = canonical_routing.sleeper_players_path(repo_root)
 
     view = build_sleeper_keyed_view(

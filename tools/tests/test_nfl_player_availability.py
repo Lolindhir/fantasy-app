@@ -292,7 +292,7 @@ class DeterminismTests(unittest.TestCase):
             (nfl / "identities" / "players.json").write_text(json.dumps({"Players": [
                 {"CanonicalPlayerID": player(1), "IDs": {"PFR": "OWN-1"}, "IDAliases": {"PFR": ["OWN-ALIAS"]}},
                 {"CanonicalPlayerID": player(2), "IDs": {}, "IDAliases": {}}]}))
-            self.assertEqual(materializer.pfr_tokens(nfl), {player(1): ["OWN-1", "OWN-ALIAS"]})
+            self.assertEqual(materializer.pfr_tokens(root), {player(1): ["OWN-1", "OWN-ALIAS"]})
             first = materializer.materialize(root, SEASON, write=True)
             second = materializer.materialize(root, SEASON, write=True)
             self.assertTrue(first["Written"])

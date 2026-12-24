@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+import canonical_routing
 from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 
 MERGE_KIND = "confirmed-canonical-duplicate-merge"
@@ -207,7 +208,6 @@ def partition_collisions(
     return sorted((key for key, originals in seen.items() if len(originals) > 1), key=repr)
 
 
-_ADJUDICATIONS = "nfl/identities/current-identity-adjudications.json"
 LEDGER = "nfl/identities/redirects.json"
 LEDGER_SCHEMA_VERSION = 1
 REVIEWED_LEDGER_SCHEMA_VERSION = 2
@@ -216,7 +216,7 @@ REVIEWED_LEDGER_RULE = "auto-pair-and-reviewed-merge"
 
 def _read_ledger_payload(repo_root: Path, data_source_root: str) -> Any:
     """One exact ledger read boundary for both versions; preserve logical roots."""
-    path = Path(repo_root) / data_source_root / LEDGER
+    path = canonical_routing.identities_path(repo_root, "redirects.json")
     if not path.is_file():
         return {"Redirects": []}
     return json.loads(path.read_text(encoding="utf-8-sig"))
@@ -466,7 +466,7 @@ def _parse_adjudications(payload: Any, path: Path) -> list[Any]:
 
 def _read_adjudications(repo_root: Path, data_source_root: str) -> list[Any]:
     """Writer-only declaration read; not an approved consumer trace boundary."""
-    path = Path(repo_root) / data_source_root / _ADJUDICATIONS
+    path = canonical_routing.identities_path(repo_root, "current-identity-adjudications.json")
     if not path.is_file():
         return []
     return _parse_adjudications(json.loads(path.read_text(encoding="utf-8-sig")), path)
@@ -481,7 +481,7 @@ def load_redirect_map(repo_root: Path, data_source_root: str = DATA_SOURCE_ROOT)
     """
     # Keep the exact approved consumer read site and immediate caller visible
     # to the dependency trace. The writer has a distinct, unclassified read site.
-    path = Path(repo_root) / data_source_root / _ADJUDICATIONS
+    path = canonical_routing.identities_path(repo_root, "current-identity-adjudications.json")
     entries: list[Any] = []
     if path.is_file():
         entries = _parse_adjudications(json.loads(path.read_text(encoding="utf-8-sig")), path)

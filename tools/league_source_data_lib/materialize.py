@@ -9,6 +9,7 @@ from typing import Any, Iterable
 from .core import canonical_league_season_id, normalize_sleeper_player_id, write_json_if_changed
 from .registry import LeagueDataset
 from .week_structure import derive_season_week_structures, resolve_nfl_regular_season_week_ceiling
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT, league_source_dir
 from provider_mapping_store import load_provider_mappings
 from nfl_source_data_lib.identity_redirect import load_redirect_map
@@ -127,7 +128,7 @@ class PlayerMappingResolver:
                 raise ValueError("Player provider conflict entries must be objects")
             key = (str(item.get("Provider") or ""), str(item.get("ExternalID") or ""))
             conflicts.setdefault(key, []).append(item)
-        identities_path = repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json"
+        identities_path = canonical_routing.identities_path(repo_root, "players.json")
         return cls(
             mappings,
             conflicts,

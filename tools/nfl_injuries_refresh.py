@@ -190,7 +190,7 @@ def preflight_next_injury_history(
             or hashlib.sha256(source).hexdigest() != expected_digest):
         raise ValueError("Historical pilot original bytes disagree with official SHA-256/size")
     identity_file = _assert_bounded_path(
-        repo_root, f"{DATA_SOURCE_ROOT}/nfl/identities/players.json")
+        repo_root, canonical_routing.identities_relative_path("players.json"))
     schedule_file = _assert_bounded_path(
         repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
     if not identity_file.is_file() or not schedule_file.is_file():

@@ -13,12 +13,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT  # noqa: E402
 from tools.nfl_source_data_lib.pair_recognizer import recognize_pairs  # noqa: E402
 
 
 def build_report(repo_root: Path) -> dict:
-    payload = json.loads((repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json").read_text(encoding="utf-8-sig"))
+    payload = json.loads((canonical_routing.identities_path(repo_root, "players.json")).read_text(encoding="utf-8-sig"))
     records = payload["Players"] if isinstance(payload, dict) else payload
     by_id = {str(r["CanonicalPlayerID"]): r for r in records}
     result = recognize_pairs(records)
