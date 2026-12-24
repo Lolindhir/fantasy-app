@@ -1,5 +1,6 @@
 import type { LeagueSummary, ManagerAwardRow } from '../../core/models/league.models';
 import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import type { TeamSeasonLookup } from '../services/team-season.service';
 import { buildManagerHighlights } from './manager-award-view.util';
 
 const subject = (owner: string, teamId: number) => ({
@@ -27,6 +28,14 @@ function leagueWith(rows: ManagerAwardRow[]): Pick<LeagueSummary, 'Standings'> {
 }
 
 describe('buildManagerHighlights', () => {
+  it('shows the newest known name and picture of the manager, not those of the awarded season', () => {
+    const lookup = { latestOwner: (id: string) => id === 'o1' ? { Owner: 'Ada New', OwnerAvatar: 'new.png' } : null,
+      identity: () => ({ Owner: 'Ada Old', OwnerAvatar: 'old.png' }) } as unknown as TeamSeasonLookup;
+    const result = buildManagerHighlights(leagueWith([row('o1', 1, { champion: 1 })]), null, lookup, catalog);
+    expect(result[0].players?.[0].name).toBe('Ada New');
+    expect(result[0].players?.[0].picture).toBe('new.png');
+  });
+
   it('lists the manager with the highest published count, ties together, former managers included', () => {
     const league = leagueWith([row('o1', 1, { champion: 2 }), row('o2', 2, { champion: 2 }), row('o3', 9, { champion: 1 })]);
     const result = buildManagerHighlights(league, null, null, catalog);
