@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
   "generated_at": "2026-12-23T04:22:10.768349Z",
-  "input_fingerprint": "8e550b54fce45277a850cbe9533efc9900d8df62fe9548b0570ca0eaed8e5115",
+  "input_fingerprint": "408772f2d1471a82762fa0c012420666112fe45b2000c45993201bf6c8d29bae",
   "sources": [
     {
       "id": "canonical_league_settings",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "3a7d8fecce28e3319c036666d1d43b980c9df970bb0a3eb3e4ac250648dec2b9"
+      "content_sha256": "5fbcd1d520b97b6524287ca9110b28bc96078e666faa0c547cbfbd04a33851aa"
     },
     {
       "id": "roster_evaluation_state",
@@ -1283,7 +1283,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "IR",
         "description": "Stinger",
         "reported_date": null,
         "return_date": null,
@@ -1344,13 +1344,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Sprain",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
