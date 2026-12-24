@@ -52,13 +52,13 @@ class PopulationFixture:
         (self.root / "data-source/nfl").mkdir(parents=True, exist_ok=True)
         (self.root / "data-canonical/nfl").mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / "data-canonical/nfl/teams.json", self.root / "data-canonical/nfl/teams.json")
-        write(self.root, "data-source/nfl/identities/players.json", {"Players": [
+        write(self.root, "data-canonical/nfl/identities/players.json", {"Players": [
             {"CanonicalPlayerID": f"NFLP-{i}", "IDs": {"Sleeper": i, "Tank01": f"T{i}", "ESPN": f"E{i}"}} for i in ids]})
         write(self.root, "data-canonical/nfl/player-profiles/nflverse.json", {
             "SourceDataset": "nflverse.players",
             "Records": [{"CanonicalPlayerID": f"NFLP-{i}", "DisplayName": f"Prof {i} Jr.", "Headshot": f"https://img/{i}.png"}
                         for i in ids if i != "nohead"]})
-        write(self.root, "data-source/nfl/identities/provider-mappings.json", {"Mappings": [
+        write(self.root, "data-canonical/nfl/identities/provider-mappings.json", {"Mappings": [
             {"Provider": "Sleeper", "ExternalID": i, "CanonicalPlayerID": f"NFLP-{i}", "FirstObservedSeason": 2020,
              "LastObservedSeason": SEASON} for i in ids], "Conflicts": []})
 

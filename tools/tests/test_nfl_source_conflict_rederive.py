@@ -23,7 +23,7 @@ class ConflictRederiveTests(unittest.TestCase):
     def _build(self, conflicts, identities, claims=None, mapping_conflicts=None):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            path = root / "data-source/nfl/identities/provider-mappings.json"
+            path = root / "data-canonical/nfl/identities/provider-mappings.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps({
                 "SchemaVersion": 2, "TemporalResolution": "season", "Mappings": [], "Conflicts": conflicts,
@@ -35,7 +35,7 @@ class ConflictRederiveTests(unittest.TestCase):
         conflicts = [_conflict(["A", "B"])]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            path = root / "data-source/nfl/identities/provider-mappings.json"
+            path = root / "data-canonical/nfl/identities/provider-mappings.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps({"SchemaVersion": 2, "Mappings": [], "Conflicts": conflicts}))
             self.assertEqual(1, len(build_provider_mapping_payload(root, [], [], 2026)["Conflicts"]))
@@ -97,7 +97,7 @@ class ConflictRederiveTests(unittest.TestCase):
     def test_overlap_conflict_from_this_run_counts_as_reproduced(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            path = root / "data-source/nfl/identities/provider-mappings.json"
+            path = root / "data-canonical/nfl/identities/provider-mappings.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps({"SchemaVersion": 2, "TemporalResolution": "season", "Mappings": [
                 {"Provider": "ESPN", "ExternalID": "X1", "CanonicalPlayerID": "B", "FirstObservedSeason": 2025,

@@ -50,7 +50,7 @@ class HistoricalIdentityAdjudicationTests(unittest.TestCase):
 
     @classmethod
     def _write_source(cls, root: Path, entries: list[dict[str, Any]]) -> None:
-        path = root / "data-source/nfl/identities/historical-identity-adjudications.json"
+        path = root / "data-canonical/nfl/identities/historical-identity-adjudications.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps({"SchemaVersion": 1, "Adjudications": entries}, indent=2) + "\n",
@@ -205,7 +205,7 @@ class HistoricalIdentityAdjudicationTests(unittest.TestCase):
     def test_provider_mapping_build_applies_versioned_adjudication(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            mapping_path = root / "data-source/nfl/identities/provider-mappings.json"
+            mapping_path = root / "data-canonical/nfl/identities/provider-mappings.json"
             mapping_path.parent.mkdir(parents=True, exist_ok=True)
             mapping_path.write_text(
                 json.dumps(

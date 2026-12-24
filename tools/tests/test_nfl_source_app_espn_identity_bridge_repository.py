@@ -22,7 +22,7 @@ import audit_player_signal_population_policy as population_policy  # noqa: E402
 
 def rebuild_for_population_audit(root, datasets):
     """Reuse the accepted ledger's builder mode; never fall back from invalid V2."""
-    ledger = load_json(root / "data-source/nfl/identities/redirects.json")
+    ledger = load_json(root / "data-canonical/nfl/identities/redirects.json")
     if isinstance(ledger, dict) and type(ledger.get("SchemaVersion")) is int and ledger["SchemaVersion"] == 2:
         _, receipts = load_reviewed_ledger(root)
         graph, _, _ = build_identities_with_reviewed_isolation(
@@ -33,7 +33,7 @@ def rebuild_for_population_audit(root, datasets):
         # The production audit runs after the second materialization. A
         # fresh read-only isolated rebuild must match that accepted identity
         # state, not merely improve the App population gap.
-        persisted = load_json(root / "data-source/nfl/identities/players.json")
+        persisted = load_json(root / "data-canonical/nfl/identities/players.json")
         if graph[0] != persisted["Players"]:
             raise IdentityRedirectError("V2 population audit rebuilt identities differ from persisted state")
         return graph
@@ -46,7 +46,7 @@ class PopulationAuditModeTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            identities = root / "data-source/nfl/identities"
+            identities = root / "data-canonical/nfl/identities"
             identities.mkdir(parents=True)
             ledger = identities / "redirects.json"
             players = [{"CanonicalPlayerID": "fixture"}]

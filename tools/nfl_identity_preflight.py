@@ -286,7 +286,7 @@ def capture_tracked_reference_evidence(repo_root: Path, affected_ids: set[str], 
             relative = Path(name)
             if relative.suffix.lower() not in {".json", ".csv"}:
                 continue
-            if relative.parts[:3] == (DATA_SOURCE_ROOT, "nfl", "identities"):
+            if relative.parts[:3] in {(DATA_SOURCE_ROOT, "nfl", "identities"), (DATA_CANONICAL_ROOT, "nfl", "identities")}:
                 continue
             path = _real_route(root, relative)
             if not path.is_file():

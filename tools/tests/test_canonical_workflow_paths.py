@@ -299,3 +299,23 @@ class M4c3PlatformProfilesTests(unittest.TestCase):
                 canonical_routing.player_profiles_path(root)
         self.assertEqual("data-canonical/nfl/platform/sleeper/players.json", canonical_routing.sleeper_players_relative_path())
         self.assertEqual("data-canonical/nfl/player-profiles/nflverse.json", canonical_routing.player_profiles_relative_path())
+
+
+class M4c4IdentitiesTests(unittest.TestCase):
+    """#1618 M4c-4: identities live under data-canonical; workflows and the shell guard follow the move."""
+
+    def test_workflows_name_only_the_canonical_identities(self):
+        for name in ("sync-league-source-data.yml", "sync-nfl-source-data.yml"):
+            with self.subTest(workflow=name):
+                text = _text(f".github/workflows/{name}")
+                self.assertIn("data-canonical/nfl/identities", text)
+                self.assertNotIn("data-source/nfl/identities", text)
+                self.assertNotIn("data-source/historical-identity-backfill.json", text)
+
+    def test_shell_guard_admits_only_generated_identity_files(self):
+        guard = _text("tools/nfl_source_data_lib/publication_legacy.sh")
+        self.assertIn("canonical_identity_pattern=", guard)
+        self.assertIn("players\\.json|redirects\\.json|provider-mappings/", guard)
+        # Hand-maintained adjudications and the backfill are never admitted by the writer.
+        self.assertNotIn("adjudications", guard.split("canonical_identity_pattern=", 1)[1].split("\n", 1)[0])
+        self.assertNotIn("historical-identity-backfill", guard.split("canonical_identity_pattern=", 1)[1].split("\n", 1)[0])

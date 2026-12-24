@@ -131,13 +131,13 @@ The resolver establishes person components from corroborated NFL identity eviden
 Canonical persons are stored in:
 
 ```text
-data-source/nfl/identities/players.json
+data-canonical/nfl/identities/players.json
 ```
 
 Historical provider mappings are stored in:
 
 ```text
-data-source/nfl/identities/provider-mappings.json
+data-canonical/nfl/identities/provider-mappings.json
 ```
 
 Provider mappings use season-level observation intervals. A provider ID may map to different `CanonicalPlayerID` values in non-overlapping seasons; overlapping contradictory claims fail closed and are recorded as conflicts.

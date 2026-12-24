@@ -1,11 +1,11 @@
 """Sharded persistence of the canonical provider mappings (Issue #1618 follow-up).
 
-The single file ``nfl/identities/provider-mappings.json`` grew beyond GitHub's 100 MiB
+The single file ``data-canonical/nfl/identities/provider-mappings.json`` grew beyond GitHub's 100 MiB
 file limit (accumulating season-aware mappings), which blocked canonical publication.
 The same logical payload is now stored as one shard per provider plus a small index:
 
-    nfl/identities/provider-mappings/_index.json   header, Conflicts, historical lists
-    nfl/identities/provider-mappings/<Provider>.json   Mappings of one provider
+    data-canonical/nfl/identities/provider-mappings/_index.json   header, Conflicts, historical lists
+    data-canonical/nfl/identities/provider-mappings/<Provider>.json   Mappings of one provider
 
 ``load_provider_mappings`` returns exactly the payload shape of the former single file, so
 every consumer keeps its logic. During the one-time migration the legacy file is still

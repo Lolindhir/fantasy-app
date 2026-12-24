@@ -438,3 +438,34 @@ class IdentitiesNoHardPathTests(unittest.TestCase):
                 if pattern.search(line):
                     offenders.append(f"{rel}:{number}: {line.strip()}")
         self.assertEqual(offenders, [])
+
+
+class IdentitiesPersistedStateTests(unittest.TestCase):
+    """#1618 M4c-4: the persisted identities exist at the route target; nothing is left on the other route.
+
+    A missing file would not raise in the redirect reader (it returns an empty map), so this guard is the
+    only thing that turns a bad move into a red test.
+    """
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def test_identity_files_exist_at_the_route_target(self) -> None:
+        import canonical_routing as cr
+        for name in ("players.json", "redirects.json", "current-identity-adjudications.json",
+                     "historical-identity-adjudications.json", "provider-mappings/_index.json"):
+            self.assertTrue(cr.identities_path(self.ROOT, *name.split("/")).is_file(), name)
+        self.assertTrue(cr.identity_backfill_path(self.ROOT).is_file())
+        shards = list(cr.identities_path(self.ROOT, "provider-mappings").glob("*.json"))
+        self.assertGreater(len(shards), 2)
+
+    def test_nothing_is_left_on_the_other_route(self) -> None:
+        import canonical_routing as cr
+        if cr.IDENTITIES_ROUTING.mode is not cr.RouteMode.CANONICAL:
+            self.skipTest("route not canonical")
+        self.assertFalse((self.ROOT / DATA_SOURCE_ROOT / "nfl" / "identities").exists())
+        self.assertFalse((self.ROOT / DATA_SOURCE_ROOT / "historical-identity-backfill.json").exists())
+
+    def test_conflict_snapshot_of_the_moved_tree_is_not_empty(self) -> None:
+        # Condition a): a snapshot that silently reads nothing would switch the new-conflict gate off.
+        import nfl_identity_preflight as preflight
+        self.assertGreater(len(preflight.conflict_keys(self.ROOT)), 0)

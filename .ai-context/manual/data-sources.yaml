@@ -225,7 +225,7 @@ dataSources:
       canonicalField: ID
       canonicalSource: Sleeper player_id (canonical Sleeper snapshot)
       providerField: none (TankID removed with #347 H1b)
-      crossProviderKey: CanonicalPlayerID resolved per season through data-source/nfl/identities (player-identity.yaml)
+      crossProviderKey: CanonicalPlayerID resolved per season through data-canonical/nfl/identities (player-identity.yaml)
       requirements:
         - every generated player record has a non-empty canonical ID
         - canonical ID values are globally unique within Players.json
@@ -879,7 +879,7 @@ sharedDerivedData:
       appPublication:
         output: public/data/PlayerWeekFantasy.json
         implementation: tools/player_week_fantasy_app_publish.py
-        identityPrimary: data-source/nfl/identities/players.json::Players[].IDs.Sleeper
+        identityPrimary: data-canonical/nfl/identities/players.json::Players[].IDs.Sleeper
         identityCrossCheck: data-canonical/nfl/platform/sleeper/players.json
         unresolvedIdentity: retain record with PlayerID=null
         semantics: adapt-only-no-recompute

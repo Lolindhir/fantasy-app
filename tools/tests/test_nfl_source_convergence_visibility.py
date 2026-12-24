@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import nfl_source_data  # noqa: E402
 from nfl_source_data_lib import materialize as materialize_module  # noqa: E402
 from nfl_source_data_lib import identity_redirect as ir  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT  # noqa: E402
 
 CHANGED = {
     "identityChanged": True, "redirectLedgerChanged": False,
@@ -282,7 +282,7 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
     def test_final_candidate_requires_parity_and_keeps_v1_reader(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+            ident = root / DATA_CANONICAL_ROOT / "nfl/identities"
             ident.mkdir(parents=True)
             ledger = ident / "redirects.json"
             original = json.dumps(ir.ledger_payload({}))
@@ -315,7 +315,7 @@ class ReviewedReceiptConvergenceTests(unittest.TestCase):
     def test_full_writer_routes_versions_and_rejects_unapproved_migration(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ledger = root / DATA_SOURCE_ROOT / ir.LEDGER
+            ledger = root / DATA_CANONICAL_ROOT / ir.LEDGER
             ledger.parent.mkdir(parents=True)
             with mock.patch.object(materialize_module, "_materialize_converged", return_value=dict(SETTLED, converged=True)) as run:
                 for schema in (1, 2):

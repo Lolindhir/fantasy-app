@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-IDENTITIES = ROOT / "data-source/nfl/identities/players.json"
+IDENTITIES = ROOT / "data-canonical/nfl/identities/players.json"
 CANONICAL_ID = re.compile(r"NFLP-[0-9a-f]{20}")
 
 

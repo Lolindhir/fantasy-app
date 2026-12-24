@@ -1022,7 +1022,7 @@ class LiveWeeklyObservationRefreshTests(unittest.TestCase):
 @deep_only("full real-source scratch replay (15-20 min)")
 class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
     @unittest.skipUnless(
-        (SOURCE / "data-source/nfl/identities/players.json").is_file(),
+        (SOURCE / "data-canonical/nfl/identities/players.json").is_file(),
         "Requires persisted canonical NFL sources",
     )
     def test_real_source_materialization_and_second_no_op(self):
@@ -1072,12 +1072,12 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             paths = sorted(set(baseline) | set(once))
             changed = [p for p in paths if baseline.get(p) != once.get(p)]
             fixed = {
-                "data-source/nfl/identities/players.json",
-                "data-source/nfl/identities/provider-mappings.json",
+                "data-canonical/nfl/identities/players.json",
+                "data-canonical/nfl/identities/provider-mappings.json",
                 "data-source/audits/nfl-source-data-audit.json",
             }
             prefixes = ("data-canonical/nfl/weekly-rosters/", "data-canonical/nfl/player-stats/",
-                        "data-source/nfl/identities/provider-mappings/")
+                        "data-canonical/nfl/identities/provider-mappings/")
             # Current-season roster facts are mutable between provider raw
             # fetch and canonical publication. Preserve the strict identity-only
             # check when facts are equal; otherwise require unchanged ownership
@@ -1193,7 +1193,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             from nfl_source_data_lib.canonical_identity import identity_lookup
             from nfl_source_data_lib.common import iter_csv
             from nfl_source_data_lib.combine import _draft_index
-            new_identity = json.loads((root / "data-source/nfl/identities/players.json").read_text(
+            new_identity = json.loads((root / "data-canonical/nfl/identities/players.json").read_text(
                 encoding="utf-8"))["Players"]
             new_mapping = load_provider_mappings(root)
             current_lookup = identity_lookup(new_identity)
@@ -1257,19 +1257,19 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
 
             prior_ids = {
                 row["CanonicalPlayerID"]
-                for row in json.loads((SOURCE / "data-source/nfl/identities/players.json")
+                for row in json.loads((SOURCE / "data-canonical/nfl/identities/players.json")
                                       .read_text(encoding="utf-8"))["Players"]
             }
             replay_ids = {
                 row["CanonicalPlayerID"]
-                for row in json.loads((root / "data-source/nfl/identities/players.json")
+                for row in json.loads((root / "data-canonical/nfl/identities/players.json")
                                       .read_text(encoding="utf-8"))["Players"]
             }
             self.assertFalse(prior_ids - replay_ids, "Previously issued identities disappeared")
             print(f"#1061 newly added canonical identities={len(replay_ids - prior_ids)}", flush=True)
-            old_players = json.loads((SOURCE / "data-source/nfl/identities/players.json")
+            old_players = json.loads((SOURCE / "data-canonical/nfl/identities/players.json")
                                      .read_text(encoding="utf-8"))["Players"]
-            new_players = json.loads((root / "data-source/nfl/identities/players.json")
+            new_players = json.loads((root / "data-canonical/nfl/identities/players.json")
                                      .read_text(encoding="utf-8"))["Players"]
             impact = audit_provider_mapping_and_possible_duplicates(
                 SOURCE, root, weekly_changed, old_players, new_players, decisions, season,
@@ -1338,7 +1338,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             self.assertFalse(unexpected, f"Unexpected canonical outputs: {unexpected[:30]}")
 
     @unittest.skipUnless(
-        (SOURCE / "data-source/nfl/identities/players.json").is_file(),
+        (SOURCE / "data-canonical/nfl/identities/players.json").is_file(),
         "Requires persisted canonical NFL sources",
     )
     def test_downstream_pwf_twp_on_persisted_source(self):

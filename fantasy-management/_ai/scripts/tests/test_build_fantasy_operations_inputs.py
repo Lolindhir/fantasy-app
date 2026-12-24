@@ -421,7 +421,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             root = Path(directory)
             self._write_fixture(root)
 
-            identities_path = root / "data-source/nfl/identities/players.json"
+            identities_path = root / "data-canonical/nfl/identities/players.json"
             identities = json.loads(identities_path.read_text(encoding="utf-8"))
             identities["Players"].append(
                 {
@@ -492,7 +492,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             "fantasy-management/_ai",
             "fantasy-management/league-context",
             "data-canonical/leagues/test-league/seasons/2026",
-            "data-source/nfl/identities",
+            "data-canonical/nfl/identities",
             "data-canonical/nfl/platform/sleeper",
             "sources/fp",
             "sources/fc",
@@ -509,7 +509,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             "canonical_league": {"canonical_league_id": "test-league"},
             "sources": {
                 "players": "public/data/Players.json",
-                "canonical_player_identities": "data-source/nfl/identities/players.json",
+                "canonical_player_identities": "data-canonical/nfl/identities/players.json",
                 "canonical_sleeper_players": "data-canonical/nfl/platform/sleeper/players.json",
             },
             "source_catalog": "fantasy-management/_ai/operations-source-catalog.json",
@@ -609,7 +609,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             ],
         )
         self._write_json(
-            root / "data-source/nfl/identities/players.json",
+            root / "data-canonical/nfl/identities/players.json",
             {
                 "Players": [
                     {

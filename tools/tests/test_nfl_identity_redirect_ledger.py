@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT  # noqa: E402
 from nfl_source_data_lib import identity_redirect as ir  # noqa: E402
 from nfl_source_data_lib.identity import load_pair_vetoes  # noqa: E402
 
@@ -224,7 +224,7 @@ class ReviewedLedgerMigrationTests(unittest.TestCase):
     def test_v1_loader_rejects_v2_and_other_incompatible_documents(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            path = root / DATA_SOURCE_ROOT / ir.LEDGER
+            path = root / DATA_CANONICAL_ROOT / ir.LEDGER
             path.parent.mkdir(parents=True)
             for payload in (
                 self.prepare(),
@@ -241,7 +241,7 @@ class ReviewedLedgerMigrationTests(unittest.TestCase):
     def test_v1_loader_preserves_unversioned_restore_compatibility(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            path = root / DATA_SOURCE_ROOT / ir.LEDGER
+            path = root / DATA_CANONICAL_ROOT / ir.LEDGER
             path.parent.mkdir(parents=True)
             versioned = ir.ledger_payload(self.auto)
             for payload in (versioned, {"Redirects": versioned["Redirects"]}):
@@ -254,7 +254,7 @@ class ReviewedLedgerReaderTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.ident = self.root / DATA_SOURCE_ROOT / "nfl/identities"
+        self.ident = self.root / DATA_CANONICAL_ROOT / "nfl/identities"
         self.ident.mkdir(parents=True)
         self.ledger = self.ident / "redirects.json"
         self.decisions = self.ident / "current-identity-adjudications.json"
@@ -322,7 +322,7 @@ class ReviewedLedgerReaderTests(unittest.TestCase):
 
     def test_v2_cache_keeps_linked_logical_namespace_and_pending_unresolved(self):
         other = self.root / "scratch"
-        ident = other / DATA_SOURCE_ROOT / "nfl/identities"
+        ident = other / DATA_CANONICAL_ROOT / "nfl/identities"
         ident.mkdir(parents=True)
         (ident / "redirects.json").write_text(json.dumps({
             **self.payload,
@@ -332,9 +332,10 @@ class ReviewedLedgerReaderTests(unittest.TestCase):
         }))
         self.write_decisions(self.declaration("pending", "T", "pending-id"))
         source = self.root / DATA_SOURCE_ROOT / "nfl/weekly-rosters"
-        source.mkdir()
+        source.mkdir(parents=True)
         (source / "01.json").write_text("{}")
         linked = other / DATA_SOURCE_ROOT / "nfl/weekly-rosters"
+        linked.parent.mkdir(parents=True, exist_ok=True)
         linked.symlink_to(source, target_is_directory=True)
         ir._REDIRECT_CACHE.clear()
         self.addCleanup(ir._REDIRECT_CACHE.clear)
@@ -508,7 +509,7 @@ class LedgerTests(unittest.TestCase):
     def test_load_redirect_map_merges_ledger_and_decisions_and_rejects_disagreement(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+            ident = root / DATA_CANONICAL_ROOT / "nfl/identities"
             ident.mkdir(parents=True)
             (ident / "redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": "T1"})))
             (ident / "current-identity-adjudications.json").write_text(json.dumps({"Adjudications": [
@@ -525,16 +526,17 @@ class LedgerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             nfl = root / DATA_SOURCE_ROOT / "nfl"
-            (nfl / "identities").mkdir(parents=True)
+            cnfl = root / DATA_CANONICAL_ROOT / "nfl"
+            (cnfl / "identities").mkdir(parents=True)
             (nfl / "weekly-rosters/2020").mkdir(parents=True)
-            (nfl / "identities/redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": "T1"})))
+            (cnfl / "identities/redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": "T1"})))
             row = {"Records": [{"CanonicalPlayerID": "D1"}]}
             ir._REDIRECT_CACHE.clear()
             self.assertEqual(
                 ir.resolve_loaded(nfl / "weekly-rosters/2020/01.json", row)["Records"][0]["CanonicalPlayerID"], "T1"
             )
             self.assertEqual(
-                ir.resolve_loaded(nfl / "identities/players.json", row)["Records"][0]["CanonicalPlayerID"], "D1"
+                ir.resolve_loaded(cnfl / "identities/players.json", row)["Records"][0]["CanonicalPlayerID"], "D1"
             )
 
     def test_resolve_loaded_preserves_namespace_of_linked_partition(self):
@@ -543,13 +545,14 @@ class LedgerTests(unittest.TestCase):
             original = parent / "original"
             scratch = parent / "scratch"
             for root, target in ((original, "ORIGINAL"), (scratch, "SCRATCH")):
-                ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+                ident = root / DATA_CANONICAL_ROOT / "nfl/identities"
                 ident.mkdir(parents=True)
                 (ident / "redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": target})))
             source = original / DATA_SOURCE_ROOT / "nfl/weekly-rosters"
-            source.mkdir()
+            source.mkdir(parents=True)
             (source / "01.json").write_text('{"CanonicalPlayerID":"D1"}')
             linked = scratch / DATA_SOURCE_ROOT / "nfl/weekly-rosters"
+            linked.parent.mkdir(parents=True, exist_ok=True)
             linked.symlink_to(source, target_is_directory=True)
             self.addCleanup(ir._REDIRECT_CACHE.clear)
             ir._REDIRECT_CACHE.clear()
@@ -562,7 +565,7 @@ class LedgerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             parent = Path(tmp)
             root = parent / "source"
-            ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+            ident = root / DATA_CANONICAL_ROOT / "nfl/identities"
             ident.mkdir(parents=True)
             (ident / "redirects.json").write_text(json.dumps(ir.ledger_payload({"D1": "T1"})))
             alias = parent / "scratch"
@@ -578,7 +581,7 @@ class LedgerTests(unittest.TestCase):
     def test_veto_file_needs_reason(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ident = root / DATA_SOURCE_ROOT / "nfl/identities"
+            ident = root / DATA_CANONICAL_ROOT / "nfl/identities"
             ident.mkdir(parents=True)
             (ident / "duplicate-pair-vetoes.json").write_text(json.dumps({"Vetoes": [{"Name": "A B", "BirthDate": "2000-01-01"}]}))
             with self.assertRaises(ValueError):

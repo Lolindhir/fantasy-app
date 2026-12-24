@@ -273,7 +273,7 @@ class LegacyPublicationTests(unittest.TestCase):
         self.git("commit", "-qm", "input drift")
         self.assert_status(2, self.run_helper(command, "full", base))
 
-        ledger = "data-source/nfl/identities/redirects.json"
+        ledger = "data-canonical/nfl/identities/redirects.json"
         self.put(ledger, "V1")
         self.git("add", "-A")
         self.git("commit", "-qm", "accepted ledger")
@@ -352,7 +352,7 @@ class LegacyPublicationTests(unittest.TestCase):
                 git(root, "init", "--initial-branch=main", str(writer))
                 git(writer, "config", "user.name", "Fixture")
                 git(writer, "config", "user.email", "fixture@example.invalid")
-                ledger = Path("data-source/nfl/identities/redirects.json")
+                ledger = Path("data-canonical/nfl/identities/redirects.json")
                 (writer / ledger).parent.mkdir(parents=True)
                 (writer / ledger).write_text("V1")
                 git(writer, "add", ".")
@@ -441,7 +441,7 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assert_status(1, result)
         self.assertIn("expected V2 ledger schema", result.stderr)
         self.assert_status(1, verify("1"))
-        ledger = self.put("data-source/nfl/identities/redirects.json",
+        ledger = self.put("data-canonical/nfl/identities/redirects.json",
                           json.dumps({"SchemaVersion": 1, "Redirects": []}))
         self.assert_status(0, verify("1"))
         for invalid in ({"SchemaVersion": 1}, {"SchemaVersion": True}, {"SchemaVersion": 2.0}):
@@ -462,7 +462,7 @@ class LegacyPublicationTests(unittest.TestCase):
                     "redirectLedgerChanged": False, "combineFilesChanged": 0,
                     "phase1FilesChanged": 0, "converged": True,
                     "reviewedLedgerCandidate": {"SchemaVersion": 2}}
-        ledger = self.put("data-source/nfl/identities/redirects.json",
+        ledger = self.put("data-canonical/nfl/identities/redirects.json",
                           json.dumps(counters["reviewedLedgerCandidate"]))
         log = self.put("result.json", json.dumps(counters))
         command = 'assert_semantic_noop "$1" "$materialization_scope"'
@@ -516,7 +516,7 @@ class ShadowSnapshotTests(unittest.TestCase):
         self.pilot = self.put("data-canonical/nfl/combine/2024.json", "accepted")
         self.source = self.put("data-source/nfl/combine/2025.json", "legacy")
         self.manual = self.put("data-meta/league/metadata.json", "manual")
-        self.adjudication = self.put("data-source/nfl/identities/current-identity-adjudications.json", "protected")
+        self.adjudication = self.put("data-canonical/nfl/identities/current-identity-adjudications.json", "protected")
         self.players = self.put("public/data/Players.json", "audit")
         self.other = self.put("unrelated.txt", "original")
         self.base = self.commit()

@@ -17,7 +17,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-IDENTITIES = ROOT / "data-source/nfl/identities"
+IDENTITIES = ROOT / "data-canonical/nfl/identities"
 sys.path.insert(0, str(ROOT / "tools"))
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 from nfl_source_data_lib.identity_redirect import load_redirect_map, resolve_canonical_id  # noqa: E402
@@ -38,7 +38,7 @@ class PersistedIdentityInvariants(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.players = load(cls.repo_root / "data-source/nfl/identities/players.json")["Players"]
+        cls.players = load(cls.repo_root / "data-canonical/nfl/identities/players.json")["Players"]
         cls.mappings = load_provider_mappings(cls.repo_root)
         cls.ids = {row["CanonicalPlayerID"] for row in cls.players}
         cls.redirected = load_redirect_map(cls.repo_root)

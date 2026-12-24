@@ -237,7 +237,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/nfl/identities/players.json",
+            "data-canonical/nfl/identities/players.json",
             {
                 "Players": [
                     {
@@ -517,7 +517,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 "canonical_league": {"canonical_league_id": "test-league"},
                 "sources": {
                     "players": "public/data/Players.json",
-                    "canonical_player_identities": "data-source/nfl/identities/players.json",
+                    "canonical_player_identities": "data-canonical/nfl/identities/players.json",
                     "canonical_sleeper_players": "data-canonical/nfl/platform/sleeper/players.json",
                     "external_signal_relevance": "fantasy-management/generated/operations/external-signal-relevance.json",
                 },
@@ -913,7 +913,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            identities_path = root / "data-source/nfl/identities/players.json"
+            identities_path = root / "data-canonical/nfl/identities/players.json"
             identities = json.loads(identities_path.read_text(encoding="utf-8"))
             identities["Players"][0].update(
                 {
@@ -944,7 +944,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            identities_path = root / "data-source/nfl/identities/players.json"
+            identities_path = root / "data-canonical/nfl/identities/players.json"
             identities = json.loads(identities_path.read_text(encoding="utf-8"))
             identities["Players"][0].update(
                 {

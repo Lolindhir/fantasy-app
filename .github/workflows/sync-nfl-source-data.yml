@@ -563,7 +563,8 @@ jobs:
             # The ten-minute ESPN availability snapshot (data-canonical/nfl/player-availability since #1618 M4c-2)
             # is not read by this materializer and is not a race input here (Issue #1768 sync failure 2026-12-20).
             data-source/audits
-            data-source/historical-identity-backfill.json
+            # #1618 M4c-4: identities (incl. the historical backfill and hand-maintained adjudications)
+            data-canonical/nfl/identities
             'data-canonical/leagues/*/manifest.json'
             # #1618 M3b: the canonical Combine family and the population audit input
             data-canonical/nfl/combine
@@ -609,7 +610,7 @@ jobs:
               data-source/registry.json
               data-source/providers/nflverse/injuries
               data-canonical/nfl/injuries
-              data-source/nfl/identities/players.json
+              data-canonical/nfl/identities/players.json
               data-canonical/nfl/schedules
               'data-canonical/leagues/*/manifest.json'
               tools

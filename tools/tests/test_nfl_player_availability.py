@@ -288,8 +288,8 @@ class DeterminismTests(unittest.TestCase):
             roster_dir = root / "data-canonical" / "nfl" / "weekly-rosters" / str(SEASON)
             roster_dir.mkdir(parents=True)
             (roster_dir / "01.json").write_text(json.dumps({"Week": 1, "Records": [roster(player(1), "AAA", "RES", "R01")]}))
-            (nfl / "identities").mkdir(parents=True)
-            (nfl / "identities" / "players.json").write_text(json.dumps({"Players": [
+            (root / "data-canonical" / "nfl" / "identities").mkdir(parents=True)
+            (root / "data-canonical" / "nfl" / "identities" / "players.json").write_text(json.dumps({"Players": [
                 {"CanonicalPlayerID": player(1), "IDs": {"PFR": "OWN-1"}, "IDAliases": {"PFR": ["OWN-ALIAS"]}},
                 {"CanonicalPlayerID": player(2), "IDs": {}, "IDAliases": {}}]}))
             self.assertEqual(materializer.pfr_tokens(root), {player(1): ["OWN-1", "OWN-ALIAS"]})

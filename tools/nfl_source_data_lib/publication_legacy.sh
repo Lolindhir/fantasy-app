@@ -30,6 +30,10 @@ canonical_teams_file="data-canonical/nfl/teams.json"
 # #1618 M4c-3: Sleeper platform snapshot and nflverse player profiles are two exact files admitted in the full scope.
 canonical_sleeper_file="data-canonical/nfl/platform/sleeper/players.json"
 canonical_profiles_file="data-canonical/nfl/player-profiles/nflverse.json"
+# #1618 M4c-4: the materialized identity files are admitted in the full scope; the hand-maintained adjudications
+# (and their .md) and the historical backfill in the same directory are deliberately NOT admitted (never written by a run).
+canonical_identities_dir="data-canonical/nfl/identities"
+canonical_identity_pattern='^data-canonical/nfl/identities/(players\.json|redirects\.json|provider-mappings/[A-Za-z0-9_-]+\.json)$'
 canonical_injury_pattern='^data-canonical/nfl/injuries/([0-9]{4})/([0-9]{2}|manifest)\.json$'
 canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains|participation)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\.json$'
 
@@ -51,6 +55,8 @@ clean_source_worktree() {
   git clean -fd -- "$canonical_participation_dir"
   git clean -fd -- "$canonical_injuries_dir"
   git clean -fd -- data-canonical/nfl/platform data-canonical/nfl/player-profiles
+  # Only the materialized part of the identities family; never the hand-maintained files next to it.
+  git clean -fd -- "$canonical_identities_dir/provider-mappings"
 }
 
 # Scope-bound admission of the injuries family: full may write any season, the injuries scope only its own year.
@@ -101,6 +107,9 @@ assert_source_data_only() {
     if admitted_schedule_path "$path" || admitted_injury_path "$path"; then
       continue
     fi
+    if [[ "${materialization_scope:-}" == "full" && "$path" =~ $canonical_identity_pattern ]]; then
+      continue
+    fi
     if [[ "${materialization_scope:-}" == "full" && ( "$path" == "$canonical_teams_file" || "$path" == "$canonical_sleeper_file" || "$path" == "$canonical_profiles_file" ) ]]; then
       continue
     fi
@@ -131,6 +140,10 @@ stage_canonical_write_set() {
     [[ -f "$canonical_teams_file" ]] && git add -- "$canonical_teams_file"
     [[ -f "$canonical_sleeper_file" ]] && git add -- "$canonical_sleeper_file"
     [[ -f "$canonical_profiles_file" ]] && git add -- "$canonical_profiles_file"
+    [[ -f "$canonical_identities_dir/players.json" ]] && git add -- "$canonical_identities_dir/players.json"
+    [[ -f "$canonical_identities_dir/redirects.json" ]] && git add -- "$canonical_identities_dir/redirects.json"
+    # -A so a removed stale shard (and the legacy single file) is staged as well.
+    [[ -d "$canonical_identities_dir/provider-mappings" ]] && git add -A -- "$canonical_identities_dir/provider-mappings"
   fi
   case "${materialization_scope:-}" in
     full|injuries) [[ -d "$canonical_injuries_dir" ]] && git add -- "$canonical_injuries_dir" ;;
@@ -152,6 +165,9 @@ stage_canonical_write_set() {
       continue
     fi
     if admitted_schedule_path "$path" || admitted_injury_path "$path"; then
+      continue
+    fi
+    if [[ "${materialization_scope:-}" == "full" && "$path" =~ $canonical_identity_pattern ]]; then
       continue
     fi
     if [[ "${materialization_scope:-}" == "full" && ( "$path" == "$canonical_teams_file" || "$path" == "$canonical_sleeper_file" || "$path" == "$canonical_profiles_file" ) ]]; then
@@ -253,11 +269,11 @@ assert_reviewed_migration_write_set() {
   fi
   while IFS= read -r path; do
     case "$path" in
-      data-source/nfl/identities/redirects.json|data-source/nfl/identities/players.json|data-source/nfl/identities/provider-mappings.json|data-source/nfl/identities/provider-mappings/*.json|data-source/audits/nfl-source-data-audit.json) ;;
+      data-canonical/nfl/identities/redirects.json|data-canonical/nfl/identities/players.json|data-canonical/nfl/identities/provider-mappings.json|data-canonical/nfl/identities/provider-mappings/*.json|data-source/audits/nfl-source-data-audit.json) ;;
       *) echo "Unexpected initial migration write: $path" >&2; return 1 ;;
     esac
   done <<< "$changes"
-  if git diff --quiet HEAD -- data-source/nfl/identities/redirects.json; then
+  if git diff --quiet HEAD -- data-canonical/nfl/identities/redirects.json; then
     echo "Initial migration must change the persisted redirect ledger." >&2
     return 1
   fi
@@ -302,7 +318,7 @@ else:
 # Preserve the legacy counter contract for V1; the V2 writer returns a
 # validated candidate only after convergence.
 if scope == "full":
-    ledger_path = Path("data-source/nfl/identities/redirects.json")
+    ledger_path = Path("data-canonical/nfl/identities/redirects.json")
     ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else None
     v2 = isinstance(ledger, dict) and type(ledger.get("SchemaVersion")) is int and ledger["SchemaVersion"] == 2
     # Full production callers explicitly require their expected version,

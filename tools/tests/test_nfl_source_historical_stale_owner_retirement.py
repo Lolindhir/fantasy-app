@@ -62,7 +62,7 @@ class StaleOwnerRetirementTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        base = root / "data-source/nfl/identities"
+        base = root / "data-canonical/nfl/identities"
         base.mkdir(parents=True)
         (base / "historical-identity-adjudications.json").write_text(
             json.dumps({"SchemaVersion": 1, "Adjudications": entries}), encoding="utf-8")
@@ -191,7 +191,7 @@ class StaleOwnerRetirementTests(unittest.TestCase):
 
     def test_missing_persisted_identities_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp) / "data-source/nfl/identities"
+            base = Path(tmp) / "data-canonical/nfl/identities"
             base.mkdir(parents=True)
             (base / "historical-identity-adjudications.json").write_text(
                 json.dumps({"SchemaVersion": 1, "Adjudications": [_entry()]}), encoding="utf-8")

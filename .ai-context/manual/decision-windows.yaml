@@ -77,7 +77,7 @@ inputs:
       The team is the player's current Sleeper team, correct for the current lineup week only (ADR-036 historical rule is unchanged: a historical
       evaluation needs the week-specific weekly roster team). v1 does not evaluate past weeks; the function is for the current week and its lookahead.
   availability:
-    path: data-canonical/nfl/player-availability/espn.json (ProviderStatus, StatusSinceUtc) joined through the canonical identity IDs.Sleeper -> IDs.ESPN (data-source/nfl/identities/players.json)
+    path: data-canonical/nfl/player-availability/espn.json (ProviderStatus, StatusSinceUtc) joined through the canonical identity IDs.Sleeper -> IDs.ESPN (data-canonical/nfl/identities/players.json)
   lifecycle:
     function: tools/derived_data_lib/league_lifecycle.py
     use: LineupWeek (Settings.leg), LastLeagueWeek, WaiversOpen, NextWaiverRun at AtUtc

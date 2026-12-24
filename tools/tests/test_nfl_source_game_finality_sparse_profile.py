@@ -26,7 +26,7 @@ FILES = [
     "data-source/providers/nflverse/game-finality/raw-latest.csv", "data-source/providers/nflverse/game-finality/metadata.json",
     "data-source/providers/nflverse/player-stats/2026/raw.csv", "data-source/providers/sleeper/players/p.json",
     "data-canonical/nfl/player-stats/2026/1.json", "data-canonical/nfl/weekly-rosters/2026/1.json",
-    "data-source/nfl/identities/i.json", "data-source/_sync/keep.json",
+    "data-canonical/nfl/identities/i.json", "data-source/_sync/keep.json",
     "data-derived/player-valuation/a.json", "public/data/League.json", "public/data/past_seasons/p.json",
     "fantasy-management/f.md", "src/app/a.ts",
 ]
@@ -41,7 +41,7 @@ READ_OR_WRITTEN = [
 ABSENT = [
     "data-source/providers/nflverse/player-stats/2026/raw.csv", "data-source/providers/sleeper/players/p.json",
     "data-canonical/nfl/player-stats/2026/1.json", "data-canonical/nfl/weekly-rosters/2026/1.json",
-    "data-source/nfl/identities/i.json", "data-canonical/leagues/nfl-reise/seasons/2026/league.json",
+    "data-canonical/nfl/identities/i.json", "data-canonical/leagues/nfl-reise/seasons/2026/league.json",
     "data-derived/player-valuation/a.json", "public/data/League.json", "fantasy-management/f.md", "src/app/a.ts",
 ]
 

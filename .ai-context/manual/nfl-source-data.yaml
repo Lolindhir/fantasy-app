@@ -168,7 +168,7 @@ registry:
     wiederverwendet. Historische Reparaturen verwenden --force.
 
 historicalIdentityBackfill:
-  configPath: data-source/historical-identity-backfill.json
+  configPath: data-canonical/nfl/identities/historical-identity-backfill.json
   purpose: >
     Persistiert zeitgenoessische historische Provider-Crosswalk-Evidenz, damit
     spaeter hinzugefuegte Fantasy-Ligen alte Sleeper-Player-IDs gegen bereits
@@ -1027,7 +1027,7 @@ participationContract:
     No raw CSV and no Release asset (CC BY-SA 4.0 ShareAlike risk, 20-50 MB per season). Provenance (asset id, SHA-256,
     size, digest source, license, attribution) lives inside the season file. Attribution: FTN Data via nflverse (2023+),
     NFL NextGenStats via nflverse (up to 2022). Nothing is published to public/data.
-  identity: GSIS to CanonicalPlayerID through data-source/nfl/identities/players.json (IDs plus aliases); ambiguous or unresolved ids are excluded and counted in Audit.
+  identity: GSIS to CanonicalPlayerID through data-canonical/nfl/identities/players.json (IDs plus aliases); ambiguous or unresolved ids are excluded and counted in Audit.
   failClosed:
     - missing columns, empty file, games not in the canonical schedule, size/SHA mismatch against the official asset
   frozen: Accepted seasons are never overwritten; a differing upstream digest or size is reported as a review notice.

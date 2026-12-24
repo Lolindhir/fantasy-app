@@ -65,7 +65,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
 
     @classmethod
     def _write_source(cls, root: Path, entries: list[dict[str, Any]]) -> None:
-        path = root / "data-source/nfl/identities/current-identity-adjudications.json"
+        path = root / "data-canonical/nfl/identities/current-identity-adjudications.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps({"SchemaVersion": 1, "Adjudications": entries}, indent=2) + "\n",
@@ -1023,7 +1023,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
                 c for c in mappings["Conflicts"] if (c["Provider"], c["ExternalID"]) == token
             ])
         decisions = json.loads(
-            (ROOT / "data-source/nfl/identities/current-identity-adjudications.json").read_text(encoding="utf-8")
+            (ROOT / "data-canonical/nfl/identities/current-identity-adjudications.json").read_text(encoding="utf-8")
         )["Adjudications"]
         for decision in (d for d in decisions if "SplitScope" in d.get("ReviewedSourceBridge", {})):
             target = decision["TargetCanonicalPlayerID"]
@@ -1056,7 +1056,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
 
     def test_repository_source_is_valid_against_current_identity_state(self) -> None:
         players = json.loads(
-            (ROOT / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
+            (ROOT / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8-sig")
         ).get("Players", [])
         mappings = load_provider_mappings(ROOT)
         conflicts = mappings.get("Conflicts", [])
@@ -1066,7 +1066,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             if str(item.get("CanonicalPlayerID") or "")
         }
         payload = json.loads(
-            (ROOT / "data-source/nfl/identities/current-identity-adjudications.json").read_text(
+            (ROOT / "data-canonical/nfl/identities/current-identity-adjudications.json").read_text(
                 encoding="utf-8"
             )
         )
