@@ -42,14 +42,10 @@ def _source_only_clone(root: Path) -> Path:
         destination = replica / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(original / relative, destination)
-    identities = replica / "nfl" / "identities"
-    identities.mkdir(parents=True, exist_ok=True)
-    legacy = original / "nfl" / "identities" / "provider-mappings.json"
-    sharded = original / "nfl" / "identities" / "provider-mappings"
-    if sharded.is_dir():
-        shutil.copytree(sharded, identities / "provider-mappings")
-    else:
-        shutil.copy2(legacy, identities / "provider-mappings.json")
+    canonical_src = original.parent / "data-canonical" / "nfl" / "identities" / "provider-mappings"
+    canonical_dst = replica.parent / "data-canonical" / "nfl" / "identities" / "provider-mappings"
+    canonical_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(canonical_src, canonical_dst)
     shutil.copytree(original.parent / "data-canonical" / "nfl" / "schedules", replica.parent / "data-canonical" / "nfl" / "schedules")
 
     datasets = load_registry(REPO_ROOT)["datasets"]
