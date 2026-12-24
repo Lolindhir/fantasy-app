@@ -101,7 +101,7 @@ class PublisherTests(unittest.TestCase):
             root = Path(tmp)
             (root / "data-derived" / "nfl-player-availability").mkdir(parents=True)
             (root / "data-derived" / "nfl-player-availability" / "2024.json").write_text(json.dumps(season_doc(2024, [record("NFLP-a", 1)])))
-            ident = root / "data-source" / "nfl" / "identities"
+            ident = root / "data-canonical" / "nfl" / "identities"
             ident.mkdir(parents=True)
             (ident / "players.json").write_text(json.dumps({"Players": [{"CanonicalPlayerID": "NFLP-a", "IDs": {"Sleeper": "S1"}}]}))
             now = datetime(2026, 1, 1, tzinfo=timezone.utc)

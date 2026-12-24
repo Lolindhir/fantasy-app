@@ -42,7 +42,7 @@ class SourceOnlyRestoreFixture(unittest.TestCase):
             entry for entry in load_registry(ROOT)["datasets"] if entry["id"] == DATASET
         ))
         self.registry = self.root / "data-source" / "external-registry.json"
-        self.mapping = self.root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+        self.mapping = self.root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
         self.ranking_root = dataset_dir(self.root, self.dataset)
         save_json(self.registry, {"schemaVersion": 1, "datasets": [self.dataset]})
         save_json(

@@ -104,7 +104,7 @@ class AppEspnIdentityBridgeRepositoryTests(unittest.TestCase):
         }
 
         canonical_identity_path = (
-            ROOT / "data-source" / "nfl" / "identities" / "players.json"
+            ROOT / "data-canonical" / "nfl" / "identities" / "players.json"
         ).resolve()
         canonical_sleeper_path = (
             ROOT / "data-canonical" / "nfl" / "platform" / "sleeper" / "players.json"

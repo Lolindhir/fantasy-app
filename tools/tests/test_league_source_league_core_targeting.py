@@ -51,7 +51,7 @@ class LeagueSourceCoreTargetingTests(unittest.TestCase):
         provider_league_id: str = "2000000000000000000",
         season: int = 2026,
     ) -> None:
-        mappings = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+        mappings = root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
         mappings.parent.mkdir(parents=True, exist_ok=True)
         mappings.write_text(
             json.dumps(
