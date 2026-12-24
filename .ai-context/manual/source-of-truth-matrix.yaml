@@ -356,7 +356,7 @@ matrix:
       - Sleeper depth_chart_order
       - Sleeper-specific fantasy/player catalog metadata
     durableCanonicalPrimary: Sleeper for Sleeper-specific facts only
-    currentRuntimePrimary: canonical data-source/nfl/platform/sleeper/players.json consumed by tools/players_population.py and the Python Players read model, not a live Sleeper call
+    currentRuntimePrimary: canonical data-canonical/nfl/platform/sleeper/players.json consumed by tools/players_population.py and the Python Players read model, not a live Sleeper call
     secondary: none
     fallback: none
     identityKey: Sleeper player_id mapped to CanonicalPlayerID where cross-provider identity is required
@@ -374,7 +374,7 @@ matrix:
       - injury start date where supplied
       - practice participation where supplied
       - richer description/expected return only when a separately accepted source supplies it
-    durableCanonicalPrimary: canonical sleeper.players snapshot (data-source/nfl/platform/sleeper/players.json) for status, start date, body part, notes and practice description; no return date exists in any accepted source
+    durableCanonicalPrimary: canonical sleeper.players snapshot (data-canonical/nfl/platform/sleeper/players.json) for status, start date, body part, notes and practice description; no return date exists in any accepted source
     currentRuntimePrimary: tools/players_population.py and tools/derived_data_lib/players_read_model.py consume canonical Sleeper injury fields; no Tank01 or legacy PowerShell adapter input (#347 H1b/H3, #1226)
     secondary: []
     fallback: none-accepted-for-conflict-resolution
@@ -394,7 +394,7 @@ matrix:
     facts:
       - NFL depth-chart role/order snapshots
     durableCanonicalPrimary: unresolved
-    currentRuntimePrimary: canonical Sleeper platform snapshot (data-source/nfl/platform/sleeper/players.json DepthChartPosition/DepthChartOrder), read by the Python Players consumer; absent evidence stays null (#347 H4, #1226)
+    currentRuntimePrimary: canonical Sleeper platform snapshot (data-canonical/nfl/platform/sleeper/players.json DepthChartPosition/DepthChartOrder), read by the Python Players consumer; absent evidence stays null (#347 H4, #1226)
     secondary:
       - nflverse depth-charts is a candidate snapshot source pending separate evaluation
       - other depth-chart providers may be evaluated separately
@@ -725,7 +725,7 @@ playersReadModelFieldInventory:
       sleeperBotID joined to Sleeper /players/nfl; that pairing was a provider claim, not a
       canonical identity decision. Inventory evidence below describes the pre-H1b snapshot.
     inputs:
-      - data-source/nfl/platform/sleeper/players.json (canonical Sleeper snapshot, since H1b; replaces the live Sleeper and Tank01 getNFLPlayerList calls)
+      - data-canonical/nfl/platform/sleeper/players.json (canonical Sleeper snapshot, since H1b; replaces the live Sleeper and Tank01 getNFLPlayerList calls)
       - data-source/nfl/teams.json, rosters, draft and identities (population and team key, since H1b)
       - canonical player-stats, snap-counts, qbr-week, player-game-long-gains, schedules and game-finality for GameHistory (since #347 G3; replaces public/data/Games.json)
       - canonical League-season WeekStructure and NFL game finality for LastLeagueWeek, PlayoffStartWeek and FinalScoredWeek (since #347 I1; replaces public/data/League.json)
@@ -782,7 +782,7 @@ playersReadModelFieldInventory:
     convenienceLinks:
       fields: [Picture, FantasyPros, ESPN]
       layer: consumerOnly
-      currentProducer: tools/players_population.py (#347 H2) derives Picture (nflverse headshot, fallback ESPN headshot of the canonical ESPN athlete ID), ESPN link (canonical ESPN athlete ID + name slug) and FantasyPros link (name slug) from data-source/nfl/player-profiles/nflverse.json and identities; published values are not carried forward; a missing slug or ESPN ID yields null
+      currentProducer: tools/players_population.py (#347 H2) derives Picture (nflverse headshot, fallback ESPN headshot of the canonical ESPN athlete ID), ESPN link (canonical ESPN athlete ID + name slug) and FantasyPros link (name slug) from data-canonical/nfl/player-profiles/nflverse.json and identities; published values are not carried forward; a missing slug or ESPN ID yields null
       matrixKey: nflPlayerConvenienceMetadata
       targetOwner: none-required; convenience enrichment
       consumers:
@@ -1476,7 +1476,7 @@ productiveEdgeAudit: {
       "id": "sleeper-platform-current",
       "type": "source-fact",
       "status": "verified",
-      "source": "data-source/nfl/platform/sleeper/players.json",
+      "source": "data-canonical/nfl/platform/sleeper/players.json",
       "owner": "tools/players_population.py::load_snapshot",
       "product": "Current Sleeper status/profile",
       "consumers": [

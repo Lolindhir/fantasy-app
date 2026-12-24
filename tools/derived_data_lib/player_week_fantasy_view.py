@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from player_week_fantasy import CONTRACT_VERSION, build_player_week_fantasy_contract
 
@@ -245,7 +246,7 @@ def load_sleeper_keyed_view(
         / f"{week:02d}.json"
     )
     identity_path = repo_root / DATA_SOURCE_ROOT / "nfl" / "identities" / "players.json"
-    sleeper_path = repo_root / DATA_SOURCE_ROOT / "nfl" / "platform" / "sleeper" / "players.json"
+    sleeper_path = canonical_routing.sleeper_players_path(repo_root)
 
     view = build_sleeper_keyed_view(
         _read_json(source_path),

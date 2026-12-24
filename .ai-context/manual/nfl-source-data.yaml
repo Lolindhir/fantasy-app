@@ -408,7 +408,7 @@ playerProfilesContract:
   step: F2
   providerDataset: nflverse.players
   upstream: nflverse-data release players, file players.csv (already persisted raw, also read by the identity layer)
-  canonicalPath: data-source/nfl/player-profiles/nflverse.json
+  canonicalPath: data-canonical/nfl/player-profiles/nflverse.json
   implementation: tools/nfl_source_data_lib/player_profiles.py
   acquisition: >
     Unchanged; materialized by the existing NFL Source Sync from the persisted raw CSV. No workflow change.
@@ -436,8 +436,8 @@ canonicalOutputs:
   playerGameLongGains: data-source/nfl/player-game-long-gains/<season>.json
   snapCounts: data-canonical/nfl/snap-counts/<season>/<week>.json
   qbrWeek: data-source/nfl/qbr-week/<season>.json
-  playerProfiles: data-source/nfl/player-profiles/nflverse.json
-  sleeperPlayers: data-source/nfl/platform/sleeper/players.json
+  playerProfiles: data-canonical/nfl/player-profiles/nflverse.json
+  sleeperPlayers: data-canonical/nfl/platform/sleeper/players.json
   teams: data-source/nfl/teams.json
   audit: data-source/audits/nfl-source-data-audit.json
 
@@ -914,7 +914,7 @@ operationalDatasetEvaluation:
 
   sleeperPlayers:
     recommendedRole: current-platform-and-interim-injury-source
-    canonicalPath: data-source/nfl/platform/sleeper/players.json
+    canonicalPath: data-canonical/nfl/platform/sleeper/players.json
     identity:
       authoritativeProviderKey: Sleeper player_id
       canonicalTarget: CanonicalPlayerID

@@ -724,7 +724,7 @@
     },
     {
       "id": "context-view-sleeper",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/platform/sleeper/players.json",
       "reader": "tools/derived_data_lib/player_week_fantasy_view.py:_read_json",
       "caller": "tools/derived_data_lib/player_week_fantasy_view.py:load_sleeper_keyed_view",
@@ -742,7 +742,7 @@
     },
     {
       "id": "population-snapshot",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/platform/sleeper/players.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:load_snapshot",
@@ -760,7 +760,7 @@
     },
     {
       "id": "population-profiles",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-profiles/nflverse.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:load_profiles",
@@ -1282,7 +1282,7 @@
     },
     {
       "id": "app-injury-profiles",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-profiles/nflverse.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/injury_impact_app_publish.py:load_profiles",
@@ -1300,7 +1300,7 @@
     },
     {
       "id": "app-awards-profiles",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-profiles/nflverse.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/derived_data_lib/league_player_refs.py:from_repo",
@@ -1309,7 +1309,7 @@
     },
     {
       "id": "app-awards-sleeper",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/platform/sleeper/players.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/derived_data_lib/league_player_refs.py:from_repo",
@@ -1507,7 +1507,7 @@
     },
     {
       "id": "players-depth-chart",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/platform/sleeper/players.json",
       "reader": "tools/derived_data_lib/players_read_model.py:load_inputs",
       "caller": null,

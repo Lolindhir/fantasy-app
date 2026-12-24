@@ -326,7 +326,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_path = self._write_fixture(root)
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"].append(dict(sleeper["Records"][0]))
             self._write_json(sleeper_path, sleeper)
@@ -341,7 +341,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_path = self._write_fixture(root)
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["CanonicalPlayerID"] = "canonical-other"
             self._write_json(sleeper_path, sleeper)
@@ -548,7 +548,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/nfl/platform/sleeper/players.json",
+            root / "data-canonical/nfl/platform/sleeper/players.json",
             {
                 "SchemaVersion": 2,
                 "Records": [
@@ -684,7 +684,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
                         "data-source/nfl/identities/players.json"
                     ),
                     "canonical_sleeper_players": (
-                        "data-source/nfl/platform/sleeper/players.json"
+                        "data-canonical/nfl/platform/sleeper/players.json"
                     ),
                     "base_quality": (
                         "fantasy-management/generated/operations/"

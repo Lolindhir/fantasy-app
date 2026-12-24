@@ -62,7 +62,7 @@ class RenderTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
-        profiles = self.root / "data-source" / "nfl" / "player-profiles" / "nflverse.json"
+        profiles = self.root / "data-canonical" / "nfl" / "player-profiles" / "nflverse.json"
         profiles.parent.mkdir(parents=True, exist_ok=True)
         profiles.write_text(json.dumps({"SourceDataset": "nflverse.players", "Records": []}), encoding="utf-8")
 

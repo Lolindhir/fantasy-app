@@ -54,8 +54,8 @@ from league_metadata import LeagueMetadataError, data_meta_root, default_league_
 
 SCHEMA_VERSION = 1
 APP_FANTASY_POSITIONS = ("TE", "QB", "RB", "WR", "K")
-SNAPSHOT_PATH = f"{DATA_SOURCE_ROOT}/nfl/platform/sleeper/players.json"
-PROFILES_PATH = f"{DATA_SOURCE_ROOT}/nfl/player-profiles/nflverse.json"
+SNAPSHOT_PATH = canonical_routing.sleeper_players_relative_path()
+PROFILES_PATH = canonical_routing.player_profiles_relative_path()
 FANTASYPROS_URL = "https://www.fantasypros.com/nfl/players/{slug}.php"
 ESPN_PLAYER_URL = "https://www.espn.com/nfl/player/_/id/{espn_id}/{slug}"
 # The NFL image CDN serves the original (3400x2450 px, 1 to 5 MB); the app shows 34 to 60 px, so request 160 px (about 6 KB).
@@ -141,7 +141,7 @@ def draft_basis(repo_root: Path, season: int) -> set[str]:
 
 
 def load_snapshot(repo_root: Path) -> list[dict[str, Any]]:
-    path = repo_root / SNAPSHOT_PATH
+    path = canonical_routing.sleeper_players_path(repo_root)
     if not path.is_file():
         raise PopulationError(f"Canonical Sleeper snapshot is required: {SNAPSHOT_PATH}")
     payload = read_json(path)
@@ -175,7 +175,7 @@ def provider_ids_by_canonical(repo_root: Path) -> dict[str, dict[str, str]]:
 
 def load_profiles(repo_root: Path) -> dict[str, dict[str, Any]]:
     """nflverse player profiles (F2) by CanonicalPlayerID."""
-    path = repo_root / PROFILES_PATH
+    path = canonical_routing.player_profiles_path(repo_root)
     if not path.is_file():
         raise PopulationError(f"Canonical nflverse player profiles are required: {PROFILES_PATH}")
     payload = read_json(path)

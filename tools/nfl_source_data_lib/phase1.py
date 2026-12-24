@@ -1438,7 +1438,7 @@ def _build_sleeper_players(
         "SourceDataset": dataset.id,
         "Records": records,
     }
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/platform/sleeper/players.json"
+    path = _week_owner().sleeper_players_path(repo_root)
     audit = {
         "recordCount": len(records),
         "resolvedIdentityCount": resolved_count,

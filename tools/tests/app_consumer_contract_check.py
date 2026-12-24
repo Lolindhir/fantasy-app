@@ -86,7 +86,7 @@ def run() -> None:
         copy(Path(DATA_DERIVED_ROOT) / "player-week-fantasy" / league /
              str(target_pwf["Season"]) / f"{int(target_pwf['Week']):02d}.json")
         copy(Path(DATA_SOURCE_ROOT) / "nfl" / "identities" / "players.json")
-        copy(Path(DATA_SOURCE_ROOT) / "nfl" / "platform" / "sleeper" / "players.json")
+        copy(Path(DATA_CANONICAL_ROOT) / "nfl" / "platform" / "sleeper" / "players.json")
         pwf.materialize_app_player_week_fantasy(
             root, league, int(target_pwf["Season"]), int(target_pwf["Week"]),
             output_path=target / "PlayerWeekFantasy.json",

@@ -28,6 +28,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import canonical_routing  # noqa: E402
 from data_roots import DATA_SOURCE_ROOT, data_derived_dir  # noqa: E402
 from historical_fantasy_scoring import read_json  # noqa: E402
 from derived_data_lib.team_injury_impact import PRODUCT, TeamInjuryImpactError  # noqa: E402
@@ -51,7 +52,7 @@ def leagues(requested: str | None) -> list[str]:
 
 
 def load_profiles(repo_root: Path) -> dict[str, dict[str, Any]]:
-    document = read_json(repo_root / DATA_SOURCE_ROOT / "nfl/player-profiles/nflverse.json")
+    document = read_json(canonical_routing.player_profiles_path(repo_root))
     if document.get("SourceDataset") != "nflverse.players" or not isinstance(document.get("Records"), list):
         raise TeamInjuryImpactError("unexpected canonical NFL player profiles layout")
     return {row["CanonicalPlayerID"]: row for row in document["Records"]}

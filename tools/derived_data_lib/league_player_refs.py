@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
 from historical_fantasy_scoring import read_json
 from players_league_scoring import SleeperIdentityResolver
 from players_population import app_fantasy_position, sized_headshot
@@ -69,8 +69,8 @@ class LeaguePlayerReferenceResolver:
     @classmethod
     def from_repo(cls, root: Any) -> "LeaguePlayerReferenceResolver":
         identity = SleeperIdentityResolver.from_repo(root)
-        profiles = read_json(root / DATA_SOURCE_ROOT / "nfl/player-profiles/nflverse.json")
-        sleeper = read_json(root / DATA_SOURCE_ROOT / "nfl/platform/sleeper/players.json")
+        profiles = read_json(canonical_routing.player_profiles_path(root))
+        sleeper = read_json(canonical_routing.sleeper_players_path(root))
         if profiles.get("SourceDataset") != "nflverse.players" or not isinstance(profiles.get("Records"), list):
             raise ValueError("Unexpected canonical NFL player profiles layout")
         if sleeper.get("SourceDataset") != "sleeper.players" or not isinstance(sleeper.get("Records"), list):
