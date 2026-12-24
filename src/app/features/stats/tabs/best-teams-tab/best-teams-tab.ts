@@ -6,6 +6,7 @@ import { catchError, map, of, switchMap } from 'rxjs';
 
 import type { BestTeamMetric, BestTeamPhase, BestTeamScope } from '../../../../core/models/best-teams.models';
 import { DataService } from '../../../../core/services/data.service';
+import { PlayerPortraitComponent } from '../../../../shared/components/player-portrait/player-portrait';
 import { PositionStylePipe } from '../../../../shared/pipes/position-style.pipe';
 import { PlayerDetailDialogService } from '../../../../shared/services/player-detail-dialog.service';
 import { TeamIdentityComponent, type TeamIdentitySubject } from '../../../../shared/components/team-identity/team-identity';
@@ -20,7 +21,7 @@ type QueryKey = 'season' | 'phase' | 'metric' | 'scope' | 'team';
 @Component({
   selector: 'app-stats-best-teams-tab',
   standalone: true,
-  imports: [CommonModule, PositionStylePipe, TeamIdentityComponent],
+  imports: [CommonModule, PositionStylePipe, TeamIdentityComponent, PlayerPortraitComponent],
   templateUrl: './best-teams-tab.html',
   styleUrl: './best-teams-tab.scss'
 })
@@ -34,6 +35,8 @@ export class BestTeamsTabComponent {
   readonly metricLabels = METRIC_LABELS;
   readonly phaseLabels = PHASE_LABELS;
   readonly slotLabel = slotLabel;
+  /** Portrait diameter in pixels. */
+  readonly portraitSize = 36;
 
   /** undefined while loading. */
   private readonly data = toSignal(
@@ -71,8 +74,7 @@ export class BestTeamsTabComponent {
 
   /** Opens Player Detail: full when the player is in Players.json, reduced from the published reference otherwise. */
   async openPlayer(player: { canonicalId: string; playerId: string | null; name: string; position: string | null; picture: string | null }): Promise<void> {
-    if (player.playerId && await this.playerDetail.open(player.playerId, () => true)) return;
-    await this.playerDetail.openIdentity({ ID: player.playerId ?? player.canonicalId, Name: player.name, Position: player.position, Picture: player.picture });
+    await this.playerDetail.openPublishedPlayer(player);
   }
 
   readonly ready = computed(() => this.data() !== undefined);

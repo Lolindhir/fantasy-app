@@ -1,0 +1,37 @@
+:host { display: block; min-width: 0; }
+
+/* Field look: green turf with faint yard lines; text stays readable on it. */
+.pl {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 8px;
+  border-radius: 14px; color: #f8fafc; font-variant-numeric: tabular-nums;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.07) 0 2px, transparent 2px 64px),
+    linear-gradient(180deg, #1f6b3a, #17542e);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.pl__row { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.2); }
+.pl__row:last-child { border-bottom: 0; }
+.pl__label { font-size: 0.7rem; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(248, 250, 252, 0.75); }
+.pl__spots { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; margin: 0; padding: 0; list-style: none; }
+.pl__spot { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 104px; text-align: center; }
+.pl__spot--vacant { opacity: 0.7; }
+.pl__player { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.pl__player:focus-visible, .pl__weeks:focus-visible { outline: 2px solid #fde68a; outline-offset: 2px; border-radius: 8px; }
+.pl__name { max-width: 104px; overflow: hidden; font-size: 0.82rem; font-weight: 900; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.pl__count { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.pl__count strong { font-size: 1.15rem; font-weight: 900; }
+.pl__count span { font-size: 0.64rem; font-weight: 700; color: rgba(248, 250, 252, 0.8); }
+.pl__shared { padding: 1px 6px; border-radius: 999px; background: rgba(253, 230, 138, 0.2); color: #fde68a; font-size: 0.64rem; font-weight: 800; }
+.pl__weeks { padding: 2px 8px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; background: transparent; color: #f8fafc; font: inherit; font-size: 0.66rem; font-weight: 800; cursor: pointer; }
+.pl__vacant { color: rgba(248, 250, 252, 0.8); font-size: 0.72rem; font-weight: 700; }
+.pl__empty { margin: 4px 2px; color: #64748b; font-size: 0.82rem; }
+
+@media (max-width: 700px) {
+  .pl { padding: 8px 4px; }
+  .pl__row { grid-template-columns: 26px minmax(0, 1fr); gap: 4px; }
+  .pl__label { font-size: 0.62rem; }
+  .pl__spots { gap: 8px 6px; }
+  .pl__spot { width: 84px; }
+  .pl__name { max-width: 84px; font-size: 0.74rem; }
+  .pl__count strong { font-size: 1rem; }
+}

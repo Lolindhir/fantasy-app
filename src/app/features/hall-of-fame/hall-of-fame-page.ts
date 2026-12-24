@@ -9,6 +9,7 @@ import { DataService } from '../../core/services/data.service';
 import { AchievementBannerComponent } from '../../shared/components/achievement-banner/achievement-banner';
 import { AllTimeOverviewComponent } from '../../shared/components/all-time-overview/all-time-overview';
 import { HallOfFameComponent } from '../../shared/components/hall-of-fame/hall-of-fame';
+import { HallOfFameLineupsComponent } from './hall-of-fame-lineups';
 import { HallOfFameChampionDialogComponent } from './hall-of-fame-champion-dialog';
 import { TeamSeasonService } from '../../shared/services/team-season.service';
 import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../shared/utils/championship.util';
@@ -37,7 +38,7 @@ export const HALL_OF_FAME_TABS: readonly HallOfFameTab[] = [
 @Component({
   selector: 'app-hall-of-fame-page',
   standalone: true,
-  imports: [AsyncPipe, NgFor, NgIf, AchievementBannerComponent, AllTimeOverviewComponent, HallOfFameComponent],
+  imports: [AsyncPipe, NgFor, NgIf, AchievementBannerComponent, AllTimeOverviewComponent, HallOfFameComponent, HallOfFameLineupsComponent],
   templateUrl: './hall-of-fame-page.html',
   styleUrl: './hall-of-fame-page.scss'
 })

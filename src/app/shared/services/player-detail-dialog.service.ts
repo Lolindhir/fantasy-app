@@ -36,6 +36,12 @@ export class PlayerDetailDialogService {
     return true;
   }
 
+  /** Opens detail for a published player reference (Sleeper ID may be null): full when the player is in Players.json, reduced otherwise. */
+  async openPublishedPlayer(player: { canonicalId: string; playerId: string | null; name: string; position: string | null; picture: string | null }): Promise<void> {
+    if (player.playerId && await this.open(player.playerId, () => true)) return;
+    await this.openIdentity({ ID: player.playerId ?? player.canonicalId, Name: player.name, Position: player.position, Picture: player.picture });
+  }
+
   /** Open the full detail of an already published player. */
   async openPlayer(player: Player): Promise<void> {
     const { PlayerDetailDialogComponent } = await import('../components/player-detail-dialog/player-detail-dialog');
