@@ -410,7 +410,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
                         f"{DATA_CANONICAL_ROOT}/nfl/schedule-odds/")):
         return ALL.copy(), "Canonical-Schedule-family:fail-closed"
     if path == f"{DATA_CANONICAL_ROOT}/nfl/teams.json" or path.startswith((
-            f"{DATA_CANONICAL_ROOT}/nfl/participation/", f"{DATA_CANONICAL_ROOT}/nfl/injuries/")):
+            f"{DATA_CANONICAL_ROOT}/nfl/participation/", f"{DATA_CANONICAL_ROOT}/nfl/injuries/",
+            f"{DATA_CANONICAL_ROOT}/nfl/player-availability/")):
         return ALL.copy(), "Canonical-TeamsParticipationInjuries-family:fail-closed"
     if path.startswith(f"{DATA_CANONICAL_ROOT}/leagues/"):
         return {"league-pwf-twp", "consumer-restore", "nfl-identity-replay"}, "Canonical-League-family:fail-closed"

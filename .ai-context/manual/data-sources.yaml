@@ -737,7 +737,7 @@ dataFlow:
       canonical league.json) owns current lineup-week evidence; Players.json and Schedule.json are no inputs.
 
   - from: ESPN Fantasy kona_player_info injuryStatus
-    to: data-source/nfl/player-availability/espn.json
+    to: data-canonical/nfl/player-availability/espn.json
     purpose: >
       tools/espn_player_availability.py (workflow sync-nfl-player-availability.yml, scheduler target
       nfl-player-availability, every ten minutes September through January at minute 9) snapshots the ESPN injury
@@ -745,7 +745,7 @@ dataFlow:
       snapshot is consumer-neutral, written only on semantic change, keeps StatusSinceUtc stable while a status is
       unchanged and leaves the last known good file untouched on a failed or implausibly small response.
 
-  - from: data-source/nfl/player-availability/espn.json
+  - from: data-canonical/nfl/player-availability/espn.json
     to: public/data/DecisionWindows.json
     purpose: >
       tools/derived_data_lib/decision_windows.py reads the canonical snapshot (the former PowerShell PlayerScoringAvailabilityUtils was removed in Issue #1199 section 3 step 8)

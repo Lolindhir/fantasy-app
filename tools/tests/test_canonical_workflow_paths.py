@@ -204,6 +204,33 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class M4c2PlayerAvailabilityTests(unittest.TestCase):
+    """#1618 M4c-2: the ESPN availability snapshot lives under data-canonical, written only by its own workflow."""
+
+    def test_writer_workflow_names_the_canonical_snapshot(self):
+        text = _text(".github/workflows/sync-nfl-player-availability.yml")
+        self.assertIn("/data-canonical/nfl/player-availability/", text)
+        self.assertIn("--path data-canonical/nfl/player-availability", text)
+        self.assertNotIn("data-source/nfl/player-availability", text)
+
+    def test_source_writer_never_admits_the_snapshot(self):
+        guard = _text("tools/nfl_source_data_lib/publication_legacy.sh")
+        self.assertNotIn("player-availability", guard)
+        self.assertNotIn("data-source/nfl/player-availability", _text(".github/workflows/sync-nfl-source-data.yml"))
+
+    def test_owner_fails_closed_on_wrong_route(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools"))
+        import canonical_routing
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data-source/nfl/player-availability").mkdir(parents=True)
+            (root / "data-source/nfl/player-availability/espn.json").write_text("{}")
+            with self.assertRaises(canonical_routing.CombineRoutingError):
+                canonical_routing.availability_snapshot_path(root)
+        self.assertEqual("data-canonical/nfl/player-availability/espn.json", canonical_routing.availability_snapshot_relative_path())
+
+
 class M4c1TeamsParticipationInjuriesTests(unittest.TestCase):
     """#1618 M4c-1: teams.json, participation and injuries live under data-canonical."""
 

@@ -28,7 +28,7 @@ jobs:
             /.github/scripts/
             /tools/
             /data-canonical/leagues/*/manifest.json
-            /data-source/nfl/player-availability/
+            /data-canonical/nfl/player-availability/
             /data-source/providers/espn/
 
       - name: Verify sparse inputs (fall back to a complete checkout)
@@ -56,7 +56,7 @@ jobs:
         run: >-
           python3 tools/rebuild_and_publish.py
           --scope nfl-player-availability
-          --path data-source/nfl/player-availability
+          --path data-canonical/nfl/player-availability
           --path data-source/providers/espn
           --
           python3 tools/espn_player_availability.py

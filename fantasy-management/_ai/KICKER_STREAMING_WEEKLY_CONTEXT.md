@@ -21,7 +21,7 @@ fantasy-management/_ai/kicker-streaming-analysis-config.json
 fantasy-management/_ai/kicker-weekly-research-config.json
 data-canonical/nfl/schedules/<season>.json
 data-canonical/nfl/game-finality/<season>.json
-data-source/nfl/teams.json
+data-canonical/nfl/teams.json
 ```
 
 The canonical NFL schedule (`data-canonical/nfl/schedules/<season>.json`, with `game-finality` and the team registry for spelling) is the schedule input; `public/data/Schedule.json` is no longer read. Do not fetch a second schedule feed merely to rebuild the same matchup mapping.
