@@ -34,6 +34,7 @@ ODDS_DATASET = "nfl/schedule-odds"
 PARTICIPATION_DATASET = "nfl/participation"
 INJURIES_DATASET = "nfl/injuries"
 TEAMS_DATASET = "nfl/teams"
+AVAILABILITY_DATASET = "nfl/player-availability"
 # Season-file families: <root>/nfl/<family>/<season>.json (#1618 M4b-2 adds rosters, qbr-week, long gains).
 _FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET, SEASON_ROSTER_DATASET, QBR_DATASET, LONG_GAINS_DATASET,
                        SCHEDULE_DATASET, FINALITY_DATASET, ODDS_DATASET, PARTICIPATION_DATASET})
@@ -130,6 +131,7 @@ ODDS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 PARTICIPATION_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 INJURIES_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 TEAMS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+AVAILABILITY_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
 # Persisted injury manifests name every week file by its historical physical path. That text is a
 # byte-stable LABEL (the manifest bytes are hashed by the Derived readers); the route is resolved here.
@@ -152,6 +154,21 @@ def teams_registry_path(repo_root: Path) -> Path:
     other = _real_route(repo_root, Path(other_root, "nfl", "teams.json"))
     if other.exists():
         raise CombineRoutingError(f"{TEAMS_DATASET} is on the wrong route or on both routes: found {other}")
+    return _real_route(repo_root, Path(relative))
+
+
+def availability_snapshot_relative_path() -> str:
+    """POSIX repo-relative path of the ESPN player-availability snapshot on its route (#1618 M4c-2)."""
+    return f"{_mode_root(AVAILABILITY_ROUTING)}/{AVAILABILITY_DATASET}/espn.json"
+
+
+def availability_snapshot_path(repo_root: Path) -> Path:
+    """Reader/writer owner: the single ESPN snapshot file on its route; a copy on the other route raises."""
+    relative = availability_snapshot_relative_path()
+    other_root = DATA_CANONICAL_ROOT if relative.startswith(DATA_SOURCE_ROOT + "/") else DATA_SOURCE_ROOT
+    other = _real_route(repo_root, Path(other_root, *AVAILABILITY_DATASET.split("/"), "espn.json"))
+    if other.exists():
+        raise CombineRoutingError(f"{AVAILABILITY_DATASET} is on the wrong route or on both routes: found {other}")
     return _real_route(repo_root, Path(relative))
 
 

@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT, league_source_dir
 from sleeper_slot_eligibility import slot_eligible
 from league_metadata import LeagueMetadataError, data_meta_root, load_league_metadata, model_for
@@ -1041,7 +1042,7 @@ def _inputs(repo_root: Path, league_id: str, season: int, at_utc: datetime) -> d
     except (ScheduleArchiveError, PopulationError, OSError, KeyError) as exc:
         raise DecisionWindowsError(f"Decision Window input unusable: {exc}") from exc
     identities = _read(repo_root / DATA_SOURCE_ROOT / "nfl" / "identities" / "players.json", "Canonical player identities").get("Players")
-    snapshot_path = repo_root / DATA_SOURCE_ROOT / "nfl" / "player-availability" / "espn.json"
+    snapshot_path = canonical_routing.availability_snapshot_path(repo_root)
     try:
         availability_snapshot = _read(snapshot_path, "Canonical player-availability snapshot") if snapshot_path.is_file() else None
     except DecisionWindowsError:

@@ -492,7 +492,7 @@ assert games[1]['Projection'] is None
         raw = ROOTS["source"] / "providers" / "sleeper" / "leagues" / "provider-fixture" / "rosters.json"
         self.put(raw, [{"roster_id": 1, "starters": ["p1", "0"]}])
         self.put(ROOTS["source"] / "nfl" / "identities" / "players.json", {"Players": []})
-        availability = ROOTS["source"] / "nfl" / "player-availability" / "espn.json"
+        availability = ROOTS["canonical"] / "nfl" / "player-availability" / "espn.json"
         self.put(availability, {"Records": []})
         self.put(ROOTS["canonical"] / "nfl" / "rosters" / (year + ".json"),
                  {"Records": [{"CanonicalPlayerID": "c1"}]})

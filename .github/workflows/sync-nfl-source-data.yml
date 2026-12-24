@@ -560,9 +560,8 @@ jobs:
             data-source/providers/nflverse
             data-source/providers/sleeper/players
             data-source/nfl
-            # The ten-minute ESPN availability snapshot is not read by this materializer;
-            # it must not force a rebuild of a 30 minute pass (Issue #1768 sync failure 2026-12-20).
-            ':(exclude)data-source/nfl/player-availability'
+            # The ten-minute ESPN availability snapshot (data-canonical/nfl/player-availability since #1618 M4c-2)
+            # is not read by this materializer and is not a race input here (Issue #1768 sync failure 2026-12-20).
             data-source/audits
             data-source/historical-identity-backfill.json
             'data-canonical/leagues/*/manifest.json'
