@@ -365,7 +365,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             )
             players_path.write_text(json.dumps(players), encoding="utf-8")
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             receiver = next(
                 row for row in sleeper["Records"] if row["SleeperPlayerID"] == "2"
@@ -444,7 +444,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             root = Path(directory)
             self._write_fixture(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["CanonicalPlayerID"] = "canonical-other"
             sleeper_path.write_text(json.dumps(sleeper), encoding="utf-8")
@@ -461,7 +461,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             root = Path(directory)
             self._write_fixture(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["FantasyPositions"] = "QB"
             sleeper_path.write_text(json.dumps(sleeper), encoding="utf-8")
@@ -493,7 +493,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             "fantasy-management/league-context",
             "data-canonical/leagues/test-league/seasons/2026",
             "data-source/nfl/identities",
-            "data-source/nfl/platform/sleeper",
+            "data-canonical/nfl/platform/sleeper",
             "sources/fp",
             "sources/fc",
             "sources/ppr",
@@ -510,7 +510,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             "sources": {
                 "players": "public/data/Players.json",
                 "canonical_player_identities": "data-source/nfl/identities/players.json",
-                "canonical_sleeper_players": "data-source/nfl/platform/sleeper/players.json",
+                "canonical_sleeper_players": "data-canonical/nfl/platform/sleeper/players.json",
             },
             "source_catalog": "fantasy-management/_ai/operations-source-catalog.json",
             "outputs": {
@@ -631,7 +631,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/nfl/platform/sleeper/players.json",
+            root / "data-canonical/nfl/platform/sleeper/players.json",
             {
                 "Records": [
                     {

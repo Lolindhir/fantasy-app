@@ -106,7 +106,7 @@ def source_files(root: Path, league_id: str, season: int) -> list[tuple[str, Pat
     newest = sorted(snapshot_dir.glob("week-*.json"))
     if newest:
         files.append(("player_valuation", newest[-1]))
-    files.append(("canonical_player_profiles", root / players_population.PROFILES_PATH))
+    files.append(("canonical_player_profiles", canonical_routing.player_profiles_path(root)))
     roster_dataset = canonical_routing.SEASON_ROSTER_DATASET
     used_season = season if canonical_routing.existing_season_partition(root, roster_dataset, season) else season - 1
     roster_path = canonical_routing.existing_season_partition(root, roster_dataset, used_season)

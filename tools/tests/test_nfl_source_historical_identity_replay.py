@@ -1153,7 +1153,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                     print(f"#1061 live weekly observation {live_observation}: preserved_owners={obs_owners}",
                           flush=True)
                     fixed.add(live_observation)
-            live_sleeper = "data-source/nfl/platform/sleeper/players.json"
+            live_sleeper = "data-canonical/nfl/platform/sleeper/players.json"
             if live_sleeper in changed:
                 old_sleeper = json.loads((SOURCE / live_sleeper).read_text(encoding="utf-8"))
                 new_sleeper = json.loads((root / live_sleeper).read_text(encoding="utf-8"))
@@ -1173,7 +1173,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             # canonical profile projection. Mutable profile attributes (e.g.
             # Status/LatestTeam) are not identity drift; all continuing source
             # GSIS-to-canonical assignments must remain unchanged.
-            live_profiles = "data-source/nfl/player-profiles/nflverse.json"
+            live_profiles = "data-canonical/nfl/player-profiles/nflverse.json"
             if live_profiles in changed:
                 old_profiles = json.loads((SOURCE / live_profiles).read_text(encoding="utf-8"))
                 new_profiles = json.loads((root / live_profiles).read_text(encoding="utf-8"))

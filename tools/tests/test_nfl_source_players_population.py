@@ -47,14 +47,14 @@ class PopulationFixture:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         ids = identity_ids if identity_ids is not None else [r["SleeperPlayerID"] for r in rows]
-        write(self.root, "data-source/nfl/platform/sleeper/players.json",
+        write(self.root, "data-canonical/nfl/platform/sleeper/players.json",
               {"SchemaVersion": 2, "SourceDataset": "sleeper.players", "Records": rows})
         (self.root / "data-source/nfl").mkdir(parents=True, exist_ok=True)
         (self.root / "data-canonical/nfl").mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / "data-canonical/nfl/teams.json", self.root / "data-canonical/nfl/teams.json")
         write(self.root, "data-source/nfl/identities/players.json", {"Players": [
             {"CanonicalPlayerID": f"NFLP-{i}", "IDs": {"Sleeper": i, "Tank01": f"T{i}", "ESPN": f"E{i}"}} for i in ids]})
-        write(self.root, "data-source/nfl/player-profiles/nflverse.json", {
+        write(self.root, "data-canonical/nfl/player-profiles/nflverse.json", {
             "SourceDataset": "nflverse.players",
             "Records": [{"CanonicalPlayerID": f"NFLP-{i}", "DisplayName": f"Prof {i} Jr.", "Headshot": f"https://img/{i}.png"}
                         for i in ids if i != "nohead"]})
@@ -183,7 +183,7 @@ class PopulationRuleTests(unittest.TestCase):
     def test_missing_profiles_fail_closed(self) -> None:
         fixture = PopulationFixture([snapshot_row("1")], roster=["1"])
         self.addCleanup(fixture.close)
-        (fixture.root / "data-source/nfl/player-profiles/nflverse.json").unlink()
+        (fixture.root / "data-canonical/nfl/player-profiles/nflverse.json").unlink()
         with self.assertRaises(pop.PopulationError):
             fixture.build()
 

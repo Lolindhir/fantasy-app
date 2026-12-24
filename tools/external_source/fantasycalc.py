@@ -31,6 +31,7 @@ TOOLS_DIR = Path(__file__).resolve().parents[1]
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
+import canonical_routing  # noqa: E402
 from data_roots import data_source_dir  # noqa: E402
 from external_source.http import HttpFetchError, fetch_text_with_retry  # noqa: E402
 
@@ -53,7 +54,6 @@ DIRECT_FETCHER = "tools/external_source/fantasycalc.py"
 # Relative to the data-source root (tools/data_roots.py).
 MARKET_RELATIVE_DIR = Path("market/market-value/fantasycalc")
 PROVIDER_RELATIVE_DIR = Path("providers/fantasycalc")
-CANONICAL_SLEEPER_PLAYERS_RELATIVE = Path("nfl/platform/sleeper/players.json")
 ANALYSIS_METADATA_RELATIVE = PROVIDER_RELATIVE_DIR / "analysis-metadata.json"
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -200,7 +200,7 @@ def parse_optional_number(
 def load_canonical_player_positions(repo_root: Path) -> dict[str, str]:
     """Load supported canonical offense positions keyed by Sleeper player ID."""
 
-    players_path = data_source_dir(repo_root) / CANONICAL_SLEEPER_PLAYERS_RELATIVE
+    players_path = canonical_routing.sleeper_players_path(repo_root)
     try:
         payload = json.loads(players_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:

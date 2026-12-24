@@ -454,7 +454,7 @@ class TrackedReferenceEvidenceTests(unittest.TestCase):
                     {"CanonicalPlayerID": a, "OtherID": a},
                     {"CanonicalPlayerID": c},
                 ],
-                "data-source/nfl/platform/sleeper/players.json": [{"CanonicalPlayerID": a}],
+                "data-canonical/nfl/platform/sleeper/players.json": [{"CanonicalPlayerID": a}],
                 "data-source/nfl/identities/players.json": [{"CanonicalPlayerID": a}],
                 "data-derived/example.json": [{"CanonicalPlayerID": a}],
                 "public/data/example.json": [{"CanonicalPlayerID": a, "Text": a + "extra"}],
@@ -481,7 +481,7 @@ class TrackedReferenceEvidenceTests(unittest.TestCase):
             self.assertEqual(b, refs[a]["ResolvedCanonicalPlayerID"])
             self.assertTrue(refs[a]["ResolvedOwnerIsLive"])
             self.assertFalse(refs[c]["ResolvedOwnerIsLive"])
-            for name in ("data-source/nfl/platform/sleeper/players.json",
+            for name in ("data-canonical/nfl/platform/sleeper/players.json",
                          "data-derived/example.json", "public/data/example.json"):
                 self.assertFalse(by_path[name]["CanonicalNFLReaderScope"])
                 self.assertNotIn("ResolvedCanonicalPlayerID", by_path[name]["References"][0])

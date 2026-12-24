@@ -35,6 +35,8 @@ PARTICIPATION_DATASET = "nfl/participation"
 INJURIES_DATASET = "nfl/injuries"
 TEAMS_DATASET = "nfl/teams"
 AVAILABILITY_DATASET = "nfl/player-availability"
+PLATFORM_DATASET = "nfl/platform"
+PROFILES_DATASET = "nfl/player-profiles"
 # Season-file families: <root>/nfl/<family>/<season>.json (#1618 M4b-2 adds rosters, qbr-week, long gains).
 _FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET, SEASON_ROSTER_DATASET, QBR_DATASET, LONG_GAINS_DATASET,
                        SCHEDULE_DATASET, FINALITY_DATASET, ODDS_DATASET, PARTICIPATION_DATASET})
@@ -133,6 +135,11 @@ INJURIES_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 TEAMS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 AVAILABILITY_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
+# #1618 M4c-3: the Sleeper platform snapshot (nfl/platform/sleeper/players.json) and the nflverse player
+# profiles (nfl/player-profiles/nflverse.json) are single files moved unchanged.
+PLATFORM_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+PROFILES_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+
 # Persisted injury manifests name every week file by its historical physical path. That text is a
 # byte-stable LABEL (the manifest bytes are hashed by the Derived readers); the route is resolved here.
 INJURY_LABEL_ROOT = DATA_SOURCE_ROOT
@@ -170,6 +177,40 @@ def availability_snapshot_path(repo_root: Path) -> Path:
     if other.exists():
         raise CombineRoutingError(f"{AVAILABILITY_DATASET} is on the wrong route or on both routes: found {other}")
     return _real_route(repo_root, Path(relative))
+
+
+def _single_file_relative(routing: FamilyRouting, dataset: str, *tail: str) -> str:
+    return "/".join([_mode_root(routing), *dataset.split("/"), *tail])
+
+
+def _single_file_path(repo_root: Path, routing: FamilyRouting, dataset: str, *tail: str) -> Path:
+    """Owner for one exact file of a family: a copy on the other route raises (fail closed)."""
+    relative = _single_file_relative(routing, dataset, *tail)
+    other_root = DATA_CANONICAL_ROOT if relative.startswith(DATA_SOURCE_ROOT + "/") else DATA_SOURCE_ROOT
+    other = _real_route(repo_root, Path(other_root, *dataset.split("/"), *tail))
+    if other.exists():
+        raise CombineRoutingError(f"{dataset} is on the wrong route or on both routes: found {other}")
+    return _real_route(repo_root, Path(relative))
+
+
+def sleeper_players_relative_path() -> str:
+    """POSIX repo-relative path of the canonical Sleeper players snapshot on its route (#1618 M4c-3)."""
+    return _single_file_relative(PLATFORM_ROUTING, PLATFORM_DATASET, "sleeper", "players.json")
+
+
+def sleeper_players_path(repo_root: Path) -> Path:
+    """Reader/writer owner: the Sleeper players snapshot on its route; a copy on the other route raises."""
+    return _single_file_path(repo_root, PLATFORM_ROUTING, PLATFORM_DATASET, "sleeper", "players.json")
+
+
+def player_profiles_relative_path() -> str:
+    """POSIX repo-relative path of the nflverse player profiles on their route (#1618 M4c-3)."""
+    return _single_file_relative(PROFILES_ROUTING, PROFILES_DATASET, "nflverse.json")
+
+
+def player_profiles_path(repo_root: Path) -> Path:
+    """Reader/writer owner: the nflverse player profiles on their route; a copy on the other route raises."""
+    return _single_file_path(repo_root, PROFILES_ROUTING, PROFILES_DATASET, "nflverse.json")
 
 
 def injuries_relative_root() -> str:

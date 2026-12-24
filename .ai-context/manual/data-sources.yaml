@@ -156,7 +156,7 @@ dataSources:
       producer: tools/players_population.py (used directly by the Python Players read model and PlayerValuation sources)
       rule: >
         A Sleeper player from the canonical snapshot
-        (data-source/nfl/platform/sleeper/players.json) belongs in Players.json when it has an
+        (data-canonical/nfl/platform/sleeper/players.json) belongs in Players.json when it has an
         app fantasy position (tools/players_population.py::app_fantasy_position), a valid birth date and at least one
         reason: nfl_roster_current_season (canonical season roster or any weekly roster of the
         season), nfl_draft_current_season (canonical NFL draft of the season) or league_owned
@@ -880,7 +880,7 @@ sharedDerivedData:
         output: public/data/PlayerWeekFantasy.json
         implementation: tools/player_week_fantasy_app_publish.py
         identityPrimary: data-source/nfl/identities/players.json::Players[].IDs.Sleeper
-        identityCrossCheck: data-source/nfl/platform/sleeper/players.json
+        identityCrossCheck: data-canonical/nfl/platform/sleeper/players.json
         unresolvedIdentity: retain record with PlayerID=null
         semantics: adapt-only-no-recompute
         currentConsumer: src/app/core/services/data.service.ts::getFantasyGameContext

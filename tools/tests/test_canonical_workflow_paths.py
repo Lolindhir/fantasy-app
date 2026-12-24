@@ -265,3 +265,37 @@ class M4c1TeamsParticipationInjuriesTests(unittest.TestCase):
         import canonical_routing as cr
         self.assertEqual("data-source/nfl/injuries/2025/05.json", cr.injury_week_label(2025, 5))
         self.assertEqual("data-canonical/nfl/injuries", cr.injuries_relative_root())
+
+
+class M4c3PlatformProfilesTests(unittest.TestCase):
+    """#1618 M4c-3: the Sleeper platform snapshot and the nflverse profiles live under data-canonical."""
+
+    def test_writer_guard_admits_exactly_the_two_files_in_full_scope(self):
+        guard = _text("tools/nfl_source_data_lib/publication_legacy.sh")
+        self.assertIn('canonical_sleeper_file="data-canonical/nfl/platform/sleeper/players.json"', guard)
+        self.assertIn('canonical_profiles_file="data-canonical/nfl/player-profiles/nflverse.json"', guard)
+        self.assertEqual(2, guard.count('"$path" == "$canonical_sleeper_file" || "$path" == "$canonical_profiles_file"'))
+        self.assertNotIn("data-source/nfl/platform", guard)
+
+    def test_race_inputs_name_both_families(self):
+        workflow = _text(".github/workflows/sync-nfl-source-data.yml")
+        for needle in ("data-canonical/nfl/platform\n", "data-canonical/nfl/player-profiles\n"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, workflow)
+
+    def test_owners_fail_closed_on_wrong_route(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools"))
+        import canonical_routing
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in ("nfl/platform/sleeper/players.json", "nfl/player-profiles/nflverse.json"):
+                legacy = root / "data-source" / rel
+                legacy.parent.mkdir(parents=True)
+                legacy.write_text("{}")
+            with self.assertRaises(canonical_routing.CombineRoutingError):
+                canonical_routing.sleeper_players_path(root)
+            with self.assertRaises(canonical_routing.CombineRoutingError):
+                canonical_routing.player_profiles_path(root)
+        self.assertEqual("data-canonical/nfl/platform/sleeper/players.json", canonical_routing.sleeper_players_relative_path())
+        self.assertEqual("data-canonical/nfl/player-profiles/nflverse.json", canonical_routing.player_profiles_relative_path())

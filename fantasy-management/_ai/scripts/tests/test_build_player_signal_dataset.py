@@ -260,7 +260,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/nfl/platform/sleeper/players.json",
+            "data-canonical/nfl/platform/sleeper/players.json",
             {
                 "Records": [
                     {
@@ -518,7 +518,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 "sources": {
                     "players": "public/data/Players.json",
                     "canonical_player_identities": "data-source/nfl/identities/players.json",
-                    "canonical_sleeper_players": "data-source/nfl/platform/sleeper/players.json",
+                    "canonical_sleeper_players": "data-canonical/nfl/platform/sleeper/players.json",
                     "external_signal_relevance": "fantasy-management/generated/operations/external-signal-relevance.json",
                 },
                 "source_catalog": "fantasy-management/_ai/operations-source-catalog.json",
@@ -801,7 +801,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             )
             players_path.write_text(json.dumps(players, indent=2) + "\n", encoding="utf-8")
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["Position"] = "DB"
             sleeper["Records"][0]["FantasyPositions"] = ["DB", "K"]
@@ -856,7 +856,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             players[2]["TeamAbbr"] = "LEG"
             players[2]["IsFreeAgent"] = False
             players_path.write_text(json.dumps(players, indent=2) + "\n", encoding="utf-8")
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][2]["Team"] = "CAN"
             sleeper_path.write_text(json.dumps(sleeper, indent=2) + "\n", encoding="utf-8")
@@ -897,7 +897,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][1]["Team"] = "CAN"
             sleeper_path.write_text(json.dumps(sleeper, indent=2) + "\n", encoding="utf-8")
@@ -974,7 +974,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["CanonicalPlayerID"] = "canonical-other"
             sleeper_path.write_text(json.dumps(sleeper, indent=2) + "\n", encoding="utf-8")
@@ -990,7 +990,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["FantasyPositions"] = "K"
             sleeper_path.write_text(json.dumps(sleeper, indent=2) + "\n", encoding="utf-8")

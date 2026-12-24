@@ -27,6 +27,9 @@ canonical_schedule_pattern='^data-canonical/nfl/(schedules|game-finality|schedul
 canonical_participation_dir="data-canonical/nfl/participation"
 canonical_injuries_dir="data-canonical/nfl/injuries"
 canonical_teams_file="data-canonical/nfl/teams.json"
+# #1618 M4c-3: Sleeper platform snapshot and nflverse player profiles are two exact files admitted in the full scope.
+canonical_sleeper_file="data-canonical/nfl/platform/sleeper/players.json"
+canonical_profiles_file="data-canonical/nfl/player-profiles/nflverse.json"
 canonical_injury_pattern='^data-canonical/nfl/injuries/([0-9]{4})/([0-9]{2}|manifest)\.json$'
 canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains|participation)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\.json$'
 
@@ -47,6 +50,7 @@ clean_source_worktree() {
   git clean -fd -- "$canonical_odds_dir"
   git clean -fd -- "$canonical_participation_dir"
   git clean -fd -- "$canonical_injuries_dir"
+  git clean -fd -- data-canonical/nfl/platform data-canonical/nfl/player-profiles
 }
 
 # Scope-bound admission of the injuries family: full may write any season, the injuries scope only its own year.
@@ -97,7 +101,7 @@ assert_source_data_only() {
     if admitted_schedule_path "$path" || admitted_injury_path "$path"; then
       continue
     fi
-    if [[ "${materialization_scope:-}" == "full" && "$path" == "$canonical_teams_file" ]]; then
+    if [[ "${materialization_scope:-}" == "full" && ( "$path" == "$canonical_teams_file" || "$path" == "$canonical_sleeper_file" || "$path" == "$canonical_profiles_file" ) ]]; then
       continue
     fi
     unexpected+=("$path")
@@ -125,6 +129,8 @@ stage_canonical_write_set() {
     [[ -d "$canonical_long_gains_dir" ]] && git add -- "$canonical_long_gains_dir"
     [[ -d "$canonical_participation_dir" ]] && git add -- "$canonical_participation_dir"
     [[ -f "$canonical_teams_file" ]] && git add -- "$canonical_teams_file"
+    [[ -f "$canonical_sleeper_file" ]] && git add -- "$canonical_sleeper_file"
+    [[ -f "$canonical_profiles_file" ]] && git add -- "$canonical_profiles_file"
   fi
   case "${materialization_scope:-}" in
     full|injuries) [[ -d "$canonical_injuries_dir" ]] && git add -- "$canonical_injuries_dir" ;;
@@ -148,7 +154,7 @@ stage_canonical_write_set() {
     if admitted_schedule_path "$path" || admitted_injury_path "$path"; then
       continue
     fi
-    if [[ "${materialization_scope:-}" == "full" && "$path" == "$canonical_teams_file" ]]; then
+    if [[ "${materialization_scope:-}" == "full" && ( "$path" == "$canonical_teams_file" || "$path" == "$canonical_sleeper_file" || "$path" == "$canonical_profiles_file" ) ]]; then
       continue
     fi
     echo "Unexpected staged path: $path" >&2
