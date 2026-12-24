@@ -34,7 +34,7 @@ jobs:
             /public/data/
             /data-meta/
             /data-canonical/leagues/
-            /data-source/nfl/teams.json
+            /data-canonical/nfl/teams.json
             /data-canonical/nfl/schedules/
             /data-canonical/nfl/game-finality/
 
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          for path in tools/rebuild_and_publish.py public/requests/RequestSchedule.ps1 data-meta data-canonical/leagues data-canonical/nfl/schedules data-canonical/nfl/game-finality data-source/nfl/teams.json public/data/Schedule.json public/data/Timestamps.json; do
+          for path in tools/rebuild_and_publish.py public/requests/RequestSchedule.ps1 data-meta data-canonical/leagues data-canonical/nfl/schedules data-canonical/nfl/game-finality data-canonical/nfl/teams.json public/data/Schedule.json public/data/Timestamps.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing Games sparse input: $path"; missing=1; }
           done
           if (( missing != 0 )); then

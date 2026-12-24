@@ -42,7 +42,7 @@ def make_tree(root: Path, season: int, games, final) -> None:
     base.mkdir(parents=True)
     (canon / "schedules").mkdir(parents=True)
     (canon / "game-finality").mkdir(parents=True)
-    (base / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
+    (canon / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
     (canon / "schedules" / f"{season}.json").write_text(
         json.dumps({"Season": season, "SourceDataset": "nflverse.schedules", "Games": games}), encoding="utf-8")
     (canon / "game-finality" / f"{season}.json").write_text(json.dumps({

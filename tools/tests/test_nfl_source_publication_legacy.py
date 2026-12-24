@@ -149,7 +149,7 @@ class LegacyPublicationTests(unittest.TestCase):
         self.assertEqual(RouteMode.CANONICAL, SNAP_ROUTING.mode)
         snap_directory = SNAP_ROUTING.family_dir(SNAP_DATASET).as_posix()
         self.assertIn(f'canonical_snap_dir="{snap_directory}"', text)
-        self.assertIn("canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\\.json$'", text)
+        self.assertIn("canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains|participation)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\\.json$'", text)
         from canonical_routing import STATS_DATASET, STATS_ROUTING
         self.assertEqual(RouteMode.CANONICAL, STATS_ROUTING.mode)
         self.assertIn(f'canonical_stats_dir="{STATS_ROUTING.family_dir(STATS_DATASET).as_posix()}"', text)
@@ -171,8 +171,8 @@ class LegacyPublicationTests(unittest.TestCase):
                               "data-canonical/nfl/schedule-odds/2024.json"),
             "schedule-odds": ("data-canonical/nfl/schedule-odds/2024.json",
                               "data-canonical/nfl/schedules/2024.json"),
-            "injuries": ("data-source/nfl/injuries/2024/01.json",
-                         "data-source/nfl/injuries/2025/01.json"),
+            "injuries": ("data-canonical/nfl/injuries/2024/01.json",
+                         "data-canonical/nfl/injuries/2025/01.json"),
         }
         for scope, (allowed, denied) in cases.items():
             with self.subTest(scope=scope):

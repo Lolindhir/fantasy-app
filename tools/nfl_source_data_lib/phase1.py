@@ -12,7 +12,7 @@ from .common import CANONICAL_SCHEMA_VERSION, Dataset, as_float, as_int, clean, 
 from .lifecycle import effective_partition_payload
 from .schedule_kickoff_overlay import APPLIED as KICKOFF_OVERLAY_APPLIED, apply_espn_kickoff_overlay
 from .player_profiles import PLAYER_PROFILES_DATASET_ID, build_player_profiles
-from .teams import TEAMS_DATASET_ID, TEAMS_RELATIVE_PATH, build_teams_payload
+from .teams import TEAMS_DATASET_ID, build_teams_payload
 from data_roots import DATA_SOURCE_ROOT
 
 
@@ -1589,7 +1589,7 @@ def build_phase1_outputs(
     teams_dataset = datasets.get(TEAMS_DATASET_ID)
     if teams_dataset is not None:
         teams_payload, coverage = build_teams_payload(teams_dataset)
-        outputs.append((repo_root / TEAMS_RELATIVE_PATH, teams_payload))
+        outputs.append((_week_owner().teams_registry_path(repo_root), teams_payload))
         audit["teams"] = coverage
 
     duplicate_paths = [path for path, count in Counter(path for path, _ in outputs).items() if count > 1]

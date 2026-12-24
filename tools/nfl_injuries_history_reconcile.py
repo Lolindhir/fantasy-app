@@ -51,7 +51,7 @@ def _verified_cancelled_game_unlinked_reports(
     if any(game.get("GameID") == _CANCELLED_2022_GAME_ID
            for game in schedule.get("Games", [])):
         return 0
-    week_path = f"{DATA_SOURCE_ROOT}/nfl/injuries/2022/17.json"
+    week_path = f"{canonical_routing.injuries_relative_root()}/2022/17.json"
     if week_path not in artifacts:
         return 0
     partition = json.loads(artifacts[week_path])
@@ -245,10 +245,10 @@ def stage_next_verified_missing_injury_source(
                 or prior.get("AssetByteSize") != len(original)):
             raise ValueError("Missing historical CSV does not match frozen metadata")
     canonical_path = _assert_bounded_path(
-        repo_root, f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/manifest.json")
+        repo_root, f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json")
     if canonical_path.is_file():
         manifest = _json(
-            repo_root, f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/manifest.json")
+            repo_root, f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json")
         if (manifest.get("Season") != season
                 or manifest.get("SourceDataset") != "nflverse.injuries"
                 or manifest.get("SourceAssetSha256") != computed_digest):
@@ -260,7 +260,7 @@ def stage_next_verified_missing_injury_source(
         season=season, source_csv=original, players=players,
         schedule=schedule, expected_source_sha256=computed_digest,
         release_asset=upstream)
-    manifest = json.loads(plan[f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/manifest.json"])
+    manifest = json.loads(plan[f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json"])
     quality = manifest["CanonicalQuality"]
     count = manifest["SourceRowCount"]
     identities = quality["IdentityResolutionCounts"]
@@ -397,7 +397,8 @@ def accepted_canonical_injury_seasons(repo_root: Path) -> list[int]:
     No Raw, release metadata, identity graph, schedule or League manifest
     participates even in season discovery for this Derived owner.
     """
-    root = _assert_bounded_path(repo_root, f"{DATA_SOURCE_ROOT}/nfl/injuries")
+    canonical_routing.injuries_family_dir(repo_root, require=False)  # wrong or double route raises
+    root = _assert_bounded_path(repo_root, canonical_routing.injuries_relative_root())
     if not root.exists():
         return []
     if not root.is_dir() or root.is_symlink():
@@ -413,7 +414,7 @@ def accepted_canonical_injury_seasons(repo_root: Path) -> list[int]:
         season = int(child.name)
         if not valid_injury_season(season):
             raise ValueError("Invalid Canonical Injury season identifier")
-        manifest = _json(repo_root, f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/manifest.json")
+        manifest = _json(repo_root, f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json")
         if (manifest.get("Season") != season
                 or manifest.get("SchemaVersion") != 1
                 or manifest.get("SourceDataset") != "nflverse.injuries"):

@@ -202,7 +202,7 @@ def preflight_next_injury_history(
         schedule=schedule, expected_source_sha256=expected_digest,
         release_asset=asset,
     )
-    manifest = json.loads(proposed[f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/manifest.json"])
+    manifest = json.loads(proposed[f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json"])
     quality = manifest["CanonicalQuality"]
     identities = quality["IdentityResolutionCounts"]
     links = quality["GameLinkCounts"]

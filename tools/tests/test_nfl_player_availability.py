@@ -278,6 +278,7 @@ class DeterminismTests(unittest.TestCase):
             nfl = root / "data-source" / "nfl"
             (root / "data-canonical" / "nfl" / "snap-counts").mkdir(parents=True)
             (root / "data-canonical" / "nfl" / "player-stats").mkdir(parents=True)
+            (root / "data-canonical" / "nfl" / "participation").mkdir(parents=True)
             canon = root / "data-canonical" / "nfl"
             (canon / "schedules").mkdir(parents=True)
             (canon / "game-finality").mkdir(parents=True)

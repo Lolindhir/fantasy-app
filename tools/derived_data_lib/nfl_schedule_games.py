@@ -35,7 +35,7 @@ class ScheduleArchiveError(RuntimeError):
 
 class TeamRegistry:
     def __init__(self, root: Path) -> None:
-        payload = json.loads((root / DATA_SOURCE_ROOT / "nfl" / "teams.json").read_text(encoding="utf-8"))
+        payload = json.loads(canonical_routing.teams_registry_path(root).read_text(encoding="utf-8"))
         self.canonical: set[str] = set()
         self.alias: dict[str, tuple[str, int | None]] = {}
         self.provider: dict[str, str] = {}

@@ -50,7 +50,8 @@ class PopulationFixture:
         write(self.root, "data-source/nfl/platform/sleeper/players.json",
               {"SchemaVersion": 2, "SourceDataset": "sleeper.players", "Records": rows})
         (self.root / "data-source/nfl").mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / "data-source/nfl/teams.json", self.root / "data-source/nfl/teams.json")
+        (self.root / "data-canonical/nfl").mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / "data-canonical/nfl/teams.json", self.root / "data-canonical/nfl/teams.json")
         write(self.root, "data-source/nfl/identities/players.json", {"Players": [
             {"CanonicalPlayerID": f"NFLP-{i}", "IDs": {"Sleeper": i, "Tank01": f"T{i}", "ESPN": f"E{i}"}} for i in ids]})
         write(self.root, "data-source/nfl/player-profiles/nflverse.json", {

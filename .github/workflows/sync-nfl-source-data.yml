@@ -210,6 +210,7 @@ jobs:
             /tools/
             /data-source/*.json
             /data-source/nfl/*.json
+            /data-canonical/nfl/teams.json
             /data-canonical/leagues/*/manifest.json
             /data-canonical/nfl/schedules/
             /data-canonical/nfl/game-finality/
@@ -233,7 +234,7 @@ jobs:
           set -euo pipefail
           missing=0
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "::warning::Sparse checkout disabled"; missing=1; }
-          for path in tools/nfl_source_data.py tools/git_transient.py data-source/registry.json data-canonical/leagues/nfl-reise/manifest.json data-source/nfl/teams.json data-canonical/nfl/schedules data-canonical/nfl/game-finality data-source/providers/nflverse/schedules/raw-latest.csv data-source/providers/nflverse/schedules/metadata.json data-source/providers/nflverse/game-finality/raw-latest.csv data-source/providers/nflverse/game-finality/metadata.json; do
+          for path in tools/nfl_source_data.py tools/git_transient.py data-source/registry.json data-canonical/leagues/nfl-reise/manifest.json data-canonical/nfl/teams.json data-canonical/nfl/schedules data-canonical/nfl/game-finality data-source/providers/nflverse/schedules/raw-latest.csv data-source/providers/nflverse/schedules/metadata.json data-source/providers/nflverse/game-finality/raw-latest.csv data-source/providers/nflverse/game-finality/metadata.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || echo "::warning::Blobless Git filter missing; sparse checkout still limits the working tree"
@@ -492,7 +493,7 @@ jobs:
               echo "- Full NFL audit: read/write disabled for scoped materialization"
             elif [[ "$materialization_scope" == "injuries" ]]; then
               echo "- Scoped raw: data-source/providers/nflverse/injuries/raw-<season>.csv and metadata-<season>.json"
-              echo "- Scoped canonical: data-source/nfl/injuries/<season>/**"
+              echo "- Scoped canonical: data-canonical/nfl/injuries/<season>/**"
               echo "- Derived: separate rebuild-and-retry in data-derived/nfl-injuries/<season>.json"
               echo "- Original nflverse release SHA verified before Raw publication"
               echo "- Full NFL audit: disabled; seasonal Injury canonical integrity check only"
@@ -578,6 +579,9 @@ jobs:
             data-canonical/nfl/schedules
             data-canonical/nfl/game-finality
             data-canonical/nfl/schedule-odds
+            data-canonical/nfl/teams.json
+            data-canonical/nfl/participation
+            data-canonical/nfl/injuries
             public/data/Players.json
             public/data/past_seasons
             tools
@@ -603,7 +607,7 @@ jobs:
             materialize_input_pathspecs=(
               data-source/registry.json
               data-source/providers/nflverse/injuries
-              data-source/nfl/injuries
+              data-canonical/nfl/injuries
               data-source/nfl/identities/players.json
               data-canonical/nfl/schedules
               'data-canonical/leagues/*/manifest.json'

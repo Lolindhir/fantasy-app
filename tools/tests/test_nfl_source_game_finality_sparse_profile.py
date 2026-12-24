@@ -19,7 +19,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "sync-nfl-source-data.yml"
 
 FILES = [
     "AGENTS.md", "tools/nfl_source_data.py", "tools/git_transient.py", ".github/scripts/s.sh",
-    "data-source/registry.json", "data-source/league-registry.json", "data-source/nfl/teams.json",
+    "data-source/registry.json", "data-source/league-registry.json", "data-canonical/nfl/teams.json",
     "data-canonical/leagues/nfl-reise/manifest.json", "data-canonical/leagues/nfl-reise/seasons/2026/league.json",
     "data-canonical/nfl/schedules/2026.json", "data-canonical/nfl/game-finality/2026.json",
     "data-source/providers/nflverse/schedules/raw-latest.csv", "data-source/providers/nflverse/schedules/metadata.json",
@@ -31,7 +31,7 @@ FILES = [
     "fantasy-management/f.md", "src/app/a.ts",
 ]
 READ_OR_WRITTEN = [
-    "tools/nfl_source_data.py", "tools/git_transient.py", "data-source/registry.json", "data-source/nfl/teams.json",
+    "tools/nfl_source_data.py", "tools/git_transient.py", "data-source/registry.json", "data-canonical/nfl/teams.json",
     "data-canonical/leagues/nfl-reise/manifest.json", "data-canonical/nfl/schedules/2026.json",
     "data-canonical/nfl/game-finality/2026.json",
     "data-source/providers/nflverse/schedules/raw-latest.csv", "data-source/providers/nflverse/schedules/metadata.json",

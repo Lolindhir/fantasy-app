@@ -427,7 +427,7 @@
     },
     {
       "id": "schedule-teams",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/teams.json",
       "reader": "tools/derived_data_lib/nfl_schedule_games.py:__init__",
       "caller": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
@@ -436,7 +436,7 @@
     },
     {
       "id": "registry-teams",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/teams.json",
       "reader": "tools/nfl_source_data_lib/common.py:load_json",
       "caller": "tools/nfl_source_data_lib/teams.py:load",

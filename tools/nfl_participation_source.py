@@ -2,7 +2,7 @@
 """Compact nflverse ``pbp_participation`` Source projection (Issue #1612, CP4).
 
 Positive on-field participation evidence per season/game/CanonicalPlayerID. Only
-a compact projection is retained (``<data-source>/nfl/participation/<season>.json``);
+a compact projection is retained (``data-canonical/nfl/participation/<season>.json``);
 the upstream CSV (CC BY-SA 4.0, 20-50 MB per season) is never stored and no
 Release asset is created. Evidence rule: a player is positively observed in a
 play when its GSIS id appears in ``offense_players`` or ``defense_players``
@@ -41,7 +41,6 @@ SOURCE_REPOSITORY = "nflverse/nflverse-data"
 RELEASE_TAG = "pbp_participation"
 FIRST_SEASON = 2016
 MAX_NEW_SEASONS_PER_RUN = 3
-OUTPUT_DIR = Path(DATA_SOURCE_ROOT) / "nfl" / "participation"
 GSIS = re.compile(r"^00-\d{7}$")
 SHA = re.compile(r"^sha256:([0-9a-f]{64})$")
 REQUIRED_COLUMNS = {"nflverse_game_id", "play_id", "offense_players", "defense_players"}
@@ -161,7 +160,6 @@ def _trusted(asset: dict[str, Any], season: int) -> tuple[str, str]:
 
 def run(root: Path, token: str, *, limit: int = MAX_NEW_SEASONS_PER_RUN) -> dict[str, Any]:
     current = current_source_season(root)
-    out_dir = root / OUTPUT_DIR
     assets = upstream_assets(token)
     owners = gsis_owners(load_json(root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {})
     if not owners:
@@ -169,7 +167,7 @@ def run(root: Path, token: str, *, limit: int = MAX_NEW_SEASONS_PER_RUN) -> dict
     report: dict[str, Any] = {"Accepted": [], "Unavailable": [], "ReviewNotices": [], "Blocked": []}
     new_budget = limit
     for season in range(FIRST_SEASON, current + 1):
-        path = out_dir / f"{season}.json"
+        path = canonical_routing.season_partition_path(root, canonical_routing.PARTICIPATION_DATASET, season)
         stored = load_json(path)
         asset = assets.get(f"pbp_participation_{season}.csv")
         if asset is None:

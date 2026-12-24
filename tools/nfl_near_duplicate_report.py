@@ -52,7 +52,7 @@ def build_report(repo_root: Path, *, all_candidates: bool = False) -> dict:
         seasons=observed_seasons(mappings),
         relevant_ids=({str(row["CanonicalPlayerID"]) for row in records}
                       if all_candidates else relevant_ids(repo_root, season, redirect)),
-        franchises=franchise_lookup(_json(root / "nfl/teams.json")["Teams"]),
+        franchises=franchise_lookup(_json(canonical_routing.teams_registry_path(repo_root))["Teams"]),
         decided_ids=set(redirect),
     )
     return {"Season": season, "PairCount": len(pairs), "Pairs": pairs}

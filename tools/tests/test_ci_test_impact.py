@@ -501,6 +501,13 @@ class RoutingTests(unittest.TestCase):
                 self.assertEqual(set(ci.GROUPS), set(result["selected"]))
                 self.assertEqual(rule, result["reasons"][0]["rule"])
 
+    def test_canonical_teams_participation_injuries_are_fail_closed(self):
+        for name in ("teams.json", "participation/2024.json", "injuries/2024/01.json", "injuries/2024/manifest.json"):
+            with self.subTest(path=name):
+                result = ci.select([{"filename": f"data-canonical/nfl/{name}", "status": "modified"}], self.inventory)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertEqual("Canonical-TeamsParticipationInjuries-family:fail-closed", result["reasons"][0]["rule"])
+
     def test_canonical_combine_pilot_keeps_all_fast_lanes(self):
         for status in ("added", "modified", "renamed", "removed"):
             with self.subTest(status=status):
