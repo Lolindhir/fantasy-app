@@ -294,7 +294,7 @@ CONTRACT_ROUTES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "provider-join-invariants.yaml": (frozenset(), frozenset()),
     "routing.yaml": (frozenset(), frozenset()),
     "season-statistics.yaml": (frozenset(), frozenset()),
-    "source-of-truth-matrix.yaml": (frozenset(), frozenset()),  # test_consumer_read_classification (Core)
+    "source-of-truth-matrix.yaml": (frozenset(), frozenset()),  # test_consumer_read_classification, test_consumer_role_gate (Core)
     "team-injury-impact.yaml": (frozenset(), frozenset()),
     "week-finality.yaml": (frozenset(), frozenset()),
     "weekly-recaps.yaml": (frozenset(), frozenset()),

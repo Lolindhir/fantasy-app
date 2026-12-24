@@ -44,7 +44,7 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
             "data-source/providers/dynastyprocess",
             "data-source/providers/nflverse",
             "data-source/providers/sleeper/players",
-            "data-source/nfl",
+            "data-canonical/nfl/identities",
             "'data-canonical/leagues/*/manifest.json'",
             "tools",
         ):
@@ -56,6 +56,7 @@ class GameFinalityWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("public/data/League.json", inputs)
         self.assertIn('git diff --quiet "$base_sha" origin/main -- "${materialize_input_pathspecs[@]}"', source)
         self.assertIn("git rebase origin/main", source)
+        self.assertNotIn("            data-source/nfl\n", source, "data-source/nfl is empty since #1618 M4c-4 (M5-1)")
         self.assertNotIn("            data-source/providers\n", source)
         self.assertNotIn("sleeper/leagues\n", source.split("materialize_input_pathspecs=(")[1].split(")")[0])
         self.assertIn("if publish_canonical_commit; then", source)
