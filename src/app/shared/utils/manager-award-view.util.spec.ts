@@ -43,6 +43,15 @@ describe('buildManagerHighlights', () => {
     expect(result[0].players?.[0].name).toBe('Former manager');
   });
 
+  it('uses the catalogue hall-of-fame title and a ranking with shared places', () => {
+    const withVariant = { ...catalog, Definitions: [{ ...def('champion', 'Champion'),
+      Display: { ...def('champion', 'Champion').Display, Variants: { 'hall-of-fame': { Name: 'Titles' } } } }] } as unknown as AwardCatalogReadModel;
+    const league = leagueWith([row('o1', 1, { champion: 2 }), row('o2', 2, { champion: 2 }), row('o3', 9, { champion: 1 })]);
+    const result = buildManagerHighlights(league, null, null, withVariant);
+    expect(result[0].title).toBe('Titles');
+    expect(result[0].ranking?.map(r => [r.place, r.count])).toEqual([[1, 2], [1, 2], [3, 1]]);
+  });
+
   it('shows nothing without published rows or without catalogue text', () => {
     expect(buildManagerHighlights(leagueWith([]), null, null, catalog)).toEqual([]);
     expect(buildManagerHighlights(leagueWith([row('o1', 1, { champion: 1 })]), null, null, null)).toEqual([]);

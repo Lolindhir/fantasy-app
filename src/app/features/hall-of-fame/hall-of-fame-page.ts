@@ -86,6 +86,8 @@ export class HallOfFamePageComponent implements OnInit {
       champions: buildHallOfFameChampions(league, lookup),
       sections: buildHallOfFameSections(league, league.Teams, records, awards, players, lookup, catalog),
       managers: buildManagerHighlights(league, awards, lookup, catalog),
+      managerPlacements: buildManagerHighlights(league, awards, lookup, catalog).filter(item => /^manager-award-(champion|runner-up|third-place|regular-season-winner)$/.test(item.key)),
+      managerAwards: buildManagerHighlights(league, awards, lookup, catalog).filter(item => !/^manager-award-(champion|runner-up|third-place|regular-season-winner)$/.test(item.key)),
       allTime: buildLeagueLegacy(league, league.Teams, { catalog, lookup })
     }))
   );

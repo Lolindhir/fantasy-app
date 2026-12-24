@@ -40,9 +40,16 @@ export function buildManagerHighlights(
     const best = Math.max(0, ...rows.map(row => row.Counts[key]));
     if (best <= 0) continue;
     const leaders = rows.filter(row => row.Counts[key] === best);
-    const presentation = awardPresentation(catalog, key, null);
+    const presentation = awardPresentation(catalog, key, null, 'hall-of-fame');
     if (presentation.label === 'Award') continue; // without the catalogue the card is omitted, never rebuilt locally
     const players = leaders.map(row => managerIdentity(row, league, lookup));
+    // Full published ranking for the expandable detail; ordering and shared places only, no new values.
+    const ranked = rows.filter(row => row.Counts[key] > 0).sort((a, b) => b.Counts[key] - a.Counts[key]);
+    const ranking = ranked.map(row => ({
+      name: managerIdentity(row, league, lookup).name,
+      count: row.Counts[key],
+      place: ranked.findIndex(other => other.Counts[key] === row.Counts[key]) + 1
+    }));
     const names = players.map(player => player.name).join(', ');
     result.push({
       key: `manager-award-${key}`,
@@ -51,7 +58,8 @@ export function buildManagerHighlights(
       owner: players.length <= 2 ? names : `${players.length} managers tied`,
       valueDisplay: `${best}×`,
       reason: [presentation.description, names, `${best}×`].filter(Boolean).join(' · '),
-      players
+      players,
+      ranking
     });
   }
   return result;

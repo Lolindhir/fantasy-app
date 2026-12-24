@@ -44,7 +44,8 @@
   </ng-container>
 
   <ng-container *ngIf="selectedTab === 'managers'">
-    <app-hall-of-fame heading="Manager Awards" tieNoun="managers" crest="🧑‍💼" [highlights]="vm.managers"></app-hall-of-fame>
+    <app-hall-of-fame heading="Seasons" tieNoun="managers" crest="🏆" [highlights]="vm.managerPlacements"></app-hall-of-fame>
+    <app-hall-of-fame heading="Manager & Coach" tieNoun="managers" crest="🧑‍💼" [highlights]="vm.managerAwards"></app-hall-of-fame>
     <p class="hof-empty" *ngIf="vm.managers.length === 0">No manager awards yet.</p>
   </ng-container>
 
