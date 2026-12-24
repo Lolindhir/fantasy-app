@@ -47,7 +47,7 @@ class MarketProductPreflightTests(unittest.TestCase):
         self.assertIs(False, entry["Rights"]["WriterEnabled"])
         self.assertEqual(2, len(entry["SourceEvidence"]))
         self.assertEqual(
-            "data-canonical/nfl/identities/provider-mappings.json",
+            "data-source/nfl/identities/provider-mappings.json",
             entry["Dependencies"]["CanonicalMappingFile"],
         )
         self.assertFalse(market.candidate_path(self.root, DATASET, 2026).exists())
