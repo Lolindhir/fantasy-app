@@ -96,5 +96,59 @@ class ManagerHistory(unittest.TestCase):
         self.assertTrue({"manager-award-history", "manager-week-award-history"} <= ids)
 
 
+
+
+class ManagerDeliveryRows(unittest.TestCase):
+    """C5 P5: the App carries published manager aggregation rows unchanged (constructed data)."""
+    LEAGUE = "league-x"
+
+    def _aggregation(self, counts_by_owner, counted):
+        from derived_data_lib.league_awards import history
+        rows = []
+        for owner, counts in counts_by_owner.items():
+            total = sum(counts.values())
+            rows.append({"SubjectKey": history._key(history.MANAGER_GROUPING, owner, self.LEAGUE),
+                         "Subject": {"OwnerID": owner, "TeamID": 1, "Season": 2026}, "Count": total,
+                         "Counts": {name: counts.get(name, 0) for name in counted},
+                         "OccurrenceRefs": [{}] * total, "Metrics": []})
+        return {"GroupingRuleID": history.MANAGER_GROUPING, "RuleID": manager_history_v1.MODEL_ID, "Rows": rows}
+
+    def test_rows_keep_published_order_and_counts(self):
+        from derived_data_lib.league_awards import history
+        counted = catalog.MANAGER_WEEK_DEFINITIONS
+        aggregation = self._aggregation({"b": {"best-manager": 3}, "a": {"best-coach": 5}}, counted)
+        rows = history._render_manager_rows(aggregation, self.LEAGUE, counted)
+        self.assertEqual([r["OwnerID"] for r in rows], ["b", "a"])
+        self.assertEqual(rows[1]["Counts"], {"best-manager": 0, "best-coach": 5})
+        self.assertEqual(rows[1]["Count"], 5)
+
+    def test_contradicting_total_aborts(self):
+        from derived_data_lib.league_awards import history
+        counted = catalog.MANAGER_WEEK_DEFINITIONS
+        aggregation = self._aggregation({"a": {"best-manager": 2}}, counted)
+        aggregation["Rows"][0]["Count"] = 3
+        with self.assertRaises(ValueError):
+            history._render_manager_rows(aggregation, self.LEAGUE, counted)
+
+    def test_wrong_owner_key_aborts(self):
+        from derived_data_lib.league_awards import history
+        counted = catalog.MANAGER_WEEK_DEFINITIONS
+        aggregation = self._aggregation({"a": {"best-manager": 2}}, counted)
+        aggregation["Rows"][0]["Subject"]["OwnerID"] = "other"
+        with self.assertRaises(ValueError):
+            history._render_manager_rows(aggregation, self.LEAGUE, counted)
+
+    def test_weekly_rows_absent_without_aggregation(self):
+        from derived_data_lib.league_awards import history
+        self.assertIsNone(history.render_weekly_manager_rows({"CanonicalLeagueID": self.LEAGUE, "Aggregations": []}))
+
+    def test_weekly_rows_rendered_from_summary(self):
+        from derived_data_lib.league_awards import history
+        counted = catalog.MANAGER_WEEK_DEFINITIONS
+        aggregation = {**self._aggregation({"a": {"best-coach": 2}}, counted), "DefinitionID": "manager-week-award-history"}
+        rows = history.render_weekly_manager_rows({"CanonicalLeagueID": self.LEAGUE, "Aggregations": [aggregation]})
+        self.assertEqual([r["OwnerID"] for r in rows], ["a"])
+
+
 if __name__ == "__main__":
     unittest.main()
