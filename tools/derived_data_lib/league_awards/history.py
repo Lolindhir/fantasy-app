@@ -118,6 +118,30 @@ def _manager_aggregation(definition: str, counted: tuple[str, ...], refs: list[d
     return _aggregation(definition, manager_history_v1.MODEL_ID, period, MANAGER_GROUPING, coverage, rows, [])
 
 
+def _render_manager_rows(aggregation: dict, league: str, counted: tuple[str, ...]) -> list[dict]:
+    """App rows of a persisted manager aggregation in published rank order.
+
+    Validates identity and arithmetic of the published rows; it neither sorts nor reduces.
+    Names and avatars are resolved by the consumer from the season identity of Subject.
+    """
+    if aggregation["GroupingRuleID"] != MANAGER_GROUPING or aggregation["RuleID"] != manager_history_v1.MODEL_ID:
+        raise ValueError("Wrong manager aggregation rule")
+    rows, seen = [], set()
+    for row in aggregation["Rows"]:
+        owner = row["SubjectKey"]["ID"]
+        subject = row["Subject"]
+        if (row["SubjectKey"] != _key(MANAGER_GROUPING, owner, league) or owner in seen
+                or subject.get("OwnerID") != owner or set(row["Counts"]) != set(counted)
+                or any(type(v) is not int or v < 0 for v in row["Counts"].values())
+                or type(row["Count"]) is not int or row["Count"] != sum(row["Counts"].values())
+                or len(row["OccurrenceRefs"]) != row["Count"]):
+            raise ValueError("Manager aggregation row contradiction")
+        seen.add(owner)
+        rows.append({"OwnerID": owner, "Subject": deepcopy(subject), "Count": row["Count"],
+                     "Counts": dict(row["Counts"])})
+    return rows
+
+
 def _season_manager_refs(document: dict) -> list[dict]:
     definitions = set(catalog.MANAGER_SEASON_DEFINITIONS)
     return [_occurrence(result, winner) for result in document["Results"]
@@ -424,6 +448,18 @@ def render_player_history(manifest: dict, summary: dict, documents: dict[int, di
     return {"SchemaVersion": 1, "Awards": list(aliases), "Seasons": seasons, "Leaders": leaders, "Players": players}
 
 
+def render_weekly_manager_rows(summary: dict) -> list[dict] | None:
+    """Additive App rows (ADR-112, C5 P5): weekly Best Manager / Best Coach counts per manager, as published.
+
+    Kept apart from render_player_history so the legacy player delivery stays byte-compatible with its oracle.
+    None when the persisted history carries no manager aggregation.
+    """
+    manager = next((a for a in summary["Aggregations"] if a["DefinitionID"] == "manager-week-award-history"), None)
+    if manager is None:
+        return None
+    return _render_manager_rows(manager, summary["CanonicalLeagueID"], catalog.MANAGER_WEEK_DEFINITIONS)
+
+
 def render_player_leader_reasons(document: dict) -> dict[str, str]:
     """Result-specific App text only; consume the already validated legacy leaders.
 
@@ -584,7 +620,8 @@ def render_season_history_app(summary: dict, documents: dict[int, dict]) -> dict
     for aggregation in summary["Aggregations"]:
         key, rule = aggregation["DefinitionID"], aggregation["RuleID"]
         if key == "manager-award-history":
-            # Additive manager view; the legacy App delivery has no field for it (ADR-112).
+            # Additive manager view (ADR-112, C5 P5): published rows are carried, never recounted.
+            result["ManagerAwards"] = _render_manager_rows(aggregation, league, catalog.MANAGER_SEASON_DEFINITIONS)
             continue
         if key == "award-legend":
             seen = set()

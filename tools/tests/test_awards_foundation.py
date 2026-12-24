@@ -468,6 +468,7 @@ class ScratchPartitionTests(unittest.TestCase):
                 target = root / "public" / "data" / "PlayerAwardHistory.json"
                 actual = json.loads(target.read_text())
                 self.assertEqual({}, actual.pop("LeaderReasons"))  # no names in this resolver fixture
+                actual.pop("Managers", None)  # additive manager rows (C5 P5) are covered in test_awards_v4_manager
                 self.assertEqual(expected, actual)
                 before = target.read_bytes()
                 writer = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
@@ -524,6 +525,7 @@ class ScratchPartitionTests(unittest.TestCase):
                 before_stamps = stamps.read_bytes()
                 actual = json.loads(before)
                 self.assertEqual({}, actual.pop("LeaderReasons"))
+                actual.pop("Managers", None)  # additive manager rows (C5 P5), see test_awards_v4_manager
                 self.assertEqual(expected, actual)
                 self.assertEqual(2, len(actual["Seasons"]))
                 self.assertGreater(sum(p["Total"] for p in actual["Players"]), 0)
@@ -668,6 +670,7 @@ class ScratchPartitionTests(unittest.TestCase):
                     deliver(3)
                     result = json.loads(target.read_text())
                     self.assertEqual({}, result.pop("LeaderReasons"))
+                    result.pop("Managers", None)  # additive manager rows (C5 P5)
                     expected = weekly_recaps.player_award_history(
                         {year: candidate(year, source_receipts=True)[1] for year in years}, lambda pid, year: {})
                     self.assertEqual(expected, result)
