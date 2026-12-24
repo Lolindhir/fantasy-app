@@ -51,6 +51,10 @@ class LeagueRoutingError(ValueError):
     """League facts found on the wrong or on both routes (fail closed)."""
 
 
+# Only fixed pre-M4b-4 replay checkouts (Deep historical replay) set this; production never does.
+LEAGUES_ROUTE_LEGACY = False
+
+
 def league_source_dir(repo_root: Path) -> Path:
     """Single owner of the canonical league facts root (``data-canonical/leagues``).
 
@@ -58,6 +62,8 @@ def league_source_dir(repo_root: Path) -> Path:
     legacy tree cannot be read by accident or silently diverge.
     """
     legacy = repo_root / DATA_SOURCE_ROOT / LEAGUES_DIRNAME
+    if LEAGUES_ROUTE_LEGACY:
+        return legacy
     if legacy.exists():
         raise LeagueRoutingError(f"League facts on the legacy route: {legacy.as_posix()} (expected {LEAGUES_CANONICAL_RELATIVE})")
     return repo_root / DATA_CANONICAL_ROOT / LEAGUES_DIRNAME
