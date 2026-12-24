@@ -58,8 +58,11 @@ def build_season_family(repo_root: Path, league: str, lineage: dict, current: in
         statistics = read_season_statistics(data_derived_dir(repo_root), league, season) if (
             models["Awards"] != "awards-v1") else None
         team_weeks = None
-        if models["Awards"] in catalog.AGGREGATE_MODELS:
+        if catalog.model_has(models["Awards"], "NEEDS_TEAM_WEEK_WINNERS"):
             twp_root = data_derived_dir(repo_root) / "team-week-performance" / league / str(season)
+            if not twp_root.is_dir():
+                # A whole missing season directory is a broken checkout/profile, never a legitimate gap (review A1).
+                raise ValueError(f"team-week-performance directory missing for {league} {season}: {twp_root}")
             team_weeks = {week: _optional(twp_root / f"{week:02d}.json")
                           for week in range(finality["StartWeek"], finality["PlayoffStartWeek"])}
         docs[season] = partitions.build_season(

@@ -32,6 +32,8 @@ KIND = "awards"
 NEEDS_SEASON_STATISTICS = True
 #: The assembly passes the weekly Best Manager/Best Coach facts to ``select_manager_awards`` for models with this marker.
 NEEDS_TEAM_WEEK_WINNERS = True
+#: awards-v4 keeps the awards-v3 evidence metrics.
+HAS_V3_METRICS = True
 
 PARAMS = MappingProxyType({
     **v3.PARAMS,

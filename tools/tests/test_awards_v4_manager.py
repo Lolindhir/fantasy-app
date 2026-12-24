@@ -80,6 +80,13 @@ class ManagerHistory(unittest.TestCase):
         with self.assertRaises(ValueError):
             manager_history_v1.compute([("o", "z")], ("x",))
 
+    def test_capability_markers_not_model_id_lists(self):
+        self.assertTrue(catalog.model_has("awards-v4", "NEEDS_TEAM_WEEK_WINNERS"))
+        self.assertFalse(catalog.model_has("awards-v3", "NEEDS_TEAM_WEEK_WINNERS"))
+        self.assertTrue(catalog.model_has("awards-v3", "HAS_V3_METRICS"))
+        self.assertTrue(catalog.model_has("awards-v4", "HAS_V3_METRICS"))
+        self.assertFalse(catalog.model_has("awards-v2", "HAS_V3_METRICS"))
+
     def test_registry_and_catalog(self):
         registry.get_model("manager-history-v1", selection=registry.FIXED)
         registry.get_model("awards-v4", selection=registry.SELECTABLE)

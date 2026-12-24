@@ -11,7 +11,7 @@ from typing import Any, Mapping
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from copy import deepcopy
 
-from .catalog import AGGREGATE_ALIASES, SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, render_variant_text
+from .catalog import AGGREGATE_ALIASES, SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, model_has, render_variant_text
 from .contracts import Scope, TeamWitnesses, make_result, metric, winner
 
 _SEASON_META = {
@@ -23,7 +23,6 @@ _SEASON_META = {
     "most-improved": ("RegularSeason", "1F4AA"),
 }
 # Models that carry the awards-v3 evidence metrics (league-adjusted delta, surplus withstood).
-_V3_METRIC_MODELS = frozenset({"awards-v3", "awards-v4"})
 _AGGREGATE_DEFINITIONS = tuple(key for _, key in AGGREGATE_ALIASES)
 _TEAM_AWARDS = (
     ("BestManager", "best-manager", (("PotentialPoints", "potential-points", "points"),)),
@@ -107,12 +106,12 @@ def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
         if key == "overperformer" and rule != "awards-v1":
             metrics.extend(_values(stats.get(team_id, {}), (("ProjectionDelta", "projection-delta", "points"),
                                                             ("ProjectionGames", "projection-games", "games"))))
-            if rule in _V3_METRIC_MODELS:
+            if model_has(rule, "HAS_V3_METRICS"):
                 metrics.append(metric("league-adjusted-projection-delta", None, "points"))
         if key == "brick-wall" and rule != "awards-v1":
             metrics.extend(_values(stats.get(team_id, {}), (("AboveAverageOpponentWins", "above-average-opponent-wins", "games"),
                                                             ("AboveAverageOpponents", "above-average-opponents", "games"))))
-            if rule in _V3_METRIC_MODELS:
+            if model_has(rule, "HAS_V3_METRICS"):
                 metrics.append(metric("opponent-surplus-withstood", None, "points"))
         period = scope.period(scope="mixed" if key == "clutch-peaker" else "regular-season")
         found[key] = make_result(scope, key, rule, period, "awarded",

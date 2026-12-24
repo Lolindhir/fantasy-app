@@ -17,7 +17,13 @@ _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _HEX = re.compile(r"[0-9A-F]{1,6}")
 _SEASON_MODELS = ("awards-v1", "awards-v2", "awards-v3", "awards-v4")
 # Aggregate season awards that exist only from this model on (ADR-112); they are selected from the weekly team awards.
-AGGREGATE_MODELS = ("awards-v4",)
+AGGREGATE_MODELS = ("awards-v4",)  # documentation only; code asks model_has() for the capability markers
+
+
+def model_has(model_id: str, marker: str) -> bool:
+    """Capability marker of a selectable awards model (e.g. NEEDS_TEAM_WEEK_WINNERS, HAS_V3_METRICS)."""
+    from ..models import registry
+    return bool(getattr(registry.get_model(model_id, selection=registry.SELECTABLE), marker, False))
 # Definitions counted per manager (ADR-112); the order is the fixed column order of the history rows.
 MANAGER_SEASON_DEFINITIONS = ("manager-of-the-season", "coach-of-the-season", "champion", "runner-up",
                               "third-place", "regular-season-winner")

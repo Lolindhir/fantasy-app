@@ -90,7 +90,7 @@ def _statistics_projection(statistics: dict | None, model: str) -> dict | None:
         raise ValueError("Unsupported season-statistics contract for legacy award replay")
     rows = _projection(statistics["Teams"], ("TeamID", "ProjectionDelta", "ProjectionGames",
                                              "AboveAverageOpponentWins", "AboveAverageOpponents"))
-    if model in ("awards-v3", "awards-v4"):
+    if catalog.model_has(model, "HAS_V3_METRICS"):
         for row, team in zip(rows, statistics["Teams"]):
             row["GameLog"] = _projection(team.get("GameLog") or [], ("ProjectionDelta", "OpponentTiming", "Result"))
     return {"Models": statistics["Models"], "AsOf": statistics["AsOf"], "Teams": rows}
@@ -266,7 +266,7 @@ def _stats_metrics(results: list[dict], statistics: dict | None) -> None:
         return
     teams = {row["TeamID"]: row for row in statistics["Teams"]}
     for result in results:
-        if result["RuleID"] not in ("awards-v3", "awards-v4") or not result["Winners"]:
+        if not catalog.model_has(result["RuleID"], "HAS_V3_METRICS") or not result["Winners"]:
             continue
         entry = result["Winners"][0]
         if result["DefinitionID"] not in {"overperformer", "brick-wall"}:
@@ -409,7 +409,7 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     results = adapters.season_awards(standings, witness, absent=absent, statistics=statistics)
     _stats_metrics(results, statistics)
     _require(adapters.legacy_season_results(results, witness) == standings["Awards"], "Season award replay parity failure")
-    aggregate = standings["Models"]["Awards"] in catalog.AGGREGATE_MODELS
+    aggregate = catalog.model_has(standings["Models"]["Awards"], "NEEDS_TEAM_WEEK_WINNERS")
     aggregate_regular = [w for w in range(finality["StartWeek"], playoff)]
     if aggregate:
         _require(team_weeks is not None, "Aggregate season awards need the weekly team facts")

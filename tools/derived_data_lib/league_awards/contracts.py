@@ -340,7 +340,8 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                                 expected_weeks: list[int] | None = None,
                                 playoff_week: int | None = None) -> None:
     """Materialized product boundary; generic C1 occurrence fixtures remain reusable."""
-    from .catalog import AGGREGATE_ALIASES, AGGREGATE_MODELS, PLAYER_ALIASES, SEASON_ALIASES
+    from .catalog import AGGREGATE_ALIASES, PLAYER_ALIASES, SEASON_ALIASES
+    from .catalog import model_has as catalog_model_has
 
     validate_season_partition(document, scope)
     weekly = document["Product"] == "weekly-awards"
@@ -501,7 +502,7 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
     else:
         awards = {key for _, key in SEASON_ALIASES}
         placements = {"champion", "runner-up", "third-place", "regular-season-winner"}
-        aggregates = {key for _, key in AGGREGATE_ALIASES} if models["Awards"] in AGGREGATE_MODELS else set()
+        aggregates = {key for _, key in AGGREGATE_ALIASES} if catalog_model_has(models["Awards"], "NEEDS_TEAM_WEEK_WINNERS") else set()
         results = {r["DefinitionID"]: r for r in document["Results"]}
         _require(set(results) == awards | aggregates | placements, "Incomplete season award definitions")
         _require(all(results[key]["RuleID"] == models["Awards"] for key in awards | aggregates)
