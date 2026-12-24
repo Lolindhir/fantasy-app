@@ -43,7 +43,7 @@ from players_league_scoring import (  # noqa: E402,F401
     season_view,
 )
 import canonical_routing
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import league_source_dir
 import canonical_routing
 from league_metadata import LeagueMetadataError, data_meta_root, default_league_id  # noqa: E402
 
@@ -705,7 +705,7 @@ def classify_audited_provider_residual(
 def sleeper_gate(repo_root: Path, league_id: str | None = None) -> dict[str, Any]:
     if league_id is None:
         league_id = default_league_id(data_meta_root(repo_root))
-    seasons_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons"
+    seasons_dir = league_source_dir(repo_root) / league_id / "seasons"
     exact = 0
     compared = 0
     residuals: list[dict[str, Any]] = []

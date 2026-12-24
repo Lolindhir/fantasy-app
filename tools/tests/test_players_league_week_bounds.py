@@ -18,7 +18,7 @@ SEASON = 2030
 
 
 def write(root: Path, structure, final_weeks, incomplete_stats_weeks=()) -> None:
-    league_dir = root / "data-source/leagues" / LEAGUE / "seasons" / str(SEASON)
+    league_dir = root / "data-canonical/leagues" / LEAGUE / "seasons" / str(SEASON)
     league_dir.mkdir(parents=True)
     payload = {} if structure is None else {"WeekStructure": structure}
     (league_dir / "league.json").write_text(json.dumps(payload), encoding="utf-8")

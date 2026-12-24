@@ -71,7 +71,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        manifest_path = root / "data-source" / "leagues" / canonical_league_id / "manifest.json"
+        manifest_path = root / "data-canonical" / "leagues" / canonical_league_id / "manifest.json"
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(
             json.dumps(
@@ -180,7 +180,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             result = persist_canonical_outputs(outputs)
             self.assertGreater(result["CanonicalFilesChanged"], 0)
 
-            season_root = root / "data-source" / "leagues" / canonical_league_id / "seasons" / "2025"
+            season_root = root / "data-canonical" / "leagues" / canonical_league_id / "seasons" / "2025"
             league = json.loads((season_root / "league.json").read_text(encoding="utf-8"))
             rosters = json.loads((season_root / "rosters.json").read_text(encoding="utf-8"))
             self.assertEqual(league["WeekStructure"]["ObservedPlayoffFormat"], "two-week-rounds")
@@ -269,7 +269,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             )
             league_path = (
                 root
-                / "data-source"
+                / "data-canonical"
                 / "leagues"
                 / canonical_league_id
                 / "seasons"
@@ -342,7 +342,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             registry = load_league_registry(root)
             resolver = PlayerMappingResolver.load(root)
             persist_canonical_outputs(plan_canonical_materialization(root, canonical_league_id, registry, resolver))
-            season_root = root / "data-source" / "leagues" / canonical_league_id / "seasons" / "2025"
+            season_root = root / "data-canonical" / "leagues" / canonical_league_id / "seasons" / "2025"
             transaction = json.loads((season_root / "transactions" / "week-3.json").read_text(encoding="utf-8"))[0]
             draft_result = json.loads((season_root / "drafts.json").read_text(encoding="utf-8"))[0]
             self.assertTrue(transaction["CanonicalLeagueTransactionID"].startswith("clt-"))

@@ -28,7 +28,7 @@ SINGLE_SCOPES = (
 REQUIRED_INPUTS = (
     "data-source/league-registry.json",
     "data-meta",
-    "data-source/leagues",
+    "data-canonical/leagues",
     "data-source/providers/sleeper",
     "data-canonical/nfl/schedules",
     "data-source/nfl/identities",
@@ -48,7 +48,7 @@ def _copy_inputs(target: Path) -> None:
 
 def _remove_current_canonical_outputs(root: Path) -> None:
     """Delete the canonical current-season outputs so the run has to rewrite them."""
-    for league_dir in (root / "data-source" / "leagues").glob("*/seasons"):
+    for league_dir in (root / "data-canonical" / "leagues").glob("*/seasons"):
         seasons = sorted(p for p in league_dir.iterdir() if p.is_dir() and p.name.isdigit())
         if not seasons:
             continue
@@ -62,7 +62,7 @@ def _remove_current_canonical_outputs(root: Path) -> None:
 
 
 def _tree(root: Path) -> dict[str, bytes]:
-    base = root / "data-source" / "leagues"
+    base = root / "data-canonical" / "leagues"
     return {
         str(path.relative_to(base)): path.read_bytes()
         for path in sorted(base.rglob("*"))
@@ -199,7 +199,7 @@ class SourceValidationSparseCheckoutContracts(unittest.TestCase):
         self.assertEqual(
             {
                 "tools", ".github/workflows", "data-meta",
-                "data-source/leagues", "data-source/providers/sleeper",
+                "data-canonical/leagues", "data-source/providers/sleeper",
                 "data-canonical/nfl/schedules", "data-source/nfl/identities",
             }, selected,
         )
@@ -249,7 +249,7 @@ class SourceValidationSparseCheckoutContracts(unittest.TestCase):
             "tools/tests/test_league_source_current_scope.py",
             "data-source/league-registry.json",
             "data-meta/nfl-reise/metadata.json",
-            "data-source/leagues/nfl-reise/manifest.json",
+            "data-canonical/leagues/nfl-reise/manifest.json",
             "data-canonical/nfl/schedules/2026.json",
             "data-source/nfl/identities/players.json",
             "data-source/providers/sleeper",
@@ -276,7 +276,7 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
     def test_profile_covers_inputs_and_writes_and_excludes_history(self) -> None:
         profile = self._profile()
         for required in (
-            "/tools/", "/data-meta/", "/data-source/leagues/", "/data-source/providers/sleeper/",
+            "/tools/", "/data-meta/", "/data-canonical/leagues/", "/data-source/providers/sleeper/",
             "/data-canonical/nfl/schedules/", "/data-source/nfl/identities/", "/data-source/_sync/",
             "/data-source/*.json",
         ):
@@ -302,7 +302,7 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
             self._git(seed, "init", "-q", "-b", "main")
             for rel, body in {
                 "tools/a.py": "x", "data-meta/m.json": "{}", "data-source/league-registry.json": "{}",
-                "data-source/leagues/l/seasons/2026/league.json": "{}",
+                "data-canonical/leagues/l/seasons/2026/league.json": "{}",
                 "data-source/providers/sleeper/leagues/1/league.json": "{}",
                 "data-source/_sync/keep.json": "{}",
                 "data-canonical/nfl/player-stats/2001.json": "history",
@@ -334,15 +334,15 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
             helper = [sys.executable, str(REPO / "tools" / "git_transient.py")]
 
             # competing writer pushes first
-            (b / "data-source/leagues/l/seasons/2026/league.json").write_text('{"b":1}')
-            self._git(b, "add", "-A", "--", "data-source/leagues", "data-source/_sync")
+            (b / "data-canonical/leagues/l/seasons/2026/league.json").write_text('{"b":1}')
+            self._git(b, "add", "-A", "--", "data-canonical/leagues", "data-source/_sync")
             self._git(b, "commit", "-q", "-m", "b")
             self._git(b, "push", "-q", url, "HEAD:main")
 
             # writer a: stale base -> race -> reset_to_main -> rebuild -> push
             def write_and_commit():
                 (a / "data-source/providers/sleeper/leagues/1/league.json").write_text('{"a":1}')
-                self._git(a, "add", "-A", "--", "data-source/providers/sleeper/leagues", "data-source/leagues")
+                self._git(a, "add", "-A", "--", "data-source/providers/sleeper/leagues", "data-canonical/leagues")
                 self._git(a, "commit", "-q", "-m", "a")
 
             write_and_commit()
@@ -353,8 +353,8 @@ class SyncSparseGitMechanicsTest(unittest.TestCase):
             self.assertEqual(0, fetch.returncode, fetch.stderr)
             self._git(a, "reset", "-q", "--hard", "FETCH_HEAD")
             self._git(a, "clean", "-fdq", "--", "data-source/providers/sleeper/leagues",
-                      "data-source/leagues", "data-source/_sync")
-            self.assertEqual('{"b":1}', (a / "data-source/leagues/l/seasons/2026/league.json").read_text())
+                      "data-canonical/leagues", "data-source/_sync")
+            self.assertEqual('{"b":1}', (a / "data-canonical/leagues/l/seasons/2026/league.json").read_text())
             self.assertFalse((a / "data-canonical/nfl/player-stats").exists())
             write_and_commit()
             ok = subprocess.run(helper + ["push", url, "HEAD:main"], cwd=a, capture_output=True, text=True)

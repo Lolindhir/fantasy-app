@@ -65,7 +65,7 @@ def fixed_seasonal_dataset(root: Path, dataset_id: str) -> Dataset:
 
 
 def write_league(root: Path, season: int) -> None:
-    path = root / "data-source/leagues/test-league/manifest.json"
+    path = root / "data-canonical/leagues/test-league/manifest.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(

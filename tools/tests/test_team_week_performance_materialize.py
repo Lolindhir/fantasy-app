@@ -15,7 +15,7 @@ if str(TOOLS) not in sys.path:
 from team_week_performance_materialize import (  # noqa: E402
     discover_finalized_weeks, materialize_all_finalized, materialize, verify_pwf_actual_parity,
 )
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, DATA_META_ROOT  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, DATA_META_ROOT  # noqa: E402
 from team_week_performance import build_team_week_performance, output_path  # noqa: E402
 from weekly_lineup_optimizer import StartingSlot  # noqa: E402
 from derived_data_lib.weekly_recaps import team_awards  # noqa: E402
@@ -139,7 +139,7 @@ class BatchMaterializerTests(unittest.TestCase):
         self.root = Path(t.name)
 
     def season(self, year: int, start: int, end: int, scored: int) -> None:
-        folder = self.root / DATA_SOURCE_ROOT / "leagues/nfl-reise/seasons" / str(year)
+        folder = self.root / DATA_CANONICAL_ROOT / "leagues/nfl-reise/seasons" / str(year)
         folder.mkdir(parents=True)
         (folder / "league.json").write_text(json.dumps({
             "CanonicalLeagueID": "nfl-reise", "Season": year,
@@ -153,7 +153,7 @@ class BatchMaterializerTests(unittest.TestCase):
         meta = self.root / DATA_META_ROOT / "nfl-reise"
         meta.mkdir(parents=True)
         (meta / "metadata.json").write_text("{}", encoding="utf-8")
-        folder = self.root / DATA_SOURCE_ROOT / "leagues/nfl-reise"
+        folder = self.root / DATA_CANONICAL_ROOT / "leagues/nfl-reise"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "manifest.json").write_text(json.dumps({
             "CanonicalLeagueID": "nfl-reise", "Seasons": [{"Season": year} for year in years],
@@ -248,7 +248,7 @@ class BatchMaterializerTests(unittest.TestCase):
         only candidate discovery and independent finality/PWF preflight are stubbed.
         """
         def write_source(week: int, bench_points: int) -> None:
-            path = (self.root / DATA_SOURCE_ROOT / "leagues/nfl-reise/seasons/2026"
+            path = (self.root / DATA_CANONICAL_ROOT / "leagues/nfl-reise/seasons/2026"
                     / "matchups" / f"week-{week}.json")
             path.parent.mkdir(parents=True, exist_ok=True)
             starter, bench = f"w{week}-starter", f"w{week}-bench"
@@ -271,7 +271,7 @@ class BatchMaterializerTests(unittest.TestCase):
 
         def checked(root: Path, league: str, season: int, week: int, *,
                     require_pwf: bool = False) -> tuple[dict, dict]:
-            path = (root / DATA_SOURCE_ROOT / "leagues" / league / "seasons"
+            path = (root / DATA_CANONICAL_ROOT / "leagues" / league / "seasons"
                     / str(season) / "matchups" / f"week-{week}.json")
             rows = json.loads(path.read_text(encoding="utf-8"))
             positions = {
@@ -292,7 +292,7 @@ class BatchMaterializerTests(unittest.TestCase):
             return model, {"State": "not-available"}
 
         def published_potential(week: int) -> float:
-            path = (self.root / DATA_SOURCE_ROOT / "leagues/nfl-reise/seasons/2026"
+            path = (self.root / DATA_CANONICAL_ROOT / "leagues/nfl-reise/seasons/2026"
                     / "matchups" / f"week-{week}.json")
             rows = json.loads(path.read_text(encoding="utf-8"))
             result = team_awards(self.root, "nfl-reise", 2026, week, rows, {"1"})

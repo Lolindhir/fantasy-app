@@ -165,7 +165,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             snapshot = build_canonical_ownership_snapshot(
                 root, canonical_league_id="test-league", season=2026
             )
-            path = root / "data-source/leagues/test-league/seasons/2026/members.json"
+            path = root / "data-canonical/leagues/test-league/seasons/2026/members.json"
             members = json.loads(path.read_text(encoding="utf-8"))
             members[0]["Metadata"].pop("team_name")
             path.write_text(json.dumps(members), encoding="utf-8")
@@ -223,7 +223,8 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             None,
         )
         self.assertIsNotNone(roster_source)
-        roster_path = root / roster_source["path"]
+        # #1618 M4b-4: published labels keep data-source/leagues until the next regeneration.
+        roster_path = root / roster_source["path"].replace("data-source/leagues/", "data-canonical/leagues/")
         current_roster_hash = sha256(roster_path.read_text(encoding="utf-8"))
         if roster_source.get("content_sha256") != current_roster_hash:
             self.skipTest(
@@ -457,7 +458,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/manifest.json",
+            root / "data-canonical/leagues/test-league/manifest.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "CurrentCanonicalLeagueSeasonID": "test-league-2026",
@@ -470,7 +471,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/league.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "Season": 2026,
@@ -478,7 +479,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/members.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/members.json",
             [
                 {
                     "CanonicalLeagueMemberID": "member-1",
@@ -499,7 +500,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             ],
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/rosters.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/rosters.json",
             [
                 self._canonical_roster(
                     "member-1",

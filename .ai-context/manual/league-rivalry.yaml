@@ -39,7 +39,7 @@ bracketLabel:
     consolation: losers-bracket game
     unclassified: playoff-stage matchup that cannot be assigned to exactly one bracket game (no game in the round window for the roster pair, more than one, unknown round format, week outside the rounds, unresolved roster IDs)
     null: regular-season matchup
-  sources: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/winners-bracket.json and losers-bracket.json (Round, Match, Placement, Team1/Team2CanonicalLeagueRosterID) plus league.json WeekStructure (PlayoffStartWeek, PlayoffRoundType, PlayoffRoundCount)
+  sources: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/winners-bracket.json and losers-bracket.json (Round, Match, Placement, Team1/Team2CanonicalLeagueRosterID) plus league.json WeekStructure (PlayoffStartWeek, PlayoffRoundType, PlayoffRoundCount)
   rule: >-
     A round maps to its weeks through PlayoffRoundType (Sleeper playoff_round_type): 0 one week per round, 1 one week per round except a two-week final round,
     2 two weeks per round. A matchup belongs to a bracket game when the round window of its week contains the game and the canonical roster pair is the pair of the game.

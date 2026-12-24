@@ -24,7 +24,7 @@ class HistoricalPWFBatchTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        league_dir = self.root / "data-source/leagues/nfl-reise"
+        league_dir = self.root / "data-canonical/leagues/nfl-reise"
         season_dir = league_dir / "seasons/2026"
         season_dir.mkdir(parents=True)
         (league_dir / "manifest.json").write_text(json.dumps({
@@ -115,7 +115,7 @@ class HistoricalPWFBatchTests(unittest.TestCase):
             discover_scored_weeks(self.root, weeks=[6])
 
 
-@unittest.skipUnless((REPO_ROOT / "data-source/leagues/nfl-reise/manifest.json").is_file(),
+@unittest.skipUnless((REPO_ROOT / "data-canonical/leagues/nfl-reise/manifest.json").is_file(),
                      "Canonical league sources are required for historical PWF smoke tests")
 class RealHistoricalPWFBatchTests(unittest.TestCase):
     @deep_only("real-source PWF reconstruction (~25 s)")

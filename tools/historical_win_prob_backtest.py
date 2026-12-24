@@ -25,7 +25,7 @@ TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import league_source_dir  # noqa: E402
 from league_matchup_roster_sources import partition_path, read_partition  # noqa: E402
 from derived_data_lib.fantasy_game_context import canonical_matchup_facts  # noqa: E402
 from derived_data_lib.weekly_recaps import resolve_weekly_recaps  # noqa: E402
@@ -37,7 +37,7 @@ BANDS = ((50, 60), (60, 70), (70, 80), (80, 101))
 def scored_matchups(repo_root: Path, league_id: str, season: int) -> list[dict[str, Any]]:
     """One row per final matchup with a known chance and a winner: the favorite's chance and whether the favorite won."""
     recap = resolve_weekly_recaps(repo_root, league_id, season)
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     rows: list[dict[str, Any]] = []
     for week in recap["Weeks"]:
         number = week["Week"]

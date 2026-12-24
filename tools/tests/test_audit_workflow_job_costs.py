@@ -524,7 +524,7 @@ class G5SourceSyncTwoPhaseReceiptTests(unittest.TestCase):
                     "author": {"email": "41898282+github-actions[bot]@users.noreply.github.com"},
                     "committer": {"date": "2026-11-05T03:37:20Z"},
                 },
-                "files": [{"filename": "data-source/leagues/nfl-reise/seasons/2026/matchups/week-10.json"},
+                "files": [{"filename": "data-canonical/leagues/nfl-reise/seasons/2026/matchups/week-10.json"},
                           {"filename": "data-source/_sync/league-refresh-witnesses/nfl-reise/2026-week-08.json"}],
             },
         }

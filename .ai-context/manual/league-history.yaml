@@ -42,7 +42,7 @@ identity:
   transactionsFile: CanonicalLeagueID + Season; entry identity is TransactionID (Sleeper transaction ID for provider rows, the ID rule of the former TransactionUtils.psm1::Get-ManualTransactionID, now in league_transactions.py for manual-only rows).
   draftsFile: CanonicalLeagueID + Season; entry identity is DraftKey (<Season>_<DraftCode>), pick identity is PickKey (<DraftKey>_R<Round>_OO<OriginalOwnerRosterID>) exactly as in draft-identity.yaml.
   seasonScope:
-    transactions: every season in data-source/leagues/<CanonicalLeagueID>/manifest.json (completed seasons and the current season).
+    transactions: every season in data-canonical/leagues/<CanonicalLeagueID>/manifest.json (completed seasons and the current season).
     drafts: >
       every manifest season that has at least one draft, plus every later season that
       holds a configured open draft. The set of open future seasons is derived from
@@ -183,7 +183,7 @@ materializationOrder:
 
 inputs:
   canonicalLeagueFacts:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, rosters.json, members.json, transactions/week-*.json, drafts.json and draft picks / traded picks)
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, rosters.json, members.json, transactions/week-*.json, drafts.json and draft picks / traded picks)
     adapters: tools/transaction_canonical_consumer.py, tools/transaction_canonical_shadow.py, tools/draft_canonical_consumer.py
   leagueMetadata:
     owner: data-meta/<CanonicalLeagueID>/metadata.json (ADR-054)

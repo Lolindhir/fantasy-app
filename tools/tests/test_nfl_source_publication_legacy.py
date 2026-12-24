@@ -233,7 +233,7 @@ class LegacyPublicationTests(unittest.TestCase):
             "data-source/providers/sleeper/leagues/123/rosters.json": set(),
             "data-source/providers/sleeper/leagues/123/matchups/01.json": set(),
             "data-source/providers/sleeper/players/raw-latest.json": {"full", "game-finality"},
-            "data-source/leagues/test/manifest.json": {"full", "game-finality", "injuries"},
+            "data-canonical/leagues/test/manifest.json": {"full", "game-finality", "injuries"},
         }
         for path, input_scopes in paths.items():
             previous = self.git("rev-parse", "HEAD").strip()
@@ -292,8 +292,8 @@ class LegacyPublicationTests(unittest.TestCase):
         end = workflow.index("          # Returns 0 after a successful push.", start)
         setup = "reviewed_migration=true\n" + workflow[start:end]
         paths = (
-            "data-source/leagues/test/seasons/2026/members.json",
-            "data-source/leagues/test/seasons/2026/rosters.json",
+            "data-canonical/leagues/test/seasons/2026/members.json",
+            "data-canonical/leagues/test/seasons/2026/rosters.json",
             "data-source/market/unrelated-to-identity.json",
             "data-canonical/nfl/combine/2024.json",
             "data-derived/player-valuation/test/2026/snapshot.json",
@@ -337,7 +337,7 @@ class LegacyPublicationTests(unittest.TestCase):
         for race, path, digest_ok in (
             ("audit", "fantasy-management/generated/operations/external-signal-relevance.json", True),
             ("valuation", "data-derived/player-valuation/test/2026/latest.json", True),
-            ("league", "data-source/leagues/test/seasons/2026/rosters.json", True),
+            ("league", "data-canonical/leagues/test/seasons/2026/rosters.json", True),
             ("inventory", "data-source/market/unrelated.json", True),
             ("canonical-inventory", "data-canonical/nfl/combine/2024.json", True),
             ("unrelated", "unrelated-ui.md", True),

@@ -24,7 +24,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import canonical_routing  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_SOURCE_ROOT, league_source_dir  # noqa: E402
 from derived_data_lib.player_valuation import GameRef, PlayerBasis  # noqa: E402
 from historical_fantasy_scoring import read_json  # noqa: E402
 from nfl_source_data_lib.teams import NflTeamRegistry  # noqa: E402
@@ -66,7 +66,7 @@ class SeasonSource:
 
 
 def league_manifest(repo_root: Path, league_id: str) -> dict[str, Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "manifest.json"
+    path = league_source_dir(repo_root) / league_id / "manifest.json"
     if not path.is_file():
         raise SourceError(f"League manifest missing: {path}")
     return read_json(path)
@@ -81,7 +81,7 @@ def current_season(manifest: dict[str, Any]) -> int:
 
 
 def team_count(repo_root: Path, league_id: str, season: int) -> int:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     count = (read_json(path).get("Settings") or {}).get("num_teams")
     if isinstance(count, bool) or not isinstance(count, int) or count < 1:
         raise SourceError(f"Settings.num_teams must be a positive integer in {path}")

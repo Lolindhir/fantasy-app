@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import canonical_routing
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_DERIVED_ROOT, league_source_dir
 from league_matchup_roster_sources import partition_dir, partition_path
 
 from .matchup_context import (
@@ -1008,7 +1008,7 @@ def resolve_historical_season(
 
     from .decision_windows import make_team_key
 
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league_file = season_dir / "league.json"
     roster_dir = canonical_routing.week_partition_dir(repo_root, canonical_routing.ROSTER_DATASET, season) or Path("/nonexistent-weekly-rosters")
     if not league_file.is_file() or not partition_dir(season_dir).is_dir() or not roster_dir.is_dir():
@@ -1087,7 +1087,7 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
         lifecycle = resolve_lifecycle(repo_root, league_id, season, at_utc)
     except (DecisionWindowsError, LifecycleError) as exc:
         raise MatchupContextError(str(exc)) from exc
-    league = _read(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
+    league = _read(league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
     week = matchup_load_week(decision_facts, int(lifecycle["LastLeagueWeek"]), _text(value_of(league, "Status")) == "complete")
     if week <= 0 or to_int(value_of(decision_facts, "LineupWeek")) != week:
         return None

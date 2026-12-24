@@ -404,7 +404,7 @@ def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None
     external_signal_timestamp = external_signal_document.get("generated_at") if isinstance(external_signal_document, dict) else None
     canonical_league_root = (
         root
-        / "data-source"
+        / "data-canonical"
         / "leagues"
         / canonical_league_id
     )

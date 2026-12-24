@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import canonical_routing
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_DERIVED_ROOT, league_source_dir
 from league_matchup_roster_sources import (
     MatchupPartitionEmpty, MatchupPartitionMissing, MatchupRosterSourceError, partition_dir, partition_path, read_partition,
     season_dir as league_season_dir,
@@ -685,7 +685,7 @@ def build_matchups_model(
     if at_utc.tzinfo is None:
         raise MatchupContextError("AtUtc must be timezone-aware")
     live_rows = live_rows or []
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league_file = season_dir / "league.json"
     if not league_file.is_file() or not partition_dir(season_dir).is_dir():
         raise MatchupContextError(f"Canonical league matchup source is incomplete for {league_id} season {season}.")
@@ -850,7 +850,7 @@ def resolve_matchups(repo_root: Path, league_id: str, season: int, at_utc: datet
         lifecycle = resolve_lifecycle(repo_root, league_id, season, at_utc)
     except (DecisionWindowsError, LifecycleError) as exc:
         raise MatchupContextError(str(exc)) from exc
-    league = _read(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
+    league = _read(league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
     week = matchup_load_week(decision_facts, int(lifecycle["LastLeagueWeek"]), _text(value_of(league, "Status")) == "complete")
     rows: list[Any] = []
     evidence = week <= 0
@@ -877,7 +877,7 @@ def resolve_playoffs(
 
     from .models.registry import get_model
 
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league_source = _read(season_dir / "league.json", "Canonical league source")
     structure = value_of(league_source, "WeekStructure")
     settings = value_of(league_source, "Settings")

@@ -19,7 +19,7 @@ sys.path.insert(0, str(TOOLS))
 import derived_data  # noqa: E402
 import league_metadata  # noqa: E402
 import player_valuation_sources as sources  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT, data_meta_dir  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir  # noqa: E402
 from derived_data_lib import player_valuation as pv  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
 from derived_data_lib.models.registry import UnknownModelError, get_model  # noqa: E402
@@ -416,7 +416,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
 
     def test_snapshots_satisfy_the_contract_invariants(self) -> None:
         metadata = league_metadata.load_league_metadata(self.league_id, league_metadata.data_meta_root(REPO_ROOT))
-        settings = json.loads((REPO_ROOT / DATA_SOURCE_ROOT / "leagues" / self.league_id / "seasons" / str(self.season) / "league.json").read_text(encoding="utf-8"))["ScoringSettings"]
+        settings = json.loads((REPO_ROOT / DATA_CANONICAL_ROOT / "leagues" / self.league_id / "seasons" / str(self.season) / "league.json").read_text(encoding="utf-8"))["ScoringSettings"]
         for path in self.season_files():
             snapshot = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(int(path.stem.split("-")[1]), snapshot["AsOfFinalScoredWeek"])

@@ -100,7 +100,7 @@ class CalendarTests(unittest.TestCase):
         folder.mkdir(parents=True)
         (folder / "2030.json").write_text(json.dumps({"Season": 2030, "Games": games}), encoding="utf-8")
         if league is not None:
-            target = root / "data-source" / "leagues" / "lg" / "seasons" / "2030"
+            target = root / "data-canonical" / "leagues" / "lg" / "seasons" / "2030"
             target.mkdir(parents=True)
             (target / "league.json").write_text(json.dumps(league), encoding="utf-8")
         return root

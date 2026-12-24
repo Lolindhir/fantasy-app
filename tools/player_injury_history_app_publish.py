@@ -19,7 +19,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, league_source_dir  # noqa: E402
 from identity_resolver import active_token_index  # noqa: E402
 from derived_data_lib.nfl_player_availability import PRODUCT, PRODUCT_VERSION, RESERVE_STATUSES  # noqa: E402
 from league_metadata import data_meta_root, default_league_id  # noqa: E402
@@ -66,7 +66,7 @@ def league_week_caps(repo_root: Path, league_id: str) -> dict[int, int]:
     its value; without league data no cap applies (all regular-season weeks stay).
     """
     caps: dict[int, int] = {}
-    for path in sorted((repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons").glob("*/league.json")):
+    for path in sorted((league_source_dir(repo_root) / league_id / "seasons").glob("*/league.json")):
         if not path.parent.name.isdigit():
             continue
         structure = load_json(path).get("WeekStructure") or {}

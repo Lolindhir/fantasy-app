@@ -122,7 +122,7 @@ jobs:
             /.github/workflow-schedules.json
             /tools/
             /data-meta/
-            /data-source/leagues/
+            /data-canonical/leagues/
             /data-canonical/nfl/schedules/
             /data-canonical/nfl/game-finality/
             /public/data/League.json
@@ -137,7 +137,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for path in tools/league_standings_app_publish.py tools/awards_materialize.py tools/award_catalog_app_publish.py tools/rebuild_and_publish.py .github/scripts/Invoke-GeneratedDataCommit.ps1 data-meta data-source/leagues data-canonical/nfl/schedules data-canonical/nfl/game-finality public/data/League.json public/data/Standings.json public/data/Timestamps.json data-derived/league-standings data-derived/season-statistics; do
+          for path in tools/league_standings_app_publish.py tools/awards_materialize.py tools/award_catalog_app_publish.py tools/rebuild_and_publish.py .github/scripts/Invoke-GeneratedDataCommit.ps1 data-meta data-canonical/leagues data-canonical/nfl/schedules data-canonical/nfl/game-finality public/data/League.json public/data/Standings.json public/data/Timestamps.json data-derived/league-standings data-derived/season-statistics; do
             [[ -e "$path" ]] || { echo "Missing Standings sparse input: $path" >&2; exit 1; }
           done
           echo "- Standings checkout: sparse/blobless profile verified" >> "$GITHUB_STEP_SUMMARY"

@@ -88,5 +88,54 @@ class CanonicalWorkflowPathTests(unittest.TestCase):
         self.assertIn("schedule-odds) [[ \"$path\" == \"$canonical_odds_dir\"/* ]] ;;", guard)
 
 
+class LeagueFamilyWorkflowPathTests(unittest.TestCase):
+    """#1618 M4b-4: the League facts live under data-canonical/leagues; every workflow names that route."""
+
+    WORKFLOWS = ("sync-league-source-data.yml", "nfl-live.yml", "update-games.yml", "sync-nfl-source-data.yml",
+                 "league-live.yml", "sync-nfl-player-availability.yml")
+
+    def test_no_workflow_names_the_legacy_league_route(self):
+        for path in (REPO / ".github" / "workflows").glob("*.yml"):
+            with self.subTest(path=path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"data-source/leagues")
+
+    def test_every_league_workflow_pins_the_canonical_route_positively(self):
+        for name in self.WORKFLOWS:
+            with self.subTest(workflow=name):
+                self.assertIn("data-canonical/leagues", _text(f".github/workflows/{name}"))
+
+    def test_league_writer_admits_only_its_own_roots(self):
+        text = _text(".github/workflows/sync-league-source-data.yml")
+        self.assertIn("git add -A -- data-canonical/leagues data-source/_sync", text)
+        self.assertIn("data-source/providers/sleeper/leagues/*|data-canonical/leagues/*|data-source/_sync/last-league-failure.json)", text)
+        self.assertNotRegex(text, r"data-canonical/nfl/(?!schedules)[a-z-]+/\*")
+
+    def test_nfl_writer_does_not_admit_league_facts(self):
+        guard = _text("tools/nfl_source_data_lib/publication_legacy.sh")
+        self.assertNotIn("data-canonical/leagues", guard)
+        self.assertNotRegex(guard, r"canonical_\w+_dir=\"data-canonical/leagues")
+
+    def test_persisted_labels_keep_the_historical_route(self):
+        sys.path.insert(0, str(REPO / "tools"))
+        import league_matchup_roster_sources as owner
+        from data_roots import LEAGUES_CANONICAL_RELATIVE, LEAGUES_LABEL_ROOT
+        self.assertEqual("data-source/leagues", LEAGUES_LABEL_ROOT)
+        self.assertEqual("data-canonical/leagues", LEAGUES_CANONICAL_RELATIVE)
+        self.assertEqual("data-source/leagues/L/seasons/2025/matchups/week-3.json", owner.matchup_relpath("L", 2025, 3))
+        self.assertIn('f"{DATA_SOURCE_ROOT}/leagues/{scope.league}', _text("tools/derived_data_lib/league_awards/contracts.py"))
+
+    def test_double_route_fails_closed(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "tools"))
+        from data_roots import LeagueRoutingError, league_source_dir
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data-canonical" / "leagues").mkdir(parents=True)
+            self.assertEqual(root / "data-canonical" / "leagues", league_source_dir(root))
+            (root / "data-source" / "leagues").mkdir(parents=True)
+            with self.assertRaises(LeagueRoutingError):
+                league_source_dir(root)
+
+
 if __name__ == "__main__":
     unittest.main()

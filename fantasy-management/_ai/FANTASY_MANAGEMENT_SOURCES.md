@@ -56,13 +56,13 @@ Checkpoint 6P established the fail-closed Canonical League ownership adapter at:
 
 It resolves the active League season from:
 
-- `data-source/leagues/nfl-reise/manifest.json`
+- `data-canonical/leagues/nfl-reise/manifest.json`
 
 and reads the accepted current-season basis facts from:
 
-- `data-source/leagues/nfl-reise/seasons/<season>/league.json`
-- `data-source/leagues/nfl-reise/seasons/<season>/members.json`
-- `data-source/leagues/nfl-reise/seasons/<season>/rosters.json`
+- `data-canonical/leagues/nfl-reise/seasons/<season>/league.json`
+- `data-canonical/leagues/nfl-reise/seasons/<season>/members.json`
+- `data-canonical/leagues/nfl-reise/seasons/<season>/rosters.json`
 
 The stable Fantasy Management `TeamID` remains an application/Fantasy-owned identity. Its bridge to Canonical League data is explicit through
 `fantasy-management/league-context/owner-registry.json -> owners[].canonical_league_member_id`.
@@ -80,7 +80,7 @@ Issue #919 step 6 (2026-10-15) removes `public/data/Players.json` as an input of
 Checkpoint 6R activates the canonical Roster/Reserve/Taxi ownership union for `external-signal-relevance.json`.
 Issue #1263 C8 subsequently removes its last `public/data/League.json` display input: the
 Fantasy Operations presentation adapter `operations_team_display.py` joins stable TeamID/member IDs
-to `data-source/leagues/<CanonicalLeagueID>/seasons/<season>/members.json`, using member
+to `data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/members.json`, using member
 `Metadata.team_name` (or `Team <DisplayName>`) and a presentation-only abbreviation compatible
 with the existing App display convention. Since #1263 C8g, the unused ownership-module App-display enrichment helper has been retired; only an explicitly opt-in `canonical_league_ownership.py --compare-league` CLI shadow still reads `League.json` for validation, never for a productive input. The six current team labels/abbreviations are golden-tested
 against `League.json` but the Operations producer never reads it. League roster ownership

@@ -136,7 +136,7 @@ class KickerStreamingInputTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/leagues/test/manifest.json",
+            "data-canonical/leagues/test/manifest.json",
             {
                 "CanonicalLeagueID": "test",
                 "CurrentCanonicalLeagueSeasonID": "test-2026",
@@ -145,7 +145,7 @@ class KickerStreamingInputTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/leagues/test/seasons/2026/league.json",
+            "data-canonical/leagues/test/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test", "Season": 2026,
                 "Settings": {"num_teams": 2}, "ScoringSettings": self.scoring(),
@@ -162,7 +162,7 @@ class KickerStreamingInputTests(unittest.TestCase):
             },
         )
         self.write_json(
-            root, "data-source/leagues/test/seasons/2026/members.json",
+            root, "data-canonical/leagues/test/seasons/2026/members.json",
             [
                 {
                     "CanonicalLeagueMemberID": f"member-{i}",
@@ -174,7 +174,7 @@ class KickerStreamingInputTests(unittest.TestCase):
             ],
         )
         self.write_json(
-            root, "data-source/leagues/test/seasons/2026/rosters.json",
+            root, "data-canonical/leagues/test/seasons/2026/rosters.json",
             [
                 {
                     "CanonicalLeagueMemberID": f"member-{i}",
@@ -294,7 +294,7 @@ class KickerStreamingInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_path = self.prepare_root(root)
-            path = "data-source/leagues/test/seasons/2026/members.json"
+            path = "data-canonical/leagues/test/seasons/2026/members.json"
             members = json.loads((root / path).read_text(encoding="utf-8"))
             members[0]["Metadata"]["team_name"] = 123
             self.write_json(root, path, members)
@@ -325,7 +325,7 @@ class KickerStreamingInputTests(unittest.TestCase):
             del scoring["xpmiss"]
             self.write_json(
                 root,
-                "data-source/leagues/test/seasons/2026/league.json",
+                "data-canonical/leagues/test/seasons/2026/league.json",
                 {"CanonicalLeagueID": "test", "Season": 2026, "ScoringSettings": scoring},
             )
             with self.assertRaisesRegex(MODULE.KickerStreamingInputError, "xpmiss"):
@@ -337,7 +337,7 @@ class KickerStreamingInputTests(unittest.TestCase):
             config_path = self.prepare_root(root)
             self.write_json(
                 root,
-                "data-source/leagues/test/seasons/2026/league.json",
+                "data-canonical/leagues/test/seasons/2026/league.json",
                 {"CanonicalLeagueID": "test", "Season": 2025, "ScoringSettings": self.scoring()},
             )
             with self.assertRaisesRegex(MODULE.KickerStreamingInputError, "season mismatch"):

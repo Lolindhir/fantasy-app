@@ -36,7 +36,7 @@ from historical_fantasy_scoring import number, read_json, score_record  # noqa: 
 from player_week_fantasy import build_scoring_profile_identity  # noqa: E402
 from players_game_history import GAME_HISTORY_SEASON_TYPES, build_game_histories  # noqa: E402
 import canonical_routing  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import league_source_dir
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 from nfl_source_data_lib.identity_redirect import load_redirect_map  # noqa: E402
 from league_metadata import LeagueMetadataError, data_meta_root, default_league_id  # noqa: E402
@@ -79,7 +79,7 @@ def resolve_league_week_bounds(repo_root: Path, league_id: str, season: int) -> 
 
 
 def league_scoring_settings(repo_root: Path, league_id: str, season: int) -> dict[str, Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     settings = read_json(path).get("ScoringSettings")
     if not isinstance(settings, dict) or not settings:
         raise ValueError(f"No ScoringSettings in {path}")
@@ -87,7 +87,7 @@ def league_scoring_settings(repo_root: Path, league_id: str, season: int) -> dic
 
 
 def league_owned_sleeper_ids(repo_root: Path, league_id: str, season: int) -> set[str]:
-    rosters = read_json(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "rosters.json")
+    rosters = read_json(league_source_dir(repo_root) / league_id / "seasons" / str(season) / "rosters.json")
     return {
         str(mapping["ProviderPlayerID"])
         for team in rosters

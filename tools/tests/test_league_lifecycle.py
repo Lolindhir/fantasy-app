@@ -311,7 +311,7 @@ def build_repo(root: Path, *, status: str = "in_season", drafts=None, final_week
     models["Lifecycle"] = lifecycle_model
     meta["Seasons"] = {str(SEASON): {"CapDeadline": "2030-06-30T23:59:59Z", "CapDeadlineBufferDays": 2, "Models": models}}
     write(root / f"data-meta/{LEAGUE}/metadata.json", meta)
-    write(root / f"data-source/leagues/{LEAGUE}/seasons/{SEASON}/league.json", {
+    write(root / f"data-canonical/leagues/{LEAGUE}/seasons/{SEASON}/league.json", {
         "CanonicalLeagueID": LEAGUE, "Season": SEASON, "Status": status,
         "Settings": settings(playoff_week_start=3),
         "WeekStructure": {"StartWeek": 1, "ExpectedLastLeagueWeek": 4, "LastScoredLeg": scored, "PlayoffStartWeek": 3},
@@ -405,7 +405,7 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual(("Completed", 0, 4), (result["Status"], result["CurrentWeek"], result["FinalScoredWeek"]))
 
     def test_every_missing_input_fails_closed(self) -> None:
-        for missing in (f"data-meta/{LEAGUE}/metadata.json", f"data-source/leagues/{LEAGUE}/seasons/{SEASON}/league.json",
+        for missing in (f"data-meta/{LEAGUE}/metadata.json", f"data-canonical/leagues/{LEAGUE}/seasons/{SEASON}/league.json",
                         f"data-derived/league-drafts/{LEAGUE}/{SEASON}.json", f"data-canonical/nfl/schedules/{SEASON}.json",
                         f"data-canonical/nfl/game-finality/{SEASON}.json", "data-source/nfl/teams.json"):
             with self.subTest(missing=missing):

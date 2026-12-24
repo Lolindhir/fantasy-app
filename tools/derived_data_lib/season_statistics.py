@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_DERIVED_ROOT, league_source_dir
 from league_metadata import data_meta_root, load_league_metadata, model_for
 
 from team_week_performance_sources import WeekSourceNotReady, resolve_slots_from_league
@@ -174,7 +174,7 @@ def _playoff_weeks(
     No table, no median game and no rule: only the games that were played (byes and eliminated teams have no game) with the points and
     the TeamWeekPerformance PotentialPoints (null when the partition is missing, never 0). The run ends at the first week without usable games.
     """
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     weeks: list[dict[str, Any]] = []
     for week in range(first_week, last_week + 1):
         rows = _load_matchup_rows(season_dir, week)
@@ -222,7 +222,7 @@ def _playoff_replay(
 ) -> dict[str, Any]:
     """``Formats.PlayoffReplay`` (Issue #1948 R1): the real bracket of the season replayed with the teams of each format."""
     model = get_model(model_for(metadata, season, "PlayoffReplay"), "playoff-replay")
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
 
     def optional(name: str) -> Any:
         path = season_dir / name
@@ -259,7 +259,7 @@ def build_weeks(
     roster_by_team: dict[int, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Regular-season weeks 1..last_week as an uninterrupted run; the run ends at the first week without usable matchup facts."""
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     weeks: list[dict[str, Any]] = []
     for week in range(1, last_week + 1):
         rows = _load_matchup_rows(season_dir, week)

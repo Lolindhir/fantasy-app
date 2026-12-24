@@ -17,7 +17,7 @@ sys.path.insert(0, str(TOOLS))
 from derived_data_lib.league_awards import adapters, catalog, contracts, compare, weekly_witnesses, partitions, history, scratch, assembly, storage
 from derived_data_lib.models import registry
 from derived_data_lib.models.awards import v1 as awards_v1
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 from derived_data_lib.models.fixed_awards import legacy_v1, legend_v1, player_history_v1, records_v1, underdog_v1
 from derived_data_lib import league_records, weekly_recaps
 from derived_data_lib.matchup_context import fantasy_matchup_id
@@ -1108,7 +1108,7 @@ class ScratchPartitionTests(unittest.TestCase):
             path = root / "data-derived" / "weekly-awards" / league / f"{historical}.json"
             path.parent.mkdir(parents=True)
             path.write_text(storage.serialize(historical_doc), encoding="utf-8")
-            source = root / DATA_SOURCE_ROOT / "leagues" / league / "seasons" / str(historical) / "league.json"
+            source = root / DATA_CANONICAL_ROOT / "leagues" / league / "seasons" / str(historical) / "league.json"
             source.parent.mkdir(parents=True)
             def write_settings(value):
                 source.write_text(json.dumps({"CanonicalLeagueID": league, "Season": historical,

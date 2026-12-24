@@ -17,7 +17,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Mapping
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, data_meta_dir
+from data_roots import DATA_DERIVED_ROOT, data_meta_dir, league_source_dir
 from league_matchup_roster_sources import matchup_path, matchup_relpath
 from player_week_fantasy import load_scoring_profile_identity
 
@@ -234,7 +234,7 @@ def main() -> int:
     parser.add_argument("--write", action="store_true", help="Persist only verified evidence; default is read-only")
     args = parser.parse_args()
     root = args.repo_root.resolve()
-    league_path = root / DATA_SOURCE_ROOT / "leagues" / args.league / "seasons" / str(args.season) / "league.json"
+    league_path = league_source_dir(root) / args.league / "seasons" / str(args.season) / "league.json"
     league = json.loads(league_path.read_text(encoding="utf-8"))
     bounds = league["WeekStructure"]
     from player_week_fantasy_materialize import _week_finality

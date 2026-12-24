@@ -215,7 +215,7 @@ class ForecastTraceTests(unittest.TestCase):
                      {"Records": [{"CanonicalPlayerID": "c", "Projection": {"Points": 17}}]})
             self.put(Path(DATA_DERIVED_ROOT, "team-week-performance", league, str(season), "01.json"),
                      {"Teams": [{"CanonicalLeagueRosterID": "r", "EfficiencyPercent": 75}]})
-            self.put(Path(DATA_SOURCE_ROOT, "leagues", league, "seasons", str(season), "matchups", "week-1.json"),
+            self.put(Path(DATA_CANONICAL_ROOT, "leagues", league, "seasons", str(season), "matchups", "week-1.json"),
                      [{"RosterID": 1}])
             self.put(Path(DATA_CANONICAL_ROOT, "nfl", "weekly-rosters", str(season), "01.json"),
                      {"Records": [{"CanonicalPlayerID": "c"}]})
@@ -225,7 +225,7 @@ class ForecastTraceTests(unittest.TestCase):
         )
         code = f"""
 from pathlib import Path
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_CANONICAL_ROOT
 from derived_data_lib import weekly_recaps as w
 from derived_data_lib import season_statistics as s
 import subprocess, sys
@@ -233,7 +233,7 @@ for league, year in (('league-a', 2024), ('league-b', 2025)):
     adapter = w if league == 'league-a' else s
     assert adapter._pwf_projections(Path.cwd(), league, year, 1) == {{'c': {{'Points': 17}}}}
     assert len(adapter._weekly_roster_rows(Path.cwd(), year, 1)) == 1
-    season_dir = Path.cwd() / DATA_SOURCE_ROOT / 'leagues' / league / 'seasons' / str(year)
+    season_dir = Path.cwd() / DATA_CANONICAL_ROOT / "leagues" / league / 'seasons' / str(year)
     assert adapter._load_matchup_rows(season_dir, 1) == [{{'RosterID': 1}}]
     assert adapter._pwf_projections(Path.cwd(), league, year, 2) == {{}}
 subprocess.run([sys.executable, '-c', {child!r}], check=True)
@@ -481,7 +481,7 @@ assert games[1]['Projection'] is None
         metadata = self.metadata_fixture("league-a")
         year = sorted(metadata["Seasons"])[0]
         self.put(ROOTS["meta"] / "league-a" / "metadata.json", metadata)
-        season_dir = ROOTS["source"] / "leagues" / "league-a" / "seasons" / year
+        season_dir = ROOTS["canonical"] / "leagues" / "league-a" / "seasons" / year
         self.put(season_dir / "league.json", {"ProviderMappings": [{"Provider": "Sleeper",
                   "ProviderLeagueID": "provider-fixture"}], "RosterPositions": ["QB"]})
         player = {"CanonicalPlayerID": "c1", "ProviderMappings": [{"Provider": "Sleeper",
@@ -1211,12 +1211,12 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
         # Actual FM canonical scoring reader + external projection adapter.
         # This is a bounded runtime witness, not a full FM Operations build.
         for league, pass_td in (("league-a", 4), ("league-b", 5)):
-            self.put(ROOTS["source"] / "leagues" / league / "manifest.json", {
+            self.put(ROOTS["canonical"] / "leagues" / league / "manifest.json", {
                 "CanonicalLeagueID": league,
                 "CurrentCanonicalLeagueSeasonID": f"{league}-2025",
                 "Seasons": [{"CanonicalLeagueSeasonID": f"{league}-2025", "Season": 2025}],
             })
-            self.put(ROOTS["source"] / "leagues" / league / "seasons" / "2025" / "league.json", {
+            self.put(ROOTS["canonical"] / "leagues" / league / "seasons" / "2025" / "league.json", {
                 "CanonicalLeagueID": league, "Season": 2025,
                 "ScoringSettings": {"pass_yd": 0.04, "pass_td": pass_td, "pass_int": -1,
                                     "rush_yd": 0.1, "rush_td": 6},
@@ -1252,7 +1252,7 @@ for league, expected in (('league-a', 350.0), ('league-b', 380.0)):
         rows = classify_reads(result.events, self.rules)
         self.assertEqual(["fm-scoring-manifest", "fm-scoring-league"] * 2,
                          [row["rule"] for row in rows])
-        self.assertTrue(all(row["root"] == "source" for row in rows))
+        self.assertTrue(all(row["root"] == "canonical" for row in rows))
         self.assertFalse(any(event.get("write") for event in result.events))
 
     def test_real_powershell_metadata_read_boundary(self):

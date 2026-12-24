@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT, data_derived_dir
+from data_roots import data_derived_dir, league_source_dir
 from league_metadata import data_meta_root, load_league_metadata, model_for
 from league_standings_sources import _sleeper_value, current_season, manifest
 
@@ -155,7 +155,7 @@ def build(
 
 def load(repo_root: Path, league_id: str) -> dict[str, Any]:
     season = current_season(manifest(repo_root, league_id))
-    season_root = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_root = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     rosters = _json(season_root / "rosters.json")
     folder = data_derived_dir(repo_root) / "player-valuation" / league_id / str(season)
     snapshots = sorted(folder.glob("week-*.json"))

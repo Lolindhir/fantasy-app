@@ -156,7 +156,7 @@ function Get-Config {
     $metadataContent = Get-LeagueMetadata -LeagueId $CanonicalLeagueID -Root $DataMetaDir
 
     # LeagueYear is canonical in the League source manifest, not hand-maintained.
-    $manifestPath = Join-Path (Join-Path (Join-Path $DataSourceDir "leagues") $CanonicalLeagueID) "manifest.json"
+    $manifestPath = Join-Path (Join-Path (Join-Path $DataCanonicalDir "leagues") $CanonicalLeagueID) "manifest.json"
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
         throw "League source manifest not found at $manifestPath."
     }

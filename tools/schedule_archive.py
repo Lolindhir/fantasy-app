@@ -27,7 +27,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import league_source_dir  # noqa: E402
 from derived_data_lib.models.registry import get_model  # noqa: E402
 from derived_data_lib.nfl_games import kickoff_epoch as shared_kickoff_epoch  # noqa: E402
 from league_metadata import data_meta_root, load_all_league_metadata, model_for  # noqa: E402
@@ -57,7 +57,7 @@ def _load(path: Path) -> Any:
 def _current_season(root: Path) -> int:
     """Latest current season over all league manifests (the NFL schedule is league-independent)."""
     seasons = []
-    for manifest_path in sorted((root / DATA_SOURCE_ROOT / "leagues").glob("*/manifest.json")):
+    for manifest_path in sorted((league_source_dir(root)).glob("*/manifest.json")):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         seasons.append(int(str(manifest["CurrentCanonicalLeagueSeasonID"]).rsplit("-", 1)[-1]))
     if not seasons:

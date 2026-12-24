@@ -17,7 +17,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_DERIVED_ROOT, league_source_dir  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
 from derived_data_lib.player_season_points import PlayerSeasonPointsError, compute  # noqa: E402
 from derived_data_lib.week_finality import resolve_week_finality  # noqa: E402
@@ -78,7 +78,7 @@ def pwf_actuals(repo_root: Path, league_id: str, season: int, week: int, setting
 def load_and_compute(repo_root: Path, league_id: str, season: int, *, model_id: str = DEFAULT_MODEL_ID) -> dict[str, Any]:
     """The product document of one league season, built from canonical inputs only (nothing is written)."""
     finality = dict(resolve_week_finality(repo_root, league_id, season))
-    league_file = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    league_file = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     structure = json.loads(league_file.read_text(encoding="utf-8")).get("WeekStructure") or {}
     final_week = structure.get("FinalLeagueWeek")
     finality["FinalLeagueWeek"] = final_week if type(final_week) is int and final_week >= 1 else None

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Canonical inputs of the league-standings product (ADR-072, .ai-context/manual/league-standings.yaml).
 
-Reads data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups) and
+Reads data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups) and
 the week basis from tools/derived_data_lib/week_finality.py. Port of CanonicalStandingUtils.psm1; fails closed on
 missing files, missing or duplicate Sleeper mappings and roster/member mismatches.
 """
@@ -14,7 +14,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import league_source_dir  # noqa: E402
 from league_matchup_roster_sources import (  # noqa: E402
     MatchupPartitionEmpty, MatchupPartitionMissing, MatchupRosterSourceError, partition_path, read_partition,
 )
@@ -30,7 +30,7 @@ class StandingsSourceError(ValueError):
 
 
 def league_root(repo_root: Path, league_id: str) -> Path:
-    return repo_root / DATA_SOURCE_ROOT / "leagues" / league_id
+    return league_source_dir(repo_root) / league_id
 
 
 def manifest(repo_root: Path, league_id: str) -> dict[str, Any]:

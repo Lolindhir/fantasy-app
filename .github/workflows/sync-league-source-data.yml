@@ -95,7 +95,7 @@ jobs:
             tools
             .github/workflows
             data-meta
-            data-source/leagues
+            data-canonical/leagues
             data-source/providers/sleeper
             data-canonical/nfl/schedules
             data-source/nfl/identities
@@ -111,7 +111,7 @@ jobs:
           set -euo pipefail
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "Sparse checkout disabled" >&2; exit 1; }
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || { echo "Blobless Git filter missing" >&2; exit 1; }
-          for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-source/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-canonical/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
+          for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-canonical/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-canonical/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
             [[ -e "$path" ]] || { echo "Missing required current-scope input: $path" >&2; exit 1; }
           done
           [[ ! -e "data-canonical/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
@@ -179,7 +179,7 @@ jobs:
             tools
             .github/workflows
             data-meta
-            data-source/leagues
+            data-canonical/leagues
             data-source/providers/sleeper
             data-canonical/nfl/schedules
             data-source/nfl/identities
@@ -190,7 +190,7 @@ jobs:
           set -euo pipefail
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "Sparse checkout disabled" >&2; exit 1; }
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || { echo "Blobless Git filter missing" >&2; exit 1; }
-          for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-source/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-canonical/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
+          for path in "tools/league_source_data.py" "tools/tests/test_league_source_league_core_targeting.py" "tools/tests/test_league_source_transaction_targeting.py" "tools/tests/test_league_source_transaction_window.py" "tools/tests/test_league_source_draft_targeting.py" "tools/tests/test_league_source_current_scope.py" "data-source/league-registry.json" "data-meta/nfl-reise/metadata.json" "data-canonical/leagues/nfl-reise/manifest.json" "data-source/providers/sleeper" "data-canonical/nfl/schedules/2026.json" "data-source/nfl/identities/players.json" ".github/workflows/sync-league-source-data.yml"; do
             [[ -e "$path" ]] || { echo "Missing required current-scope input: $path" >&2; exit 1; }
           done
           [[ ! -e "data-canonical/nfl/player-stats" ]] || { echo "Historical player stats unexpectedly checked out" >&2; exit 1; }
@@ -229,7 +229,7 @@ jobs:
       main_before_sync: ${{ steps.base.outputs.main_before_sync }}
     steps:
       # G5 E1 (Issue #1263): the current scope reads only the profile below (proven by a strace of the exact
-      # workflow commands) and writes only data-source/providers/sleeper/leagues, data-source/leagues and
+      # workflow commands) and writes only data-source/providers/sleeper/leagues, data-canonical/leagues and
       # data-source/_sync. Full and targeted scopes keep the complete checkout. Token, branch, write paths and
       # the publication loop are unchanged; an incomplete profile falls back to a complete checkout.
       - name: Checkout main (current scope sparse, blobless)
@@ -246,7 +246,7 @@ jobs:
             /data-meta/
             /data-source/*.json
             /data-source/nfl/*.json
-            /data-source/leagues/
+            /data-canonical/leagues/
             /data-source/providers/sleeper/
             /data-canonical/nfl/schedules/
             /data-source/nfl/identities/
@@ -267,7 +267,7 @@ jobs:
           set -euo pipefail
           missing=0
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "::warning::Sparse checkout disabled"; missing=1; }
-          for path in tools/league_source_data.py tools/git_transient.py tools/rebuild_and_publish.py data-source/league-registry.json data-meta/nfl-reise/metadata.json data-source/leagues/nfl-reise/manifest.json data-source/providers/sleeper data-canonical/nfl/schedules/2026.json data-source/nfl/identities/players.json; do
+          for path in tools/league_source_data.py tools/git_transient.py tools/rebuild_and_publish.py data-source/league-registry.json data-meta/nfl-reise/metadata.json data-canonical/leagues/nfl-reise/manifest.json data-source/providers/sleeper data-canonical/nfl/schedules/2026.json data-source/nfl/identities/players.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || echo "::warning::Blobless Git filter missing; sparse checkout still limits the working tree"
@@ -366,7 +366,7 @@ jobs:
             git reset --hard origin/main
             git clean -fd -- \
               data-source/providers/sleeper/leagues \
-              data-source/leagues \
+              data-canonical/leagues \
               data-source/_sync
           }
 
@@ -379,7 +379,7 @@ jobs:
             unexpected=()
             for path in "${changed[@]}"; do
               case "$path" in
-                data-source/providers/sleeper/leagues/*|data-source/leagues/*|data-source/_sync/last-league-failure.json)
+                data-source/providers/sleeper/leagues/*|data-canonical/leagues/*|data-source/_sync/last-league-failure.json)
                   ;;
                 data-source/_sync/league-refresh-witnesses/*/*.json)
                   [[ "$materialization_scope" == "full" ]] || unexpected+=("$path")
@@ -424,7 +424,7 @@ jobs:
             unexpected=()
             for path in "${changed[@]}"; do
               case "$path" in
-                data-source/leagues/*/seasons/*/transactions/week-*.json|\
+                data-canonical/leagues/*/seasons/*/transactions/week-*.json|\
                 data-source/_sync/last-league-failure.json)
                   ;;
                 *)
@@ -467,7 +467,7 @@ jobs:
             unexpected=()
             for path in "${changed[@]}"; do
               case "$path" in
-                data-source/leagues/*/seasons/*/matchups/week-*.json|\
+                data-canonical/leagues/*/seasons/*/matchups/week-*.json|\
                 data-source/_sync/last-league-failure.json)
                   ;;
                 *)
@@ -514,7 +514,7 @@ jobs:
             unexpected=()
             for path in "${changed[@]}"; do
               case "$path" in
-                data-source/leagues/*/seasons/*/drafts.json|\
+                data-canonical/leagues/*/seasons/*/drafts.json|\
                 data-source/_sync/last-league-failure.json)
                   ;;
                 *)
@@ -565,12 +565,12 @@ jobs:
             unexpected=()
             for path in "${changed[@]}"; do
               case "$path" in
-                data-source/leagues/*/seasons/*/league.json|\
-                data-source/leagues/*/seasons/*/members.json|\
-                data-source/leagues/*/seasons/*/rosters.json|\
-                data-source/leagues/*/seasons/*/winners-bracket.json|\
-                data-source/leagues/*/seasons/*/losers-bracket.json|\
-                data-source/leagues/*/seasons/*/matchups/week-*.json|\
+                data-canonical/leagues/*/seasons/*/league.json|\
+                data-canonical/leagues/*/seasons/*/members.json|\
+                data-canonical/leagues/*/seasons/*/rosters.json|\
+                data-canonical/leagues/*/seasons/*/winners-bracket.json|\
+                data-canonical/leagues/*/seasons/*/losers-bracket.json|\
+                data-canonical/leagues/*/seasons/*/matchups/week-*.json|\
                 data-source/_sync/last-league-failure.json)
                   ;;
                 *)
@@ -631,14 +631,14 @@ jobs:
             unexpected=()
             for path in "${changed[@]}"; do
               case "$path" in
-                data-source/leagues/*/seasons/*/league.json|\
-                data-source/leagues/*/seasons/*/members.json|\
-                data-source/leagues/*/seasons/*/rosters.json|\
-                data-source/leagues/*/seasons/*/winners-bracket.json|\
-                data-source/leagues/*/seasons/*/losers-bracket.json|\
-                data-source/leagues/*/seasons/*/matchups/week-*.json|\
-                data-source/leagues/*/seasons/*/transactions/week-*.json|\
-                data-source/leagues/*/seasons/*/drafts.json|\
+                data-canonical/leagues/*/seasons/*/league.json|\
+                data-canonical/leagues/*/seasons/*/members.json|\
+                data-canonical/leagues/*/seasons/*/rosters.json|\
+                data-canonical/leagues/*/seasons/*/winners-bracket.json|\
+                data-canonical/leagues/*/seasons/*/losers-bracket.json|\
+                data-canonical/leagues/*/seasons/*/matchups/week-*.json|\
+                data-canonical/leagues/*/seasons/*/transactions/week-*.json|\
+                data-canonical/leagues/*/seasons/*/drafts.json|\
                 data-source/_sync/last-league-failure.json)
                   ;;
                 *)
@@ -852,7 +852,7 @@ jobs:
               git add -- data-source/providers/sleeper/leagues
             else
               assert_league_source_only
-              git add -- data-source/providers/sleeper/leagues data-source/leagues
+              git add -- data-source/providers/sleeper/leagues data-canonical/leagues
             fi
 
             if ! git diff --cached --quiet; then
@@ -985,7 +985,7 @@ jobs:
             printf 'Validated canonical League data-source changes:\n'
             printf ' - %s\n' "${changed[@]}"
 
-            git add -A -- data-source/leagues data-source/_sync
+            git add -A -- data-canonical/leagues data-source/_sync
             if git diff --cached --quiet; then
               echo "No canonical League data-source changes to commit."
               exit 0

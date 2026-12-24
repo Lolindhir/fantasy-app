@@ -42,7 +42,7 @@ function Get-CanonicalLeagueCoreJson {
     )
 
     $repoRoot = Get-CanonicalLeagueCoreRepoRoot
-    $path = Join-Path (Get-DataSourceRoot -RepoRoot $repoRoot) "leagues/$CanonicalLeagueID/seasons/$Season/$FileName"
+    $path = Join-Path (Get-DataCanonicalRoot -RepoRoot $repoRoot) "leagues/$CanonicalLeagueID/seasons/$Season/$FileName"
     if (-not (Test-Path $path)) {
         throw "Canonical League Core source '$FileName' missing for $CanonicalLeagueID/$Season at '$path'."
     }
@@ -327,7 +327,7 @@ function Get-CanonicalLeagueSeasonLeagues {
         [string]$CanonicalLeagueID = (Get-Config).CanonicalLeagueID
     )
 
-    $seasonsRoot = Join-Path (Get-DataSourceRoot -RepoRoot (Get-CanonicalLeagueCoreRepoRoot)) "leagues/$CanonicalLeagueID/seasons"
+    $seasonsRoot = Join-Path (Get-DataCanonicalRoot -RepoRoot (Get-CanonicalLeagueCoreRepoRoot)) "leagues/$CanonicalLeagueID/seasons"
     if (-not (Test-Path $seasonsRoot)) {
         throw "Canonical League season directory missing at '$seasonsRoot'."
     }

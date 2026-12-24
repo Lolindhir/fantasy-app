@@ -391,7 +391,7 @@ class NflInjuriesProductTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
@@ -476,7 +476,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
@@ -589,7 +589,7 @@ class NflInjuriesProductTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
@@ -691,7 +691,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
@@ -754,7 +754,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         }]}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/sample/manifest.json"
+            league = root / "data-canonical/leagues/sample/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "cur",
@@ -847,7 +847,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/x/manifest.json"
+            league = root / "data-canonical/leagues/x/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
@@ -906,7 +906,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/x/manifest.json"
+            league = root / "data-canonical/leagues/x/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
@@ -978,7 +978,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 self.assertEqual(season, json.loads(
                     derived.read_text(encoding="utf-8"))["Season"])
             self.assertFalse((root / "data-source/providers").exists())
-            self.assertFalse((root / "data-source/leagues").exists())
+            self.assertFalse((root / "data-canonical/leagues").exists())
             self.assertFalse((root / "data-source/nfl/identities").exists())
             self.assertFalse((root / "data-canonical/nfl/schedules").exists())
 
@@ -1128,7 +1128,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         import json
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "current",
@@ -1183,7 +1183,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "current",
@@ -1272,7 +1272,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            league = root / "data-source/leagues/sample/manifest.json"
+            league = root / "data-canonical/leagues/sample/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "sample-current",

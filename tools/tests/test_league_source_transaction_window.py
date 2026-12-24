@@ -39,7 +39,7 @@ class CurrentTransactionWindowTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        manifest = root / "data-source" / "leagues" / "test-league" / "manifest.json"
+        manifest = root / "data-canonical" / "leagues" / "test-league" / "manifest.json"
         manifest.parent.mkdir(parents=True)
         manifest.write_text(
             json.dumps(
@@ -170,7 +170,7 @@ class CurrentTransactionWindowTests(unittest.TestCase):
     def test_manifest_identity_drift_fails_closed(self) -> None:
         temporary, root = self._root()
         try:
-            manifest = root / "data-source" / "leagues" / "test-league" / "manifest.json"
+            manifest = root / "data-canonical" / "leagues" / "test-league" / "manifest.json"
             value = json.loads(manifest.read_text(encoding="utf-8"))
             value["CurrentProviderLeagueID"] = "different"
             manifest.write_text(json.dumps(value), encoding="utf-8")

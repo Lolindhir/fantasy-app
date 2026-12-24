@@ -29,7 +29,7 @@ def write(path: Path, payload) -> None:
 def build(root: Path, *, scored: int, final_weeks, stats: dict[int, tuple[str, ...]], last=17, extra=None) -> None:
     structure = {"StartWeek": 1, "ExpectedLastLeagueWeek": last, "LastScoredLeg": scored, "PlayoffStartWeek": 14}
     structure.update(extra or {})
-    write(root / f"data-source/leagues/{LEAGUE}/seasons/{SEASON}/league.json", {"WeekStructure": structure})
+    write(root / f"data-canonical/leagues/{LEAGUE}/seasons/{SEASON}/league.json", {"WeekStructure": structure})
     weeks = [
         {"GameType": "REG", "Week": w, "ApplicableGameCount": 2, "FinalGameCount": 2 if w in final_weeks else 0,
          "WeekFinal": w in final_weeks}
@@ -152,7 +152,7 @@ class LegacyParityTest(unittest.TestCase):
         self.league_id = default_league_id(data_meta_root(REPO_ROOT))
 
     def seasons(self):
-        base = REPO_ROOT / "data-source/leagues" / self.league_id / "seasons"
+        base = REPO_ROOT / "data-canonical/leagues" / self.league_id / "seasons"
         return sorted(int(p.name) for p in base.iterdir() if (p / "league.json").is_file())
 
     def test_stats_final_week_equals_players_rule(self):

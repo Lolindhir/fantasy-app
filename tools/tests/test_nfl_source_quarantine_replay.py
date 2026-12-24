@@ -13,7 +13,7 @@ from nfl_source_data_lib.materialize import materialize
 
 def _write_league_manifest(root: Path, season: int) -> None:
     """Canonical League fact that owns the current season of the NFL source layer."""
-    path = root / "data-source/leagues/test-league/manifest.json"
+    path = root / "data-canonical/leagues/test-league/manifest.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(

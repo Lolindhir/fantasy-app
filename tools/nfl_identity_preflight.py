@@ -32,7 +32,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, LEAGUES_CANONICAL_RELATIVE, data_meta_dir  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 
 REPORT_VERSION = 1
@@ -260,8 +260,7 @@ def capture_tracked_reference_evidence(repo_root: Path, affected_ids: set[str], 
     if any(not isinstance(cid, str) or not re.fullmatch(r"NFLP-[0-9a-f]{20}", cid)
            for cid in affected_ids):
         raise ValueError("reference evidence requires exact canonical NFL player IDs")
-    scopes = (f"{DATA_SOURCE_ROOT}/nfl", f"{DATA_SOURCE_ROOT}/leagues",
-              f"{DATA_SOURCE_ROOT}/market", DATA_CANONICAL_ROOT,
+    scopes = (f"{DATA_SOURCE_ROOT}/nfl", f"{DATA_SOURCE_ROOT}/market", DATA_CANONICAL_ROOT,
               DATA_DERIVED_ROOT, DATA_META_ROOT, "public/data")
     pattern = re.compile(rb"(?<![A-Za-z0-9_-])NFLP-[0-9a-f]{20}(?![A-Za-z0-9_-])")
     wanted = {cid.encode("ascii") for cid in affected_ids}
@@ -695,7 +694,7 @@ def configured_review_scope(repo_root: Path, leagues, diagnostics):
             valid.append(row)
     for league_id in sorted(set(observed) - set(configured)):
         diagnostics.append({"Kind": "unverified-manifest-scope", "CanonicalLeagueID": league_id,
-                            "Path": f"{DATA_SOURCE_ROOT}/leagues/{league_id}/manifest.json"})
+                            "Path": f"{LEAGUES_CANONICAL_RELATIVE}/{league_id}/manifest.json"})
     return tuple(valid), configured
 
 

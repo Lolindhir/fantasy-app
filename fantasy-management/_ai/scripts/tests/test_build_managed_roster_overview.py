@@ -112,7 +112,7 @@ class ManagedRosterOverviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._write_fixture(root)
-            path = root / "data-source/leagues/test-league/seasons/2026/league.json"
+            path = root / "data-canonical/leagues/test-league/seasons/2026/league.json"
             league = json.loads(path.read_text(encoding="utf-8"))
             league["Settings"]["taxi_slots"] = -1
             path.write_text(json.dumps(league), encoding="utf-8")
@@ -211,7 +211,7 @@ class ManagedRosterOverviewTests(unittest.TestCase):
             "public/data",
             "fantasy-management/generated/operations",
             "fantasy-management/automation",
-            "data-source/leagues/test-league/seasons/2026",
+            "data-canonical/leagues/test-league/seasons/2026",
         ):
             (root / path).mkdir(parents=True, exist_ok=True)
 
@@ -253,7 +253,7 @@ class ManagedRosterOverviewTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/league.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test-league", "Season": 2026,
                 "RosterPositions": ["QB", "RB", "WR", "FLEX", "K", "BN"],
@@ -261,7 +261,7 @@ class ManagedRosterOverviewTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/members.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/members.json",
             [{"CanonicalLeagueMemberID": "member-1", "DisplayName": "Owner",
               "Metadata": {"team_name": "Mighty Giants"}}],
         )

@@ -10,7 +10,7 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in _sys.path:
     _sys.path.insert(0, _TOOLS_DIR)
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import league_source_dir  # noqa: E402
 
 try:
     from tools.transaction_canonical_shadow import (
@@ -33,9 +33,7 @@ def build_repo_canonical_transactions(
     season: int,
 ) -> list[dict[str, object]]:
     season_dir = (
-        repo_root
-        / DATA_SOURCE_ROOT
-        / "leagues"
+        league_source_dir(repo_root)
         / canonical_league_id
         / "seasons"
         / str(season)

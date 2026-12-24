@@ -13,7 +13,7 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in _sys.path:
     _sys.path.insert(0, _TOOLS_DIR)
 
-from data_roots import DATA_META_ROOT, DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_META_ROOT, league_source_dir  # noqa: E402
 
 SLEEPER = "Sleeper"
 WEEK_FILE_RE = re.compile(r"week-(\d+)\.json$")
@@ -446,7 +446,7 @@ def manual_overlay_path(repo_root: Path, canonical_league_id: str) -> Path:
 
 
 def build_repo_shadow_report(repo_root: Path, *, canonical_league_id: str, season: int) -> dict[str, Any]:
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / canonical_league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / canonical_league_id / "seasons" / str(season)
     rosters = load_json(season_dir / "rosters.json")
     lookup = build_roster_provider_lookup(rosters)
     canonical_transactions = load_canonical_transactions(season_dir, lookup, season=season)

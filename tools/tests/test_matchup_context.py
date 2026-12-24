@@ -61,7 +61,7 @@ class Fixture:
     def __init__(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.season_dir = self.root / "data-source/leagues" / LEAGUE / "seasons" / str(SEASON)
+        self.season_dir = self.root / "data-canonical/leagues" / LEAGUE / "seasons" / str(SEASON)
         self.league = {
             "Season": SEASON, "Status": "in_season", "RosterPositions": ["QB", "BN"],
             "Settings": {"leg": 1, "start_week": 1, "playoff_week_start": 2, "playoff_round_type": 0},

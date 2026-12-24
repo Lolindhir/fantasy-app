@@ -85,7 +85,7 @@ class MaterializationTriggerTests(unittest.TestCase):
     def test_raw_canonical_drafts_source_no_longer_triggers_materialization(self) -> None:
         decision = MODULE.decide(
             event_name="push",
-            changed_files=["data-source/leagues/any-league/seasons/2031/drafts.json"],
+            changed_files=["data-canonical/leagues/any-league/seasons/2031/drafts.json"],
         )
         self.assertFalse(decision.run)
         self.assertEqual(decision.reason, "irrelevant_push")

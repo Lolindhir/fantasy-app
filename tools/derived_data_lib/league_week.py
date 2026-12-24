@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import league_source_dir
 import canonical_routing  # noqa: E402
 
 from .nfl_games import kickoff_utc
@@ -73,7 +73,7 @@ def regular_kickoffs_ms(repo_root: Path, season: int) -> dict[int, list[int]] | 
 def load_season_calendar(repo_root: Path, league_id: str, season: int) -> SeasonCalendar:
     """Calendar of one league season; missing parts stay None (the week then becomes null with a WeekBasis)."""
     kickoffs = regular_kickoffs_ms(repo_root, season)
-    league = _read(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json")
+    league = _read(league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json")
     structure = league.get("WeekStructure") if isinstance(league, dict) else None
     structure = structure if isinstance(structure, dict) else {}
 

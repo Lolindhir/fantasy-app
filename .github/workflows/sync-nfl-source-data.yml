@@ -210,7 +210,7 @@ jobs:
             /tools/
             /data-source/*.json
             /data-source/nfl/*.json
-            /data-source/leagues/*/manifest.json
+            /data-canonical/leagues/*/manifest.json
             /data-canonical/nfl/schedules/
             /data-canonical/nfl/game-finality/
             /data-source/providers/nflverse/schedules/
@@ -233,7 +233,7 @@ jobs:
           set -euo pipefail
           missing=0
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "::warning::Sparse checkout disabled"; missing=1; }
-          for path in tools/nfl_source_data.py tools/git_transient.py data-source/registry.json data-source/leagues/nfl-reise/manifest.json data-source/nfl/teams.json data-canonical/nfl/schedules data-canonical/nfl/game-finality data-source/providers/nflverse/schedules/raw-latest.csv data-source/providers/nflverse/schedules/metadata.json data-source/providers/nflverse/game-finality/raw-latest.csv data-source/providers/nflverse/game-finality/metadata.json; do
+          for path in tools/nfl_source_data.py tools/git_transient.py data-source/registry.json data-canonical/leagues/nfl-reise/manifest.json data-source/nfl/teams.json data-canonical/nfl/schedules data-canonical/nfl/game-finality data-source/providers/nflverse/schedules/raw-latest.csv data-source/providers/nflverse/schedules/metadata.json data-source/providers/nflverse/game-finality/raw-latest.csv data-source/providers/nflverse/game-finality/metadata.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || echo "::warning::Blobless Git filter missing; sparse checkout still limits the working tree"
@@ -564,7 +564,7 @@ jobs:
             ':(exclude)data-source/nfl/player-availability'
             data-source/audits
             data-source/historical-identity-backfill.json
-            'data-source/leagues/*/manifest.json'
+            'data-canonical/leagues/*/manifest.json'
             # #1618 M3b: the canonical Combine family and the population audit input
             data-canonical/nfl/combine
             data-canonical/nfl/draft
@@ -606,7 +606,7 @@ jobs:
               data-source/nfl/injuries
               data-source/nfl/identities/players.json
               data-canonical/nfl/schedules
-              'data-source/leagues/*/manifest.json'
+              'data-canonical/leagues/*/manifest.json'
               tools
               .github/workflows/sync-nfl-source-data.yml
               .github/workflows/sync-nfl-injuries.yml

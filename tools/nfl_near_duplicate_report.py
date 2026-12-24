@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import canonical_routing  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import DATA_SOURCE_ROOT, league_source_dir  # noqa: E402
 from nfl_source_data_lib.common import current_source_season  # noqa: E402
 from nfl_source_data_lib.identity_redirect import load_redirect_map  # noqa: E402
 from nfl_source_data_lib.near_duplicate_detector import (  # noqa: E402
@@ -35,7 +35,7 @@ def relevant_ids(repo_root: Path, season: int, redirect: dict[str, str]) -> set[
         repo_root, canonical_routing.SEASON_ROSTER_DATASET, season)
     if roster is not None:
         found |= {str(r["CanonicalPlayerID"]) for r in _json(roster).get("Records", []) if r.get("CanonicalPlayerID")}
-    for rosters in sorted(root.glob(f"leagues/*/seasons/{season}/rosters.json")):
+    for rosters in sorted(league_source_dir(repo_root).glob(f"*/seasons/{season}/rosters.json")):
         for team in _json(rosters):
             found |= {str(p["CanonicalPlayerID"]) for p in team.get("Players", []) if p.get("CanonicalPlayerID")}
     return {redirect.get(i, i) for i in found}

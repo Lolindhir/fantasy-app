@@ -484,7 +484,7 @@ class ImmutableOutputRevisionAuditTests(unittest.TestCase):
                                "UpcomingDraftCountMode": "PerDraftType",
                                "Types": [{"DraftType": "Rookie"}]},
                 })
-                self.put_json(f"data-source/leagues/{league}/manifest.json", {
+                self.put_json(f"data-canonical/leagues/{league}/manifest.json", {
                     "CanonicalLeagueID": league,
                     "CurrentCanonicalLeagueSeasonID": f"{league}-{season}",
                     "CurrentProviderLeagueID": "1354177383984267264",
@@ -658,11 +658,11 @@ class ImmutableOutputRevisionAuditTests(unittest.TestCase):
 
     def test_missing_manifest_and_identity_drift_fail_closed(self):
         f = self.Fixture()
-        f.files.pop("data-source/leagues/nfl-reise/manifest.json")
+        f.files.pop("data-canonical/leagues/nfl-reise/manifest.json")
         f.compile()
         self.assert_blocked(f, "required-git-entry-missing")
         f = self.Fixture()
-        f.put_json("data-source/leagues/nfl-reise/manifest.json", {
+        f.put_json("data-canonical/leagues/nfl-reise/manifest.json", {
             "CanonicalLeagueID": "nfl-reise",
             "CurrentCanonicalLeagueSeasonID": "nfl-reise-2025",
             "CurrentProviderLeagueID": "other",

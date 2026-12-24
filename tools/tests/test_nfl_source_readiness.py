@@ -545,7 +545,7 @@ class SourceDataReadinessTests(unittest.TestCase):
             },
         )
         self.write_json(
-            "data-source/leagues/nfl-reise/manifest.json",
+            "data-canonical/leagues/nfl-reise/manifest.json",
             {
                 "Seasons": [
                     {
@@ -556,7 +556,7 @@ class SourceDataReadinessTests(unittest.TestCase):
                 ]
             },
         )
-        season_root = "data-source/leagues/nfl-reise/seasons/2025"
+        season_root = "data-canonical/leagues/nfl-reise/seasons/2025"
         self.write_json(
             f"{season_root}/league.json",
             {"WeekStructure": {"ExpectedFinalWeek": 17}, "ScoringSettings": {"pass_td": 4}},

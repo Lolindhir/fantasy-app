@@ -25,7 +25,7 @@ class SourcesTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        league_dir = self.root / "data-source/leagues/nfl-reise/seasons/2024"
+        league_dir = self.root / "data-canonical/leagues/nfl-reise/seasons/2024"
         league_dir.mkdir(parents=True)
         (league_dir / "league.json").write_text(json.dumps({
             "CanonicalLeagueID": "nfl-reise", "Season": 2024,
@@ -137,7 +137,7 @@ class SourcesTest(unittest.TestCase):
             self.root, "nfl-reise", 2024, 4, nfl_finality=self.final
         )
         self.assertEqual(params["matchup_rows"][0]["Players"], self.roster[0]["Players"])
-        self.assertFalse((self.root / "data-source/leagues/nfl-reise/seasons/2024/transactions").exists())
+        self.assertFalse((self.root / "data-canonical/leagues/nfl-reise/seasons/2024/transactions").exists())
 
     def test_prior_finalized_season_resolves_inactive_player_position(self):
         weekly = self.root / "data-canonical/nfl/weekly-rosters/2024/04.json"
@@ -193,7 +193,7 @@ class SourcesTest(unittest.TestCase):
             resolve_week_positions(self.root, 2024, 4, self.roster)
 
     def test_incomplete_weekly_team_population_fails_closed(self):
-        league_file = self.root / "data-source/leagues/nfl-reise/seasons/2024/league.json"
+        league_file = self.root / "data-canonical/leagues/nfl-reise/seasons/2024/league.json"
         league = json.loads(league_file.read_text())
         league["Settings"]["num_teams"] = 2
         league_file.write_text(json.dumps(league))
@@ -213,7 +213,7 @@ class SourcesTest(unittest.TestCase):
 
         The mutation and all writes are confined to setUp's temporary repo root.
         """
-        league_file = self.root / "data-source/leagues/nfl-reise/seasons/2024/league.json"
+        league_file = self.root / "data-canonical/leagues/nfl-reise/seasons/2024/league.json"
         league = json.loads(league_file.read_text(encoding="utf-8"))
         league["RosterPositions"] = ["WR", "BN"]
         league_file.write_text(json.dumps(league), encoding="utf-8")
@@ -222,7 +222,7 @@ class SourcesTest(unittest.TestCase):
         positions["Records"][1]["Position"] = "WR"
         weekly.write_text(json.dumps(positions), encoding="utf-8")
 
-        matchup_file = self.root / "data-source/leagues/nfl-reise/seasons/2024/matchups/week-4.json"
+        matchup_file = self.root / "data-canonical/leagues/nfl-reise/seasons/2024/matchups/week-4.json"
         original = [{
             "CanonicalLeagueRosterID": "rosterA", "Week": 4,
             "ProviderMappings": [{"Provider": "Sleeper", "ProviderRosterID": "1"}],

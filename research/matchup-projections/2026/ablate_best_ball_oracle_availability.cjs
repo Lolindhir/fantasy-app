@@ -82,7 +82,7 @@ function summary(rows) {
   return {diagnostics,rawAll,paired,aligned:alignedMetrics};
 }
 function runYear(season,weeks,draws,seed,block){
-  const base='data-source/leagues/nfl-reise/seasons/'+season;
+  const base='data-canonical/leagues/nfl-reise/seasons/'+season;
   const league=load(base+'/league.json');
   assert.equal(league.Season,season);
   const formation=slots(league),rows=[];

@@ -15,12 +15,12 @@
   },
   "dependencies": [
     {
-      "path": "data-source/leagues/{canonical_league_id}/manifest.json",
+      "path": "data-canonical/leagues/{canonical_league_id}/manifest.json",
       "required": true,
       "condition": "Das aktive CanonicalLeagueSeasonID löst exakt eine Saison auf; kein App League.json-Fallback."
     },
     {
-      "path": "data-source/leagues/{canonical_league_id}/seasons/{season}/league.json",
+      "path": "data-canonical/leagues/{canonical_league_id}/seasons/{season}/league.json",
       "required": true,
       "condition": "Kanonische WeekStructure/Scoring-Liga-Quelle ist für die aktive Saison vorhanden."
     },
@@ -55,7 +55,7 @@
       "condition": "Nur Full-Sync Source-Owned Success-Witness für dieselbe CanonicalLeagueSeasonID/ProviderLeagueID/FinalScoredWeek, vollständige Roh-/Canonical-Hashes und NFL-Finalität unabhängig gegen aktuelle Quellen prüfen; SucceededAtUtc muss nach bereits finaler Woche beobachtet worden sein und zum Auswertungszeitpunkt mindestens minimum_data_age_minutes (60) zurückliegen. Fehlender, zu junger oder abweichender Nachweis blockiert die Review ohne App-Timestamps-Fallback."
     },
     {
-      "path": "data-source/leagues/{canonical_league_id}/seasons/{season}/transactions/week-{final_scored_week}.json",
+      "path": "data-canonical/leagues/{canonical_league_id}/seasons/{season}/transactions/week-{final_scored_week}.json",
       "required": true,
       "condition": "Kanonische Transaktions-Partition ist für den ausgewerteten Spieltag verfügbar"
     }

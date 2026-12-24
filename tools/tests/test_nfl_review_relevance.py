@@ -24,7 +24,7 @@ SEASON = 3001
 
 def write(root, rel, payload):
     # #1618 M4b-1: the weekly-rosters family lives under the canonical root.
-    path = root / ("data-canonical" if rel.startswith(("nfl/weekly-rosters/", "nfl/rosters/")) else "data-source") / rel
+    path = root / ("data-canonical" if rel.startswith(("nfl/weekly-rosters/", "nfl/rosters/", "leagues/")) else "data-source") / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     # Strict family reader: an absent family directory is an error, so every fixture root has it.
     (root / "data-canonical/nfl/weekly-rosters").mkdir(parents=True, exist_ok=True)

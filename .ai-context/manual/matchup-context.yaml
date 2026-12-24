@@ -83,7 +83,7 @@ function:
     - missing optional evidence (no PlayerWeekFantasy partition, no market row) never synthesizes values; the field stays null or unavailable
 
 inputs:
-  leagueSource: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, members.json, rosters.json, matchups/week-<n>.json)
+  leagueSource: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, members.json, rosters.json, matchups/week-<n>.json)
   nflSchedule: data-canonical/nfl/schedules/<season>.json plus data-canonical/nfl/game-finality/<season>.json (App game IDs through derived_data_lib/nfl_schedule_games.build_schedule, as in decision-windows.yaml)
   weeklyRosters: data-canonical/nfl/weekly-rosters/<season>/<week>.json (history only; week-specific NFL team and position)
   markets: data-derived/nfl-games/<season>.json (market-implied points; nullable)

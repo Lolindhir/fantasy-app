@@ -1,4 +1,4 @@
-"""Single owner of the canonical league matchup partitions (``data-source/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<N>.json``).
+"""Single owner of the canonical league matchup partitions (``data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/matchups/week-<N>.json``; the persisted label keeps the historical ``data-source/leagues`` text, #1618 M4b-4).
 
 Every productive consumer that needs the path, the file listing or the raw rows of a league week goes through this module; a guard test
 (``tools/tests/test_matchup_partition_owner.py``) fails when another tool builds that path itself. Keeping path and shape knowledge here
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import LEAGUES_LABEL_ROOT, league_source_dir
 
 PARTITION_DIRNAME = "matchups"
 _LEAGUE_ID = re.compile(r"[A-Za-z0-9_-]+")
@@ -108,7 +108,7 @@ def season_dir(repo_root: Path, league_id: str, season: int) -> Path:
     """Canonical league season directory; the league ID must be a plain identifier (no path parts)."""
     if not _LEAGUE_ID.fullmatch(league_id):
         raise MatchupRosterSourceError(f"Invalid CanonicalLeagueID: {league_id!r}")
-    return repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    return league_source_dir(repo_root) / league_id / "seasons" / str(season)
 
 
 def matchup_dir(repo_root: Path, league_id: str, season: int) -> Path:
@@ -121,7 +121,7 @@ def matchup_path(repo_root: Path, league_id: str, season: int, week: int) -> Pat
 
 def matchup_relpath(league_id: str, season: int, week: int) -> str:
     """Persisted label of a partition (byte-stable: ``data-source/leagues/<league>/seasons/<season>/matchups/week-<N>.json``)."""
-    return partition_relpath(f"{DATA_SOURCE_ROOT}/leagues/{league_id}/seasons/{season}", week)
+    return partition_relpath(f"{LEAGUES_LABEL_ROOT}/{league_id}/seasons/{season}", week)
 
 
 def list_matchup_weeks(repo_root: Path, league_id: str, season: int) -> list[int]:

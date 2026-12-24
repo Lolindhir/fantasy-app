@@ -75,6 +75,11 @@ class DataRootsTests(unittest.TestCase):
     # truncates large legacy inventories and prevents safe remediation.
     maxDiff = None
 
+    def test_league_route_constants(self) -> None:
+        import data_roots
+        self.assertEqual("data-canonical/leagues", data_roots.LEAGUES_CANONICAL_RELATIVE)
+        self.assertEqual("data-source/leagues", data_roots.LEAGUES_LABEL_ROOT)
+
     def test_python_production_code_has_no_spelled_out_roots(self) -> None:
         violations = [v for path in python_production_files() for v in python_literal_violations(path)]
         self.assertEqual([], violations, "use tools/data_roots.py instead of spelling out data roots")

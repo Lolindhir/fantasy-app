@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import league_source_dir
 from league_metadata import data_meta_root, load_league_metadata, model_for, validate_against_manifest
 
 from .matchup_context import MatchupContextError, resolve_matchups, resolve_playoffs
@@ -172,7 +172,7 @@ def resolve(repo_root: Path, league_id: str, at_utc: datetime) -> dict[str, Any]
             matchups = resolve_matchups(repo_root, league_id, season, at_utc)
         except MatchupContextError as exc:
             raise RivalryError(f"{league_id} season {season}: {exc}") from exc
-        status_path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+        status_path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
         import json
         status = json.loads(status_path.read_text(encoding="utf-8")).get("Status")
         complete = season < current or status == "complete"

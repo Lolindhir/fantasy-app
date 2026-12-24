@@ -34,7 +34,7 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT, data_derived_dir  # noqa: E402
+from data_roots import data_derived_dir, league_source_dir  # noqa: E402
 from derived_data_lib.fantasy_game_context import (  # noqa: E402
     resolve_current_context, resolve_current_season_history, resolve_historical_season,
 )
@@ -90,7 +90,7 @@ def _atomic_write(path: Path, text: str) -> None:
 
 def completed_seasons(repo_root: Path, league_id: str, current: int) -> list[int]:
     """Earlier seasons whose canonical league source is complete (the Matchups history rule)."""
-    root = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons"
+    root = league_source_dir(repo_root) / league_id / "seasons"
     seasons: list[int] = []
     for folder in sorted(root.iterdir()) if root.is_dir() else []:
         if not folder.name.isdigit() or int(folder.name) >= current:
