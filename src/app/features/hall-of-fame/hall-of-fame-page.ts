@@ -29,7 +29,7 @@ interface HallOfFameTab {
 export const HALL_OF_FAME_TABS: readonly HallOfFameTab[] = [
   { id: 'teams', label: 'Teams' },
   { id: 'players', label: 'Players' },
-  { id: 'managers', label: 'Owners' }
+  { id: 'owner', label: 'Owners' }
 ];
 
 /**
