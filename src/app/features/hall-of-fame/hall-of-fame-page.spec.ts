@@ -61,6 +61,8 @@ describe('HallOfFamePageComponent', () => {
       getPlayerIdentitySummaries,
       getLeagueSummary: () => of({ ...league, Teams: [{ TeamID: 1, Owner: 'Ada', OwnerAvatar: 'ada.png', Avatar: 'team.png', Team: 'Renamed Aces', Placements: { AllTime: { Playoffs: { Place: 1, Championships: 1, RunnerUps: 0, Thirds: 0, PlaceAverage: 1 }, Regular: { Place: 1, Wins: 10, Losses: 4, Ties: 0, Points: 1, PointsAgainst: 1, RegularSeasonWins: 1 } } } }] }),
       getLeagueRecords: () => of(null),
+      getBestTeamsHistory: () => of(null),
+      getAllBestTeams: () => of({ current: null, bySeason: new Map() }),
       getPlayerAwardHistory: () => of({
         Leaders: { MVP: [
           { PlayerID: 'a', Name: 'First Long Player Name', Count: 4 },

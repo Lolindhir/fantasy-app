@@ -21,6 +21,7 @@ import type { PlayerAwardHistoryReadModel } from '../models/player-award-history
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
 import type { BestTeamsReadModel } from '../models/best-teams.models';
+import type { BestTeamsHistoryReadModel } from '../models/best-teams-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
 import type { TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
@@ -165,6 +166,10 @@ export class DataApiService {
 
   getBestTeamsRaw(): Observable<BestTeamsReadModel> {
     return this.http.get<BestTeamsReadModel>('data/BestTeams.json');
+  }
+
+  getBestTeamsHistoryRaw(): Observable<BestTeamsHistoryReadModel> {
+    return this.http.get<BestTeamsHistoryReadModel>('data/BestTeamsHistory.json');
   }
 
   getPastBestTeamsRaw(path: string): Observable<BestTeamsReadModel> {

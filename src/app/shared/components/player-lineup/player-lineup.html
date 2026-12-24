@@ -1,0 +1,20 @@
+<div class="pl" *ngIf="rows.length > 0; else empty">
+  <div class="pl__row" *ngFor="let row of rows; trackBy: trackRow" [attr.aria-label]="row.label + ' row'">
+    <span class="pl__label">{{ row.label }}</span>
+    <ul class="pl__spots">
+      <li class="pl__spot" *ngFor="let spot of row.spots; trackBy: trackSpot" [class.pl__spot--vacant]="!spot.player" [class.pl__spot--shared]="spot.shared">
+        <ng-container *ngIf="spot.player as player; else vacant">
+          <button type="button" class="pl__player" (click)="openPlayer(player)" [attr.aria-label]="'Open player details for ' + player.name">
+            <app-player-portrait [picture]="player.picture" [position]="player.position" [nflLogo]="logo(player)" [size]="52"></app-player-portrait>
+            <span class="pl__name">{{ player.name }}</span>
+          </button>
+          <span class="pl__count"><strong>{{ spot.appearances }}×</strong> <span>{{ appearanceLabel }}</span></span>
+          <span class="pl__shared" *ngIf="spot.shared" [title]="'Shared place'">Shared place</span>
+          <button type="button" class="pl__weeks" (click)="openWeeks(spot)" [attr.aria-label]="'Show weeks for ' + player.name">Weeks</button>
+        </ng-container>
+        <ng-template #vacant><span class="pl__vacant">No eligible player</span></ng-template>
+      </li>
+    </ul>
+  </div>
+</div>
+<ng-template #empty><p class="pl__empty">Not available yet.</p></ng-template>
