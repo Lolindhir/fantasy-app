@@ -340,7 +340,8 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                                 expected_weeks: list[int] | None = None,
                                 playoff_week: int | None = None) -> None:
     """Materialized product boundary; generic C1 occurrence fixtures remain reusable."""
-    from .catalog import PLAYER_ALIASES, SEASON_ALIASES
+    from .catalog import AGGREGATE_ALIASES, PLAYER_ALIASES, SEASON_ALIASES
+    from .catalog import model_has as catalog_model_has
 
     validate_season_partition(document, scope)
     weekly = document["Product"] == "weekly-awards"
@@ -501,9 +502,10 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
     else:
         awards = {key for _, key in SEASON_ALIASES}
         placements = {"champion", "runner-up", "third-place", "regular-season-winner"}
+        aggregates = {key for _, key in AGGREGATE_ALIASES} if catalog_model_has(models["Awards"], "NEEDS_TEAM_WEEK_WINNERS") else set()
         results = {r["DefinitionID"]: r for r in document["Results"]}
-        _require(set(results) == awards | placements, "Incomplete season award definitions")
-        _require(all(results[key]["RuleID"] == models["Awards"] for key in awards)
+        _require(set(results) == awards | aggregates | placements, "Incomplete season award definitions")
+        _require(all(results[key]["RuleID"] == models["Awards"] for key in awards | aggregates)
                  and all(results[key]["RuleID"] == models["Standings"] for key in placements),
                  "Season result/model mismatch")
         _require({w for w, _ in gaps} == set(expected) - set(evaluated), "Contradictory season coverage summary")
@@ -515,6 +517,20 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                      "Contradictory standings facts source")
         if models["Awards"] != "awards-v1":
             _require(roles.count("season-statistics") == 1, "Missing season-statistics receipt")
+        if aggregates:
+            # The aggregate awards read the weekly team facts of every regular-season week (ADR-112).
+            refs = [results[key].get("SourceRef") for key in sorted(aggregates)]
+            _require(all(isinstance(ref, dict) and isinstance(ref.get("RegularWeeks"), list) for ref in refs)
+                     and refs[0]["RegularWeeks"] == refs[1]["RegularWeeks"], "Aggregate awards need regular weeks")
+            weeks = refs[0]["RegularWeeks"]
+            twp = {"team-week-performance": [r for r in receipts if r["Role"] == "team-week-performance"]}
+            _require(len(twp["team-week-performance"]) == len(weeks) and all(
+                sum(r["Path"] == f"{DATA_DERIVED_ROOT}/team-week-performance/{scope.league}/{scope.season}/{w:02d}.json"
+                    and r["ProjectionID"] == "awards-aggregate-v1" for r in twp["team-week-performance"]) == 1
+                for w in weeks), "Wrong aggregate team-week receipt inventory")
+            for key in aggregates:
+                _require(results[key]["ResultState"] != "awarded" or all(
+                    r["State"] == "present" for r in twp["team-week-performance"]), "Aggregate award needs all weeks")
 
 
 def validate_history_envelope(document: Mapping[str, Any], league: str,
