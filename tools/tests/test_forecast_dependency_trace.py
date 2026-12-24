@@ -46,7 +46,7 @@ class ForecastTraceTests(unittest.TestCase):
             changed_paths, head, scratch_checkout, status,
         )
         from test_nfl_source_reviewed_merge_replay import (
-            LEDGER, verified_current_migration_candidate,
+            CURRENT_LEDGER as LEDGER, verified_current_migration_candidate,
         )
         from test_nfl_source_reviewed_migration_replay import (
             assert_consumer_inventory, consumer_inventory_digest, projected_consumer_input,
@@ -124,7 +124,10 @@ class ForecastTraceTests(unittest.TestCase):
             CONSUMER_EXCLUDED_AUDIT, assert_consumer_inventory, consumer_inventory_digest,
             predict_secondary_hold_bytes, projected_consumer_input,
         )
-        from test_nfl_source_reviewed_merge_replay import DECISIONS, IDENTITIES, LEDGER, PLAYERS
+        from test_nfl_source_reviewed_merge_replay import (
+            CURRENT_DECISIONS as DECISIONS, CURRENT_IDENTITIES as IDENTITIES,
+            CURRENT_LEDGER as LEDGER, CURRENT_PLAYERS as PLAYERS,
+        )
         from unittest.mock import patch
 
         hold = {"AdjudicationID": "fixture-decision", "Provider": "Yahoo",
