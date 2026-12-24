@@ -12,6 +12,8 @@ Kennzeichnung in diesem Papier:
 - **[Empfehlung]** Ergebnis dieser Forschung
 - **[offen]** Ligaentscheidung, die noch fällt
 
+> **Neuester Validierungsstand:** [CP8.15 integrierte Validierung und Kalibrierung](2026-12-24-cp8-15-integrierte-validierung.md), 115 Läufe; positive Managementwirkung, aber übermäßig hoher Kader-/Rookie-Druck und vier Deadline-Fails in 25 Hauptpfaden der 100-%-Strafvariante. Die Architektur bleibt Präferenz, Kalibrierung nicht final freigegeben. A-50 / CP8.14-Werte unten bleiben historische Benchmarks. 
+
 ## 1. Ergebnis in einem Satz
 
 **Roberts bevorzugtes Diskussionspaket (24.12.2026):** A-50-basierte Reform mit jährlichem Performance-Salary, Positionskritikalität, voller Anrechnung, 50 Plätzen, Faktor 0,9, dreijährigen festen Rookie-Verträgen (65/35, 100/125/150 %), Cut-Dead-Cap 50/30/15/5 % als Aufschlag sowie **transaktionsbasierter Überzugsschuld als nachgelagerter Hard Cap**. Die Schuld zählt gemeinsam mit Cut-Dead-Cap und Salaries an der nächsten Cap Deadline; kein Rückrollen erlaubter Überziehungen allein für den Cap. Der kostenlose Überzug (Cut-only, CP8.11) bleibt echte Vergleichs-/Fallbackvariante, ebenso S0-50 als Minimalreform. Der 110-%-Inseason-Puffer ist verworfen. Die exakte Überzugsbuchung ist noch zu spezifizieren (3.4), die Liga entscheidet. **A-50 bezeichnet in der Langzeit-Evidenz weiterhin den Kernel ohne Dead Cap**, nicht das vollständige bevorzugte Paket.
