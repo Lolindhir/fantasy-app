@@ -3783,3 +3783,26 @@ decisions:
         - One neutral selection for App, Fantasy Management and chat analyses; per-player counts without a second product.
       negative:
         - About 200 KB per season document; a best-team sum is not comparable to team totals (CustomPoints are not attributed to players).
+
+  - id: ADR-112
+    title: Aggregate season and all-time awards count weekly wins, season values only break ties
+    status: accepted
+    context: >-
+      The Hall of Fame redesign (Issue #1959 C5) adds Manager of the Season, Coach of the Season, Team of the Year and an
+      all-time team. A season sum of points favours the deepest roster every year, while weekly results are easier to follow
+      and leave room for surprises. A probe over 2024 to 2026 showed Coach of the Season by season efficiency and by weekly
+      Best Coach wins differ, while both stay comprehensible.
+    decision: >-
+      Robert decided on 2026-12-24 that every aggregate award or selection over a season or all time ranks by how often a
+      subject won or appeared in a weekly result of the regular season. The season value of the same metric is only the first
+      tiebreak, after that the award is shared. Playoff weeks are counted separately. The rule applies to managers, teams and
+      players and to future awards (Issue #1919). Weekly winners stay with their existing owners (team-week-performance,
+      weekly-awards, best-teams week selections). Team of the Year uses the real lineup slots of its season, filled by
+      regular-season appearances in the team of the week; the all-time team uses a fixed display form chosen in the frontend.
+      Existing season awards with their own definitions and statistics views are not affected. Contract:
+      .ai-context/manual/league-awards.yaml (aggregateAwardPrinciple).
+    consequences:
+      positive:
+        - One explainable counting rule across all Hall of Fame sections and future awards.
+      negative:
+        - Weekly counts tie more often than point sums, so the tiebreak and shared results must be shown.
