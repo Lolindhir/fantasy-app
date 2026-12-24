@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "player-signals",
   "generated_at": "2026-12-24T04:21:54.673240Z",
-  "input_fingerprint": "efa97d6d820710bafe99ad988082252953457d80288861e3856f9e93be9a0fa9",
+  "input_fingerprint": "56f72c5f4ac9ec2fa6cd561693cbed2ff23e68cce527fa43767009c2fbbb6bf9",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants"
@@ -71,7 +71,7 @@
     },
     {
       "id": "canonical_player_profiles",
-      "path": "data-source/nfl/player-profiles/nflverse.json",
+      "path": "data-canonical/nfl/player-profiles/nflverse.json",
       "content_sha256": "44ddda94e44d391fb0a09d8b02875e8162a7e6e167c9b8a655c1a91cbf662296",
       "source_timestamp": null
     },
@@ -191,8 +191,8 @@
     },
     {
       "id": "canonical_sleeper_players",
-      "path": "data-source/nfl/platform/sleeper/players.json",
-      "content_sha256": "ec03a659dad272695999756d133a8249353c0a78d0ba4f09bb6f88acdde050fa",
+      "path": "data-canonical/nfl/platform/sleeper/players.json",
+      "content_sha256": "d5e00f637503ac21879b9bf6b8a4e781298365fda5bb3801c68772bc802c1b26",
       "source_timestamp": null
     },
     {
@@ -204,7 +204,7 @@
     {
       "id": "external_signal_relevance",
       "path": "fantasy-management/generated/operations/external-signal-relevance.json",
-      "content_sha256": "6c68d589cc92a97f2ae9b10da835b7bcac648f480fac493455e114c702ea7054",
+      "content_sha256": "ff25c9c21a8927e9f0df551a4f765943c2f8d463bc0bfff286bc831e0eb390b5",
       "source_timestamp": "2026-12-24T04:21:48.834825Z"
     },
     {
@@ -530526,13 +530526,13 @@
         "espn_id": "3917914"
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Illness",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
