@@ -2724,3 +2724,129 @@ analysisSnapshotPolicy:
     - fantasy-management/_ai/**/*.py
     - fantasy-management/_ai/**/*.sh
     - src/**/*.ts
+
+# M5-2 (#1618): role gate. Consumers (App generators, PowerShell delivery chain, Fantasy Management) read only data-derived,
+# data-meta through loaders and their own delivery. Every direct read of data-canonical/** or data-source/** (including the path owners
+# canonical_routing, league_source_dir, DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT and the PowerShell Get-Data*Root) is a classified exception here.
+# The list may shrink, never grow without a reviewed entry; every entry names its removal condition. Test: tools/tests/test_consumer_role_gate.py.
+consumerRoleGate:
+  issue: 1618
+  step: M5-2
+  test: tools/tests/test_consumer_role_gate.py
+  consumerScope:
+    - tools/*_app_publish.py, tools/schedule_archive.py, tools/player_week_fantasy_refresh.py, tools/league_live_derived_refresh.py
+    - public/requests/** (PowerShell, without *RegressionTest.ps1)
+    - fantasy-management/** (Python and shell, without tests)
+  forbiddenRoots: [data-source/providers, data-source, data-canonical]
+  limits: >
+    Python files are scanned by AST (string constants outside docstrings and names of the path owners); PowerShell, shell and Fantasy Management
+    scripts only by literal scan. Paths assembled from parts are not detected. Angular reads only public/data through DataApiService (angularDomainGuard).
+  exceptions:
+    fantasy-management/_ai/scripts/audit_player_signal_population_relevance.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/build_fa_board_readmodel.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/build_fantasy_operations_inputs.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/build_free_agent_movement_dataset.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/build_kicker_streaming_inputs.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/build_kicker_weekly_research_plan.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/build_managed_roster_overview.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/build_player_signal_dataset.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/canonical_league_ownership.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/canonical_nfl_membership.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/canonical_player_inputs.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/materialize_external_signals.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/operations_team_display.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    fantasy-management/_ai/scripts/resolve_fantasy_operations_materialization_trigger.py:
+      category: fm-trigger-path-list
+      reason: "Path-prefix list that names data-source/market as a materialization trigger; no file is read."
+      removal: "Removed when the trigger list names data-derived/market-observations only (#988 market-observations cutover)."
+    fantasy-management/league-economy/salary/simulation/salary_simulation.py:
+      category: fm-canonical-read
+      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in the owning Fantasy Management Issue)."
+    public/requests/utils/ConfigUtils.psm1:
+      category: config-path-owner
+      reason: "ConfigUtils owns the technical data-root paths (Get-DataSourceRoot, Get-DataCanonicalRoot); it reads no data."
+      removal: "Permanent: single PowerShell root owner (ADR-003, #788)."
+    public/requests/utils/general/CanonicalScheduleUtils.psm1:
+      category: ps-delivery-adapter
+      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+    public/requests/utils/general/GameFinalityUtils.psm1:
+      category: ps-delivery-adapter
+      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+    public/requests/utils/general/NflScheduleUtils.psm1:
+      category: ps-delivery-adapter
+      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+    public/requests/utils/general/NflTeamRegistryUtils.psm1:
+      category: ps-delivery-adapter
+      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+    public/requests/utils/league/CanonicalLeagueCoreUtils.psm1:
+      category: ps-delivery-adapter
+      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+    public/requests/utils/league/CanonicalPlayoffUtils.psm1:
+      category: ps-delivery-adapter
+      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+    tools/injury_impact_app_publish.py:
+      category: app-publisher-canonical-input
+      reason: "App generator reads a canonical fact next to its Derived product (identity bridge, profile, league manifest or roster week) that no Derived product carries yet."
+      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
+    tools/player_injury_history_app_publish.py:
+      category: app-publisher-canonical-input
+      reason: "App generator reads a canonical fact next to its Derived product (identity bridge, profile, league manifest or roster week) that no Derived product carries yet."
+      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
+    tools/player_week_fantasy_app_publish.py:
+      category: app-publisher-canonical-input
+      reason: "App generator reads a canonical fact next to its Derived product (identity bridge, profile, league manifest or roster week) that no Derived product carries yet."
+      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
+    tools/player_week_fantasy_refresh.py:
+      category: app-publisher-canonical-input
+      reason: "App generator reads a canonical fact next to its Derived product (identity bridge, profile, league manifest or roster week) that no Derived product carries yet."
+      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
+    tools/schedule_archive.py:
+      category: app-publisher-canonical-input
+      reason: "App generator reads a canonical fact next to its Derived product (identity bridge, profile, league manifest or roster week) that no Derived product carries yet."
+      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
