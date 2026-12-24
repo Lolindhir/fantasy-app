@@ -117,7 +117,10 @@ def _files(root: Path, unit: Unit) -> dict[str, str]:
     return {
         p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(directory.rglob("*.json"))
-        if skip is None or (skip != p and skip not in p.parents)
+        if (skip is None or (skip != p and skip not in p.parents))
+        # The all-time history includes the running season (not restorable from a clean root); it is a pure function of the season
+        # documents compared above and is covered by the Fast determinism tests (best-team-v2).
+        and not (product == BEST_TEAMS and p == directory / "history.json")
     }
 
 

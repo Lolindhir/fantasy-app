@@ -54,6 +54,7 @@ identity:
       - awards-v1
       - awards-v2
       - awards-v3
+      - awards-v4
       - lifecycle-v1
       - lifecycle-v2
       - repairability-v1
@@ -74,6 +75,8 @@ identity:
       - rivalry-v1
       - trade-review-v1
       - player-contribution-v1  # selectable, chosen in data-meta Models.PlayerContribution since Issue #1959 C2, ADR-110
+      - best-team-v1  # selectable (Issue #1959 C3, ADR-111), immutable; kept for older selections
+      - best-team-v2  # selectable, chosen in data-meta Models.BestTeam since Issue #1959 C5 P2 (ADR-111 amendment, ADR-112): adds week teams, appearances, Team of the Year and the all-time history; reproduces v1 selections byte-identically
       - weekly-recap-v1
       - weekly-recap-v2
     rules:
@@ -252,6 +255,21 @@ models:
       - The place movement is PreviousWeekPlace - Place (positive means moved up) and is null whenever no validated comparison exists (ADR-040).
       - Playoff placements come from the placement matches of the winners bracket (start place 1) followed by the losers bracket; the PlaceType boundary is the number of winners-bracket placements.
       - All-time standings accumulate completed seasons newest first (the order fixes the Placements array), rounding points to two decimals at the end.
+  awards-v4:
+    status: introduced-in-1959-c5
+    behaviour: >-
+      awards-v3 plus Manager of the Season and Coach of the Season (ADR-112). Counting: regular-season weeks only; the manager (coach) with the most weekly Best Manager
+      (Best Coach) wins of team-week-performance wins; several weekly winners count for each. Tiebreak: Manager by season sum of PotentialPoints, Coach by season
+      efficiency (sum ActualStarterPoints over sum PotentialPoints); equal values share the award. A running regular season is open (not decided), a missing
+      team-week-performance partition makes the result unavailable with the missing weeks (no invented winner). All other awards equal awards-v3. Winner subject
+      is the season team with its manager (OwnerID). Input: the persisted team-week-performance partitions of the regular-season weeks (receipt role team-week-performance).
+    contract: .ai-context/manual/league-awards.yaml
+    approval: 'Robert 2026-12-24 (Issue #1959 C5, release for all up to UI acceptance): all seasons choose awards-v4 in data-meta by hand. No workflow, writer or permission change. Rollback: set Awards back to awards-v3 in data-meta and regenerate.'
+  manager-history-v1:
+    status: introduced-in-1959-c5
+    behaviour: >-
+      Fixed reducer that counts award occurrences per manager (season roster OwnerID, never by team or name); unattributed occurrences are skipped; order by total descending then owner ID.
+      Used for the aggregations manager-award-history (season) and manager-week-award-history (weekly).
   awards-v3:
     status: introduced-in-1460
     behaviour: >-

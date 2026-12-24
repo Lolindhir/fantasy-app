@@ -31,6 +31,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from datetime import datetime, timezone
 import sys
@@ -61,7 +62,7 @@ from derived_data_lib.models.registry import get_model  # noqa: E402
 from player_season_points_sources import load_and_compute as compute_player_season_points  # noqa: E402
 from derived_data_lib.player_season_points import PlayerSeasonPointsError  # noqa: E402
 from best_teams_sources import load_and_compute as compute_best_teams  # noqa: E402
-from derived_data_lib.best_teams import BestTeamsError  # noqa: E402
+from derived_data_lib.best_teams import BestTeamsError, compute_history  # noqa: E402
 import league_standings_sources as standings_sources  # noqa: E402
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver, provider_draft_names  # noqa: E402
 
@@ -525,7 +526,39 @@ def materialize_best_teams(
             "Written" if not check_only else "WouldWrite": 0 if unchanged else 1,
         })
     summary["Failed"] = failed
+    summary["History"] = _materialize_best_teams_history(out_root, league_id, metadata, check_only)
+    if str(summary["History"]["Status"]).startswith("failed"):
+        failed.append(f"history: {summary['History']['Status']}")
     return summary
+
+
+def best_teams_history_path(out_root: Path, league_id: str) -> Path:
+    return out_root / BEST_TEAMS / league_id / "history.json"
+
+
+def _materialize_best_teams_history(out_root: Path, league_id: str, metadata: dict[str, Any], check_only: bool) -> dict[str, Any]:
+    """All-time rankings (best-team-v2) from the persisted, validated season documents only; skipped while a season document is not v2 yet."""
+    folder = out_root / BEST_TEAMS / league_id
+    seasons: dict[int, tuple[dict[str, Any], str]] = {}
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        if not path.stem.isdigit():
+            continue  # history.json is an output, never an input
+        raw = path.read_bytes()
+        seasons[int(path.stem)] = (json.loads(raw.decode("utf-8")), "sha256:" + hashlib.sha256(raw).hexdigest())
+    model_ids = {model_for(metadata, season, "BestTeam") for season in seasons}
+    if not seasons or len(model_ids) != 1 or any("WeekTeams" not in doc for doc, _ in seasons.values()):
+        return {"Status": "skipped", "Written": 0, "WouldWrite": 0}
+    try:
+        document = compute_history(canonical_league_id=league_id, model_id=next(iter(model_ids)), seasons=seasons)
+    except (BestTeamsError, ValueError) as error:
+        return {"Status": f"failed: {error}", "Written": 0, "WouldWrite": 0}
+    text = serialize(document)
+    path = best_teams_history_path(out_root, league_id)
+    unchanged = path.is_file() and path.read_text(encoding="utf-8") == text
+    if not unchanged and not check_only:
+        path.write_text(text, encoding="utf-8")
+    return {"Status": "ok", "Seasons": sorted(seasons), "Bytes": len(text.encode("utf-8")), "Unchanged": 1 if unchanged else 0,
+            "Written" if not check_only else "WouldWrite": 0 if unchanged else 1}
 
 
 def parse_args() -> argparse.Namespace:
@@ -626,7 +659,9 @@ def main() -> int:
     if failed_seasons:
         print("derived_data materialize failed for: " + "; ".join(failed_seasons), file=sys.stderr)
         return 1
-    if args.check and any(s.get("WouldWrite") for r in results for s in r["Seasons"]):
+    if args.check and (
+            any(s.get("WouldWrite") for r in results for s in r["Seasons"])
+            or any(r.get("History", {}).get("WouldWrite") for r in results)):
         return EXIT_CHANGED
     return 0
 

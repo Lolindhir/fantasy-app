@@ -677,7 +677,7 @@ dataSources:
       (current season) and update-history (earlier league seasons from the manifest); Timestamps.json key NflSchedule (current file).
 
   bestTeams:
-    path: public/data/BestTeams.json and public/data/past_seasons/BestTeams/BestTeams_<season>.json
+    path: public/data/BestTeams.json, public/data/past_seasons/BestTeams/BestTeams_<season>.json and public/data/BestTeamsHistory.json
     generator: tools/best_teams_app_publish.py
     contract: .ai-context/manual/best-teams.yaml (appDelivery)
     category: generated-output
@@ -686,6 +686,8 @@ dataSources:
       Consumer delivery of the persisted Shared Derived product best-teams (Issue #1959 package C4, ADR-111). The product document is carried unchanged; the generator only
       adds display fields (PlayerID Sleeper, Name, Picture, TeamID of the season and, for league-wide lineups, the rosters that earned the points) and selects or computes
       nothing. Written only on a semantic difference by League Live (current season) and update-history (completed seasons); Timestamps.json key BestTeams (current file).
+      Since package C5 P2 (best-team-v2) the files additionally carry WeekTeams, Appearances and TeamOfTheYear, and BestTeamsHistory.json renders the all-time history product
+      data-derived/best-teams/<CanonicalLeagueID>/history.json (Timestamps.json key BestTeamsHistory); display fields only, no selection in the generator.
 
   externalMarketSources:
     path: data-source/external-registry.json
