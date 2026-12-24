@@ -318,7 +318,7 @@ def build_repo(root: Path, *, status: str = "in_season", drafts=None, final_week
     })
     write(root / f"data-derived/league-drafts/{LEAGUE}/{SEASON}.json", {
         "CanonicalLeagueID": LEAGUE, "Season": SEASON, "Drafts": [draft("Complete")] if drafts is None else drafts})
-    write(root / "data-source/nfl/teams.json", {"Teams": [{"TeamAbbr": abbr} for abbr in ("AAA", "BBB", "CCC", "DDD")]})
+    write(root / "data-canonical/nfl/teams.json", {"Teams": [{"TeamAbbr": abbr} for abbr in ("AAA", "BBB", "CCC", "DDD")]})
     schedule_games, finality_games, weeks = [], [], []
     for week in range(1, 5):
         day = datetime(2030, 9, 8, tzinfo=UTC) + timedelta(days=7 * (week - 1))
@@ -407,7 +407,7 @@ class LoaderTests(unittest.TestCase):
     def test_every_missing_input_fails_closed(self) -> None:
         for missing in (f"data-meta/{LEAGUE}/metadata.json", f"data-canonical/leagues/{LEAGUE}/seasons/{SEASON}/league.json",
                         f"data-derived/league-drafts/{LEAGUE}/{SEASON}.json", f"data-canonical/nfl/schedules/{SEASON}.json",
-                        f"data-canonical/nfl/game-finality/{SEASON}.json", "data-source/nfl/teams.json"):
+                        f"data-canonical/nfl/game-finality/{SEASON}.json", "data-canonical/nfl/teams.json"):
             with self.subTest(missing=missing):
                 shutil_root = Path(tempfile.mkdtemp(dir=self.root))
                 build_repo(shutil_root)

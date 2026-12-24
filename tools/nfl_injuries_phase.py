@@ -20,6 +20,7 @@ from typing import Any
 
 from derived_data_lib.nfl_injuries import derive_nfl_injuries
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_injuries_materialize import _assert_bounded_path
 from nfl_source_data_lib.injury_reports import valid_injury_season
 from nfl_source_data_lib.injury_product_plan import (
@@ -63,7 +64,7 @@ def _read_source(repo_root: Path, season: int) -> tuple[bytes, dict]:
 
 
 def _read_canonical(repo_root: Path, season: int) -> dict:
-    root = f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/"
+    root = f"{canonical_routing.injuries_relative_root()}/{season}/"
     manifest = _read_json(repo_root, root + "manifest.json")
     if (manifest.get("SchemaVersion") != 1 or manifest.get("Season") != season
             or manifest.get("SourceDataset") != _SOURCE):
@@ -73,6 +74,7 @@ def _read_canonical(repo_root: Path, season: int) -> dict:
             or any(not isinstance(w, int) or isinstance(w, bool) or not 1 <= w <= 22 for w in weeks)
             or weeks != sorted(set(weeks)) or manifest.get("ObservedWeekCount") != len(weeks)):
         raise ValueError("Invalid injury canonical manifest week inventory")
+    canonical_routing.injuries_family_dir(repo_root, require=False)  # wrong or double route raises
     folder = _assert_bounded_path(repo_root, root[:-1])
     if folder.is_dir():
         actual = {int(p.stem) for p in folder.iterdir()
@@ -92,7 +94,7 @@ def _read_canonical(repo_root: Path, season: int) -> dict:
         name = f"{root}{week:02d}.json"
         path = _assert_bounded_path(repo_root, name)
         byte_string = path.read_bytes()
-        if (artifact.get("Path") != name or
+        if (artifact.get("Path") != canonical_routing.injury_week_label(season, week) or
                 artifact.get("ByteSize") != len(byte_string) or
                 artifact.get("Sha256") != hashlib.sha256(byte_string).hexdigest()):
             raise ValueError(f"Canonical injury week {week} bytes differ from published manifest")
@@ -159,7 +161,7 @@ def plan_injury_phase(
             season=season, source_csv=raw, players=players, schedule=schedule,
             expected_source_sha256=metadata["AssetSha256"],
         )
-        prefix = f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/"
+        prefix = f"{canonical_routing.injuries_relative_root()}/{season}/"
         return {key: val for key, val in whole.items() if key.startswith(prefix)}
     if players is not None or schedule is not None:
         raise ValueError("Derived phase consumes only canonical Injury product")
@@ -176,7 +178,7 @@ def _allowed_phase_path(phase: str, season: int, path: str) -> bool:
         )
     if phase == "derived":
         return path == f"{DATA_DERIVED_ROOT}/nfl-injuries/{season}.json"
-    prefix = f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/"
+    prefix = f"{canonical_routing.injuries_relative_root()}/{season}/"
     return path == prefix + "manifest.json" or (
         path.startswith(prefix) and bool(_WEEK_FILE.fullmatch(path[len(prefix):]))
     )
@@ -207,7 +209,7 @@ def run_injury_phase(
     expected_keys = (
         {f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries/raw-{season}.csv",
          f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries/metadata-{season}.json"} if phase == "raw" else
-        {f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/manifest.json"} if phase == "canonical" else
+        {f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json"} if phase == "canonical" else
         {f"{DATA_DERIVED_ROOT}/nfl-injuries/{season}.json"}
     )
     if not expected_keys.issubset(proposed):
@@ -216,7 +218,7 @@ def run_injury_phase(
     candidates = set(proposed)
     if phase == "canonical":
         for week in range(1, 23):
-            candidates.add(f"{DATA_SOURCE_ROOT}/nfl/injuries/{season}/{week:02d}.json")
+            candidates.add(f"{canonical_routing.injuries_relative_root()}/{season}/{week:02d}.json")
     for path in candidates:
         target = _assert_bounded_path(repo_root, path)
         if target.is_file():

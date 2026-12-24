@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import canonical_routing  # noqa: E402
 from canonical_routing import mirror_data_roots
 from data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
 from derived_data import (
@@ -173,7 +174,7 @@ def _build_pwf_parallel(root: Path, league: str | None, workers: int) -> int:
 
 def discover_injury_seasons(root: Path) -> list[int]:
     """Use canonical Source season directories, never published Derived output, for coverage."""
-    folder = root / DATA_SOURCE_ROOT / "nfl" / "injuries"
+    folder = canonical_routing.injuries_family_dir(root, require=False)
     if not folder.is_dir():
         raise ValueError("Canonical NFL injuries Source directory is missing")
     seasons = sorted(

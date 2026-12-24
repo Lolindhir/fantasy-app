@@ -22,7 +22,13 @@ canonical_schedules_dir="data-canonical/nfl/schedules"
 canonical_finality_dir="data-canonical/nfl/game-finality"
 canonical_odds_dir="data-canonical/nfl/schedule-odds"
 canonical_schedule_pattern='^data-canonical/nfl/(schedules|game-finality|schedule-odds)/[0-9]{4}\.json$'
-canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\.json$'
+# #1618 M4c-1: participation joins the season-file shape; the team registry is one exact file; the
+# injuries family is <year>/<week>.json plus manifest.json and is admitted per scope (see admitted_injury_path).
+canonical_participation_dir="data-canonical/nfl/participation"
+canonical_injuries_dir="data-canonical/nfl/injuries"
+canonical_teams_file="data-canonical/nfl/teams.json"
+canonical_injury_pattern='^data-canonical/nfl/injuries/([0-9]{4})/([0-9]{2}|manifest)\.json$'
+canonical_combine_pattern='^data-canonical/nfl/((combine|draft|rosters|qbr-week|player-game-long-gains|participation)/[0-9]{4}|(snap-counts|player-stats|weekly-rosters|special-teams-fumble-events)/[0-9]{4}/[0-9]{2})\.json$'
 
 clean_source_worktree() {
   git clean -fd -- data-source
@@ -39,6 +45,19 @@ clean_source_worktree() {
   git clean -fd -- "$canonical_schedules_dir"
   git clean -fd -- "$canonical_finality_dir"
   git clean -fd -- "$canonical_odds_dir"
+  git clean -fd -- "$canonical_participation_dir"
+  git clean -fd -- "$canonical_injuries_dir"
+}
+
+# Scope-bound admission of the injuries family: full may write any season, the injuries scope only its own year.
+admitted_injury_path() {
+  local path="$1"
+  [[ "$path" =~ $canonical_injury_pattern ]] || return 1
+  case "${materialization_scope:-}" in
+    full) return 0 ;;
+    injuries) [[ -n "${injury_year:-}" && "${BASH_REMATCH[1]}" == "$injury_year" ]] ;;
+    *) return 1 ;;
+  esac
 }
 
 # Scope-bound admission of the schedule families (M4b-3): full writes all three, game-finality writes
@@ -75,7 +94,10 @@ assert_source_data_only() {
     if [[ "${materialization_scope:-}" == "full" && "$path" =~ $canonical_combine_pattern ]]; then
       continue
     fi
-    if admitted_schedule_path "$path"; then
+    if admitted_schedule_path "$path" || admitted_injury_path "$path"; then
+      continue
+    fi
+    if [[ "${materialization_scope:-}" == "full" && "$path" == "$canonical_teams_file" ]]; then
       continue
     fi
     unexpected+=("$path")
@@ -101,7 +123,12 @@ stage_canonical_write_set() {
     [[ -d "$canonical_season_rosters_dir" ]] && git add -- "$canonical_season_rosters_dir"
     [[ -d "$canonical_qbr_dir" ]] && git add -- "$canonical_qbr_dir"
     [[ -d "$canonical_long_gains_dir" ]] && git add -- "$canonical_long_gains_dir"
+    [[ -d "$canonical_participation_dir" ]] && git add -- "$canonical_participation_dir"
+    [[ -f "$canonical_teams_file" ]] && git add -- "$canonical_teams_file"
   fi
+  case "${materialization_scope:-}" in
+    full|injuries) [[ -d "$canonical_injuries_dir" ]] && git add -- "$canonical_injuries_dir" ;;
+  esac
   case "${materialization_scope:-}" in
     full|game-finality)
       [[ -d "$canonical_schedules_dir" ]] && git add -- "$canonical_schedules_dir"
@@ -118,7 +145,10 @@ stage_canonical_write_set() {
     if [[ "${materialization_scope:-}" == "full" && "$path" =~ $canonical_combine_pattern ]]; then
       continue
     fi
-    if admitted_schedule_path "$path"; then
+    if admitted_schedule_path "$path" || admitted_injury_path "$path"; then
+      continue
+    fi
+    if [[ "${materialization_scope:-}" == "full" && "$path" == "$canonical_teams_file" ]]; then
       continue
     fi
     echo "Unexpected staged path: $path" >&2
@@ -163,7 +193,7 @@ assert_scoped_canonical_write_set() {
         continue
       fi
     elif [[ "$materialization_scope" == "injuries" ]]; then
-      if [[ "$path" == data-source/nfl/injuries/"$injury_year"/* ]]; then
+      if admitted_injury_path "$path"; then
         continue
       fi
     fi

@@ -5,11 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable
 
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
 from .common import CANONICAL_SCHEMA_VERSION, Dataset, clean, iter_csv, load_json
 
 TEAMS_DATASET_ID = "nflverse.teams"
-TEAMS_RELATIVE_PATH = f"{DATA_SOURCE_ROOT}/nfl/teams.json"
 EXPECTED_TEAM_COUNT = 32
 
 CONFERENCE_NAMES = {
@@ -169,9 +168,9 @@ class NflTeamRegistry:
 
     @classmethod
     def load(cls, repo_root: Path) -> "NflTeamRegistry":
-        payload = load_json(repo_root / TEAMS_RELATIVE_PATH)
+        payload = load_json(canonical_routing.teams_registry_path(repo_root))
         if not isinstance(payload, dict):
-            raise NflTeamRegistryError(f"Canonical team registry is missing: {TEAMS_RELATIVE_PATH}")
+            raise NflTeamRegistryError(f"Canonical team registry is missing: {canonical_routing.teams_registry_relative_path()}")
         return cls(payload)
 
     def resolve(self, value: str | None, season: int | None = None) -> str:

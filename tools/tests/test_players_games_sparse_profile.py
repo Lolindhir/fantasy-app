@@ -19,7 +19,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 
 COMMON = ["tools/rebuild_and_publish.py", ".github/workflows/x.yml",
           "data-meta/l/metadata.json", "data-canonical/leagues/l/a.json", "data-canonical/nfl/schedules/2026.json",
-          "data-canonical/nfl/game-finality/2026.json", "data-source/nfl/teams.json", "public/data/Timestamps.json",
+          "data-canonical/nfl/game-finality/2026.json", "data-canonical/nfl/teams.json", "public/data/Timestamps.json",
           "public/data/backup/a.json"]
 ABSENT_BOTH = ["package.json", "package-lock.json", "src/app/a.ts", "fantasy-management/f.md", "research/r.md", "data-source/market/m.json",
                "data-source/providers/nflverse/raw.json", "data-canonical/nfl/player-stats/2019/1.json",

@@ -49,7 +49,8 @@ class RenderTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
         (root / "data-source" / "nfl").mkdir(parents=True)
-        (root / "data-source" / "nfl" / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
+        (root / "data-canonical" / "nfl").mkdir(parents=True)
+        (root / "data-canonical" / "nfl" / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
         self.root = root
         self.teams = publisher.TeamRegistry(root)
 
@@ -95,7 +96,8 @@ class PublishTests(unittest.TestCase):
         self.root = root
         (root / "public" / "data").mkdir(parents=True)
         (root / "data-source" / "nfl").mkdir(parents=True)
-        (root / "data-source" / "nfl" / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
+        (root / "data-canonical" / "nfl").mkdir(parents=True)
+        (root / "data-canonical" / "nfl" / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
         league = root / "data-canonical" / "leagues" / LEAGUE
         league.mkdir(parents=True)
         (league / "manifest.json").write_text(json.dumps({

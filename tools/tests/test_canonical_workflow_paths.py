@@ -11,7 +11,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FAMILIES = ("weekly-rosters", "special-teams-fumble-events", "rosters", "qbr-week", "player-game-long-gains",
-            "schedules", "game-finality", "schedule-odds")
+            "schedules", "game-finality", "schedule-odds", "participation", "injuries")
 
 
 def _text(rel: str) -> str:
@@ -202,3 +202,39 @@ class LegacyLeagueRouteSourceScanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class M4c1TeamsParticipationInjuriesTests(unittest.TestCase):
+    """#1618 M4c-1: teams.json, participation and injuries live under data-canonical."""
+
+    def test_no_active_text_names_the_legacy_teams_file(self):
+        targets = list((REPO / ".github" / "workflows").glob("*.yml")) + [
+            REPO / "tools" / "nfl_source_data_lib" / "publication_legacy.sh",
+            REPO / "public" / "requests" / "utils" / "general" / "NflTeamRegistryUtils.psm1",
+            REPO / "fantasy-management" / "_ai" / "kicker-weekly-research-config.json"]
+        for path in targets:
+            with self.subTest(path=path.name):
+                self.assertNotIn("data-source/nfl/teams.json", path.read_text(encoding="utf-8"))
+
+    def test_sparse_checkouts_that_need_the_team_registry_name_the_canonical_file(self):
+        for name in ("update-games.yml", "sync-league-source-data.yml", "sync-nfl-source-data.yml"):
+            with self.subTest(workflow=name):
+                self.assertIn("/data-canonical/nfl/teams.json", _text(f".github/workflows/{name}"))
+
+    def test_source_writer_race_inputs_name_all_three_families(self):
+        workflow = _text(".github/workflows/sync-nfl-source-data.yml")
+        for needle in ("data-canonical/nfl/teams.json\n", "data-canonical/nfl/participation\n", "data-canonical/nfl/injuries\n"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, workflow)
+
+    def test_injury_write_set_is_scope_bound_and_teams_is_an_exact_file(self):
+        guard = _text("tools/nfl_source_data_lib/publication_legacy.sh")
+        self.assertIn("injuries) [[ -n \"${injury_year:-}\" && \"${BASH_REMATCH[1]}\" == \"$injury_year\" ]] ;;", guard)
+        self.assertIn('"$path" == "$canonical_teams_file"', guard)
+        self.assertIn("^data-canonical/nfl/injuries/([0-9]{4})/([0-9]{2}|manifest)\\.json$", guard)
+
+    def test_injury_manifest_path_label_stays_byte_stable(self):
+        sys.path.insert(0, str(REPO / "tools"))
+        import canonical_routing as cr
+        self.assertEqual("data-source/nfl/injuries/2025/05.json", cr.injury_week_label(2025, 5))
+        self.assertEqual("data-canonical/nfl/injuries", cr.injuries_relative_root())

@@ -31,9 +31,12 @@ LONG_GAINS_DATASET = "nfl/player-game-long-gains"
 SCHEDULE_DATASET = "nfl/schedules"
 FINALITY_DATASET = "nfl/game-finality"
 ODDS_DATASET = "nfl/schedule-odds"
+PARTICIPATION_DATASET = "nfl/participation"
+INJURIES_DATASET = "nfl/injuries"
+TEAMS_DATASET = "nfl/teams"
 # Season-file families: <root>/nfl/<family>/<season>.json (#1618 M4b-2 adds rosters, qbr-week, long gains).
 _FAMILIES = frozenset({COMBINE_DATASET, DRAFT_DATASET, SEASON_ROSTER_DATASET, QBR_DATASET, LONG_GAINS_DATASET,
-                       SCHEDULE_DATASET, FINALITY_DATASET, ODDS_DATASET})
+                       SCHEDULE_DATASET, FINALITY_DATASET, ODDS_DATASET, PARTICIPATION_DATASET})
 # Week-partitioned families: <root>/nfl/<family>/<season>/<week:02d>.json (#1618 M4a).
 _WEEK_FAMILIES = frozenset({SNAP_DATASET, STATS_DATASET, ROSTER_DATASET, FUMBLE_DATASET})
 _SEASON_FILE = re.compile(r"([1-9][0-9]{3})\.json")
@@ -122,6 +125,60 @@ SCHEDULE_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 FINALITY_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 ODDS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 
+# #1618 M4c-1: participation (season files), the injuries family (<season>/<week>.json plus manifest.json)
+# and the team registry (one file) follow the same owner.
+PARTICIPATION_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+INJURIES_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+TEAMS_ROUTING = FamilyRouting(RouteMode.CANONICAL)
+
+# Persisted injury manifests name every week file by its historical physical path. That text is a
+# byte-stable LABEL (the manifest bytes are hashed by the Derived readers); the route is resolved here.
+INJURY_LABEL_ROOT = DATA_SOURCE_ROOT
+
+
+def _mode_root(routing: FamilyRouting) -> str:
+    return DATA_SOURCE_ROOT if routing.mode is RouteMode.LEGACY else DATA_CANONICAL_ROOT
+
+
+def teams_registry_relative_path() -> str:
+    """POSIX repo-relative path of the NFL team registry on its route."""
+    return f"{_mode_root(TEAMS_ROUTING)}/nfl/teams.json"
+
+
+def teams_registry_path(repo_root: Path) -> Path:
+    """Reader/writer owner: the team registry on its route; a copy on the other route raises."""
+    relative = teams_registry_relative_path()
+    other_root = DATA_CANONICAL_ROOT if relative.startswith(DATA_SOURCE_ROOT + "/") else DATA_SOURCE_ROOT
+    other = _real_route(repo_root, Path(other_root, "nfl", "teams.json"))
+    if other.exists():
+        raise CombineRoutingError(f"{TEAMS_DATASET} is on the wrong route or on both routes: found {other}")
+    return _real_route(repo_root, Path(relative))
+
+
+def injuries_relative_root() -> str:
+    """POSIX repo-relative root of the NFL injuries canonical family on its route."""
+    return f"{_mode_root(INJURIES_ROUTING)}/{INJURIES_DATASET}"
+
+
+def injury_week_label(season: int, week: int) -> str:
+    """Historical, byte-stable text that persisted injury manifests carry as the week file Path."""
+    _season(season)
+    return f"{INJURY_LABEL_ROOT}/{INJURIES_DATASET}/{season}/{week:02d}.json"
+
+
+def injuries_family_dir(repo_root: Path, *, require: bool = True) -> Path:
+    """The injuries family directory on its own route; the other route holding it raises."""
+    target = _real_route(repo_root, Path(injuries_relative_root()))
+    other_root = DATA_CANONICAL_ROOT if _mode_root(INJURIES_ROUTING) == DATA_SOURCE_ROOT else DATA_SOURCE_ROOT
+    other = _real_route(repo_root, Path(other_root, INJURIES_DATASET))
+    if other.exists():
+        raise CombineRoutingError(
+            f"{INJURIES_DATASET} family is on the wrong route or on both routes: found {other}, expected {target}")
+    if require and not target.is_dir():
+        raise CombineRoutingError(
+            f"{INJURIES_DATASET} family directory is absent on its route ({target}); refusing to read it as empty")
+    return target
+
 
 def _season_routing(dataset: str) -> FamilyRouting:
     # Resolved at call time so a replay checkout of a fixed pre-move commit can patch the routing.
@@ -129,7 +186,7 @@ def _season_routing(dataset: str) -> FamilyRouting:
               SEASON_ROSTER_DATASET: SEASON_ROSTER_ROUTING, QBR_DATASET: QBR_ROUTING,
               LONG_GAINS_DATASET: LONG_GAINS_ROUTING,
               SCHEDULE_DATASET: SCHEDULE_ROUTING, FINALITY_DATASET: FINALITY_ROUTING,
-              ODDS_DATASET: ODDS_ROUTING}
+              ODDS_DATASET: ODDS_ROUTING, PARTICIPATION_DATASET: PARTICIPATION_ROUTING}
     if dataset not in routes:
         raise ValueError(f"Unsupported canonical season dataset: {dataset!r}")
     return routes[dataset]
@@ -522,6 +579,8 @@ def family_relative_root(canonical: str) -> str:
         return _week_routing(dataset).family_dir(dataset).as_posix()
     if dataset in _FAMILIES:
         return _season_routing(dataset).relative_path(dataset, 2000).parent.as_posix()
+    if dataset == INJURIES_DATASET:
+        return injuries_relative_root()
     return (Path(DATA_SOURCE_ROOT) / dataset).as_posix()
 
 

@@ -738,7 +738,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             # Actual accepted result feeds the read-only queue, including the
             # original suppressed raw tokens, not only mapping conflicts.
             from nfl_identity_preflight import build_review_queue
-            (root / "data-source/nfl/teams.json").write_text(json.dumps({"Teams": []}))
+            (root / "data-canonical/nfl/teams.json").write_text(json.dumps({"Teams": []}))
             for family in ("rosters", "weekly-rosters"):
                 (root / "data-canonical/nfl" / family).mkdir(parents=True, exist_ok=True)
             before = snapshot()

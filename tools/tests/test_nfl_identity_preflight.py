@@ -666,7 +666,7 @@ class ReviewQueueTests(unittest.TestCase):
             write_provider_mappings(root, payload)
             # No teams dataset in this small fixture; keep the actual detector
             # usable without pretending a near-duplicate observation exists.
-            (root / "data-source/nfl/teams.json").write_text(json.dumps({"Teams": []}))
+            (root / "data-canonical/nfl/teams.json").write_text(json.dumps({"Teams": []}))
             for family in ("rosters", "weekly-rosters"):
                 (root / "data-canonical/nfl" / family).mkdir(parents=True, exist_ok=True)
             before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}

@@ -42,7 +42,7 @@ class GameHistoryFixture:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         (self.root / "data-source/nfl").mkdir(parents=True)
-        shutil.copy(ROOT / "data-source/nfl/teams.json", self.root / "data-source/nfl/teams.json")
+        shutil.copy(ROOT / "data-canonical/nfl/teams.json", self.root / "data-canonical/nfl/teams.json")
         write(self.root, f"data-canonical/nfl/schedules/{SEASON}.json", {"Season": SEASON, "Games": [
             game("2026_01_SF_LA", 1, "2026-09-13", "SF", "LA", AwayScore=27, HomeScore=7),
             game("2026_02_LA_SF", 2, "2026-09-20", "LA", "SF"),

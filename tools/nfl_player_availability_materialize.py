@@ -67,8 +67,8 @@ def pfr_tokens(nfl: Path) -> dict[str, list[str]]:
 
 def participation_plays(nfl: Path, season: int) -> dict[str, dict[str, int]]:
     """GameID -> CanonicalPlayerID -> plays from the compact participation Source projection (empty when the season has none)."""
-    path = nfl / "participation" / f"{season}.json"
-    if not path.is_file():
+    path = canonical_routing.existing_season_partition(nfl.parent.parent, canonical_routing.PARTICIPATION_DATASET, season)
+    if path is None:
         return {}
     return {g["GameID"]: {p: int(n) for p, n in g.get("Players", {}).items()} for g in _load(path).get("Games", [])}
 

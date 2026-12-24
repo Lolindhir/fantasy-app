@@ -101,7 +101,7 @@ class TeamRegistryTests(unittest.TestCase):
             write_teams_csv(raw)
             dataset = teams_dataset(raw)
             outputs, audit, _ = build_phase1_outputs(root, {dataset.id: dataset}, [], 2026)
-            self.assertEqual([root / "data-source/nfl/teams.json"], [path for path, _ in outputs])
+            self.assertEqual([root / "data-canonical/nfl/teams.json"], [path for path, _ in outputs])
             self.assertEqual(32, audit["teams"]["teamCount"])
             self.assertIn("nflverse.teams", audit["activeDatasetIDs"])
 
@@ -138,10 +138,10 @@ class TeamResolverTests(unittest.TestCase):
 class PersistedRegistryTests(unittest.TestCase):
     """Run against the committed canonical output; skipped until it is materialized."""
 
-    path = REPO_ROOT / "data-source/nfl/teams.json"
+    path = REPO_ROOT / "data-canonical/nfl/teams.json"
 
     def test_registry_matches_canonical_schedule_abbreviations(self):
-        self.assertTrue(self.path.exists(), "data-source/nfl/teams.json must be materialized")
+        self.assertTrue(self.path.exists(), "data-canonical/nfl/teams.json must be materialized")
         registry = NflTeamRegistry.load(REPO_ROOT)
         schedule_files = sorted((REPO_ROOT / "data-canonical/nfl/schedules").glob("*.json"))
         latest = json.loads(schedule_files[-1].read_text(encoding="utf-8"))
