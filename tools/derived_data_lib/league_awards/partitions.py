@@ -90,7 +90,7 @@ def _statistics_projection(statistics: dict | None, model: str) -> dict | None:
         raise ValueError("Unsupported season-statistics contract for legacy award replay")
     rows = _projection(statistics["Teams"], ("TeamID", "ProjectionDelta", "ProjectionGames",
                                              "AboveAverageOpponentWins", "AboveAverageOpponents"))
-    if model == "awards-v3":
+    if catalog.model_has(model, "HAS_V3_METRICS"):
         for row, team in zip(rows, statistics["Teams"]):
             row["GameLog"] = _projection(team.get("GameLog") or [], ("ProjectionDelta", "OpponentTiming", "Result"))
     return {"Models": statistics["Models"], "AsOf": statistics["AsOf"], "Teams": rows}
@@ -266,7 +266,7 @@ def _stats_metrics(results: list[dict], statistics: dict | None) -> None:
         return
     teams = {row["TeamID"]: row for row in statistics["Teams"]}
     for result in results:
-        if result["RuleID"] != "awards-v3" or not result["Winners"]:
+        if not catalog.model_has(result["RuleID"], "HAS_V3_METRICS") or not result["Winners"]:
             continue
         entry = result["Winners"][0]
         if result["DefinitionID"] not in {"overperformer", "brick-wall"}:
@@ -326,9 +326,28 @@ def preceding_standings_receipt(scope: Scope, previous: dict) -> dict:
                            ("TeamID", "WinPercentage", "PointsPerGame", "Wins", "Points")))
 
 
+def _team_week_view(document: dict | None) -> dict | None:
+    """The weekly facts the aggregate season awards consume; None when the partition is missing."""
+    if document is None:
+        return None
+    return {"BestManager": list(document["Awards"]["BestManagerRosterIDs"]),
+            "BestCoach": list(document["Awards"]["BestCoachRosterIDs"]),
+            "Teams": {row["CanonicalLeagueRosterID"]: {"PotentialPoints": row["PotentialPoints"],
+                                                       "ActualStarterPoints": row["ActualStarterPoints"]}
+                      for row in document["Teams"]}}
+
+
+def _aggregate_receipt(scope: Scope, week: int, document: dict | None) -> dict:
+    """Receipt over exactly the consumed weekly projection (a display or audit change does not alter it)."""
+    view = _team_week_view(document)
+    return input_receipt("team-week-performance",
+                         f"{DATA_DERIVED_ROOT}/team-week-performance/{scope.league}/{scope.season}/{week:02d}.json",
+                         "awards-aggregate-v1", view, present=document is not None)
+
+
 def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statistics: dict | None,
                  *, has_previous: bool, previous: dict | None = None,
-                 award_model_id: str | None = None) -> dict:
+                 award_model_id: str | None = None, team_weeks: dict[int, dict | None] | None = None) -> dict:
     scope = witness.scope
     expected, playoff = _weeks(scope, finality)
     source_facts = None
@@ -390,6 +409,17 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     results = adapters.season_awards(standings, witness, absent=absent, statistics=statistics)
     _stats_metrics(results, statistics)
     _require(adapters.legacy_season_results(results, witness) == standings["Awards"], "Season award replay parity failure")
+    aggregate = catalog.model_has(standings["Models"]["Awards"], "NEEDS_TEAM_WEEK_WINNERS")
+    aggregate_regular = [w for w in range(finality["StartWeek"], playoff)]
+    if aggregate:
+        _require(team_weeks is not None, "Aggregate season awards need the weekly team facts")
+        rules = registry.get_model(standings["Models"]["Awards"], "awards", selection=registry.SELECTABLE)
+        selection = rules.select_manager_awards(
+            {w: _team_week_view(team_weeks.get(w)) for w in aggregate_regular}, aggregate_regular,
+            finality["LeagueScoredWeek"])
+        results.extend(adapters.aggregate_season_awards(
+            selection, witness, rule=rules.MODEL_ID, regular_weeks=aggregate_regular,
+            source={"Product": "team-week-performance", "CanonicalLeagueID": scope.league, "Season": scope.season}))
     results.extend(adapters.placement_achievements(
         standings, witness, regular_final=finality["LeagueScoredWeek"] >= playoff - 1,
         playoffs_final=standings["IsCompleted"] and finality["LeagueScoredWeek"] >= finality["LastLeagueWeek"]))
@@ -415,6 +445,8 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     inputs = _finality_receipts(scope, finality, expected, playoff) + [
         _identity_receipt(witness),
     ]
+    if aggregate:
+        inputs.extend(_aggregate_receipt(scope, w, team_weeks.get(w)) for w in aggregate_regular)
     if source_facts is not None:
         inputs.append(season_facts_receipt(scope, source_facts, award_model_id))
     else:

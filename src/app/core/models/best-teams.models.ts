@@ -61,4 +61,58 @@ export interface BestTeamsReadModel {
   Source?: { Coverage?: string; LeagueScoredWeek?: number | null; StatsFinalWeek?: number | null };
   Slots: BestTeamSlot[];
   BestTeams: BestTeamSelection[];
+  Appearances?: BestTeamAppearance[];
+  TeamOfTheYear?: TeamOfTheYear | null;
+}
+
+/** Team of the Year and appearance counts of one season document (best-team-v2, Issue #1959 C5). Display only. */
+export interface BestTeamWeekAppearance {
+  Week: number;
+  SlotID: string;
+  Points: number;
+  Shared: boolean;
+  CanonicalLeagueRosterID?: string | null;
+  TeamID: number | null;
+}
+
+export interface BestTeamAppearancePhase {
+  Appearances: number;
+  SharedAppearances: number;
+  Points: number;
+  Weeks: BestTeamWeekAppearance[];
+}
+
+export interface BestTeamAppearance {
+  CanonicalPlayerID: string;
+  Position: string | null;
+  PlayerID?: string | null;
+  Name?: string | null;
+  Picture?: string | null;
+  Regular: BestTeamAppearancePhase;
+  Playoffs: BestTeamAppearancePhase;
+}
+
+export interface TeamOfTheYearEntry {
+  SlotID: string;
+  CanonicalPlayerID: string;
+  PlayerID: string | null;
+  Name: string | null;
+  Picture?: string | null;
+  Position: string | null;
+  Appearances: number;
+  SharedAppearances: number;
+  StarterPoints: number;
+  EqualSwaps?: string[];
+  EqualSwapPlayers?: BestTeamAlternative[];
+}
+
+export interface TeamOfTheYear {
+  RegularSeasonComplete: boolean;
+  Lineup: TeamOfTheYearEntry[];
+  UnfilledSlotIDs?: string[];
+}
+
+export interface BestTeamsSeasonExtras {
+  Appearances?: BestTeamAppearance[];
+  TeamOfTheYear?: TeamOfTheYear | null;
 }

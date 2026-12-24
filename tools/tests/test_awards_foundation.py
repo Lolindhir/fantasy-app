@@ -85,7 +85,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(a["CatalogRevision"], catalog.semantic_digest(a["Definitions"]))
         by_id = {row["DefinitionID"]: row for row in a["Definitions"]}
         self.assertEqual(len(by_id), len(a["Definitions"]))
-        self.assertEqual(25, len(by_id))
+        self.assertEqual(29, len(by_id))
         for aliases in (catalog.SEASON_ALIASES, catalog.PLAYER_ALIASES, catalog.LEGACY_ALIASES):
             self.assertTrue(all(key in by_id for _, key in aliases))
         for row in a["Definitions"]:
@@ -123,7 +123,8 @@ class CatalogueTests(unittest.TestCase):
     def test_rule_correct_descriptions_and_text_template(self):
         defs = {row["DefinitionID"]: row for row in catalog.definitions()}
         over = defs["overperformer"]["RulePresentations"]
-        self.assertEqual(["awards-v1", "awards-v2", "awards-v3"], [row["RuleID"] for row in over])
+        self.assertEqual(["awards-v1", "awards-v2", "awards-v3", "awards-v4"], [row["RuleID"] for row in over])
+        # awards-v4 keeps the awards-v3 selection rule, so its description equals awards-v3.
         self.assertEqual(3, len({row["Description"] for row in over}))
         self.assertEqual("1 Award", catalog.render_text("league-legacy-award-collector", "league-legacy-v1",
                                                        "ValueSingular", {"Count": 1}))
@@ -136,7 +137,7 @@ class CatalogueTests(unittest.TestCase):
 class FixedRegistryTests(unittest.TestCase):
     def test_fixed_ids_not_selectable_and_python_ps_catalogues_aligned(self):
         expected = {"league-legacy-v1", "award-legend-v1", "player-award-history-v1",
-                    "weekly-underdog-summary-v1", "league-records-v1"}
+                    "weekly-underdog-summary-v1", "league-records-v1", "manager-history-v1"}
         self.assertEqual(expected, set(registry.model_ids(selection=registry.FIXED)))
         allowed = {mid for ids in KNOWN_MODEL_IDS.values() for mid in ids}
         self.assertEqual(allowed, set(registry.model_ids(selection=registry.SELECTABLE)))
@@ -467,6 +468,7 @@ class ScratchPartitionTests(unittest.TestCase):
                 target = root / "public" / "data" / "PlayerAwardHistory.json"
                 actual = json.loads(target.read_text())
                 self.assertEqual({}, actual.pop("LeaderReasons"))  # no names in this resolver fixture
+                actual.pop("Managers", None)  # additive manager rows (C5 P5) are covered in test_awards_v4_manager
                 self.assertEqual(expected, actual)
                 before = target.read_bytes()
                 writer = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
@@ -523,6 +525,7 @@ class ScratchPartitionTests(unittest.TestCase):
                 before_stamps = stamps.read_bytes()
                 actual = json.loads(before)
                 self.assertEqual({}, actual.pop("LeaderReasons"))
+                actual.pop("Managers", None)  # additive manager rows (C5 P5), see test_awards_v4_manager
                 self.assertEqual(expected, actual)
                 self.assertEqual(2, len(actual["Seasons"]))
                 self.assertGreater(sum(p["Total"] for p in actual["Players"]), 0)
@@ -667,6 +670,7 @@ class ScratchPartitionTests(unittest.TestCase):
                     deliver(3)
                     result = json.loads(target.read_text())
                     self.assertEqual({}, result.pop("LeaderReasons"))
+                    result.pop("Managers", None)  # additive manager rows (C5 P5)
                     expected = weekly_recaps.player_award_history(
                         {year: candidate(year, source_receipts=True)[1] for year in years}, lambda pid, year: {})
                     self.assertEqual(expected, result)

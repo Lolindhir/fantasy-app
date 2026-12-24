@@ -10,7 +10,7 @@ $script:KnownModelIds = @{
     SalaryCap = @('salary-cap-v1')
     Grading   = @('grading-v1')
     Standings = @('standings-v1')
-    Awards    = @('awards-v1', 'awards-v2', 'awards-v3')
+    Awards    = @('awards-v1', 'awards-v2', 'awards-v3', 'awards-v4')
     Lifecycle = @('lifecycle-v1', 'lifecycle-v2')
     Repairability = @('repairability-v1')
     TeamRange = @('team-range-v1')
@@ -27,7 +27,7 @@ $script:KnownModelIds = @{
     LeagueFormats = @('league-formats-v1')
     PlayoffReplay = @('playoff-replay-v1')
     PlayerContribution = @('player-contribution-v1')
-    BestTeam = @('best-team-v1')
+    BestTeam = @('best-team-v1', 'best-team-v2')
 }
 $script:TopLevelKeys = @('SchemaVersion', 'CanonicalLeagueID', 'Provider', 'CurrentProviderLeagueID', 'LeagueTimeZone', 'Owners', 'Drafts', 'Seasons')
 $script:SeasonKeys = @('CapDeadline', 'CapDeadlineBufferDays', 'Models')

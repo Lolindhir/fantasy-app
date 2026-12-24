@@ -6,9 +6,9 @@ purpose: >-
   selection; later award or record ideas (Issue #1919) read from it and never select a second time.
 physicalPath: data-derived/best-teams/<CanonicalLeagueID>/<Season>.json
 model:
-  id: best-team-v1
+  id: best-team-v2 (selected in data-meta Models.BestTeam for all seasons since Issue #1959 package C5 P2; best-team-v1 stays registered and immutable)
   selection: data-meta Models.BestTeam (all seasons), immutable after first productive use
-  rules: tools/derived_data_lib/models/best_team/v1.py
+  rules: tools/derived_data_lib/models/best_team/v2.py (v1 selections reproduced byte-identically, tested; v1 in v1.py)
 input: >-
   Only the persisted product player-season-points of the same league season (identity checked, sha256 of its bytes stored as Source.Digest) and the
   lineup slots of the league season through the central slot resolver (team_week_performance_sources.resolve_slots_from_league). No other input;
@@ -21,8 +21,8 @@ axes:
     notDeliveredYet: NFL total and free agents; they need the position of every player in player-season-points plus PlayerWeekFantasy for weeks
   scope: league (every player once over all teams) and team (the points a roster scored while it owned the player)
   period:
-    delivered: Kind phase with Phase regular, playoffs, season
-    reserved: A further Kind week (and later others) is an additive value of Period.Kind; no contract break. The weekly team best ball stays in TeamWeekPerformance and is not rebuilt here.
+    delivered: Kind phase with Phase regular, playoffs, season (BestTeams); Kind week in WeekTeams (v2)
+    note: The weekly team best ball stays in TeamWeekPerformance and is not rebuilt here.
 selection:
   - Every slot with an eligible candidate is filled, negative points included (optimizer opt-in fill_slots; default behaviour of all other callers unchanged); a slot without an eligible candidate stays empty and is named in UnfilledSlotIDs.
   - One position per candidate, scope and phase by the majority of its weekly rows; a tie takes the alphabetically first position and sets PositionTie.
@@ -42,9 +42,42 @@ membershipKey: Season, Period (Kind, Phase, later Week), Scope, CanonicalLeagueR
 invalidation: Digest of the player-season-points document, league.json RosterPositions and the selected model ID; any change recomputes the season.
 semantics: UnfilledSlotIDs means no legal candidate for that slot. A best-team sum is not comparable with team results (CustomPoints are not attributed to players).
 rollback: Remove the prefix and the materializer call from both workflows; generated files stay inert or are removed by a normal commit.
-nonGoals: ["Angular view", "award or record rules (Issue 1919)", "NFL total", "free-agent team", "week period delivery"]
+v2Sections:
+  WeekTeams: >-
+    Team of the Week, one per league-scored week and phase (regular, playoffs), scope league, metric ScoredPoints, Period Kind week. Candidates are
+    started players WITH a matchup only (Role started, MatchupState matchup). Measured finding of package P2 (2024 week 15, 2025 weeks 16 and 17):
+    started rows without a matchup in playoff weeks DO carry real Sleeper points (not zero), so the earlier assumption that only teams with a
+    matchup have points is false; the filter is therefore explicit and tested. Every slot of the season with an eligible candidate is filled
+    (slots from the central resolver); ties give EqualSwaps with their EqualSwapRosters.
+  Appearances: >-
+    Per player (CanonicalPlayerID, Position by majority of regular rows, fallback all rows) the weekly Team-of-the-Week stands, Regular and Playoffs
+    counted apart, each with Appearances, SharedAppearances, Points and a week list (Week, SlotID, Points, Shared, CanonicalLeagueRosterID).
+    A player in EqualSwaps of a slot counts as a SHARED appearance (a whole appearance, once per week); the main player of a slot with swaps is
+    shared too; a player who is both main and swap in one week counts once as main.
+  TeamOfTheYear: >-
+    The season lineup in the real slots of that season, filled by regular-season appearances (ADR-112): rank by Appearances, first tiebreak the
+    season starter points, then equal swaps (shared). Playoff appearances never count. RegularSeasonComplete is true when LeagueScoredWeek reaches
+    the last regular-season week (PlayoffStartWeek minus 1); until then the lineup is provisional. Entries carry Appearances, SharedAppearances,
+    StarterPoints, EqualSwaps and EqualSwapPositions; UnfilledSlotIDs and CandidateCount are reported.
+history:
+  file: data-derived/best-teams/<CanonicalLeagueID>/history.json (product best-teams-history, ContractVersion 1)
+  rule: >-
+    A pure function of the validated season documents of the same league and model (digest of every document stored, a document without the v2
+    sections or with another model or league fails closed; never an earlier history file or an App file). Per position the ranking by regular-season
+    Appearances, tiebreak regular-season starter points, equal (Appearances, Points) share the rank (competition ranking). Position of a player is the
+    weighted majority over all seasons (alphabetical tie flagged PositionTie). PlacesPerPosition is a model parameter formula (the largest of the minimum
+    and the most season slots that accept the position), never a constant; the file is cut at that rank. Season coverage (RegularSeasonComplete,
+    SourceCoverage, RegularWeeksCounted) is listed so partial seasons stay visible.
+  writer: the same materialize --product best-teams call writes history.json after the season documents, only on a byte difference.
+  restore: history.json includes the running season and is therefore excluded from the clean-root comparison of tools/derived_clean_root_audit.py; determinism is covered by tests/test_best_teams_v2.py.
+nonGoals: ["Angular view", "award or record rules (Issue 1919)", "NFL total", "free-agent team", "NFL-wide week team"]
 appDelivery:
   generator: tools/best_teams_app_publish.py (write --scope current|history|all)
   files: public/data/BestTeams.json (running season, Timestamps.json key BestTeams) and public/data/past_seasons/BestTeams/BestTeams_<season>.json (completed league seasons)
   rule: The product document is carried unchanged (Points, Lineup order, UnfilledSlotIDs, EqualSwaps); the generator selects and computes nothing. It only adds display fields to each lineup entry (PlayerID Sleeper or null, Name, Picture from the shared league-history player resolver; EqualSwapPlayers with the same fields for each EqualSwaps alternative) and the team join. League-scope entries carry Teams (TeamID and Points of the rosters that earned them, only rosters with a candidate week of the metric; sorted by points, then TeamID); team-scope selections carry TeamID of the season (league-teams product).
+  v2Delivery: >-
+    BestTeams.json and the past_seasons files additionally carry WeekTeams, Appearances and TeamOfTheYear with the same display fields (PlayerID, Name, Picture,
+    EqualSwapPlayers) and TeamID of the season instead of the roster ID per week stand. New file public/data/BestTeamsHistory.json (Timestamps.json key
+    BestTeamsHistory, every league season, written by every write call) renders history.json with display fields; the TeamID of each appearance is the one of that season.
+    Measured size at delivery: BestTeams.json about 617 KB (before 395 KB), past_seasons about 607 KB and 646 KB, BestTeamsHistory.json about 141 KB.
   failure: Fail-soft in both writers; a missing product or unknown roster keeps the last App file and warns. Written only on a semantic difference.

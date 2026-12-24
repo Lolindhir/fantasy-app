@@ -11,7 +11,7 @@ from typing import Any, Mapping
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from copy import deepcopy
 
-from .catalog import SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, render_variant_text
+from .catalog import AGGREGATE_ALIASES, SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, model_has, render_variant_text
 from .contracts import Scope, TeamWitnesses, make_result, metric, winner
 
 _SEASON_META = {
@@ -22,6 +22,8 @@ _SEASON_META = {
     "clutch-peaker": ("Special", "1F3AF"),
     "most-improved": ("RegularSeason", "1F4AA"),
 }
+# Models that carry the awards-v3 evidence metrics (league-adjusted delta, surplus withstood).
+_AGGREGATE_DEFINITIONS = tuple(key for _, key in AGGREGATE_ALIASES)
 _TEAM_AWARDS = (
     ("BestManager", "best-manager", (("PotentialPoints", "potential-points", "points"),)),
     ("BestCoach", "best-coach", (
@@ -64,7 +66,7 @@ def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
     scope = witnesses.scope
     _scope(document, scope, "league-standings")
     rule = document["Models"]["Awards"]
-    if rule not in {"awards-v1", "awards-v2", "awards-v3"}:
+    if rule not in {"awards-v1", "awards-v2", "awards-v3", "awards-v4"}:
         raise ValueError("Unsupported season award model")
     if statistics is not None:
         _scope(statistics, scope, "season-statistics")
@@ -104,12 +106,12 @@ def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
         if key == "overperformer" and rule != "awards-v1":
             metrics.extend(_values(stats.get(team_id, {}), (("ProjectionDelta", "projection-delta", "points"),
                                                             ("ProjectionGames", "projection-games", "games"))))
-            if rule == "awards-v3":
+            if model_has(rule, "HAS_V3_METRICS"):
                 metrics.append(metric("league-adjusted-projection-delta", None, "points"))
         if key == "brick-wall" and rule != "awards-v1":
             metrics.extend(_values(stats.get(team_id, {}), (("AboveAverageOpponentWins", "above-average-opponent-wins", "games"),
                                                             ("AboveAverageOpponents", "above-average-opponents", "games"))))
-            if rule == "awards-v3":
+            if model_has(rule, "HAS_V3_METRICS"):
                 metrics.append(metric("opponent-surplus-withstood", None, "points"))
         period = scope.period(scope="mixed" if key == "clutch-peaker" else "regular-season")
         found[key] = make_result(scope, key, rule, period, "awarded",
@@ -125,6 +127,54 @@ def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
     return [found[key] for _, key in SEASON_ALIASES]
 
 
+def _aggregate_stat_display(key: str, row: Mapping[str, Any]) -> str:
+    weeks = f"{row['WeeksWon']} of {row['WeeksCounted']}"
+    if key == "manager-of-the-season":
+        return f"Best Manager Weeks: {weeks} | Potential: {row['PotentialPoints']:,.1f} Pts"
+    return (f"Best Coach Weeks: {weeks} | Efficiency: {row['EfficiencyPercent']:.1f}% "
+            f"({row['ActualStarterPoints']:,.1f} of {row['PotentialPoints']:,.1f} Pts)")
+
+
+def aggregate_season_awards(selection: Mapping[str, Any], witnesses: TeamWitnesses, *, rule: str,
+                            regular_weeks: list[int], source: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Project the awards-v4 selection (Manager and Coach of the Season) into neutral results.
+
+    The selection is made by the model; this adapter only maps rosters to the season witness (the subject carries the
+    manager through OwnerID) and states. A running or incomplete regular season is never decided: ``unavailable`` with a
+    reason and provisional/unknown finality, no winner. Several winners are shared and ordered by TeamID.
+    """
+    scope = witnesses.scope
+    results = []
+    for (key, rows_key, metric_fields) in (
+            ("manager-of-the-season", "Manager", (("WeeksWon", "weeks-won", "weeks"), ("WeeksCounted", "weeks-counted", "weeks"),
+                                                  ("PotentialPoints", "potential-points", "points"))),
+            ("coach-of-the-season", "Coach", (("WeeksWon", "weeks-won", "weeks"), ("WeeksCounted", "weeks-counted", "weeks"),
+                                              ("EfficiencyPercent", "efficiency-percent", "percent"),
+                                              ("ActualStarterPoints", "actual-starter-points", "points"),
+                                              ("PotentialPoints", "potential-points", "points")))):
+        period = scope.period(scope="regular-season")
+        ref = {**source, "RegularWeeks": list(regular_weeks)}
+        state = selection["State"]
+        if state in ("open", "unavailable"):
+            results.append(make_result(scope, key, rule, period, "unavailable",
+                                       "provisional" if state == "open" else "unknown", [],
+                                       reason=selection["Reason"], source_ref=ref))
+            continue
+        rows = selection[rows_key]
+        if not rows:
+            results.append(make_result(scope, key, rule, period, "no-winner", "final", [],
+                                       reason="no-weekly-winner", source_ref=ref))
+            continue
+        ordered = sorted(((witnesses.by_roster[row["Roster"]]["TeamID"], row) for row in rows), key=lambda item: item[0])
+        winners = []
+        for order, (team_id, row) in enumerate(ordered):
+            metrics = [metric(target, round(row[field], 3), unit) for field, target, unit in metric_fields]
+            winners.append(winner(witnesses.team(team_id, row["Roster"]), metrics, order,
+                                  stat_display=_aggregate_stat_display(key, {**row, "WeeksCounted": row["WeeksCounted"]})))
+        results.append(make_result(scope, key, rule, period, "awarded", "final", winners, source_ref=ref))
+    return results
+
+
 def render_season_awards_app(document: Mapping[str, Any]) -> dict[str, list[dict]]:
     """Project awarded occurrences only; the validated partition owns selection.
 
@@ -133,10 +183,14 @@ def render_season_awards_app(document: Mapping[str, Any]) -> dict[str, list[dict
     """
     dynamic = set(dict(SEASON_ALIASES).values())
     output: dict[str, list[dict]] = {"Awards": [], "Achievements": []}
+    if any(result["DefinitionID"] in _AGGREGATE_DEFINITIONS for result in document["Results"]):
+        # Additive group of the aggregate manager awards (awards-v4); the legacy groups keep their exact content.
+        output["ManagerAwards"] = []
     for result in document["Results"]:
         if result["ResultState"] != "awarded":
             continue
-        target = output["Awards" if result["DefinitionID"] in dynamic else "Achievements"]
+        target = output["ManagerAwards" if result["DefinitionID"] in _AGGREGATE_DEFINITIONS
+                        else "Awards" if result["DefinitionID"] in dynamic else "Achievements"]
         for entry in result["Winners"]:
             target.append({"DefinitionID": result["DefinitionID"], "RuleID": result["RuleID"],
                            **({"SourceRef": deepcopy(result["SourceRef"])} if "SourceRef" in result else {}),

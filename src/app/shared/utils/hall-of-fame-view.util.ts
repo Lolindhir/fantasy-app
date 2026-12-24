@@ -39,6 +39,8 @@ export interface HallOfFameHighlight extends LeagueLegacyHighlight {
   team?: TeamIdentitySubject;
   teamInteractive?: boolean;
   players?: HallOfFamePlayerIdentity[];
+  /** Optional full ranking for the expandable detail (published counts, shared places). */
+  ranking?: { place: number; name: string; count: number }[];
 }
 
 /** Record groups of the Hall of Fame page. Projection only, nothing is counted here. */

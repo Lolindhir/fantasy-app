@@ -1,6 +1,6 @@
 import { UPSET_CATALOG_DEFINITIONS } from '../../testing/award-catalog.fixture';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { MatDialog } from '@angular/material/dialog';
 import { HallOfFameComponent } from '../../shared/components/hall-of-fame/hall-of-fame';
@@ -30,6 +30,10 @@ const league = {
 };
 
 describe('HallOfFamePageComponent', () => {
+  const showPlayers = (): void => {
+    fixture.componentInstance.selectedTab = 'players';
+    fixture.detectChanges();
+  };
   let fixture: ComponentFixture<HallOfFamePageComponent>;
   let getLeagueWithPlayers: jasmine.Spy;
   let getPlayerIdentitySummaries: jasmine.Spy;
@@ -57,6 +61,8 @@ describe('HallOfFamePageComponent', () => {
       getPlayerIdentitySummaries,
       getLeagueSummary: () => of({ ...league, Teams: [{ TeamID: 1, Owner: 'Ada', OwnerAvatar: 'ada.png', Avatar: 'team.png', Team: 'Renamed Aces', Placements: { AllTime: { Playoffs: { Place: 1, Championships: 1, RunnerUps: 0, Thirds: 0, PlaceAverage: 1 }, Regular: { Place: 1, Wins: 10, Losses: 4, Ties: 0, Points: 1, PointsAgainst: 1, RegularSeasonWins: 1 } } } }] }),
       getLeagueRecords: () => of(null),
+      getBestTeamsHistory: () => of(null),
+      getAllBestTeams: () => of({ current: null, bySeason: new Map() }),
       getPlayerAwardHistory: () => of({
         Leaders: { MVP: [
           { PlayerID: 'a', Name: 'First Long Player Name', Count: 4 },
@@ -86,6 +92,7 @@ describe('HallOfFamePageComponent', () => {
   });
 
   it('loads only award leader identities initially and opens full player details on demand', async () => {
+    showPlayers();
     expect(getLeagueWithPlayers).not.toHaveBeenCalled();
     expect(getPlayerIdentitySummaries).toHaveBeenCalledTimes(1);
     expect(getPlayerIdentitySummaries.calls.mostRecent().args[0]).toContain('a');
@@ -104,6 +111,7 @@ describe('HallOfFamePageComponent', () => {
   });
 
   it('uses the lazy catalogue for presentation and keeps published leaders when it is unavailable', () => {
+    showPlayers();
     const cards = () => Array.from((fixture.nativeElement as HTMLElement)
       .querySelectorAll('app-hall-of-fame[heading="Player Awards"] .hof__card'));
     expect(getAwardCatalog).toHaveBeenCalledTimes(1);
@@ -113,6 +121,7 @@ describe('HallOfFamePageComponent', () => {
     getAwardCatalog.and.returnValue(throwError(() => new Error('unavailable')));
     fixture = TestBed.createComponent(HallOfFamePageComponent);
     fixture.detectChanges();
+    showPlayers();
     expect(cards()[0].textContent).toContain('Award (MVP)');
     expect(cards()[0].textContent).toContain('4×');
     const details = cards()[0].querySelector('details') as HTMLDetailsElement;
@@ -125,6 +134,7 @@ describe('HallOfFamePageComponent', () => {
   });
 
   it('keeps player detail loading retryable when the full context fails', async () => {
+    showPlayers();
     const awards = fixture.debugElement.queryAll(By.directive(HallOfFameComponent))
       .map(element => element.componentInstance as HallOfFameComponent)
       .find(component => component.heading === 'Player Awards')!;
@@ -153,6 +163,7 @@ describe('HallOfFamePageComponent', () => {
   });
 
   it('shows every tied player as an equal avatar and reveals all names only on expansion', () => {
+    showPlayers();
     const el = fixture.nativeElement as HTMLElement;
     const card = el.querySelector('app-hall-of-fame[heading="Player Awards"] .hof__card')!;
     const details = card.querySelector('details') as HTMLDetailsElement;
@@ -172,6 +183,7 @@ describe('HallOfFamePageComponent', () => {
   });
 
   it('renders one or two co-leaders directly without arbitrary hiding', () => {
+    showPlayers();
     const el = fixture.nativeElement as HTMLElement;
     const cards = el.querySelectorAll('app-hall-of-fame[heading="Player Awards"] .hof__card');
     expect(cards[1].querySelectorAll('.hof__identity').length).toBe(2);
@@ -189,6 +201,7 @@ describe('HallOfFamePageComponent', () => {
     expect(el.querySelector('.hof-champions__crest')?.textContent).toBe('🏆');
     expect(getComputedStyle(el.querySelector('.hof-champion')!).borderTopColor).toBe('rgb(200, 170, 114)');
     expect(el.querySelector('app-hall-of-fame[heading="Team Awards"] .hof__grid--compact')).not.toBeNull();
+    showPlayers();
     expect(el.querySelector('app-hall-of-fame[heading="Player Awards"] .hof__grid--compact')).toBeNull();
   });
 
@@ -196,7 +209,7 @@ describe('HallOfFamePageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     const sections = Array.from(el.querySelector('.hof-page')!.children).map(child =>
       child.tagName === 'APP-HALL-OF-FAME' ? child.getAttribute('heading') : child.tagName);
-    expect(sections).toEqual(['SECTION', 'APP-ALL-TIME-OVERVIEW', 'Team Awards', 'All-Time Bests', 'Player Awards']);
+    expect(sections).toEqual(['DIV', 'SECTION', 'APP-ALL-TIME-OVERVIEW', 'Team Awards', 'All-Time Bests']);
     const overview = el.querySelector('app-all-time-overview')!;
     expect(overview.querySelector('.all-time-crest')?.textContent).toBe('📊');
     expect(overview.querySelector('.all-time-heading h2')?.textContent).toBe('All-Time Standings');
@@ -210,6 +223,31 @@ describe('HallOfFamePageComponent', () => {
     expect(overview.querySelector('.team-identity__name')?.textContent).toBe('Renamed Aces');
     expect(overview.querySelector('.team-identity__avatar img')?.getAttribute('src')).toBe('team.png');
     expect(overview.querySelector('.regular-owner')).toBeNull();
+  });
+
+  it('shows the Teams tab by default and moves Player Awards to the Players tab', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(el.querySelectorAll('.hof-tabs .activity-tab')).map(tab => tab.textContent?.trim());
+    expect(labels).toEqual(['Teams', 'Players', 'Owners']);
+    expect(el.querySelector('.hof-tabs .activity-tab.active')?.textContent?.trim()).toBe('Teams');
+    expect(el.querySelector('app-hall-of-fame[heading="Player Awards"]')).toBeNull();
+  });
+
+  it('follows the tab deep link and falls back to Teams for unknown values', async () => {
+    const router = TestBed.inject(Router);
+    const el = fixture.nativeElement as HTMLElement;
+    await router.navigate([], { queryParams: { tab: 'players' } });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedTab).toBe('players');
+    expect(el.querySelector('app-hall-of-fame[heading="Player Awards"]')).not.toBeNull();
+    expect(el.querySelector('.hof-champions')).toBeNull();
+    await router.navigate([], { queryParams: { tab: 'unknown' } });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedTab).toBe('teams');
+    expect(el.querySelector('.hof-champions')).not.toBeNull();
+    fixture.componentInstance.selectTab('players');
+    await fixture.whenStable();
+    expect(TestBed.inject(ActivatedRoute).snapshot.queryParamMap.get('tab')).toBe('players');
   });
 
   it('renders the legacy tiles and the all-time standings; empty record groups are not shown', () => {

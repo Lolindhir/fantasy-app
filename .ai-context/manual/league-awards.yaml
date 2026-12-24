@@ -116,3 +116,28 @@ seasonCutoverC4:
   scope: The existing standings writer transaction builds all facts, season partitions/history/catalogue, App Standings and AwardCatalog. No new writer, path prefix, permission or schedule.
   restore: Same V2 defaults in the clean-root probe; statistics and facts precede season awards. Exact historical parity controls explicitly invoke legacy helpers; never a productive fallback.
   rollback: Revert paired producer, readers and contract together and regenerate using existing writers. No generated-file deletion.
+aggregateAwardPrinciple:
+  decision: ADR-112
+  decidedBy: Robert 2026-12-24 (Issue #1959 C5)
+  rule: >-
+    Every season-level and all-time award or selection that aggregates weekly results
+    (for example Manager or Coach of the Season, Team of the Year, all-time team, player
+    award counts) ranks by how often a subject won or appeared in a weekly result of the
+    regular season, not by season point sums or season averages. The season value of the
+    underlying metric is only the first tiebreak; an equal season value shares the award.
+  scope:
+    - Applies to all future aggregate awards and selections, including Issue #1919, for managers, teams and players alike.
+    - Playoff weeks are counted separately and never mixed into the regular-season count.
+    - Weekly winners keep coming from their existing owners (team-week-performance for Best Manager and Best Coach, weekly-awards and best-teams week selections for players).
+  notAffected:
+    - Existing season awards with explicit season definitions (placements, Best Performer, Overperformer and similar) keep their models.
+    - Statistics views (for example the Stats tab Best Teams by season points) are statistics, not awards.
+
+managerAwards:
+  issue: 1959 C5 P4
+  decision: ADR-112
+  model: awards-v4 (all seasons, data-meta Models.Awards by hand)
+  definitions: manager-of-the-season, coach-of-the-season (season, regular season only), aggregations manager-award-history (season) and manager-week-award-history (weekly)
+  rule: Most regular-season weeks won as Best Manager / Best Coach (team-week-performance); season value (Manager potential points, Coach efficiency) only breaks ties, then shared. Open while the regular season runs, unavailable with missing weeks when a partition is absent.
+  aggregation: Fixed model manager-history-v1 groups by season roster OwnerID (titles, podiums, Manager/Coach of the Season, weekly Best Manager/Coach). Season sibling receipt is award-history-occurrences-coverage-v3 (adds ManagerOccurrences). Existing team aggregations unchanged.
+  delivery: Additive ManagerAwards group in the season Standings rendering (existing publisher); no new file. C5 P5 adds the per-manager all-time rows as additive fields of existing files only (no new file, prefix or workflow) - Standings.json AllTime.ManagerAwards [{OwnerID, Subject, Count, Counts}] (titles, podiums, Manager and Coach of the Season, from manager-award-history) and PlayerAwardHistory.json Managers [{OwnerID, Subject, Count, Counts}] (weekly Best Manager and Best Coach, from manager-week-award-history); published rank order, validated against the published counts, never recounted by a consumer.

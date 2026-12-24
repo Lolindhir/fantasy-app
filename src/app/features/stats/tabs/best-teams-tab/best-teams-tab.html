@@ -39,11 +39,7 @@
             <span class="bt__player">
               <span class="bt__line">
               <button type="button" class="bt__pl" (click)="openPlayer(player)" [attr.aria-label]="'Open player details for ' + player.name">
-                <span class="bt__ph">
-                  <img *ngIf="player.picture" class="bt__photo" [src]="player.picture" alt="" loading="lazy" decoding="async" />
-                  <span *ngIf="!player.picture" class="bt__photo bt__photo--fallback">{{ player.position }}</span>
-                  <img *ngIf="nflLogo(player.playerId) as logo" class="bt__nfl" [src]="logo" alt="" />
-                </span>
+                <app-player-portrait class="bt__ph" [picture]="player.picture" [position]="player.position" [nflLogo]="nflLogo(player.playerId)" [size]="portraitSize"></app-player-portrait>
                 <span class="bt__pcopy">
                   <strong>{{ player.name }}</strong>
                   <span *ngIf="player.position" class="bt__chip" [ngStyle]="player.position | positionStyle">{{ player.position }}</span>
@@ -60,11 +56,7 @@
                 <span class="bt__tie">Tied</span>
                 <span class="bt__line" *ngFor="let other of row.alternatives">
                 <button type="button" class="bt__pl" (click)="openPlayer(other)" [attr.aria-label]="'Open player details for ' + other.name">
-                  <span class="bt__ph">
-                    <img *ngIf="other.picture" class="bt__photo" [src]="other.picture" alt="" loading="lazy" decoding="async" />
-                    <span *ngIf="!other.picture" class="bt__photo bt__photo--fallback">{{ other.position ?? '?' }}</span>
-                    <img *ngIf="nflLogo(other.playerId) as logo" class="bt__nfl" [src]="logo" alt="" />
-                  </span>
+                  <app-player-portrait class="bt__ph" [picture]="other.picture" [position]="other.position" [nflLogo]="nflLogo(other.playerId)" [size]="portraitSize"></app-player-portrait>
                   <span class="bt__pcopy">
                     <strong>{{ other.name }}</strong>
                     <span *ngIf="other.position" class="bt__chip" [ngStyle]="other.position | positionStyle">{{ other.position }}</span>

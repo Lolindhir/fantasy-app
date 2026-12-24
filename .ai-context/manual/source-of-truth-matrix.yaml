@@ -1242,9 +1242,10 @@ consumerReadClassification:
     tools/best_teams_app_publish.py:
       reads:
         legacy:BestTeams: app-output-owner
+        legacy:BestTeamsHistory: app-output-owner
         legacy:past_seasons: app-output-owner
         legacy:Timestamps: app-output-owner
-      note: 'Consumer generator of the best teams (Issue #1959 package C4, ADR-111). write renders BestTeams.json and the past_seasons BestTeams files from the persisted Shared Derived products best-teams, player-season-points (team join of league-wide lineups) and league-teams (TeamID of the season), only on a semantic difference; display references come from the shared league-history player resolver. It reads the existing App file only to detect that difference and updates the BestTeams key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+      note: 'Consumer generator of the best teams (Issue #1959 package C4, ADR-111). write renders BestTeams.json and the past_seasons BestTeams files from the persisted Shared Derived products best-teams, player-season-points (team join of league-wide lineups) and league-teams (TeamID of the season), only on a semantic difference; display references come from the shared league-history player resolver. It reads the existing App file only to detect that difference and updates the BestTeams and BestTeamsHistory keys of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input). Since package C5 P2 it also reads the persisted best-teams history.json (data-derived) and renders BestTeamsHistory.json.'
     tools/award_catalog_app_publish.py:
       reads:
         legacy:AwardCatalog: app-output-owner

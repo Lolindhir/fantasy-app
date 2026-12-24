@@ -1,3 +1,4 @@
+import type { ManagerAwardRow } from './league.models';
 /** Read model of public/data/PlayerAwardHistory.json (Issue #499). Display only; nothing is counted or selected here. */
 /** Published compatibility aliases or stable definition IDs; not a closed UI inventory. */
 export type PlayerAwardKey = string;
@@ -48,4 +49,6 @@ export interface PlayerAwardHistoryReadModel {
   /** Optional App-only result text, rendered with the code catalogue by the history publisher. */
   LeaderReasons?: Partial<Record<PlayerAwardKey, string>>;
   Players: PlayerAwardHistoryPlayer[];
+  /** Weekly Best Manager / Best Coach counts per manager; absent in older files. */
+  Managers?: ManagerAwardRow[];
 }

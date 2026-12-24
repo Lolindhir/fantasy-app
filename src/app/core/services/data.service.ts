@@ -32,6 +32,7 @@ import { parseAwardCatalog, type AwardCatalogReadModel } from '../models/award-c
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
 import type { BestTeamsReadModel } from '../models/best-teams.models';
+import type { BestTeamsHistoryReadModel } from '../models/best-teams-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
 import { TRADE_REVIEW_SCHEMA_VERSIONS, type TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
@@ -408,6 +409,11 @@ export class DataService {
         })));
       })
     );
+  }
+
+  /** All-time best-team ranks per position; an unavailable file never blocks the caller. */
+  getBestTeamsHistory(): Observable<BestTeamsHistoryReadModel | null> {
+    return this.dataApiService.getBestTeamsHistoryRaw().pipe(catchError(() => of(null)));
   }
 
   getScheduleOutlook(): Observable<ScheduleOutlookReadModel> {

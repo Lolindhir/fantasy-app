@@ -62,17 +62,11 @@
 
 /* Compact player block: round portrait with the NFL team logo at its lower right, name above the position chip; the whole block opens Player Detail. */
 .bt__pl { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.bt__ph { position: relative; display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; }
-.bt__photo { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #e5e7eb; }
-.bt__photo--fallback { display: inline-flex; align-items: center; justify-content: center; color: #334155; font-size: 0.68rem; font-weight: 800; }
-.bt__nfl { position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25)); }
+.bt__ph { flex: 0 0 auto; }
 .bt__pcopy { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
 .bt__pcopy strong { max-width: 100%; overflow: hidden; color: #1f2937; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
 .bt__chip { padding: 2px 5px; border-radius: 7px; font-size: 0.68rem; font-weight: 900; line-height: 1.15; }
 
 @media (max-width: 700px) {
-  .bt__ph { flex-basis: 32px; width: 32px; height: 32px; }
-  .bt__photo { width: 30px; height: 30px; }
-  .bt__nfl { width: 14px; height: 14px; }
   .bt__pcopy strong { font-size: 14px; }
 }

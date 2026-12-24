@@ -178,3 +178,41 @@ class PublishTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class V2RenderTests(unittest.TestCase):
+    """best-team-v2 sections (Issue #1959 package C5 P2): display fields and TeamID of the season only."""
+
+    def setUp(self) -> None:
+        self.display = app.PlayerDisplay(FakeResolver())
+
+    def test_week_teams_appearances_and_team_of_the_year_get_display_fields_and_team_ids(self) -> None:
+        document = {
+            "Season": SEASON,
+            "WeekTeams": [{"Period": {"Kind": "week", "Phase": "regular", "Week": 1}, "Lineup": [
+                {"SlotID": "RB-1", "CanonicalPlayerID": P1, "Position": "RB", "CanonicalLeagueRosterID": R1, "EqualSwaps": [P2],
+                 "EqualSwapPositions": ["RB"], "EqualSwapRosters": [R2]}]}],
+            "Appearances": [{"CanonicalPlayerID": P1, "Position": "RB", "Regular": {"Appearances": 1, "Weeks": [{"Week": 1, "CanonicalLeagueRosterID": R1}]},
+                             "Playoffs": {"Appearances": 0, "Weeks": []}}],
+            "TeamOfTheYear": {"Lineup": [{"SlotID": "RB-1", "CanonicalPlayerID": P1, "Position": "RB", "EqualSwaps": [P2], "EqualSwapPositions": ["RB"]}]},
+        }
+        extra = app.render_v2(document, TEAMS, self.display)
+        entry_ = extra["WeekTeams"][0]["Lineup"][0]
+        self.assertEqual(("s1", "Player One", 1), (entry_["PlayerID"], entry_["Name"], entry_["TeamID"]))
+        self.assertEqual([2], [o["TeamID"] for o in entry_["EqualSwapPlayers"]])
+        self.assertEqual(1, extra["Appearances"][0]["Regular"]["Weeks"][0]["TeamID"])
+        self.assertEqual("Player Two", extra["TeamOfTheYear"]["Lineup"][0]["EqualSwapPlayers"][0]["Name"])
+
+    def test_unknown_roster_fails_closed(self) -> None:
+        document = {"Season": SEASON, "Appearances": [{"CanonicalPlayerID": P1, "Regular": {"Weeks": [{"Week": 1, "CanonicalLeagueRosterID": "nope"}]}}]}
+        with self.assertRaises(app.BestTeamsError):
+            app.render_v2(document, TEAMS, self.display)
+
+    def test_history_uses_the_team_of_each_season_and_the_latest_season_for_display(self) -> None:
+        document = {"Positions": {"RB": [{"CanonicalPlayerID": P1, "Seasons": [
+            {"Season": 2030, "Weeks": [{"Week": 1, "CanonicalLeagueRosterID": R1}]},
+            {"Season": 2031, "Weeks": [{"Week": 2, "CanonicalLeagueRosterID": R1}]}]}]}}
+        rendered = app.render_history(document, self.display, {2030: {R1: 7}, 2031: {R1: 1}})
+        seasons = rendered["Positions"]["RB"][0]["Seasons"]
+        self.assertEqual([7, 1], [s["Weeks"][0]["TeamID"] for s in seasons])
+        self.assertEqual("Player One", rendered["Positions"]["RB"][0]["Name"])
