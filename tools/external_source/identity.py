@@ -1,7 +1,7 @@
 """Identity index per external dataset (contract: external-source-data.yaml, ADR-060).
 
 Maps (Season, ProviderPlayerID) of the normalized provider snapshots to a CanonicalPlayerID through
-data-source/nfl/identities/provider-mappings.json with season validity. Fail-closed and without any
+data-canonical/nfl/identities/provider-mappings.json with season validity. Fail-closed and without any
 name fallback: an unknown ID is unresolved, a contradicting mapping is ambiguous and carries no ID.
 The index is a regenerable product; it is written only when its content differs.
 """

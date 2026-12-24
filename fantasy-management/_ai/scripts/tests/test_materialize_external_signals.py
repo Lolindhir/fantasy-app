@@ -305,7 +305,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_path = self._write_fixture(root)
-            identity_path = root / "data-source/nfl/identities/players.json"
+            identity_path = root / "data-canonical/nfl/identities/players.json"
             identities = json.loads(identity_path.read_text(encoding="utf-8"))
             identities["Players"].append(
                 {
@@ -519,7 +519,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             ],
         )
         self._write_json(
-            root / "data-source/nfl/identities/players.json",
+            root / "data-canonical/nfl/identities/players.json",
             {
                 "SchemaVersion": 2,
                 "Players": [
@@ -681,7 +681,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
                 },
                 "sources": {
                     "canonical_player_identities": (
-                        "data-source/nfl/identities/players.json"
+                        "data-canonical/nfl/identities/players.json"
                     ),
                     "canonical_sleeper_players": (
                         "data-canonical/nfl/platform/sleeper/players.json"

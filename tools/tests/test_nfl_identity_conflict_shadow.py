@@ -24,7 +24,7 @@ class ShadowHelperTests(unittest.TestCase):
 
     def test_adjudication_tokens_include_assignments_and_suppressions(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "data-source/nfl/identities"
+            path = Path(tmp) / "data-canonical/nfl/identities"
             path.mkdir(parents=True)
             (path / "current-identity-adjudications.json").write_text(json.dumps({"Adjudications": [
                 {"ProviderAssignments": [{"Provider": "ESPN", "ExternalID": 7}]},

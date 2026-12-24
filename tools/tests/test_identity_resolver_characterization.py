@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-IDENTITIES = ROOT / "data-source/nfl/identities"
+IDENTITIES = ROOT / "data-canonical/nfl/identities"
 sys.path.insert(0, str(ROOT / "tools"))
 from nfl_source_data_lib.canonical_identity import identity_lookup, provider_mapping_lookup  # noqa: E402
 from nfl_source_data_lib.identity_redirect import load_redirect_map, resolve_canonical_id  # noqa: E402

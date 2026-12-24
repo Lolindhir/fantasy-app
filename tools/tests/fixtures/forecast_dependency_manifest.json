@@ -175,7 +175,7 @@
     },
     {
       "id": "dw-identities",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/players.json",
       "reader": "tools/derived_data_lib/decision_windows.py:_read",
       "caller": "tools/derived_data_lib/decision_windows.py:_inputs",
@@ -715,7 +715,7 @@
     },
     {
       "id": "context-view-identities",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/players.json",
       "reader": "tools/derived_data_lib/player_week_fantasy_view.py:_read_json",
       "caller": "tools/derived_data_lib/player_week_fantasy_view.py:load_sleeper_keyed_view",
@@ -751,7 +751,7 @@
     },
     {
       "id": "population-identity",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/players.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:provider_ids_by_canonical",
@@ -778,7 +778,7 @@
     },
     {
       "id": "population-resolver-mappings",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/provider-mappings/*.json",
       "reader": "tools/provider_mapping_store.py:_read",
       "caller": "tools/provider_mapping_store.py:load_provider_mappings",
@@ -787,7 +787,7 @@
     },
     {
       "id": "population-resolver-mappings-legacy",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/provider-mappings.json",
       "reader": "tools/provider_mapping_store.py:_read",
       "caller": "tools/provider_mapping_store.py:load_provider_mappings",
@@ -796,7 +796,7 @@
     },
     {
       "id": "population-resolver-players",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/players.json",
       "reader": "tools/identity_resolver.py:read_json",
       "caller": "tools/sleeper_identity_resolver.py:from_repo",
@@ -805,7 +805,7 @@
     },
     {
       "id": "population-resolver-reviewed-redirects",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/current-identity-adjudications.json",
       "reader": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
       "caller": "tools/sleeper_identity_resolver.py:from_repo",
@@ -814,7 +814,7 @@
     },
     {
       "id": "partition-reader-reviewed-redirects",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/current-identity-adjudications.json",
       "reader": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
       "caller": "tools/nfl_source_data_lib/identity_redirect.py:cached_redirect_map",
@@ -823,7 +823,7 @@
     },
     {
       "id": "identity-redirect-ledger",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/redirects.json",
       "reader": "tools/nfl_source_data_lib/identity_redirect.py:_read_ledger_payload",
       "caller": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",

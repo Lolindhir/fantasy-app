@@ -143,7 +143,7 @@ PROFILES_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 # #1618 M4c-4: the canonical player identities (players.json, redirects.json, the provider-mappings shard
 # directory and the hand-maintained adjudications) and the historical identity backfill. PR A introduces the
 # owner with LEGACY routing (no move); PR B flips this to CANONICAL together with the move.
-IDENTITIES_ROUTING = FamilyRouting(RouteMode.LEGACY)
+IDENTITIES_ROUTING = FamilyRouting(RouteMode.CANONICAL)
 IDENTITIES_DATASET = "nfl/identities"
 IDENTITY_BACKFILL_NAME = "historical-identity-backfill.json"
 

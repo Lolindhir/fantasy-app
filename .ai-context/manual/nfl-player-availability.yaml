@@ -79,7 +79,7 @@ participationRules:
   played: a snap-counts row with more than zero snaps, or a player-stats row of that game (stats rows exist only for players who took part).
   not-played: the game is covered by snap counts (any row of the GameID), the player has neither snaps nor a stats row, and no snap row of the
     same team and game lacks a CanonicalPlayerID (such a row could be this player) - or such rows exist but the player has own PFR tokens
-    (data-source/nfl/identities/players.json IDs.PFR plus IDAliases.PFR) and none equals the SourceIDs.PFR of an identity-less row of that
+    (data-canonical/nfl/identities/players.json IDs.PFR plus IDAliases.PFR) and none equals the SourceIDs.PFR of an identity-less row of that
     team and game (evidence snap-counts-token-excluded). The token index is a declared input handed in by the materializer
     (Inputs.PfrTokenIndexAvailable); a changed identity mapping changes the output on the next regeneration. An identity-less row without
     any PFR token, or a player without own PFR token, keeps the gap.
@@ -197,7 +197,7 @@ appDelivery:
   rules:
     - Pure reshaping of the product; no derivation in the generator.
     - v2: the generator keeps publishing only signal weeks (report row or RES/PUP status) so the file stays equal to its v1 content; healthy roster weeks, Available and Played are not copied (Issue #1610 step 4).
-    - The population follows players_population.build_population (ADR-043, default league like Players.json, current season; the week cap from the WeekStructure comes from the same default league only, never the maximum over all leagues) and can differ from Players.json (for example while Players.json is not yet refreshed); Sleeper ID to CanonicalPlayerID through data-source/nfl/identities/players.json (the canonical identity owner).
+    - The population follows players_population.build_population (ADR-043, default league like Players.json, current season; the week cap from the WeekStructure comes from the same default league only, never the maximum over all leagues) and can differ from Players.json (for example while Players.json is not yet refreshed); Sleeper ID to CanonicalPlayerID through data-canonical/nfl/identities/players.json (the canonical identity owner).
     - The file is loaded lazily by the player-detail Injury tab (History).
 
 notInScope:

@@ -46,7 +46,7 @@ class ForecastTraceTests(unittest.TestCase):
             changed_paths, head, scratch_checkout, status,
         )
         from test_nfl_source_reviewed_merge_replay import (
-            LEDGER, verified_current_migration_candidate,
+            CURRENT_LEDGER as LEDGER, verified_current_migration_candidate,
         )
         from test_nfl_source_reviewed_migration_replay import (
             assert_consumer_inventory, consumer_inventory_digest, projected_consumer_input,
@@ -124,7 +124,10 @@ class ForecastTraceTests(unittest.TestCase):
             CONSUMER_EXCLUDED_AUDIT, assert_consumer_inventory, consumer_inventory_digest,
             predict_secondary_hold_bytes, projected_consumer_input,
         )
-        from test_nfl_source_reviewed_merge_replay import DECISIONS, IDENTITIES, LEDGER, PLAYERS
+        from test_nfl_source_reviewed_merge_replay import (
+            CURRENT_DECISIONS as DECISIONS, CURRENT_IDENTITIES as IDENTITIES,
+            CURRENT_LEDGER as LEDGER, CURRENT_PLAYERS as PLAYERS,
+        )
         from unittest.mock import patch
 
         hold = {"AdjudicationID": "fixture-decision", "Provider": "Yahoo",
@@ -311,7 +314,7 @@ from forecast_dependency_trace import ROOTS
             classify_reads(unknown.events, self.rules)
 
     def test_population_resolver_reads_only_reviewed_redirect_boundary(self):
-        identities = Path(DATA_SOURCE_ROOT, "nfl", "identities")
+        identities = Path(DATA_CANONICAL_ROOT, "nfl", "identities")
         self.put(identities / "players.json", {"Players": [
             {"CanonicalPlayerID": "live", "IDs": {"GSIS": "00-test"}}
         ]})
@@ -354,7 +357,7 @@ assert load_redirect_map(Path.cwd()) == {'retired': 'live', 'automatic-retired':
         upstream = tempfile.TemporaryDirectory()
         self.addCleanup(upstream.cleanup)
         source = Path(upstream.name) / DATA_SOURCE_ROOT
-        identities = source / "nfl/identities"
+        identities = source.parent / DATA_CANONICAL_ROOT / "nfl/identities"
         identities.mkdir(parents=True)
         (identities / "current-identity-adjudications.json").write_text(json.dumps({"Adjudications": [{
             "ResolutionKind": "confirmed-canonical-duplicate-merge",
@@ -364,9 +367,9 @@ assert load_redirect_map(Path.cwd()) == {'retired': 'live', 'automatic-retired':
             {"Duplicate": "automatic-retired", "Target": "automatic-live"}
         ]}))
         profiles = source / "nfl/player-profiles"
-        profiles.mkdir()
+        profiles.mkdir(parents=True)
         (profiles / "nflverse.json").write_text("{}")
-        canonical_routing.mirror_data_roots(Path(upstream.name), self.root, canonical=False)
+        canonical_routing.mirror_data_roots(Path(upstream.name), self.root, canonical=True)
         result = self.run_code("""
 from pathlib import Path
 from data_roots import DATA_SOURCE_ROOT
@@ -380,7 +383,7 @@ assert resolve_loaded(path, rows) == [{'CanonicalPlayerID': 'reviewed-live'},
         self.assertEqual({"partition-reader-reviewed-redirects", "identity-redirect-ledger"},
                          {row["rule"] for row in rows})
         self.assertEqual(2, len(rows))
-        self.assertTrue(all(row["root"] == "source" and row["role"] == "input" for row in rows))
+        self.assertTrue(all(row["root"] in {"source", "canonical"} and row["role"] == "input" for row in rows))
         self.assertFalse(any(event.get("write") for event in result.events))
         # A direct ledger read from an unclassified caller is still forbidden.
         unknown = self.run_code("""
@@ -395,7 +398,7 @@ assert load_ledger(Path.cwd()) == {'automatic-retired': 'automatic-live'}
         upstream = tempfile.TemporaryDirectory()
         self.addCleanup(upstream.cleanup)
         source = Path(upstream.name) / DATA_SOURCE_ROOT
-        identities = source / "nfl/identities"
+        identities = source.parent / DATA_CANONICAL_ROOT / "nfl/identities"
         identities.mkdir(parents=True)
         (identities / "current-identity-adjudications.json").write_text(json.dumps({
             "Adjudications": [{
@@ -412,9 +415,9 @@ assert load_ledger(Path.cwd()) == {'automatic-retired': 'automatic-live'}
             ],
         }))
         profiles = source / "nfl/player-profiles"
-        profiles.mkdir()
+        profiles.mkdir(parents=True)
         (profiles / "nflverse.json").write_text("{}")
-        canonical_routing.mirror_data_roots(Path(upstream.name), self.root, canonical=False)
+        canonical_routing.mirror_data_roots(Path(upstream.name), self.root, canonical=True)
         result = self.run_code("""
 from pathlib import Path
 from data_roots import DATA_SOURCE_ROOT
@@ -491,7 +494,7 @@ assert games[1]['Projection'] is None
                  "Players": [player], "Starters": [player]}])
         raw = ROOTS["source"] / "providers" / "sleeper" / "leagues" / "provider-fixture" / "rosters.json"
         self.put(raw, [{"roster_id": 1, "starters": ["p1", "0"]}])
-        self.put(ROOTS["source"] / "nfl" / "identities" / "players.json", {"Players": []})
+        self.put(ROOTS["canonical"] / "nfl" / "identities" / "players.json", {"Players": []})
         availability = ROOTS["canonical"] / "nfl" / "player-availability" / "espn.json"
         self.put(availability, {"Records": []})
         self.put(ROOTS["canonical"] / "nfl" / "rosters" / (year + ".json"),

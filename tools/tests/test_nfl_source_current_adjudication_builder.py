@@ -541,7 +541,7 @@ class RepositoryAdjudicationBuilderTests(unittest.TestCase):
             graph = build_identities(root, datasets, cls.season, auto_merges=cls.auto_merges)
         cls.canonical, _, cls.source_conflicts, cls.claims, _ = graph
         cls.persisted = json.loads(
-            (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
+            (root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8-sig")
         )["Players"]
 
     def test_repository_decisions_are_applicable(self):

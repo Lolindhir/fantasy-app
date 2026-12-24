@@ -96,7 +96,7 @@ def loaded(decision: dict[str, Any], known: set[str] | None = None) -> dict[str,
 
 def loaded_many(entries: list[dict[str, Any]], known: set[str] | None = None) -> list[dict[str, Any]]:
     with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "data-source/nfl/identities/current-identity-adjudications.json"
+        path = Path(tmp) / "data-canonical/nfl/identities/current-identity-adjudications.json"
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps({"SchemaVersion": 1, "Adjudications": entries}), encoding="utf-8")
         return load_current_identity_adjudications(
@@ -243,7 +243,7 @@ class StateTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            identities = root / "data-source/nfl/identities"
+            identities = root / "data-canonical/nfl/identities"
             identities.mkdir(parents=True)
             declarations = identities / "current-identity-adjudications.json"
             declarations.write_text(json.dumps({"SchemaVersion": 1,

@@ -76,7 +76,7 @@ class PersistedParity(unittest.TestCase):
         from nfl_source_data_lib.historical_identity import PLAYER_STATS_VERIFIED_PROVIDER_ALIASES
         from nfl_source_data_lib.identity_model import LINK_ID_KEYS
         root = Path(__file__).resolve().parents[2]
-        payload = json.loads((root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8"))
+        payload = json.loads((root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8"))
         lookup = identity_lookup(payload["Players"])
         legacy = {("GSIS", token) for token in PLAYER_STATS_VERIFIED_PROVIDER_ALIASES}
         for provider in sorted(LINK_ID_KEYS):

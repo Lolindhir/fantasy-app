@@ -50,7 +50,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        mappings_path = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+        mappings_path = root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
         mappings_path.parent.mkdir(parents=True, exist_ok=True)
         mappings_path.write_text(
             json.dumps(
@@ -357,7 +357,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
     def test_ambiguous_player_mapping_is_quarantined_not_resolved(self) -> None:
         temporary, root, canonical_league_id, _ = self._repo()
         try:
-            mapping_path = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+            mapping_path = root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
             mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
             mapping["Conflicts"] = [
                 {

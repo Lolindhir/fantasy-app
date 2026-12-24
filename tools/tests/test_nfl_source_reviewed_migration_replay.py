@@ -20,7 +20,8 @@ from test_nfl_source_canonical_migration_replay import (
     SOURCE, changed_paths, git, head, scratch_checkout, status,
 )
 from test_nfl_source_reviewed_merge_replay import (
-    DECISIONS, IDENTITIES, LEDGER, PLAYERS, verified_current_migration_candidate,
+    CURRENT_DECISIONS as DECISIONS, CURRENT_IDENTITIES as IDENTITIES, CURRENT_LEDGER as LEDGER,
+    CURRENT_PLAYERS as PLAYERS, verified_current_migration_candidate,
     HISTORICAL_PUBLICATIONS, DECISION, TARGET, DUPLICATE, PRE_COMMIT, POST_COMMIT,
 )
 from ci_tier import deep_only

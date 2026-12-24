@@ -195,8 +195,12 @@ DECISION = "2026-sleeper-13603-gregory-desrosiers-merge"
 DUPLICATE = "NFLP-e6aea0a0c30a32d9f33e"
 TARGET = "NFLP-b13fe7848e3b3cc094ed"
 GSIS = "00-0041376"
-IDENTITIES = Path(DATA_SOURCE_ROOT, "nfl", "identities")
+IDENTITIES = Path(DATA_SOURCE_ROOT, "nfl", "identities")  # fixed historical commits predate the M4c-4 move
 PLAYERS = IDENTITIES / "players.json"
+CURRENT_IDENTITIES = Path("data-canonical", "nfl", "identities")  # head of the working tree
+CURRENT_PLAYERS = CURRENT_IDENTITIES / "players.json"
+CURRENT_DECISIONS = CURRENT_IDENTITIES / "current-identity-adjudications.json"
+CURRENT_LEDGER = CURRENT_IDENTITIES / "redirects.json"
 DECISIONS = IDENTITIES / "current-identity-adjudications.json"
 LEDGER = IDENTITIES / "redirects.json"
 FF_RAW = Path(DATA_SOURCE_ROOT, "providers/nflverse/ff-player-ids/raw-latest.csv")
@@ -501,7 +505,7 @@ layne-pryor ca6176f260ec963f238e 00-0040792 1db59d598591fe5d7c2b 9f4f9870178629d
 
 def historically_proven_receipts(case: unittest.TestCase, root: Path) -> tuple[list[dict], set[str]]:
     """Historical cutover population witnesses; not a production grant."""
-    live = players_by_id(load_json(root / PLAYERS))
+    live = players_by_id(load_json(root / CURRENT_PLAYERS))
     # Group only independently proven historical IDs into complete receipts.
     # Smith spans two separate historical publications.
     proven = {}
@@ -545,10 +549,10 @@ def verified_current_migration_candidate(case: unittest.TestCase, root: Path) ->
     This is test-only evidence, never a production migration producer.
     Require a complete V1 source tree and exact current declaration coverage.
     """
-    live = players_by_id(load_json(root / PLAYERS))
-    declarations = load_json(root / DECISIONS)["Adjudications"]
+    live = players_by_id(load_json(root / CURRENT_PLAYERS))
+    declarations = load_json(root / CURRENT_DECISIONS)["Adjudications"]
     automatic = load_ledger(root)
-    case.assertEqual(1, load_json(root / LEDGER)["SchemaVersion"])
+    case.assertEqual(1, load_json(root / CURRENT_LEDGER)["SchemaVersion"])
     receipts, witnessed = historically_proven_receipts(case, root)
 
     current = [row for row in declarations if row.get("ResolutionKind") == MERGE_KIND]
@@ -612,22 +616,22 @@ class CurrentReviewedMigrationPopulation(unittest.TestCase):
         started = time.monotonic()
         base, initial_status = head(SOURCE), status(SOURCE)
         self.assertFalse(initial_status, "Requires a clean full working tree")
-        if load_json(SOURCE / LEDGER)["SchemaVersion"] == 2:
+        if load_json(SOURCE / CURRENT_LEDGER)["SchemaVersion"] == 2:
             automatic, receipts = load_reviewed_ledger(SOURCE)
             baseline, _ = historically_proven_receipts(self, SOURCE)
             current = {row["AdjudicationID"]: row for row in receipts}
             for receipt in baseline:
                 self.assertEqual(receipt, current.get(receipt["AdjudicationID"]))
             candidate = _final_persisted_reviewed_ledger(SOURCE, receipts)
-            self.assertEqual(load_json(SOURCE / LEDGER), candidate)
+            self.assertEqual(load_json(SOURCE / CURRENT_LEDGER), candidate)
             self.assertEqual(automatic, {row["Duplicate"]: row["Target"] for row in candidate["Redirects"]})
             self.assertEqual(base, head(SOURCE))
             self.assertEqual(initial_status, status(SOURCE))
             print("#1768 committed V2 historical receipts/mapping/partition/reader parity: PASS", flush=True)
             return
         candidate = verified_current_migration_candidate(self, SOURCE)
-        live = players_by_id(load_json(SOURCE / PLAYERS))
-        declarations = load_json(SOURCE / DECISIONS)["Adjudications"]
+        live = players_by_id(load_json(SOURCE / CURRENT_PLAYERS))
+        declarations = load_json(SOURCE / CURRENT_DECISIONS)["Adjudications"]
         automatic = load_ledger(SOURCE)
         receipts = candidate["ReviewedMergeReceipts"]
         witnessed = {duplicate for receipt in receipts for duplicate in receipt["Duplicates"]}
@@ -637,23 +641,23 @@ class CurrentReviewedMigrationPopulation(unittest.TestCase):
         # mapping store, partitions and V1 ledger remain untouched.
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / IDENTITIES).mkdir(parents=True)
-            (root / DECISIONS).write_bytes((SOURCE / DECISIONS).read_bytes())
-            (root / LEDGER).write_bytes((SOURCE / LEDGER).read_bytes())
+            (root / CURRENT_IDENTITIES).mkdir(parents=True)
+            (root / CURRENT_DECISIONS).write_bytes((SOURCE / CURRENT_DECISIONS).read_bytes())
+            (root / CURRENT_LEDGER).write_bytes((SOURCE / CURRENT_LEDGER).read_bytes())
             self.assertEqual(legacy, load_redirect_map(root))
-            self.assertTrue(write_json_if_changed(root / LEDGER, candidate))
+            self.assertTrue(write_json_if_changed(root / CURRENT_LEDGER, candidate))
             self.assertEqual(legacy, load_redirect_map(root))
             persisted_automatic, persisted_receipts = load_reviewed_ledger(root)
             self.assertEqual(automatic, persisted_automatic)
             self.assertEqual(receipts, persisted_receipts)
-            before = (root / LEDGER).read_bytes()
+            before = (root / CURRENT_LEDGER).read_bytes()
             next_payload = advance_reviewed_ledger(
                 declarations, (), persisted_receipts,
                 automatic=persisted_automatic, live_identities=live,
             )
             self.assertEqual(candidate, next_payload)
-            self.assertFalse(write_json_if_changed(root / LEDGER, next_payload))
-            self.assertEqual(before, (root / LEDGER).read_bytes())
+            self.assertFalse(write_json_if_changed(root / CURRENT_LEDGER, next_payload))
+            self.assertEqual(before, (root / CURRENT_LEDGER).read_bytes())
             print("#1768 current V2 writer population round-trip strict byte no-op: PASS", flush=True)
 
         self.assertEqual(base, head(SOURCE))

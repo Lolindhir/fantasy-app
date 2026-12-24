@@ -210,7 +210,7 @@ class NflSourceIdentityBirthdateCorrectionTests(unittest.TestCase):
 
             first = materialize(root, datasets)
             first_payload = json.loads(
-                (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8")
             )
             first_row = next(
                 row
@@ -223,7 +223,7 @@ class NflSourceIdentityBirthdateCorrectionTests(unittest.TestCase):
             write_players(root, "2003-01-02")
             second = materialize(root, datasets)
             second_payload = json.loads(
-                (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8")
             )
             matching = [
                 row
@@ -289,8 +289,8 @@ class SharedNewProviderBridgeMaterializerTests(unittest.TestCase):
                 })
                 write_csv(datasets["nflverse.players"].raw_path, rows, fields)
             self.assertTrue(materialize(root, datasets)["converged"])
-            player_path = root / "data-source/nfl/identities/players.json"
-            ledger_path = root / "data-source/nfl/identities/redirects.json"
+            player_path = root / "data-canonical/nfl/identities/players.json"
+            ledger_path = root / "data-canonical/nfl/identities/redirects.json"
             raw_path = datasets["nflverse.players"].raw_path
             initial_players = json.loads(player_path.read_text())["Players"]
             initial_mapping = load_provider_mappings(root)
@@ -461,7 +461,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             datasets = {dataset.id: dataset for dataset in common_mod.load_registry(root)}
             initial = materialize(root, datasets)
             self.assertTrue(initial["converged"])
-            identities = root / "data-source/nfl/identities"
+            identities = root / "data-canonical/nfl/identities"
             player_path = identities / "players.json"
             ledger_path = identities / "redirects.json"
             players = json.loads(player_path.read_text())["Players"]
@@ -496,7 +496,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
 
             def snapshot():
                 return {p.relative_to(root).as_posix(): p.read_bytes()
-                        for p in (root / "data-source").rglob("*") if p.is_file()}
+                        for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()}
 
             before = snapshot()
             with self.assertRaises(ReviewedDecisionDrift):
@@ -578,7 +579,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
 
         def snapshot(root):
             return {p.relative_to(root).as_posix(): p.read_bytes()
-                    for p in (root / "data-source").rglob("*") if p.is_file()}
+                    for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()}
 
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp)
@@ -672,7 +674,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                 "birth_date": "1990-01-01", "position": "WR", "fantasy_positions": ["WR"],
                 "team": "GB", "espn_id": "2"}}))
             datasets = {d.id: d for d in common_mod.load_registry(root)}
-            path = root / "data-source/nfl/identities/players.json"
+            path = root / "data-canonical/nfl/identities/players.json"
             def read_players():
                 return common_mod.load_json(path)["Players"]
             def run(**kwargs):
@@ -680,7 +682,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                                               isolate_reviewed_drift=True, **kwargs)
             def snapshot():
                 return {p.relative_to(root).as_posix(): p.read_bytes()
-                        for p in (root / "data-source").rglob("*") if p.is_file()}
+                        for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()}
             self.assertTrue(materialize(root, datasets)["converged"])
             original = {r["CanonicalPlayerID"]: r for r in read_players()}
             original_lookup = identity_lookup(list(original.values()))
@@ -773,7 +776,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                 {"ID": "2000", "ESPNID": "2", "Name": "Player B", "Position": "WR"},
             ]))
             datasets = {d.id: d for d in common_mod.load_registry(root)}
-            identities = root / "data-source/nfl/identities"
+            identities = root / "data-canonical/nfl/identities"
             player_path = identities / "players.json"
             ledger_path = identities / "redirects.json"
 
@@ -786,7 +789,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
 
             def snapshot():
                 return {p.relative_to(root).as_posix(): p.read_bytes()
-                        for p in (root / "data-source").rglob("*") if p.is_file()}
+                        for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()}
 
             def run(**kwargs):
                 return _materialize_converged(root, datasets, persist_reviewed=True,
@@ -934,7 +938,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             write_supporting_sources(root)
             _write_league_manifest(root, 2025)
             datasets = {d.id: d for d in common_mod.load_registry(root)}
-            identities = root / "data-source/nfl/identities"
+            identities = root / "data-canonical/nfl/identities"
             player_path = identities / "players.json"
             nfl = datasets["nflverse.players"].raw_path
             ff = datasets["nflverse.ff-player-ids"].raw_path
@@ -955,7 +959,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
 
             def snapshot():
                 return {p.relative_to(root).as_posix(): p.read_bytes()
-                        for p in (root / "data-source").rglob("*") if p.is_file()}
+                        for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()}
 
             def run(**kwargs):
                 return _materialize_converged(root, datasets, persist_reviewed=True,
@@ -1112,12 +1117,13 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             write_supporting_sources(root)
             datasets = {dataset.id: dataset for dataset in common_mod.load_registry(root)}
             self.assertTrue(materialize(root, datasets)["converged"])
-            ledger = root / "data-source/nfl/identities/redirects.json"
+            ledger = root / "data-canonical/nfl/identities/redirects.json"
             original = load_redirect_map(root)
 
             def snapshot():
                 return {p.relative_to(root).as_posix(): p.read_bytes()
-                        for p in (root / "data-source").rglob("*") if p.is_file()}
+                        for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()}
 
             before = snapshot()
             with self.assertRaisesRegex(ValueError, "isolated V2 shadow"):
@@ -1144,7 +1150,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             }, sort_keys=True).encode()
             approved_sha = hashlib.sha256(evidence).hexdigest()
             live = {row["CanonicalPlayerID"]: row for row in
-                    common_mod.load_json(root / "data-source/nfl/identities/players.json")["Players"]}
+                    common_mod.load_json(root / "data-canonical/nfl/identities/players.json")["Players"]}
             candidate = reviewed_ledger_migration_payload(
                 load_ledger(root), [], legacy_effective=original, live_identities=live,
             )
@@ -1191,7 +1197,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             )
             self.assertTrue(materialize(root, datasets)["converged"])
             draft = root / "data-canonical/nfl/draft/2025.json"
-            ledger = root / "data-source/nfl/identities/redirects.json"
+            ledger = root / "data-canonical/nfl/identities/redirects.json"
             old_draft = draft.read_bytes()
             effective = load_redirect_map(root)
             with self.assertRaisesRegex(ValueError, "migration cannot combine with force"):
@@ -1218,12 +1224,14 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             self.assertEqual(accepted_ledger, ledger.read_bytes())
             self.assertEqual(effective, load_redirect_map(root))
             self.assertEqual([], load_reviewed_ledger(root)[1])
-            before = {p: p.read_bytes() for p in (root / "data-source").rglob("*") if p.is_file()}
+            before = {p: p.read_bytes() for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()}
             second = run(force=True)
             self.assertTrue(second["converged"])
             self.assertFalse(second["redirectLedgerChanged"])
             self.assertEqual(0, second["draftFilesChanged"])
-            self.assertEqual(before, {p: p.read_bytes() for p in (root / "data-source").rglob("*") if p.is_file()})
+            self.assertEqual(before, {p: p.read_bytes() for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()})
 
     def test_pending_merge_partial_suspension_then_complete_application(self):
         """Real Source materializer: no partial receipt, then exact reviewed retirement."""
@@ -1249,7 +1257,7 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
             }))
             # Keep the otherwise safe duplicate out of the automatic pair
             # rule: a manual decision must retire it, not an automatic merge.
-            identities = root / "data-source/nfl/identities"
+            identities = root / "data-canonical/nfl/identities"
             identities.mkdir(parents=True)
             (identities / "duplicate-pair-vetoes.json").write_text(json.dumps({"Vetoes": [{
                 "Name": "Alan Herron", "BirthDate": "2003-03-10", "Reason": "fixture",
@@ -1304,7 +1312,8 @@ class ReviewedIsolationMaterializerTests(unittest.TestCase):
                                               isolate_reviewed_drift=True)
             def snapshot():
                 return {p.relative_to(root).as_posix(): p.read_bytes()
-                        for p in (root / "data-source").rglob("*") if p.is_file()}
+                        for base in (root / "data-source", root / "data-canonical" / "nfl" / "identities") if base.exists()
+                        for p in base.rglob("*") if p.is_file()}
             write_decision()
             partial = run()
             self.assertTrue(partial["converged"])

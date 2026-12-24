@@ -397,7 +397,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}],
             }), encoding="utf-8")
-            identity = root / "data-source/nfl/identities/players.json"
+            identity = root / "data-canonical/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities()), encoding="utf-8")
             schedule = root / "data-canonical/nfl/schedules/2022.json"
@@ -482,7 +482,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}],
             }), encoding="utf-8")
-            identity = root / "data-source/nfl/identities/players.json"
+            identity = root / "data-canonical/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities()), encoding="utf-8")
             for season in (2010, 2024, 2025):
@@ -595,7 +595,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}],
             }), encoding="utf-8")
-            identity = root / "data-source/nfl/identities/players.json"
+            identity = root / "data-canonical/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities()), encoding="utf-8")
             originals = {
@@ -697,7 +697,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}],
             }), encoding="utf-8")
-            identity = root / "data-source/nfl/identities/players.json"
+            identity = root / "data-canonical/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities(ambiguous=True)), encoding="utf-8")
             schedule = root / "data-canonical/nfl/schedules/2024.json"
@@ -760,7 +760,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "CurrentCanonicalLeagueSeasonID": "cur",
                 "Seasons": [{"Season": 2026, "CanonicalLeagueSeasonID": "cur"}],
             }), encoding="utf-8")
-            players = root / "data-source/nfl/identities/players.json"
+            players = root / "data-canonical/nfl/identities/players.json"
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps(identities()), encoding="utf-8")
             schedule = root / "data-canonical/nfl/schedules/2024.json"
@@ -853,7 +853,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}]
             }), encoding="utf-8")
-            ident = root / "data-source/nfl/identities/players.json"
+            ident = root / "data-canonical/nfl/identities/players.json"
             ident.parent.mkdir(parents=True)
             ident.write_text(json.dumps(identities()), encoding="utf-8")
             originals = {}
@@ -979,7 +979,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                     derived.read_text(encoding="utf-8"))["Season"])
             self.assertFalse((root / "data-source/providers").exists())
             self.assertFalse((root / "data-canonical/leagues").exists())
-            self.assertFalse((root / "data-source/nfl/identities").exists())
+            self.assertFalse((root / "data-canonical/nfl/identities").exists())
             self.assertFalse((root / "data-canonical/nfl/schedules").exists())
 
     def test_weekly_injury_reconcile_uses_existing_publisher_contract(self):
@@ -1134,7 +1134,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "CurrentCanonicalLeagueSeasonID": "current",
                 "Seasons": [{"CanonicalLeagueSeasonID": "current", "Season": 2026}],
             }), encoding="utf-8")
-            players = root / "data-source/nfl/identities/players.json"
+            players = root / "data-canonical/nfl/identities/players.json"
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps(identities()), encoding="utf-8")
             for season in (2010, 2025):
@@ -1195,7 +1195,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "Week": 5, "GameType": "REG", "GameID": "2025_05_X_HOU",
                 "HomeTeam": "HOU", "AwayTeam": "X",
             }]}), encoding="utf-8")
-            players = root / "data-source/nfl/identities/players.json"
+            players = root / "data-canonical/nfl/identities/players.json"
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps({"Players": []}), encoding="utf-8")
             original = asset(2025, [report(2025)])

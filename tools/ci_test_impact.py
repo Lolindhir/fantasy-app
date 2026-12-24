@@ -383,7 +383,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return ALL.copy(), "shared-sleeper-slot-semantics"
     if path == "tools/provider_mapping_store.py":
         return ALL.copy(), "cross-provider-identity-store"
-    if path.startswith((f"{DATA_SOURCE_ROOT}/nfl/identities/", f"{DATA_SOURCE_ROOT}/nfl/providers/",
+    if path.startswith((f"{DATA_SOURCE_ROOT}/nfl/identities/", f"{DATA_CANONICAL_ROOT}/nfl/identities/",
+                        f"{DATA_SOURCE_ROOT}/historical-identity-backfill.json", f"{DATA_SOURCE_ROOT}/nfl/providers/",
                         f"{DATA_SOURCE_ROOT}/providers/")):
         return ALL.copy(), "cross-provider-identity"
     # #1618 H4: explicit Combine family route, intentionally no narrowing until the

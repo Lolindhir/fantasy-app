@@ -38,6 +38,7 @@ SALARY_CAP_MODEL = registry.get_model("salary-cap-v1", "salary-cap")
 DATA = ROOT / "public" / "data"
 LEAGUE_SRC = ROOT / "data-canonical" / "leagues" / "nfl-reise" / "seasons"
 NFL_SRC = ROOT / "data-source" / "nfl"
+ROOT_CANONICAL_NFL = ROOT / "data-canonical" / "nfl"
 OUT_DIR = Path(__file__).resolve().parents[1] / "analyses"
 OUT_STEM = "2026-10-05-salary-simulation"
 
@@ -231,7 +232,7 @@ def draft_pct(rank: int | None, pool: int) -> float:
 
 
 def sleeper_by_canonical() -> dict[str, str]:
-    identities = load(NFL_SRC / "identities" / "players.json")["Players"]
+    identities = load(ROOT_CANONICAL_NFL / "identities" / "players.json")["Players"]
     mapping = {}
     for entry in identities:
         sleeper = (entry.get("IDs") or {}).get("Sleeper")

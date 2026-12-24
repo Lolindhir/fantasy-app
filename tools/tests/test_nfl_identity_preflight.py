@@ -72,7 +72,7 @@ class ReportTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ids = root / "data-source/nfl/identities"
+            ids = root / "data-canonical/nfl/identities"
             ids.mkdir(parents=True)
             players = {"SchemaVersion": 1, "Players": [
                 rec("A", "Cody White", "1996-01-02", "WR", GSIS="00-1"),
@@ -100,7 +100,7 @@ class ReportTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ids = root / "data-source/nfl/identities"
+            ids = root / "data-canonical/nfl/identities"
             ids.mkdir(parents=True)
             a = rec("A", "Same Name", "1990-01-01", "WR", GSIS="00-1", MFL="9")
             b = rec("B", "Same Name", "1990-01-01", "WR", ESPN="1", MFL="9")
@@ -209,7 +209,7 @@ class ProviderGraphDiffTests(unittest.TestCase):
             datasets = {d.id: d for d in load_registry(root)}
             materialize(root, datasets)
             raw = datasets["nflverse.players"].raw_path
-            players = root / "data-source/nfl/identities/players.json"
+            players = root / "data-canonical/nfl/identities/players.json"
             payload = json.loads(players.read_text())
             groups = []
             with raw.open(encoding="utf-8", newline="") as handle:
@@ -255,7 +255,7 @@ class ProviderGraphDiffTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ledger = root / "data-source/nfl/identities/redirects.json"
+            ledger = root / "data-canonical/nfl/identities/redirects.json"
             ledger.parent.mkdir(parents=True)
             ledger.write_text(json.dumps({"SchemaVersion": 2, "Redirects": []}))
             with self.assertRaisesRegex(IdentityRedirectError, "unsupported redirect ledger"):
@@ -455,7 +455,7 @@ class TrackedReferenceEvidenceTests(unittest.TestCase):
                     {"CanonicalPlayerID": c},
                 ],
                 "data-canonical/nfl/platform/sleeper/players.json": [{"CanonicalPlayerID": a}],
-                "data-source/nfl/identities/players.json": [{"CanonicalPlayerID": a}],
+                "data-canonical/nfl/identities/players.json": [{"CanonicalPlayerID": a}],
                 "data-derived/example.json": [{"CanonicalPlayerID": a}],
                 "public/data/example.json": [{"CanonicalPlayerID": a, "Text": a + "extra"}],
             }
@@ -648,7 +648,7 @@ class ReviewQueueTests(unittest.TestCase):
             datasets = {d.id: d for d in load_registry(root)}
             result = materialize(root, datasets)
             self.assertTrue(result["converged"])
-            players = json.loads((root / "data-source/nfl/identities/players.json").read_text())["Players"]
+            players = json.loads((root / "data-canonical/nfl/identities/players.json").read_text())["Players"]
             self.assertGreaterEqual(len(players), 2)
             parties = sorted(row["CanonicalPlayerID"] for row in players[:2])
             payload = load_provider_mappings(root)

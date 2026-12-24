@@ -64,7 +64,7 @@ class LeagueSourceTransactionTargetingTests(unittest.TestCase):
         self._write_schedule(root, season)
         season_id = canonical_league_season_id(canonical_league_id, season)
 
-        mappings = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+        mappings = root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
         mappings.parent.mkdir(parents=True, exist_ok=True)
         mappings.write_text(
             json.dumps(

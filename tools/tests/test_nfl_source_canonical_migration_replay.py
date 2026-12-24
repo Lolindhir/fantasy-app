@@ -84,28 +84,14 @@ def scratch_checkout(base: str):
 
 @contextmanager
 def historical_checkout(base: str):
-    # Pre-M3a/M4 commits keep every Combine and Draft partition under data-source, so the
-    # current materializer must resolve them through the LEGACY route (#1618 M3a).
-    # The same holds for the Draft family before M4 (#1618).
-    with mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.DRAFT_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.SNAP_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.STATS_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.ROSTER_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.FUMBLE_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.SEASON_ROSTER_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.QBR_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.LONG_GAINS_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.SCHEDULE_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.FINALITY_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.ODDS_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.PARTICIPATION_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.INJURIES_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.TEAMS_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.AVAILABILITY_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.PLATFORM_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("canonical_routing.PROFILES_ROUTING", FamilyRouting(RouteMode.LEGACY)), \
-            mock.patch("data_roots.LEAGUES_ROUTE_LEGACY", True):
+    # Pre-migration commits keep every migrated family under data-source, so the current
+    # materializer must resolve them through the LEGACY route (#1618 M3a to M4c-4).
+    import contextlib
+    families = ("COMBINE_ROUTING", "DRAFT_ROUTING", "SNAP_ROUTING", "STATS_ROUTING", "ROSTER_ROUTING", "FUMBLE_ROUTING", "SEASON_ROSTER_ROUTING", "QBR_ROUTING", "LONG_GAINS_ROUTING", "SCHEDULE_ROUTING", "FINALITY_ROUTING", "ODDS_ROUTING", "PARTICIPATION_ROUTING", "INJURIES_ROUTING", "TEAMS_ROUTING", "AVAILABILITY_ROUTING", "PLATFORM_ROUTING", "PROFILES_ROUTING", "IDENTITIES_ROUTING")
+    with contextlib.ExitStack() as stack:
+        for name in families:
+            stack.enter_context(mock.patch(f"canonical_routing.{name}", FamilyRouting(RouteMode.LEGACY)))
+        stack.enter_context(mock.patch("data_roots.LEAGUES_ROUTE_LEGACY", True))
         with scratch_checkout(base) as root:
             yield root
 

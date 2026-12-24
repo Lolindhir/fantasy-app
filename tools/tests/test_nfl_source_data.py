@@ -218,7 +218,7 @@ class NflSourceDataTests(unittest.TestCase):
             self.assertEqual("birthdate_conflict_with_nflverse_players", conflict["Reason"])
             self.assertIn("Sleeper", conflict["SuppressedIDs"])
 
-            canonical = json.loads((root / "data-source/nfl/identities/players.json").read_text())
+            canonical = json.loads((root / "data-canonical/nfl/identities/players.json").read_text())
             self.assertEqual(common_mod.CANONICAL_SCHEMA_VERSION, canonical["SchemaVersion"])
             self.assertEqual("CanonicalPlayerID", canonical["IdentityPolicy"]["InternalKey"])
             self.assertEqual("fantasy-app", canonical["IdentityPolicy"]["CanonicalPlayerIDNamespace"])

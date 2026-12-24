@@ -485,7 +485,7 @@ class ReviewedCurrentIdentityRepairTests(unittest.TestCase):
                         Evidence=[{"Source": "test", "Summary": "test"}])
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            path = root / "data-source/nfl/identities/current-identity-adjudications.json"
+            path = root / "data-canonical/nfl/identities/current-identity-adjudications.json"
             path.parent.mkdir(parents=True)
             def load(e):
                 path.write_text(json.dumps({"SchemaVersion": 1, "Adjudications": [e]}), encoding="utf-8")
@@ -739,7 +739,7 @@ class ReviewedDecisionIsolationTests(unittest.TestCase):
             ], [], [], [])
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            players = root / "data-source/nfl/identities/players.json"
+            players = root / "data-canonical/nfl/identities/players.json"
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps({"Players": [
                 player(target, "Target Person", gsis_t, "111"),
@@ -901,7 +901,7 @@ class ReviewedDecisionIsolationTests(unittest.TestCase):
                              "Provider": "Sleeper", "ExternalID": "111"}})
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            path = root / "data-source/nfl/identities/players.json"
+            path = root / "data-canonical/nfl/identities/players.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps({"Players": [{"CanonicalPlayerID": "target-override",
                 "IDs": {"GSIS": "00-0000001", "Sleeper": "111"}}]}))
@@ -995,7 +995,7 @@ class CurrentReviewedRepairGraphGuard(unittest.TestCase):
                     or d.get("ReviewedBirthDateCorrection")]
         if not reviewed:
             self.skipTest("no active reviewed repair batch")
-        prior = json.loads((root / "data-source/nfl/identities/players.json").read_text(
+        prior = json.loads((root / "data-canonical/nfl/identities/players.json").read_text(
             encoding="utf-8-sig"))["Players"]
         datasets = {d.id: d for d in load_registry(root) if d.materialize}
         auto_merges = []
@@ -1193,7 +1193,7 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
             row.update(Name="Test Player", BirthDate="1980-01-01", Position="TE")
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            persisted = root / "data-source/nfl/identities/players.json"
+            persisted = root / "data-canonical/nfl/identities/players.json"
             persisted.parent.mkdir(parents=True)
             persisted.write_text(json.dumps({"Players": players}), encoding="utf-8")
             nfl, ff = root / "players.csv", root / "ff.csv"
@@ -1242,7 +1242,7 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
                                           ("PFF", "100002", "pff_id")):
             with self.subTest(provider=provider), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
-                persisted = root / "data-source/nfl/identities/players.json"
+                persisted = root / "data-canonical/nfl/identities/players.json"
                 persisted.parent.mkdir(parents=True)
                 target, retained = "NFLP-" + "a" * 20, "NFLP-" + "b" * 20
                 gsis, mfl = "00-0025531", "8824"
@@ -1479,7 +1479,7 @@ class NewProviderBridgeHoldTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            persisted = root / "data-source/nfl/identities/players.json"
+            persisted = root / "data-canonical/nfl/identities/players.json"
             persisted.parent.mkdir(parents=True)
             persisted.write_text(json.dumps({"Players": players}), encoding="utf-8")
             declarations = persisted.with_name("current-identity-adjudications.json")

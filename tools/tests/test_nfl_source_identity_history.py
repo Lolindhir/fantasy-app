@@ -118,7 +118,7 @@ class NflSourceIdentityHistoryTests(unittest.TestCase):
             result = materialize(root, datasets)
 
             self.assertEqual(2, result["identityCount"])
-            canonical = json.loads((root / "data-source/nfl/identities/players.json").read_text())
+            canonical = json.loads((root / "data-canonical/nfl/identities/players.json").read_text())
             self.assertEqual(2, len(canonical["Players"]))
             self.assertTrue(all(row.get("IDs", {}).get("Sleeper") != "133" for row in canonical["Players"]))
             conflicts = load_provider_mappings(root)["Conflicts"]
@@ -190,8 +190,8 @@ class NflSourceIdentityHistoryTests(unittest.TestCase):
 
             first = materialize(root, datasets)
             paths = [
-                root / "data-source/nfl/identities/players.json",
-                *sorted((root / "data-source/nfl/identities/provider-mappings").glob("*.json")),
+                root / "data-canonical/nfl/identities/players.json",
+                *sorted((root / "data-canonical/nfl/identities/provider-mappings").glob("*.json")),
                 root / "data-canonical/nfl/draft/2025.json",
                 root / "data-source/audits/nfl-source-data-audit.json",
             ]
