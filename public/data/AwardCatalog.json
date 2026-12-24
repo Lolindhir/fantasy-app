@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:c86dc0099be54e5a7c2c9ccc9f1536cd68bc4be8593e955122a952273060a20c",
+  "CatalogRevision": "sha256:631ab2b905483e5721730f6f45d01402549f9479a89c5f94061dc26c28acbb55",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -59,6 +59,18 @@
         },
         {
           "RuleID": "awards-v3",
+          "Description": "Highest regular-season points.",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "points-per-game"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v4",
           "Description": "Highest regular-season points.",
           "MetricDefinitions": [
             {
@@ -135,6 +147,18 @@
               "ID": "win-streak-score"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v4",
+          "Description": "Highest win streak score.",
+          "MetricDefinitions": [
+            {
+              "ID": "longest-win-streak"
+            },
+            {
+              "ID": "win-streak-score"
+            }
+          ]
         }
       ]
     },
@@ -202,6 +226,21 @@
               "ID": "league-adjusted-projection-delta"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v4",
+          "Description": "Highest mean points above pregame projection, adjusted by the league mean.",
+          "MetricDefinitions": [
+            {
+              "ID": "projection-delta"
+            },
+            {
+              "ID": "projection-games"
+            },
+            {
+              "ID": "league-adjusted-projection-delta"
+            }
+          ]
         }
       ]
     },
@@ -257,6 +296,21 @@
         },
         {
           "RuleID": "awards-v3",
+          "Description": "Most wins against opponents scoring above their own season average; includes surplus withstood.",
+          "MetricDefinitions": [
+            {
+              "ID": "above-average-opponent-wins"
+            },
+            {
+              "ID": "above-average-opponents"
+            },
+            {
+              "ID": "opponent-surplus-withstood"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v4",
           "Description": "Most wins against opponents scoring above their own season average; includes surplus withstood.",
           "MetricDefinitions": [
             {
@@ -345,6 +399,21 @@
               "ID": "clutch-peaker-score"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v4",
+          "Description": "Highest improvement from regular-season to playoff placement, including the playoff-place adjustment.",
+          "MetricDefinitions": [
+            {
+              "ID": "regular-place"
+            },
+            {
+              "ID": "playoff-place"
+            },
+            {
+              "ID": "clutch-peaker-score"
+            }
+          ]
         }
       ]
     },
@@ -401,6 +470,113 @@
           "MetricDefinitions": [
             {
               "ID": "improvement-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v4",
+          "Description": "Highest improvement score compared with the previous season.",
+          "MetricDefinitions": [
+            {
+              "ID": "improvement-score"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "manager-of-the-season",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Manager of the Season",
+        "Plural": null,
+        "Description": "Most regular-season weeks won as Best Manager; ties by season potential points.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3C5"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
+        },
+        "Order": 7
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v4",
+          "Description": "Most regular-season weeks won as Best Manager; ties by season potential points.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "potential-points"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "coach-of-the-season",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Coach of the Season",
+        "Plural": null,
+        "Description": "Most regular-season weeks won as Best Coach; ties by season efficiency.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3AF"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
+        },
+        "Order": 8
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v4",
+          "Description": "Most regular-season weeks won as Best Coach; ties by season efficiency.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "efficiency-percent"
+            },
+            {
+              "ID": "actual-starter-points"
+            },
+            {
+              "ID": "potential-points"
             }
           ]
         }
@@ -939,6 +1115,56 @@
       "RulePresentations": [
         {
           "RuleID": "award-legend-v1",
+          "Description": null,
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "manager-award-history",
+      "Kind": "leaderboard",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Manager Awards",
+        "Plural": null,
+        "Description": "Season awards and placements counted per manager (ADR-112).",
+        "Icon": null,
+        "Category": {
+          "ID": "league-legacy",
+          "Name": "League Legacy",
+          "Order": 1
+        },
+        "Order": 6
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "manager-history-v1",
+          "Description": null,
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "manager-week-award-history",
+      "Kind": "leaderboard",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Manager Weekly Awards",
+        "Plural": null,
+        "Description": "Best Manager and Best Coach weeks counted per manager.",
+        "Icon": null,
+        "Category": {
+          "ID": "weekly-team",
+          "Name": "Team Awards",
+          "Order": 1
+        },
+        "Order": 5
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "manager-history-v1",
           "Description": null,
           "MetricDefinitions": []
         }
