@@ -1252,7 +1252,7 @@ for league, expected in (('league-a', 350.0), ('league-b', 380.0)):
         rows = classify_reads(result.events, self.rules)
         self.assertEqual(["fm-scoring-manifest", "fm-scoring-league"] * 2,
                          [row["rule"] for row in rows])
-        self.assertTrue(all(row["root"] == "source" for row in rows))
+        self.assertTrue(all(row["root"] == "canonical" for row in rows))
         self.assertFalse(any(event.get("write") for event in result.events))
 
     def test_real_powershell_metadata_read_boundary(self):

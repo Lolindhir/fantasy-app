@@ -555,7 +555,8 @@ class FaBoardReadmodelTests(unittest.TestCase):
             )
         )
         roster_source = published["sources"]["canonical_league_rosters"]
-        roster_path = root / roster_source["path"]
+        # #1618 M4b-4: published labels keep data-source/leagues until the next regeneration.
+        roster_path = root / roster_source["path"].replace("data-source/leagues/", "data-canonical/leagues/")
         current_roster_hash = MODULE.source_hash(roster_path)
         if roster_source.get("content_sha256") != current_roster_hash:
             self.skipTest(

@@ -223,7 +223,8 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             None,
         )
         self.assertIsNotNone(roster_source)
-        roster_path = root / roster_source["path"]
+        # #1618 M4b-4: published labels keep data-source/leagues until the next regeneration.
+        roster_path = root / roster_source["path"].replace("data-source/leagues/", "data-canonical/leagues/")
         current_roster_hash = sha256(roster_path.read_text(encoding="utf-8"))
         if roster_source.get("content_sha256") != current_roster_hash:
             self.skipTest(
