@@ -39,7 +39,7 @@
                       <ng-container *ngTemplateOutlet="playerPortrait; context: { $implicit: player }"></ng-container>
                     </ng-container>
                   </span>
-                  <span class="hof__tie-label">{{ item.players?.length }} players tied</span>
+                  <span class="hof__tie-label">{{ item.players?.length }} {{ tieNoun }} tied</span>
                 </summary>
                 <div class="hof__extra">
                   <ng-container *ngFor="let player of item.players; trackBy: trackPlayer">
@@ -63,6 +63,13 @@
           <span *ngIf="valueCaption(item)">{{ valueCaption(item) }}</span>
         </div>
       </div>
+      <details *ngIf="item.ranking?.length" class="hof__ranking">
+        <summary>Full ranking</summary>
+        <ol class="hof__ranking-list">
+          <li *ngFor="let row of item.ranking"><span class="hof__ranking-place">{{ row.place }}.</span>
+            <span class="hof__ranking-name">{{ row.name }}</span><strong>{{ row.count }}×</strong></li>
+        </ol>
+      </details>
       </ng-template>
     </li>
   </ul>

@@ -14,6 +14,7 @@ import { HallOfFameChampionDialogComponent } from './hall-of-fame-champion-dialo
 import { TeamSeasonService } from '../../shared/services/team-season.service';
 import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../shared/utils/championship.util';
 import { buildHallOfFameChampions, buildHallOfFameSections, type HallOfFameChampion } from '../../shared/utils/hall-of-fame-view.util';
+import { buildManagerHighlights } from '../../shared/utils/manager-award-view.util';
 import { buildLeagueLegacy } from '../../shared/utils/league-standings-view.util';
 
 interface HallOfFameTab {
@@ -22,12 +23,13 @@ interface HallOfFameTab {
 }
 
 /**
- * Tabs in their decided order (Issue #1959 C5). Managers is listed once its awards exist (package P5).
+ * Tabs in their decided order (Issue #1959 C5). Managers shows the per-manager award counts (package P5).
  * An unknown deep link value falls back to the first tab.
  */
 export const HALL_OF_FAME_TABS: readonly HallOfFameTab[] = [
   { id: 'teams', label: 'Teams' },
-  { id: 'players', label: 'Players' }
+  { id: 'players', label: 'Players' },
+  { id: 'managers', label: 'Owners' }
 ];
 
 /**
@@ -67,14 +69,14 @@ export class HallOfFamePageComponent implements OnInit {
         return forkJoin({
           // Award facts and historical portraits remain available without current identity enrichment.
           players: this.dataService.getPlayerIdentitySummaries(ids).pipe(catchError(() => of([])))
-        }).pipe(map(({ players }) => ({ awards, players, hasPlayerAwards: ids.length > 0 })));
+        }).pipe(map(({ players }) => ({ awards, players, hasPlayerAwards: ids.length > 0 || !!awards?.Managers?.length })));
       })
     ),
     lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
   }).pipe(
     switchMap(context => {
       const allTime = context.league.Standings.find(standing => standing.Season === 'AllTime');
-      const hasSeasonAwards = allTime?.LegacyHighlights?.some(fact => !!fact.DefinitionID)
+      const hasSeasonAwards = !!allTime?.ManagerAwards?.length || allTime?.LegacyHighlights?.some(fact => !!fact.DefinitionID)
         || allTime?.AwardLegend?.some(fact => !!fact.CategoryID);
       const hasRecords = !!context.records?.Records?.BiggestUpset;
       const presentation = context.playerAwards.hasPlayerAwards || hasSeasonAwards || hasRecords
@@ -84,6 +86,9 @@ export class HallOfFamePageComponent implements OnInit {
     map(({ league, records, playerAwards: { awards, players }, lookup, catalog }) => ({
       champions: buildHallOfFameChampions(league, lookup),
       sections: buildHallOfFameSections(league, league.Teams, records, awards, players, lookup, catalog),
+      managers: buildManagerHighlights(league, awards, lookup, catalog),
+      managerPlacements: buildManagerHighlights(league, awards, lookup, catalog).filter(item => /^manager-award-(champion|runner-up|third-place|regular-season-winner)$/.test(item.key)),
+      managerAwards: buildManagerHighlights(league, awards, lookup, catalog).filter(item => !/^manager-award-(champion|runner-up|third-place|regular-season-winner)$/.test(item.key)),
       allTime: buildLeagueLegacy(league, league.Teams, { catalog, lookup })
     }))
   );
