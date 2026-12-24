@@ -46,14 +46,16 @@ def is_consumer(rel: str) -> bool:
 
 
 def imported_tool_modules(text: str) -> set[str]:
+    """Dotted module paths below tools/ (for example derived_data_lib.league_teams) plus imported names (may be modules)."""
     mods: set[str] = set()
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.Import):
-            mods.update(a.name.split(".")[-1] for a in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            if node.module:
-                mods.add(node.module.split(".")[-1])
             mods.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = (node.module or "").removeprefix("tools.")
+            if base:
+                mods.add(base)
+            mods.update(f"{base}.{a.name}" if base else a.name for a in node.names)
     return mods
 
 
@@ -62,9 +64,12 @@ PATH_OWNER_MODULES = {"data_roots", "canonical_routing"}  # define the roots; im
 
 def transitive_reads(text: str, root: Path) -> bool:
     """One level: importing a non-consumer tools module that itself reads data-canonical/data-source counts as a read."""
-    for mod in imported_tool_modules(text) - PATH_OWNER_MODULES:
-        path = root / "tools" / f"{mod}.py"
-        rel = f"tools/{mod}.py"
+    for mod in imported_tool_modules(text):
+        if mod.split(".")[0].removeprefix("tools.") in PATH_OWNER_MODULES:
+            continue
+        mod = mod.removeprefix("tools.")
+        path = root / "tools" / (mod.replace(".", "/") + ".py")
+        rel = path.relative_to(root).as_posix()
         if path.is_file() and not is_consumer(rel) and python_reads(path.read_text(encoding="utf-8", errors="ignore")):
             return True
     return False
@@ -174,6 +179,15 @@ class ConsumerRoleGate(unittest.TestCase):
             self.assertTrue(reads_forbidden_root("tools/x_app_publish.py", "from some_sources import load\n", Path(tmp)))
             self.assertTrue(reads_forbidden_root("tools/x_app_publish.py", "import some_sources\n", Path(tmp)))
             self.assertFalse(reads_forbidden_root("tools/x_app_publish.py", "from plain_helper import X\n", Path(tmp)))
+
+    def test_dotted_import_resolves_to_the_package_module(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp) / "tools" / "derived_data_lib"
+            pkg.mkdir(parents=True)
+            (pkg / "loader.py").write_text('P = "data-canonical/x"\n')
+            self.assertTrue(reads_forbidden_root("tools/x_app_publish.py", "from derived_data_lib.loader import f\n", Path(tmp)))
+            self.assertTrue(reads_forbidden_root("tools/x_app_publish.py", "from derived_data_lib import loader\n", Path(tmp)))
 
     def test_comparison_reports_new_stale_and_incomplete_entries(self):
         gate = {"exceptions": {"tools/a_app_publish.py": {"category": "c", "reason": "r", "removal": ""},
