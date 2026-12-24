@@ -226,7 +226,7 @@ describe('HallOfFamePageComponent', () => {
   it('shows the Teams tab by default and moves Player Awards to the Players tab', () => {
     const el = fixture.nativeElement as HTMLElement;
     const labels = Array.from(el.querySelectorAll('.hof-tabs .activity-tab')).map(tab => tab.textContent?.trim());
-    expect(labels).toEqual(['Teams', 'Players']);
+    expect(labels).toEqual(['Teams', 'Players', 'Managers']);
     expect(el.querySelector('.hof-tabs .activity-tab.active')?.textContent?.trim()).toBe('Teams');
     expect(el.querySelector('app-hall-of-fame[heading="Player Awards"]')).toBeNull();
   });

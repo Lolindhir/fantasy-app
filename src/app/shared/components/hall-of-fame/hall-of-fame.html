@@ -39,7 +39,7 @@
                       <ng-container *ngTemplateOutlet="playerPortrait; context: { $implicit: player }"></ng-container>
                     </ng-container>
                   </span>
-                  <span class="hof__tie-label">{{ item.players?.length }} players tied</span>
+                  <span class="hof__tie-label">{{ item.players?.length }} {{ tieNoun }} tied</span>
                 </summary>
                 <div class="hof__extra">
                   <ng-container *ngFor="let player of item.players; trackBy: trackPlayer">

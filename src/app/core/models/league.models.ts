@@ -132,6 +132,15 @@ export interface AwardLegendOccurrence {
   Occurrences: number;
 }
 
+/** Published per-manager award counts (AllTime.ManagerAwards and PlayerAwardHistory.Managers). Display only, never recounted. */
+export interface ManagerAwardRow {
+  OwnerID: string;
+  /** Latest season roster of the manager: resolves name and avatar through the season team identity. */
+  Subject: SeasonAwardSubject;
+  Count: number;
+  Counts: Record<string, number>;
+}
+
 export type StandingLegacyHighlight = LeagueLegacyOccurrence;
 export type StandingAwardLegend = AwardLegendOccurrence;
 
@@ -146,6 +155,8 @@ export interface Standing {
   /** AllTime-only consumer projections; absent in older App publications. */
   LegacyHighlights?: StandingLegacyHighlight[];
   AwardLegend?: StandingAwardLegend[];
+  /** AllTime-only season award counts per manager; absent in older App publications. */
+  ManagerAwards?: ManagerAwardRow[];
 }
 
 export interface RawLeague {

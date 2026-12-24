@@ -43,4 +43,9 @@
     <app-hall-of-fame heading="Player Awards" crest="🎖️" [highlights]="vm.sections.playerLegends"></app-hall-of-fame>
   </ng-container>
 
+  <ng-container *ngIf="selectedTab === 'managers'">
+    <app-hall-of-fame heading="Manager Awards" tieNoun="managers" crest="🧑‍💼" [highlights]="vm.managers"></app-hall-of-fame>
+    <p class="hof-empty" *ngIf="vm.managers.length === 0">No manager awards yet.</p>
+  </ng-container>
+
 </div>

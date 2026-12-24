@@ -1,0 +1,50 @@
+import type { LeagueSummary, ManagerAwardRow } from '../../core/models/league.models';
+import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import { buildManagerHighlights } from './manager-award-view.util';
+
+const subject = (owner: string, teamId: number) => ({
+  Kind: 'team' as const, Season: 2026, CanonicalLeagueSeasonID: 'l', CanonicalLeagueRosterID: 'r', TeamID: teamId,
+  CanonicalLeagueMemberID: 'm', OwnerID: owner, CanonicalPlayerID: null, PlayerID: null,
+  IdentityState: 'verified' as const, AttributionState: 'season-snapshot-only'
+});
+const row = (owner: string, teamId: number, counts: Record<string, number>): ManagerAwardRow => ({
+  OwnerID: owner, Subject: subject(owner, teamId), Count: Object.values(counts).reduce((a, b) => a + b, 0), Counts: counts
+});
+const def = (id: string, name: string) => ({
+  DefinitionID: id, Kind: 'award', SubjectKind: 'team', PeriodKind: 'season',
+  Display: { Name: name, Plural: null, Description: `${name} rule`, Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] },
+    Category: { ID: 'c', Name: 'C', Order: 1 }, Order: 1 },
+  RulePresentations: []
+});
+const catalog = { SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 't',
+  Definitions: [def('champion', 'Champion'), def('best-manager', 'Best Manager')] } as unknown as AwardCatalogReadModel;
+
+function leagueWith(rows: ManagerAwardRow[]): Pick<LeagueSummary, 'Standings'> {
+  return { Standings: [
+    { Season: '2026', RegularSeason: [{ TeamID: 1, Owner: 'Ada' }, { TeamID: 2, Owner: 'Bo' }], Playoffs: [] },
+    { Season: 'AllTime', RegularSeason: [], ManagerAwards: rows }
+  ] } as unknown as Pick<LeagueSummary, 'Standings'>;
+}
+
+describe('buildManagerHighlights', () => {
+  it('lists the manager with the highest published count, ties together, former managers included', () => {
+    const league = leagueWith([row('o1', 1, { champion: 2 }), row('o2', 2, { champion: 2 }), row('o3', 9, { champion: 1 })]);
+    const result = buildManagerHighlights(league, null, null, catalog);
+    expect(result.length).toBe(1);
+    expect(result[0].title).toBe('Champion');
+    expect(result[0].valueDisplay).toBe('2×');
+    expect(result[0].players?.map(p => p.name)).toEqual(['Ada', 'Bo']);
+  });
+
+  it('reads weekly awards from PlayerAwardHistory and names an unresolvable manager neutrally', () => {
+    const awards = { SchemaVersion: 1, Awards: [], Seasons: [], Players: [], Managers: [row('o9', 99, { 'best-manager': 3 })] };
+    const result = buildManagerHighlights(leagueWith([]), awards, null, catalog);
+    expect(result[0].key).toBe('manager-award-best-manager');
+    expect(result[0].players?.[0].name).toBe('Former manager');
+  });
+
+  it('shows nothing without published rows or without catalogue text', () => {
+    expect(buildManagerHighlights(leagueWith([]), null, null, catalog)).toEqual([]);
+    expect(buildManagerHighlights(leagueWith([row('o1', 1, { champion: 1 })]), null, null, null)).toEqual([]);
+  });
+});
