@@ -3784,6 +3784,15 @@ decisions:
       negative:
         - About 200 KB per season document; a best-team sum is not comparable to team totals (CustomPoints are not attributed to players).
 
+    amendment20261224: >-
+      Issue #1959 package C5 P2 (Robert 2026-12-24, release for all of C5): the immutable model best-team-v2 (data-meta Models.BestTeam, all seasons) reproduces every v1
+      selection byte-identically and adds, in the same document, WeekTeams (Team of the Week per league-scored week, started players with a matchup only), Appearances
+      (regular and playoff weeks counted apart, a tie counts as a shared appearance), TeamOfTheYear (real season slots, ranked by regular-season appearances, season starter
+      points as first tiebreak, then shared; ADR-112) and a league history file data-derived/best-teams/<CanonicalLeagueID>/history.json (a pure function of the validated season
+      documents, all-time rankings per position with competition ranks, places per position derived from the season slots). The prefix data-derived/best-teams already exists
+      (approved 2026-12-22), so no new writer, prefix, workflow or permission; App delivery BestTeamsHistory.json by the existing consumer generator. Rollback: select best-team-v1
+      again in data-meta, regenerate, remove the history file and the App file by a normal commit.
+
   - id: ADR-112
     title: Aggregate season and all-time awards count weekly wins, season values only break ties
     status: accepted
