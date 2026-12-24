@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
   "generated_at": "2026-12-24T04:21:54.201687Z",
-  "input_fingerprint": "b655f6d8d3c6791e97a6104e702a59a55b5ddb3a1802637a1d099655346dcc81",
+  "input_fingerprint": "86fe23414377953bdddca6c3d5c429c23e3a8327ca5a40ed5dd8e5c0de2d3720",
   "sources": [
     {
       "id": "canonical_league_settings",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "2ea4804662604a3ad44047829521292639218b3ba6f7cbce4fbc78db001ae28b"
+      "content_sha256": "83599687b989b1963a08e58d9eb4183b1cc12f97db383be383e6db1c72077117"
     },
     {
       "id": "roster_evaluation_state",
@@ -1021,7 +1021,7 @@
         "review_status": "seeded_manual"
       },
       "app_data": {
-        "status": "Inactive",
+        "status": "Active",
         "age": 21.6,
         "years_experience": 1,
         "salary": 0,
@@ -1031,7 +1031,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "IR",
+        "designation": "Questionable",
         "description": "Sprain",
         "reported_date": null,
         "return_date": null,
@@ -1722,13 +1722,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Surgery",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."

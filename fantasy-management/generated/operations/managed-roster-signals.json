@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-signals",
   "generated_at": "2026-12-24T04:21:54.201687Z",
-  "input_fingerprint": "ab05ade4b2ab1501eab165d159d1a66a53618138391d770df369f3168486efba",
+  "input_fingerprint": "f2a9cf7101459429b746d4ea4ffc438fb7070c4a787d066d8f4a75cd99b225ae",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants",
@@ -156,14 +156,14 @@
     },
     {
       "id": "canonical_player_identities",
-      "path": "data-source/nfl/identities/players.json",
+      "path": "data-canonical/nfl/identities/players.json",
       "content_sha256": "14010bc2e171de6102191dabff72bd6b82434a14796660c6e774811d5b48d006",
       "source_timestamp": null
     },
     {
       "id": "canonical_sleeper_players",
       "path": "data-canonical/nfl/platform/sleeper/players.json",
-      "content_sha256": "d5e00f637503ac21879b9bf6b8a4e781298365fda5bb3801c68772bc802c1b26",
+      "content_sha256": "d437cd2fad978a3dee885fa9959257fc0352e94d8b818da9d6d4f0d31805aa48",
       "source_timestamp": null
     },
     {
@@ -6492,7 +6492,7 @@
       ],
       "is_starter": false,
       "app_data": {
-        "status": "Inactive",
+        "status": "Active",
         "age": 21.6,
         "years_experience": 1,
         "salary": 0,
@@ -6502,7 +6502,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "IR",
+        "designation": "Questionable",
         "description": "Sprain",
         "reported_date": null,
         "return_date": null,
@@ -6691,13 +6691,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Surgery",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -6855,10 +6855,9 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "high",
+        "injury_priority": "routine",
         "role_opportunity_priority": "routine",
         "reasons": [
-          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -7289,7 +7288,7 @@
     "coverage": {
       "managed_roster_ids": 37,
       "resolved_players": 37,
-      "players_with_current_injury_signal": 10,
+      "players_with_current_injury_signal": 9,
       "primary_adp_applicable": 0,
       "primary_adp_listed": 0,
       "sources": {
