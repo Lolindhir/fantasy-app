@@ -460,7 +460,7 @@ class ScratchPartitionTests(unittest.TestCase):
                     publish, "manifest_seasons", return_value=[season]), patch.object(
                     publish, "load_league_metadata", return_value={}), patch.object(
                     publish, "model_for", return_value="weekly-recap-v2"), patch(
-                    "derived_data_lib.league_player_refs.LeaguePlayerReferenceResolver.from_repo") as resolver:
+                    "derived_data_lib.league_player_refs_product.PlayerRefsIndex.from_repo") as resolver:
                 resolver.return_value.resolve.return_value = {}
                 writer = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
                 publish.write_award_history(root, w.scope.league, writer)
@@ -510,7 +510,7 @@ class ScratchPartitionTests(unittest.TestCase):
                     publish, "manifest_seasons", return_value=[season, current]), patch.object(
                     publish, "load_league_metadata", return_value={}), patch.object(
                     publish, "model_for", return_value="weekly-recap-v2"), patch(
-                    "derived_data_lib.league_player_refs.LeaguePlayerReferenceResolver.from_repo") as resolver:
+                    "derived_data_lib.league_player_refs_product.PlayerRefsIndex.from_repo") as resolver:
                 resolver.return_value.resolve.return_value = {}
                 # First fill with a nonempty current prefix and historical ties.
                 complete = history.weekly_history(lineage, {season: doc, current: lagged}, current)
@@ -635,7 +635,7 @@ class ScratchPartitionTests(unittest.TestCase):
                      patch.multiple(publish, manifest=lambda *_: lineage, current_season=lambda *_: current,
                                     manifest_seasons=lambda *_: years, load_league_metadata=lambda *_: {},
                                     model_for=lambda *_: "weekly-recap-v2"), \
-                     patch("derived_data_lib.league_player_refs.LeaguePlayerReferenceResolver.from_repo") as resolver:
+                     patch("derived_data_lib.league_player_refs_product.PlayerRefsIndex.from_repo") as resolver:
                     resolver.return_value.resolve.return_value = {}
 
                     def materialize(scope):

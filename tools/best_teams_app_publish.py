@@ -39,11 +39,10 @@ from league_season_index import history_matchup_seasons  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data import BEST_TEAMS, PLAYER_SEASON_POINTS, best_teams_history_path, league_teams_path  # noqa: E402
 from derived_data_lib.product_errors import BestTeamsError  # noqa: E402
-from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver  # noqa: E402
+from derived_data_lib.league_player_refs_product import PlayerRefsIndex as PlayerDisplay  # noqa: E402
 from derived_data_lib.models.best_team.v1 import CANDIDATE_COUNTER, SCOPE_LEAGUE  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from league_season_index import SeasonIndexError, current_season, manifest  # noqa: E402
-from derived_data_lib.headshots import sized_headshot  # noqa: E402
 
 EXPECTED_ERRORS = (BestTeamsError, SeasonIndexError, LeagueMetadataError, OSError, ValueError, KeyError)
 
@@ -69,35 +68,6 @@ def team_ids(out_root: Path, league_id: str, season: int) -> dict[str, int]:
         if int(entry["Season"]) == season:
             return {str(team["CanonicalLeagueRosterID"]): int(team["TeamID"]) for team in entry["Teams"]}
     raise BestTeamsError(f"league-teams has no season {season} for {league_id}")
-
-
-class PlayerDisplay:
-    """CanonicalPlayerID -> Sleeper App ID, name and picture through the shared league-history resolver; unresolved stays null."""
-
-    def __init__(self, resolver: LeaguePlayerReferenceResolver) -> None:
-        self.resolver = resolver
-        owners: dict[str, set[str]] = {}
-        for sleeper_id, row in resolver.sleeper_players.items():
-            canonical = row.get("CanonicalPlayerID")
-            if canonical:
-                owners.setdefault(str(canonical), set()).add(sleeper_id)
-        self._sleeper = {canonical: next(iter(ids)) for canonical, ids in owners.items() if len(ids) == 1}
-
-    def lookup(self, canonical_id: str, season: int) -> dict[str, Any]:
-        profile = self.resolver.profiles.get(canonical_id)
-        sleeper_id = self._sleeper.get(canonical_id)
-        name = picture = None
-        if profile:
-            name = (profile.get("DisplayName") or "").strip() or None
-            picture = sized_headshot((profile.get("Headshot") or "").strip() or None)
-        if sleeper_id is not None:
-            ref = self.resolver.resolve(sleeper_id, season)
-            if ref.get("CanonicalPlayerID") != canonical_id:
-                sleeper_id = None  # a reused provider ID must never decorate another person
-            else:
-                name = name or ref.get("Name")
-                picture = picture or ref.get("Picture")
-        return {"PlayerID": sleeper_id, "Name": name, "Picture": picture}
 
 
 def team_join(points: dict[str, Any], teams: dict[str, int]) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
@@ -241,7 +211,7 @@ def publish(repo_root: Path, league_id: str, scope: str, writer: Writer, *, fail
     lineage = manifest(repo_root, league_id)
     current = current_season(lineage)
     products = persisted_seasons(out_root, league_id)
-    display = PlayerDisplay(LeaguePlayerReferenceResolver.from_repo(repo_root))
+    display = PlayerDisplay.from_repo(repo_root, league_id)
     if scope in ("current", "all"):
         try:
             writer.put("BestTeams.json", build(repo_root, league_id, current, display, products), "BestTeams")

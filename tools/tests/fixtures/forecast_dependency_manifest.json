@@ -1209,6 +1209,15 @@
       "note": "Persisted season index of league-teams read by App publishers (Issue 2021); never a producer input."
     },
     {
+      "id": "app-player-refs",
+      "root": "derived",
+      "pattern": "league-player-refs/*.json",
+      "reader": "tools/derived_data_lib/league_player_refs_product.py:from_repo",
+      "caller": null,
+      "role": "delivery",
+      "note": "Persisted player display references read by App publishers (Issue 2021); never a producer input."
+    },
+    {
       "id": "app-weekly-award-history",
       "root": "derived",
       "pattern": "weekly-awards/*/history.json",
