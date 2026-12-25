@@ -18,6 +18,9 @@ export interface DraftReviewRow {
   early: boolean;
   /** "Pick 1 of 11, performance 3 of 11"; null without a ranked group. */
   rankText: string | null;
+  /** "RB3 → RB8": position slot at the pick, then by performance; null without a ranked group. */
+  slotText: string | null;
+  overallText: string;
   perPotentialGame: string | null;
   perGamePlayed: string | null;
   totalPoints: string | null;
@@ -26,7 +29,7 @@ export interface DraftReviewRow {
   teamStarterPoints: string | null;
   fateText: string;
   tradedTransactionId: string | null;
-  history: { season: string; text: string }[];
+  history: { season: string; text: string; mark: DraftReviewMark }[];
 }
 
 const NO_VALUE = '–';
@@ -82,6 +85,10 @@ export function buildDraftReviewRow(pick: DraftReviewPick): DraftReviewRow {
     rankText: marked && review.PickRank != null && review.PerformanceRank != null && review.GroupSize
       ? `Pick ${review.PickRank} of ${review.GroupSize}, performance ${review.PerformanceRank} of ${review.GroupSize}`
       : null,
+    slotText: marked && pick.Position && review.PickRank != null && review.PerformanceRank != null
+      ? `${pick.Position}${review.PickRank} → ${pick.Position}${review.PerformanceRank}`
+      : null,
+    overallText: `pick #${pick.OverallPick} overall`,
     perPotentialGame: formatPoints(points?.PerPotentialGame),
     perGamePlayed: formatPoints(points?.PerGamePlayed),
     totalPoints: formatPoints(points?.Total),
@@ -92,7 +99,10 @@ export function buildDraftReviewRow(pick: DraftReviewPick): DraftReviewRow {
     tradedTransactionId: pick.ForDraftingTeam.Fate === 'traded' ? pick.ForDraftingTeam.TradedAt?.TransactionID ?? null : null,
     history: review.History.map(entry => ({
       season: entry.Season,
-      text: markText(entry.Mark, entry.State) ?? stateNote(entry.State) ?? 'No mark'
+      text: entry.State === 'marked' && pick.Position && entry.PerformanceRank != null
+        ? `${pick.Position}${entry.PerformanceRank}`
+        : stateNote(entry.State) ?? 'No mark',
+      mark: entry.State === 'marked' ? entry.Mark : null
     }))
   };
 }

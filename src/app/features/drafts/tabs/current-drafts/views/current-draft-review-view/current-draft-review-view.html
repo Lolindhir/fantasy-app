@@ -1,16 +1,14 @@
 <p class="review-note">
   Each pick is compared with the other picks of the same position in this draft, by points since the draft.
-  A mark can change as more games are played.
   @if (hasEarly) {
-    <span>“Early” means the first full season is not complete yet.</span>
+    <span class="hint-icon" title="“Early” means the first full season is not complete yet."><mat-icon aria-hidden="true">info</mat-icon> Early</span>
   }
 </p>
 
 <div class="review-list">
   @for (entry of items; track entry.item.pick.PickKey) {
-    <article class="review-row" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'" [class.open]="isOpen(entry.item.pick.PickKey)">
+    <article class="review-row" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">
       <div class="review-head">
-        <span class="overall-cell">#{{ entry.item.pick.OverallPick }}</span>
         <app-current-draft-pick-chip [draftVm]="draftVm" [item]="entry.item" />
         <div class="review-player">
           @if (entry.item.selectedPlayer) {
@@ -21,53 +19,61 @@
             <span class="open-pick-cell">Pick Open</span>
           }
         </div>
-        <span class="owner-badge" [appTeamLink]="entry.item.currentOwner.id" [teamLinkSeason]="draftVm.draft.Season" [teamLinkLabel]="entry.item.currentOwner.name">
-          <img class="owner-avatar" [src]="entry.item.currentOwner.avatar" alt="" />
-          <span class="owner-abbr">{{ entry.item.currentOwner.abbr }}</span>
-        </span>
-        <div class="review-badges">
+        @if (entry.row; as row) {
+          <span class="total-cell">{{ row.totalPoints ?? '–' }}<small>pts</small></span>
+        }
+        <div class="review-side">
           @if (entry.row?.markLabel; as label) {
             <span class="mark-chip" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">{{ label }}</span>
           } @else if (entry.row?.early) {
             <span class="hint-chip">Early</span>
           }
-          @if (entry.row) {
-            <button type="button" class="expand-btn" [attr.aria-expanded]="isOpen(entry.item.pick.PickKey)" aria-label="Show review details" (click)="toggle(entry.item.pick.PickKey)">
-              <mat-icon aria-hidden="true">{{ isOpen(entry.item.pick.PickKey) ? 'expand_less' : 'expand_more' }}</mat-icon>
-            </button>
+          @if (entry.row?.slotText; as slot) {
+            <span class="slot-text">{{ slot }}</span>
+          } @else if (entry.row?.note; as note) {
+            <span class="slot-text muted">{{ note }}</span>
           }
+          <span class="owner-badge" [appTeamLink]="entry.item.currentOwner.id" [teamLinkSeason]="draftVm.draft.Season" [teamLinkLabel]="entry.item.currentOwner.name">
+            <img class="owner-avatar" [src]="entry.item.currentOwner.avatar" alt="" />
+            <span class="owner-abbr">{{ entry.item.currentOwner.abbr }}</span>
+            <span class="owner-name">{{ entry.item.currentOwner.name }}</span>
+          </span>
         </div>
+        @if (entry.row) {
+          <button type="button" class="expand-btn" [attr.aria-expanded]="isOpen(entry.item.pick.PickKey)" aria-label="Show review details" (click)="toggle(entry.item.pick.PickKey)">
+            <mat-icon aria-hidden="true">{{ isOpen(entry.item.pick.PickKey) ? 'expand_less' : 'expand_more' }}</mat-icon>
+          </button>
+        }
       </div>
 
       @if (entry.row; as row) {
         @if (isOpen(entry.item.pick.PickKey)) {
           <div class="review-body">
-            @if (row.note) {
-              <span class="muted">{{ row.note }}</span>
+            @if (!row.note) {
+              <span>{{ row.totalPoints ?? '–' }} pts since draft · {{ row.perPotentialGame ?? '–' }} per possible game · {{ row.perGamePlayed ?? '–' }} per game played</span>
+              <span class="muted">
+                @if (row.gamesText) { {{ row.gamesText }} · }
+                @if (row.horizon) { {{ row.horizon }} · }
+                {{ row.overallText }}@if (row.early) { · early }
+              </span>
             } @else {
-              <div class="review-metrics">
-                <div class="metric"><span class="metric-value">{{ row.perPotentialGame ?? '–' }}</span><span class="metric-label">per possible game</span></div>
-                <div class="metric"><span class="metric-value">{{ row.perGamePlayed ?? '–' }}</span><span class="metric-label">per game played</span></div>
-                <div class="metric"><span class="metric-value">{{ row.totalPoints ?? '–' }}</span><span class="metric-label">total points{{ row.gamesText ? ' · ' + row.gamesText : '' }}</span></div>
-              </div>
-              <div class="review-meta">
-                @if (row.early) { <span>Early</span> }
-                @if (row.horizon) { <span>{{ row.horizon }}</span> }
-                @if (row.rankText) { <span>{{ row.rankText }}</span> }
+              <span class="muted">{{ row.note }} · {{ row.overallText }}</span>
+            }
+            <span>
+              For {{ entry.item.currentOwner.abbr }}:
+              @if (row.teamPoints) { {{ row.teamPoints }} pts{{ row.teamStarterPoints ? ' (' + row.teamStarterPoints + ' as starter)' : '' }} · }
+              <span class="muted">{{ row.fateText }}</span>
+              @if (row.tradedTransactionId) {
+                · <a [routerLink]="['/moves']" [queryParams]="tradeLink(row)">Trade review</a>
+              }
+            </span>
+            @if (row.history.length > 0) {
+              <div class="season-chips">
+                @for (h of row.history; track h.season) {
+                  <span class="season-chip" [class.steal]="h.mark === 'steal'" [class.bust]="h.mark === 'bust'">{{ h.season }} {{ h.text }}</span>
+                }
               </div>
             }
-            <div class="review-team">
-              <span class="team-title">For the drafting team</span>
-              @if (row.teamPoints) {
-                <span>{{ row.teamPoints }} points{{ row.teamStarterPoints ? ' (' + row.teamStarterPoints + ' as starter)' : '' }}</span>
-              }
-              <span class="muted">
-                {{ row.fateText }}
-                @if (row.tradedTransactionId) {
-                  · <a [routerLink]="['/moves']" [queryParams]="tradeLink(row)">Trade review</a>
-                }
-              </span>
-            </div>
           </div>
         }
       }

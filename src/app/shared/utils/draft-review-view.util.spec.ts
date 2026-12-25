@@ -15,10 +15,12 @@ function pick(overrides: Partial<DraftReviewPick['Review']> = {}, team: Partial<
 
 describe('draft review view util', () => {
   it('shows the stored mark, horizon and ranks without computing anything', () => {
-    const row = buildDraftReviewRow(pick());
+    const sample = pick();
+    const row = buildDraftReviewRow(sample);
     expect(row.markLabel).toBe('Steal');
     expect(row.horizon).toBe('After 2 seasons');
     expect(row.rankText).toBe('Pick 4 of 10, performance 1 of 10');
+    expect(row.slotText).toBe(`${sample.Position}4 → ${sample.Position}1`);
     expect(row.perPotentialGame).toBe('10.0');
     expect(row.fateText).toBe('Still on the drafting team');
   });
