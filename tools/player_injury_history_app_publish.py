@@ -2,7 +2,7 @@
 """Consumer generator: renders public/data/PlayerInjuryHistory.json from the persisted nfl-player-availability product (Issue #1590).
 
 Pure reshaping, no derivation: every season document of data-derived/nfl-player-availability is regrouped per player. Only players
-of the shared Fantasy population rule (the Players file population, built from canonical facts, never read from the published file) are published; the join is Sleeper ID -> CanonicalPlayerID through the canonical identity index.
+of the shared Fantasy population rule (the Players file population, never read from the published file) are published; the join is Sleeper ID -> CanonicalPlayerID through the persisted player-id-bridge product, the population is the player-valuation snapshot.
 The current injury status stays with the Players file (Sleeper) and is not part of this file.
 
 Usage:
@@ -19,15 +19,13 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import canonical_routing
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, league_source_dir  # noqa: E402
-from identity_resolver import active_token_index  # noqa: E402
+from data_roots import DATA_DERIVED_ROOT, data_derived_dir  # noqa: E402
+from derived_data_lib.player_id_bridge import PlayerIdBridgeError, load_bridge  # noqa: E402
 from derived_data_lib.nfl_player_availability import PRODUCT, PRODUCT_VERSION, RESERVE_STATUSES  # noqa: E402
 from league_metadata import data_meta_root, default_league_id  # noqa: E402
-from league_season_index import current_season, manifest  # noqa: E402
+from league_season_index import SeasonIndexError, current_season, manifest, week_structure  # noqa: E402
 from app_delivery import Writer, load_json, warn  # noqa: E402
 from derived_data_lib.value_diff import diff_values  # noqa: E402
-from players_population import PopulationError, build_population  # noqa: E402
 
 CONTRACT_VERSION = 1
 APP_FILE = "PlayerInjuryHistory.json"
@@ -52,11 +50,16 @@ class InjuryHistoryError(ValueError):
     """Raised when an input cannot be used safely."""
 
 
-def sleeper_to_canonical(identity_payload: dict[str, Any]) -> dict[str, str]:
+def sleeper_to_canonical(repo_root: Path, league_id: str) -> dict[str, str]:
+    """Sleeper player_id to CanonicalPlayerID from the persisted player-id-bridge product (Issue #2021); ambiguity fails closed."""
     try:
-        return active_token_index(identity_payload, "Sleeper")
-    except ValueError as error:
+        bridge = load_bridge(repo_root, league_id)
+    except PlayerIdBridgeError as error:
         raise InjuryHistoryError(str(error)) from error
+    inverse = {sleeper: canonical for canonical, sleeper in bridge.items()}
+    if len(inverse) != len(bridge):
+        raise InjuryHistoryError("player-id-bridge maps two canonical players to one Sleeper ID")
+    return inverse
 
 
 def league_week_caps(repo_root: Path, league_id: str) -> dict[int, int]:
@@ -67,13 +70,14 @@ def league_week_caps(repo_root: Path, league_id: str) -> dict[int, int]:
     its value; without league data no cap applies (all regular-season weeks stay).
     """
     caps: dict[int, int] = {}
-    for path in sorted((league_source_dir(repo_root) / league_id / "seasons").glob("*/league.json")):
-        if not path.parent.name.isdigit():
-            continue
-        structure = load_json(path).get("WeekStructure") or {}
+    try:
+        index = manifest(repo_root, league_id)
+        structures = [(int(row["Season"]), week_structure(repo_root, league_id, int(row["Season"]))) for row in index["Seasons"]]
+    except SeasonIndexError as error:
+        raise InjuryHistoryError(str(error)) from error
+    for season, structure in structures:
         last = structure.get("FinalLeagueWeek") or structure.get("ExpectedLastLeagueWeek")
         if isinstance(last, int):
-            season = int(path.parent.name)
             caps[season] = max(caps.get(season, 0), last)
     return caps
 
@@ -154,20 +158,24 @@ def build_document(
 
 
 def population_players(repo_root: Path) -> list[dict[str, Any]]:
-    """Players of the shared Fantasy population rule (tools/players_population.py, ADR-043) for the default league's current season.
+    """Players of the Fantasy population rule: the Sleeper IDs of the newest player-valuation snapshot of the default league's current season.
 
-    This is the same league scope and rule that define the Players file population (Players.json is built for the default
-    league only), applied directly to canonical facts so the published Players file is not an input of this Shared-Derived-based rendering (Issue #1263, finding F4).
+    The player-valuation product carries exactly the population that defines the Players file (ADR-043, ADR-076), so no canonical read is
+    needed and the published Players file is not an input (Issue #1263 finding F4, Issue #2021).
     """
+    league_id = default_league_id(data_meta_root(repo_root))
+    season = current_season(manifest(repo_root, league_id))
+    folder = data_derived_dir(repo_root) / "player-valuation" / league_id / str(season)
+    weeks = sorted((int(p.stem.removeprefix("week-")), p) for p in folder.glob("week-*.json") if p.stem.removeprefix("week-").isdigit()) if folder.is_dir() else []
+    if not weeks:
+        raise InjuryHistoryError(f"population unavailable for {league_id}/{season}: no player-valuation snapshot")
+    document = load_json(weeks[-1][1])
     players: dict[str, dict[str, Any]] = {}
-    for league_id in [default_league_id(data_meta_root(repo_root))]:
-        season = current_season(manifest(repo_root, league_id))
-        try:
-            population = build_population(repo_root, league_id, season)
-        except PopulationError as error:
-            raise InjuryHistoryError(f"population unavailable for {league_id}/{season}: {error}") from error
-        for entry in population["Players"]:
-            players.setdefault(str(entry["SleeperID"]), {"ID": str(entry["SleeperID"])})
+    for entry in document.get("Players") or []:
+        if entry.get("PlayerID"):
+            players.setdefault(str(entry["PlayerID"]), {"ID": str(entry["PlayerID"])})
+    if not players:
+        raise InjuryHistoryError(f"population unavailable for {league_id}/{season}: snapshot has no players")
     return list(players.values())
 
 
@@ -178,7 +186,7 @@ def publish(repo_root: Path, writer: Writer) -> None:
         raise InjuryHistoryError(f"{PRODUCT} product is not materialized")
     league_id = default_league_id(data_meta_root(repo_root))
     players = population_players(repo_root)
-    bridge = sleeper_to_canonical(load_json(canonical_routing.identities_path(repo_root, "players.json")))
+    bridge = sleeper_to_canonical(repo_root, league_id)
     writer.put(APP_FILE, build_document(seasons, players, bridge, league_week_caps(repo_root, league_id)), TIMESTAMP_KEY)
 
 
