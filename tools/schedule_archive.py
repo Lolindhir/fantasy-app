@@ -2,7 +2,7 @@
 """Consumer generator: past-season Schedule archives public/data/past_seasons/Schedule_<season>.json (Issue #999 step 7b).
 
 The files are no static archives: they are rebuilt from the canonical NFL facts
-(data-canonical/nfl/schedules/<season>.json + game-finality/<season>.json) and rewritten only on a semantic difference,
+(persisted nfl-games product data-derived/nfl-games/<season>.json, which carries schedule and game finality) and rewritten only on a semantic difference,
 so a change of the derivation logic or a corrected canonical fact reaches them with the next weekly run.
 
 The record shape, the field order and every conversion repeat public/requests/utils/general/CanonicalScheduleUtils.psm1
@@ -27,19 +27,19 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import league_source_dir  # noqa: E402
+from data_roots import data_derived_dir  # noqa: E402
 from derived_data_lib.models.registry import get_model  # noqa: E402
 from derived_data_lib.nfl_games import kickoff_epoch as shared_kickoff_epoch  # noqa: E402
-from league_metadata import data_meta_root, load_all_league_metadata, model_for  # noqa: E402
+from league_metadata import data_meta_root, list_league_ids, load_all_league_metadata, model_for  # noqa: E402
+from league_season_index import SeasonIndexError, current_season, manifest, team_registry  # noqa: E402
 
 from derived_data_lib.nfl_schedule_games import (  # noqa: E402,F401
     POSTSEASON_TYPES,
     SUPPLEMENTS,
     ScheduleArchiveError,
-    TeamRegistry,
     _score,
     app_game,
-    build_schedule,
+    build_schedule_from_product,
     game_time_text,
     kickoff_epoch,
     season_type,
@@ -56,13 +56,25 @@ def _load(path: Path) -> Any:
 
 def _current_season(root: Path) -> int:
     """Latest current season over all league manifests (the NFL schedule is league-independent)."""
-    seasons = []
-    for manifest_path in sorted((league_source_dir(root)).glob("*/manifest.json")):
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        seasons.append(int(str(manifest["CurrentCanonicalLeagueSeasonID"]).rsplit("-", 1)[-1]))
+    try:
+        seasons = [current_season(manifest(root, league_id)) for league_id in list_league_ids()]
+    except SeasonIndexError as exc:
+        raise ScheduleArchiveError(str(exc)) from exc
     if not seasons:
         raise ScheduleArchiveError("No league manifest found; the current season is unknown.")
     return max(seasons)
+
+
+def build_schedule(root: Path, season: int, game_types: set[str] | None = None) -> list[dict[str, Any]]:
+    """App schedule array from the persisted nfl-games product and the NFL team registry of the league season index."""
+    path = data_derived_dir(root) / "nfl-games" / f"{season}.json"
+    if not path.is_file():
+        raise ScheduleArchiveError(f"nfl-games product missing for {season}; materialize it first")
+    try:
+        teams = team_registry(root, list_league_ids()[0])
+    except (SeasonIndexError, IndexError) as exc:
+        raise ScheduleArchiveError(f"NFL team registry unavailable: {exc}") from exc
+    return build_schedule_from_product(_load(path), season, teams, game_types)
 
 
 def write_archives(root: Path, seasons: list[int]) -> list[str]:

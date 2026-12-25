@@ -8,12 +8,8 @@ from __future__ import annotations
 
 from derived_data_lib.product_errors import ScheduleArchiveError  # noqa: F401 (re-export, read-free module)
 
-import json
-from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
-import canonical_routing  # noqa: E402
 from derived_data_lib.nfl_games import kickoff_epoch as shared_kickoff_epoch
 from derived_data_lib.nfl_team_registry import NflTeamRegistry
 
@@ -30,13 +26,6 @@ SUPPLEMENTS: dict[int, list[dict[str, Any]]] = {
         }
     ]
 }
-
-
-class TeamRegistry(NflTeamRegistry):
-    """Registry read from the canonical teams file; the read-free logic lives in nfl_team_registry (Issue #2021)."""
-
-    def __init__(self, root: Path) -> None:
-        super().__init__(json.loads(canonical_routing.teams_registry_path(root).read_text(encoding="utf-8"))["Teams"])
 
 
 def kickoff_epoch(game_day: str, game_time: str | None) -> str | None:
@@ -80,7 +69,7 @@ def _score(value: Any) -> int | float | None:
     return int(number) if number == int(number) else number
 
 
-def app_game(canonical: dict[str, Any], final: bool, season: int, teams: TeamRegistry) -> dict[str, Any]:
+def app_game(canonical: dict[str, Any], final: bool, season: int, teams: NflTeamRegistry) -> dict[str, Any]:
     espn = str((canonical.get("ProviderGameIDs") or {}).get("ESPN") or "").strip()
     if not espn:
         raise ScheduleArchiveError(f"Canonical NFL game '{canonical['GameID']}' has no ESPN provider ID.")
@@ -131,39 +120,14 @@ def app_game(canonical: dict[str, Any], final: bool, season: int, teams: TeamReg
     return record
 
 
-def build_schedule(root: Path, season: int, game_types: set[str] | None = None) -> list[dict[str, Any]]:
-    """App schedule array of one season; game_types None keeps every type. Fails closed on inconsistent inputs."""
-    try:
-        schedule = json.loads(canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, season).read_text(encoding="utf-8"))
-        finality = json.loads(canonical_routing.season_partition_path(root, canonical_routing.FINALITY_DATASET, season).read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError) as exc:
-        raise ScheduleArchiveError(f"Canonical NFL schedule/finality for {season} is unreadable: {exc}") from exc
-    if schedule.get("Season") != season or finality.get("Season") != season:
-        raise ScheduleArchiveError(f"Canonical NFL schedule/finality season mismatch for {season}.")
-    if schedule.get("SourceDataset") != "nflverse.schedules" or finality.get("SourceDataset") != "nflverse.game-finality":
-        raise ScheduleArchiveError(f"Unexpected canonical NFL source dataset for {season}.")
-    final_by_game: dict[str, bool] = {}
-    for row in finality.get("Games") or []:
-        game_id = str(row.get("GameID") or "")
-        if not game_id or game_id in final_by_game:
-            raise ScheduleArchiveError(f"Invalid or duplicate canonical game-finality GameID '{game_id}'.")
-        final_by_game[game_id] = bool(row.get("Final"))
-    games = schedule.get("Games") or []
-    if not games:
-        raise ScheduleArchiveError(f"Canonical NFL schedule {season} contains no games.")
-    ids = [str(g.get("GameID") or "") for g in games]
-    if "" in ids or len(set(ids)) != len(ids):
-        raise ScheduleArchiveError(f"Canonical NFL schedule {season} has a missing or duplicate GameID.")
-    missing = [i for i in ids if i not in final_by_game]
-    extra = [i for i in final_by_game if i not in set(ids)]
-    if missing or extra:
-        raise ScheduleArchiveError(f"Canonical NFL finality does not match the schedule {season}: missing {missing[:3]}, extra {extra[:3]}.")
-
-    teams = TeamRegistry(root)
+def schedule_records(
+    rows: list[tuple[dict[str, Any], bool]], season: int, teams: NflTeamRegistry, game_types: set[str] | None = None
+) -> list[dict[str, Any]]:
+    """App records from canonical-shaped rows plus the season supplements; shared by canonical and product inputs."""
     records: list[dict[str, Any]] = []
     seen_espn: set[str] = set()
     seen_game: set[str] = set()
-    rows = [(g, final_by_game[str(g["GameID"])]) for g in games] + [(s, False) for s in SUPPLEMENTS.get(season, [])]
+    rows = list(rows) + [(s, False) for s in SUPPLEMENTS.get(season, [])]
     for canonical, final in rows:
         if game_types is not None and canonical["GameType"] not in game_types:
             continue
@@ -181,3 +145,32 @@ def build_schedule(root: Path, season: int, game_types: set[str] | None = None) 
         return (r["gameDate"], epoch, r["gameID"])
 
     return sorted(records, key=sort_key)
+
+
+def product_rows(product: dict[str, Any], season: int) -> list[tuple[dict[str, Any], bool]]:
+    """Canonical-shaped (row, final) pairs from a persisted nfl-games product document (read-free, Issue #2021)."""
+    if product.get("Season") != season:
+        raise ScheduleArchiveError(f"nfl-games product season mismatch for {season}.")
+    games = product.get("Games") or []
+    if not games:
+        raise ScheduleArchiveError(f"nfl-games product {season} contains no games.")
+    ids = [str(g.get("GameID") or "") for g in games]
+    if "" in ids or len(set(ids)) != len(ids):
+        raise ScheduleArchiveError(f"nfl-games product {season} has a missing or duplicate GameID.")
+    rows: list[tuple[dict[str, Any], bool]] = []
+    for g in games:
+        rows.append((
+            {
+                "GameID": g["GameID"], "GameType": g["GameType"], "Week": g["Week"], "GameDay": g["GameDay"], "GameTime": g.get("GameTime"),
+                "AwayTeam": g["AwayTeam"], "HomeTeam": g["HomeTeam"], "AwayScore": g.get("AwayScore"), "HomeScore": g.get("HomeScore"),
+                "Location": g.get("Location"), "Overtime": g.get("Overtime"),
+                "ProviderGameIDs": {"ESPN": g.get("ESPNGameID")},
+            },
+            bool(g.get("Final")),
+        ))
+    return rows
+
+
+def build_schedule_from_product(product: dict[str, Any], season: int, teams: NflTeamRegistry, game_types: set[str] | None = None) -> list[dict[str, Any]]:
+    """App schedule array from the nfl-games product (no canonical read); same records as build_schedule."""
+    return schedule_records(product_rows(product, season), season, teams, game_types)
