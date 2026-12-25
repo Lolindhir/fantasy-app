@@ -25,3 +25,7 @@ architecture:
     - A reader fails closed when a requested (player, season) pair is not in the product; unknown persons give null fields, never another person's data.
     - The document is deterministic from persisted inputs, has no clock and is written only on a byte difference.
     - Inputs are canonical identities, profiles, the Sleeper snapshot and the canonical league matchups; no public/data file is an input.
+
+lookupNote: >
+  PlayerRefsIndex.lookup nimmt RefName und RefPicture aus der letzten gueltigen Saison der Person, nicht aus der
+  angefragten Saison. Das wirkt nur, wenn ein Profil keinen Namen oder kein Bild hat (heute ohne Effekt).
