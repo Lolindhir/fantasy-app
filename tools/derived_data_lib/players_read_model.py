@@ -12,6 +12,8 @@ inputs are enough to test it). ``resolve`` chains both.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import PlayersReadModelError  # noqa: F401 (re-export, read-free module)
+
 import json
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -28,10 +30,6 @@ MIN_VALUATION_CONTRACT_VERSION = 2
 PROJECTION_MET = "met"
 PROJECTION_MISSED = "missed"
 DAYS_PER_YEAR = 365.2425
-
-
-class PlayersReadModelError(RuntimeError):
-    """Inputs are missing or inconsistent (fail closed)."""
 
 
 @dataclass(frozen=True)

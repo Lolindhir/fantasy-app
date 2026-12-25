@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_roots import data_derived_dir  # noqa: E402
 from league_metadata import data_meta_root, default_league_id  # noqa: E402
 
-from derived_data_lib.league_drafts import DraftBuildError  # noqa: E402
+from derived_data_lib.product_errors import DraftBuildError  # noqa: E402
 from derived_data_lib.league_history import (  # noqa: E402
     CONTRACT_VERSION, TRANSACTION_CONTRACT_VERSION, HistoryResult, build_history, transactions_document, drafts_document,
 )

@@ -8,6 +8,8 @@ salary witness for client-side stale checking only.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import OutlookError  # noqa: F401 (re-export, read-free module)
+
 import json
 from pathlib import Path
 from typing import Any
@@ -21,10 +23,6 @@ from .models.roster_cap.v1 import SalaryEntry
 
 CONTRACT_VERSION = 1
 PRODUCT = "team-cap-outlook"
-
-
-class OutlookError(ValueError):
-    """Inputs cannot safely produce the current-season team-cap outlook."""
 
 
 def _json(path: Path) -> Any:

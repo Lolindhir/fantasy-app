@@ -29,7 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app_delivery import Writer, load_json, warn  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
-from derived_data_lib.nfl_schedule_games import ScheduleArchiveError, TeamRegistry  # noqa: E402
+from derived_data_lib.nfl_schedule_games import TeamRegistry  # noqa: E402
+from derived_data_lib.product_errors import ScheduleArchiveError  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from league_standings_sources import StandingsSourceError, current_season, league_root, manifest, manifest_seasons  # noqa: E402
 

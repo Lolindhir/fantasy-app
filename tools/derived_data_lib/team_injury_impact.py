@@ -15,6 +15,8 @@ joined by the consumer. Contract: .ai-context/manual/team-injury-impact.yaml.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import TeamInjuryImpactError  # noqa: F401 (re-export, read-free module)
+
 import hashlib
 import json
 from pathlib import Path
@@ -30,10 +32,6 @@ from .week_finality import resolve_week_finality
 
 PRODUCT = "team-injury-impact"
 SCHEMA_VERSION = 1
-
-
-class TeamInjuryImpactError(ValueError):
-    """Unusable or contradicting inputs (fail closed)."""
 
 
 def _digest(rows: list[Any]) -> str:

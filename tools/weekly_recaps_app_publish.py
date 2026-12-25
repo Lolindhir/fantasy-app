@@ -26,9 +26,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from derived_data_lib.league_lifecycle import LifecycleError  # noqa: E402
+from derived_data_lib.product_errors import LifecycleError  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
-from derived_data_lib.weekly_recaps import WeeklyRecapsError
+from derived_data_lib.product_errors import WeeklyRecapsError  # noqa: E402
 from derived_data_lib.league_awards import adapters, contracts, history, storage  # noqa: E402
 from league_metadata import list_league_ids, model_for, load_league_metadata
 from data_roots import data_meta_dir  # noqa: E402

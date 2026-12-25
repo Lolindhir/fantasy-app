@@ -13,6 +13,8 @@ status is guessed. Contract: ``league-lifecycle.yaml``.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import LifecycleError  # noqa: F401 (re-export, read-free module)
+
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,10 +29,6 @@ from .models.registry import UnknownModelError, get_model
 from .week_finality import WeekFinalityError, resolve_week_finality
 
 UTC = timezone.utc
-
-
-class LifecycleError(ValueError):
-    """Missing or contradicting lifecycle input (fail closed)."""
 
 
 def _read(path: Path, what: str) -> Any:
