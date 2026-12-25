@@ -2835,10 +2835,6 @@ consumerRoleGate:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
       removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
-    tools/injury_impact_app_publish.py:
-      category: app-publisher-canonical-input
-      reason: "App generator reads a canonical fact next to its Derived product (identity bridge, profile, league manifest or roster week) that no Derived product carries yet."
-      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
     tools/player_week_fantasy_refresh.py:
       category: app-publisher-canonical-input
       reason: "App generator reads a canonical fact next to its Derived product (identity bridge, profile, league manifest or roster week) that no Derived product carries yet."

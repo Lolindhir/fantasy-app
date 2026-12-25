@@ -29,3 +29,7 @@ architecture:
 lookupNote: >
   PlayerRefsIndex.lookup nimmt RefName und RefPicture aus der letzten gueltigen Saison der Person, nicht aus der
   angefragten Saison. Das wirkt nur, wenn ein Profil keinen Namen oder kein Bild hat (heute ohne Effekt).
+
+canonicalProfileFields: >
+  Canonical enthaelt zusaetzlich (additiv, SchemaVersion bleibt 1) Position und LatestTeam aus dem NFL-Profil;
+  PlayerRefsIndex.profile liefert Name, Position, Picture und Team einer Person ohne Saisonbezug (Injury-Impact-Anzeige, Issue #2021).
