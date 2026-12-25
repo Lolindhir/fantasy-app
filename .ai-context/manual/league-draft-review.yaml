@@ -1,0 +1,61 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 2030
+architectureDecision: ADR-114
+implementationState: 'Issue #2030 PR 1 (2026-12-25): model draft-review-v1, pure function, materializer and Fast tests. The product is not published yet (no workflow writes it); the write prefix data-derived/league-draft-review for update-history.yml and the App file public/data/DraftReview.json follow in PR 2 after targeted approval.'
+
+purpose: >
+  Define the Shared Derived Data product LeagueDraftReview: for one league the neutral review of every completed draft. Each picked player is compared with
+  the other picks of the same draft at the same position; cumulative since the draft season he is marked Steal or Bust when he performed clearly better or worse
+  than his pick position. A factual comparison, no grade and no winner (Robert, 2026-12-25).
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-114]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/league-draft-review/<CanonicalLeagueID>.json
+  models: .ai-context/manual/derived-models.yaml (draft-review-v1)
+  owner:
+    function: tools/derived_data_lib/draft_review.py compute(Inputs, model) and resolve(repo_root, CanonicalLeagueID, derived_root)
+    model: tools/derived_data_lib/models/draft_review/v1.py
+    tenureLibrary: tools/derived_data_lib/roster_tenure.py (basis B)
+    rankingHelpers: tools/derived_data_lib/ranking.py (competition ranks and the combined rank, same rules as the player ranking)
+    materializer: tools/derived_data.py materialize --product league-draft-review
+    tests: tools/tests/test_draft_review.py
+  rules:
+    - The product is consumer-neutral. A consumer file (public/data/DraftReview.json, PR 2) is a later delivery joined by PickKey; consumer shapes never feed back.
+    - 'Inputs are only the persisted products of the same derived root (league-drafts, league-transactions, player-week-fantasy, nfl-player-availability), the canonical NFL schedule (byes, through the existing helper), the canonical matchup rosters (through tools/league_matchup_roster_sources.py only), the week finality (ADR-071) and data-meta. No public/data file is an input.'
+    - The rules are central and league-independent (immutable draft-review-v1). The league selects a model ID per season in data-meta (Models.DraftReview); the product aggregates all seasons with one model and fails closed when they choose different ones.
+    - Missing evidence is null, never 0. Pick identity is PickKey; player identity is the Sleeper ID of the pick plus the CanonicalPlayerID of the PlayerRef.
+    - The product is outside the restore probe (it depends on the current PlayerWeekFantasy and availability partitions, like league-trade-review).
+
+rules:
+  population:
+    - Every draft with at least one picked pick is reviewed (startup, rookie and free-agent drafts, completed and running). Virtual drafts without a pick are skipped.
+  basisA:
+    - Points are the PlayerWeekFantasy Actual points (final records only) of the player for any team, summed over the weeks 1..window of every season from the draft season to the newest season; window is the StatsFinalWeek capped by the last league week (ADR-071). Partitions built under other scoring settings fail closed.
+    - Games played are the availability records with Played true; weeks with unknown Played are counted separately (PlayedUnknownWeeks) and never as played.
+    - Potential games per season are the window weeks minus one when the bye of the player's team (last availability team of the window) lies inside the window; missed games count. A player without a team record in a season has no potential games in it. No minimum number of games.
+  basisB:
+    - ForDraftingTeam counts the points while the player is on the drafting team's canonical matchup roster (roster_tenure, scored weeks only). A trade or drop ends the counting and a later return never counts. There is no trade tree; TradedAt names the first complete trade after the draft in which the drafting team gave the player away (TransactionID, Season, LeagueWeek, WeekPhase) so the consumer can link to the trade review. B never feeds the mark.
+  group:
+    - 'Comparison group: the picks of the same draft with the same position (PlayerRef position). Members are picks with at least one game played and one potential game. Groups with fewer members than MinGroupSize get state small-group and no value or mark.'
+    - A pick without any game gets state no-games-yet and no mark; a pick without position or identity gets state unresolved.
+  ranking:
+    - PickRank is the rank of the draft pick position (OverallPick) among the members.
+    - 'PerformanceRank follows the player ranking: rank by points per potential game and rank by points per game played (competition ranks, descending, averages rounded to two digits), combined as the competition rank of the mean of both ranks (1, 1, 3).'
+    - 'Value = ((PickRank - 1) - (PerformanceRank - 1)) / (n - 1) * 100 inside the group of n members, exact and rounded half up at the output (positive = performed better than drafted).'
+    - 'Mark steal at Value at least StealValue, bust at most BustValue, in both cases with at least MinPlaceDifference places between pick and performance rank. Thresholds are model parameters and are never hard-coded elsewhere.'
+  time:
+    - The main review is cumulative from the draft season through the newest evidence window; SeasonsEvaluated says "after N seasons".
+    - Each pick carries History, one entry per season since the draft with the cumulative state, ranks, value and mark at the end of that season (a Bust can become a Steal later).
+    - Early is true while the draft season is not complete (not every league week scored); the model parameter EarlyUntil names that rule. There is no stronger weighting of recent seasons in v1.
+  profile:
+    - 'Profile per draft lists, per position, the number of picks and the earliest, median and latest pick, and per position and round the average points per potential game and per game played of the members. It is descriptive and never influences a mark.'
+  output:
+    - Points are rounded half up to two digits at the output only. Drafts are ordered by season and draft key, picks by OverallPick.
+    - SchemaVersion 1; AsOf carries ThroughWeek and the LeagueScoredWeek per season.
+
+validation:
+  - tools/tests/test_draft_review.py (Fast, constructed data, no real player or league value is hard-wired)
+  - tools/tests/test_derived_data_models.py and tools/tests/test_player_valuation.py (model registry and metadata kinds)
+  - tools/tests/test_data_derived_inventory.py (product listed outside the restore probe and in data-derived/README.md)

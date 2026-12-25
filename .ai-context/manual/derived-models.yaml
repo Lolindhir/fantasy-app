@@ -74,6 +74,7 @@ identity:
       - injury-impact-v1
       - rivalry-v1
       - trade-review-v1
+      - draft-review-v1  # selectable, chosen in data-meta Models.DraftReview since Issue #2030, ADR-114
       - player-contribution-v1  # selectable, chosen in data-meta Models.PlayerContribution since Issue #1959 C2, ADR-110
       - best-team-v1  # selectable (Issue #1959 C3, ADR-111), immutable; kept for older selections
       - best-team-v2  # selectable, chosen in data-meta Models.BestTeam since Issue #1959 C5 P2 (ADR-111 amendment, ADR-112): adds week teams, appearances, Team of the Year and the all-time history; reproduces v1 selections byte-identically
@@ -136,6 +137,10 @@ identity:
       module: tools/derived_data_lib/models/trade_review/v1.py
       produces: Neutral points account of a trade (Issue #1910, ADR-106) - Total and Starter points of every received asset while it is on the receiving team's matchup roster of a league-scored week, trade chain for players and picks with the full return of every follow-up trade, every side independent, every acquisition once per review, no winner, grade, weighting, salary or market value
       parameters: Metrics, RosterSource, WeeksCounted, DropEndsTenure, TradeChain, FollowUpCounts, SidesIndependent, CountedOncePerReview, PointsDigits, Winner (versioned PARAMS)
+    draft-review:
+      module: tools/derived_data_lib/models/draft_review/v1.py
+      produces: Neutral draft review (Issue #2030, ADR-114) - per picked player rank among the picks of the same draft and position by points per potential game and points per game played (competition rank of the mean of both ranks, like the player ranking), value in percent of the group, Steal and Bust marks by thresholds, cumulative since the draft season with a history per season; no grade, winner or salary
+      parameters: Basis, Group, MinGroupSize, PerformanceWeights, MinGames, StealValue, BustValue, MinPlaceDifference, EarlyUntil, RecentSeasonWeighting, PointsDigits, Grade (versioned PARAMS)
     team-range:
       module: tools/derived_data_lib/models/team_range/v1.py
       produces: Team projection (ProjectedFinalScore, StandardDeviation, 50/80/90 percent Ranges) from the starters' PlayerWeekFantasy projections (computed, not persisted, ADR-075)
@@ -183,7 +188,7 @@ registry:
     - The registry exposes PARAMS and the module docstring so a snapshot can record which models produced it.
   leagueSelection:
     owner: data-meta/<CanonicalLeagueID>/metadata.json (#986)
-    shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, TradeReview, LeagueFormats, PlayoffReplay } -> model IDs
+    shape: Seasons.<season>.Models = { Salary, SalaryCap, Grading, Standings, Awards, Lifecycle, Repairability, TeamRange, WinProb, RosterCap, AutoCut, SeasonStats, Rivalry, WeeklyRecap, ScheduleOutlook, PlayoffOdds, InjuryImpact, TradeReview, DraftReview, LeagueFormats, PlayoffReplay } -> model IDs
     rule: >
       The league metadata chooses model IDs per season. A new version applies from
       the season in which the metadata first names it; earlier seasons keep their

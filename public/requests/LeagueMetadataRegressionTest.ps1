@@ -43,6 +43,7 @@ foreach ($s in $manifest.Seasons) {
     Assert-Equal $expectedPlayoffOdds (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayoffOdds') "PlayoffOdds model $($s.Season)."
     Assert-Equal 'injury-impact-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'InjuryImpact') "InjuryImpact model $($s.Season)."
     Assert-Equal 'trade-review-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'TradeReview') "TradeReview model $($s.Season)."
+    Assert-Equal 'draft-review-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'DraftReview') "DraftReview model $($s.Season)."
     Assert-Equal 'league-formats-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'LeagueFormats') "LeagueFormats model $($s.Season)."
     Assert-Equal 'playoff-replay-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayoffReplay') "PlayoffReplay model $($s.Season)."
     Assert-Equal 'player-contribution-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayerContribution') "PlayerContribution model $($s.Season)."

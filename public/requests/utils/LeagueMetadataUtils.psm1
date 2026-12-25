@@ -24,6 +24,7 @@ $script:KnownModelIds = @{
     PlayoffOdds = @('playoff-odds-v1', 'playoff-odds-v2', 'playoff-odds-v3', 'playoff-odds-v4')
     InjuryImpact = @('injury-impact-v1')
     TradeReview = @('trade-review-v1')
+    DraftReview = @('draft-review-v1')
     LeagueFormats = @('league-formats-v1')
     PlayoffReplay = @('playoff-replay-v1')
     PlayerContribution = @('player-contribution-v1')
