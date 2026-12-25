@@ -242,7 +242,8 @@ jobs:
           --path data-derived/best-teams
           --
           bash -euo pipefail -c
-          'python3 tools/league_live_derived_refresh.py &&
+          'python3 tools/derived_data.py materialize --product league-teams > /dev/null &&
+          python3 tools/league_live_derived_refresh.py &&
           python3 tools/player_week_fantasy_refresh.py &&
           python3 tools/matchup_context_materialize.py --scope current --fail-on-error &&
           python3 tools/matchup_context_app_publish.py write --fail-on-error &&
@@ -258,8 +259,6 @@ jobs:
           python3 tools/season_statistics_app_publish.py write --scope current &&
           python3 tools/league_schedule_outlook_materialize.py --scope current --mode incremental &&
           python3 tools/league_schedule_outlook_app_publish.py write &&
-          { python3 tools/derived_data.py materialize --product league-teams > /dev/null ||
-            echo "::warning title=league-teams not materialized::kept the last product"; } &&
           python3 tools/team_seasons_app_publish.py write &&
           { python3 tools/nfl_schedule_app_publish.py write --scope current ||
             echo "::warning title=NflSchedule not published::kept the last file"; } &&

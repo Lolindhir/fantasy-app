@@ -26,10 +26,10 @@ from derived_data_lib.league_lifecycle import LifecycleError  # noqa: E402
 from derived_data_lib.matchup_context import MatchupContextError  # noqa: E402
 from derived_data_lib.rivalry import RivalryError  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
-from league_standings_sources import StandingsSourceError  # noqa: E402
+from league_season_index import SeasonIndexError  # noqa: E402
 from app_delivery import Writer, load_json, warn  # noqa: E402
 
-EXPECTED_ERRORS = (RivalryError, MatchupContextError, LifecycleError, StandingsSourceError, LeagueMetadataError)
+EXPECTED_ERRORS = (RivalryError, MatchupContextError, LifecycleError, SeasonIndexError, LeagueMetadataError)
 
 
 def leagues(requested: str | None) -> list[str]:

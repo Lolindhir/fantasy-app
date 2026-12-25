@@ -501,7 +501,8 @@ class LeagueRecordsFoundationTests(unittest.TestCase):
             path = folder / "league-test.json"
             path.write_text(json.dumps(product), encoding="utf-8")
             lineage = {"CurrentCanonicalLeagueSeasonID": "league-test-2025"}
-            with patch("season_statistics_app_publish.manifest", return_value=lineage):
+            with patch("season_statistics_app_publish.manifest", return_value=lineage), \
+                    patch("season_statistics_app_publish.history_matchup_seasons", return_value=[]):
                 first = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
                 publish_records(root, "league-test", first)
                 publish_stats(root, "league-test", "current", first)

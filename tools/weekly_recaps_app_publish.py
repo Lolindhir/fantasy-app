@@ -32,12 +32,12 @@ from derived_data_lib.weekly_recaps import WeeklyRecapsError
 from derived_data_lib.league_awards import adapters, contracts, history, storage  # noqa: E402
 from league_metadata import list_league_ids, model_for, load_league_metadata
 from data_roots import data_meta_dir  # noqa: E402
-from league_standings_sources import StandingsSourceError, current_season, manifest, manifest_seasons  # noqa: E402
+from league_season_index import SeasonIndexError, current_season, manifest, manifest_seasons  # noqa: E402
 from app_delivery import Writer, warn  # noqa: E402
-from league_standings_sources import history_matchup_seasons  # noqa: E402
+from league_season_index import history_matchup_seasons  # noqa: E402
 from weekly_recaps_materialize import read_model  # noqa: E402
 
-EXPECTED_ERRORS = (WeeklyRecapsError, LifecycleError, StandingsSourceError)
+EXPECTED_ERRORS = (WeeklyRecapsError, LifecycleError, SeasonIndexError)
 
 
 def _model(repo_root: Path, league_id: str, season: int) -> dict:

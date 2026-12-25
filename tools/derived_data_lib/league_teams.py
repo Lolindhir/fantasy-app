@@ -205,4 +205,28 @@ def resolve(repo_root: Path, league_id: str) -> dict[str, Any]:
         "CanonicalLeagueID": league_id,
         "CurrentSeason": str(sources.current_season(manifest)),
         "Seasons": result,
+        "SeasonIndex": season_index(repo_root, league_id, manifest),
+    }
+
+
+def season_index(repo_root: Path, league_id: str, manifest: dict[str, Any]) -> dict[str, Any]:
+    """Additive season index (Issue #2021): the league manifest lineage plus the provider status of every season.
+
+    Consumers read it through tools/league_season_index.py instead of the canonical manifest and league.json files.
+    """
+    root = league_source_dir(repo_root) / league_id / "seasons"
+    seasons = []
+    for item in sorted(manifest.get("Seasons", []), key=lambda row: int(row["Season"])):
+        league_file = root / str(item["Season"]) / "league.json"
+        status = None
+        if league_file.is_file():
+            payload = json.loads(league_file.read_text(encoding="utf-8-sig"))
+            status = payload.get("Status") if isinstance(payload, dict) else None
+        seasons.append({**item, "Status": status})
+    return {
+        "CanonicalLeagueID": manifest["CanonicalLeagueID"],
+        "Provider": manifest.get("Provider"),
+        "CurrentCanonicalLeagueSeasonID": manifest["CurrentCanonicalLeagueSeasonID"],
+        "CurrentProviderLeagueID": manifest.get("CurrentProviderLeagueID"),
+        "Seasons": seasons,
     }
