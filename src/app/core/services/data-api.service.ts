@@ -23,6 +23,7 @@ import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-histo
 import type { BestTeamsReadModel } from '../models/best-teams.models';
 import type { BestTeamsHistoryReadModel } from '../models/best-teams-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
+import type { DraftReviewReadModel } from '../models/draft-review.models';
 import type { TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
 import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
@@ -129,6 +130,10 @@ export class DataApiService {
 
   getTradeReviewRaw(): Observable<TradeReviewReadModel> {
     return this.http.get<TradeReviewReadModel>('data/TradeReview.json');
+  }
+
+  getDraftReviewRaw(): Observable<DraftReviewReadModel> {
+    return this.http.get<DraftReviewReadModel>('data/DraftReview.json');
   }
 
   getTeamSeasonsRaw(): Observable<TeamSeasonsReadModel> {

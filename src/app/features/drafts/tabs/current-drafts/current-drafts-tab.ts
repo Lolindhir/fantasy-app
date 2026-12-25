@@ -1,13 +1,18 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, DestroyRef, Input, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DataService } from '../../../../core/services/data.service';
+import type { DraftReviewDraft } from '../../../../core/models/draft-review.models';
 import { SharedMaterialImports } from '../../../../shared/shared-material-imports';
 import { DraftShellComponent } from '../../components/draft-shell/draft-shell';
 import type { DraftViewModel } from '../../models/drafts-view.models';
 import { CurrentDraftListViewComponent } from './views/current-draft-list-view/current-draft-list-view';
 import { CurrentDraftOverviewViewComponent } from './views/current-draft-overview-view/current-draft-overview-view';
+import { CurrentDraftProfileViewComponent } from './views/current-draft-profile-view/current-draft-profile-view';
+import { CurrentDraftReviewViewComponent } from './views/current-draft-review-view/current-draft-review-view';
 import { CurrentDraftTeamViewComponent } from './views/current-draft-team-view/current-draft-team-view';
 
-type CurrentDraftView = 'overview' | 'teams' | 'list';
+type CurrentDraftView = 'overview' | 'teams' | 'list' | 'review' | 'profile';
 
 @Component({
   selector: 'app-current-drafts-tab',
@@ -18,7 +23,9 @@ type CurrentDraftView = 'overview' | 'teams' | 'list';
     DraftShellComponent,
     CurrentDraftOverviewViewComponent,
     CurrentDraftTeamViewComponent,
-    CurrentDraftListViewComponent
+    CurrentDraftListViewComponent,
+    CurrentDraftReviewViewComponent,
+    CurrentDraftProfileViewComponent
   ],
   templateUrl: './current-drafts-tab.html',
   styleUrl: './current-drafts-tab.scss'
@@ -29,6 +36,18 @@ export class CurrentDraftsTabComponent {
   @Input() emptyMessage = 'No current season drafts found.';
 
   activeViewByDraftKey: { [draftKey: string]: CurrentDraftView } = {};
+  private reviewByDraftKey = new Map<string, DraftReviewDraft>();
+
+  constructor() {
+    inject(DataService).getDraftReview().pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(model => {
+      this.reviewByDraftKey = new Map((model?.Drafts ?? []).map(draft => [draft.DraftKey, draft]));
+    });
+  }
+
+  /** The review exists only for drafts the product knows; otherwise the Review tabs stay hidden. */
+  reviewFor(draftKey: string): DraftReviewDraft | null {
+    return this.reviewByDraftKey.get(draftKey) ?? null;
+  }
 
   getActiveView(draftKey: string): CurrentDraftView {
     return this.activeViewByDraftKey[draftKey] ?? 'overview';

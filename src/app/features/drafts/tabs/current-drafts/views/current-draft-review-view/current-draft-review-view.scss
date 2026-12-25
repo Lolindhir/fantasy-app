@@ -1,0 +1,150 @@
+.review-note {
+  margin: 0 0 10px;
+  color: #6b7280;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.review-row.steal {
+  border-color: #bbf7d0;
+  background: #f4fcf6;
+}
+
+.review-row.bust {
+  border-color: #fecaca;
+  background: #fff6f6;
+}
+
+.review-head {
+  display: grid;
+  grid-template-columns: 40px 74px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.overall-cell {
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.review-player {
+  min-width: 0;
+}
+
+.review-badges {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.mark-chip,
+.hint-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mark-chip.steal {
+  background: #16a34a;
+  color: #fff;
+}
+
+.mark-chip.bust {
+  background: #dc2626;
+  color: #fff;
+}
+
+.hint-chip {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+.review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 50px;
+}
+
+.review-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+}
+
+.metric-value {
+  color: #111827;
+  font-size: 1.05rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-label,
+.review-meta,
+.muted {
+  color: #6b7280;
+  font-size: 0.76rem;
+}
+
+.review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.review-team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding-top: 6px;
+  border-top: 1px dashed #d6d8df;
+  font-size: 0.8rem;
+  color: #1f2937;
+}
+
+.team-title {
+  color: #6b7280;
+  font-size: 0.7rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+@media (max-width: 700px) {
+  .review-head {
+    grid-template-columns: 28px 64px minmax(0, 1fr);
+  }
+
+  .review-badges {
+    grid-column: 3;
+  }
+
+  .review-body {
+    padding-left: 0;
+  }
+}

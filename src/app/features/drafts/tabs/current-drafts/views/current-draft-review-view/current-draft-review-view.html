@@ -1,0 +1,77 @@
+<p class="review-note">
+  Each pick is compared with the other picks of the same position in this draft, by points since the draft.
+  A mark can change as more games are played.
+  @if (hasEarly) {
+    <span>“Early” means the first full season is not complete yet.</span>
+  }
+</p>
+
+<div class="review-list">
+  @for (entry of items; track entry.item.pick.PickKey) {
+    <article class="review-row" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">
+      <div class="review-head">
+        <span class="overall-cell">#{{ entry.item.pick.OverallPick }}</span>
+        <app-current-draft-pick-chip [draftVm]="draftVm" [item]="entry.item" />
+        <div class="review-player">
+          @if (entry.item.selectedPlayer) {
+            <app-draft-pick-player-card [playerIdentity]="entry.item.selectedPlayer" />
+          } @else {
+            <span class="muted">{{ entry.item.selectedPlayerName || 'Pick Open' }}</span>
+          }
+        </div>
+        <div class="review-badges">
+          @if (entry.row?.markLabel; as label) {
+            <span class="mark-chip" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">{{ label }}</span>
+          }
+          @if (entry.row?.early) {
+            <span class="hint-chip">Early</span>
+          }
+        </div>
+      </div>
+
+      @if (entry.row; as row) {
+        <div class="review-body">
+          @if (row.note) {
+            <span class="muted">{{ row.note }}</span>
+          } @else {
+            <div class="review-metrics">
+              <div class="metric">
+                <span class="metric-value">{{ row.perPotentialGame ?? '–' }}</span>
+                <span class="metric-label">per possible game</span>
+              </div>
+              <div class="metric">
+                <span class="metric-value">{{ row.perGamePlayed ?? '–' }}</span>
+                <span class="metric-label">per game played</span>
+              </div>
+              <div class="metric">
+                <span class="metric-value">{{ row.totalPoints ?? '–' }}</span>
+                <span class="metric-label">total points{{ row.gamesText ? ' · ' + row.gamesText : '' }}</span>
+              </div>
+            </div>
+            <div class="review-meta">
+              @if (row.horizon) {
+                <span>{{ row.horizon }}</span>
+              }
+              @if (row.rankText) {
+                <span>{{ row.rankText }}</span>
+              }
+            </div>
+          }
+
+          <div class="review-team">
+            <span class="team-title">For the drafting team</span>
+            @if (row.teamPoints) {
+              <span>{{ row.teamPoints }} points{{ row.teamStarterPoints ? ' (' + row.teamStarterPoints + ' as starter)' : '' }}</span>
+            }
+            <span class="muted">
+              {{ row.fateText }}
+              @if (row.tradedTransactionId) {
+                · <a [routerLink]="['/moves']" [queryParams]="tradeLink(row)">Trade review</a>
+              }
+            </span>
+          </div>
+        </div>
+      }
+    </article>
+  }
+</div>

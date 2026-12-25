@@ -357,6 +357,9 @@
                       <div class="journey-meta">
                         <span>{{ event.dateApproximate ? event.season : (event.at | date:'mediumDate') }}</span>
                         <span>{{ event.detail }}</span>
+                        @if (event.review) {
+                          <span class="journey-review journey-review--{{ event.review.mark }}">{{ event.review.text }}</span>
+                        }
                         @if (event.transactionID) {
                           <a class="journey-moves-link" routerLink="/moves" [queryParams]="event.kind === 'traded' ? { season: event.season, tx: event.transactionID, review: 1 } : { season: event.season, tx: event.transactionID }" (click)="close()">{{ event.kind === 'traded' ? 'Trade review' : 'View in Moves' }}</a>
                         }

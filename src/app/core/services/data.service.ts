@@ -34,6 +34,7 @@ import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-histo
 import type { BestTeamsReadModel } from '../models/best-teams.models';
 import type { BestTeamsHistoryReadModel } from '../models/best-teams-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
+import { DRAFT_REVIEW_SCHEMA_VERSIONS, type DraftReviewReadModel } from '../models/draft-review.models';
 import { TRADE_REVIEW_SCHEMA_VERSIONS, type TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
 import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
@@ -349,6 +350,14 @@ export class DataService {
   getTradeReview(): Observable<TradeReviewReadModel | null> {
     return this.dataApiService.getTradeReviewRaw().pipe(
       map(model => (model && TRADE_REVIEW_SCHEMA_VERSIONS.includes(model.SchemaVersion) ? model : null)),
+      catchError(() => of(null))
+    );
+  }
+
+  /** Optional enrichment of Drafts; a missing or unreadable file simply hides the review. */
+  getDraftReview(): Observable<DraftReviewReadModel | null> {
+    return this.dataApiService.getDraftReviewRaw().pipe(
+      map(model => (model && DRAFT_REVIEW_SCHEMA_VERSIONS.includes(model.SchemaVersion) ? model : null)),
       catchError(() => of(null))
     );
   }
