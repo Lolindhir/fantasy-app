@@ -85,8 +85,7 @@ def run() -> None:
             print("Active PWF product not yet materialized; validating the retained published target.")
         copy(Path(DATA_DERIVED_ROOT) / "player-week-fantasy" / league /
              str(target_pwf["Season"]) / f"{int(target_pwf['Week']):02d}.json")
-        copy(Path("data-canonical") / "nfl" / "identities" / "players.json")
-        copy(Path(DATA_CANONICAL_ROOT) / "nfl" / "platform" / "sleeper" / "players.json")
+        copy(Path(DATA_DERIVED_ROOT) / "player-id-bridge" / f"{league}.json")
         pwf.materialize_app_player_week_fantasy(
             root, league, int(target_pwf["Season"]), int(target_pwf["Week"]),
             output_path=target / "PlayerWeekFantasy.json",
