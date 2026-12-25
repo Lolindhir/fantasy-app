@@ -51,6 +51,11 @@ class PlayerRefsIndex:
             raise PlayerRefsError(f"league-player-refs has no reference for Sleeper player {player_id} in {season}; rematerialize it")
         return ref
 
+    def profile(self, canonical_id: str) -> dict[str, Any]:
+        """Name, position, picture and latest NFL team of a person from the NFL profile; unknown persons give null values (never dropped)."""
+        entry = self.canonical.get(canonical_id) or {}
+        return {"Name": entry.get("Name"), "Position": entry.get("Position"), "Picture": entry.get("Picture"), "Team": entry.get("LatestTeam")}
+
     def lookup(self, canonical_id: str, season: int) -> dict[str, Any]:
         """Sleeper App ID, name and picture of a person; a reused provider ID never decorates another person, unknown stays null."""
         entry = self.canonical.get(canonical_id)
