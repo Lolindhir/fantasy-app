@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from derived_data_lib.product_errors import LeagueTeamsError  # noqa: F401 (re-export)
+import canonical_routing
 from data_roots import league_source_dir
 
 PRODUCT = "league-teams"
@@ -171,11 +172,13 @@ def season_index(repo_root: Path, league_id: str, manifest: dict[str, Any]) -> d
         if league_file.is_file():
             payload = json.loads(league_file.read_text(encoding="utf-8-sig"))
             status = payload.get("Status") if isinstance(payload, dict) else None
-        seasons.append({**item, "Status": status})
+        structure = payload.get("WeekStructure") if league_file.is_file() and isinstance(payload, dict) else None
+        seasons.append({**item, "Status": status, "WeekStructure": structure})
     return {
         "CanonicalLeagueID": manifest["CanonicalLeagueID"],
         "Provider": manifest.get("Provider"),
         "CurrentCanonicalLeagueSeasonID": manifest["CurrentCanonicalLeagueSeasonID"],
         "CurrentProviderLeagueID": manifest.get("CurrentProviderLeagueID"),
         "Seasons": seasons,
+        "NflTeams": json.loads(canonical_routing.teams_registry_path(repo_root).read_text(encoding="utf-8-sig"))["Teams"],
     }

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import data_derived_dir
+from derived_data_lib.nfl_team_registry import NflTeamRegistry
 
 PRODUCT = "league-teams"
 
@@ -57,3 +58,22 @@ def completed_seasons_before(repo_root: Path, league_id: str, current: int) -> l
 
 def history_matchup_seasons(repo_root: Path, league_id: str, current: int) -> list[int]:
     return completed_seasons_before(repo_root, league_id, current)
+
+
+def week_structure(repo_root: Path, league_id: str, season: int) -> dict[str, Any]:
+    """Canonical league-season WeekStructure carried by the season index; a missing structure fails closed."""
+    for row in manifest(repo_root, league_id)["Seasons"]:
+        if int(row["Season"]) == int(season):
+            structure = row.get("WeekStructure")
+            if not isinstance(structure, dict):
+                raise SeasonIndexError(f"league-teams SeasonIndex of {league_id} has no WeekStructure for {season}; rematerialize it")
+            return structure
+    raise SeasonIndexError(f"league season {season} is not in the SeasonIndex of {league_id}")
+
+
+def team_registry(repo_root: Path, league_id: str) -> NflTeamRegistry:
+    """NFL team registry (aliases, provider spellings) carried by the season index."""
+    teams = manifest(repo_root, league_id).get("NflTeams")
+    if not isinstance(teams, list) or not teams:
+        raise SeasonIndexError(f"league-teams SeasonIndex of {league_id} has no NflTeams registry; rematerialize it")
+    return NflTeamRegistry(teams)

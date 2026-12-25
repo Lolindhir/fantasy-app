@@ -48,11 +48,8 @@ class RenderTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
-        (root / "data-source" / "nfl").mkdir(parents=True)
-        (root / "data-canonical" / "nfl").mkdir(parents=True)
-        (root / "data-canonical" / "nfl" / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
         self.root = root
-        self.teams = publisher.TeamRegistry(root)
+        self.teams = publisher.TeamRegistry(TEAMS["Teams"])
 
     def build(self, prod=None, structure=None):
         return publisher.build_document(LEAGUE, 2025, prod or product(), structure or STRUCTURE, self.teams)
@@ -95,19 +92,17 @@ class PublishTests(unittest.TestCase):
         root = Path(self.tmp.name)
         self.root = root
         (root / "public" / "data").mkdir(parents=True)
-        (root / "data-source" / "nfl").mkdir(parents=True)
-        (root / "data-canonical" / "nfl").mkdir(parents=True)
-        (root / "data-canonical" / "nfl" / "teams.json").write_text(json.dumps(TEAMS), encoding="utf-8")
-        league = root / "data-canonical" / "leagues" / LEAGUE
-        league.mkdir(parents=True)
-        (league / "manifest.json").write_text(json.dumps({
-            "CurrentCanonicalLeagueSeasonID": f"{LEAGUE}-2025",
-            "Seasons": [{"Season": 2024}, {"Season": 2025}],
+        derived_teams = root / "data-derived" / "league-teams"
+        derived_teams.mkdir(parents=True)
+        seasons = [{"Season": season, "Status": "complete", "WeekStructure": STRUCTURE} for season in (2024, 2025)]
+        (derived_teams / f"{LEAGUE}.json").write_text(json.dumps({
+            "CurrentSeason": "2025",
+            "Seasons": [{"Season": str(row["Season"]), "Teams": []} for row in seasons],
+            "SeasonIndex": {
+                "CurrentCanonicalLeagueSeasonID": f"{LEAGUE}-2025", "Seasons": seasons, "NflTeams": TEAMS["Teams"],
+            },
         }), encoding="utf-8")
         for season in (2024, 2025):
-            folder = league / "seasons" / str(season)
-            folder.mkdir(parents=True)
-            (folder / "league.json").write_text(json.dumps({"WeekStructure": STRUCTURE}), encoding="utf-8")
             derived = root / "data-derived" / "nfl-games"
             derived.mkdir(parents=True, exist_ok=True)
             (derived / f"{season}.json").write_text(json.dumps(self.season_product(season)), encoding="utf-8")
