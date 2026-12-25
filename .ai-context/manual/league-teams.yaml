@@ -44,13 +44,14 @@ contract:
         "TeamName": "<name>", "TeamNameSource": "provider"|"owner-fallback", "TeamAbbr": "<abbr>", "TeamAvatar": "<url>"|null } ] } ]
     }
   order: Seasons ascending, Teams by TeamID.
+  seasonIndex: additive top-level SeasonIndex (CanonicalLeagueID, Provider, CurrentCanonicalLeagueSeasonID, CurrentProviderLeagueID, Seasons with manifest entries and provider Status per season; Issue #2021). Single reader tools/league_season_index.py, fail-closed when missing or stale. Lag note - at a season change the index follows the league-live tick, up to about ten minutes.
   nameRule: the provider team name (trimmed); without one "Team <Owner>" with TeamNameSource owner-fallback.
   abbreviationRule: one word the first three letters, two words the first two letters plus the second initial, more words up to three initials; the words "team" and "the" are ignored; without a name T<TeamID> (two digits) or TBD.
   failClosed: a roster referencing an unknown member, an owner mapping that differs from the member, duplicate member or roster IDs, a missing Sleeper mapping or a missing display name stop the build.
 
 writers:
   - workflow: .github/workflows/league-live.yml
-    scope: fail-soft (a failure keeps the last product and warns), prefix data-derived/league-teams added to the existing rebuild-and-retry publication
+    scope: fail-closed and first in the publication command (Issue #2021, publishers read its SeasonIndex), prefix data-derived/league-teams added to the existing rebuild-and-retry publication
   - workflow: .github/workflows/update-history.yml
     scope: weekly, prefix data-derived/league-teams added to the existing rebuild-and-retry publication
 rollback: remove the prefix and the materializer call from both workflows and delete data-derived/league-teams.

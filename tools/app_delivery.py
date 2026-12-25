@@ -15,7 +15,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from matchup_context import diff_values  # noqa: E402
+from derived_data_lib.value_diff import diff_values  # noqa: E402
 
 
 def load_json(path: Path) -> Any:

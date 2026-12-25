@@ -69,8 +69,7 @@ from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver, p
 LEAGUE_TRANSACTIONS = "league-transactions"
 LEAGUE_DRAFTS = "league-drafts"
 LEAGUE_STANDINGS = "league-standings"
-SEASON_STATISTICS = "season-statistics"
-LEAGUE_RIVALRY = "league-rivalry"
+from derived_data_lib.product_names import LEAGUE_RIVALRY, SEASON_STATISTICS, league_rivalry_path  # noqa: E402,F401
 LEAGUE_TEAMS = "league-teams"
 LEAGUE_TRADE_REVIEW = "league-trade-review"
 PLAYER_SEASON_POINTS = "player-season-points"
@@ -352,11 +351,6 @@ def materialize_season_statistics(
             "Written" if not check_only else "WouldWrite": 0 if unchanged else 1,
         })
     return summary
-
-
-def league_rivalry_path(out_root: Path, league_id: str) -> Path:
-    """One file per league (all seasons): data-derived/league-rivalry/<CanonicalLeagueID>.json."""
-    return out_root / LEAGUE_RIVALRY / f"{league_id}.json"
 
 
 def materialize_league_rivalry(

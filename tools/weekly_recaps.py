@@ -29,7 +29,7 @@ from league_metadata import data_meta_root, default_league_id  # noqa: E402
 
 from derived_data_lib.weekly_recaps import WeeklyRecapsError, resolve_weekly_recaps, resolve_with_skips  # noqa: E402
 from league_standings_sources import StandingsSourceError, current_season, manifest  # noqa: E402
-from matchup_context import diff_values  # noqa: E402
+from derived_data_lib.value_diff import diff_values  # noqa: E402
 from derived_data_lib.league_awards.adapters import render_weekly_recap_app_display  # noqa: E402
 
 
