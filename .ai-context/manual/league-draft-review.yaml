@@ -1,7 +1,7 @@
 schemaVersion: 1
 status: accepted-contract-v1
 trackingIssue: 2030
-architectureDecision: ADR-114
+architectureDecision: ADR-115
 implementationState: 'Issue #2030 PR 1 (2026-12-25): model draft-review-v1, pure function, materializer and Fast tests. The product is not published yet (no workflow writes it); the write prefix data-derived/league-draft-review for update-history.yml and the App file public/data/DraftReview.json follow in PR 2 after targeted approval.'
 
 purpose: >
@@ -10,7 +10,7 @@ purpose: >
   than his pick position. A factual comparison, no grade and no winner (Robert, 2026-12-25).
 
 architecture:
-  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-114]
+  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-115]
   logicalLayer: Shared Derived Data
   physicalStorage: data-derived/league-draft-review/<CanonicalLeagueID>.json
   models: .ai-context/manual/derived-models.yaml (draft-review-v1)

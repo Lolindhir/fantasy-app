@@ -2858,10 +2858,6 @@ consumerRoleGate:
       category: fm-source-helper
       reason: "Fantasy Management script reaches canonical/source facts through a tools helper module (transitive read, one import level)."
       removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (M6 consumer cutover, tracked in Issue 'Shared Data Platform \u2022 Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
-    tools/best_teams_app_publish.py:
-      category: app-publisher-source-loader
-      reason: "App generator imports a source loader (league_standings_sources, league_history_sources, player_valuation_sources, players_population, team_week_performance_materialize) that reads canonical facts (transitive read, one import level)."
-      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
     tools/league_history_app_publish.py:
       category: app-publisher-source-loader
       reason: "App generator imports a source loader (league_standings_sources, league_history_sources, player_valuation_sources, players_population, team_week_performance_materialize) that reads canonical facts (transitive read, one import level)."

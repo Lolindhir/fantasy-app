@@ -21,13 +21,12 @@ R1, R2 = "clr-1", "clr-2"
 P1, P2, P3 = "NFLP-a", "NFLP-b", "NFLP-c"
 
 
-class FakeResolver:
-    def __init__(self) -> None:
-        self.profiles = {P1: {"DisplayName": "Player One", "Headshot": None}, P2: {"DisplayName": "Player Two", "Headshot": None}}
-        self.sleeper_players = {"s1": {"CanonicalPlayerID": P1}, "s2": {"CanonicalPlayerID": P2}, "s2b": {"CanonicalPlayerID": P2}}
-
-    def resolve(self, sleeper_id: str, season: int, event_name=None) -> dict:
-        return {"CanonicalPlayerID": {"s1": P1, "s2": P2, "s2b": P2}[sleeper_id], "Name": None, "Picture": None}
+def fake_index():
+    """Persisted league-player-refs document of constructed players (P2 has two Sleeper owners, so no App ID)."""
+    from derived_data_lib.league_player_refs_product import PlayerRefsIndex
+    return PlayerRefsIndex({"Product": "league-player-refs", "SchemaVersion": 1, "CanonicalLeagueID": LEAGUE, "Seasons": [], "Canonical": {
+        P1: {"SleeperPlayerID": "s1", "Name": "Player One", "Picture": None, "Seasons": [SEASON], "RefName": None, "RefPicture": None},
+        P2: {"SleeperPlayerID": None, "Name": "Player Two", "Picture": None, "Seasons": [], "RefName": None, "RefPicture": None}}})
 
 
 def entry(slot: str, player: str, points: float) -> dict:
@@ -58,7 +57,7 @@ TEAMS = {R1: 1, R2: 2}
 
 class RenderTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.display = app.PlayerDisplay(FakeResolver())
+        self.display = fake_index()
         self.rendered = app.render(product(), TEAMS, app.team_join(points_document(), TEAMS), self.display)
 
     def test_team_join_sorted_by_points_then_team_and_only_with_weeks(self) -> None:
@@ -126,7 +125,7 @@ class PublishTests(unittest.TestCase):
         (self.root / "public" / "data" / "Timestamps.json").write_text("{}", encoding="utf-8")
         patches = [patch.object(app, "manifest", return_value={}), patch.object(app, "current_season", return_value=SEASON),
                    patch.object(app, "history_matchup_seasons", return_value=[]),
-                   patch.object(app.LeaguePlayerReferenceResolver, "from_repo", return_value=FakeResolver())]
+                   patch.object(app.PlayerDisplay, "from_repo", return_value=fake_index())]
         for item in patches:
             item.start()
             self.addCleanup(item.stop)
@@ -184,7 +183,7 @@ class V2RenderTests(unittest.TestCase):
     """best-team-v2 sections (Issue #1959 package C5 P2): display fields and TeamID of the season only."""
 
     def setUp(self) -> None:
-        self.display = app.PlayerDisplay(FakeResolver())
+        self.display = fake_index()
 
     def test_week_teams_appearances_and_team_of_the_year_get_display_fields_and_team_ids(self) -> None:
         document = {

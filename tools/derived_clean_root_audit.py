@@ -41,8 +41,8 @@ import canonical_routing  # noqa: E402
 from canonical_routing import mirror_data_roots
 from data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
 from derived_data import (
-    LEAGUE_DRAFTS, LEAGUE_RIVALRY, LEAGUE_STANDINGS, LEAGUE_TEAMS, BEST_TEAMS, LEAGUE_TRANSACTIONS, PLAYER_SEASON_POINTS, SEASON_STATISTICS,
-    materialize_best_teams, materialize_league_history, materialize_league_rivalry, materialize_league_standings, materialize_league_teams, materialize_player_season_points, materialize_player_valuation, materialize_season_statistics, seasons_for_scope, serialize,
+    LEAGUE_DRAFTS, LEAGUE_RIVALRY, LEAGUE_STANDINGS, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, BEST_TEAMS, LEAGUE_TRANSACTIONS, PLAYER_SEASON_POINTS, SEASON_STATISTICS,
+    materialize_best_teams, materialize_league_history, materialize_league_rivalry, materialize_league_standings, materialize_league_player_refs, materialize_league_teams, materialize_player_season_points, materialize_player_valuation, materialize_season_statistics, seasons_for_scope, serialize,
 )
 from league_records_materialize import PRODUCT as LEAGUE_RECORDS, materialize as materialize_league_records
 from awards_materialize import SEASON as SEASON_AWARDS, WEEKLY as WEEKLY_AWARDS, materialize as materialize_awards
@@ -75,7 +75,7 @@ PRODUCTS = (
     PLAYER_VALUATION, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS,
     PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY,
     LEAGUE_STANDINGS, SEASON_STATISTICS,
-    LEAGUE_RECORDS, LEAGUE_RIVALRY, LEAGUE_TEAMS, SEASON_AWARDS, MATCHUP_CONTEXT, WEEKLY_AWARDS, WEEKLY_RECAPS,
+    LEAGUE_RECORDS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, SEASON_AWARDS, MATCHUP_CONTEXT, WEEKLY_AWARDS, WEEKLY_RECAPS,
     PLAYER_SEASON_POINTS, BEST_TEAMS,
 )
 GLOBAL_PRODUCTS = frozenset({NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY})
@@ -102,7 +102,7 @@ def _files(root: Path, unit: Unit) -> dict[str, str]:
     directory = root / DATA_DERIVED_ROOT / product
     if league is not None:
         single = directory / f"{league}.json"
-        if single.is_file():  # one file per league (league-rivalry, league-teams), no league directory
+        if single.is_file():  # one file per league (league-rivalry, league-teams, league-player-refs), no league directory
             return {single.name: hashlib.sha256(single.read_bytes()).hexdigest()}
         directory = directory / league
     if not directory.is_dir():
@@ -235,6 +235,8 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
         return int(materialize_league_records(root, output, league, write=True)["Written"]), 0
     if product == LEAGUE_TEAMS:
         return _written(materialize_league_teams(root, output, league, None, False)), 0
+    if product == LEAGUE_PLAYER_REFS:
+        return _written(materialize_league_player_refs(root, output, league, None, False)), 0
     if product == SEASON_STATISTICS:
         return _written(materialize_season_statistics(root, output, league, None, False)), 0
     if product == PLAYER_WEEK_FANTASY and _PWF_WORKERS > 1:

@@ -3843,6 +3843,24 @@ decisions:
         - Exceptions need a documented entry; the writer gate is a heuristic, not a data-flow proof.
 
   - id: ADR-114
+    title: Player display references are a Shared Derived product (league-player-refs)
+    status: accepted
+    context: >-
+      Consumer generators (best teams, weekly recap award history, league history) resolved player names, pictures and Sleeper IDs themselves from canonical
+      identities, profiles and the Sleeper snapshot, so they stayed exceptions of the consumer role gate (Issue #2021).
+    decision: >-
+      A persisted product data-derived/league-player-refs/<CanonicalLeagueID>.json (one file per league, all seasons) holds the references of every Sleeper player in the
+      canonical matchups plus a person index. It is written by the existing writers league-live.yml and update-history.yml (new write prefix, elevated effect, release by the
+      Opus reviewer under Robert's delegation for #2021), materialized before the consumers. Consumers read it through the read-free PlayerRefsIndex; best_teams_app_publish
+      and the weekly-recaps award history switch in this step, league_history_app_publish follows with its sources. Rollback: remove the prefix and the materializer call from both
+      workflows and restore the direct resolver in the two generators.
+    consequences:
+      positive:
+        - One implementation of the reference resolution; publishers read only data-derived products.
+      negative:
+        - The product depends on identities and profiles and must be rematerialized when they change; the League Live run adds a short step.
+
+  - id: ADR-115
     title: Draft review is a Shared Derived product with the central model draft-review-v1
     status: accepted
     context: >-
@@ -3862,4 +3880,3 @@ decisions:
       negative:
         - The mark follows the performance so far; a short evidence window is flagged early and a pick can change its mark later.
         - Basis B ends with the first trade or drop and does not follow what the trade partner made of the player (see the trade review).
-

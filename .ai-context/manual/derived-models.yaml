@@ -74,7 +74,7 @@ identity:
       - injury-impact-v1
       - rivalry-v1
       - trade-review-v1
-      - draft-review-v1  # selectable, chosen in data-meta Models.DraftReview since Issue #2030, ADR-114
+      - draft-review-v1  # selectable, chosen in data-meta Models.DraftReview since Issue #2030, ADR-115
       - player-contribution-v1  # selectable, chosen in data-meta Models.PlayerContribution since Issue #1959 C2, ADR-110
       - best-team-v1  # selectable (Issue #1959 C3, ADR-111), immutable; kept for older selections
       - best-team-v2  # selectable, chosen in data-meta Models.BestTeam since Issue #1959 C5 P2 (ADR-111 amendment, ADR-112): adds week teams, appearances, Team of the Year and the all-time history; reproduces v1 selections byte-identically
@@ -139,7 +139,7 @@ identity:
       parameters: Metrics, RosterSource, WeeksCounted, DropEndsTenure, TradeChain, FollowUpCounts, SidesIndependent, CountedOncePerReview, PointsDigits, Winner (versioned PARAMS)
     draft-review:
       module: tools/derived_data_lib/models/draft_review/v1.py
-      produces: Neutral draft review (Issue #2030, ADR-114) - per picked player rank among the picks of the same draft and position by points per potential game and points per game played (competition rank of the mean of both ranks, like the player ranking), value in percent of the group, Steal and Bust marks by thresholds, cumulative since the draft season with a history per season; no grade, winner or salary
+      produces: Neutral draft review (Issue #2030, ADR-115) - per picked player rank among the picks of the same draft and position by points per potential game and points per game played (competition rank of the mean of both ranks, like the player ranking), value in percent of the group, Steal and Bust marks by thresholds, cumulative since the draft season with a history per season; no grade, winner or salary
       parameters: Basis, Group, MinGroupSize, PerformanceWeights, MinGames, StealValue, BustValue, MinPlaceDifference, EarlyUntil, RecentSeasonWeighting, PointsDigits, Grade (versioned PARAMS)
     team-range:
       module: tools/derived_data_lib/models/team_range/v1.py
