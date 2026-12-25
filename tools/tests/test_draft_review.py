@@ -138,3 +138,42 @@ class DraftReview(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AppPublisher(unittest.TestCase):
+    """tools/draft_review_app_publish.py renders the persisted product unchanged and only on a semantic difference."""
+
+    def test_writes_unchanged_document_once_then_no_op(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+
+        import draft_review_app_publish as publisher
+
+        document = {"SchemaVersion": 1, "Product": "league-draft-review", "CanonicalLeagueID": "x", "Drafts": []}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            product = root / "data-derived" / "league-draft-review"
+            product.mkdir(parents=True)
+            (product / "x.json").write_text(json.dumps(document), encoding="utf-8")
+            (root / "public" / "data").mkdir(parents=True)
+            args = publisher.parse_args(["--repo-root", str(root), "write", "--league", "x"])
+            self.assertEqual(publisher.run_write(args), 0)
+            self.assertEqual(json.loads((root / "public/data/DraftReview.json").read_text(encoding="utf-8")), document)
+            self.assertIn("DraftReview", json.loads((root / "public/data/Timestamps.json").read_text(encoding="utf-8")))
+            before = (root / "public/data/Timestamps.json").read_text(encoding="utf-8")
+            self.assertEqual(publisher.run_write(args), 0)
+            self.assertEqual((root / "public/data/Timestamps.json").read_text(encoding="utf-8"), before)
+
+    def test_missing_product_warns_and_fails_only_on_request(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        import draft_review_app_publish as publisher
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "public" / "data").mkdir(parents=True)
+            self.assertEqual(publisher.run_write(publisher.parse_args(["--repo-root", str(root), "write", "--league", "x"])), 0)
+            self.assertEqual(publisher.run_write(publisher.parse_args(["--repo-root", str(root), "write", "--league", "x", "--fail-on-error"])), 1)
+            self.assertFalse((root / "public/data/DraftReview.json").exists())
