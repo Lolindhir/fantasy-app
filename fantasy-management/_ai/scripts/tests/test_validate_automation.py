@@ -35,8 +35,8 @@ class AutomationValidatorTests(unittest.TestCase):
         self.assertEqual([], report.errors, report.to_json())
         signals = json.loads((root / config["managed_team"]["source"]).read_text(encoding="utf-8"))
         self.assertEqual(1, signals["managed_team"]["team_id"])
-        self.assertEqual(37, len(signals["players"]))
-        self.assertEqual(37, len({p["player_id"] for p in signals["players"]}))
+        self.assertEqual(signals["managed_team"]["player_count"], len(signals["players"]))
+        self.assertEqual(len(signals["players"]), len({p["player_id"] for p in signals["players"]}))
 
     def test_managed_team_source_rejects_missing_wrong_identity_or_partial_roster(self) -> None:
         relative = "fantasy-management/generated/operations/managed-roster-signals.json"

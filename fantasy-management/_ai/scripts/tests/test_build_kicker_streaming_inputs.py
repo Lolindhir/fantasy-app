@@ -9,6 +9,10 @@ from unittest import mock
 
 import jsonschema
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_league_teams_product  # noqa: E402
+
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "build_kicker_streaming_inputs.py"
 SPEC = importlib.util.spec_from_file_location("build_kicker_streaming_inputs", SCRIPT_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -191,6 +195,7 @@ class KickerStreamingInputTests(unittest.TestCase):
                 for i in (1, 2)
             ],
         )
+        write_league_teams_product(root, "test", 2026)
         self.write_json(
             root,
             "fantasy-management/generated/operations/player-signals.json",
@@ -290,14 +295,11 @@ class KickerStreamingInputTests(unittest.TestCase):
             self.write_json(root, "public/data/League.json", {"Season": "1900", "Teams": [], "Phase": "poison"})
             self.assertEqual(expected, MODULE.build(root, config_path))
 
-    def test_invalid_canonical_team_display_fails_closed(self) -> None:
+    def test_missing_team_display_product_fails_closed(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_path = self.prepare_root(root)
-            path = "data-canonical/leagues/test/seasons/2026/members.json"
-            members = json.loads((root / path).read_text(encoding="utf-8"))
-            members[0]["Metadata"]["team_name"] = 123
-            self.write_json(root, path, members)
+            (root / "data-derived" / "league-teams" / "test.json").unlink()
             with self.assertRaisesRegex(MODULE.KickerStreamingInputError, "Canonical kicker team display"):
                 MODULE.build(root, config_path)
 

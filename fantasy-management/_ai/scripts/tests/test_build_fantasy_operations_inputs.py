@@ -16,6 +16,9 @@ TEST_DIRECTORY = Path(__file__).resolve().parent
 if str(TEST_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(TEST_DIRECTORY))
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_league_teams_product  # noqa: E402
 from build_fantasy_operations_inputs import (  # noqa: E402
     MaterializationError,
     build,
@@ -245,18 +248,15 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             members = json.loads(path.read_text(encoding="utf-8"))
             members[0]["Metadata"].pop("team_name")
             path.write_text(json.dumps(members), encoding="utf-8")
+            write_league_teams_product(root, "test-league", 2026)
             data, _ = build(root, config_path)
             self.assertEqual("Team owner-one", data["managed_team"]["name"])
             self.assertEqual("OwO", data["managed_team"]["abbreviation"])
 
-            members[0]["Metadata"]["team_name"] = 7
-            path.write_text(json.dumps(members), encoding="utf-8")
-            with self.assertRaisesRegex(MaterializationError, "team_name"):
-                build(root, config_path)
-
-            members[0]["Metadata"]["team_name"] = "Test Team"
-            members[0]["CanonicalLeagueMemberID"] = "unknown-member"
-            path.write_text(json.dumps(members), encoding="utf-8")
+            product = root / "data-derived" / "league-teams" / "test-league.json"
+            document = json.loads(product.read_text(encoding="utf-8"))
+            document["Seasons"][0]["Teams"][0]["CanonicalLeagueMemberID"] = "unknown-member"
+            product.write_text(json.dumps(document), encoding="utf-8")
             with self.assertRaisesRegex(MaterializationError, "member"):
                 build(root, config_path)
 
@@ -608,6 +608,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
                 }
             ],
         )
+        write_league_teams_product(root, "test-league", 2026)
         self._write_json(
             root / "data-canonical/nfl/identities/players.json",
             {

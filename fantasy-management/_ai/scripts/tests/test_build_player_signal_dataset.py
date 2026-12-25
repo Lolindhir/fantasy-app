@@ -24,6 +24,9 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
 
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_league_teams_product  # noqa: E402
 from legacy_player_fixture import patch_player_inputs  # noqa: E402
 
 
@@ -235,6 +238,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 },
             ],
         )
+        write_league_teams_product(root, "test-league", 2026)
         self.write_json(
             root,
             "data-canonical/nfl/identities/players.json",
@@ -700,15 +704,14 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             members = json.loads(path.read_text(encoding="utf-8"))
             members[0]["Metadata"].pop("team_name")
             path.write_text(json.dumps(members), encoding="utf-8")
+            write_league_teams_product(root, "test-league", 2026)
             data = MODULE.build(root, config_path)
             self.assertEqual("Team owner-one", data["managed_team"]["name"])
-            members[0]["Metadata"]["team_name"] = 123
-            path.write_text(json.dumps(members), encoding="utf-8")
-            with self.assertRaisesRegex(MODULE.PlayerSignalMaterializationError, "team_name"):
-                MODULE.build(root, config_path)
-            members[0]["Metadata"]["team_name"] = "Mighty Giants"
-            members[0]["CanonicalLeagueMemberID"] = "unknown-member"
-            path.write_text(json.dumps(members), encoding="utf-8")
+            # A product whose member bridge does not cover the roster snapshot fails closed.
+            product = root / "data-derived" / "league-teams" / "test-league.json"
+            document = json.loads(product.read_text(encoding="utf-8"))
+            document["Seasons"][0]["Teams"][0]["CanonicalLeagueMemberID"] = "unknown-member"
+            product.write_text(json.dumps(document), encoding="utf-8")
             with self.assertRaisesRegex(MODULE.PlayerSignalMaterializationError, "member"):
                 MODULE.build(root, config_path)
 
