@@ -6,6 +6,8 @@ the season and builds the per-team, per-opponent records for the filters ``all``
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import RivalryError  # noqa: F401 (re-export, read-free module)
+
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -19,10 +21,6 @@ from .models.registry import get_model
 PRODUCT = "league-rivalry"
 SCHEMA_VERSION = 2
 MODEL_KIND = "Rivalry"
-
-
-class RivalryError(ValueError):
-    """Incomplete or contradicting evidence (fail closed)."""
 
 
 def season_games(matchups: dict[str, Any], model: Any, season_complete: bool, playoffs: dict[str, Any] | None = None) -> tuple[list[dict[str, Any]], dict[str, int]]:

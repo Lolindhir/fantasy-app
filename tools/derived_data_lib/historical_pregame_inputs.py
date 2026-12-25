@@ -8,6 +8,8 @@ adapter aliases remain available from weekly_recaps for existing callers.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import WeeklyRecapsError  # noqa: F401 (re-export, read-free module)
+
 import json
 from pathlib import Path
 from typing import Any
@@ -16,10 +18,6 @@ import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from league_matchup_roster_sources import MatchupPartitionMissing, MatchupRosterSourceError, partition_path, read_partition
 from .matchup_context import collection, value_of
-
-
-class WeeklyRecapsError(ValueError):
-    """Incomplete or contradicting evidence (fail closed)."""
 
 
 class EvidenceGap(WeeklyRecapsError):

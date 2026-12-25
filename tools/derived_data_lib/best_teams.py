@@ -9,6 +9,8 @@ fails closed; a partial source season is carried as coverage, never completed.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import BestTeamsError  # noqa: F401 (re-export, read-free module)
+
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
@@ -22,10 +24,6 @@ PRODUCT = "best-teams"
 CONTRACT_VERSION = 1
 SOURCE_PRODUCT = "player-season-points"
 MODEL_REGISTRY_KIND = "best-team"
-
-
-class BestTeamsError(ValueError):
-    """Missing or contradicting inputs (fail closed)."""
 
 
 def _phase_value(model: Any, phases: Mapping[str, Any], parts: Sequence[str], key: str, label: str) -> Decimal:

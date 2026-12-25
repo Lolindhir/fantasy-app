@@ -12,3 +12,47 @@ class LeagueTeamsError(ValueError):
 
 class TradeReviewError(ValueError):
     """Contradicting or incomplete evidence for the trade review (fail closed)."""
+
+
+class MatchupContextError(ValueError):
+    """Missing or contradicting matchup input (fail closed)."""
+
+
+class ScheduleArchiveError(RuntimeError):
+    """Raised when a canonical schedule cannot be turned into an archive safely."""
+
+
+class TeamInjuryImpactError(ValueError):
+    """Unusable or contradicting inputs (fail closed)."""
+
+
+class SeasonStatisticsError(ValueError):
+    """Incomplete or contradicting evidence (fail closed)."""
+
+
+class WeeklyRecapsError(ValueError):
+    """Incomplete or contradicting evidence (fail closed)."""
+
+
+class OutlookError(ValueError):
+    """Inputs cannot safely produce the current-season team-cap outlook."""
+
+
+class RivalryError(ValueError):
+    """Incomplete or contradicting evidence (fail closed)."""
+
+
+class BestTeamsError(ValueError):
+    """Missing or contradicting inputs (fail closed)."""
+
+
+class LifecycleError(ValueError):
+    """Missing or contradicting lifecycle input (fail closed)."""
+
+
+class DraftBuildError(ValueError):
+    """Raised when a draft cannot be built consistently (fail closed)."""
+
+
+class PlayersReadModelError(RuntimeError):
+    """Inputs are missing or inconsistent (fail closed)."""

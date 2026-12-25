@@ -25,7 +25,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import data_derived_dir  # noqa: E402
-from derived_data_lib.league_lifecycle import LifecycleError  # noqa: E402
+from derived_data_lib.product_errors import LifecycleError  # noqa: E402
 from derived_data_lib.league_schedule_outlook import PRODUCT  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from league_season_index import SeasonIndexError, current_season, manifest  # noqa: E402

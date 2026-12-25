@@ -6,6 +6,8 @@ Shared Derived library so no derivation imports a consumer generator; ``tools/sc
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import ScheduleArchiveError  # noqa: F401 (re-export, read-free module)
+
 import json
 from pathlib import Path
 from typing import Any
@@ -27,10 +29,6 @@ SUPPLEMENTS: dict[int, list[dict[str, Any]]] = {
         }
     ]
 }
-
-
-class ScheduleArchiveError(RuntimeError):
-    """Raised when a canonical schedule cannot be turned into an archive safely."""
 
 
 class TeamRegistry:

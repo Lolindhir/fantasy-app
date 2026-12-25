@@ -31,7 +31,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import canonical_routing  # noqa: E402
 from data_roots import DATA_SOURCE_ROOT, data_derived_dir  # noqa: E402
 from historical_fantasy_scoring import read_json  # noqa: E402
-from derived_data_lib.team_injury_impact import PRODUCT, TeamInjuryImpactError  # noqa: E402
+from derived_data_lib.team_injury_impact import PRODUCT  # noqa: E402
+from derived_data_lib.product_errors import TeamInjuryImpactError  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from league_standings_sources import StandingsSourceError, current_season, load_season_inputs, manifest, manifest_seasons  # noqa: E402
 from app_delivery import Writer, warn  # noqa: E402

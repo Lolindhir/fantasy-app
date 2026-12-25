@@ -6,6 +6,8 @@ prepares the games (pregame projection per team from team-range, pregame chance 
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import SeasonStatisticsError  # noqa: F401 (re-export, read-free module)
+
 import json
 from pathlib import Path
 from typing import Any
@@ -32,10 +34,6 @@ from .historical_pregame_inputs import (
 
 PRODUCT = "season-statistics"
 SCHEMA_VERSION = 3
-
-
-class SeasonStatisticsError(ValueError):
-    """Incomplete or contradicting evidence (fail closed)."""
 
 
 def projected_best_ball(

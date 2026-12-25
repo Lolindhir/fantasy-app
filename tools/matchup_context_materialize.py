@@ -42,17 +42,13 @@ from derived_data_lib.league_lifecycle import LifecycleError  # noqa: E402
 from derived_data_lib.matchup_context import MatchupContextError, resolve_matchups, resolve_playoffs  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from league_standings_sources import StandingsSourceError, current_season, manifest, manifest_seasons  # noqa: E402
+from derived_data_lib.matchup_context_documents import CONTEXT_HISTORY, CURRENT, MATCHUPS, PLAYOFFS, PRODUCT, product_dir, read_document  # noqa: E402,F401
 from derived_data_lib.matchup_projection import compute_matchup_projections  # noqa: E402
 from derived_data_lib.player_week_fantasy_view import load_sleeper_keyed_view  # noqa: E402
 
-PRODUCT = "matchup-context"
 SCHEMA_VERSION = 1
 CURRENT_PRODUCT = "matchup-context-current"
 FIRST_CONTEXT_HISTORY_SEASON = 2022
-MATCHUPS = "matchups.json"
-CONTEXT_HISTORY = "fantasy-game-context.json"
-CURRENT = "current.json"
-PLAYOFFS = "playoffs.json"
 EXPECTED_ERRORS = (MatchupContextError, LifecycleError, StandingsSourceError, LeagueMetadataError)
 
 
@@ -60,19 +56,9 @@ def _warn(title: str, message: str) -> None:
     print(f"::warning title={title}::{message}", file=sys.stderr)
 
 
-def product_dir(out_root: Path, league_id: str, season: int) -> Path:
-    return out_root / PRODUCT / league_id / str(season)
-
-
 def serialize(document: Any) -> str:
     """Deterministic compact JSON; the same bytes the restore probe digests."""
     return json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n"
-
-
-def read_document(out_root: Path, league_id: str, season: int, name: str) -> Any | None:
-    """The persisted document, or None when it was never materialized."""
-    path = product_dir(out_root, league_id, season) / name
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
 def _atomic_write(path: Path, text: str) -> None:

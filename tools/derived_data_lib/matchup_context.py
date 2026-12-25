@@ -11,6 +11,8 @@ Later steps add the FantasyGameContext, the history, the projections and the res
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import MatchupContextError  # noqa: F401 (re-export, read-free module)
+
 import hashlib
 import json
 import re
@@ -32,10 +34,6 @@ from .playoff_series import build_playoff_series, real_seeds_from_standings
 
 UTC = timezone.utc
 NON_STARTER_POSITIONS = ("BN", "IR", "TAXI", "RESERVE")
-
-
-class MatchupContextError(ValueError):
-    """Missing or contradicting matchup input (fail closed)."""
 
 
 # ---------------------------------------------------------------------------------------------------------------------
