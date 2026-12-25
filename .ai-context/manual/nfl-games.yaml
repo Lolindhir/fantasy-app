@@ -60,6 +60,10 @@ temporal:
     (1999 schedules have unknown times) and is preserved as null; no invented
     kickoff instant/timezone or observation timestamp.
   gameTime: nullable-canonical-source-string
+  scheduleIdentity: >
+    Location, Overtime and ESPNGameID (Issue #2021, additive, SchemaVersion stays 1) copy the canonical schedule row values
+    (Location, Overtime, ProviderGameIDs.ESPN) so the Schedule archive generator renders the past-season App schedule from this
+    product without a canonical read (derived_data_lib/nfl_schedule_games.py::build_schedule_from_product). Null stays null.
   kickoffUtc: >
     KickoffUtc (Issue #1572, additive, SchemaVersion stays 1) is the single central conversion of
     canonical GameDay plus Eastern GameTime (America/New_York) to an absolute UTC instant in the form

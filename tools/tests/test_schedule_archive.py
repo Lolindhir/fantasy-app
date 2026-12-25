@@ -18,6 +18,8 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 import schedule_archive as sa  # noqa: E402
+from derived_data_lib.nfl_schedule_canonical import TeamRegistry, build_schedule as canonical_build_schedule
+from derived_data_lib.nfl_schedule_games import build_schedule_from_product  # noqa: E402
 
 TEAMS = {"Teams": [
     {"TeamAbbr": "LA", "Aliases": [{"Alias": "LAR", "Kind": "provider-spelling"}, {"Alias": "STL", "Kind": "historical", "LastSeason": 2015}]},
@@ -80,7 +82,7 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_tree(root, season, games, final)
-            return sa.build_schedule(root, season)
+            return canonical_build_schedule(root, season)
 
     def test_record_shape_provider_spelling_scores_and_sorting(self):
         games = [
@@ -110,7 +112,7 @@ class BuildTests(unittest.TestCase):
             payload["Games"] = []
             path.write_text(json.dumps(payload), encoding="utf-8")
             with self.assertRaises(sa.ScheduleArchiveError):
-                sa.build_schedule(root, 2023)
+                canonical_build_schedule(root, 2023)
 
     def test_duplicate_espn_id_fails_closed(self):
         games = [game("g1", "REG", 1, "2023-09-10", "13:00", "LA", "WAS", "1"),
@@ -126,6 +128,32 @@ class BuildTests(unittest.TestCase):
         self.assertEqual("20230102_BUF@CIN", cancelled[0]["gameID"])
         self.assertEqual("0", cancelled[0]["gameStatusCode"])
         self.assertNotIn("awayPts", cancelled[0])
+
+
+class ProductInputTests(unittest.TestCase):
+    def test_product_input_gives_the_same_records_as_the_canonical_input(self):
+        games = [game("g1", "REG", 1, "2023-09-10", "13:00", "LA", "WAS", "1", Overtime="1"),
+                 game("g2", "SB", 22, "2024-02-11", "18:30", "JAX", "WAS", "2")]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_tree(root, 2023, games, {"g1": True, "g2": False})
+            expected = canonical_build_schedule(root, 2023)
+            product = {"Season": 2023, "Games": [
+                {"GameID": g["GameID"], "GameType": g["GameType"], "Week": g["Week"], "GameDay": g["GameDay"], "GameTime": g["GameTime"],
+                 "AwayTeam": g["AwayTeam"], "HomeTeam": g["HomeTeam"], "AwayScore": g.get("AwayScore"), "HomeScore": g.get("HomeScore"),
+                 "Final": f, "Location": g.get("Location"), "Overtime": g.get("Overtime"), "ESPNGameID": g["ProviderGameIDs"]["ESPN"]}
+                for g, f in ((games[0], True), (games[1], False))]}
+            self.assertEqual(expected, build_schedule_from_product(product, 2023, TeamRegistry(root)))
+
+    def test_product_season_mismatch_and_empty_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            games = [game("g1", "REG", 1, "2023-09-10", "13:00", "LA", "WAS", "1")]
+            make_tree(root, 2023, games, {"g1": True})
+            with self.assertRaises(sa.ScheduleArchiveError):
+                build_schedule_from_product({"Season": 2022, "Games": [{"GameID": "x"}]}, 2023, TeamRegistry(root))
+            with self.assertRaises(sa.ScheduleArchiveError):
+                build_schedule_from_product({"Season": 2023, "Games": []}, 2023, TeamRegistry(root))
 
 
 class FirstNeededSeasonTests(unittest.TestCase):
