@@ -122,7 +122,9 @@ class LeagueFamilyWorkflowPathTests(unittest.TestCase):
         self.assertEqual("data-source/leagues", LEAGUES_LABEL_ROOT)
         self.assertEqual("data-canonical/leagues", LEAGUES_CANONICAL_RELATIVE)
         self.assertEqual("data-source/leagues/L/seasons/2025/matchups/week-3.json", owner.matchup_relpath("L", 2025, 3))
-        self.assertIn('f"{DATA_SOURCE_ROOT}/leagues/{scope.league}', _text("tools/derived_data_lib/league_awards/contracts.py"))
+        from data_roots import NFL_FINALITY_LABEL_ROOT
+        self.assertEqual("data-source/nfl/game-finality", NFL_FINALITY_LABEL_ROOT)
+        self.assertIn('f"{LEAGUES_LABEL_ROOT}/{scope.league}', _text("tools/derived_data_lib/league_awards/contracts.py"))
 
     def test_double_route_fails_closed(self):
         import tempfile
