@@ -15,6 +15,7 @@ from typing import Any
 from data_roots import DATA_SOURCE_ROOT
 import canonical_routing  # noqa: E402
 from derived_data_lib.nfl_games import kickoff_epoch as shared_kickoff_epoch
+from derived_data_lib.nfl_team_registry import NflTeamRegistry
 
 POSTSEASON_TYPES = {"WC", "DIV", "CON", "SB"}
 
@@ -31,39 +32,11 @@ SUPPLEMENTS: dict[int, list[dict[str, Any]]] = {
 }
 
 
-class TeamRegistry:
+class TeamRegistry(NflTeamRegistry):
+    """Registry read from the canonical teams file; the read-free logic lives in nfl_team_registry (Issue #2021)."""
+
     def __init__(self, root: Path) -> None:
-        payload = json.loads(canonical_routing.teams_registry_path(root).read_text(encoding="utf-8"))
-        self.canonical: set[str] = set()
-        self.alias: dict[str, tuple[str, int | None]] = {}
-        self.provider: dict[str, str] = {}
-        for team in payload["Teams"]:
-            abbr = team["TeamAbbr"]
-            self.canonical.add(abbr)
-            for alias in team.get("Aliases", []):
-                self.alias[alias["Alias"]] = (abbr, alias.get("LastSeason"))
-                if alias.get("Kind") == "provider-spelling" and alias.get("LastSeason") is None:
-                    self.provider[abbr] = alias["Alias"]
-
-    def resolve(self, value: str, season: int) -> str:
-        value = value.strip()
-        if not value:
-            raise ScheduleArchiveError("Canonical NFL schedule row has an empty team.")
-        if value in self.canonical:
-            return value
-        hit = self.alias.get(value)
-        if hit is None:
-            raise ScheduleArchiveError(f"Unknown NFL team '{value}'.")
-        team, last_season = hit
-        if last_season is not None and season > last_season:
-            raise ScheduleArchiveError(f"NFL team alias '{value}' is not valid in season {season}.")
-        return team
-
-    def provider_spelling(self, team: str) -> str:
-        return self.provider.get(team, team)
-
-    def cbs_spelling(self, team: str) -> str:
-        return {"JAX": "JAC", "WSH": "WAS"}.get(self.provider_spelling(team), self.provider_spelling(team))
+        super().__init__(json.loads(canonical_routing.teams_registry_path(root).read_text(encoding="utf-8"))["Teams"])
 
 
 def kickoff_epoch(game_day: str, game_time: str | None) -> str | None:

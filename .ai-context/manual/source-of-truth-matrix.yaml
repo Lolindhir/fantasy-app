@@ -2858,10 +2858,6 @@ consumerRoleGate:
       category: app-publisher-source-loader
       reason: "App generator imports a source loader (league_standings_sources, league_history_sources, player_valuation_sources, players_population, team_week_performance_materialize) that reads canonical facts (transitive read, one import level)."
       removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
-    tools/nfl_schedule_app_publish.py:
-      category: app-publisher-source-loader
-      reason: "App generator imports a source loader (league_standings_sources, league_history_sources, player_valuation_sources, players_population, team_week_performance_materialize) that reads canonical facts (transitive read, one import level)."
-      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
     tools/players_app_publish.py:
       category: app-publisher-source-loader
       reason: "App generator imports a source loader (league_standings_sources, league_history_sources, player_valuation_sources, players_population, team_week_performance_materialize) that reads canonical facts (transitive read, one import level)."

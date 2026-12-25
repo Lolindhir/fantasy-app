@@ -29,10 +29,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app_delivery import Writer, load_json, warn  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
-from derived_data_lib.nfl_schedule_games import TeamRegistry  # noqa: E402
+from derived_data_lib.nfl_team_registry import NflTeamRegistry as TeamRegistry  # noqa: E402
 from derived_data_lib.product_errors import ScheduleArchiveError  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
-from league_standings_sources import StandingsSourceError, current_season, league_root, manifest, manifest_seasons  # noqa: E402
+from league_season_index import SeasonIndexError, current_season, manifest, manifest_seasons, team_registry, week_structure  # noqa: E402
 
 SCHEMA_VERSION = 1
 
@@ -41,7 +41,7 @@ class NflScheduleError(ValueError):
     """Raised when the NFL schedule files cannot be rendered safely (fail closed)."""
 
 
-EXPECTED_ERRORS = (NflScheduleError, ScheduleArchiveError, StandingsSourceError, LeagueMetadataError)
+EXPECTED_ERRORS = (NflScheduleError, ScheduleArchiveError, SeasonIndexError, LeagueMetadataError)
 
 
 def fantasy_weeks(structure: dict[str, Any]) -> dict[str, int | None]:
@@ -116,10 +116,7 @@ def season_inputs(repo_root: Path, league_id: str, season: int) -> tuple[dict[st
     product_path = data_derived_dir(repo_root) / "nfl-games" / f"{season}.json"
     if not product_path.is_file():
         raise NflScheduleError(f"nfl-games product missing for {season}; materialize it first")
-    league_path = league_root(repo_root, league_id) / "seasons" / str(season) / "league.json"
-    if not league_path.is_file():
-        raise NflScheduleError(f"canonical league season missing: {league_path}")
-    return load_json(product_path), load_json(league_path).get("WeekStructure") or {}
+    return load_json(product_path), week_structure(repo_root, league_id, season)
 
 
 def leagues(requested: str | None) -> list[str]:
@@ -132,7 +129,7 @@ def leagues(requested: str | None) -> list[str]:
 
 
 def publish(repo_root: Path, league_id: str, scope: str, writer: Writer) -> None:
-    teams = TeamRegistry(repo_root)
+    teams = team_registry(repo_root, league_id)
     data = manifest(repo_root, league_id)
     current = current_season(data)
     if scope in ("current", "all"):
