@@ -62,23 +62,22 @@ class RenderTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
-        profiles = self.root / "data-canonical" / "nfl" / "player-profiles" / "nflverse.json"
-        profiles.parent.mkdir(parents=True, exist_ok=True)
-        profiles.write_text(json.dumps({"SourceDataset": "nflverse.players", "Records": []}), encoding="utf-8")
+        refs = self.root / "data-derived" / "league-player-refs" / f"{LEAGUE}.json"
+        refs.parent.mkdir(parents=True, exist_ok=True)
+        refs.write_text(json.dumps({"Product": "league-player-refs", "SchemaVersion": 1, "Seasons": [], "Canonical": {}}), encoding="utf-8")
 
     def _put(self, season: int, document: dict) -> None:
         path = self.root / "data-derived" / "team-injury-impact" / LEAGUE / f"{season}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(document), encoding="utf-8")
 
-    def _inputs(self):
-        team = {"CanonicalLeagueRosterID": "r1", "TeamID": 7, "Owner": "Owner", "Team": "Team"}
-        return mock.Mock(teams=[team])
+    def _teams(self, *args, **kwargs):
+        return {"r1": {"CanonicalLeagueRosterID": "r1", "TeamID": 7, "Owner": "Owner", "TeamName": "Team"}}
 
     def _patches(self):
         return (mock.patch.object(pub, "manifest", return_value={}), mock.patch.object(pub, "current_season", return_value=2026),
                 mock.patch.object(pub, "manifest_seasons", return_value=[2025, 2026]),
-                mock.patch.object(pub, "load_season_inputs", return_value=self._inputs()))
+                mock.patch.object(pub, "season_teams", side_effect=self._teams))
 
     def test_renders_seasons_with_team_identity_and_leaves_documents_unchanged(self):
         self._put(2025, DOC)
