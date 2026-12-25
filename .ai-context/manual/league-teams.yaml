@@ -44,7 +44,7 @@ contract:
         "TeamName": "<name>", "TeamNameSource": "provider"|"owner-fallback", "TeamAbbr": "<abbr>", "TeamAvatar": "<url>"|null } ] } ]
     }
   order: Seasons ascending, Teams by TeamID.
-  seasonIndex: additive top-level SeasonIndex (CanonicalLeagueID, Provider, CurrentCanonicalLeagueSeasonID, CurrentProviderLeagueID, Seasons with manifest entries and provider Status per season; Issue #2021). Single reader tools/league_season_index.py, fail-closed when missing or stale. Lag note - at a season change the index follows the league-live tick, up to about ten minutes.
+  seasonIndex: additive top-level SeasonIndex (CanonicalLeagueID, Provider, CurrentCanonicalLeagueSeasonID, CurrentProviderLeagueID, Seasons with manifest entries and provider Status per season; Issue #2021). Per season row additionally WeekStructure (canonical league-season week structure, nullable) and top-level NflTeams (NFL team registry rows with aliases, read through tools/league_season_index.py week_structure and team_registry; NFL schedule App publisher, Issue #2021). Single reader tools/league_season_index.py, fail-closed when missing or stale. Lag note - at a season change the index follows the league-live tick, up to about ten minutes.
   nameRule: the provider team name (trimmed); without one "Team <Owner>" with TeamNameSource owner-fallback.
   abbreviationRule: one word the first three letters, two words the first two letters plus the second initial, more words up to three initials; the words "team" and "the" are ignored; without a name T<TeamID> (two digits) or TBD.
   failClosed: a roster referencing an unknown member, an owner mapping that differs from the member, duplicate member or roster IDs, a missing Sleeper mapping or a missing display name stop the build.
