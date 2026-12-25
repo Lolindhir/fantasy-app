@@ -35,17 +35,17 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app_delivery import Writer, load_json, warn  # noqa: E402
-from league_standings_sources import history_matchup_seasons  # noqa: E402
+from league_season_index import history_matchup_seasons  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data import BEST_TEAMS, PLAYER_SEASON_POINTS, best_teams_history_path, league_teams_path  # noqa: E402
 from derived_data_lib.best_teams import BestTeamsError  # noqa: E402
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver  # noqa: E402
 from derived_data_lib.models.best_team.v1 import CANDIDATE_COUNTER, SCOPE_LEAGUE  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
-from league_standings_sources import StandingsSourceError, current_season, manifest  # noqa: E402
+from league_season_index import SeasonIndexError, current_season, manifest  # noqa: E402
 from players_population import sized_headshot  # noqa: E402
 
-EXPECTED_ERRORS = (BestTeamsError, StandingsSourceError, LeagueMetadataError, OSError, ValueError, KeyError)
+EXPECTED_ERRORS = (BestTeamsError, SeasonIndexError, LeagueMetadataError, OSError, ValueError, KeyError)
 
 
 def leagues(requested: str | None) -> list[str]:

@@ -28,7 +28,7 @@ from data_roots import data_derived_dir  # noqa: E402
 from derived_data_lib.league_lifecycle import LifecycleError  # noqa: E402
 from derived_data_lib.league_schedule_outlook import PRODUCT  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
-from league_standings_sources import StandingsSourceError, current_season, manifest  # noqa: E402
+from league_season_index import SeasonIndexError, current_season, manifest  # noqa: E402
 from app_delivery import Writer, warn  # noqa: E402
 
 INDEX_PRODUCT = "league-schedule-outlook-index"
@@ -38,7 +38,7 @@ class ScheduleOutlookPublishError(ValueError):
     """The persisted product is missing or inconsistent; nothing is published."""
 
 
-EXPECTED_ERRORS = (ScheduleOutlookPublishError, LifecycleError, StandingsSourceError, LeagueMetadataError)
+EXPECTED_ERRORS = (ScheduleOutlookPublishError, LifecycleError, SeasonIndexError, LeagueMetadataError)
 
 
 def latest_snapshot(out_root: Path, league_id: str, season: int) -> dict[str, Any]:

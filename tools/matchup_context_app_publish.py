@@ -36,10 +36,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from league_metadata import data_meta_root, default_league_id  # noqa: E402
 
 from app_delivery import Writer, load_json, warn  # noqa: E402
-from league_standings_sources import history_matchup_seasons  # noqa: E402
+from league_season_index import history_matchup_seasons  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data_lib.matchup_context import MatchupContextError  # noqa: E402
-from league_standings_sources import current_season, manifest  # noqa: E402
+from league_season_index import current_season, manifest  # noqa: E402
 from matchup_context_materialize import CONTEXT_HISTORY, CURRENT, EXPECTED_ERRORS, MATCHUPS, PLAYOFFS, read_document  # noqa: E402
 
 FIRST_CONTEXT_HISTORY_SEASON = 2022
