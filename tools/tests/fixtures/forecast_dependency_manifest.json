@@ -1209,6 +1209,15 @@
       "note": "Persisted season index of league-teams read by App publishers (Issue 2021); never a producer input."
     },
     {
+      "id": "app-player-id-bridge",
+      "root": "derived",
+      "pattern": "player-id-bridge/*.json",
+      "reader": "tools/derived_data_lib/player_id_bridge.py:load_bridge",
+      "caller": null,
+      "role": "delivery",
+      "note": "Persisted CanonicalPlayerID to Sleeper ID bridge read by the PlayerWeekFantasy view (Issue 2021); never a producer input."
+    },
+    {
       "id": "app-player-refs",
       "root": "derived",
       "pattern": "league-player-refs/*.json",

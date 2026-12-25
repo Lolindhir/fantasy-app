@@ -3880,3 +3880,23 @@ decisions:
       negative:
         - The mark follows the performance so far; a short evidence window is flagged early and a pick can change its mark later.
         - Basis B ends with the first trade or drop and does not follow what the trade partner made of the player (see the trade review).
+
+  - id: ADR-116
+    title: The player ID bridge (CanonicalPlayerID to Sleeper ID) is a Shared Derived product
+    status: accepted
+    context: >-
+      The PlayerWeekFantasy App publisher and the matchup-context materializer built the bridge from the canonical identities and the Sleeper platform
+      snapshot themselves, which kept them on the consumer-role-gate exception list (Issue #2021). The league-player-refs product covers only players in
+      matchup rosters, not free agents that PlayerWeekFantasy also contains.
+    decision: >-
+      A persisted product data-derived/player-id-bridge/<CanonicalLeagueID>.json holds the active CanonicalPlayerID to Sleeper player_id mapping (identical for
+      every league, per-league file for uniform wiring) with the SHA-256 of its two canonical inputs. It is written by the existing writers league-live.yml and
+      update-history.yml through tools/derived_data.py materialize before the consumers (new write prefix, elevated effect, release by the Opus reviewer under
+      Robert's delegation for #2021). The builder logic and its fail-closed checks are unchanged. Rollback: remove the prefix and the materializer call from both
+      workflows and restore the direct bridge in player_week_fantasy_view.load_sleeper_keyed_view.
+    consequences:
+      positive:
+        - Publishers read only data-derived products; one implementation of the bridge.
+      negative:
+        - A changed identity reaches the consumers only after the next materialization (at most one League Live tick).
+
