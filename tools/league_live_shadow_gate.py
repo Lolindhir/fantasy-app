@@ -225,9 +225,8 @@ def audit_draft_content(repo_root: Path, league_id: str) -> dict[str, Any]:
     root = str(Path(__file__).resolve().parents[1])
     if root not in sys.path:
         sys.path.insert(0, root)
-    from tools.league_history_app_publish import (
-        _difference, build_history, load_inputs, render, verified_product_history,
-    )
+    from tools.league_history_app_publish import _difference, render
+    from tools.league_history_witness import build_history, load_inputs, verified_product_history
 
     result: dict[str, Any] = {
         "schemaVersion": SCHEMA, "mode": "offline-draft-content",

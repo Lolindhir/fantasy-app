@@ -320,3 +320,12 @@ weeklyDerivedPublication:
   exclusions: >-
     No new workflow, cron, source/model policy, App contract, historical
     PlayerWeekFantasy/TeamWeekPerformance writer or UI activation.
+
+consumerWitness:
+  issue: 2021
+  rule: >-
+    tools/league_history_app_publish.py reads only the persisted league-transactions and league-drafts products. The canonical parity proof (Issue #1319)
+    is the non-consumer step tools/league_history_witness.py verify, which runs directly before every publisher call in league-live.yml and update-history.yml,
+    rebuilds the history from canonical facts, data-meta and the manual overlay and requires exact equality of content, contract versions and season sets.
+    A leftover season file without a canonical counterpart (for example after data-meta shrinks the future-draft horizon) blocks publication until it is
+    removed by a normal commit. PlayerRefs of the products are not compared by the witness (unchanged from before).

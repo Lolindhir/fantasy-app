@@ -1070,11 +1070,11 @@ class DraftContentAuditTests(unittest.TestCase):
             data.mkdir(parents=True)
             (data / "Drafts.json").write_text(json.dumps(drafts), encoding="utf-8")
             (data / "League.json").write_text(json.dumps({"Teams": teams}), encoding="utf-8")
-            with patch("tools.league_history_app_publish.load_inputs",
+            with patch("tools.league_history_witness.load_inputs",
                        return_value=SimpleNamespace(league_year=2026)), patch(
-                       "tools.league_history_app_publish.build_history",
+                       "tools.league_history_witness.build_history",
                        return_value=SimpleNamespace(unresolved=[])), patch(
-                       "tools.league_history_app_publish.verified_product_history",
+                       "tools.league_history_witness.verified_product_history",
                        return_value=(object(), None)), patch(
                        "tools.league_history_app_publish.render",
                        return_value={"Drafts": {"current": drafts}}):
@@ -1092,11 +1092,11 @@ class DraftContentAuditTests(unittest.TestCase):
 
     def test_offline_audit_missing_future_derived_partition_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("tools.league_history_app_publish.load_inputs",
+            with patch("tools.league_history_witness.load_inputs",
                        return_value=SimpleNamespace(league_year=2026)), patch(
-                       "tools.league_history_app_publish.build_history",
+                       "tools.league_history_witness.build_history",
                        return_value=SimpleNamespace(unresolved=[])), patch(
-                       "tools.league_history_app_publish.verified_product_history",
+                       "tools.league_history_witness.verified_product_history",
                        side_effect=ValueError("Stale Shared Derived league-drafts/2031")):
                 result = shadow.audit_draft_content(Path(tmp), "nfl-reise")
                 self.assertEqual("blocked", result["status"])

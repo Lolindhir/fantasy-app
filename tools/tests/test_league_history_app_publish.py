@@ -1,7 +1,7 @@
 """Tests for the League history consumer generator (Issue #999 step 4).
 
 The exact comparison against the committed public/data files is the command
-`python3 tools/league_history_app_publish.py compare`; it is deliberately not a unit test because the
+`python3 tools/league_history_witness.py compare`; it is deliberately not a unit test because the
 committed App files and the canonical sources are refreshed by different workflows and can differ for a
 few minutes. These tests pin the presentation rules with constructed leagues.
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ if str(TOOLS) not in sys.path:
 
 from derived_data_lib.league_history import HistoryResult  # noqa: E402
 import league_history_app_publish as publish  # noqa: E402
+import league_history_witness as witness  # noqa: E402
 from test_league_drafts import CONFIGS, TEAMS, build, provider_draft, standings  # noqa: E402
 from derived_data_lib.league_drafts import build_drafts  # noqa: E402
 
@@ -155,7 +157,7 @@ class HistoricalReferenceDeliveryTests(unittest.TestCase):
         inputs = load_inputs(root, "nfl-reise")
         history = build_history(inputs)
         self.assertFalse(history.unresolved)
-        references = publish.build_player_references(root, "nfl-reise", history)
+        references = witness.build_player_references(root, "nfl-reise", history)
         rendered = publish.render(history, inputs.league_year, references)
 
         tyreek = [
@@ -274,7 +276,7 @@ class PersistedSharedDerivedReadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._write_products(root)
-            persisted, refs = publish.verified_product_history(root, "nfl-reise", self.history)
+            persisted, refs = witness.verified_product_history(root, "nfl-reise", self.history)
             delivered = publish.render(persisted, 2026, refs)
             current_picks = {
                 p["PickKey"]: p["CurrentOwnerRosterID"]
@@ -286,7 +288,7 @@ class PersistedSharedDerivedReadTests(unittest.TestCase):
             self.assertIn(2028, persisted.drafts)  # dynamic future horizon
             self.assertEqual([], persisted.transactions[2026])
             # Unchanged persisted docs yield byte-identical App payloads.
-            unchanged, unchanged_refs = publish.verified_product_history(root, "nfl-reise", self.history)
+            unchanged, unchanged_refs = witness.verified_product_history(root, "nfl-reise", self.history)
             self.assertEqual(delivered, publish.render(unchanged, 2026, unchanged_refs))
 
     def test_stale_2027_product_blocks_newer_consumer_publication(self):
@@ -303,7 +305,7 @@ class PersistedSharedDerivedReadTests(unittest.TestCase):
                     p["CurrentOwnerRosterID"] = 5
             path.write_text(json.dumps(stale))
             with self.assertRaisesRegex(ValueError, "Stale Shared Derived league-drafts"):
-                publish.verified_product_history(root, "nfl-reise", self.history)
+                witness.verified_product_history(root, "nfl-reise", self.history)
 
     def test_missing_future_year_or_invalid_contract_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -312,10 +314,10 @@ class PersistedSharedDerivedReadTests(unittest.TestCase):
             missing = root / "data-derived/league-drafts/nfl-reise/2028.json"
             missing.unlink()
             with self.assertRaises(FileNotFoundError):
-                publish.verified_product_history(root, "nfl-reise", self.history)
+                witness.verified_product_history(root, "nfl-reise", self.history)
             self._write_products(root, corrupt=("league-drafts", 2027))
             with self.assertRaisesRegex(ValueError, "Invalid Shared Derived"):
-                publish.verified_product_history(root, "nfl-reise", self.history)
+                witness.verified_product_history(root, "nfl-reise", self.history)
 
     def test_verifier_rejects_a_stale_transactions_version_and_accepts_it_after_rematerialization(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -326,10 +328,45 @@ class PersistedSharedDerivedReadTests(unittest.TestCase):
             stale["ContractVersion"] = 2
             path.write_text(json.dumps(stale), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Invalid Shared Derived league-transactions"):
-                publish.verified_product_history(root, "nfl-reise", self.history)
+                witness.verified_product_history(root, "nfl-reise", self.history)
             stale["ContractVersion"] = 3  # what the self-heal refresh writes
             path.write_text(json.dumps(stale), encoding="utf-8")
-            publish.verified_product_history(root, "nfl-reise", self.history)
+            witness.verified_product_history(root, "nfl-reise", self.history)
+
+
+class PersistedLoaderAndWitnessTests(unittest.TestCase):
+    """The publisher reads only products; the canonical parity proof is the separate fail-closed witness (Issue #2021)."""
+
+    def test_publisher_and_witness_modules_keep_the_read_boundary(self):
+        source = (TOOLS / "league_history_app_publish.py").read_text(encoding="utf-8")
+        for forbidden in ("load_inputs", "build_history", "league_history_sources", "canonical_routing"):
+            self.assertNotIn(forbidden, source)
+        self.assertIn("load_inputs", (TOOLS / "league_history_witness.py").read_text(encoding="utf-8"))
+
+    def test_loader_reads_the_same_content_as_the_witness_verified_history(self):
+        case = PersistedSharedDerivedReadTests("test_2026_trade_is_delivered_from_persisted_future_drafts")
+        case.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            case._write_products(root)
+            verified, _ = witness.verified_product_history(root, "nfl-reise", case.history)
+            loaded, _ = publish.load_persisted_history(root, "nfl-reise")
+            self.assertEqual(verified.transactions, loaded.transactions)
+            self.assertEqual(verified.drafts, loaded.drafts)
+
+    def test_loader_fails_closed_on_missing_or_invalid_products(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "history missing"):
+                publish.load_persisted_history(Path(directory), "nfl-reise")
+
+    def test_witness_runs_directly_before_every_publisher_call(self):
+        for name in ("league-live.yml", "update-history.yml"):
+            workflow = (TOOLS.parent / ".github/workflows" / name).read_text(encoding="utf-8")
+            calls = workflow.count("league_history_app_publish.py write --fail-on-error")
+            self.assertGreaterEqual(calls, 1)
+            for match in re.finditer(r"python3 tools/league_history_app_publish\.py write --fail-on-error", workflow):
+                before = workflow[:match.start()].rstrip()
+                self.assertTrue(before.endswith("league_history_witness.py verify &&"), name)
 
 
 class WeeklyLeagueDerivedPublicationTests(unittest.TestCase):
