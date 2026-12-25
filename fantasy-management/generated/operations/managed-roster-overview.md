@@ -6,10 +6,10 @@ Taxi phase: `locked`
 
 ## Roster status
 
-- Active: **30 / 30** (delta +0)
+- Active: **29 / 30** (delta +1)
 - Taxi: **2 / 2**; binding: **yes**
 - Reserve: **5 / 5**
-- Startable Skill Pool: **18 / 10** (margin +8)
+- Startable Skill Pool: **17 / 10** (margin +7)
 - General churn target: **2**; active general churn: **0**; status: `review_required`
 - Comparison boundary candidates: **4**; decision readiness: `review_required`
 
@@ -19,7 +19,7 @@ Taxi phase: `locked`
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | K | 1 | 1 | 1 | 0 | 0 | 1 | 1 | preferred_met |
 | QB | 5 | 3 | 2 | 2 | 0 | 3 | 4 | floor_met_below_preferred |
-| RB | 10 | 10 | 2 | 7 | 2 | – | – | pool_managed |
+| RB | 9 | 9 | 2 | 6 | 2 | – | – | pool_managed |
 | TE | 4 | 4 | 2 | 4 | 0 | 3 | 4 | preferred_met |
 | WR | 17 | 12 | 2 | 7 | 1 | – | – | pool_managed |
 
@@ -36,7 +36,6 @@ Taxi phase: `locked`
 | RB | Breece Hall | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Cam Skattebo | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | Chase Brown | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
-| RB | D'Andre Swift | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | Dylan Sampson | active | backup | hold | coverage_reserve | positional_coverage | no | no |
 | RB | Jeremiyah Love | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Jonathon Brooks | active | prospect | conditional | development | development | yes | no |

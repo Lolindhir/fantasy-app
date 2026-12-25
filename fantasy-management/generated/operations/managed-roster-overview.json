@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
   "generated_at": "2026-12-25T04:22:02.988442Z",
-  "input_fingerprint": "ecae748dbc80ca155baac5c515f843c8060aa1c3820bd1db69c5e3ec48eddac8",
+  "input_fingerprint": "03effebf9da0028bfb52c13fceebed9295d07f50c57d9dafa36ed0edc5b46713",
   "sources": [
     {
       "id": "canonical_league_settings",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "54b2fee20341f820d356bd619a4774d74ba93405055ef028e84d09b4e11744b4"
+      "content_sha256": "aa5920bced5495144c768daa3b30d1256e365d4d03f0e1020f7e6580842c134f"
     },
     {
       "id": "roster_evaluation_state",
@@ -54,17 +54,17 @@
     "team_id": 1,
     "name": "Mighty Giants",
     "abbreviation": "MiG",
-    "held_player_count": 37
+    "held_player_count": 36
   },
   "structure": {
     "capacity": {
       "regular_active_capacity": 30,
-      "current_active_count": 30,
+      "current_active_count": 29,
       "taxi_slots": 2,
       "current_taxi_count": 2,
       "reserve_slots": 5,
       "current_reserve_count": 5,
-      "hard_active_delta": 0
+      "hard_active_delta": 1
     },
     "lineup": {
       "fixed_starters": {
@@ -118,10 +118,10 @@
       },
       "RB": {
         "fixed_starter_requirement": 2,
-        "held_count": 10,
-        "current_active_count": 10,
-        "effective_prelock_or_locked_count": 10,
-        "startable_count": 7,
+        "held_count": 9,
+        "current_active_count": 9,
+        "effective_prelock_or_locked_count": 9,
+        "startable_count": 6,
         "backup_count": 2,
         "coverage_floor": null,
         "preferred_coverage": null,
@@ -157,17 +157,12 @@
         "TE"
       ],
       "required_skill_lineup_slots": 10,
-      "startable_skill_pool": 18,
-      "skill_pool_margin": 8,
+      "startable_skill_pool": 17,
+      "skill_pool_margin": 7,
       "startable_players": [
         {
           "player_id": "4866",
           "name": "Saquon Barkley",
-          "position": "RB"
-        },
-        {
-          "player_id": "6790",
-          "name": "D'Andre Swift",
           "position": "RB"
         },
         {
@@ -862,69 +857,6 @@
         "fantasypros_position_rank": "RB18",
         "fantasycalc_overall_rank": 79,
         "fantasycalc_value": 2670
-      },
-      "coverage_role": "fixed_starter_pool",
-      "coverage_protected": false,
-      "comparison_boundary_eligible": false,
-      "potential_comparison_boundary_after_taxi_reassignment": false,
-      "churn_eligible": false,
-      "potential_churn_after_taxi_reassignment": false
-    },
-    {
-      "player_id": "6790",
-      "name": "D'Andre Swift",
-      "position": "RB",
-      "nfl_team": "CHI",
-      "roster_area": "active",
-      "roster_sections": [
-        "roster"
-      ],
-      "is_current_active": true,
-      "is_current_taxi": false,
-      "is_current_reserve": false,
-      "roster_role": "starter_rotation",
-      "roster_security": "strong_hold",
-      "structural_function": "starter_core",
-      "classification": {
-        "roster_role": "starter_rotation",
-        "roster_security": "strong_hold",
-        "boundary_priority": null,
-        "confidence": "high",
-        "source": "fantasy-management/analyses/2026/roster/2026-11-14-roster-role-security-recheck.md",
-        "source_as_of": "2026-11-14",
-        "user_override": false,
-        "notes": [
-          "Etablierter Bears-Lead-Back mit verbleibender Starterproduktion und mittelfristigem Trade-Wert. Nachhaltige NFL-Rolle und Alters-/Konkurrenzrisiko begründen Strong Hold unabhängig von Bye Weeks."
-        ],
-        "evidence": [],
-        "review_status": "seeded_manual"
-      },
-      "app_data": {
-        "status": "Active",
-        "age": 27.9,
-        "years_experience": 7,
-        "salary": 21631753,
-        "salary_projected": 25614903,
-        "is_free_agent": false
-      },
-      "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
-        "reported_date": null,
-        "return_date": null,
-        "external_verification_priority": "routine",
-        "limitations": [
-          "A missing structured signal is not proof of full health.",
-          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
-        ]
-      },
-      "market": {
-        "fantasypros_overall_rank": 75,
-        "fantasypros_position_rank": "RB19",
-        "fantasycalc_overall_rank": 73,
-        "fantasycalc_value": 2838
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
