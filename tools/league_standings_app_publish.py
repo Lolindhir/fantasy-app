@@ -26,7 +26,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import DATA_DERIVED_ROOT  # noqa: E402
-import league_standings_sources as standings_sources  # noqa: E402
+import league_season_index as standings_sources  # noqa: E402
 from derived_data_lib.models.standings.v1 import format_win_percentage  # noqa: E402
 from derived_data import LEAGUE_STANDINGS, build_league_standings, league_history_path  # noqa: E402
 from league_metadata import (data_meta_root, default_league_id, list_league_ids,  # noqa: E402

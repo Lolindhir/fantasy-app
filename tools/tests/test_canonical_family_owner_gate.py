@@ -37,7 +37,6 @@ OWNER_FILES = {"canonical_routing.py", "data_roots.py"}
 
 # (relative path under tools/, family) -> reason
 BASELINE: dict[tuple[str, str], str] = {
-    ("derived_data_lib/league_awards/partitions.py", "game-finality"): "label",
     ("derived_data_lib/weekly_recaps.py", "game-finality"): "label",
     ("team_week_performance_sources.py", "game-finality"): "label",
     ("provider_mapping_store.py", "identities"): "shard-owner",
