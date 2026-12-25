@@ -653,6 +653,16 @@ dataSources:
       come from TeamSeasons.json in the version of the trade season. Written only on semantic difference by the weekly update-history run; no consumer-side
       selection, grade or winner.
 
+  draftReview:
+    path: public/data/DraftReview.json
+    generator: tools/draft_review_app_publish.py
+    contract: .ai-context/manual/league-draft-review.yaml
+    category: generated-output
+    role: Neutral review of every draft pick (Steal/Bust per position group, all seasons)
+    description: >
+      Direct App delivery of the persisted Shared Derived league-draft-review product (ADR-115, Issue #2030); a consumer joins the picks by PickKey.
+      Written only on semantic difference by the weekly update-history run; no consumer-side selection, grade or winner.
+
   playerAwardHistory:
     path: public/data/PlayerAwardHistory.json
     generator: tools/weekly_recaps_app_publish.py

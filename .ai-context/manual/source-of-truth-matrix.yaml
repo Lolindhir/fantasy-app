@@ -1239,6 +1239,11 @@ consumerReadClassification:
         legacy:TradeReview: app-output-owner
         legacy:Timestamps: app-output-owner
       note: 'Consumer generator of the trade review (Issue #1910, ADR-106). write renders TradeReview.json from the persisted Shared Derived product league-trade-review (materialized beforehand by derived_data.py materialize --product league-trade-review), only on a semantic difference. It reads the existing App file only to detect that difference and updates the TradeReview key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+    tools/draft_review_app_publish.py:
+      reads:
+        legacy:DraftReview: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of the draft review (Issue #2030, ADR-115). write renders DraftReview.json from the persisted Shared Derived product league-draft-review (materialized beforehand by derived_data.py materialize --product league-draft-review), only on a semantic difference. It reads the existing App file only to detect that difference and updates the DraftReview key of Timestamps.json (app-output-owner). No value is computed or selected here.'
     tools/best_teams_app_publish.py:
       reads:
         legacy:BestTeams: app-output-owner

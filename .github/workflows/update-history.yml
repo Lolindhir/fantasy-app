@@ -45,6 +45,7 @@ jobs:
           --path data-derived/league-player-refs
           --path data-derived/player-id-bridge
           --path data-derived/league-trade-review
+          --path data-derived/league-draft-review
           --path data-derived/league-schedule-outlook
           --path data-derived/matchup-context
           --path data-derived/weekly-recaps
@@ -94,6 +95,9 @@ jobs:
            { python3 tools/derived_data.py materialize --product league-trade-review > /dev/null &&
              python3 tools/trade_review_app_publish.py write ||
              echo "::warning title=league-trade-review not published::kept the last product and App file"; } &&
+           { python3 tools/derived_data.py materialize --product league-draft-review > /dev/null &&
+             python3 tools/draft_review_app_publish.py write ||
+             echo "::warning title=league-draft-review not published::kept the last product and App file"; } &&
            pwsh ./public/requests/RequestPastSeasonsIndex.ps1'
 
       - name: Rebuild and publish Drafts-only data (manual)
