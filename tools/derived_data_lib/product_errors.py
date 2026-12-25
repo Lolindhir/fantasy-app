@@ -10,6 +10,10 @@ class LeagueTeamsError(ValueError):
     """Incomplete or contradicting canonical member/roster evidence (fail closed)."""
 
 
+class DraftReviewError(ValueError):
+    """Contradicting or incomplete evidence for the draft review (fail closed)."""
+
+
 class TradeReviewError(ValueError):
     """Contradicting or incomplete evidence for the trade review (fail closed)."""
 

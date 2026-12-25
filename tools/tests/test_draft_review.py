@@ -1,0 +1,140 @@
+"""Fast tests of the league-draft-review rules (Issue #2030) with constructed drafts; no real player, league or threshold value is hard-wired."""
+from __future__ import annotations
+
+import sys
+import unittest
+from decimal import Decimal
+from fractions import Fraction
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
+
+from derived_data_lib.draft_review import (  # noqa: E402
+    FATE_HELD, FATE_NOT_ROSTERED, FATE_TRADED, STATE_MARKED, STATE_NO_GAMES, STATE_SMALL_GROUP, Inputs, SeasonInfo, compute,
+)
+from derived_data_lib.models.registry import get_model  # noqa: E402
+from league_matchup_roster_sources import WeekRoster  # noqa: E402
+
+MODEL = get_model("draft-review-v1", "draft-review")
+S = 2026
+WINDOW = 4
+MIN_GROUP = MODEL.PARAMS["MinGroupSize"]
+
+
+def pick(n, sleeper, roster=1, status="Picked"):
+    return {"PickKey": f"{S}_Rookie_P{n}", "OverallPick": n, "Round": 1 + (n - 1) // 6, "CurrentOwnerRosterID": roster, "PlayerID": sleeper, "Status": status}
+
+
+def build(players, *, complete=False, byes=None, extra_availability=None, transactions=(), lookup=None, scored=None):
+    """players: {sleeper: (position, points per week, weeks played)}; picks follow insertion order."""
+    refs, drafts_picks, table, avail = {}, [], {}, {}
+    for number, (sleeper, (position, per_week, played)) in enumerate(players.items(), start=1):
+        cid = f"C{sleeper}"
+        refs[sleeper] = {"CanonicalPlayerID": cid, "Name": f"Player {sleeper}", "Position": position}
+        drafts_picks.append(pick(number, sleeper))
+        table[cid] = per_week
+        avail[cid] = [{"Week": w, "Team": "AAA", "GameType": "REG", "Played": w <= played, "State": "played" if w <= played else "not-played"}
+                      for w in range(1, WINDOW + 1)] if played is not None else []
+    draft = {"DraftKey": f"{S}_Rookie", "Season": str(S), "DraftType": "Rookie", "Status": "Complete", "SleeperStartTime": 1000, "Picks": drafts_picks}
+    inputs = Inputs(
+        drafts=[draft, {"DraftKey": f"{S + 1}_Rookie", "Season": str(S + 1), "Status": "Virtual", "Picks": [pick(1, "x", status="Open")]}],
+        refs=refs, transactions=list(transactions), seasons={S: SeasonInfo(WINDOW, complete)},
+        points=lambda season, week: {cid: Decimal(str(value)) for cid, value in table.items()},
+        availability=lambda season: {**avail, **(extra_availability or {})}, byes=lambda season: byes or {},
+        scored_weeks=scored if scored is not None else [(S, w) for w in range(1, WINDOW + 1)],
+        lookup=lookup or (lambda week: None))
+    return {p["PlayerID"]: p for d in compute(inputs, MODEL) for p in d["Picks"]}, compute(inputs, MODEL)
+
+
+class ModelRules(unittest.TestCase):
+    def test_value_is_exact_and_needs_a_group(self):
+        self.assertEqual(Fraction(100), MODEL.value_fraction(5, 1, 5))
+        self.assertEqual(Fraction(-100), MODEL.value_fraction(1, 5, 5))
+        self.assertIsNone(MODEL.value_fraction(1, 1, MIN_GROUP - 1))
+
+    def test_mark_needs_threshold_and_place_difference(self):
+        steal, bust = MODEL.PARAMS["StealValue"], MODEL.PARAMS["BustValue"]
+        self.assertEqual(MODEL.STEAL, MODEL.mark_of(Fraction(steal), 10, 10 - MODEL.PARAMS["MinPlaceDifference"]))
+        self.assertIsNone(MODEL.mark_of(Fraction(steal), 10, 10 - MODEL.PARAMS["MinPlaceDifference"] + 1))
+        self.assertEqual(MODEL.BUST, MODEL.mark_of(Fraction(bust), 3, 3 + MODEL.PARAMS["MinPlaceDifference"]))
+        self.assertIsNone(MODEL.mark_of(Fraction(steal) - 1, 10, 1))
+        self.assertIsNone(MODEL.mark_of(None, 1, 1))
+
+
+class DraftReview(unittest.TestCase):
+    def qb_draft(self, **kwargs):
+        players = {"1": ("QB", 1, 4), "2": ("QB", 2, 4), "3": ("QB", 3, 4), "4": ("QB", 4, 4), "5": ("QB", 5, 4)}
+        return build(players, **kwargs)
+
+    def test_steal_bust_and_neutral_in_one_position_group(self):
+        picks, _ = self.qb_draft()
+        self.assertEqual("steal", picks["5"]["Review"]["Mark"])
+        self.assertEqual("bust", picks["1"]["Review"]["Mark"])
+        self.assertIsNone(picks["3"]["Review"]["Mark"])
+        self.assertEqual((5, 1, 5), (picks["5"]["Review"]["PickRank"], picks["5"]["Review"]["PerformanceRank"], picks["5"]["Review"]["GroupSize"]))
+        self.assertEqual(STATE_MARKED, picks["5"]["Review"]["State"])
+
+    def test_virtual_draft_without_picks_is_skipped(self):
+        _, drafts = self.qb_draft()
+        self.assertEqual([f"{S}_Rookie"], [d["DraftKey"] for d in drafts])
+
+    def test_small_group_gets_no_marks(self):
+        players = {str(i): ("RB", i, 4) for i in range(1, MIN_GROUP)}
+        picks, _ = build(players)
+        self.assertTrue(all(p["Review"]["State"] == STATE_SMALL_GROUP and p["Review"]["Mark"] is None and p["Review"]["Value"] is None for p in picks.values()))
+
+    def test_player_without_a_game_has_no_mark_and_no_zero_value(self):
+        players = {"1": ("QB", 1, 4), "2": ("QB", 2, 4), "3": ("QB", 3, 4), "4": ("QB", 4, 4), "9": ("QB", 0, 0)}
+        picks, _ = build(players)
+        review = picks["9"]["Review"]
+        self.assertEqual((STATE_NO_GAMES, None, None, None), (review["State"], review["Mark"], review["Value"], review["Points"]["PerGamePlayed"]))
+        self.assertEqual(4, picks["4"]["Review"]["GroupSize"])  # the group counts only members with games
+
+    def test_missed_games_count_against_points_per_potential_game(self):
+        players = {"1": ("WR", 10, 4), "2": ("WR", 10, 2), "3": ("WR", 1, 4)}
+        picks, _ = build(players)
+        full, half = picks["1"]["Review"]["Points"], picks["2"]["Review"]["Points"]
+        self.assertEqual((4, 4), (full["GamesPlayed"], full["PotentialGames"]))
+        self.assertEqual((2, WINDOW), (half["GamesPlayed"], half["PotentialGames"]))
+        self.assertEqual(full["PerPotentialGame"], full["PerGamePlayed"])
+        self.assertEqual(half["PerGamePlayed"], half["PerPotentialGame"] * 2)  # same points over half the games played, missed games count
+
+    def test_bye_week_inside_the_window_is_no_potential_game(self):
+        picks, _ = build({"1": ("TE", 5, 3), "2": ("TE", 4, 3), "3": ("TE", 3, 3)}, byes={"AAA": 2})
+        self.assertEqual(WINDOW - 1, picks["1"]["Review"]["Points"]["PotentialGames"])
+
+    def test_early_until_the_draft_season_is_complete_and_history_has_one_entry_per_season(self):
+        picks, _ = self.qb_draft()
+        self.assertTrue(picks["5"]["Review"]["Early"])
+        self.assertEqual(1, picks["5"]["Review"]["SeasonsEvaluated"])
+        self.assertEqual(1, len(picks["5"]["Review"]["History"]))
+        done, _ = self.qb_draft(complete=True)
+        self.assertFalse(done["5"]["Review"]["Early"])
+
+    def test_profile_is_descriptive(self):
+        _, drafts = self.qb_draft()
+        qb = drafts[0]["Profile"]["Positions"][0]
+        self.assertEqual(("QB", 5, 1, 3, 5), (qb["Position"], qb["Count"], qb["EarliestPick"], qb["MedianPick"], qb["LatestPick"]))
+
+    def test_points_for_the_drafting_team_follow_the_matchup_roster_and_end_with_a_trade(self):
+        def lookup(week):
+            season, number = week
+            players = frozenset({"5"}) if number <= 2 else frozenset()
+            return {1: WeekRoster(1, players, players, {"5": 5.0} if players else {})}
+        trade = {"TransactionID": "77", "Type": "trade", "Status": "complete", "Season": str(S), "EffectiveAt": 2000, "LeagueWeek": 3,
+                 "WeekPhase": "regular", "Drops": {"5": 1}}
+        picks, _ = self.qb_draft(transactions=[trade], lookup=lookup)
+        team = picks["5"]["ForDraftingTeam"]
+        self.assertEqual((FATE_TRADED, 10.0, 2), (team["Fate"], team["Points"], team["RosteredWeeks"]))
+        self.assertEqual({"TransactionID": "77", "Season": str(S), "LeagueWeek": 3, "WeekPhase": "regular"}, team["TradedAt"])
+        self.assertEqual(5 * WINDOW, picks["5"]["Review"]["Points"]["Total"])  # A counts for any team
+
+    def test_never_rostered_has_no_points_and_a_held_player_keeps_counting(self):
+        picks, _ = self.qb_draft(lookup=lambda week: {1: WeekRoster(1, frozenset({"4"}), frozenset(), {"4": 1.0})})
+        self.assertEqual((FATE_NOT_ROSTERED, None), (picks["5"]["ForDraftingTeam"]["Fate"], picks["5"]["ForDraftingTeam"]["Points"]))
+        self.assertEqual((FATE_HELD, 4.0), (picks["4"]["ForDraftingTeam"]["Fate"], picks["4"]["ForDraftingTeam"]["Points"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

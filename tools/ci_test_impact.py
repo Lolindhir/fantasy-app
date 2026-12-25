@@ -272,6 +272,7 @@ CONTRACT_ROUTES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "league-awards.yaml": (frozenset(), frozenset()),
     "league-history.yaml": (frozenset(), frozenset()),
     "league-lifecycle.yaml": (frozenset(), frozenset()),
+    "league-draft-review.yaml": (frozenset(), frozenset()),
     "league-metadata.yaml": (frozenset(), frozenset()),
     "league-records.yaml": (frozenset(), frozenset()),
     "league-rivalry.yaml": (frozenset(), frozenset()),
@@ -448,7 +449,7 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Derived-consumer-implementation"
     if path.startswith(("tools/nfl_games", "tools/nfl_game_details", "tools/nfl_game_detail_preview", "tools/derived_data", "tools/derived_clean_root_audit", "tools/player_valuation",
                         "tools/decision_windows", "tools/matchup_context", "tools/league_history", "tools/league_lifecycle", "tools/league_standings", "tools/league_live_derived", "tools/league_live_shadow_gate", "tools/league_live_output_revision_audit", "tools/league_live_run_receipt_audit",
-                        "tools/app_delivery", "tools/schedule_archive", "tools/nfl_schedule_app_publish", "tools/nfl_schedule_parity", "tools/espn_schedule_snapshot", "tools/weekly_recaps", "tools/season_statistics", "tools/league_schedule_outlook", "tools/rivalry", "tools/league_matchup_roster_sources", "tools/trade_review", "tools/player_season_points", "tools/best_teams", "tools/players_read_model", "tools/players_app_publish", "tools/team_cap_outlook_app_publish", "tools/team_injury_impact", "tools/team_seasons_app_publish", "tools/league_teams", "tools/injury_impact_app_publish", "tools/nfl_player_availability", "tools/player_injury_history")):
+                        "tools/app_delivery", "tools/schedule_archive", "tools/nfl_schedule_app_publish", "tools/nfl_schedule_parity", "tools/espn_schedule_snapshot", "tools/weekly_recaps", "tools/season_statistics", "tools/league_schedule_outlook", "tools/rivalry", "tools/league_matchup_roster_sources", "tools/trade_review", "tools/draft_review", "tools/player_season_points", "tools/best_teams", "tools/players_read_model", "tools/players_app_publish", "tools/team_cap_outlook_app_publish", "tools/team_injury_impact", "tools/team_seasons_app_publish", "tools/league_teams", "tools/injury_impact_app_publish", "tools/nfl_player_availability", "tools/player_injury_history")):
         return {"league-pwf-twp", "consumer-restore"}, "Derived-consumer-implementation"
     if path.startswith("public/requests/") and path.endswith((".ps1", ".psm1")):
         return ALL.copy(), "PowerShell-generator-shared"

@@ -3859,3 +3859,24 @@ decisions:
         - One implementation of the reference resolution; publishers read only data-derived products.
       negative:
         - The product depends on identities and profiles and must be rematerialized when they change; the League Live run adds a short step.
+
+  - id: ADR-115
+    title: Draft review is a Shared Derived product with the central model draft-review-v1
+    status: accepted
+    context: >-
+      The Drafts page shows who was picked where but not whether a pick paid off. Issue #2030 asks for a neutral review per pick (Steal or Bust inside the position
+      group of the same draft) as a data product that App, Fantasy Management and chat analyses can read; awards (Issue #1919) may build on it later.
+    decision: >-
+      Robert decided on 2026-12-25 (Issue #2030, twelve decisions): a persisted Shared Derived product data-derived/league-draft-review/<CanonicalLeagueID>.json, one file per
+      league over all seasons, computed by the pure function tools/derived_data_lib/draft_review.py and the central, league-independent, versioned model draft-review-v1
+      (chosen per season in data-meta, Models.DraftReview). Performance is measured like the player ranking (points per potential game and per game played, competition
+      rank of the mean of both ranks) inside the picks of the same draft and position; value and thresholds are model parameters; cumulative since the draft season with a per-season
+      history, early until the draft season is complete; points of the drafting team (basis B) come from the canonical matchup rosters without a trade tree. No grade, no winner. PR 1 (standard risk)
+      delivers model, function, materializer, contract and Fast tests and writes nothing; the write prefix data-derived/league-draft-review for the existing writer update-history.yml and the
+      App file DraftReview.json are an elevated effect and need Robert's targeted approval (PR 2). Contract: .ai-context/manual/league-draft-review.yaml.
+    consequences:
+      positive:
+        - One neutral, reproducible draft review for App, Fantasy Management and chat analyses; a model choice per season keeps old numbers stable.
+      negative:
+        - The mark follows the performance so far; a short evidence window is flagged early and a pick can change its mark later.
+        - Basis B ends with the first trade or drop and does not follow what the trade partner made of the player (see the trade review).
