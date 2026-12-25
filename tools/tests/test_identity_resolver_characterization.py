@@ -25,7 +25,7 @@ IDENTITIES = ROOT / "data-canonical/nfl/identities"
 sys.path.insert(0, str(ROOT / "tools"))
 from nfl_source_data_lib.canonical_identity import identity_lookup, provider_mapping_lookup  # noqa: E402
 from nfl_source_data_lib.identity_redirect import load_redirect_map, resolve_canonical_id  # noqa: E402
-from player_injury_history_app_publish import sleeper_to_canonical  # noqa: E402
+from identity_resolver import active_token_index  # noqa: E402
 from provider_mapping_store import load_provider_mappings  # noqa: E402
 from sleeper_identity_resolver import SleeperIdentityResolver  # noqa: E402
 
@@ -39,7 +39,7 @@ class ResolverCharacterization(unittest.TestCase):
         cls.redirect = load_redirect_map(ROOT, "data-source")
         cls.r1 = identity_lookup(cls.identities["Players"])
         cls.r3 = SleeperIdentityResolver(cls.mappings, cls.identities, cls.redirect)
-        cls.r6 = sleeper_to_canonical(cls.identities)
+        cls.r6 = active_token_index(cls.identities, "Sleeper")
         seasons = [int(m.get("LastObservedSeason") or 0) for m in cls.mappings.get("Mappings") or []]
         cls.season = max(seasons)
         cls.by_id = {row["CanonicalPlayerID"]: row for row in cls.identities["Players"]}
