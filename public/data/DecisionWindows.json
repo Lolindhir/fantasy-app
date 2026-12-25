@@ -187,7 +187,7 @@
         {
           "FantasyTeamID": 1,
           "AffectedRosteredPlayerCount": 2,
-          "AffectedStarterCount": 0,
+          "AffectedStarterCount": 1,
           "Players": [
             {
               "PlayerID": "12517",
@@ -199,7 +199,7 @@
               "PlayerID": "12534",
               "NFLTeamID": "CHI",
               "GameID": "20261225_GB@CHI",
-              "IsStarter": false
+              "IsStarter": true
             }
           ]
         },
@@ -2102,7 +2102,7 @@
       "GameID": "20261225_GB@CHI",
       "DecisionWindowID": "2026-12-25T18:00:00Z",
       "StartsAtUtc": "2026-12-25T18:00:00Z",
-      "IsStarter": false
+      "IsStarter": true
     },
     {
       "FantasyTeamID": 1,
@@ -3998,18 +3998,11 @@
   "TeamLineupEvaluations": [
     {
       "FantasyTeamID": 1,
-      "State": "action-required",
+      "State": "ready",
       "ExpectedStarterCount": 13,
-      "StarterCount": 12,
-      "OpenStarterSlots": 1,
-      "Issues": [
-        {
-          "Code": "OPEN_STARTER_SLOT",
-          "State": "action-required",
-          "PlayerID": null,
-          "Count": 1
-        }
-      ]
+      "StarterCount": 13,
+      "OpenStarterSlots": 0,
+      "Issues": []
     },
     {
       "FantasyTeamID": 2,
@@ -4138,14 +4131,14 @@
       {
         "FantasyTeamID": "1",
         "ActiveRosterPlayerCount": 29,
-        "StarterCount": 12,
-        "BenchCount": 17,
+        "StarterCount": 13,
+        "BenchCount": 16,
         "IRCount": 5,
         "TaxiCount": 2,
-        "UnlockedStarterCount": 11,
+        "UnlockedStarterCount": 12,
         "LockedActiveStarterCount": 0,
         "CompletedStarterCount": 1,
-        "EligibleBenchCandidateCount": 15,
+        "EligibleBenchCandidateCount": 14,
         "HasRemainingScoringPath": true,
         "Slots": [
           {
@@ -4191,20 +4184,19 @@
             "SlotType": "RB",
             "SlotOrdinal": 1,
             "SlotIndex": 2,
-            "CurrentStarterID": null,
+            "CurrentStarterID": "12534",
             "State": "unlocked",
-            "GameID": null,
-            "DecisionWindowID": null,
-            "StartsAtUtc": null,
-            "ScoringAvailability": null,
-            "Repairability": {
-              "ProblemCode": "OPEN_STARTER_SLOT",
-              "State": "repairable",
-              "Path": "internal-roster",
-              "ReasonCode": "INTERNAL_ASSIGNMENT_AVAILABLE",
-              "InternalCandidateCount": 26,
-              "ExternalCandidateCount": 346
-            }
+            "GameID": "20261225_GB@CHI",
+            "DecisionWindowID": "2026-12-25T18:00:00Z",
+            "StartsAtUtc": "2026-12-25T18:00:00Z",
+            "ScoringAvailability": {
+              "State": "available",
+              "ProviderStatus": "ACTIVE",
+              "Source": "ESPN",
+              "FirstObservedAtUtc": "2026-11-18T21:11:37Z",
+              "ObservedAtUtc": "2026-11-18T21:11:37Z"
+            },
+            "Repairability": null
           },
           {
             "SlotID": "RB-2",
@@ -4230,17 +4222,17 @@
             "SlotType": "WR",
             "SlotOrdinal": 1,
             "SlotIndex": 4,
-            "CurrentStarterID": "11635",
+            "CurrentStarterID": "12526",
             "State": "unlocked",
-            "GameID": "20261227_LAC@MIA",
+            "GameID": "20261227_CAR@PIT",
             "DecisionWindowID": "2026-12-27T18:00:00Z",
             "StartsAtUtc": "2026-12-27T18:00:00Z",
             "ScoringAvailability": {
               "State": "available",
               "ProviderStatus": "ACTIVE",
               "Source": "ESPN",
-              "FirstObservedAtUtc": "2026-11-22T19:51:37Z",
-              "ObservedAtUtc": "2026-11-22T19:51:37Z"
+              "FirstObservedAtUtc": "2026-11-28T17:31:27Z",
+              "ObservedAtUtc": "2026-11-28T17:31:27Z"
             },
             "Repairability": null
           },
@@ -4344,17 +4336,17 @@
             "SlotType": "FLEX",
             "SlotOrdinal": 3,
             "SlotIndex": 10,
-            "CurrentStarterID": "12526",
+            "CurrentStarterID": "11635",
             "State": "unlocked",
-            "GameID": "20261227_CAR@PIT",
+            "GameID": "20261227_LAC@MIA",
             "DecisionWindowID": "2026-12-27T18:00:00Z",
             "StartsAtUtc": "2026-12-27T18:00:00Z",
             "ScoringAvailability": {
               "State": "available",
               "ProviderStatus": "ACTIVE",
               "Source": "ESPN",
-              "FirstObservedAtUtc": "2026-11-28T17:31:27Z",
-              "ObservedAtUtc": "2026-11-28T17:31:27Z"
+              "FirstObservedAtUtc": "2026-11-22T19:51:37Z",
+              "ObservedAtUtc": "2026-11-22T19:51:37Z"
             },
             "Repairability": null
           },
@@ -4632,35 +4624,6 @@
             "EligibleUnlockedSlotIDs": [
               "TE-1",
               "TE-2",
-              "FLEX-1",
-              "FLEX-2",
-              "FLEX-3",
-              "FLEX-4"
-            ],
-            "IsBenchCandidate": true,
-            "HasDirectScoringPath": false,
-            "HasAlternativePath": true,
-            "ScoringAvailability": {
-              "State": "unknown",
-              "ProviderStatus": null,
-              "Source": "ESPN",
-              "FirstObservedAtUtc": null,
-              "ObservedAtUtc": null
-            }
-          },
-          {
-            "PlayerID": "12534",
-            "Placement": "bench",
-            "Position": "RB",
-            "GameState": "unlocked",
-            "GameID": "20261225_GB@CHI",
-            "DecisionWindowID": "2026-12-25T18:00:00Z",
-            "StartsAtUtc": "2026-12-25T18:00:00Z",
-            "LineupSlotID": null,
-            "LineupSlotType": null,
-            "EligibleUnlockedSlotIDs": [
-              "RB-1",
-              "RB-2",
               "FLEX-1",
               "FLEX-2",
               "FLEX-3",
@@ -5013,8 +4976,8 @@
             "GameID": "20261227_LAC@MIA",
             "DecisionWindowID": "2026-12-27T18:00:00Z",
             "StartsAtUtc": "2026-12-27T18:00:00Z",
-            "LineupSlotID": "WR-1",
-            "LineupSlotType": "WR",
+            "LineupSlotID": "FLEX-3",
+            "LineupSlotType": "FLEX",
             "EligibleUnlockedSlotIDs": [],
             "IsBenchCandidate": false,
             "HasDirectScoringPath": true,
@@ -5101,8 +5064,8 @@
             "GameID": "20261227_CAR@PIT",
             "DecisionWindowID": "2026-12-27T18:00:00Z",
             "StartsAtUtc": "2026-12-27T18:00:00Z",
-            "LineupSlotID": "FLEX-3",
-            "LineupSlotType": "FLEX",
+            "LineupSlotID": "WR-1",
+            "LineupSlotType": "WR",
             "EligibleUnlockedSlotIDs": [],
             "IsBenchCandidate": false,
             "HasDirectScoringPath": true,
@@ -5113,6 +5076,28 @@
               "Source": "ESPN",
               "FirstObservedAtUtc": "2026-11-28T17:31:27Z",
               "ObservedAtUtc": "2026-11-28T17:31:27Z"
+            }
+          },
+          {
+            "PlayerID": "12534",
+            "Placement": "starter",
+            "Position": "RB",
+            "GameState": "unlocked",
+            "GameID": "20261225_GB@CHI",
+            "DecisionWindowID": "2026-12-25T18:00:00Z",
+            "StartsAtUtc": "2026-12-25T18:00:00Z",
+            "LineupSlotID": "RB-1",
+            "LineupSlotType": "RB",
+            "EligibleUnlockedSlotIDs": [],
+            "IsBenchCandidate": false,
+            "HasDirectScoringPath": true,
+            "HasAlternativePath": false,
+            "ScoringAvailability": {
+              "State": "available",
+              "ProviderStatus": "ACTIVE",
+              "Source": "ESPN",
+              "FirstObservedAtUtc": "2026-11-18T21:11:37Z",
+              "ObservedAtUtc": "2026-11-18T21:11:37Z"
             }
           },
           {
@@ -11402,6 +11387,15 @@
       "Source": "ESPN",
       "FirstObservedAtUtc": "2026-11-28T19:11:23Z",
       "ObservedAtUtc": "2026-11-28T19:11:23Z"
+    },
+    {
+      "PlayerID": "12534",
+      "ESPNPlayerID": "4608686",
+      "State": "available",
+      "ProviderStatus": "ACTIVE",
+      "Source": "ESPN",
+      "FirstObservedAtUtc": "2026-11-18T21:11:37Z",
+      "ObservedAtUtc": "2026-11-18T21:11:37Z"
     },
     {
       "PlayerID": "11635",
