@@ -27,6 +27,8 @@ On 2026-08-18 Robert additionally supplied the complete Antonio Williams negotia
 
 On 2026-09-02 Robert additionally supplied the complete live-FA-draft trade exchange with Marcel around 2026 FA 4.04 and AJ Barner. That exchange was used to update Marcel's negotiation and target-conviction evidence below.
 
+On 2026-12-25 Robert supplied the Swift championship trade negotiation with Marcel. The dated offer path and confirmed transaction are preserved in [trade-negotiation-history.md](trade-negotiation-history.md#2026-12-25--marcel--teamid-2--swift-for-2027-rookie-2nd-and-fa-1st); only corroborated tendencies and explicitly contextual new evidence are incorporated here.
+
 - Treat paraphrased historical player/value statements as beliefs at the time of the conversation, not as current player truth.
 - `<Medien ausgeschlossen>` content was not reconstructed and must not be inferred.
 - Private non-Fantasy conversation is not part of the league context.
@@ -116,6 +118,7 @@ Draft and roster-construction tendencies:
 - **Confirmed, high confidence:** Accepts veteran age and handcuff risk when it raises immediate contender production.
   - Startup examples: Kelce, Henry, Deebo Samuel, Cooper Kupp and James Conner.
   - 2026 example: Mike Washington as a Jeanty-handcuff and possible trade chip.
+  - On 2026-12-25 he explicitly described Jadarian Price and Zach Charbonnet as a deliberately retained RB duo and preferred keeping it intact even while pursuing a finals RB upgrade. This reinforces portfolio/insurance value but does not make either player permanently unavailable.
 - **Confirmed, medium-high confidence:** Often waits on additional quarterback depth after securing one premium anchor.
   - Startup: Josh Allen first, then Bryce Young, Brock Purdy and Bo Nix substantially later.
 - **Provisional, medium confidence:** Is willing to trade out of young high-liquidity assets for immediate lineup strength when contending.
@@ -126,21 +129,25 @@ Negotiation tendencies:
   - In the Hall talks he spent long stretches researching rosters, draft positions and external rankings, openly shared his reasoning and asked Robert for the same.
   - He explicitly said he appreciated the open communication and back-and-forth, called Robert a cooperative and likeable trade partner after the deal, and later contrasted this positively with less constructive negotiations elsewhere.
   - On 2026-09-02 he again explicitly said that trading itself was fun immediately after completing the FA 4.04 deal.
-  - He is a good target for long-form reasoning rather than a minimal offer-only message.
+  - He is a good target for long-form reasoning rather than a minimal offer-only message when he has time to engage.
+  - On 2026-12-25 he explicitly indicated limited time for research, asked for a concrete price, offered several alternatives and accepted one clear counter. This is a situational communication signal, not a reversal of his usual research-friendly preference.
 - **Confirmed, high confidence:** He is comfortable with complex packages and extra variables when they help close the perceived value gap.
   - Hall/Odunze expanded into Rookie-Draft and FA/Veteran-Draft position swaps.
   - In the Waddle talks he explicitly suggested adding another component and said he liked the details.
   - In the live 2026 FA draft his first instinct was again a swap plus a late Rookie pick before he immediately corrected that spontaneous construction and accepted a clean cross-year pick trade instead.
-  - Pick swaps, future picks and cross-draft asset types are legitimate negotiation tools with him.
+  - On 2026-12-25 he offered a Rookie second, two smaller FA assets and separately floated a Derrick Henry package; ultimately accepted a cleaner 2027 Rookie second plus FA first for Swift.
+  - Pick swaps, future picks and cross-draft asset types are legitimate negotiation tools with him; a clean, quality-focused package can be preferable to extra components.
 - **Confirmed, high confidence:** Floor, immediate roster function and salary/cap are central components of his value model, but he also values youth and ceiling.
   - He repeatedly framed Hall and Waddle around floor and current startability.
   - His 2026 cap pressure caused him to actively explore moving expensive players and even briefly consider Baker Mayfield.
   - He simultaneously described a desire to get younger and used Odunze/Loveland as preferred return archetypes.
+  - During the 2026 championship negotiation he acknowledged Swift's immediate scoring value but explicitly weighed ~25m projected salary and the possibility of having to move him again in 2027. He still made a permanent win-now acquisition at an acceptable price. Salary and age/retention concerns remain relevant even in a championship window.
 - **Confirmed, high confidence:** Pick value is highly contextual rather than purely round-based.
   - He considered the 2026 Rookie class weak and repeatedly questioned the value of later Rookie picks.
   - During the Waddle negotiation he viewed Rookie rounds 4/5 as close to cosmetic and said meaningful Rookie value likely ended around round 3 in this skill-player-only draft context.
   - He was more interested in FA/Veteran picks when cap cuts were expected to create usable immediate players.
   - On 2026-09-02 he was willing to exchange his 2027 Rookie 4th for the current 2026 FA 4.04 because a specific target, AJ Barner, remained available; this is strong evidence that the actual player shelf can outweigh the nominal preference for preserving a future Rookie pick.
+  - On 2026-12-25 he again said Rookie picks later than round three make little sense, reinforcing the earlier Waddle discussion. His willingness to trade a 2027 Rookie second and FA first for an immediate upgrade confirms that the distinction between Rookie and FA shelves matters; do not infer a permanent numerical conversion or blanket late-pick rejection.
 - **Confirmed, medium-high confidence:** Personal or emotional player context can materially alter his preference among otherwise comparable assets.
   - Loveland was especially attractive partly because of Marcel's Chicago connection.
   - Jakobi Meyers carried a negative personal bias from previously disappointing him as a rotation player.
@@ -155,17 +162,19 @@ Negotiation tendencies:
 - **Provisional, medium confidence:** After the June 2026 deals he may become more protective of draft capital, but the September 2026 Barner trade is direct counter-evidence against treating that concern as a blanket rule.
   - Marcel explicitly worried in June that he might have been too generous with his picks.
   - In September he nevertheless willingly moved a 2027 Rookie 4th for a current FA 4.04 when he liked the available player and framed the deal partly through the fun of trading.
+  - On 2026-12-25 he expressed specific discomfort parting with a Rookie first because his roster was aging, but offered his upcoming Rookie second and agreed to add his FA first. This gives direct current-window evidence of balancing title opportunity against future renewal; it does not establish a general first-round veto or permanently protected asset.
   - Treat pick protection as situational and target-dependent rather than a stable hard constraint.
 - **Candidate, medium confidence:** Marcel explicitly re-evaluates prior trades through subsequent player development and outcome, even when he still believes the original transaction returned fair value.
   - After the 2026 preseason he said the earlier Waddle deal had probably weakened his team despite acknowledging that he had received value, and credited Robert for the resulting development.
   - This may increase caution after adverse outcomes, but one retrospective comment is not enough to establish a stable loss-aversion pattern.
 - **Confirmed, high confidence:** Trust and reciprocity matter. Marcel shares potentially sensitive thoughts, such as considering a Baker Mayfield sale, when he sees the counterparty as a trusted partner and expects joint reflection rather than exploitation.
+  - **Case-specific evidence (2026-12-25):** Marcel suggested a finals-only loan, accepted Robert's commissioner-integrity objection, and agreed to a permanent trade instead. This records his response in that conversation, not an adopted league rule or proof of a universal preference.
 
 Recommended approach for Robert:
 
-- Use a substantive first offer with clear reasoning; Marcel is unlikely to be put off by detail.
+- Use a substantive first offer with clear reasoning when Marcel has time. If he explicitly signals time pressure, compress to one actionable offer, allow him to defer without pressure, and do not assume immediate agreement must be forced.
 - Invite him to co-construct the package and leave multiple movable variables.
-- Explicitly address floor, salary effect, roster need and the quality of the specific draft class.
+- Explicitly address floor, salary effect, roster need and the quality of the specific draft class; even for an immediate contender buy, discuss next-year retention and current age structure without treating contextual first-round or handcuff protection as permanent.
 - In live drafts, identify whether Marcel has a specific target before pricing a move-up; target conviction can make a current slot materially more valuable to him than the nominal round suggests.
 - Future Rookie picks can be legitimate return assets when Robert wants to reduce current roster volume and Marcel wants a specific current player.
 - Do not assume late picks can bridge a meaningful gap; explain the realistic player shelf.
