@@ -180,6 +180,8 @@ def resolve_document(repo_root: Any, league_id: str) -> dict[str, Any]:
             "SleeperPlayerID": sleeper_id,
             "Name": _clean(profile.get("DisplayName")) if profile else None,
             "Picture": sized_headshot(_clean(profile.get("Headshot"))) if profile else None,
+            "Position": _clean(profile.get("Position")) if profile else None,
+            "LatestTeam": _clean(profile.get("LatestTeam")) if profile else None,
             "Seasons": valid,
             "RefName": ref.get("Name"),
             "RefPicture": ref.get("Picture"),

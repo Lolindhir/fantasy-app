@@ -12,7 +12,7 @@ Each season document is reduced to what the display needs (SchemaVersion 2): per
 (lower bound, unknown evidence), the season totals with their top players, the weeks without a verified projection and the model
 provenance. Digests, per-week counts and the per-week injured lists stay in the product (chat analyses and Fantasy Management read it).
 Additions are ``Teams`` (CanonicalLeagueRosterID -> TeamID, Owner, TeamName of that season, joined from the canonical league source)
-and ``PlayerRefs`` (CanonicalPlayerID -> Name, Position, Picture of the top players, from the canonical NFL profiles) because the
+and ``PlayerRefs`` (CanonicalPlayerID -> Name, Position, Picture, Team of the top players, from the persisted league-player-refs product) because the
 product itself holds no display identity. The file is written only on a semantic difference and Timestamps.json[InjuryImpact] is stamped then. A season whose product is missing keeps out of the file with a
 warning; the current season fails the run with --fail-on-error. Without --league more than one league fails closed (the App file carries
 no league dimension).
@@ -28,17 +28,15 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import canonical_routing  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT, data_derived_dir  # noqa: E402
-from historical_fantasy_scoring import read_json  # noqa: E402
+from data_roots import data_derived_dir  # noqa: E402
+from derived_data_lib.league_player_refs_product import PlayerRefsIndex  # noqa: E402
 from derived_data_lib.team_injury_impact import PRODUCT  # noqa: E402
-from derived_data_lib.product_errors import TeamInjuryImpactError  # noqa: E402
+from derived_data_lib.product_errors import PlayerRefsError, TeamInjuryImpactError  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
-from league_standings_sources import StandingsSourceError, current_season, load_season_inputs, manifest, manifest_seasons  # noqa: E402
+from league_season_index import SeasonIndexError, current_season, manifest, manifest_seasons  # noqa: E402
 from app_delivery import Writer, warn  # noqa: E402
-from derived_data_lib.headshots import sized_headshot  # noqa: E402
 
-EXPECTED_ERRORS = (TeamInjuryImpactError, StandingsSourceError, LeagueMetadataError)
+EXPECTED_ERRORS = (TeamInjuryImpactError, SeasonIndexError, LeagueMetadataError)
 SCHEMA_VERSION = 3
 WEEK_TEAM_FIELDS = ("CanonicalLeagueRosterID", "Impact", "IsLowerBound", "HasUnknownEvidence")
 
@@ -52,27 +50,24 @@ def leagues(requested: str | None) -> list[str]:
     return ids
 
 
-def load_profiles(repo_root: Path) -> dict[str, dict[str, Any]]:
-    document = read_json(canonical_routing.player_profiles_path(repo_root))
-    if document.get("SourceDataset") != "nflverse.players" or not isinstance(document.get("Records"), list):
-        raise TeamInjuryImpactError("unexpected canonical NFL player profiles layout")
-    return {row["CanonicalPlayerID"]: row for row in document["Records"]}
-
-
-def player_refs(document: dict[str, Any], profiles: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Display reference of every top player; unknown players keep null display values instead of being dropped."""
-    refs: dict[str, dict[str, Any]] = {}
+def player_refs(document: dict[str, Any], refs: PlayerRefsIndex) -> dict[str, dict[str, Any]]:
+    """Display reference of every top player from the persisted league-player-refs product; unknown players keep null display values instead of being dropped."""
+    out: dict[str, dict[str, Any]] = {}
     for item in document["SeasonTotals"]:
         for player in item.get("TopPlayers", []):
-            profile = profiles.get(player["CanonicalPlayerID"]) or {}
-            headshot = profile.get("Headshot")
-            refs[player["CanonicalPlayerID"]] = {
-                "Name": profile.get("DisplayName") or None,
-                "Position": profile.get("Position") or None,
-                "Picture": sized_headshot(headshot) if headshot else None,
-                "Team": profile.get("LatestTeam") or None,
-            }
-    return dict(sorted(refs.items()))
+            out[player["CanonicalPlayerID"]] = {key: value or None for key, value in refs.profile(player["CanonicalPlayerID"]).items()}
+    return dict(sorted(out.items()))
+
+
+def season_teams(repo_root: Path, league_id: str, season: int) -> dict[str, dict[str, Any]]:
+    """CanonicalLeagueRosterID -> team identity of that season from the persisted league-teams product (never the current teams)."""
+    path = data_derived_dir(repo_root) / "league-teams" / f"{league_id}.json"
+    if not path.is_file():
+        raise TeamInjuryImpactError(f"league-teams product missing for {league_id}; materialize it first")
+    for row in json.loads(path.read_text(encoding="utf-8-sig"))["Seasons"]:
+        if int(row["Season"]) == int(season):
+            return {team["CanonicalLeagueRosterID"]: team for team in row["Teams"]}
+    raise TeamInjuryImpactError(f"league-teams has no season {season} for {league_id}")
 
 
 def costly_players(team: dict[str, Any]) -> int:
@@ -80,7 +75,7 @@ def costly_players(team: dict[str, Any]) -> int:
     return sum(1 for player in team.get("Injured", []) if (player.get("SingleReturnImpact") or 0) > 0)
 
 
-def slim_season(document: dict[str, Any], teams: list[dict[str, Any]], profiles: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def slim_season(document: dict[str, Any], teams: list[dict[str, Any]], refs: PlayerRefsIndex) -> dict[str, Any]:
     weeks = [
         {"Week": week["Week"], "Teams": [{**{key: team[key] for key in WEEK_TEAM_FIELDS}, "CostlyPlayers": costly_players(team)} for team in week["Teams"]]}
         for week in document["Weeks"]
@@ -101,7 +96,7 @@ def slim_season(document: dict[str, Any], teams: list[dict[str, Any]], profiles:
         "Weeks": weeks,
         "UnavailableWeeks": document["UnavailableWeeks"],
         "SeasonTotals": totals,
-        "PlayerRefs": player_refs(document, profiles),
+        "PlayerRefs": player_refs(document, refs),
     }
 
 
@@ -109,7 +104,10 @@ def render(repo_root: Path, league_id: str) -> dict[str, Any]:
     out_root = data_derived_dir(repo_root)
     current = current_season(manifest(repo_root, league_id))
     seasons: list[dict[str, Any]] = []
-    profiles = load_profiles(repo_root)
+    try:
+        refs = PlayerRefsIndex.from_repo(repo_root, league_id)
+    except PlayerRefsError as error:
+        raise TeamInjuryImpactError(str(error)) from error
     for season in manifest_seasons(manifest(repo_root, league_id)):
         path = out_root / PRODUCT / league_id / f"{season}.json"
         if not path.is_file():
@@ -118,14 +116,14 @@ def render(repo_root: Path, league_id: str) -> dict[str, Any]:
             warn(f"InjuryImpact {season} not published", "team-injury-impact product missing; materialize it first")
             continue
         document = json.loads(path.read_text(encoding="utf-8"))
-        identity = {t["CanonicalLeagueRosterID"]: t for t in load_season_inputs(repo_root, league_id, season, current).teams}
+        identity = season_teams(repo_root, league_id, season)
         teams = []
         for item in document["SeasonTotals"]:
             team = identity.get(item["CanonicalLeagueRosterID"])
             if team is None:
                 raise TeamInjuryImpactError(f"{league_id}/{season}: roster {item['CanonicalLeagueRosterID']} is not a team of that season")
-            teams.append({"CanonicalLeagueRosterID": item["CanonicalLeagueRosterID"], "TeamID": team["TeamID"], "Owner": team["Owner"], "TeamName": team["Team"]})
-        seasons.append(slim_season(document, teams, profiles))
+            teams.append({"CanonicalLeagueRosterID": item["CanonicalLeagueRosterID"], "TeamID": team["TeamID"], "Owner": team["Owner"], "TeamName": team["TeamName"]})
+        seasons.append(slim_season(document, teams, refs))
     return {"SchemaVersion": SCHEMA_VERSION, "Product": PRODUCT, "CanonicalLeagueID": league_id, "Seasons": seasons}
 
 
