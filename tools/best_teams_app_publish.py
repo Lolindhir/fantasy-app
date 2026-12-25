@@ -43,7 +43,7 @@ from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver  #
 from derived_data_lib.models.best_team.v1 import CANDIDATE_COUNTER, SCOPE_LEAGUE  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from league_season_index import SeasonIndexError, current_season, manifest  # noqa: E402
-from players_population import sized_headshot  # noqa: E402
+from derived_data_lib.headshots import sized_headshot  # noqa: E402
 
 EXPECTED_ERRORS = (BestTeamsError, SeasonIndexError, LeagueMetadataError, OSError, ValueError, KeyError)
 

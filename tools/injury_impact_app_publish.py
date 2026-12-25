@@ -36,7 +36,7 @@ from derived_data_lib.product_errors import TeamInjuryImpactError  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from league_standings_sources import StandingsSourceError, current_season, load_season_inputs, manifest, manifest_seasons  # noqa: E402
 from app_delivery import Writer, warn  # noqa: E402
-from players_population import sized_headshot  # noqa: E402
+from derived_data_lib.headshots import sized_headshot  # noqa: E402
 
 EXPECTED_ERRORS = (TeamInjuryImpactError, StandingsSourceError, LeagueMetadataError)
 SCHEMA_VERSION = 3

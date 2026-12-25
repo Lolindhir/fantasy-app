@@ -43,6 +43,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import canonical_routing  # noqa: E402
+from derived_data_lib.headshots import HEADSHOT_WIDTH, NFL_IMAGE_URL, sized_headshot  # noqa: F401 (re-export)
 from historical_fantasy_scoring import read_json  # noqa: E402
 from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError  # noqa: E402
 from players_league_scoring import (  # noqa: E402
@@ -59,7 +60,6 @@ PROFILES_PATH = canonical_routing.player_profiles_relative_path()
 FANTASYPROS_URL = "https://www.fantasypros.com/nfl/players/{slug}.php"
 ESPN_PLAYER_URL = "https://www.espn.com/nfl/player/_/id/{espn_id}/{slug}"
 # The NFL image CDN serves the original (3400x2450 px, 1 to 5 MB); the app shows 34 to 60 px, so request 160 px (about 6 KB).
-HEADSHOT_WIDTH = 160
 HEADSHOT_LARGE_WIDTH = 480  # detail and desktop portraits (about 20 to 30 KB)
 ESPN_HEADSHOT_URL = "https://a.espncdn.com/i/headshots/nfl/players/full/{espn_id}.png"
 REQUIRED_SNAPSHOT_FIELDS = (
@@ -200,18 +200,6 @@ def short_name(display_name: str) -> str | None:
 
 
 # Public (`upload`) and private (`private`) delivery types both serve the 1 to 5 MB original without a width.
-NFL_IMAGE_URL = re.compile(r"^(?P<head>https://static\.www\.nfl\.com/image/(?:upload|private)/)(?P<transform>[^/]+)/(?P<rest>.+)$")
-
-
-def sized_headshot(url: str | None, width: int = HEADSHOT_WIDTH) -> str | None:
-    """Add a width transformation to an NFL image CDN link; other links and already sized links stay unchanged."""
-    match = NFL_IMAGE_URL.match(url or "")
-    if not match:
-        return url
-    transform = match["transform"]
-    if any(part.startswith("w_") for part in transform.split(",")):
-        return url
-    return f"{match['head']}{transform},w_{width}/{match['rest']}"
 
 
 def derive_profile(display_name: str | None, headshot: str | None, espn_id: str | None) -> dict[str, Any]:
