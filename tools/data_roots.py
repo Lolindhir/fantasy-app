@@ -45,6 +45,8 @@ LEAGUES_CANONICAL_RELATIVE = f"{DATA_CANONICAL_ROOT}/{LEAGUES_DIRNAME}"
 # Persisted provenance labels keep the historical text on purpose (award receipts, restore gate): they are
 # logical labels, not physical paths, and must stay byte-stable across the move.
 LEAGUES_LABEL_ROOT = f"{DATA_SOURCE_ROOT}/{LEAGUES_DIRNAME}"
+# Persisted label of NFL game finality receipts (label only, never a read path; Issue #2021).
+NFL_FINALITY_LABEL_ROOT = f"{DATA_SOURCE_ROOT}/nfl/game-finality"
 
 
 class LeagueRoutingError(ValueError):
