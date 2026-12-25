@@ -56,3 +56,7 @@ class DraftBuildError(ValueError):
 
 class PlayersReadModelError(RuntimeError):
     """Inputs are missing or inconsistent (fail closed)."""
+
+
+class PlayerRefsError(ValueError):
+    """The league-player-refs product is missing, unreadable or does not cover a requested player and season."""

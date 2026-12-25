@@ -1,0 +1,27 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 2021
+architectureDecision: ADR-114
+implementationState: 'Issue #2021: product, materializer, contract and Fast tests. best_teams_app_publish and the weekly-recaps award history read the persisted product instead of canonical identities, profiles and the Sleeper snapshot.'
+
+purpose: >
+  Define the Shared Derived Data product LeaguePlayerRefs: the display reference (canonical player ID, name, position, picture, resolution status) of every
+  Sleeper player that appears in a canonical matchup of a league season, plus a person index. Consumers resolved these references themselves from canonical
+  identities, profiles and the Sleeper snapshot, which kept them on the consumer-role-gate exception list.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-057, ADR-114]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/league-player-refs/<CanonicalLeagueID>.json
+  owner:
+    function: tools/derived_data_lib/league_player_refs.py resolve_document(repo_root, CanonicalLeagueID)
+    reader: tools/derived_data_lib/league_player_refs_product.py PlayerRefsIndex (read-free, reads only the product)
+    materializer: tools/derived_data.py materialize --product league-player-refs
+    tests: tools/tests/test_league_player_refs_product.py
+  rules:
+    - One file per league with every manifest season; Seasons[].Players is keyed by Sleeper player ID and holds the reference LeaguePlayerReferenceResolver.resolve returns for that season.
+    - Population per season is every Sleeper ID in the canonical matchup rosters (players, starters, points) of that season; nothing is invented for other players.
+    - Canonical maps a person to Name, Picture, the unique current Sleeper owner, the seasons in which that Sleeper ID resolves to the person and the season reference name and picture.
+    - A reader fails closed when a requested (player, season) pair is not in the product; unknown persons give null fields, never another person's data.
+    - The document is deterministic from persisted inputs, has no clock and is written only on a byte difference.
+    - Inputs are canonical identities, profiles, the Sleeper snapshot and the canonical league matchups; no public/data file is an input.

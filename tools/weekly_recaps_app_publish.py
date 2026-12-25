@@ -80,7 +80,7 @@ def product_models(repo_root: Path, league_id: str) -> dict[int, dict]:
 
 def award_history_document(repo_root: Path, league_id: str) -> dict | None:
     """Render validated neutral history and its referenced season partitions, never recaps."""
-    from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver
+    from derived_data_lib.league_player_refs_product import PlayerRefsIndex
 
     lineage = manifest(repo_root, league_id)
     current = current_season(lineage)
@@ -114,7 +114,7 @@ def award_history_document(repo_root: Path, league_id: str) -> dict | None:
         def refs(pid, year):
             nonlocal resolver
             if resolver is None:
-                resolver = LeaguePlayerReferenceResolver.from_repo(repo_root)
+                resolver = PlayerRefsIndex.from_repo(repo_root, league_id)
             return resolver.resolve(pid, year)
 
         document = history.render_player_history(lineage, summary, documents, refs)
