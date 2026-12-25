@@ -42,36 +42,63 @@
   font-size: 0.76rem;
 }
 
-.round-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-  margin-top: 10px;
+.profile-head { flex-wrap: nowrap; gap: 8px; }
+
+.draft-axis {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 8px;
+  border-radius: 4px;
+  background: #e5e7eb;
 }
 
-.round-cell {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+.axis-span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: #93c5fd;
 }
 
-.round-title,
-.round-sub {
-  color: #6b7280;
-  font-size: 0.72rem;
+.axis-median {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: #1d4ed8;
 }
 
-.round-title {
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.round-value {
-  color: #111827;
-  font-size: 1.05rem;
-  font-weight: 900;
+.profile-range {
+  flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
+}
+
+.round-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.round-pill {
+  display: inline-flex;
+  gap: 5px;
+  align-items: baseline;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #111827;
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+
+  b {
+    color: #6b7280;
+    font-size: 0.7rem;
+    font-weight: 900;
+  }
 }

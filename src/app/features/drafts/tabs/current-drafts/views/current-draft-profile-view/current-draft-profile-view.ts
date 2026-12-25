@@ -15,9 +15,15 @@ import { buildDraftReviewProfile, type DraftReviewProfileRow } from '../../../..
 export class CurrentDraftProfileViewComponent implements OnChanges {
   @Input({ required: true }) review!: DraftReviewDraft;
 
-  rows: DraftReviewProfileRow[] = [];
+  rows: (DraftReviewProfileRow & { from: number; width: number; mid: number })[] = [];
 
   ngOnChanges(): void {
-    this.rows = buildDraftReviewProfile(this.review);
+    const total = Math.max(1, ...this.review.Picks.map(pick => pick.OverallPick ?? 0));
+    const pct = (n: number | null): number => (n === null ? 0 : Math.min(100, Math.max(0, ((n - 0.5) / total) * 100)));
+    this.rows = buildDraftReviewProfile(this.review).map(row => {
+      const from = pct(row.earliest);
+      const to = pct(row.latest);
+      return { ...row, from, width: Math.max(1.5, to - from), mid: pct(row.median === null ? null : Number(row.median)) };
+    });
   }
 }

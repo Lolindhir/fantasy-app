@@ -1,25 +1,23 @@
-<p class="profile-note">
-  How this draft treated each position: when it was picked, and the average points per possible game of the picks by round.
-</p>
+<p class="profile-note">When each position went in this draft, and the average points per possible game by round.</p>
 
 <div class="profile-list">
   @for (row of rows; track row.position) {
     <section class="profile-card">
       <header class="profile-head">
         <span class="chip-position" [ngStyle]="row.position | positionStyle">{{ row.position }}</span>
-        <span class="profile-count">{{ row.count }} {{ row.count === 1 ? 'pick' : 'picks' }}</span>
-        <span class="profile-range">
-          First #{{ row.earliest ?? '–' }} · Median #{{ row.median ?? '–' }} · Last #{{ row.latest ?? '–' }}
-        </span>
+        <span class="profile-count">{{ row.count }}</span>
+        <div class="draft-axis" [title]="'First #' + (row.earliest ?? '–') + ' · Median #' + (row.median ?? '–') + ' · Last #' + (row.latest ?? '–')">
+          <span class="axis-span" [style.left.%]="row.from" [style.width.%]="row.width"></span>
+          <span class="axis-median" [style.left.%]="row.mid"></span>
+        </div>
+        <span class="profile-range">#{{ row.earliest ?? '–' }} → #{{ row.latest ?? '–' }}</span>
       </header>
       @if (row.rounds.length > 0) {
-        <div class="round-grid">
+        <div class="round-strip">
           @for (round of row.rounds; track round.round) {
-            <div class="round-cell">
-              <span class="round-title">Round {{ round.round }}</span>
-              <span class="round-value">{{ round.perPotentialGame ?? '–' }}</span>
-              <span class="round-sub">{{ round.count }} {{ round.count === 1 ? 'pick' : 'picks' }} · {{ round.perGamePlayed ?? '–' }} per game played</span>
-            </div>
+            <span class="round-pill" [title]="round.count + (round.count === 1 ? ' pick' : ' picks') + ' · ' + (round.perGamePlayed ?? '–') + ' per game played'">
+              <b>R{{ round.round }}</b>{{ round.perPotentialGame ?? '–' }}
+            </span>
           }
         </div>
       }
