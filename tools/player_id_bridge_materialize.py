@@ -11,11 +11,8 @@ from derived_data_lib import player_id_bridge
 from derived_data_lib.player_week_fantasy_view import build_identity_bridge
 
 
-def materialize(
-    repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
-) -> dict[str, Any]:
-    if seasons:
-        raise ValueError("player-id-bridge has one file per league and no seasons; --season is not supported")
+def read_bridge(repo_root: Path) -> tuple[dict[str, str], dict[str, str]]:
+    """Bridge and input digests from the canonical identities and the Sleeper platform snapshot (read only)."""
     identities = canonical_routing.identities_path(repo_root, "players.json")
     platform = canonical_routing.sleeper_players_path(repo_root)
     bridge = build_identity_bridge(
@@ -25,6 +22,15 @@ def materialize(
         "Identities": hashlib.sha256(identities.read_bytes()).hexdigest(),
         "SleeperPlayers": hashlib.sha256(platform.read_bytes()).hexdigest(),
     }
+    return bridge, digests
+
+
+def materialize(
+    repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
+) -> dict[str, Any]:
+    if seasons:
+        raise ValueError("player-id-bridge has one file per league and no seasons; --season is not supported")
+    bridge, digests = read_bridge(repo_root)
     text = player_id_bridge.serialize(player_id_bridge.build_document(bridge, digests))
     path = out_root / player_id_bridge.PRODUCT / f"{league_id}.json"
     unchanged = path.is_file() and path.read_text(encoding="utf-8") == text
