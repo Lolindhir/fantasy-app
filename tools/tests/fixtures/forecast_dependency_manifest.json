@@ -1209,6 +1209,15 @@
       "note": "Persisted season index of league-teams read by App publishers (Issue 2021); never a producer input."
     },
     {
+      "id": "app-injury-impact-teams",
+      "root": "derived",
+      "pattern": "league-teams/*.json",
+      "reader": "tools/injury_impact_app_publish.py:season_teams",
+      "caller": "tools/injury_impact_app_publish.py:render",
+      "role": "delivery",
+      "note": "Season team identity of the persisted league-teams product for the InjuryImpact App delivery (Issue 2021); never a producer input."
+    },
+    {
       "id": "app-player-id-bridge",
       "root": "derived",
       "pattern": "player-id-bridge/*.json",
