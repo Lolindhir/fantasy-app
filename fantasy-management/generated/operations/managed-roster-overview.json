@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
   "generated_at": "2026-12-25T04:22:02.988442Z",
-  "input_fingerprint": "fbe91077432eb201cc12846591d7063f461c367db8bb44e9d408fad11e7119a4",
+  "input_fingerprint": "ecae748dbc80ca155baac5c515f843c8060aa1c3820bd1db69c5e3ec48eddac8",
   "sources": [
     {
       "id": "canonical_league_settings",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "34f3b0bc1b0dd5835411e0c5747b6dd8c426279f45ed9d136b9241b639dd8cc1"
+      "content_sha256": "54b2fee20341f820d356bd619a4774d74ba93405055ef028e84d09b4e11744b4"
     },
     {
       "id": "roster_evaluation_state",
@@ -108,20 +108,20 @@
       "QB": {
         "fixed_starter_requirement": 2,
         "held_count": 5,
-        "current_active_count": 4,
-        "effective_prelock_or_locked_count": 4,
-        "startable_count": 3,
+        "current_active_count": 3,
+        "effective_prelock_or_locked_count": 3,
+        "startable_count": 2,
         "backup_count": 0,
         "coverage_floor": 3,
         "preferred_coverage": 4,
-        "status": "preferred_met"
+        "status": "floor_met_below_preferred"
       },
       "RB": {
         "fixed_starter_requirement": 2,
         "held_count": 10,
-        "current_active_count": 9,
-        "effective_prelock_or_locked_count": 9,
-        "startable_count": 6,
+        "current_active_count": 10,
+        "effective_prelock_or_locked_count": 10,
+        "startable_count": 7,
         "backup_count": 2,
         "coverage_floor": null,
         "preferred_coverage": null,
@@ -157,8 +157,8 @@
         "TE"
       ],
       "required_skill_lineup_slots": 10,
-      "startable_skill_pool": 17,
-      "skill_pool_margin": 7,
+      "startable_skill_pool": 18,
+      "skill_pool_margin": 8,
       "startable_players": [
         {
           "player_id": "4866",
@@ -244,6 +244,11 @@
           "player_id": "12526",
           "name": "Tetairoa McMillan",
           "position": "WR"
+        },
+        {
+          "player_id": "13287",
+          "name": "Jeremiyah Love",
+          "position": "RB"
         }
       ]
     },
@@ -419,7 +424,7 @@
         "fantasycalc_value": 3601
       },
       "coverage_role": "positional_coverage",
-      "coverage_protected": false,
+      "coverage_protected": true,
       "comparison_boundary_eligible": false,
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
@@ -482,7 +487,7 @@
         "fantasycalc_value": 4592
       },
       "coverage_role": "fixed_starter_pool",
-      "coverage_protected": false,
+      "coverage_protected": true,
       "comparison_boundary_eligible": false,
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
@@ -545,7 +550,7 @@
         "fantasycalc_value": 4900
       },
       "coverage_role": "fixed_starter_pool",
-      "coverage_protected": false,
+      "coverage_protected": true,
       "comparison_boundary_eligible": false,
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
@@ -606,7 +611,7 @@
         "fantasycalc_value": 2205
       },
       "coverage_role": "unclassified",
-      "coverage_protected": false,
+      "coverage_protected": true,
       "comparison_boundary_eligible": false,
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
@@ -617,13 +622,14 @@
       "name": "Tyler Shough",
       "position": "QB",
       "nfl_team": "NO",
-      "roster_area": "active",
+      "roster_area": "reserve",
       "roster_sections": [
+        "reserve",
         "roster"
       ],
-      "is_current_active": true,
+      "is_current_active": false,
       "is_current_taxi": false,
-      "is_current_reserve": false,
+      "is_current_reserve": true,
       "roster_role": "starter_rotation",
       "roster_security": "strong_hold",
       "structural_function": "starter_core",
@@ -669,7 +675,7 @@
         "fantasycalc_value": 2331
       },
       "coverage_role": "fixed_starter_pool",
-      "coverage_protected": false,
+      "coverage_protected": true,
       "comparison_boundary_eligible": false,
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
@@ -995,14 +1001,13 @@
       "name": "Jeremiyah Love",
       "position": "RB",
       "nfl_team": "ARI",
-      "roster_area": "reserve",
+      "roster_area": "active",
       "roster_sections": [
-        "reserve",
         "roster"
       ],
-      "is_current_active": false,
+      "is_current_active": true,
       "is_current_taxi": false,
-      "is_current_reserve": true,
+      "is_current_reserve": false,
       "roster_role": "core_starter",
       "roster_security": "locked",
       "structural_function": "starter_core",

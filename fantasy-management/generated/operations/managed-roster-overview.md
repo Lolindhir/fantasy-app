@@ -9,7 +9,7 @@ Taxi phase: `locked`
 - Active: **30 / 30** (delta +0)
 - Taxi: **2 / 2**; binding: **yes**
 - Reserve: **5 / 5**
-- Startable Skill Pool: **17 / 10** (margin +7)
+- Startable Skill Pool: **18 / 10** (margin +8)
 - General churn target: **2**; active general churn: **0**; status: `review_required`
 - Comparison boundary candidates: **4**; decision readiness: `review_required`
 
@@ -18,8 +18,8 @@ Taxi phase: `locked`
 | Pos | Held | Active | Fixed starters | Startable | Backup | Floor | Preferred | Status |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | K | 1 | 1 | 1 | 0 | 0 | 1 | 1 | preferred_met |
-| QB | 5 | 4 | 2 | 3 | 0 | 3 | 4 | preferred_met |
-| RB | 10 | 9 | 2 | 6 | 2 | – | – | pool_managed |
+| QB | 5 | 3 | 2 | 2 | 0 | 3 | 4 | floor_met_below_preferred |
+| RB | 10 | 10 | 2 | 7 | 2 | – | – | pool_managed |
 | TE | 4 | 4 | 2 | 4 | 0 | 3 | 4 | preferred_met |
 | WR | 17 | 12 | 2 | 7 | 1 | – | – | pool_managed |
 
@@ -32,13 +32,13 @@ Taxi phase: `locked`
 | QB | Jayden Daniels | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | QB | Patrick Mahomes | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | QB | Shedeur Sanders | active | unclassified | unclassified | unclassified | unclassified | no | no |
-| QB | Tyler Shough | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
+| QB | Tyler Shough | reserve | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | Breece Hall | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Cam Skattebo | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | Chase Brown | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | D'Andre Swift | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | RB | Dylan Sampson | active | backup | hold | coverage_reserve | positional_coverage | no | no |
-| RB | Jeremiyah Love | reserve | core_starter | locked | starter_core | fixed_starter_pool | no | no |
+| RB | Jeremiyah Love | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Jonathon Brooks | active | prospect | conditional | development | development | yes | no |
 | RB | Kenneth Walker III | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Kyle Monangai | active | backup | hold | coverage_reserve | positional_coverage | no | no |
