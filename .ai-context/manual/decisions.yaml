@@ -3834,8 +3834,8 @@ decisions:
       Path owners (tools/canonical_routing.py, tools/provider_mapping_store.py, tools/data_roots.py league_source_dir) are the only place that spells a family route and fail closed on a
       wrong or double route. Three Fast gates keep this stable: the family-owner gate (literal path baseline), the consumer role gate (consumers read canonical or derived, never provider
       evidence; documented exceptions in source-of-truth-matrix.yaml consumerRoleGate) and the multi-writer heuristic (every writer of a family is listed, undetected writers are named).
-      Limits are documented in each test: function-level co-occurrence, Python only for the writer gate, PowerShell and Node covered by the literal gate. Legacy routes stay only for replays of
-      fixed old commits. No new workflow, writer, permission or write prefix. Rollback of a family is a reverse-move PR from the latest accepted canonical bytes.
+      Limits are documented in each test: function-level co-occurrence, Python only for the writer gate, PowerShell and Node covered by the literal gate. Legacy routes (RouteMode LEGACY/TRANSITION, LEAGUES_ROUTE_LEGACY) stay only for replays of
+      fixed old commits; a fourth Fast gate (M5-4, test_canonical_legacy_retirement_gate.py) pins every production routing to CANONICAL, forbids legacy modes outside canonical_routing and data_roots, requires the legacy provider-mappings file and data-source/leagues to be absent and parses every manual contract. The role gate's exception list may only shrink; ADR-037/038 and the migrationGuardrails of architecture.yaml remain the layering reference. No new workflow, writer, permission or write prefix. Rollback of a family is a reverse-move PR from the latest accepted canonical bytes.
     consequences:
       positive:
         - A new reader, writer or path spelling outside the owners fails in the Fast lane instead of surfacing in a live run.
