@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
-from league_matchup_roster_sources import matchup_relpath, partition_relpath
+from data_roots import DATA_DERIVED_ROOT, LEAGUES_LABEL_ROOT, NFL_FINALITY_LABEL_ROOT
+from ..matchup_partition_label import matchup_relpath, partition_relpath
 from ..models import registry
 from ..models.awards import v3
 
@@ -61,10 +61,10 @@ def _receipt(product: str, scope: Scope, value: Any, *, role: str | None = None,
 def _finality_receipts(scope: Scope, finality: dict, weeks: list[int], playoff: int) -> list[dict]:
     return [
         input_receipt("scored-week-bounds",
-                      f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/league.json",
+                      f"{LEAGUES_LABEL_ROOT}/{scope.league}/seasons/{scope.season}/league.json",
                       "scored-week-bounds-v1", {"StartWeek": finality["StartWeek"], "Weeks": weeks,
                                                 "PlayoffStartWeek": playoff, "LastLeagueWeek": finality["LastLeagueWeek"]}),
-        input_receipt("nfl-finality", f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json",
+        input_receipt("nfl-finality", f"{NFL_FINALITY_LABEL_ROOT}/{scope.season}.json",
                       "league-scored-finality-v1",
                       [{k: row[k] for k in ("Week", "NflGamesFinal", "LeagueScored")}
                        for row in finality.get("Weeks", []) if row["Week"] in weeks]),
@@ -74,7 +74,7 @@ def _finality_receipts(scope: Scope, finality: dict, weeks: list[int], playoff: 
 def _identity_receipt(witness: TeamWitnesses) -> dict:
     scope = witness.scope
     return input_receipt("same-season-roster-identity",
-                         f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}/rosters.json",
+                         f"{LEAGUES_LABEL_ROOT}/{scope.league}/seasons/{scope.season}/rosters.json",
                          "season-team-identity-v1",
                          [witness.team(team) for team in sorted(witness.by_team)])
 
@@ -107,7 +107,7 @@ def _twp_results(scope: Scope, witness: TeamWitnesses, week: int,
     _require(type(twp["ContractVersion"]) is int and twp["ContractVersion"] == 1
              and twp["Week"] == week, "Wrong TWP version or week")
     _require(twp.get("FinalityEvidence") ==
-             f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json:REG-W{week};league:scored-week-confirmed"
+             f"{NFL_FINALITY_LABEL_ROOT}/{scope.season}.json:REG-W{week};league:scored-week-confirmed"
              and bool(twp.get("LineupDefinitionHash")) and bool(twp.get("ScoringProfile", {}).get("SettingsHash")),
              "Missing TWP finality/scoring provenance")
     source_ids = []
@@ -241,7 +241,7 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
         # The paths anchor composite projections in the canonical season and
         # matchup scope; the digests describe the joined source checks, not
         # the file bytes. Never use a persisted recap or award result here.
-        source_base = f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}"
+        source_base = f"{LEAGUES_LABEL_ROOT}/{scope.league}/seasons/{scope.season}"
         inputs.append(input_receipt(contracts.WEEKLY_ELIGIBILITY_ROLE, source_base,
                                     contracts.WEEKLY_ELIGIBILITY_PROJECTION,
                                     [eligibility[w] for w in expected]))

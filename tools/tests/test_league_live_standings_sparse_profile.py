@@ -128,7 +128,7 @@ class StandingsSparseProfileTest(unittest.TestCase):
             "/public/data/League.json", "/public/data/Standings.json", "/public/data/Timestamps.json",
             "/data-derived/league-standings/", "/data-derived/season-statistics/",
             "/data-derived/season-awards/", "/public/data/AwardCatalog.json",
-            "/data-derived/team-week-performance/",
+            "/data-derived/team-week-performance/", "/data-derived/league-teams/",
         ):
             self.assertIn(required, profile)
         # historical player-stats feed NflStatsComplete only, never LeagueScoredWeek used by Standings
