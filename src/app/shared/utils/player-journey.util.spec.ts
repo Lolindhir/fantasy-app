@@ -1,3 +1,4 @@
+import type { DraftReviewReadModel } from '../../core/models/draft-review.models';
 import type { DraftPick, RawDraft } from '../../core/models/draft.models';
 import type { FantasyTeam } from '../../core/models/league.models';
 import type { Player } from '../../core/models/player.models';
@@ -46,6 +47,26 @@ function draft(season: string, picks: Partial<DraftPick>[], start: number | null
 }
 
 describe('buildPlayerJourney', () => {
+  it('attaches the stored draft review mark to the drafted event and leaves unmarked picks alone', () => {
+    const drafts = [draft('2025', [{ PlayerID: 'p1', CurrentOwnerRosterID: 1 }], 1000)];
+    const key = (drafts[0].Picks[0] as DraftPick).PickKey;
+    const review: DraftReviewReadModel = {
+      SchemaVersion: 1, Product: 'league-draft-review', CanonicalLeagueID: 'x',
+      Drafts: [{
+        DraftKey: 'd', Season: '2025', DraftType: 'Rookie', DraftStatus: 'Complete',
+        Profile: { Positions: [], PositionRounds: [] },
+        Picks: [{
+          PickKey: key, OverallPick: 1, Round: 1, RosterID: 1, PlayerID: 'p1', CanonicalPlayerID: null, Name: 'P', Position: 'RB',
+          Review: { State: 'marked', Mark: 'steal', GroupSize: 5, PickRank: 3, PerformanceRank: 1, Value: 50, SeasonsEvaluated: 2, Early: false, Points: null, History: [] },
+          ForDraftingTeam: { Fate: 'held', TradedAt: null, Points: null, StarterPoints: null, RosteredWeeks: null, StartedWeeks: null, UnknownPointsWeeks: null }
+        }]
+      }]
+    };
+    const [event] = buildPlayerJourney('p1', [], drafts, teams, review).events;
+    expect(event.review).toEqual({ mark: 'steal', text: 'Steal · after 2 seasons' });
+    expect(buildPlayerJourney('p1', [], drafts, teams).events[0].review).toBeNull();
+  });
+
   it('chains draft, add, trade and drop newest first using EffectiveAt, not CreatedAt', () => {
     const transactions = mapRawTransactions([
       raw({ TransactionID: 'add', Type: 'waiver', EffectiveAt: 2000, CreatedAt: 9000, RosterIDs: [1], Adds: { p1: 1 } }),

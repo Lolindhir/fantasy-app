@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, DestroyRef, Inject, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -198,13 +198,13 @@ export class PlayerDetailDialogComponent implements OnInit {
   private loadJourney(): void {
     if (this.journeyState !== 'idle' && this.journeyState !== 'error') return;
     this.journeyState = 'loading';
-    this.dataService.getPlayerJourneySources().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ transactions, drafts, teams }) => {
+    forkJoin({ sources: this.dataService.getPlayerJourneySources(), draftReview: this.dataService.getDraftReview() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ sources: { transactions, drafts, teams }, draftReview }) => {
         this.teamSeasons.getLookup().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: lookup => { this.seasonLookup = lookup; this.seasonTeams.clear(); },
           error: () => { this.seasonLookup = null; }
         });
-        this.journey = buildPlayerJourney(this.player.ID, transactions, drafts, teams);
+        this.journey = buildPlayerJourney(this.player.ID, transactions, drafts, teams, draftReview);
         this.journeyState = 'ready';
       },
       error: () => {

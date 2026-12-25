@@ -29,12 +29,32 @@
               (click)="selectView(draftVm.draft.DraftKey, 'list')">
               List
             </button>
+            @if (reviewFor(draftVm.draft.DraftKey)) {
+              <button
+                class="current-view-tab"
+                type="button"
+                [class.active]="getActiveView(draftVm.draft.DraftKey) === 'review'"
+                (click)="selectView(draftVm.draft.DraftKey, 'review')">
+                Review
+              </button>
+              <button
+                class="current-view-tab"
+                type="button"
+                [class.active]="getActiveView(draftVm.draft.DraftKey) === 'profile'"
+                (click)="selectView(draftVm.draft.DraftKey, 'profile')">
+                Positions
+              </button>
+            }
           </div>
 
           @if (getActiveView(draftVm.draft.DraftKey) === 'overview') {
             <app-current-draft-overview-view [draftVm]="draftVm" />
           } @else if (getActiveView(draftVm.draft.DraftKey) === 'teams') {
             <app-current-draft-team-view [draftVm]="draftVm" />
+          } @else if (getActiveView(draftVm.draft.DraftKey) === 'review' && reviewFor(draftVm.draft.DraftKey); as review) {
+            <app-current-draft-review-view [draftVm]="draftVm" [review]="review" />
+          } @else if (getActiveView(draftVm.draft.DraftKey) === 'profile' && reviewFor(draftVm.draft.DraftKey); as review) {
+            <app-current-draft-profile-view [review]="review" />
           } @else {
             <app-current-draft-list-view [draftVm]="draftVm" />
           }

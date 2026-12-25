@@ -129,7 +129,7 @@ describe('PlayerDetailDialogComponent projection fallback', () => {
 describe('PlayerDetailDialogComponent reduced detail', () => {
   it('builds only the identity fields and loads the Moves timeline immediately', () => {
     const data = jasmine.createSpyObj<DataService>('DataService', [
-      'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase', 'getPlayerJourneySources', 'getLeagueWithPlayers'
+      'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase', 'getPlayerJourneySources', 'getDraftReview', 'getLeagueWithPlayers'
     ]);
     data.getPlayerAwardHistory.and.returnValue(of({
       SchemaVersion: 1, Awards: ['unknown-award'], Seasons: [],
@@ -139,6 +139,7 @@ describe('PlayerDetailDialogComponent reduced detail', () => {
     data.getAwardCatalog.and.returnValue(throwError(() => new Error('unavailable')));
     data.getPlayerWeekProjections.and.returnValue(of(new Map()));
     data.getPlayerJourneySources.and.returnValue(of({ transactions: [], drafts: [], teams: [] } as unknown as PlayerJourneySources));
+    data.getDraftReview.and.returnValue(of(null));
     data.getLeagueWithPlayers.and.returnValue(of({ league: { Season: 2026 } } as unknown as LeagueWithPlayers));
     TestBed.configureTestingModule({ providers: [{ provide: DataService, useValue: data }, { provide: TeamSeasonService, useValue: { getLookup: () => NEVER } }] });
     const ref = jasmine.createSpyObj<MatDialogRef<PlayerDetailDialogComponent>>('MatDialogRef', ['close']);
@@ -161,7 +162,7 @@ describe('PlayerDetailDialogComponent scoped historical award', () => {
   it('renders only the witnessed award, never provider-ID-only history or current detail', async () => {
     const data = jasmine.createSpyObj<DataService>('DataService', [
       'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase',
-      'getPlayerJourneySources', 'getLeagueWithPlayers', 'getPlayerInjuryHistory'
+      'getPlayerJourneySources', 'getDraftReview', 'getLeagueWithPlayers', 'getPlayerInjuryHistory'
     ]);
     const reference: ReducedPlayerDetailData = {
       reduced: true, identity: { ID: 'reused', Name: 'Historical Person', Position: 'QB', Picture: '/former.png' },
@@ -212,6 +213,7 @@ describe('PlayerDetailDialogComponent journey team identity', () => {
     data.getPlayerAwardHistory.and.returnValue(of(null));
     data.getPlayerWeekProjections.and.returnValue(of(new Map()));
     (data as unknown as { getPlayerJourneySources: jasmine.Spy; getLeagueWithPlayers: jasmine.Spy }).getPlayerJourneySources = jasmine.createSpy().and.returnValue(of({ transactions: [], drafts: [], teams: [] }));
+    (data as unknown as { getDraftReview: jasmine.Spy }).getDraftReview = jasmine.createSpy().and.returnValue(of(null));
     (data as unknown as { getLeagueWithPlayers: jasmine.Spy }).getLeagueWithPlayers = jasmine.createSpy().and.returnValue(of({ league: { Season: 2026 } }));
     const lookup = {
       currentSeason: '2026',

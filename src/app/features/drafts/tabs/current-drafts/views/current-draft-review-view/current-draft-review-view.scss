@@ -1,0 +1,149 @@
+.review-note {
+  margin: 0 0 10px;
+  color: #6b7280;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 8px 10px;
+  border-left: 4px solid transparent;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.review-row.steal { border-left-color: #16a34a; }
+.review-row.bust { border-left-color: #dc2626; }
+
+.review-head {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto auto 24px;
+  gap: 8px;
+  align-items: center;
+}
+
+.total-cell {
+  display: none;
+  color: #111827;
+  font-size: 0.95rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+
+  small { margin-left: 3px; color: #6b7280; font-size: 0.68rem; }
+}
+
+.review-player {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.review-player app-draft-pick-player-card { width: 100%; min-width: 0; }
+
+.open-pick-cell { color: #6b7280; font-weight: 900; }
+
+.review-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.slot-text {
+  color: #1f2937;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mark-chip,
+.hint-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mark-chip.steal { background: #16a34a; color: #fff; }
+.mark-chip.bust { background: #dc2626; color: #fff; }
+.hint-chip { background: #e5e7eb; color: #4b5563; }
+
+.hint-icon {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  margin-left: 6px;
+  font-weight: 800;
+
+  mat-icon { width: 14px; height: 14px; font-size: 14px; }
+}
+
+.review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 64px;
+  font-size: 0.8rem;
+  color: #1f2937;
+}
+
+.muted { color: #6b7280; font-size: 0.76rem; }
+
+.season-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.season-chip {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #eef0f4;
+  color: #4b5563;
+  font-size: 0.72rem;
+  font-weight: 800;
+
+  &.steal { background: #e7f6ec; color: #166534; }
+  &.bust { background: #fdecec; color: #991b1b; }
+}
+
+.owner-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.owner-avatar { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+.owner-abbr { color: #6b7280; font-size: 0.68rem; font-weight: 900; }
+.owner-name { display: none; color: #4b5563; font-size: 0.72rem; font-weight: 700; }
+
+.expand-btn {
+  display: inline-flex;
+  padding: 2px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+@media (min-width: 701px) {
+  .review-head { grid-template-columns: 56px minmax(0, 1fr) 90px auto 24px; }
+  .total-cell { display: block; }
+  .owner-name { display: inline; }
+}
+
+@media (max-width: 700px) {
+  .review-body { padding-left: 0; }
+}
