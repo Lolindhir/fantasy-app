@@ -71,6 +71,17 @@ def week_structure(repo_root: Path, league_id: str, season: int) -> dict[str, An
     raise SeasonIndexError(f"league season {season} is not in the SeasonIndex of {league_id}")
 
 
+def league_settings(repo_root: Path, league_id: str, season: int) -> dict[str, Any]:
+    """League configuration of one season (ScoringSettings, RosterPositions, Settings) carried by the season index."""
+    for row in manifest(repo_root, league_id)["Seasons"]:
+        if int(row["Season"]) == int(season):
+            settings = row.get("LeagueSettings")
+            if not isinstance(settings, dict):
+                raise SeasonIndexError(f"league-teams SeasonIndex of {league_id} has no LeagueSettings for {season}; rematerialize it")
+            return settings
+    raise SeasonIndexError(f"league season {season} is not in the SeasonIndex of {league_id}")
+
+
 def team_registry(repo_root: Path, league_id: str) -> NflTeamRegistry:
     """NFL team registry (aliases, provider spellings) carried by the season index."""
     teams = manifest(repo_root, league_id).get("NflTeams")

@@ -1214,16 +1214,13 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
         # Actual FM canonical scoring reader + external projection adapter.
         # This is a bounded runtime witness, not a full FM Operations build.
         for league, pass_td in (("league-a", 4), ("league-b", 5)):
-            self.put(ROOTS["canonical"] / "leagues" / league / "manifest.json", {
+            self.put(ROOTS["derived"] / "league-teams" / f"{league}.json", {"Seasons": [], "SeasonIndex": {
                 "CanonicalLeagueID": league,
                 "CurrentCanonicalLeagueSeasonID": f"{league}-2025",
-                "Seasons": [{"CanonicalLeagueSeasonID": f"{league}-2025", "Season": 2025}],
-            })
-            self.put(ROOTS["canonical"] / "leagues" / league / "seasons" / "2025" / "league.json", {
-                "CanonicalLeagueID": league, "Season": 2025,
-                "ScoringSettings": {"pass_yd": 0.04, "pass_td": pass_td, "pass_int": -1,
-                                    "rush_yd": 0.1, "rush_td": 6},
-            })
+                "Seasons": [{"CanonicalLeagueSeasonID": f"{league}-2025", "Season": 2025, "LeagueSettings": {
+                    "ScoringSettings": {"pass_yd": 0.04, "pass_td": pass_td, "pass_int": -1,
+                                        "rush_yd": 0.1, "rush_td": 6}}}],
+            }})
             self.put(ROOTS["derived"] / "player-week-fantasy" / league / "2025" / "01.json",
                      {"Poison": "not external season stats"})
         for name in ("MatchupProjections", "PlayerWeekFantasy", "ScheduleOutlook", "League"):
@@ -1253,9 +1250,9 @@ for league, expected in (('league-a', 350.0), ('league-b', 380.0)):
     assert view['summary']['provider_fantasy_points_policy'] == 'kept_separate_not_averaged'
 """)
         rows = classify_reads(result.events, self.rules)
-        self.assertEqual(["fm-scoring-manifest", "fm-scoring-league"] * 2,
-                         [row["rule"] for row in rows])
-        self.assertTrue(all(row["root"] == "canonical" for row in rows))
+        self.assertEqual({"fm-scoring-league-teams"}, {row["rule"] for row in rows})
+        self.assertEqual(4, len(rows))  # current season + settings, per league
+        self.assertTrue(all(row["root"] == "derived" for row in rows))
         self.assertFalse(any(event.get("write") for event in result.events))
 
     def test_real_powershell_metadata_read_boundary(self):

@@ -1209,6 +1209,15 @@
       "note": "Persisted season index of league-teams read by App publishers (Issue 2021); never a producer input."
     },
     {
+      "id": "app-injury-impact-teams",
+      "root": "derived",
+      "pattern": "league-teams/*.json",
+      "reader": "tools/injury_impact_app_publish.py:season_teams",
+      "caller": "tools/injury_impact_app_publish.py:render",
+      "role": "delivery",
+      "note": "Season team identity of the persisted league-teams product for the InjuryImpact App delivery (Issue 2021); never a producer input."
+    },
+    {
       "id": "app-player-id-bridge",
       "root": "derived",
       "pattern": "player-id-bridge/*.json",
@@ -1632,22 +1641,13 @@
       "note": "Reviewed existing App delivery boundary; actual Deep witness pending."
     },
     {
-      "id": "fm-scoring-manifest",
-      "root": "canonical",
-      "pattern": "leagues/*/manifest.json",
+      "id": "fm-scoring-league-teams",
+      "root": "derived",
+      "pattern": "league-teams/*.json",
       "reader": "fantasy-management/_ai/scripts/canonical_league_ownership.py:_read_json",
-      "caller": "fantasy-management/_ai/scripts/canonical_league_ownership.py:resolve_current_canonical_season",
+      "caller": "fantasy-management/_ai/scripts/canonical_league_ownership.py:_season_index",
       "role": "delivery",
-      "note": "FM external-season projection adapter selects the canonical current league, not an App projection."
-    },
-    {
-      "id": "fm-scoring-league",
-      "root": "canonical",
-      "pattern": "leagues/*/seasons/*/league.json",
-      "reader": "fantasy-management/_ai/scripts/canonical_league_ownership.py:_read_json",
-      "caller": "fantasy-management/_ai/scripts/canonical_league_ownership.py:load_canonical_league_scoring_settings",
-      "role": "delivery",
-      "note": "Canonical scoring settings reconcile external provider season stats; not internal weekly team forecasts."
+      "note": "FM external-season projection adapter reads the current season and the league scoring settings from the persisted league-teams SeasonIndex (Issue #2021), not an App projection and not canonical facts."
     }
   ]
 }
