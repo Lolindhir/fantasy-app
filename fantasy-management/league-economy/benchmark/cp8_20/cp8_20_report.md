@@ -49,7 +49,7 @@ Alle 42 Pick-Preise, Ausgangs- und Folgekader, simulierte Cut-Listen inklusive R
 
 ## Reproduktion
 
-Vom Repository-Root aus, Python 3; Rechnungen nutzen nur Standardbibliothek. PDF: reportlab, pypdf, DejaVu Sans. Alle deutschsprachigen Texte und Vektorgrafiken des 41-seitigen PDF-Pakets liegen vollständig in `render_salary_reform.py`. PDFs sind separat im Commissioner-Review bereitgestellt, nicht Teil produktiver App-Daten.
+Vom Repository-Root aus, Python 3; Rechnungen nutzen nur Standardbibliothek. PDF: reportlab, pypdf, DejaVu Sans. Alle deutschsprachigen Texte und Vektorgrafiken des 50-seitigen PDF-Pakets liegen vollständig in `render_salary_reform.py`. PDFs sind separat im Commissioner-Review bereitgestellt, nicht Teil produktiver App-Daten.
 
 ```bash
 cd fantasy-management/league-economy/benchmark/cp8_20
@@ -62,4 +62,9 @@ python render_salary_reform.py /tmp/cp8_20-results.json /tmp/salary-reform-pdf
 - SHA256 Ergebnis entpackt: 2ed85ee9169e10a52d4ce8a5eff923b3db11cd260fd7e70b33f772e9b4f997b2
 - SHA256 Ergebnis gzip: ca0a7f5b70903599d828521711336a0800ba62dae8432af30bcab6396f85059f
 
-Nächster Schritt: Marcel erhält Hauptpapier sowie Anlagen A–D zur kritischen Prüfung. Erst danach gemeinsame Diskussion aller sechs Manager, getrennte Abstimmungen über Regelmodell und Einführung. Kein Merge ohne Freigabe und keine Änderung des Nordsterns oder produktiver Regeln.
+Nächster Schritt: Marcel erhält Hauptpapier sowie Anlagen A–E zur kritischen Prüfung. Erst danach gemeinsame Diskussion aller sechs Manager, getrennte Abstimmungen über Regelmodell und Einführung. Kein Merge ohne Freigabe und keine Änderung des Nordsterns oder produktiver Regeln.
+
+
+## Redaktionelle Revision 2 – Manager-Leseweg (25.12.2026)
+
+Nach Roberts Review wurde ausschließlich die Vermittlung überarbeitet: 2 Seiten Einstieg (Problem, sechs Ziele, Vorschlag, Entscheidungspfad); 14 Seiten Anlage A mit je geltender Regel, Reformpräferenz, Motivation, konkreten realen Spielern/Kadern, Folgen und Nachteilen; Anlage B (16 S.), C (6 S.) und D (6 S.) inhaltlich exakt unverändert; die bisherige technische A wurde als E (6 S.) erhalten. Formeln stehen außerhalb des Manager-Lesewegs. Insgesamt 50 S., alle Dokumente separat und gesammelt. Beispiele u.a. Marvin Harrison Jr. (21. Gehalt), TreVeyon Henderson (IR), McBride/Henry, Dart/Love, Swift-Cut/realer W9-Trade, Dennis Käuferrolle und konkret geordneter Mighty-Giants-Outlook. Dieselbe eingefrorene CP8.20-Datenbasis und dieselben offenen Review-Gates; keinerlei Regel-/Daten-/Rechenänderung. PDF-Seitensummen, Layout, Vollständigkeit und B–D Textgleichheit geprüft. Die aktualisierten Dokumente stehen privat in Roberts vorhandenen Drive-Ordner; keine Freigabe erteilt. Die alte PDF-Fassung bleibt via vorherigem Git-Commit reproduzierbar.
