@@ -120,9 +120,15 @@ def scan(root: Path) -> set[str]:
             if not file.is_file() or file.suffix not in (".py", ".sh", ".ps1", ".psm1"):
                 continue
             rel = file.relative_to(root).as_posix()
+            if rel in producers(load_gate()):
+                continue
             if is_consumer(rel) and reads_forbidden_root(rel, file.read_text(encoding="utf-8", errors="ignore"), root):
                 found.add(rel)
     return found
+
+
+def producers(gate: dict) -> set[str]:
+    return set(gate.get("producerRole", {}).get("members", []))
 
 
 def load_gate() -> dict:
@@ -142,7 +148,27 @@ def compare(found: set[str], gate: dict) -> list[str]:
     return problems
 
 
+PRODUCER_MEMBERS = {
+    "tools/players_app_publish.py", "tools/player_week_fantasy_refresh.py", "tools/league_live_derived_refresh.py",
+}
+
+
 class ConsumerRoleGate(unittest.TestCase):
+    def test_producer_role_is_closed_and_bounded(self):
+        gate = load_gate()
+        self.assertEqual(PRODUCER_MEMBERS, producers(gate))  # a new member needs a new approval
+        for rel in sorted(producers(gate)):
+            self.assertTrue((ROOT / rel).is_file(), rel)
+            self.assertNotIn(rel, gate["exceptions"], f"{rel} is a producer and must not also be an exception")
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    self.assertFalse(PY_LITERAL_RE.search(node.value) and "\n" not in node.value and len(node.value) < 200 and "/" in node.value,
+                                     f"{rel} spells a forbidden root: {node.value!r}")
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    names = [a.name for a in node.names] + ([node.module] if isinstance(node, ast.ImportFrom) and node.module else [])
+                    self.assertFalse(any("provider" in n and "mapping" in n for n in names), f"{rel} reads provider evidence")
+
     def test_every_direct_read_is_a_classified_exception(self):
         self.assertEqual([], compare(scan(ROOT), load_gate()))
 
