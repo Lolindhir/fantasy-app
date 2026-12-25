@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from unittest import mock
 import sys
 import tempfile
 import unittest
@@ -275,15 +276,21 @@ class MovementEventTests(unittest.TestCase):
         config = json.loads((root / "fantasy-management/automation/free-agent-movement-materialization.json").read_text(encoding="utf-8"))
         first = MODULE.movement_contract.annotate_movement(root, movement, config)
         with tempfile.TemporaryDirectory() as directory:
-            canonical = json.loads((root / movement["source"]["canonical_league_scoring"]["path"]).read_text(encoding="utf-8"))
-            canonical["ScoringSettings"]["pass_td"] = float(canonical["ScoringSettings"]["pass_td"]) + 1.0
-            changed_path = self.write_json(Path(directory), "league.json", canonical)
+            real = MODULE.movement_contract.canonical_ownership.load_league_settings
+
+            def changed_settings(*args, **kwargs):
+                league = json.loads(json.dumps(real(*args, **kwargs)))
+                league["ScoringSettings"]["pass_td"] = float(league["ScoringSettings"]["pass_td"]) + 1.0
+                return league
+
             changed = json.loads(json.dumps(movement))
-            changed["source"]["canonical_league_scoring"]["path"] = str(changed_path)
-            with self.assertRaisesRegex(MODULE.movement_contract.MovementContractError, "fingerprint mismatch"):
-                MODULE.movement_contract.annotate_movement(root, changed, config)
-            changed["source"]["canonical_league_scoring"]["scoring_fingerprint"] = MODULE.movement_contract.sha256_json(canonical["ScoringSettings"])
-            second = MODULE.movement_contract.annotate_movement(root, changed, config)
+            with mock.patch.object(MODULE.movement_contract.canonical_ownership, "load_league_settings", changed_settings):
+                with self.assertRaisesRegex(MODULE.movement_contract.MovementContractError, "fingerprint mismatch"):
+                    MODULE.movement_contract.annotate_movement(root, changed, config)
+                changed["source"]["canonical_league_scoring"]["scoring_fingerprint"] = MODULE.movement_contract.sha256_json(
+                    changed_settings(root, canonical_league_id=config["canonical_league"]["canonical_league_id"],
+                                     season=movement["source"]["canonical_league_scoring"]["season"])["ScoringSettings"])
+                second = MODULE.movement_contract.annotate_movement(root, changed, config)
         self.assertEqual(first["materiality_contract"]["fingerprint"], second["materiality_contract"]["fingerprint"])
         self.assertNotEqual(first["evidence"]["input_fingerprint"], second["evidence"]["input_fingerprint"])
 

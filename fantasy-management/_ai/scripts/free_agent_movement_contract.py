@@ -86,17 +86,12 @@ def _canonical_scoring_evidence(
         )
 
     relative_path = _required_text(source.get("path"), "movement.source.canonical_league_scoring.path")
-    league = _required_dict(load_json(root / relative_path), "Canonical league scoring source")
-    if league.get("CanonicalLeagueID") != canonical_league_id:
-        raise MovementContractError("Canonical league scoring source identity mismatch")
     try:
-        league_season = int(league.get("Season"))
-    except (TypeError, ValueError) as exc:
-        raise MovementContractError("Canonical league scoring source has invalid Season") from exc
-    if league_season != current_season:
-        raise MovementContractError(
-            f"Canonical league scoring source season mismatch: expected {current_season}, found {league.get('Season')!r}"
+        league = canonical_ownership.load_league_settings(
+            root, canonical_league_id=canonical_league_id, season=current_season
         )
+    except canonical_ownership.CanonicalOwnershipError as exc:
+        raise MovementContractError(str(exc)) from exc
     scoring = _required_dict(league.get("ScoringSettings"), "Canonical league ScoringSettings")
     scoring_fingerprint = sha256_json(scoring)
     declared_fingerprint = _required_text(

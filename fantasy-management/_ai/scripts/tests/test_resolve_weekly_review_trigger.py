@@ -28,13 +28,18 @@ class WeeklyReviewTriggerTests(unittest.TestCase):
         }
 
     def manifest(self, root: Path) -> None:
-        path = root / "data-canonical/leagues/test/manifest.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({
+        lineage = {
             "CanonicalLeagueID": "test",
             "CurrentCanonicalLeagueSeasonID": "test-2026",
             "Seasons": [{"CanonicalLeagueSeasonID": "test-2026", "Season": 2026}],
-        }) + "\n", encoding="utf-8")
+        }
+        # Current season: persisted league-teams SeasonIndex; the witness readiness check still reads the canonical manifest.
+        path = root / "data-derived/league-teams/test.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"Seasons": [], "SeasonIndex": lineage}) + "\n", encoding="utf-8")
+        path = root / "data-canonical/leagues/test/manifest.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(lineage) + "\n", encoding="utf-8")
 
     def mock_lifecycle(self, final_week: object, season: int = 2026) -> dict:
         return {
@@ -111,7 +116,7 @@ class WeeklyReviewTriggerTests(unittest.TestCase):
                                    side_effect=weekly.LeagueLifecycleUnavailable("missing game finality")):
                 with self.assertRaisesRegex(weekly.WeeklyReviewTriggerUnavailable, "missing game finality"):
                     weekly.resolve_trigger(root, self.trigger, at_utc="2026-11-01T20:00:00Z")
-            (root / "data-canonical/leagues/test/manifest.json").unlink()
+            (root / "data-derived/league-teams/test.json").unlink()
             with self.assertRaises(weekly.WeeklyReviewTriggerUnavailable):
                 weekly.resolve_trigger(root, self.trigger, at_utc="2026-11-01T20:00:00Z")
 
