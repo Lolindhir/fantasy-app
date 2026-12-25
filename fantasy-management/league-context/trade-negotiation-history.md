@@ -877,6 +877,51 @@ Evidence / source:
 - Separate completed Dennis/Flo CMC trade: `public/data/Transactions.json`, ID `1423460033521283072` (2026-11-03).
 - Value and role comments are historical communication evidence, **not** evergreen player evaluations.
 
+## 2026-12-25 — Marcel / TeamID 2 — Swift for 2027 Rookie 2nd and FA 1st
+
+Context:
+
+- Marcel was in the championship series against Flo and considered his RB room unreliable (Henry's recent production and the Jaguars/Dobbins situation). He described Collins as a gamble and looked for an upgrade.
+- Robert opened a friendly discussion about Swift against Green Bay, with Monangai as the retained replacement and with third place still a live objective. Robert clarified the league had deliberately removed the trade deadline.
+- Marcel described Swift as an all-in production asset but expensive at approximately 25m projected salary; he feared being forced to part with Swift in 2027. He explicitly wanted to retain Price and Charbonnet as a deliberately constructed duo, and noted his missing 2027 Rookie fourth.
+
+Offer path (all times local, 25 December 2026):
+
+1. 13:11 Robert asked about Swift in principle; 14:04 he named 2027 Rookie picks or a younger RB (Price/Charbonnet) plus picks as possible consideration.
+2. 15:18–15:20 Marcel expressed roster/Salary reservations and suggested a finals-only loan for an average FA pick. Robert declined a loan explicitly for competitive-integrity reasons in their shared commissioner role; Marcel agreed at 16:15. No categorical rule prohibition was asserted.
+3. 15:48 Robert shifted to a 2028 Rookie first, potentially with a FA pick. At 16:25 Marcel asked for a concrete price; at 16:26 Robert anchored at Marcel's 2028 Rookie first + 2027 FA second.
+4. 16:29–16:30 Marcel objected to surrendering a first because his roster was aging and voiced limited utility for Rookie rounds after round three. Robert acknowledged the concern and asked for a counter rather than reducing the price himself.
+5. 16:34–16:39 Marcel disclosed time pressure from an upcoming personal commitment and said he could not deep-dive. He offered his 2027 Rookie second, Robert's original 2027 FA fourth back, and a 2028 FA third; also floated a Henry-inclusive structure with the Rookie second offsetting Henry's age. Exact Henry package never specified.
+6. 16:40 Robert declined Henry on age/perspective grounds, prioritized two quality picks over three smaller assets, countered with Marcel's original 2027 Rookie second + 2027 FA first, and explicitly removed pressure to decide before the commitment.
+7. 16:47 Marcel accepted the second/first construction without further concession. At 17:08 he confirmed platform acceptance. The conversation remained friendly; Marcel thanked Robert and asked for lineup advice after closure.
+
+Exact outcome:
+
+- Sleeper transaction `1442218301261373440`, Week 16, complete 2026-12-25.
+- Robert (Mighty Giants / TeamID 1) receives Marcel's original `2027_Rookie_R2_OO2` and `2027_Free_Agent_R1_OO2`.
+- Marcel (Ruhr Valley Packers / TeamID 2) receives D'Andre Swift (Sleeper ID `6790`).
+- Rookie slot expected 2.05/2.06; Robert stated FA 1.05. Canonical slots remain open (PositionInRound/OverallPick null); exact pick keys and ownership verified.
+- FA first was recorded in the existing manual transaction overlay (commit `4b415fc3feebe19734846fd6a0863aab43811e63`); regenerated Transactions, Drafts and League files now corroborate both assets. No loan, return agreement, Henry, Price, Charbonnet or other pick moved.
+
+Observed tendencies / evidence strength:
+
+- **Direct, high confidence for this case:** Marcel values immediate championship production but weighs salary retention risk and long-term roster age; he protected the first and the Price/Charbonnet tandem but offered a current Rookie second and FA first. This is not a permanent ban on first-round trades or later rookie selections.
+- **Direct, high confidence for this case:** He was candid about time limits, improvised several alternatives, recognized the integrity concern and accepted the clean two-pick counter without further haggling.
+- **Repeated process signal, medium-high confidence:** Collaborative package construction and openness about trade-offs match earlier Marcel negotiations. In this time-constrained case, one concise concrete proposal was preferable to a deep-dive; no general reversal of his usual research-friendly preference is inferred.
+- **Case-specific:** Robert favored quality over quantity, did not negotiate against himself after the first objection, and avoided exploiting the time pressure. The record does not establish that lower pressure caused acceptance.
+
+Follow-up strategy:
+
+- Recheck Marcel's current window, age structure, salary and protected assets; ask about a clean price before escalating package complexity.
+- When his time is constrained, offer one actionable construction and explicitly allow deferral. No loan or fabricated urgency; maintain commissioner integrity.
+- Treat his round-three comment and duo protection as dated direct evidence; do not promote to unconditional profile rules from a single deal.
+
+Evidence / source:
+
+- Direct WhatsApp excerpts supplied by Robert on 2026-12-25 (12:56–17:13 local); distilled fantasy-related context only, no raw private chat or personal details.
+- `public/data/Transactions.json#TransactionID=1442218301261373440`, `public/data/Drafts.json`, `public/data/League.json`, and `data-meta/nfl-reise/transactions-manual.json`.
+- Decision state, theses and later reviews are separate: [Trade Decision Record](../analyses/2026/trades/2026-12-25-marcel-dandre-swift/decision-record.md).
+
 ## Cross-manager communication memory for Robert
 
 These are interaction-level observations from the supplied WhatsApp exports and later directly supplied negotiations. They supplement, but do not replace, each manager's individual profile.
