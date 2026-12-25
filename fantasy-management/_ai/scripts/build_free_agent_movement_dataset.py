@@ -111,20 +111,11 @@ def load_canonical_league_scoring(root: Path, config: dict[str, Any]) -> tuple[d
     except canonical_ownership.CanonicalOwnershipError as exc:
         raise FreeAgentMovementMaterializationError(str(exc)) from exc
 
-    relative_path = Path("data-canonical") / "leagues" / canonical_league_id / "seasons" / str(season) / "league.json"
-    league = load_json(root / relative_path)
-    if not isinstance(league, dict):
-        raise FreeAgentMovementMaterializationError("Canonical league scoring source must be a JSON object")
-    if league.get("CanonicalLeagueID") != canonical_league_id:
-        raise FreeAgentMovementMaterializationError("Canonical league scoring source identity mismatch")
+    relative_path = Path("data-derived") / "league-teams" / f"{canonical_league_id}.json"
     try:
-        source_season = int(league.get("Season"))
-    except (TypeError, ValueError) as exc:
-        raise FreeAgentMovementMaterializationError("Canonical league scoring source has invalid Season") from exc
-    if source_season != season:
-        raise FreeAgentMovementMaterializationError(
-            f"Canonical league scoring season mismatch: expected {season}, found {league.get('Season')!r}"
-        )
+        league = canonical_ownership.load_league_settings(root, canonical_league_id=canonical_league_id, season=season)
+    except canonical_ownership.CanonicalOwnershipError as exc:
+        raise FreeAgentMovementMaterializationError(str(exc)) from exc
     scoring = league.get("ScoringSettings")
     if not isinstance(scoring, dict):
         raise FreeAgentMovementMaterializationError("Canonical league ScoringSettings is missing")

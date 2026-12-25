@@ -11,6 +11,9 @@ from pathlib import Path
 
 import jsonschema
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_season_index  # noqa: E402
+
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "build_free_agent_movement_dataset.py"
 SPEC = importlib.util.spec_from_file_location("build_free_agent_movement_dataset", SCRIPT_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -111,6 +114,7 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
         self.write_json(root, "generated/free-agent-signals.previous.json", {"schema_version": 1, "dataset_id": "free-agent-signals", "generated_at": "2026-08-15T06:30:00Z", "input_fingerprint": "c" * 64, "players": [self.player("fa-wr", "WR", "fantasy_free_agent", depth=3), self.player("fa-k", "K", "fantasy_free_agent")], "quality": {"status": "ok"}})
         self.write_json(root, "data-canonical/leagues/test/manifest.json", {"CanonicalLeagueID": "test", "CurrentCanonicalLeagueSeasonID": "test-2026", "Seasons": [{"CanonicalLeagueSeasonID": "test-2026", "Season": 2026}]})
         self.write_json(root, "data-canonical/leagues/test/seasons/2026/league.json", {"CanonicalLeagueID": "test", "Season": 2026, "ScoringSettings": {}})
+        write_season_index(root, "test", 2026)
 
         definitions = [
             self.source("wr-adp", "adp", "WR", "redraft_adp", ["rank", "percentile", "adp", "times_drafted"], primary=True),
@@ -260,15 +264,16 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
             source = result["source"]["canonical_league_scoring"]
             self.assertEqual(source["canonical_league_id"], "test")
             self.assertEqual(source["season"], 2026)
-            self.assertEqual(source["path"], "data-canonical/leagues/test/seasons/2026/league.json")
+            self.assertEqual(source["path"], "data-derived/league-teams/test.json")
             self.assertNotIn("league", result["source"])
 
-    def test_canonical_scoring_identity_mismatch_fails_closed(self) -> None:
+    def test_missing_scoring_settings_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config, previous = self.fixture(root)
-            self.write_json(root, "data-canonical/leagues/test/seasons/2026/league.json", {"CanonicalLeagueID": "wrong", "Season": 2026, "ScoringSettings": {}})
-            with self.assertRaisesRegex(MODULE.FreeAgentMovementMaterializationError, "identity mismatch"):
+            self.write_json(root, "data-canonical/leagues/test/seasons/2026/league.json", {"CanonicalLeagueID": "test", "Season": 2026})
+            write_season_index(root, "test", 2026)
+            with self.assertRaisesRegex(MODULE.FreeAgentMovementMaterializationError, "ScoringSettings"):
                 MODULE.build(root, config, previous)
 
     def test_repository_canonical_scoring_matches_legacy_app_scoring(self) -> None:

@@ -132,20 +132,10 @@ def load_canonical_league_scoring(root: Path, config: dict[str, Any]) -> dict[st
     except canonical_ownership.CanonicalOwnershipError as exc:
         raise KickerStreamingInputError(str(exc)) from exc
 
-    relative_path = Path("data-canonical") / "leagues" / canonical_league_id / "seasons" / str(season) / "league.json"
-    league = load_json(root / relative_path)
-    if not isinstance(league, dict):
-        raise KickerStreamingInputError("Canonical league scoring source must be a JSON object")
-    if league.get("CanonicalLeagueID") != canonical_league_id:
-        raise KickerStreamingInputError("Canonical league scoring source identity mismatch")
     try:
-        source_season = int(league.get("Season"))
-    except (TypeError, ValueError) as exc:
-        raise KickerStreamingInputError("Canonical league scoring source has invalid Season") from exc
-    if source_season != season:
-        raise KickerStreamingInputError(
-            f"Canonical league scoring season mismatch: expected {season}, found {league.get('Season')!r}"
-        )
+        league = canonical_ownership.load_league_settings(root, canonical_league_id=canonical_league_id, season=season)
+    except canonical_ownership.CanonicalOwnershipError as exc:
+        raise KickerStreamingInputError(str(exc)) from exc
     scoring = league.get("ScoringSettings")
     if not isinstance(scoring, dict):
         raise KickerStreamingInputError("Canonical league ScoringSettings is missing")

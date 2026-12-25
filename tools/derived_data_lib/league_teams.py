@@ -173,7 +173,12 @@ def season_index(repo_root: Path, league_id: str, manifest: dict[str, Any]) -> d
             payload = json.loads(league_file.read_text(encoding="utf-8-sig"))
             status = payload.get("Status") if isinstance(payload, dict) else None
         structure = payload.get("WeekStructure") if league_file.is_file() and isinstance(payload, dict) else None
-        seasons.append({**item, "Status": status, "WeekStructure": structure})
+        # Additive (Issue #2021): league configuration facts consumers need (scoring, roster slots, provider settings).
+        settings = (
+            {key: payload.get(key) for key in ("ScoringSettings", "RosterPositions", "Settings")}
+            if league_file.is_file() and isinstance(payload, dict) else None
+        )
+        seasons.append({**item, "Status": status, "WeekStructure": structure, "LeagueSettings": settings})
     return {
         "CanonicalLeagueID": manifest["CanonicalLeagueID"],
         "Provider": manifest.get("Provider"),

@@ -11,7 +11,7 @@ import jsonschema
 
 import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
-from league_teams_fixture import write_league_teams_product  # noqa: E402
+from league_teams_fixture import write_league_teams_product, write_season_index  # noqa: E402
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "build_kicker_streaming_inputs.py"
 SPEC = importlib.util.spec_from_file_location("build_kicker_streaming_inputs", SCRIPT_PATH)
@@ -155,6 +155,7 @@ class KickerStreamingInputTests(unittest.TestCase):
                 "Settings": {"num_teams": 2}, "ScoringSettings": self.scoring(),
             },
         )
+        write_season_index(root, "test", 2026)
         self.write_json(
             root, "fantasy-management/league-context/owner-registry.json",
             {
@@ -330,19 +331,8 @@ class KickerStreamingInputTests(unittest.TestCase):
                 "data-canonical/leagues/test/seasons/2026/league.json",
                 {"CanonicalLeagueID": "test", "Season": 2026, "ScoringSettings": scoring},
             )
+            write_season_index(root, "test", 2026)
             with self.assertRaisesRegex(MODULE.KickerStreamingInputError, "xpmiss"):
-                MODULE.build(root, config_path)
-
-    def test_rejects_canonical_league_season_mismatch(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            config_path = self.prepare_root(root)
-            self.write_json(
-                root,
-                "data-canonical/leagues/test/seasons/2026/league.json",
-                {"CanonicalLeagueID": "test", "Season": 2025, "ScoringSettings": self.scoring()},
-            )
-            with self.assertRaisesRegex(MODULE.KickerStreamingInputError, "season mismatch"):
                 MODULE.build(root, config_path)
 
     def test_rejects_free_agent_dataset_from_different_player_signal_fingerprint(self) -> None:

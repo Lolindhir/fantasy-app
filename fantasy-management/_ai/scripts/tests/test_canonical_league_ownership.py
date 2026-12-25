@@ -11,7 +11,7 @@ SCRIPT_DIRECTORY = Path(__file__).resolve().parents[1]
 if str(SCRIPT_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIRECTORY))
 
-from league_teams_fixture import write_league_teams_product  # noqa: E402
+from league_teams_fixture import write_league_teams_product, write_season_index  # noqa: E402
 import canonical_league_ownership as ownership  # noqa: E402
 from canonical_league_ownership import (  # noqa: E402
     CanonicalOwnershipError,
@@ -40,6 +40,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             manifest = self._read_json(manifest_path)
             manifest["CurrentCanonicalLeagueSeasonID"] = "missing-season"
             self._write_json(manifest_path, manifest)
+            write_season_index(root, "test-league", 2026)
 
             with self.assertRaisesRegex(
                 CanonicalOwnershipError,
@@ -59,6 +60,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
 
             league["ScoringSettings"] = {"pass_td": 4.0}
             self._write_json(league_path, league)
+            write_season_index(root, "test-league", 2026)
             self.assertEqual(
                 {"pass_td": 4.0},
                 load_canonical_league_scoring_settings(root, canonical_league_id="test-league"),
@@ -66,13 +68,19 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
 
             del league["ScoringSettings"]
             self._write_json(league_path, league)
+            write_season_index(root, "test-league", 2026)
             with self.assertRaisesRegex(CanonicalOwnershipError, "ScoringSettings"):
                 load_canonical_league_scoring_settings(root, canonical_league_id="test-league")
 
             league["ScoringSettings"] = {"pass_td": 4.0}
-            league["Season"] = 2025
             self._write_json(league_path, league)
-            with self.assertRaisesRegex(CanonicalOwnershipError, "season mismatch"):
+            write_season_index(root, "test-league", 2026)
+            index_path = root / "data-derived/league-teams/test-league.json"
+            document = self._read_json(index_path)
+            document["SeasonIndex"]["Seasons"][0]["Season"] = 2025
+            document["SeasonIndex"]["Seasons"][0]["LeagueSettings"] = None
+            self._write_json(index_path, document)
+            with self.assertRaisesRegex(CanonicalOwnershipError, "LeagueSettings"):
                 load_canonical_league_scoring_settings(root, canonical_league_id="test-league")
 
     def test_team_id_is_bridged_by_canonical_member_not_provider_roster_id(self) -> None:
@@ -371,6 +379,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             rosters,
         )
         self._write_json(root / "public/data/League.json", {"Teams": app_teams})
+        write_season_index(root, "test-league", 2026)
 
     @staticmethod
     def _roster(
