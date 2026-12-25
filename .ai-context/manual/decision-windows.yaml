@@ -69,7 +69,7 @@ inputs:
   nflSchedule:
     path: data-canonical/nfl/schedules/<season>.json plus data-canonical/nfl/game-finality/<season>.json (the inputs of the data-derived/nfl-games product)
     use: Kickoff, game week, teams and Final status per regular-season game, with the App game ID (tools/derived_data_lib/nfl_schedule_canonical.py build_schedule, proven equal to Schedule.json).
-    note: The nfl-games product itself carries the canonical GameID only; the App GameID of the output contract needs the ESPN-based conversion of nfl_schedule_games (canonical input: nfl_schedule_canonical), so the function reads the same two canonical inputs the product reads.
+    note: The nfl-games product itself carries the canonical GameID only; the App GameID of the output contract needs the ESPN-based conversion of nfl_schedule_games (canonical input via nfl_schedule_canonical), so the function reads the same two canonical inputs the product reads.
   players:
     path: data-canonical/nfl/platform/sleeper/players.json plus the NFL team registry (ADR-042)
     use: NFL team and app fantasy position per Sleeper player, with the population rule of tools/players_population.py. Replaces Players.json.
