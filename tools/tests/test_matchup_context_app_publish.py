@@ -19,7 +19,8 @@ if str(TOOLS) not in sys.path:
 
 import matchup_context_app_publish as publish  # noqa: E402
 import app_delivery  # noqa: E402
-from app_delivery import Writer, history_matchup_seasons  # noqa: E402
+from app_delivery import Writer
+from league_standings_sources import history_matchup_seasons  # noqa: E402
 from derived_data_lib.matchup_context import MatchupContextError  # noqa: E402
 from matchup_context_materialize import CONTEXT_HISTORY, CURRENT, MATCHUPS  # noqa: E402
 
@@ -130,8 +131,7 @@ class HistoryTests(RepoCase):
     def test_matchup_history_seasons_are_complete_earlier_seasons(self):
         for season, status in ((2024, "complete"), (2025, "complete"), (2026, "in_season"), (2023, "drafting")):
             self.make_season(season, status)
-        with mock.patch.object(app_delivery, "league_source_dir", app_delivery.league_source_dir):
-            self.assertEqual([2024, 2025], history_matchup_seasons(self.root, LEAGUE, 2026))
+        self.assertEqual([2024, 2025], history_matchup_seasons(self.root, LEAGUE, 2026))
 
     def test_context_history_seasons_are_previous_plus_existing_files(self):
         write_json(self.data / "past_seasons" / "FantasyGameContext" / "FantasyGameContext_2023.json", {})
@@ -145,10 +145,9 @@ class HistoryTests(RepoCase):
             self.make_season(season, "complete")
         self.product(2025, MATCHUPS, {"Season": 2025})
         self.product(2025, CONTEXT_HISTORY, {"Season": 2025})
-        with mock.patch.object(app_delivery, "league_source_dir", app_delivery.league_source_dir):
-            writer = Writer(self.root, NOW)
-            publish.write_history(self.root, LEAGUE, writer, NOW)
-            writer.finish()
+        writer = Writer(self.root, NOW)
+        publish.write_history(self.root, LEAGUE, writer, NOW)
+        writer.finish()
         self.assertEqual({"Old": True}, json.loads((self.data / "past_seasons" / "Matchups" / "Matchups_2024.json").read_text(encoding="utf-8")))
         self.assertTrue((self.data / "past_seasons" / "Matchups" / "Matchups_2025.json").is_file())
         self.assertTrue((self.data / "past_seasons" / "FantasyGameContext" / "FantasyGameContext_2025.json").is_file())

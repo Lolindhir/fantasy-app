@@ -34,7 +34,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app_delivery import Writer, history_matchup_seasons, load_json, warn  # noqa: E402
+from app_delivery import Writer, load_json, warn  # noqa: E402
+from league_standings_sources import history_matchup_seasons  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data import BEST_TEAMS, PLAYER_SEASON_POINTS, best_teams_history_path, league_teams_path  # noqa: E402
 from derived_data_lib.best_teams import BestTeamsError  # noqa: E402

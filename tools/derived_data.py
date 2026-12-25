@@ -40,7 +40,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import data_derived_dir, league_source_dir  # noqa: E402
+from data_roots import data_derived_dir  # noqa: E402
 from derived_data_lib.player_valuation import MODEL_KINDS, SnapshotContext, build_snapshot  # noqa: E402
 from league_metadata import (  # noqa: E402
     LeagueMetadataError,
@@ -580,13 +580,7 @@ def seasons_for_scope(repo_root: Path, league_id: str, scope: str) -> list[int]:
     manifest = standings_sources.manifest(repo_root, league_id)
     current = standings_sources.current_season(manifest)
     available = set(standings_sources.manifest_seasons(manifest))
-    root = league_source_dir(repo_root) / league_id / "seasons"
-    history: list[int] = []
-    for folder in sorted(root.iterdir()) if root.is_dir() else []:
-        league_file = folder / "league.json"
-        if (folder.name.isdigit() and int(folder.name) < current and int(folder.name) in available and league_file.is_file()
-                and json.loads(league_file.read_text(encoding="utf-8-sig")).get("Status") == "complete"):
-            history.append(int(folder.name))
+    history = standings_sources.completed_seasons_before(repo_root, league_id, current, available)
     return {"current": [current], "history": history, "all": history + [current]}[scope]
 
 
