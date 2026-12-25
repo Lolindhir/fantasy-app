@@ -3821,3 +3821,23 @@ decisions:
       by ADR-112 (most regular-season weekly wins, season value only as tiebreak, then shared) from the persisted team-week-performance partitions; chosen for all seasons
       in data-meta by hand. The fixed model manager-history-v1 adds per-manager (OwnerID) aggregations to the season and weekly histories. Receipts: season sibling
       projection award-history-occurrences-coverage-v3. No new writer, workflow, permission or write prefix. Rollback: data-meta back to awards-v3 and regenerate.
+
+  - id: ADR-113
+    title: Canonical NFL and League facts live under data-canonical, enforced by three Fast gates
+    status: accepted
+    amends: [ADR-037, ADR-038]
+    context: >-
+      Issue #1618 moved every NFL family, the League facts and the identities from data-source to data-canonical (M3a to M4c-4). Without enforcement a consumer
+      could read provider evidence or a second writer could appear, and a path filter could silently run empty after a move.
+    decision: >-
+      Robert released all steps of #1618 on 2026-12-23. data-canonical is the physical root of canonical facts; data-source keeps provider evidence and sync metadata only.
+      Path owners (tools/canonical_routing.py, tools/provider_mapping_store.py, tools/data_roots.py league_source_dir) are the only place that spells a family route and fail closed on a
+      wrong or double route. Three Fast gates keep this stable: the family-owner gate (literal path baseline), the consumer role gate (consumers read canonical or derived, never provider
+      evidence; documented exceptions in source-of-truth-matrix.yaml consumerRoleGate) and the multi-writer heuristic (every writer of a family is listed, undetected writers are named).
+      Limits are documented in each test: function-level co-occurrence, Python only for the writer gate, PowerShell and Node covered by the literal gate. Legacy routes stay only for replays of
+      fixed old commits. No new workflow, writer, permission or write prefix. Rollback of a family is a reverse-move PR from the latest accepted canonical bytes.
+    consequences:
+      positive:
+        - A new reader, writer or path spelling outside the owners fails in the Fast lane instead of surfacing in a live run.
+      negative:
+        - Exceptions need a documented entry; the writer gate is a heuristic, not a data-flow proof.
