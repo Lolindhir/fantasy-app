@@ -1086,7 +1086,7 @@ print('AC6A_WRITES=' + json.dumps([r['ChangedCount'] for r in reports]))
                 out.mkdir()
                 for product in ("player-week-fantasy", "player-valuation", "season-statistics",
                                 "league-records", "weekly-recaps", "matchup-context",
-                                "league-schedule-outlook", "team-injury-impact", "league-teams", "league-player-refs"):
+                                "league-schedule-outlook", "team-injury-impact", "league-teams", "league-player-refs", "player-id-bridge"):
                     upstream = checkout / ROOTS["derived"] / product
                     self.assertTrue(upstream.is_dir(), product)
                     (out / product).symlink_to(upstream, target_is_directory=True)

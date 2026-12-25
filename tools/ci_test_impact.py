@@ -281,6 +281,7 @@ CONTRACT_ROUTES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "league-standings.yaml": (frozenset(), frozenset()),
     "league-teams.yaml": (frozenset(), frozenset()),
     "league-player-refs.yaml": (frozenset(), frozenset()),
+    "player-id-bridge.yaml": (frozenset(), frozenset()),
     "league-trade-review.yaml": (frozenset(), frozenset()),
     "matchup-context.yaml": (frozenset(), frozenset()),
     "nfl-injuries.yaml": (frozenset(), frozenset()),
@@ -367,8 +368,8 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Best-teams-product"
     if path in {"tools/derived_data_lib/player_season_points.py", "tools/player_season_points_sources.py"} or path.startswith("tools/derived_data_lib/models/player_contribution/"):
         return {"league-pwf-twp", "consumer-restore"}, "Player-season-points-product"
-    if path in {"tools/derived_data_lib/league_player_refs.py", "tools/derived_data_lib/league_player_refs_product.py"}:
-        return {"league-pwf-twp", "consumer-restore"}, "League-player-refs-product"
+    if path in {"tools/derived_data_lib/league_player_refs.py", "tools/derived_data_lib/league_player_refs_product.py", "tools/derived_data_lib/player_id_bridge.py"}:
+        return {"league-pwf-twp", "consumer-restore"}, "League-player-refs-and-id-bridge-product"
     if path == "tools/derived_data_lib/league_teams.py":
         return {"league-pwf-twp", "consumer-restore"}, "League-teams-identity-product"
     if path.startswith("tools/derived_data_lib/models/schedule_outlook/"):

@@ -43,6 +43,7 @@ jobs:
           --path data-derived/league-rivalry
           --path data-derived/league-teams
           --path data-derived/league-player-refs
+          --path data-derived/player-id-bridge
           --path data-derived/league-trade-review
           --path data-derived/league-schedule-outlook
           --path data-derived/matchup-context
@@ -57,6 +58,7 @@ jobs:
            rm -f "$RUNNER_TEMP"/derived-summary/*.json &&
            python3 tools/derived_data.py materialize --product league-teams > /dev/null &&
            python3 tools/derived_data.py materialize --product league-player-refs > /dev/null &&
+           python3 tools/derived_data.py materialize --product player-id-bridge > /dev/null &&
            python3 tools/derived_data.py materialize --product league-transactions | tee "$RUNNER_TEMP/derived-summary/league-transactions.json" &&
            python3 tools/derived_data.py materialize --product league-drafts | tee "$RUNNER_TEMP/derived-summary/league-drafts.json" &&
            python3 tools/league_history_app_publish.py write --fail-on-error &&

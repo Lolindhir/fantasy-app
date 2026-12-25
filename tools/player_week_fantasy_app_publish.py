@@ -13,7 +13,7 @@ from player_week_fantasy import (
     DISPLAY_INTERVAL_LEVEL,
     build_player_week_fantasy_contract,
 )
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_DERIVED_ROOT
 from derived_data_lib.player_week_fantasy_view import (  # noqa: F401
     IDENTITY_PROVIDER,
     _positive_int,

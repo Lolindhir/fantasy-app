@@ -64,3 +64,7 @@ class PlayersReadModelError(RuntimeError):
 
 class PlayerRefsError(ValueError):
     """The league-player-refs product is missing, unreadable or does not cover a requested player and season."""
+
+
+class PlayerIdBridgeError(ValueError):
+    """The player-id-bridge product is missing, unreadable or malformed."""

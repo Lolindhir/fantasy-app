@@ -12,8 +12,8 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-import canonical_routing
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_DERIVED_ROOT
+from derived_data_lib.player_id_bridge import load_bridge
 from player_week_fantasy import CONTRACT_VERSION, build_player_week_fantasy_contract
 
 IDENTITY_PROVIDER = "Sleeper"
@@ -188,8 +188,12 @@ def build_sleeper_keyed_view(
     sleeper_payload: Mapping[str, Any],
 ) -> dict[str, Any]:
     """One week of PlayerWeekFantasy with the canonical Sleeper player ID per record (PlayerID is None when unmapped)."""
+    return build_sleeper_keyed_view_from_bridge(source, build_identity_bridge(identity_payload, sleeper_payload))
+
+
+def build_sleeper_keyed_view_from_bridge(source: Mapping[str, Any], identity_bridge: Mapping[str, str]) -> dict[str, Any]:
+    """Same view from a ready CanonicalPlayerID to Sleeper ID bridge (the persisted player-id-bridge product)."""
     normalized = normalize_source_contract(source)
-    identity_bridge = build_identity_bridge(identity_payload, sleeper_payload)
 
     records: list[dict[str, Any]] = []
     resolved = 0
@@ -245,14 +249,7 @@ def load_sleeper_keyed_view(
         / str(season)
         / f"{week:02d}.json"
     )
-    identity_path = canonical_routing.identities_path(repo_root, "players.json")
-    sleeper_path = canonical_routing.sleeper_players_path(repo_root)
-
-    view = build_sleeper_keyed_view(
-        _read_json(source_path),
-        _read_json(identity_path),
-        _read_json(sleeper_path),
-    )
+    view = build_sleeper_keyed_view_from_bridge(_read_json(source_path), load_bridge(repo_root, canonical_league_id))
     if view["CanonicalLeagueID"] != canonical_league_id:
         raise ValueError(
             "PlayerWeekFantasy league mismatch: "
