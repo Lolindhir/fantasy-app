@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import data_derived_dir
+from derived_data_lib.product_errors import TradeReviewError  # noqa: F401 (re-export)
 from league_matchup_roster_sources import load_week_rosters
 from league_metadata import data_meta_root, load_league_metadata, model_for, validate_against_manifest
 
@@ -49,8 +50,6 @@ STATE_DRAFTED = "drafted"
 STATE_UNRESOLVED = "unresolved"
 
 
-class TradeReviewError(ValueError):
-    """Contradicting or incomplete evidence for the trade review (fail closed)."""
 
 
 @dataclass

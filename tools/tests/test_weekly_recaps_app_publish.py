@@ -15,7 +15,8 @@ if str(TOOLS) not in sys.path:
 
 import weekly_recaps_app_publish as publish  # noqa: E402
 import weekly_recaps as comparator  # noqa: E402
-from app_delivery import Writer, history_matchup_seasons  # noqa: E402
+from app_delivery import Writer
+from league_standings_sources import history_matchup_seasons  # noqa: E402
 from derived_data_lib.weekly_recaps import WeeklyRecapsError  # noqa: E402
 
 NOW = datetime(2026, 10, 30, 12, 0, tzinfo=timezone.utc)

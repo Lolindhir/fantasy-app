@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from derived_data_lib.product_errors import LeagueTeamsError  # noqa: F401 (re-export)
 from data_roots import league_source_dir
 
 PRODUCT = "league-teams"
@@ -24,8 +25,6 @@ SLEEPER_AVATAR_URL = "https://sleepercdn.com/avatars/{avatar_id}"
 STOP_WORDS = {"team", "the"}
 
 
-class LeagueTeamsError(ValueError):
-    """Incomplete or contradicting canonical member/roster evidence (fail closed)."""
 
 
 # --- the two rules --------------------------------------------------------------------------------------------------------------------------------

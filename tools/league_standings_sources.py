@@ -48,6 +48,30 @@ def current_season(data: dict[str, Any]) -> int:
     return int(str(data["CurrentCanonicalLeagueSeasonID"]).rsplit("-", 1)[-1])
 
 
+def completed_seasons_before(repo_root: Path, league_id: str, current: int, available: set[int] | None = None) -> list[int]:
+    """Earlier seasons whose canonical league source is complete (provider status complete); optionally limited to manifest seasons.
+
+    Single owner of this canonical read for the lifecycle scopes of the materializers and the history of the App generators
+    (moved here from derived_data.py and app_delivery.py, Issue #2021), so those modules read no canonical root themselves.
+    """
+    root = league_root(repo_root, league_id) / "seasons"
+    seasons: list[int] = []
+    for folder in sorted(root.iterdir()) if root.is_dir() else []:
+        if not folder.name.isdigit() or int(folder.name) >= current:
+            continue
+        if available is not None and int(folder.name) not in available:
+            continue
+        league_file = folder / "league.json"
+        if league_file.is_file() and json.loads(league_file.read_text(encoding="utf-8-sig")).get("Status") == "complete":
+            seasons.append(int(folder.name))
+    return seasons
+
+
+def history_matchup_seasons(repo_root: Path, league_id: str, current: int) -> list[int]:
+    """Earlier seasons whose canonical league source is complete (the Matchups history rule of the App generators)."""
+    return completed_seasons_before(repo_root, league_id, current)
+
+
 def _read(path: Path) -> Any:
     try:
         text = path.read_text(encoding="utf-8")
