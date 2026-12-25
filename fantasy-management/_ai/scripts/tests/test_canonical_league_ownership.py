@@ -11,6 +11,7 @@ SCRIPT_DIRECTORY = Path(__file__).resolve().parents[1]
 if str(SCRIPT_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIRECTORY))
 
+from league_teams_fixture import write_league_teams_product  # noqa: E402
 import canonical_league_ownership as ownership  # noqa: E402
 from canonical_league_ownership import (  # noqa: E402
     CanonicalOwnershipError,
@@ -99,6 +100,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             members = self._read_json(members_path)
             members[0]["Metadata"] = {"team_name": "Mighty Giants"}
             self._write_json(members_path, members)
+            write_league_teams_product(root, "test-league", 2026)
             snapshot = build_canonical_ownership_snapshot(
                 root, canonical_league_id="test-league", season=2026
             )

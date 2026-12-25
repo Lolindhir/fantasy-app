@@ -19,6 +19,7 @@ from materialize_external_signals import (  # noqa: E402
     ownership_for,
     sha256,
 )
+from league_teams_fixture import write_league_teams_product  # noqa: E402
 from operations_team_display import enrich_from_members, abbreviation  # noqa: E402
 from canonical_league_ownership import (  # noqa: E402
     build_canonical_ownership_snapshot,
@@ -169,21 +170,22 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
             members = json.loads(path.read_text(encoding="utf-8"))
             members[0]["Metadata"].pop("team_name")
             path.write_text(json.dumps(members), encoding="utf-8")
+            write_league_teams_product(root, "test-league", 2026)
             view = enrich_from_members(snapshot, root, league_id="test-league", season=2026)
             self.assertEqual("Team owner-one", view[0]["Team"])
             self.assertEqual("OwO", view[0]["TeamAbbr"])
 
             with self.assertRaisesRegex(Exception, "league or season mismatch"):
                 enrich_from_members(snapshot, root, league_id="test-league", season=2025)
-            members[0]["CanonicalLeagueMemberID"] = members[1]["CanonicalLeagueMemberID"]
-            path.write_text(json.dumps(members), encoding="utf-8")
+            product = root / "data-derived" / "league-teams" / "test-league.json"
+            document = json.loads(product.read_text(encoding="utf-8"))
+            document["Seasons"][0]["Teams"][0]["CanonicalLeagueMemberID"] = document["Seasons"][0]["Teams"][1]["CanonicalLeagueMemberID"]
+            product.write_text(json.dumps(document), encoding="utf-8")
             with self.assertRaisesRegex(Exception, "duplicated"):
                 enrich_from_members(snapshot, root, league_id="test-league", season=2026)
 
-            members[0]["CanonicalLeagueMemberID"] = "member-1"
-            members[0]["Metadata"]["team_name"] = 123
-            path.write_text(json.dumps(members), encoding="utf-8")
-            with self.assertRaisesRegex(Exception, "team_name"):
+            product.unlink()
+            with self.assertRaisesRegex(Exception, "league-teams product missing"):
                 enrich_from_members(snapshot, root, league_id="test-league", season=2026)
 
     def test_current_team_display_golden_parity_with_existing_app(self) -> None:
@@ -518,6 +520,7 @@ class ExternalSignalMaterializationTests(unittest.TestCase):
                 ),
             ],
         )
+        write_league_teams_product(root, "test-league", 2026)
         self._write_json(
             root / "data-canonical/nfl/identities/players.json",
             {

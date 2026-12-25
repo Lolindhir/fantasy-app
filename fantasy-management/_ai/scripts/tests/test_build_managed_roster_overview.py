@@ -11,6 +11,9 @@ SCRIPT_DIRECTORY = Path(__file__).resolve().parents[1]
 if str(SCRIPT_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIRECTORY))
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_league_teams_product  # noqa: E402
 from build_managed_roster_overview import RosterOverviewError, build, render_markdown  # noqa: E402
 
 
@@ -263,8 +266,10 @@ class ManagedRosterOverviewTests(unittest.TestCase):
         self._write_json(
             root / "data-canonical/leagues/test-league/seasons/2026/members.json",
             [{"CanonicalLeagueMemberID": "member-1", "DisplayName": "Owner",
+              "ProviderMappings": [{"Provider": "Sleeper", "ProviderUserID": "user-1"}],
               "Metadata": {"team_name": "Mighty Giants"}}],
         )
+        write_league_teams_product(root, "test-league", 2026)
         self._write_json(
             root / "fantasy-management/generated/operations/managed-roster-signals.json",
             {
