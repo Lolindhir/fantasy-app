@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 from data_roots import LEAGUES_LABEL_ROOT, league_source_dir
 
-PARTITION_DIRNAME = "matchups"
+from derived_data_lib.matchup_partition_label import PARTITION_DIRNAME, partition_relpath  # noqa: E402,F401
 _LEAGUE_ID = re.compile(r"[A-Za-z0-9_-]+")
 _WEEK_FILE = re.compile(r"week-(\d+)\.json")
 
@@ -64,11 +64,6 @@ def partition_dir(season_dir: Path) -> Path:
 
 def partition_path(season_dir: Path, week: int) -> Path:
     return partition_dir(season_dir) / f"week-{week}.json"
-
-
-def partition_relpath(season_base: str, week: int) -> str:
-    """Persisted label of a partition below a season base such as ``data-source/leagues/<league>/seasons/<season>``."""
-    return f"{season_base}/{PARTITION_DIRNAME}/week-{week}.json"
 
 
 def list_partition_weeks(season_dir: Path) -> list[int]:

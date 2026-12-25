@@ -10,8 +10,8 @@ from dataclasses import dataclass
 import math
 from typing import Any, Mapping
 
-from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT
-from league_matchup_roster_sources import partition_relpath
+from data_roots import DATA_DERIVED_ROOT, LEAGUES_LABEL_ROOT, NFL_FINALITY_LABEL_ROOT
+from ..matchup_partition_label import partition_relpath
 from .catalog import build_catalog, semantic_digest
 from ..models import registry
 
@@ -360,14 +360,14 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
     _require(len(gaps) == len(set(gaps)), "Duplicate coverage gap")
     receipts = document["Inputs"]
     roles = [r["Role"] for r in receipts]
-    source_base = f"{DATA_SOURCE_ROOT}/leagues/{scope.league}/seasons/{scope.season}"
+    source_base = f"{LEAGUES_LABEL_ROOT}/{scope.league}/seasons/{scope.season}"
     eligibility_source = weekly_eligibility_source(document) if weekly else None
     source_based = eligibility_source == WEEKLY_ELIGIBILITY_SOURCE
     product = "weekly-recaps" if weekly else "league-standings"
     facts_source = not weekly and any(r["Role"] == product and r["ProjectionID"] == SEASON_FACTS_PROJECTION for r in receipts)
     required = {
         "scored-week-bounds": (f"{source_base}/league.json", "scored-week-bounds-v1"),
-        "nfl-finality": (f"{DATA_SOURCE_ROOT}/nfl/game-finality/{scope.season}.json", "league-scored-finality-v1"),
+        "nfl-finality": (f"{NFL_FINALITY_LABEL_ROOT}/{scope.season}.json", "league-scored-finality-v1"),
         "same-season-roster-identity": (f"{source_base}/rosters.json", "season-team-identity-v1"),
         product: (f"{DATA_DERIVED_ROOT}/{product}/{scope.league}/{scope.season}.json",
                   SEASON_FACTS_PROJECTION if facts_source else "awards-consumed-v1"),
