@@ -15,9 +15,10 @@ TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
-from derived_data_lib.team_cap_outlook import (  # noqa: E402,F401  (re-exported for existing callers)
-    CONTRACT_VERSION, OutlookError, PRODUCT, build, load, product_path, read_product, serialize,
+from derived_data_lib.team_cap_outlook_product import (  # noqa: E402,F401  (re-exported for existing callers)
+    CONTRACT_VERSION, PRODUCT, product_path, read_product, serialize,
 )
+from derived_data_lib.product_errors import OutlookError  # noqa: E402,F401
 from league_metadata import data_meta_root, default_league_id  # noqa: E402
 
 OUTPUT_NAME = "TeamCapOutlook.json"

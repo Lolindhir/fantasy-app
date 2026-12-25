@@ -21,8 +21,7 @@ from league_standings_sources import _sleeper_value, current_season, manifest
 from .models import registry
 from .models.roster_cap.v1 import SalaryEntry
 
-CONTRACT_VERSION = 1
-PRODUCT = "team-cap-outlook"
+from derived_data_lib.team_cap_outlook_product import CONTRACT_VERSION, PRODUCT, product_path, read_product, serialize  # noqa: E402,F401 (re-export, read-free module)
 
 
 def _json(path: Path) -> Any:
@@ -162,20 +161,3 @@ def load(repo_root: Path, league_id: str) -> dict[str, Any]:
     snapshot = _json(snapshots[-1])
     metadata = load_league_metadata(league_id, data_meta_root(repo_root))
     return build(league_id, season, rosters, snapshot, metadata)
-
-
-def product_path(repo_root: Path, league_id: str, season: int) -> Path:
-    return data_derived_dir(repo_root) / PRODUCT / league_id / f"{season}.json"
-
-
-def serialize(document: dict[str, Any]) -> str:
-    return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
-
-
-def read_product(repo_root: Path, league_id: str) -> dict[str, Any]:
-    """The persisted current-season product document (ADR-089); never recomputed here."""
-    season = current_season(manifest(repo_root, league_id))
-    path = product_path(repo_root, league_id, season)
-    if not path.is_file():
-        raise OutlookError(f"TeamCapOutlook product missing for {league_id}/{season}")
-    return _json(path)
