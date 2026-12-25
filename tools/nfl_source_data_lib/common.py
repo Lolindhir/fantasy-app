@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import http.client
 import json
+import random
 import shutil
+import sys
+import time
 import tempfile
 import urllib.error
 import urllib.request
@@ -213,10 +217,41 @@ def inspect_source_file(
     raise ValueError(f"Unsupported source format: {source_format}")
 
 
+DOWNLOAD_RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+DOWNLOAD_RETRY_BACKOFF_SECONDS = (2.0, 5.0, 10.0)
+
+
+def _download_is_transient(error: BaseException) -> bool:
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in DOWNLOAD_RETRY_STATUSES
+    # URLError (DNS, reset), timeouts and truncated reads; HTTPError is handled above.
+    return isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead))
+
+
 def download(url: str, target: Path) -> None:
+    """Download one upstream artifact; transient failures are retried three times.
+
+    Only 429/5xx, network errors and timeouts are retried (about 2, 5 and 10 seconds
+    plus jitter, each retry logged as a warning). 404 and other client errors fail
+    immediately, as does an error that survives all retries.
+    """
     request = urllib.request.Request(url, headers={"User-Agent": "Lolindhir-fantasy-app-nfl-source-data/1.0"})
-    with urllib.request.urlopen(request, timeout=120) as response, target.open("wb") as output:
-        shutil.copyfileobj(response, output)
+    attempt = 0
+    while True:
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response, target.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            return
+        except Exception as error:  # noqa: BLE001 - classified below, re-raised when not transient
+            if attempt >= len(DOWNLOAD_RETRY_BACKOFF_SECONDS) or not _download_is_transient(error):
+                raise
+            delay = DOWNLOAD_RETRY_BACKOFF_SECONDS[attempt] + random.uniform(0, 1)
+            attempt += 1
+            print(
+                f"::warning::Transient download error ({error}); retry {attempt}/{len(DOWNLOAD_RETRY_BACKOFF_SECONDS)} in {delay:.1f}s: {url}",
+                file=sys.stderr,
+            )
+            time.sleep(delay)
 
 
 class UpstreamDownloadCache:
