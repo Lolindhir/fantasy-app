@@ -35,7 +35,7 @@
 }
 
 .current-view-tab {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   padding: 8px 13px;
   border: none;
   border-radius: 10px;
@@ -45,6 +45,21 @@
   font-size: 0.82rem;
   font-weight: 900;
   cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .current-view-tabs {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 4px;
+    overflow-x: visible;
+  }
+
+  .current-view-tab {
+    padding: 7px 8px;
+    font-size: 0.78rem;
+    text-align: center;
+  }
 }
 
 .current-view-tab.active {

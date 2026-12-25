@@ -8,69 +8,68 @@
 
 <div class="review-list">
   @for (entry of items; track entry.item.pick.PickKey) {
-    <article class="review-row" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">
+    <article class="review-row" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'" [class.open]="isOpen(entry.item.pick.PickKey)">
       <div class="review-head">
         <span class="overall-cell">#{{ entry.item.pick.OverallPick }}</span>
         <app-current-draft-pick-chip [draftVm]="draftVm" [item]="entry.item" />
         <div class="review-player">
           @if (entry.item.selectedPlayer) {
             <app-draft-pick-player-card [playerIdentity]="entry.item.selectedPlayer" />
+          } @else if (entry.item.isPicked) {
+            <span class="open-pick-cell">{{ entry.item.selectedPlayerName }}</span>
           } @else {
-            <span class="muted">{{ entry.item.selectedPlayerName || 'Pick Open' }}</span>
+            <span class="open-pick-cell">Pick Open</span>
           }
         </div>
+        <span class="owner-badge" [appTeamLink]="entry.item.currentOwner.id" [teamLinkSeason]="draftVm.draft.Season" [teamLinkLabel]="entry.item.currentOwner.name">
+          <img class="owner-avatar" [src]="entry.item.currentOwner.avatar" alt="" />
+          <span class="owner-abbr">{{ entry.item.currentOwner.abbr }}</span>
+        </span>
         <div class="review-badges">
           @if (entry.row?.markLabel; as label) {
             <span class="mark-chip" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">{{ label }}</span>
-          }
-          @if (entry.row?.early) {
+          } @else if (entry.row?.early) {
             <span class="hint-chip">Early</span>
+          }
+          @if (entry.row) {
+            <button type="button" class="expand-btn" [attr.aria-expanded]="isOpen(entry.item.pick.PickKey)" aria-label="Show review details" (click)="toggle(entry.item.pick.PickKey)">
+              <mat-icon aria-hidden="true">{{ isOpen(entry.item.pick.PickKey) ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
           }
         </div>
       </div>
 
       @if (entry.row; as row) {
-        <div class="review-body">
-          @if (row.note) {
-            <span class="muted">{{ row.note }}</span>
-          } @else {
-            <div class="review-metrics">
-              <div class="metric">
-                <span class="metric-value">{{ row.perPotentialGame ?? '–' }}</span>
-                <span class="metric-label">per possible game</span>
+        @if (isOpen(entry.item.pick.PickKey)) {
+          <div class="review-body">
+            @if (row.note) {
+              <span class="muted">{{ row.note }}</span>
+            } @else {
+              <div class="review-metrics">
+                <div class="metric"><span class="metric-value">{{ row.perPotentialGame ?? '–' }}</span><span class="metric-label">per possible game</span></div>
+                <div class="metric"><span class="metric-value">{{ row.perGamePlayed ?? '–' }}</span><span class="metric-label">per game played</span></div>
+                <div class="metric"><span class="metric-value">{{ row.totalPoints ?? '–' }}</span><span class="metric-label">total points{{ row.gamesText ? ' · ' + row.gamesText : '' }}</span></div>
               </div>
-              <div class="metric">
-                <span class="metric-value">{{ row.perGamePlayed ?? '–' }}</span>
-                <span class="metric-label">per game played</span>
+              <div class="review-meta">
+                @if (row.early) { <span>Early</span> }
+                @if (row.horizon) { <span>{{ row.horizon }}</span> }
+                @if (row.rankText) { <span>{{ row.rankText }}</span> }
               </div>
-              <div class="metric">
-                <span class="metric-value">{{ row.totalPoints ?? '–' }}</span>
-                <span class="metric-label">total points{{ row.gamesText ? ' · ' + row.gamesText : '' }}</span>
-              </div>
-            </div>
-            <div class="review-meta">
-              @if (row.horizon) {
-                <span>{{ row.horizon }}</span>
-              }
-              @if (row.rankText) {
-                <span>{{ row.rankText }}</span>
-              }
-            </div>
-          }
-
-          <div class="review-team">
-            <span class="team-title">For the drafting team</span>
-            @if (row.teamPoints) {
-              <span>{{ row.teamPoints }} points{{ row.teamStarterPoints ? ' (' + row.teamStarterPoints + ' as starter)' : '' }}</span>
             }
-            <span class="muted">
-              {{ row.fateText }}
-              @if (row.tradedTransactionId) {
-                · <a [routerLink]="['/moves']" [queryParams]="tradeLink(row)">Trade review</a>
+            <div class="review-team">
+              <span class="team-title">For the drafting team</span>
+              @if (row.teamPoints) {
+                <span>{{ row.teamPoints }} points{{ row.teamStarterPoints ? ' (' + row.teamStarterPoints + ' as starter)' : '' }}</span>
               }
-            </span>
+              <span class="muted">
+                {{ row.fateText }}
+                @if (row.tradedTransactionId) {
+                  · <a [routerLink]="['/moves']" [queryParams]="tradeLink(row)">Trade review</a>
+                }
+              </span>
+            </div>
           </div>
-        </div>
+        }
       }
     </article>
   }

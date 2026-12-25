@@ -1,8 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 
 import type { DraftReviewDraft } from '../../../../../../core/models/draft-review.models';
+import { TeamLinkDirective } from '../../../../../../shared/directives/team-link.directive';
 import { DraftPickPlayerCardComponent } from '../../../../../../shared/components/draft-pick-player-card/draft-pick-player-card';
 import { indexDraftReviewRows, type DraftReviewRow } from '../../../../../../shared/utils/draft-review-view.util';
 import { CurrentDraftPickChipComponent } from '../../components/current-draft-pick-chip/current-draft-pick-chip';
@@ -16,7 +18,7 @@ interface ReviewListItem {
 @Component({
   selector: 'app-current-draft-review-view',
   standalone: true,
-  imports: [CommonModule, RouterLink, CurrentDraftPickChipComponent, DraftPickPlayerCardComponent],
+  imports: [CommonModule, RouterLink, MatIconModule, TeamLinkDirective, CurrentDraftPickChipComponent, DraftPickPlayerCardComponent],
   templateUrl: './current-draft-review-view.html',
   styleUrl: './current-draft-review-view.scss'
 })
@@ -25,6 +27,10 @@ export class CurrentDraftReviewViewComponent implements OnChanges {
   @Input({ required: true }) review!: DraftReviewDraft;
 
   items: ReviewListItem[] = [];
+  private readonly openKeys = new Set<string>();
+
+  isOpen(key: string): boolean { return this.openKeys.has(key); }
+  toggle(key: string): void { if (!this.openKeys.delete(key)) this.openKeys.add(key); }
   hasEarly = false;
 
   ngOnChanges(): void {
