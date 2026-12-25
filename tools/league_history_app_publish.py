@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Consumer generator: App-shaped Transactions and Drafts from the league history products (ADR-057, Issue #999).
 
-The write path reads the persisted Shared Derived product documents (data-derived/league-transactions
-and league-drafts), verifies them against the canonical expected history and renders the App files.
-The separate compare command retains an independently computed canonical diagnostic:
+The write path reads only the persisted Shared Derived product documents (data-derived/league-transactions
+and league-drafts) and renders the App files. The canonical parity proof is the separate fail-closed step
+tools/league_history_witness.py verify, which runs directly before this generator; the diagnostic compare lives there too:
 
   public/data/Transactions.json                       Transactions of the current season
   public/data/past_seasons/Transactions/Transactions_<season>.json   earlier seasons
@@ -15,7 +15,6 @@ DisplayDraftType, DisplayPick); the products carry none of them. Since Issue #99
 slim: the fields in the *_DROPPED tuples are not delivered and past Drafts files are always a list.
 
 Usage:
-  league_history_app_publish.py compare [--league nfl-reise]   exact comparison against public/data
   league_history_app_publish.py write   [--league nfl-reise]   write the App files (semantic no-op, Timestamps.json)
 
 `write` keeps the last good files when the history cannot be built (fail-closed product) and reports the
@@ -35,14 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_roots import data_derived_dir  # noqa: E402
 from league_metadata import data_meta_root, default_league_id  # noqa: E402
 
-from derived_data_lib.product_errors import DraftBuildError  # noqa: E402
-from derived_data_lib.league_history import (  # noqa: E402
-    CONTRACT_VERSION, TRANSACTION_CONTRACT_VERSION, HistoryResult, build_history, transactions_document, drafts_document,
-)
-from derived_data_lib.league_player_refs import (  # noqa: E402
-    LeaguePlayerReferenceResolver, provider_draft_names,
-)
-from league_history_sources import load_inputs  # noqa: E402
+from derived_data_lib.league_history import CONTRACT_VERSION, TRANSACTION_CONTRACT_VERSION, HistoryResult  # noqa: E402
+from league_season_index import current_season, manifest  # noqa: E402
 
 # Slim App contract (Issue #999 step 6, field list approved by Robert 2026-10-15). Fields the products carry but
 # the App contract omits are dropped by _slim; every other field must have a position here (see _ordered).
@@ -107,31 +100,6 @@ def _ordered(source: dict[str, Any], order: tuple[str, ...]) -> dict[str, Any]:
     if unknown:
         raise ValueError(f"Fields without a position in the App contract: {unknown}")
     return {key: source[key] for key in order if key in source}
-
-
-# ---------------------------------------------------------------------------- historical player references
-
-def build_player_references(
-    repo_root: Path, league_id: str, history: HistoryResult,
-) -> tuple[dict[int, dict[str, dict[str, Any]]], dict[int, dict[str, dict[str, Any]]]]:
-    """Reuse CP2's Shared Derived product contracts and resolver for App delivery.
-
-    No independent identity matching, present-day App player lookup or generated archive inputs.
-    Draft pick references always belong to the draft's season, not a trade event year.
-    """
-    resolver = LeaguePlayerReferenceResolver.from_repo(repo_root)
-    draft_refs = {
-        season: drafts_document(league_id, season, drafts, resolver.resolve)["PlayerRefs"]
-        for season, drafts in sorted(history.drafts.items())
-    }
-    transaction_refs = {
-        season: transactions_document(
-            league_id, season, transactions, resolver.resolve,
-            provider_draft_names(history.drafts.get(season, [])),
-        )["PlayerRefs"]
-        for season, transactions in sorted(history.transactions.items())
-    }
-    return transaction_refs, draft_refs
 
 
 def _app_player_ref(ref: dict[str, Any] | None) -> dict[str, str | None] | None:
@@ -277,48 +245,42 @@ def render(
 
 
 
-# ---------------------------------------------------------------------------- authoritative persisted Shared Derived inputs
+# ---------------------------------------------------------------------------- persisted Shared Derived inputs (read-free)
 
-def verified_product_history(
-    repo_root: Path, league_id: str, expected: HistoryResult,
-) -> tuple[HistoryResult, tuple[dict[int, dict[str, dict[str, Any]]],
-                              dict[int, dict[str, dict[str, Any]]]]]:
-    """Render only from persisted Derived, never an independently newer App history.
+def load_persisted_history(
+    repo_root: Path, league_id: str,
+) -> tuple[HistoryResult, tuple[dict[int, dict[str, dict[str, Any]]], dict[int, dict[str, dict[str, Any]]]]]:
+    """Read only the persisted league-transactions and league-drafts products (no canonical input).
 
-    The canonical build is an exact parity witness, not the published App input:
-    a missing, unsupported or stale current/future season blocks publication.
-    The weekly backstop builds historical partitions; League Live writes the
-    current transaction season and every actual current/future draft season.
+    The canonical parity proof (Issue #1319) is the separate fail-closed step tools/league_history_witness.py verify,
+    which runs in the same publication command directly before this generator; this function never reads canonical facts.
     """
     root = data_derived_dir(repo_root)
-    def read(product: str, season: int, field: str, canonical: list[dict[str, Any]]):
-        path = root / product / league_id / f"{season}.json"
+    def read(product: str, path: Path, field: str, version: int):
         payload = _load(path)
-        if (not isinstance(payload, dict) or payload.get("ContractVersion") != (TRANSACTION_CONTRACT_VERSION if product == "league-transactions" else CONTRACT_VERSION)
-                or payload.get("CanonicalLeagueID") != league_id
-                or payload.get("Season") != season):
+        season = int(path.stem)
+        if (not isinstance(payload, dict) or payload.get("ContractVersion") != version
+                or payload.get("CanonicalLeagueID") != league_id or payload.get("Season") != season):
             raise ValueError(f"Invalid Shared Derived {product} contract: {path}")
-        value = payload.get(field)
-        if not isinstance(value, list) or value != canonical:
-            raise ValueError(f"Stale Shared Derived {product}/{league_id}/{season}: canonical parity failed")
-        refs = payload.get("PlayerRefs")
+        value, refs = payload.get(field), payload.get("PlayerRefs")
+        if not isinstance(value, list):
+            raise ValueError(f"Invalid Shared Derived {product} contract: {path}")
         if not isinstance(refs, dict):
             raise ValueError(f"Missing Shared Derived PlayerRefs: {path}")
-        return value, refs
-
+        return season, value, refs
     transactions: dict[int, list[dict[str, Any]]] = {}
     drafts: dict[int, list[dict[str, Any]]] = {}
     transaction_refs: dict[int, dict[str, dict[str, Any]]] = {}
     draft_refs: dict[int, dict[str, dict[str, Any]]] = {}
-    for year, canonical in sorted(expected.transactions.items()):
-        transactions[year], transaction_refs[year] = read(
-            "league-transactions", year, "Transactions", canonical,
-        )
-    for year, canonical in sorted(expected.drafts.items()):
-        drafts[year], draft_refs[year] = read("league-drafts", year, "Drafts", canonical)
+    for path in sorted((root / "league-transactions" / league_id).glob("*.json")):
+        _, transactions[int(path.stem)], transaction_refs[int(path.stem)] = read(
+            "league-transactions", path, "Transactions", TRANSACTION_CONTRACT_VERSION)
+    for path in sorted((root / "league-drafts" / league_id).glob("*.json")):
+        _, drafts[int(path.stem)], draft_refs[int(path.stem)] = read("league-drafts", path, "Drafts", CONTRACT_VERSION)
     if not drafts or not transactions:
         raise ValueError(f"Shared Derived history missing for {league_id}")
     return HistoryResult(transactions, drafts, []), (transaction_refs, draft_refs)
+
 
 # ---------------------------------------------------------------------------- writing
 
@@ -423,8 +385,6 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
     sub = parser.add_subparsers(dest="command", required=True)
-    compare = sub.add_parser("compare", help="render the App files in memory and compare them exactly with public/data")
-    compare.add_argument("--league", default=None, help="CanonicalLeagueID (default: the only league in data-meta)")
     write = sub.add_parser("write", help="write the App files from the history (semantic no-op)")
     write.add_argument("--league", default=None, help="CanonicalLeagueID (default: the only league in data-meta)")
     write.add_argument("--fail-on-error", action="store_true", help="exit 1 when the history cannot be built")
@@ -436,12 +396,9 @@ def parse_args() -> argparse.Namespace:
 
 def run_write(args: argparse.Namespace) -> int:
     try:
-        inputs = load_inputs(args.repo_root, args.league)
-        history = build_history(inputs)
-        if history.unresolved:
-            raise DraftBuildError(f"Transaction picks without a unique draft identity: {history.unresolved}")
-        persisted, refs = verified_product_history(args.repo_root, args.league, history)
-        rendered = render(persisted, inputs.league_year, refs)
+        persisted, refs = load_persisted_history(args.repo_root, args.league)
+        league_year = int(current_season(manifest(args.repo_root, args.league)))
+        rendered = render(persisted, league_year, refs)
     except Exception as error:  # fail-closed product: keep the last good files, report visibly
         print(f"::warning title=League history not published::{type(error).__name__}: {error}", file=sys.stderr)
         print("League history could not be built; the last good App files stay unchanged.", file=sys.stderr)
@@ -452,25 +409,7 @@ def run_write(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    args = parse_args()
-    if args.command == "write":
-        return run_write(args)
-    inputs = load_inputs(args.repo_root, args.league)
-    history = build_history(inputs)
-    if history.unresolved:
-        print(f"Transaction picks without a unique draft identity: {history.unresolved}", file=sys.stderr)
-        return 1
-    results = shadow_compare(
-        args.repo_root,
-        render(history, inputs.league_year, build_player_references(args.repo_root, args.league, history)),
-    )
-    failed = 0
-    for name, differences in sorted(results.items()):
-        print(f"{'OK  ' if not differences else 'DIFF'} {name}" + (f" ({len(differences)} differences)" if differences else ""))
-        for line in differences[:20]:
-            print(f"     {line}")
-        failed += 1 if differences else 0
-    return 1 if failed else 0
+    return run_write(parse_args())
 
 
 if __name__ == "__main__":
