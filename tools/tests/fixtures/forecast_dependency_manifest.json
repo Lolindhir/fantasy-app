@@ -1194,10 +1194,19 @@
       "id": "app-context",
       "root": "derived",
       "pattern": "matchup-context/*/*/*.json",
-      "reader": "tools/matchup_context_materialize.py:read_document",
+      "reader": "tools/derived_data_lib/matchup_context_documents.py:read_document",
       "caller": "tools/matchup_context_app_publish.py:_product",
       "role": "delivery",
       "note": "Reviewed existing App delivery boundary; actual Deep witness pending."
+    },
+    {
+      "id": "app-season-index",
+      "root": "derived",
+      "pattern": "league-teams/*.json",
+      "reader": "tools/league_season_index.py:_document",
+      "caller": null,
+      "role": "delivery",
+      "note": "Persisted season index of league-teams read by App publishers (Issue 2021); never a producer input."
     },
     {
       "id": "app-weekly-award-history",

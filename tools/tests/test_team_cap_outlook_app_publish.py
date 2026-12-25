@@ -14,6 +14,7 @@ if str(TOOLS) not in sys.path:
 
 import team_cap_outlook_app_publish as pub  # noqa: E402
 from derived_data_lib import team_cap_outlook as model  # noqa: E402
+from derived_data_lib import team_cap_outlook_product as product  # noqa: E402
 
 
 def rosters():
@@ -40,7 +41,7 @@ class TeamCapOutlookTests(unittest.TestCase):
         # The productive salary-cap-v1 uses TopN=20; with fewer players all salaries contribute.
         value = valuation()
         value["League"]["SalaryCap"] = 250
-        result = pub.build("league", 2026, rosters(), value, metadata())
+        result = model.build("league", 2026, rosters(), value, metadata())
         team = result["Teams"][0]
         self.assertEqual(("ready", 280), (team["Status"], team["Current"]["Usage"]))
         self.assertEqual(["6", "7"], [c["PlayerID"] for c in team["Current"]["Cuts"]])
@@ -54,7 +55,7 @@ class TeamCapOutlookTests(unittest.TestCase):
     def test_missing_salary_fails_closed_per_team(self):
         value = valuation()
         value["Players"] = value["Players"][:-1]
-        team = pub.build("league", 2026, rosters(), value, metadata())["Teams"][0]
+        team = model.build("league", 2026, rosters(), value, metadata())["Teams"][0]
         self.assertEqual("unavailable", team["Status"])
         self.assertEqual(["7"], team["MissingPlayerIDs"])
         self.assertNotIn("Current", team)
@@ -63,12 +64,12 @@ class TeamCapOutlookTests(unittest.TestCase):
         value = valuation()
         value["League"]["TeamCount"] = 2
         with self.assertRaises(pub.OutlookError):
-            pub.build("league", 2026, rosters(), value, metadata())
+            model.build("league", 2026, rosters(), value, metadata())
         value = valuation()
         broken = rosters()
         broken[0]["Players"].append(broken[0]["Players"][0])
         with self.assertRaises(pub.OutlookError):
-            pub.build("league", 2026, broken, value, metadata())
+            model.build("league", 2026, broken, value, metadata())
 
     def test_live_write_fail_soft_and_explicit_check_fails_closed(self):
         with mock.patch.object(pub, "write", side_effect=pub.OutlookError("source unavailable")):
@@ -79,12 +80,14 @@ class TeamCapOutlookTests(unittest.TestCase):
     def test_product_materialized_then_app_file_rendered_unchanged(self):
         import team_cap_outlook_materialize as mat
 
-        document = pub.build("league", 2026, rosters(), valuation(), metadata())
+        document = model.build("league", 2026, rosters(), valuation(), metadata())
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with mock.patch.object(mat, "load", return_value=document), \
                     mock.patch.object(model, "current_season", return_value=2026), \
-                    mock.patch.object(model, "manifest", return_value={}):
+                    mock.patch.object(model, "manifest", return_value={}), \
+                    mock.patch.object(product, "current_season", return_value=2026), \
+                    mock.patch.object(product, "manifest", return_value={}):
                 with self.assertRaises(pub.OutlookError):  # no product yet: never recomputed here
                     pub.write(root, "league")
                 self.assertTrue(mat.materialize(root, "league"))
