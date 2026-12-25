@@ -38,6 +38,7 @@ EXEMPT = {
     "nfl_pbp_team_metric_reconcile.py": "team-level metrics",
     "player_week_fantasy_refresh.py": "reads derived/App context objects, not NFL partitions",
     "derived_data_lib/team_injury_impact.py": "reads derived availability/PWF products built from resolved partitions",
+    "derived_data_lib/draft_review.py": "reads persisted derived products (league-drafts, player-week-fantasy, availability) built from resolved partitions",
     "espn_player_availability.py": "ESPN player IDs only, no CanonicalPlayerID",
     "nfl_injuries_history_reconcile.py": "injuries are GSIS-joined; duplicates never carry GSIS (structural exclusion)",
     "nfl_injuries_materialize.py": "injuries are GSIS-joined; duplicates never carry GSIS (structural exclusion)",

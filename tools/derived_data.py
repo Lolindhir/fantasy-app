@@ -453,7 +453,7 @@ def materialize_league_draft_review(
     repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
 ) -> dict[str, Any]:
     """The league-draft-review document covers every season of the league at once (Issue #2030); inputs are the persisted
-    league-drafts, league-transactions, player-week-fantasy and nfl-player-availability products below ``out_root``."""
+    league-drafts, league-transactions, player-week-fantasy and availability products below ``out_root``."""
     if seasons:
         raise ValueError("league-draft-review has one file per league covering all seasons; --season is not supported")
     document = resolve_league_draft_review(repo_root, league_id, out_root)
