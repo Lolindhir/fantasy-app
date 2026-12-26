@@ -157,9 +157,28 @@ def _validate_drafts(drafts: Any, source: str) -> None:
         _require((draft_type, instance) not in seen, f"{source}: duplicate draft slot {draft_type}/{instance}")
         seen.add((draft_type, instance))
         _require(_is_int(entry.get("Rounds")) and entry["Rounds"] >= 1, f"{source}: {draft_type} needs Rounds >= 1")
+        if "IsInitialDraft" in entry:
+            _require(entry["IsInitialDraft"] is False, f"{source}: recurring draft slot cannot be initial")
+        if "PlayerPool" in entry:
+            _require(entry["PlayerPool"] in {"RookiesOnly", "VeteransOnly", "AllPlayers", "Unknown"}, f"{source}: invalid draft PlayerPool")
         ids = entry.get("SleeperDraftIDs", {})
         _require(isinstance(ids, dict) and all(SEASON_PATTERN.fullmatch(k) and isinstance(v, str) and v.isdigit() for k, v in ids.items()),
                  f"{source}: {draft_type} has invalid SleeperDraftIDs")
+
+    instances = drafts.get("AnalyticsInstances", {})
+    _require(isinstance(instances, dict), f"{source}: Drafts.AnalyticsInstances must be an object")
+    bound = set()
+    for key, entry in instances.items():
+        _require(isinstance(key, str) and re.fullmatch(r"[0-9]{4}_.+", key) is not None, f"{source}: invalid AnalyticsInstances key")
+        _require(isinstance(entry, dict) and set(entry) == {"SleeperDraftID", "IsInitialDraft", "PlayerPool"},
+                 f"{source}: invalid analytics draft instance {key}")
+        provider_id = entry["SleeperDraftID"]
+        _require(isinstance(provider_id, str) and provider_id.isdigit() and provider_id not in bound,
+                 f"{source}: invalid or duplicate analytics draft binding {key}")
+        bound.add(provider_id)
+        _require(isinstance(entry["IsInitialDraft"], bool), f"{source}: missing initial flag {key}")
+        _require(entry["PlayerPool"] in {"RookiesOnly", "VeteransOnly", "AllPlayers", "Unknown"},
+                 f"{source}: invalid analytics PlayerPool {key}")
 
 
 def _validate_seasons(seasons: Any, source: str) -> None:

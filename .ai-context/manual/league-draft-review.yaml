@@ -62,8 +62,10 @@ validation:
   - tools/tests/test_data_derived_inventory.py (product listed outside the restore probe and in data-derived/README.md)
 
 analyticsExtension:
-  status: implementation-in-progress
+  status: additive-contract-v1
   trackingIssue: 2065
+  dataShape: Pick.Analytics (NFLDraft, PreDraft.Years/Baseline, PostDraft annual/cumulative, DevelopmentAsOf, ForDraftingTeam.Windows); Draft.Analytics (IsInitialDraft, PlayerPool, PreseasonDraft); root Analytics.ContractVersion and sparse Aggregates.
+  historyReconciliation: Existing weekly update-history writer rebuilds the single all-season product; no new writer or current path. Deterministic output, no clock or generated consumer input. Missing historical evidence remains explicit null/coverage; full replay and no-op required before acceptance.
   rules:
     - Preserve all existing Review, History, Profile, ForDraftingTeam and identity fields. Introduce the empirical Analytics contract additively, with its own version.
     - Use the same central performance core for annual and cumulative pre-draft and post-draft facts. Three prior seasons are fixed as of the draft, never relative to the current date.

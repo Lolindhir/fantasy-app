@@ -16,25 +16,44 @@ class PerformanceStat:
     played: int = 0
     potential: int = 0
     unknown_played: int = 0
+    known_points: int = 0
+    unknown_points: int = 0
+    availability_missing: int = 0
+    observed_seasons: int = 0
 
     def plus(self, other: "PerformanceStat") -> "PerformanceStat":
         return PerformanceStat(self.points + other.points, self.played + other.played, self.potential + other.potential,
-                     self.unknown_played + other.unknown_played)
+                     self.unknown_played + other.unknown_played, self.known_points + other.known_points,
+                               self.unknown_points + other.unknown_points, self.availability_missing + other.availability_missing,
+                               self.observed_seasons + other.observed_seasons)
 
 
 def season_stat(inputs: Any, season: int, cid: str) -> PerformanceStat:
     info = inputs.seasons[season]
     records = [r for r in inputs.availability(season).get(cid, ()) if 1 <= int(r["Week"]) <= info.window and r.get("GameType", "REG") == "REG"]
     stat = PerformanceStat()
+    teams = [r["Team"] for r in sorted(records, key=lambda r: int(r["Week"])) if r.get("Team")]
+    bye = inputs.byes(season).get(teams[-1]) if teams else None
+    by_week = {int(r["Week"]): r for r in records}
+    stat.observed_seasons = int(bool(records))
     for week in range(1, info.window + 1):
-        value = inputs.points(season, week).get(cid)
+        points = inputs.points(season, week)
+        value = points.get(cid)
+        record = by_week.get(week)
         if value is not None:
             stat.points += value
+            stat.known_points += 1
+        elif cid not in points and record and record.get("Played") is False:
+            # Positive evidence of no appearance in a final week; an explicit
+            # unavailable score, unlike an absent non-participant, stays unknown.
+            stat.known_points += 1
+        elif week != bye and (not record or record.get("State") != "bye"):
+            stat.unknown_points += 1
+        if not record and week != bye:
+            stat.availability_missing += 1
     stat.played = sum(1 for r in records if r.get("Played") is True)
     stat.unknown_played = sum(1 for r in records if r.get("Played") is None and r.get("State") != "bye")
-    teams = [r["Team"] for r in sorted(records, key=lambda r: int(r["Week"])) if r.get("Team")]
     if teams:
-        bye = inputs.byes(season).get(teams[-1])
         stat.potential = info.window - (1 if bye is not None and bye <= info.window else 0)
     stat.potential = max(stat.potential, stat.played)
     return stat
@@ -54,3 +73,22 @@ def points_block(stat: PerformanceStat, model: Any) -> dict[str, Any]:
             "GamesPlayed": stat.played, "PotentialGames": stat.potential,
             "PlayedUnknownWeeks": stat.unknown_played,
             "PerPotentialGame": per_potential, "PerGamePlayed": per_game}
+
+def evidence_block(stat: PerformanceStat, model: Any) -> dict[str, Any]:
+    """The evidence-qualified additive Analytics view; no missing value becomes zero."""
+    legacy = points_block(stat, model)
+    observed = stat.observed_seasons > 0
+    known_points = observed and stat.unknown_points == 0
+    known_games = observed and stat.availability_missing == 0 and stat.unknown_played == 0
+    legacy["KnownPoints"] = legacy["Total"] if stat.known_points else None
+    legacy["Total"] = legacy["Total"] if known_points else None
+    legacy["GamesPlayed"] = legacy["GamesPlayed"] if known_games else None
+    legacy["PotentialGames"] = legacy["PotentialGames"] if observed and stat.availability_missing == 0 else None
+    if not known_points or not known_games:
+        legacy["PerPotentialGame"] = legacy["PerGamePlayed"] = None
+    legacy.update(KnownPointsWeeks=stat.known_points, UnknownPointsWeeks=stat.unknown_points,
+                  MissingAvailabilityWeeks=stat.availability_missing,
+                  Coverage="complete" if known_points and known_games else "partial" if observed or stat.known_points else "unavailable",
+                  ObservedSeasons=stat.observed_seasons,
+                  Availability=round(stat.played / stat.potential, 4) if known_games and stat.potential else None)
+    return legacy

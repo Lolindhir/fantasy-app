@@ -26,7 +26,7 @@ def pick(n, sleeper, roster=1, status="Picked"):
     return {"PickKey": f"{S}_Rookie_P{n}", "OverallPick": n, "Round": 1 + (n - 1) // 6, "CurrentOwnerRosterID": roster, "PlayerID": sleeper, "Status": status}
 
 
-def build(players, *, complete=False, byes=None, extra_availability=None, transactions=(), lookup=None, scored=None):
+def build(players, *, complete=False, byes=None, extra_availability=None, transactions=(), lookup=None, scored=None, analytics=None):
     """players: {sleeper: (position, points per week, weeks played)}; picks follow insertion order."""
     refs, drafts_picks, table, avail = {}, [], {}, {}
     for number, (sleeper, (position, per_week, played)) in enumerate(players.items(), start=1):
@@ -43,7 +43,7 @@ def build(players, *, complete=False, byes=None, extra_availability=None, transa
         points=lambda season, week: {cid: Decimal(str(value)) for cid, value in table.items()},
         availability=lambda season: {**avail, **(extra_availability or {})}, byes=lambda season: byes or {},
         scored_weeks=scored if scored is not None else [(S, w) for w in range(1, WINDOW + 1)],
-        lookup=lookup or (lambda week: None))
+        lookup=lookup or (lambda week: None), analytics=analytics)
     return {p["PlayerID"]: p for d in compute(inputs, MODEL) for p in d["Picks"]}, compute(inputs, MODEL)
 
 
@@ -82,6 +82,42 @@ class DraftReview(unittest.TestCase):
         self.assertEqual({"Total": 21.25, "GamesPlayed": 2, "PotentialGames": 4,
                           "PlayedUnknownWeeks": 0, "PerPotentialGame": 5.31, "PerGamePlayed": 10.63}, points_block(stat, MODEL))
         self.assertEqual((None, None), rates(PerformanceStat(), MODEL))
+
+    def test_analytics_versions_and_v1_parity(self):
+        from derived_data_lib.draft_analytics import aggregates, classification
+        from derived_data_lib.draft_performance import PerformanceStat
+        players = {"1": ("QB", 10, 4), "2": ("QB", 5, 2)}
+        _, old = build(players, complete=True)
+        s = PerformanceStat(Decimal(20), 2, 4, 0, 4, 0, 0, 1)
+        source = {"Metadata": {"Drafts": {"Types": [{"DraftType": "Rookie", "DraftInstance": 1,
+                    "IsInitialDraft": False, "PlayerPool": "RookiesOnly"}]}},
+                  "NFLDraft": {"C1": [{"Season": S, "Round": 1, "PositionInRound": 2, "OverallPick": 2, "Team": "AAA"}]},
+                  "RookieSeasons": {"C1": S}, "PreDraft": {(S, "C2"): [(S-1, s, 4, True, "hash")]},
+                  "PreseasonDrafts": {f"{S}_Rookie": True}, "Profiles": {S: "hash"}, "ScoredWeeks": {S: 4}}
+        picks, new = build(players, complete=True, analytics=source)
+        self.assertEqual("RookiesOnly", new[0]["Analytics"]["PlayerPool"])
+        self.assertEqual(2, picks["1"]["Analytics"]["NFLDraft"]["OverallPick"])
+        self.assertEqual(5, picks["2"]["Analytics"]["PreDraft"]["Baseline"]["PerPotentialGame"])
+        self.assertEqual(10, picks["1"]["Analytics"]["PostDraft"][0]["Annual"]["PerGamePlayed"])
+        self.assertTrue(any(g["PickCount"] == 2 for g in aggregates(new)))
+        for d in new:
+            d.pop("Analytics")
+            for p in d["Picks"]:
+                p.pop("Analytics")
+        self.assertEqual(old, new)
+        with self.assertRaises(ValueError):
+            classification({"DraftKey": "2024_Free_Agent", "SleeperDraftID": "wrong"},
+                           {"Drafts": {"AnalyticsInstances": {"2024_Free_Agent": {
+                               "SleeperDraftID": "right", "IsInitialDraft": True, "PlayerPool": "AllPlayers"}}}})
+
+    def test_evidence_unknown_is_not_zero(self):
+        from derived_data_lib.draft_performance import PerformanceStat, evidence_block
+        stat = PerformanceStat(Decimal(25), 2, 4, 1, 2, 1, 1, 1)
+        facts = evidence_block(stat, MODEL)
+        self.assertEqual(25, facts["KnownPoints"])
+        self.assertIsNone(facts["Total"])
+        self.assertIsNone(facts["PerPotentialGame"])
+        self.assertEqual("partial", facts["Coverage"])
 
     def test_virtual_draft_without_picks_is_skipped(self):
         _, drafts = self.qb_draft()
