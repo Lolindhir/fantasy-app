@@ -1,5 +1,8 @@
 # Salary- und Dead-Cap-Konzept
 
+> **Aktualitätsvermerk 26.12.2026 (CP8.22, Roberts bestätigte neue Hauptvariante; keine Ligaregel):** Maximaler Rookie-Startpreis 2,0 % des **Vorjahres-Caps** (Performance-Top150 / sechs, Faktor 1,0); 42er Potenzkurve Exponent 3,5, Ende 0,30 %, undrafted 0,25 %, 65/35. Vertragsdauer 3/3/3/4/4/5/5, Staffel 100/125/150/175/200 %, bei Trade bleibt Festvertrag, Cut beendet ihn. Fantasy-undrafted bzw. nach Cut Performance-Preis mindestens noch gültiger Rookie-Floor, danach normale Performance. Festverträge beeinflussen den ligaweiten Cap nicht direkt. Allgemeines Minimum getrennt; bei beidseitig undrafted ohne Performance günstiger als etablierter P=0-FA (J4) bleiben, sinkender Cap/Anker-Schutz noch offen. CP8.20-Cut-/Schuldregeln unverändert. Frühere 3,5-%-, Floor- und Garantievarianten bleiben historische Konzepte. [Aktueller Forschungsstand](../benchmark/cp8_22/README.md).
+
+
 > **Status:** Diskussionsentwurf – noch keine beschlossene Ligaregel
 >
 > Dieses Dokument hält den aktuellen Stand der Diskussion fest und soll als gemeinsames Konzeptpapier für die Liga dienen. Es ist bewusst menschenlesbar formuliert und wird bei materiellen Änderungen der Idee fortgeschrieben.

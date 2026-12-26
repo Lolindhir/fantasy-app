@@ -1,5 +1,8 @@
 # Performance Salary Redesign – Research- und Designstand
 
+> **Aktualitätsvermerk 26.12.2026 (CP8.22, Roberts bestätigte neue Hauptvariante; keine Ligaregel):** A-T1-Performance-Rohpreis für jeden Marktspieler unabhängig vom tatsächlichen Rookie-Vertrag/Minimum. Gemeinsamer Cap = Summe der 150 höchsten reinen Performance Salaries / sechs Teams × 1,0; tatsächliche Salary-Anrechnung aller gehaltenen Spieler inkl. IR. Allgemeines Minimum, Festpreis und Rookie-Floor werden separat zur tatsächlichen Salary-Berechnung verwendet, nicht zur Ermittlung des Performance-Marktindex. Neue Rookie-Maximalpreise (2 %) hängen ausschließlich vom Vorjahres-Cap ab; keine Rückwirkung von Vertragsgehältern auf den Cap. Frühere Markt-/Cap-Varianten sind historisch, siehe [CP8.22](../benchmark/cp8_22/README.md).
+
+
 Status: **offenes Research-/Designpapier**  
 Stand: **29.09.2026**
 

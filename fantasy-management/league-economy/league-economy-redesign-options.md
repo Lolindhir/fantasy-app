@@ -1,11 +1,14 @@
 # League Economy Redesign – Optionen für die Offseason
 
+> **Aktualitätsvermerk 26.12.2026 (CP8.22, Roberts bestätigte neue Hauptvariante; keine Ligaregel):** Der gemeinsame Cap wird aus den 150 höchsten **reinen Performance Salaries** des ligaweiten Marktes berechnet (Summe / 6, Faktor 1,0), unabhängig von tatsächlichen Rookie-Festverträgen und Floors. Rookie-Maximum 2,0 % des Vorjahres-Caps, 42er Potenzkurve (Exponent 3,5, Ende 0,30 %, undrafted 0,25 %, 65/35), sonstige jüngste CP8.20-Mechaniken unverändert. Alle gehaltenen Spieler inklusive IR werden voll angerechnet. Top 25 ist ein **Budgetmaßstab**, keine Spieleranzahlgrenze. Aktuelle sechs Kader incl. Swift-Trade, Verletzungs-Replay, Kaderstrategien 30/35/40/45 bei gleichem Cap, Quellen und Reproduktion im [CP8.22-Bericht](benchmark/cp8_22/README.md). Robert hält Vollreform bereits 2027 für denkbar, spätestens 2028 als Zielvorstellung; 2027 nur bei gemeinsamem Beschluss, Übergangsprüfung und rechtzeitiger App-Umsetzung. Gestufte Einführung bleibt Option. Modell und Timing getrennt entscheiden. Die folgenden älteren Präferenzen (0,9/3,5 %, Vollreform frühestens 2028) sind insoweit **historisch abgelöst**, nicht rückwirkend umgeschrieben. Gezielter Langzeitvergleich, Marcel-Review, Liga-Votum und offene Detail-/Vollzugsgates stehen aus. Das PDF-Paket vom 25.12. ist historischer CP8.20-Stand und nicht zur Freigabe als aktuelle Hauptvariante geeignet.
+
+
 > **Status:** Synthese- und Diskussionspapier, Entwurf mit Forschungsempfehlung  
 > **Stand:** 24.12.2026
 >
 > Dieses Dokument soll später als gemeinsame, ligaweit lesbare Entscheidungsgrundlage dienen. Es fasst drei Detaildiskussionen zusammen, ersetzt deren kanonische Konzeptpapiere aber nicht.
 >
-> **Aktuell ist keine Gesamtvariante beschlossen.** Abschnitt 11 enthält den neuesten Vorschlag und Roberts nach dem Review präzisierte Präferenzen; §§1–10 dokumentieren frühere Konzeptdiskussionen und sind keine konkurrierende Regelspezifikation.
+> **Aktuell ist keine Gesamtvariante beschlossen.** Der Aktualitätsvermerk vom 26.12.2026 und der CP8.22-Bericht enthalten den aktuellen Vorschlag; Abschnitte 1–11 dokumentieren frühere Konzeptdiskussionen und Präferenzen, soweit sie materiell abgelöst sind.
 
 ## 1. Was wollen wir eigentlich simulieren?
 

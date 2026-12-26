@@ -2,6 +2,9 @@
 
 # Salary-Reform: Vorschlag für die Liga
 
+> **Aktualitätsvermerk 26.12.2026 (CP8.22, Roberts bestätigte neue Hauptvariante; keine Ligaregel):** Der gemeinsame Cap wird aus den 150 höchsten **reinen Performance Salaries** des ligaweiten Marktes berechnet (Summe / 6, Faktor 1,0), unabhängig von tatsächlichen Rookie-Festverträgen und Floors. Rookie-Maximum 2,0 % des Vorjahres-Caps, 42er Potenzkurve (Exponent 3,5, Ende 0,30 %, undrafted 0,25 %, 65/35), sonstige jüngste CP8.20-Mechaniken unverändert. Alle gehaltenen Spieler inklusive IR werden voll angerechnet. Top 25 ist ein **Budgetmaßstab**, keine Spieleranzahlgrenze. Aktuelle sechs Kader incl. Swift-Trade, Verletzungs-Replay, Kaderstrategien 30/35/40/45 bei gleichem Cap, Quellen und Reproduktion im [CP8.22-Bericht](benchmark/cp8_22/README.md). Robert hält Vollreform bereits 2027 für denkbar, spätestens 2028 als Zielvorstellung; 2027 nur bei gemeinsamem Beschluss, Übergangsprüfung und rechtzeitiger App-Umsetzung. Gestufte Einführung bleibt Option. Modell und Timing getrennt entscheiden. Die folgenden älteren Präferenzen (0,9/3,5 %, Vollreform frühestens 2028) sind insoweit **historisch abgelöst**, nicht rückwirkend umgeschrieben. Gezielter Langzeitvergleich, Marcel-Review, Liga-Votum und offene Detail-/Vollzugsgates stehen aus. Das PDF-Paket vom 25.12. ist historischer CP8.20-Stand und nicht zur Freigabe als aktuelle Hauptvariante geeignet.
+
+
 Diskussionsentwurf · 25. Dezember 2026 · Robert
 
 ## 1. Warum wir etwas ändern möchten
