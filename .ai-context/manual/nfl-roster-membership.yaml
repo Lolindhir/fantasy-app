@@ -20,6 +20,7 @@ architecture:
   document: Product, SchemaVersion, Season, Inputs (SHA-256 of the season roster and the weekly rosters), Weeks, LatestWeek, Counts, SeasonRoster, LatestWeekly, WeeklyHistory (sorted CanonicalPlayerID lists)
   rules:
     - Season - the materializer defaults to the running canonical league season (current_source_season); only that season is written, earlier seasons stay as written. The reader has no previous-season fallback and takes the season of its caller.
+    - Multi-league - current_source_season takes the newest running season of all league manifests; a second league with an older running season would find no file and fail closed (one league today). Then write the union of the running seasons of all manifests.
     - Only CanonicalPlayerIDs are stored. Sleeper IDs are not needed, because the consumer resolves the Sleeper player through the identities first, so the product does not depend on the current identity state.
     - No weeks, a missing season roster or a non-object document fail closed; the reader fails closed when the product is missing, foreign or of another schema.
     - Written only on a byte difference (second run with unchanged inputs writes nothing).
