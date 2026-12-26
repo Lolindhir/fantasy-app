@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Canonical NFL roster membership evidence for Fantasy Operations population.
+"""NFL roster membership evidence for Fantasy Operations population (Issue #2021, ADR-120).
 
-Membership is resolved only from persisted canonical NFL roster facts
-(``data-canonical/nfl/rosters`` and ``data-canonical/nfl/weekly-rosters``) by
-CanonicalPlayerID. Provider team fields (Sleeper Team, Tank01 TeamAbbr/IsFreeAgent)
-and name matching never create membership.
+Membership is read from the persisted nfl-roster-membership product (CanonicalPlayerID sets of the canonical season roster, the latest
+weekly roster and every weekly roster of the season). Provider team fields (Sleeper Team, Tank01 TeamAbbr/IsFreeAgent) and name matching
+never create membership. This module reads no canonical source; the diagnostic audits use canonical_nfl_membership_audit.py.
 """
 
 from __future__ import annotations
@@ -13,80 +12,27 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-import build_fantasy_operations_inputs as ops  # noqa: E402
-
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT / "tools"))
 
-import canonical_routing  # noqa: E402
+from derived_data_lib import nfl_roster_membership as product  # noqa: E402
+from derived_data_lib.product_errors import NflRosterMembershipError  # noqa: E402
 
 
 class CanonicalNflMembershipError(RuntimeError):
-    """Raised when canonical NFL roster membership cannot be resolved safely."""
-
-
-def roster_records(document: Any, *, source_name: str) -> list[dict[str, Any]]:
-    if not isinstance(document, dict):
-        raise CanonicalNflMembershipError(f"{source_name} must be a JSON object")
-    records = document.get("Records")
-    if not isinstance(records, list):
-        raise CanonicalNflMembershipError(f"{source_name} must contain Records[]")
-    if any(not isinstance(row, dict) for row in records):
-        raise CanonicalNflMembershipError(f"{source_name} Records must contain objects")
-    return records
+    """Raised when NFL roster membership cannot be resolved safely."""
 
 
 def _canonical_id(identity: dict[str, Any]) -> str | None:
-    return ops.optional_text(identity.get("CanonicalPlayerID"))
+    value = identity.get("CanonicalPlayerID")
+    text = str(value).strip() if value is not None else ""
+    return text or None
 
 
-def build_roster_membership_index(
-    document: Any,
-    identity_by_sleeper: dict[str, dict[str, Any]],
-    *,
-    source_name: str,
-) -> dict[str, Any]:
-    sleeper_ids: set[str] = set()
-    canonical_ids: set[str] = set()
-    current_sleeper_mapping_mismatch_count = 0
-    unresolved_record_count = 0
-    records = roster_records(document, source_name=source_name)
-
-    for row in records:
-        canonical_id = ops.optional_text(row.get("CanonicalPlayerID"))
-        source_ids = row.get("SourceIDs") if isinstance(row.get("SourceIDs"), dict) else {}
-        sleeper_id = ops.optional_text(source_ids.get("Sleeper"))
-
-        # Canonical roster history is sticky. A SourceIDs.Sleeper value on the
-        # roster row is evidence captured with that canonical row; a later/current
-        # Sleeper mapping must not reinterpret CanonicalPlayerID.
-        if canonical_id:
-            canonical_ids.add(canonical_id)
-            if sleeper_id:
-                identity = identity_by_sleeper.get(sleeper_id)
-                identity_canonical_id = _canonical_id(identity) if identity else None
-                if identity_canonical_id == canonical_id:
-                    sleeper_ids.add(sleeper_id)
-                elif identity_canonical_id and identity_canonical_id != canonical_id:
-                    current_sleeper_mapping_mismatch_count += 1
-            continue
-
-        # Do not manufacture canonical NFL-membership evidence for unresolved
-        # canonical rows from a current provider mapping alone.
-        unresolved_record_count += 1
-
-    return {
-        "sleeper_ids": sleeper_ids,
-        "canonical_ids": canonical_ids,
-        "record_count": len(records),
-        "current_sleeper_mapping_mismatch_count": current_sleeper_mapping_mismatch_count,
-        "unresolved_record_count": unresolved_record_count,
-    }
+def _index(ids: list[Any], record_count: int | None = None) -> dict[str, Any]:
+    # Sleeper IDs are not stored: with the identity of the same Sleeper player the canonical ID decides, so a Sleeper set is redundant.
+    return {"sleeper_ids": set(), "canonical_ids": {str(value) for value in ids}, "record_count": record_count}
 
 
 def in_roster_membership(
@@ -101,112 +47,33 @@ def in_roster_membership(
     )
 
 
-def list_weekly_roster_partitions(root: Path, season: int) -> list[tuple[int, Path]]:
-    directory = canonical_routing.week_partition_dir(root, canonical_routing.ROSTER_DATASET, season)
-    if directory is None:
-        # The route owner resolved the family; a season without data is an error here, never a hand-built path.
-        raise CanonicalNflMembershipError(
-            f"Canonical weekly-roster directory is missing for season {season} on the route "
-            f"{canonical_routing.family_relative_root('weekly-rosters')} (route owner: tools/canonical_routing.py)"
-        )
-    partitions: list[tuple[int, Path]] = []
-    for path in directory.glob("*.json"):
-        try:
-            week = int(path.stem)
-        except ValueError:
-            continue
-        partitions.append((week, path))
-    if not partitions:
-        raise CanonicalNflMembershipError(
-            f"No canonical weekly-roster partitions found for season {season}"
-        )
-    partitions.sort(key=lambda item: item[0])
-    return partitions
-
-
-def resolve_latest_weekly_roster_path(root: Path, season: int) -> tuple[int, Path]:
-    return list_weekly_roster_partitions(root, season)[-1]
-
-
-def build_weekly_history_membership(
-    root: Path,
-    season: int,
-    identity_by_sleeper: dict[str, dict[str, Any]],
-    *,
-    include_documents: bool = False,
-) -> dict[str, Any]:
-    partitions = list_weekly_roster_partitions(root, season)
-    sleeper_ids: set[str] = set()
-    canonical_ids: set[str] = set()
-    documents: list[tuple[int, Any]] = []
-    record_count = mismatch_count = unresolved_count = 0
-    for week, path in partitions:
-        document = ops.load_json(path)
-        membership = build_roster_membership_index(
-            document,
-            identity_by_sleeper,
-            source_name=str(path.relative_to(root)),
-        )
-        sleeper_ids.update(membership["sleeper_ids"])
-        canonical_ids.update(membership["canonical_ids"])
-        record_count += int(membership["record_count"])
-        mismatch_count += int(membership["current_sleeper_mapping_mismatch_count"])
-        unresolved_count += int(membership["unresolved_record_count"])
-        if include_documents:
-            documents.append((week, document))
-
-    result: dict[str, Any] = {
-        "sleeper_ids": sleeper_ids,
-        "canonical_ids": canonical_ids,
-        "weeks": [week for week, _ in partitions],
-        "partition_count": len(partitions),
-        "record_count": record_count,
-        "current_sleeper_mapping_mismatch_count": mismatch_count,
-        "unresolved_record_count": unresolved_count,
-        "paths": [path for _, path in partitions],
-    }
-    if include_documents:
-        result["documents"] = documents
-    return result
-
-
 def load_current_season_membership(
     root: Path,
     season: int,
-    identity_by_sleeper: dict[str, dict[str, Any]],
+    identity_by_sleeper: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Resolve latest-week membership and current-season history.
+    """Latest-week membership and current-season history from the product.
 
     * ``latest_weekly``: membership in the latest materialized weekly roster.
-    * ``current_history``: season roster or any current-season weekly roster.
+    * ``season_roster`` / ``weekly_history``: the season roster and any weekly roster of the season.
+    ``identity_by_sleeper`` is accepted for call compatibility and unused: the product is keyed by CanonicalPlayerID.
     """
-
-    season_roster_path = canonical_routing.existing_season_partition(
-        root, canonical_routing.SEASON_ROSTER_DATASET, season)
-    if season_roster_path is None:
-        raise CanonicalNflMembershipError(f"Canonical season roster is missing for {season}")
-    season_membership = build_roster_membership_index(
-        ops.load_json(season_roster_path),
-        identity_by_sleeper,
-        source_name=str(season_roster_path.relative_to(root)),
-    )
-    weekly_history = build_weekly_history_membership(root, season, identity_by_sleeper)
-    latest_week = weekly_history["weeks"][-1]
-    latest_path = weekly_history["paths"][-1]
-    latest_weekly = build_roster_membership_index(
-        ops.load_json(latest_path),
-        identity_by_sleeper,
-        source_name=str(latest_path.relative_to(root)),
-    )
+    try:
+        document = product.load(root, int(season))
+    except NflRosterMembershipError as exc:
+        raise CanonicalNflMembershipError(str(exc)) from exc
+    counts = document.get("Counts") if isinstance(document.get("Counts"), dict) else {}
     return {
-        "season": season,
-        "latest_week": latest_week,
-        "season_roster_path": season_roster_path,
-        "latest_weekly_path": latest_path,
-        "weekly_paths": weekly_history["paths"],
-        "season_roster": season_membership,
-        "weekly_history": weekly_history,
-        "latest_weekly": latest_weekly,
+        "season": int(season),
+        "latest_week": document["LatestWeek"],
+        "product_path": product.product_path(root, int(season)),
+        "product_sha256": product.content_sha256(root, int(season)),
+        "season_roster": _index(document["SeasonRoster"], counts.get("SeasonRosterRecords")),
+        "weekly_history": {
+            **_index(document["WeeklyHistory"], counts.get("WeeklyRecords")),
+            "weeks": list(document["Weeks"]),
+        },
+        "latest_weekly": _index(document["LatestWeekly"]),
     }
 
 

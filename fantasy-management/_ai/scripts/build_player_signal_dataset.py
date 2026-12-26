@@ -453,14 +453,8 @@ def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None
             f"Canonical NFL roster membership is unavailable: {exc}"
         ) from exc
     input_sources.append(
-        ops.source_file("canonical_nfl_season_roster", nfl_evidence["season_roster_path"], root)
+        ops.source_file("nfl_roster_membership_product", nfl_evidence["product_path"], root)
     )
-    for week_path in nfl_evidence["weekly_paths"]:
-        input_sources.append(
-            ops.source_file(
-                f"canonical_nfl_weekly_roster_{week_path.stem}", week_path, root
-            )
-        )
 
     generated_at = ops.max_timestamp(source.source_timestamp for source in input_sources)
     allowed_positions = {str(position).upper() for position in config["population"]["positions"]}
@@ -700,8 +694,7 @@ def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None
                     ),
                 },
                 "sources": [
-                    "data-canonical/nfl/rosters/<season>.json",
-                    "data-canonical/nfl/weekly-rosters/<season>/<week>.json",
+                    "data-derived/nfl-roster-membership/<season>.json",
                 ],
                 "semantics": "canonical_nfl_roster_evidence_by_canonical_player_id_provider_team_fields_are_not_membership",
             },

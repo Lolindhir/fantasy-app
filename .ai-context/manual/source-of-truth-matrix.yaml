@@ -2764,22 +2764,18 @@ consumerRoleGate:
       category: fm-canonical-read
       reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
       removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
-    fantasy-management/_ai/scripts/build_player_signal_dataset.py:
+    fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py:
       category: fm-canonical-read
-      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
-      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
-    fantasy-management/_ai/scripts/canonical_nfl_membership.py:
-      category: fm-canonical-read
-      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
-      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
+      reason: "Diagnostic reader of the two population audits; they need names, positions and the previous season from the canonical roster rows, which the nfl-roster-membership product (CanonicalPlayerID sets only) does not carry."
+      removal: "Removed when a Shared Derived product carries Name and Position per NFL roster entry and both audits read it, or when the audits are retired."
     fantasy-management/_ai/scripts/resolve_fantasy_operations_materialization_trigger.py:
       category: fm-trigger-path-list
       reason: "Path-prefix list that names data-source/market as a materialization trigger; no file is read."
       removal: "Removed when the trigger list names data-derived/market-observations only (#988 market-observations cutover)."
     fantasy-management/league-economy/salary/simulation/salary_simulation.py:
       category: fm-canonical-read
-      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
-      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
+      reason: "Frozen Salary analysis snapshot (Issue 879, protected by the G6 read classification): reads canonical identities, the NFL draft and the 2025 league rosters once to reproduce a dated analysis; it is not part of any pipeline and its output is not rebuilt."
+      removal: "Removed when the analysis is retired or re-run against products (player-id-bridge, league-rosters and a Shared Derived NFL-draft product); re-running it must not silently change the frozen snapshot, so it is deliberately not re-hung."
     public/requests/utils/ConfigUtils.psm1:
       category: config-path-owner
       reason: "ConfigUtils owns the technical data-root paths (Get-DataSourceRoot, Get-DataCanonicalRoot); it reads no data."

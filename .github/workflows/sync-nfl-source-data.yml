@@ -1305,6 +1305,17 @@ jobs:
           --
           python3 tools/nfl_game_details_materialize.py --current-season --write
 
+      # Issue #2021 (ADR-120): NFL roster membership of the running season for Fantasy Management. Only after a full Source run
+      # (canonical roster families are checked out and current); skipped for game-finality, schedule-odds and dataset scopes.
+      - name: Rebuild and publish NFL roster membership
+        if: ${{ !inputs.dataset && (inputs.materialization_scope == 'full' || !inputs.materialization_scope) }}
+        run: >-
+          python3 tools/rebuild_and_publish.py
+          --scope nfl-roster-membership
+          --path data-derived/nfl-roster-membership
+          --
+          python3 tools/nfl_roster_membership_materialize.py --write
+
       # A newly accepted historical Original PBP requires an immediate replay,
       # not a wait until the next Monday. Stable history is still replayed
       # every Monday to catch rule/model changes without a Source delta.

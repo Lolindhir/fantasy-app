@@ -76,3 +76,7 @@ class LeagueRostersError(ValueError):
 
 class LeaguePlayerPopulationError(ValueError):
     """Missing, foreign or contradicting league-player-population evidence (fail closed)."""
+
+
+class NflRosterMembershipError(ValueError):
+    """Missing, foreign or contradicting nfl-roster-membership evidence (fail closed)."""
