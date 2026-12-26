@@ -2762,7 +2762,7 @@ consumerRoleGate:
   exceptions:
     fantasy-management/_ai/scripts/audit_player_signal_population_relevance.py:
       category: fm-canonical-read
-      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
+      reason: "Population relevance audit; needs Name, Position and previous season from canonical roster rows (via canonical_nfl_membership_audit.py), which the nfl-roster-membership product (CanonicalPlayerID sets only) does not carry."
       removal: "Removed together with canonical_nfl_membership_audit.py: when a Shared Derived product carries Name and Position per NFL roster entry and the audit reads it, or when the audit is retired."
     fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py:
       category: fm-canonical-read
@@ -2783,27 +2783,27 @@ consumerRoleGate:
     public/requests/utils/general/CanonicalScheduleUtils.psm1:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
     public/requests/utils/general/GameFinalityUtils.psm1:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
     public/requests/utils/general/NflScheduleUtils.psm1:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
     public/requests/utils/general/NflTeamRegistryUtils.psm1:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
     public/requests/utils/league/CanonicalLeagueCoreUtils.psm1:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
     public/requests/utils/league/CanonicalPlayoffUtils.psm1:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
+      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
     fantasy-management/_ai/scripts/resolve_weekly_review_trigger.py:
       category: fm-sync-witness
       reason: "Fantasy Management Weekly Review trigger reads the source-owned full-refresh witness (data-source/_sync/league-refresh-witnesses, state feedback of the full League Source sync, id league-full-refresh-evidence). A witness is sync-process evidence, not a fact of any Shared Derived product, so a product replacement would only copy it."
