@@ -1024,11 +1024,6 @@ consumerReadClassification:
       reads:
         network: repository-infrastructure
       note: 'CP1 GitHub PR changed-file pagination via read-only REST GET. No fantasy provider reads, source data or publication rights (#1095).'
-    fantasy-management/_ai/scripts/build_kicker_weekly_research_plan.py:
-      reads:
-        provider:cbssports: display-link-construction
-        provider:espn: display-link-construction
-      note: 'Reads the canonical NFL schedule, game finality and team registry from data-source/nfl (#347 FM-read step); the ESPN and CBS box-score URLs are built for display only, nothing is fetched.'
     fantasy-management/_ai/scripts/canonical_league_ownership.py:
       reads:
         legacy:League: validation-shadow

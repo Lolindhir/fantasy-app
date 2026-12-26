@@ -19,7 +19,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 from derived_data_lib.nfl_games import kickoff_epoch  # noqa: E402
-import canonical_routing  # noqa: E402
+from data_roots import DATA_DERIVED_ROOT  # noqa: E402
 from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError  # noqa: E402
 
 from analyze_kicker_streaming import (
@@ -64,19 +64,17 @@ def _kickoff_epoch(game_day: str, game_time: str | None, game_id: str = "") -> s
 
 
 def load_canonical_schedule(repo_root: Path, season: int, registry: NflTeamRegistry) -> list[dict[str, Any]]:
-    """Build the schedule rows this script joins on from canonical NFL schedule and game-finality facts."""
-    schedule = load_json(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season))
-    finality = load_json(canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season))
-    for label, payload, dataset in (("schedule", schedule, "nflverse.schedules"), ("game finality", finality, "nflverse.game-finality")):
-        if not isinstance(payload, dict) or int(payload.get("Season", -1)) != season or payload.get("SourceDataset") != dataset:
-            raise KickerWeeklyResearchPlanError(f"Canonical NFL {label} for season {season} is missing or inconsistent")
-    final_by_id = {row["GameID"]: bool(row.get("Final")) for row in finality.get("Games", [])}
+    """Build the schedule rows this script joins on from the persisted nfl-games Shared Derived product."""
+    document = load_json(Path(repo_root) / DATA_DERIVED_ROOT / "nfl-games" / f"{season}.json")
+    if not isinstance(document, dict) or int(document.get("Season", -1)) != season or not isinstance(document.get("Games"), list):
+        raise KickerWeeklyResearchPlanError(f"nfl-games product for season {season} is missing or inconsistent")
 
     rows: list[dict[str, Any]] = []
-    for game in schedule.get("Games", []):
+    for game in document["Games"]:
         game_id = game.get("GameID")
-        if game_id not in final_by_id:
-            raise KickerWeeklyResearchPlanError(f"Canonical NFL finality is missing schedule game {game_id}")
+        if not isinstance(game.get("Final"), bool):
+            raise KickerWeeklyResearchPlanError(f"nfl-games product has no Final flag for game {game_id}")
+        is_final = game["Final"]
         game_type = str(game.get("GameType", "")).upper()
         if game_type not in SEASON_TYPES:
             raise KickerWeeklyResearchPlanError(f"Unsupported canonical NFL GameType {game_type}")
@@ -87,7 +85,7 @@ def load_canonical_schedule(repo_root: Path, season: int, registry: NflTeamRegis
             raise KickerWeeklyResearchPlanError(str(exc)) from exc
         day = str(game["GameDay"])
         date_key = day.replace("-", "")
-        espn_id = str((game.get("ProviderGameIDs") or {}).get("ESPN") or "").strip() or None
+        espn_id = str(game.get("ESPNGameID") or "").strip() or None
         away_p, home_p = _provider_spelling(registry, away), _provider_spelling(registry, home)
         away_c, home_c = CBS_SPELLING.get(away_p, away_p), CBS_SPELLING.get(home_p, home_p)
         game_time = game.get("GameTime") or None
@@ -108,14 +106,14 @@ def load_canonical_schedule(repo_root: Path, season: int, registry: NflTeamRegis
                 "away": away,
                 "home": home,
                 "neutralSite": "True" if game.get("Location") == "Neutral" else "False",
-                "gameStatus": ("Final/OT" if str(game.get("Overtime") or "0") not in ("", "0") else "Final") if final_by_id[game_id] else "Scheduled",
-                "gameStatusCode": "2" if final_by_id[game_id] else "0",
+                "gameStatus": ("Final/OT" if str(game.get("Overtime") or "0") not in ("", "0") else "Final") if is_final else "Scheduled",
+                "gameStatusCode": "2" if is_final else "0",
                 "espnLink": f"https://www.espn.com/nfl/boxscore/_/gameId/{espn_id}" if espn_id else None,
                 "cbsLink": f"https://www.cbssports.com/nfl/gametracker/boxscore/NFL_{date_key}_{away_c}@{home_c}",
             }
         )
     if not rows:
-        raise KickerWeeklyResearchPlanError(f"Canonical NFL schedule {season} contains no games")
+        raise KickerWeeklyResearchPlanError(f"nfl-games product {season} contains no games")
     return rows
 
 
