@@ -9,7 +9,7 @@ import { PlayerIdentityComponent } from '../player-identity/player-identity';
   selector: 'app-draft-pick-player-card',
   standalone: true,
   imports: [PlayerIdentityComponent],
-  template: `<app-player-identity [player]="player" [identity]="playerIdentity" [reference]="reference" />`,
+  template: `<app-player-identity [player]="player" [identity]="playerIdentity" [reference]="reference" [layout]="layout" />`,
   styles: [`:host { display: block; min-width: 0; }`]
 })
 export class DraftPickPlayerCardComponent {
@@ -19,4 +19,5 @@ export class DraftPickPlayerCardComponent {
   @Input() playerIdentity?: PlayerIdentitySummary;
   /** Historical reference for a player that may not be published any more. */
   @Input() reference?: ReducedPlayerIdentity;
+  @Input() layout: 'inline' | 'stacked' = 'inline';
 }
