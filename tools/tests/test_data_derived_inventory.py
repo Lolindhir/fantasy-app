@@ -19,7 +19,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # league-draft-review (Issue #2030): contract and materializer exist since PR 1, the writer step and first publication follow in PR 2.
 PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset()
 
-OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact", "league-trade-review", "league-draft-review"})
+OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact", "league-trade-review", "league-draft-review", "league-player-population"})
 
 
 def _readme_rows() -> dict[str, tuple[str, str, list[str]]]:

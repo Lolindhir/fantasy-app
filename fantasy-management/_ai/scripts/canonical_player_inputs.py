@@ -1,7 +1,7 @@
 """Canonical player inputs for Fantasy Operations (Issue #919 step 6).
 
 Replaces the former read of the published players read model by two shared sources:
-population and profile fields from tools/players_population.py (ADR-043) and
+population and profile fields from the league-player-population product (ADR-119, the persisted output of tools/players_population.py, ADR-043) and
 Salary/SalaryProjected from the newest PlayerValuation snapshot of the season
 (data-derived/player-valuation, ADR-055). The result keeps the field names the
 builders already consume (ID, Age, Year, IsFreeAgent, Injured, InjuryDetails,
@@ -23,8 +23,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "tools"))
 
-import canonical_routing  # noqa: E402
-import players_population  # noqa: E402
+from derived_data_lib import league_player_population  # noqa: E402
+from derived_data_lib.product_errors import LeaguePlayerPopulationError  # noqa: E402
 from player_age import age_at as shared_age_at  # noqa: E402
 
 
@@ -69,8 +69,8 @@ def load_players(
     root: Path, league_id: str, season: int, reference_date: date
 ) -> list[dict[str, Any]]:
     try:
-        population = players_population.build_population(root, league_id, season)
-    except players_population.PopulationError as exc:
+        population = league_player_population.load(root, league_id, season)
+    except LeaguePlayerPopulationError as exc:
         raise CanonicalPlayerInputsError(str(exc)) from exc
     snapshot = latest_valuation_snapshot(root, league_id, season)
     valuation = {str(row["PlayerID"]): row for row in snapshot["Players"] if row.get("PlayerID") is not None}
@@ -106,18 +106,6 @@ def source_files(root: Path, league_id: str, season: int) -> list[tuple[str, Pat
     newest = sorted(snapshot_dir.glob("week-*.json"))
     if newest:
         files.append(("player_valuation", newest[-1]))
-    files.append(("canonical_player_profiles", canonical_routing.player_profiles_path(root)))
-    roster_dataset = canonical_routing.SEASON_ROSTER_DATASET
-    used_season = season if canonical_routing.existing_season_partition(root, roster_dataset, season) else season - 1
-    roster_path = canonical_routing.existing_season_partition(root, roster_dataset, used_season)
-    if roster_path is None:
-        raise CanonicalPlayerInputsError(f"Canonical season roster is missing for {used_season}")
-    files.append(("canonical_nfl_rosters", roster_path))
-    # #1618 M4b-1: the weekly-rosters family has one route owner (tools/canonical_routing.py).
-    for path in canonical_routing.week_partition_files(root, canonical_routing.ROSTER_DATASET, used_season):
-        files.append((f"canonical_nfl_weekly_rosters_{path.stem}", path))
-    # #1618 M4: path adjustment only; the Draft route has one owner (tools/canonical_routing.py).
-    draft = canonical_routing.existing_draft_partition(root, season)
-    if draft is not None:
-        files.append(("canonical_nfl_draft", draft))
+    # The population product carries the digests of the roster, draft, profile and identity inputs it was built from.
+    files.append(("league_player_population_product", league_player_population.product_path(root, league_id, season)))
     return files
