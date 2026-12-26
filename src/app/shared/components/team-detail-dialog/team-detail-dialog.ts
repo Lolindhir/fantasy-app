@@ -530,7 +530,7 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
   historicalReference(pick: DraftPick): ReducedPlayerIdentity | undefined {
     const name = pick.PlayerRef?.Name || pick.PlayerName;
     if (!pick.PlayerID || !name) return undefined;
-    return { ID: pick.PlayerID, Name: name, Position: pick.PlayerRef?.Position, Picture: sizedPlayerPicture(pick.PlayerRef?.Picture), CurrentPlayerID: pick.PlayerRef?.CurrentPlayerID };
+    return { ID: pick.PlayerID, Name: name, Position: pick.PlayerRef?.Position, Picture: sizedPlayerPicture(pick.PlayerRef?.Picture), ...(pick.PlayerRef?.CurrentPlayerID !== undefined ? { CurrentPlayerID: pick.PlayerRef.CurrentPlayerID } : {}) };
   }
 
   historicalPlayerName(pick: DraftPick): string {
