@@ -23,4 +23,4 @@ architecture:
     - Drafts come from the league-drafts product; cap deadline, cap buffer and the lifecycle model come from data-meta at read time.
     - A reader fails closed when the product, the league-drafts product or the data-meta entry is missing, foreign or of another schema.
     - Equivalence - resolve from the product equals league_lifecycle.resolve_lifecycle for every instant (pinned by test).
-    - Freshness - league-live.yml writes it every tick, update-history.yml for all seasons; a change reaches readers with the next tick.
+    - Freshness - league-live.yml writes it every tick, update-history.yml for all seasons; a change reaches readers with the next tick. The product can therefore lag the canonical sources by up to one League Live run (about ten minutes); schedule, finality and LeagueScoredWeek carry no digest in Inputs.

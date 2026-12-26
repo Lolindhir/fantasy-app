@@ -114,6 +114,7 @@ def _files(root: Path, unit: Unit) -> dict[str, str]:
         skip = directory / str(current_season(manifest(root, league)))
     if product in (PLAYER_SEASON_POINTS, BEST_TEAMS, LEAGUE_LIFECYCLE_FACTS):
         # The running season reads the current matchup-context snapshot (clock-dependent, ADR-089) and is written by League Live only.
+        # (league-lifecycle-facts shares this skip for another reason: League Live rewrites its running season every tick.)
         skip = directory / f"{current_season(manifest(root, league))}.json"
     return {
         p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
