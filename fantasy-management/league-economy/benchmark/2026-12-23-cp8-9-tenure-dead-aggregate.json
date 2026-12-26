@@ -1,0 +1,606 @@
+{
+ "schema": "cp8-9-aggregate-v1",
+ "note": "Issue #1344 CP8.9. Research only. cp8_9_tenure_dead.mjs, variant A, seeds 11 29 47 83 101, 10 seasons; cells and netGap as in CP8.8 (lambda approximation of the next-year charge). -T = dead cap by team tenure 50/30/15/5 %, max15 = ceiling 150 % of the cap. ov-T-max12/13 from a separate run with CP89_RULES filter (same seeds, identical rule code). trim-T-max10/15 (Robert variant: in-season dead cap only toward the ceiling, payroll above the cap cut at the next Cap Deadline at 30 % tenure-1 dead cap, approximated as next-year charge 1.3 x overage) from a further filtered run.",
+ "rules": {
+  "deadline": {
+   "avg-low": {
+    "netGap": -4.483,
+    "chargePct": 0,
+    "leagueChargePct": 0,
+    "deadPct": 0,
+    "reversals": 0,
+    "gap": -4.483,
+    "claims": 6,
+    "claimValue": 61.817,
+    "blocked": 0,
+    "overEnd": 0.817,
+    "maxOverPct": 0.104,
+    "leagueOverEnd": 5.817,
+    "rookieClaims": 0.253,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.004
+   },
+   "high-high": {
+    "netGap": 18.106,
+    "chargePct": 0,
+    "leagueChargePct": 0,
+    "deadPct": 0,
+    "reversals": 0.557,
+    "gap": 18.106,
+    "claims": 23.977,
+    "claimValue": 204.223,
+    "blocked": 0,
+    "overEnd": 1,
+    "maxOverPct": 0.868,
+    "leagueOverEnd": 5.99,
+    "rookieClaims": 0.763,
+    "rookieNextRookie": 0.014,
+    "rookieNextRegular": 0.017
+   },
+   "activityPremiumPerSeed": [
+    19.91,
+    24.17,
+    23.46,
+    24.47,
+    20.94
+   ],
+   "netActivityPremiumPerSeed": [
+    19.91,
+    24.17,
+    23.46,
+    24.47,
+    20.94
+   ]
+  },
+  "hard": {
+   "avg-low": {
+    "netGap": -0.641,
+    "chargePct": 0,
+    "leagueChargePct": 0,
+    "deadPct": 0,
+    "reversals": 0.16,
+    "gap": -0.641,
+    "claims": 6,
+    "claimValue": 40.855,
+    "blocked": 4.293,
+    "overEnd": 0,
+    "maxOverPct": 0,
+    "leagueOverEnd": 0,
+    "rookieClaims": 1.1,
+    "rookieNextRookie": 0.004,
+    "rookieNextRegular": 0.004
+   },
+   "high-high": {
+    "netGap": 9.386,
+    "chargePct": 0,
+    "leagueChargePct": 0,
+    "deadPct": 0,
+    "reversals": 4.257,
+    "gap": 9.386,
+    "claims": 23.557,
+    "claimValue": 96.18,
+    "blocked": 22.957,
+    "overEnd": 0,
+    "maxOverPct": 0,
+    "leagueOverEnd": 0,
+    "rookieClaims": 8.52,
+    "rookieNextRookie": 0.031,
+    "rookieNextRegular": 0.034
+   },
+   "activityPremiumPerSeed": [
+    11.01,
+    11.4,
+    10.94,
+    9.16,
+    7.62
+   ],
+   "netActivityPremiumPerSeed": [
+    11.01,
+    11.4,
+    10.94,
+    9.16,
+    7.62
+   ]
+  },
+  "ov-50-max10": {
+   "avg-low": {
+    "netGap": 12.933,
+    "chargePct": 0.052,
+    "leagueChargePct": 0.083,
+    "deadPct": 0.018,
+    "reversals": 0.047,
+    "gap": -1.491,
+    "claims": 5.94,
+    "claimValue": 49.468,
+    "blocked": 3.49,
+    "overEnd": 0.737,
+    "maxOverPct": 0.039,
+    "leagueOverEnd": 5.483,
+    "rookieClaims": 0.603,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.004
+   },
+   "high-high": {
+    "netGap": 7.462,
+    "chargePct": 0.094,
+    "leagueChargePct": 0.09,
+    "deadPct": 0.061,
+    "reversals": 0.54,
+    "gap": 9.588,
+    "claims": 16.763,
+    "claimValue": 99.661,
+    "blocked": 19.62,
+    "overEnd": 0.837,
+    "maxOverPct": 0.077,
+    "leagueOverEnd": 5.523,
+    "rookieClaims": 7.447,
+    "rookieNextRookie": 0.025,
+    "rookieNextRegular": 0.027
+   },
+   "activityPremiumPerSeed": [
+    10.68,
+    12.93,
+    11.92,
+    10.53,
+    9.35
+   ],
+   "netActivityPremiumPerSeed": [
+    -6.55,
+    -3.13,
+    -3.96,
+    -5.81,
+    -7.89
+   ]
+  },
+  "ov-50-max15": {
+   "avg-low": {
+    "netGap": 28.754,
+    "chargePct": 0.053,
+    "leagueChargePct": 0.123,
+    "deadPct": 0.018,
+    "reversals": 0.02,
+    "gap": -1.884,
+    "claims": 6,
+    "claimValue": 50.393,
+    "blocked": 3.48,
+    "overEnd": 0.723,
+    "maxOverPct": 0.04,
+    "leagueOverEnd": 5.447,
+    "rookieClaims": 0.567,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": -4.277,
+    "chargePct": 0.173,
+    "leagueChargePct": 0.141,
+    "deadPct": 0.078,
+    "reversals": 0.837,
+    "gap": 9.286,
+    "claims": 20.8,
+    "claimValue": 121.42,
+    "blocked": 21.293,
+    "overEnd": 0.873,
+    "maxOverPct": 0.141,
+    "leagueOverEnd": 5.537,
+    "rookieClaims": 6.713,
+    "rookieNextRookie": 0.027,
+    "rookieNextRegular": 0.03
+   },
+   "activityPremiumPerSeed": [
+    9.48,
+    13.69,
+    11.57,
+    11.29,
+    9.82
+   ],
+   "netActivityPremiumPerSeed": [
+    -37.78,
+    -24.52,
+    -32.97,
+    -33.47,
+    -36.42
+   ]
+  },
+  "ov-T": {
+   "avg-low": {
+    "netGap": 27.111,
+    "chargePct": 0.049,
+    "leagueChargePct": 0.116,
+    "deadPct": 0.003,
+    "reversals": 0.01,
+    "gap": -2.449,
+    "claims": 6,
+    "claimValue": 52.38,
+    "blocked": 3.403,
+    "overEnd": 0.883,
+    "maxOverPct": 0.046,
+    "leagueOverEnd": 5.847,
+    "rookieClaims": 0.453,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": -11.101,
+    "chargePct": 0.182,
+    "leagueChargePct": 0.135,
+    "deadPct": 0.022,
+    "reversals": 0.823,
+    "gap": 9.644,
+    "claims": 21.797,
+    "claimValue": 131.324,
+    "blocked": 21.577,
+    "overEnd": 1,
+    "maxOverPct": 0.182,
+    "leagueOverEnd": 5.967,
+    "rookieClaims": 4.957,
+    "rookieNextRookie": 0.022,
+    "rookieNextRegular": 0.025
+   },
+   "activityPremiumPerSeed": [
+    9.36,
+    14.17,
+    13.37,
+    12.08,
+    11.48
+   ],
+   "netActivityPremiumPerSeed": [
+    -44.1,
+    -30.59,
+    -39.39,
+    -37.83,
+    -39.14
+   ]
+  },
+  "ov-T-max10": {
+   "avg-low": {
+    "netGap": 12.23,
+    "chargePct": 0.048,
+    "leagueChargePct": 0.079,
+    "deadPct": 0.003,
+    "reversals": 0.03,
+    "gap": -2.13,
+    "claims": 5.987,
+    "claimValue": 51.556,
+    "blocked": 3.43,
+    "overEnd": 0.89,
+    "maxOverPct": 0.046,
+    "leagueOverEnd": 5.86,
+    "rookieClaims": 0.447,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": 7.482,
+    "chargePct": 0.092,
+    "leagueChargePct": 0.086,
+    "deadPct": 0.018,
+    "reversals": 0.927,
+    "gap": 10.186,
+    "claims": 20.03,
+    "claimValue": 112.32,
+    "blocked": 21.077,
+    "overEnd": 1,
+    "maxOverPct": 0.094,
+    "leagueOverEnd": 5.973,
+    "rookieClaims": 6.697,
+    "rookieNextRookie": 0.024,
+    "rookieNextRegular": 0.027
+   },
+   "activityPremiumPerSeed": [
+    10.87,
+    14.14,
+    13.22,
+    12.48,
+    10.87
+   ],
+   "netActivityPremiumPerSeed": [
+    -6.9,
+    -2.94,
+    -3.67,
+    -4.54,
+    -5.69
+   ]
+  },
+  "ov-T-max15": {
+   "avg-low": {
+    "netGap": 27.111,
+    "chargePct": 0.049,
+    "leagueChargePct": 0.116,
+    "deadPct": 0.003,
+    "reversals": 0.01,
+    "gap": -2.449,
+    "claims": 6,
+    "claimValue": 52.38,
+    "blocked": 3.403,
+    "overEnd": 0.883,
+    "maxOverPct": 0.046,
+    "leagueOverEnd": 5.847,
+    "rookieClaims": 0.453,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": -11.101,
+    "chargePct": 0.182,
+    "leagueChargePct": 0.135,
+    "deadPct": 0.022,
+    "reversals": 0.823,
+    "gap": 9.644,
+    "claims": 21.797,
+    "claimValue": 131.324,
+    "blocked": 21.577,
+    "overEnd": 1,
+    "maxOverPct": 0.182,
+    "leagueOverEnd": 5.967,
+    "rookieClaims": 4.957,
+    "rookieNextRookie": 0.022,
+    "rookieNextRegular": 0.025
+   },
+   "activityPremiumPerSeed": [
+    9.36,
+    14.17,
+    13.37,
+    12.08,
+    11.48
+   ],
+   "netActivityPremiumPerSeed": [
+    -44.1,
+    -30.59,
+    -39.39,
+    -37.83,
+    -39.14
+   ]
+  },
+  "full-T-max15": {
+   "avg-low": {
+    "netGap": 27.185,
+    "chargePct": 0.05,
+    "leagueChargePct": 0.117,
+    "deadPct": 0.003,
+    "reversals": 0.01,
+    "gap": -2.47,
+    "claims": 5.993,
+    "claimValue": 52.499,
+    "blocked": 3.393,
+    "overEnd": 0.887,
+    "maxOverPct": 0.047,
+    "leagueOverEnd": 5.877,
+    "rookieClaims": 0.453,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": -10.893,
+    "chargePct": 0.182,
+    "leagueChargePct": 0.135,
+    "deadPct": 0.022,
+    "reversals": 0.823,
+    "gap": 9.561,
+    "claims": 21.803,
+    "claimValue": 131.348,
+    "blocked": 21.577,
+    "overEnd": 1,
+    "maxOverPct": 0.182,
+    "leagueOverEnd": 5.99,
+    "rookieClaims": 4.953,
+    "rookieNextRookie": 0.022,
+    "rookieNextRegular": 0.025
+   },
+   "activityPremiumPerSeed": [
+    9.21,
+    14.1,
+    13.39,
+    11.97,
+    11.48
+   ],
+   "netActivityPremiumPerSeed": [
+    -44.2,
+    -30.19,
+    -39.38,
+    -37.63,
+    -38.99
+   ]
+  },
+  "ov-T-max12": {
+   "avg-low": {
+    "netGap": 25.77,
+    "chargePct": 0.049,
+    "leagueChargePct": 0.113,
+    "deadPct": 0.003,
+    "reversals": 0.013,
+    "gap": -2.473,
+    "claims": 6,
+    "claimValue": 52.367,
+    "blocked": 3.4,
+    "overEnd": 0.887,
+    "maxOverPct": 0.047,
+    "leagueOverEnd": 5.85,
+    "rookieClaims": 0.413,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": -4.364,
+    "chargePct": 0.159,
+    "leagueChargePct": 0.129,
+    "deadPct": 0.02,
+    "reversals": 0.833,
+    "gap": 9.667,
+    "claims": 21.187,
+    "claimValue": 126.812,
+    "blocked": 21.367,
+    "overEnd": 1,
+    "maxOverPct": 0.161,
+    "leagueOverEnd": 5.97,
+    "rookieClaims": 5.683,
+    "rookieNextRookie": 0.023,
+    "rookieNextRegular": 0.026
+   },
+   "activityPremiumPerSeed": [
+    9.56,
+    14.02,
+    13.21,
+    12.27,
+    11.64
+   ],
+   "netActivityPremiumPerSeed": [
+    -35.88,
+    -24.92,
+    -30.99,
+    -29.01,
+    -29.87
+   ]
+  },
+  "ov-T-max13": {
+   "avg-low": {
+    "netGap": 27.111,
+    "chargePct": 0.049,
+    "leagueChargePct": 0.116,
+    "deadPct": 0.003,
+    "reversals": 0.01,
+    "gap": -2.449,
+    "claims": 6,
+    "claimValue": 52.38,
+    "blocked": 3.403,
+    "overEnd": 0.883,
+    "maxOverPct": 0.046,
+    "leagueOverEnd": 5.847,
+    "rookieClaims": 0.453,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": -10.834,
+    "chargePct": 0.181,
+    "leagueChargePct": 0.134,
+    "deadPct": 0.022,
+    "reversals": 0.82,
+    "gap": 9.66,
+    "claims": 21.747,
+    "claimValue": 131.211,
+    "blocked": 21.557,
+    "overEnd": 1,
+    "maxOverPct": 0.181,
+    "leagueOverEnd": 5.963,
+    "rookieClaims": 4.977,
+    "rookieNextRookie": 0.022,
+    "rookieNextRegular": 0.025
+   },
+   "activityPremiumPerSeed": [
+    9.39,
+    14.17,
+    13.39,
+    12.1,
+    11.49
+   ],
+   "netActivityPremiumPerSeed": [
+    -43.45,
+    -30.53,
+    -39.25,
+    -37.69,
+    -38.8
+   ]
+  },
+  "trim-T-max15": {
+   "avg-low": {
+    "netGap": 23.883,
+    "chargePct": 0.047,
+    "leagueChargePct": 0.107,
+    "deadPct": 0.004,
+    "reversals": 0.033,
+    "gap": -1.843,
+    "claims": 6,
+    "claimValue": 50.614,
+    "blocked": 3.677,
+    "overEnd": 0.893,
+    "maxOverPct": 0.037,
+    "leagueOverEnd": 5.84,
+    "rookieClaims": 0.523,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": 4.666,
+    "chargePct": 0.129,
+    "leagueChargePct": 0.119,
+    "deadPct": 0.027,
+    "reversals": 2.45,
+    "gap": 8.429,
+    "claims": 23.367,
+    "claimValue": 119.992,
+    "blocked": 22.51,
+    "overEnd": 0.993,
+    "maxOverPct": 0.115,
+    "leagueOverEnd": 5.95,
+    "rookieClaims": 6.323,
+    "rookieNextRookie": 0.027,
+    "rookieNextRegular": 0.031
+   },
+   "activityPremiumPerSeed": [
+    8.94,
+    12.98,
+    11.42,
+    9.45,
+    8.57
+   ],
+   "netActivityPremiumPerSeed": [
+    -23.27,
+    -12.78,
+    -18.73,
+    -22.26,
+    -19.06
+   ]
+  },
+  "trim-T-max10": {
+   "avg-low": {
+    "netGap": 13.671,
+    "chargePct": 0.049,
+    "leagueChargePct": 0.082,
+    "deadPct": 0.004,
+    "reversals": 0.043,
+    "gap": -1.713,
+    "claims": 6,
+    "claimValue": 50.145,
+    "blocked": 3.673,
+    "overEnd": 0.893,
+    "maxOverPct": 0.038,
+    "leagueOverEnd": 5.85,
+    "rookieClaims": 0.447,
+    "rookieNextRookie": 0.003,
+    "rookieNextRegular": 0.003
+   },
+   "high-high": {
+    "netGap": 10.467,
+    "chargePct": 0.083,
+    "leagueChargePct": 0.087,
+    "deadPct": 0.022,
+    "reversals": 1.963,
+    "gap": 8.638,
+    "claims": 21.69,
+    "claimValue": 111.247,
+    "blocked": 21.84,
+    "overEnd": 0.99,
+    "maxOverPct": 0.082,
+    "leagueOverEnd": 5.957,
+    "rookieClaims": 7.02,
+    "rookieNextRookie": 0.026,
+    "rookieNextRegular": 0.029
+   },
+   "activityPremiumPerSeed": [
+    9.34,
+    12.81,
+    11.64,
+    9.48,
+    8.48
+   ],
+   "netActivityPremiumPerSeed": [
+    -6.99,
+    1.18,
+    -4.13,
+    -3.04,
+    -3.04
+   ]
+  }
+ }
+}

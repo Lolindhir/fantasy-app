@@ -1,8 +1,13 @@
 # Salary- und Dead-Cap-Konzept
 
+> **Aktualitätsvermerk 26.12.2026 (CP8.22, Roberts bestätigte neue Hauptvariante; keine Ligaregel):** Maximaler Rookie-Startpreis 2,0 % des **Vorjahres-Caps** (Performance-Top150 / sechs, Faktor 1,0); 42er Potenzkurve Exponent 3,5, Ende 0,30 %, undrafted 0,25 %, 65/35. Vertragsdauer 3/3/3/4/4/5/5, Staffel 100/125/150/175/200 %, bei Trade bleibt Festvertrag, Cut beendet ihn. Fantasy-undrafted bzw. nach Cut Performance-Preis mindestens noch gültiger Rookie-Floor, danach normale Performance. Festverträge beeinflussen den ligaweiten Cap nicht direkt. Allgemeines Minimum getrennt; bei beidseitig undrafted ohne Performance günstiger als etablierter P=0-FA (J4) bleiben, sinkender Cap/Anker-Schutz noch offen. CP8.20-Cut-/Schuldregeln unverändert. Frühere 3,5-%-, Floor- und Garantievarianten bleiben historische Konzepte. [Aktueller Forschungsstand](../benchmark/cp8_22/README.md).
+
+
 > **Status:** Diskussionsentwurf – noch keine beschlossene Ligaregel
 >
 > Dieses Dokument hält den aktuellen Stand der Diskussion fest und soll als gemeinsames Konzeptpapier für die Liga dienen. Es ist bewusst menschenlesbar formuliert und wird bei materiellen Änderungen der Idee fortgeschrieben.
+
+> **Aktualitätsvermerk 24.12.2026 (Issue #1344):** Die nachfolgenden ursprünglichen Konzeptdetails dokumentieren auch frühere, inzwischen für das bevorzugte Reformpaket abgelöste Varianten. Für die aktuelle Paketbewertung gilt [CP8.5, §§3.3–3.5](../benchmark/2026-12-23-cp8-5-gesamtbewertung-und-regelvorschlag.md) in Verbindung mit [Synthese §11](../league-economy-redesign-options.md#11-forschungsempfehlung-dezember-2026-diskussionsentwurf-nicht-beschlossen). Die 65/35-Draftkurve und feste 100/125/150-%-Staffel bleiben Grundlage; Vertragsrest läuft auch nach Cut oder Trade weiter, keine neue dreijährige Laufzeit. Beim Cut bleibt der 50/30/15/5-%-Anteil (0/1/2/3+ überstandene Cap Deadlines im aktuellen Team) bis zur bestandenen nächsten Cap Deadline beim bisherigen Team; beim Käufer gilt **volles Salary**, kein Retained-Salary-Rabatt. Der neue bevorzugte nachgelagerte Hard Cap führt separat Überzugsschuld; CP8.12-Höchststandsregel ist Referenz, Detailformel noch offen. Die untenstehenden alten Retained-Salary-, Saison-Tenure- und Reset-Beispiele sind historische Konzeptvarianten und gelten nicht für das neue Vorschlagspaket. Keine Änderung einer aktiven Regel.
 
 ## Ziel
 
