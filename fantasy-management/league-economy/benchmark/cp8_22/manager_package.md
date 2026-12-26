@@ -16,6 +16,10 @@ Robert bestätigte den Aufbau und beauftragte ausschließlich Hauptpapier und An
 
 Hauptpapier: neues einseitiges textuelles Kurzbriefing vor den vier inhaltlich unveränderten Seiten, mit Regelpaket, Zielsetzung und gemeinsamer Entscheidung. Anlagen B–E: überholte Rookie-Maxima und Cap-Faktoren aus der managerorientierten Darstellung entfernt; historische Evidenz weiterhin als solche dokumentiert und in den ursprünglichen CP-Berichten reproduzierbar. Der Potenzexponent 3,5 ist Teil der weiterhin gültigen Gehaltskurve, keine Prozentangabe. Anlage A bleibt exakt unverändert. Kein neuer Regelparameter; keine neue Simulation.
 
+## Lesereihenfolge (26.12.2026)
+
+Hauptpapier: zuerst Ist-Stand und Nordstern, danach die kompakte Reformübersicht, anschließend die drei Herleitungsschritte. Nur Seiten 1 und 2 getauscht, Seitennummern angepasst; sämtliche Inhalte und Anlagen unverändert.
+
 ## Reproduktion
 
 Im CP8.22-Verzeichnis, Python 3, reportlab, pypdf, DejaVu Sans/Serif (Linux):
@@ -28,8 +32,8 @@ Die PDFs werden erzeugt, nicht als binäre Kopie im Forschungsbranch gespeichert
 
 | Datei | Seiten | Bytes | SHA256 |
 |---|---:|---:|---|
-| 00_Salary-Reform_2027-2028_Gesamtpaket.pdf | 59 | 556521 | c9e651929e2930827f5329a932c58d81a3b88eab77627b4448c826e1beb8f2ab |
-| 01_Hauptpapier_Salary-Reform.pdf | 5 | 79993 | 5a4d1d54f0698e43d29a579990503b62ffce9807b03d0b58ae4840215f3c3333 |
+| 00_Salary-Reform_2027-2028_Gesamtpaket.pdf | 59 | 556522 | c0ba0efb0c6258c9306e7913d7e539c1f10f0a34da3c61f7447b354f4308de4d |
+| 01_Hauptpapier_Salary-Reform.pdf | 5 | 79994 | 59a0d47812e1c059ed871093d166004261f247e4e5082a9576801d2f9f2e93ca |
 | 02_Anlage_A_Regelentwurf.pdf | 14 | 102090 | 0fa84d53063b4587e31247feb0d8b1ccb2ad270a0b79a101c79fee5313d6f96e |
 | 03_Anlage_B_Sechs_Kader.pdf | 21 | 134997 | 3961ed33695b01d89703bb27b4dc8a5acab96f867d5f293b31d7f71235a5b891 |
 | 04_Anlage_C_Strategiebeispiele.pdf | 6 | 80076 | a77ad79218223c2fcef72c341defc5c06c7add51bf8e20c2a966f3619a11e035 |
