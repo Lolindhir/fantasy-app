@@ -1,0 +1,26 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 2021
+architectureDecision: ADR-117
+implementationState: 'Issue #2021: product, materializer, read-free reader, contract and Fast tests. The Fantasy Management lifecycle wrapper resolves the lifecycle from the product instead of canonical sources.'
+
+purpose: >
+  Define the Shared Derived Data product LeagueLifecycleFacts: the time-independent inputs of the lifecycle function (ADR-073). The lifecycle itself stays a pure function with the
+  clock as input and is not persisted.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-073, ADR-117]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/league-lifecycle-facts/<CanonicalLeagueID>/<Season>.json
+  owner:
+    materializer: tools/derived_data.py materialize --product league-lifecycle-facts (tools/league_lifecycle_facts_materialize.py)
+    reader: tools/derived_data_lib/league_lifecycle_facts.py (read-free; product, league-drafts product and data-meta only)
+    model: tools/derived_data_lib/models/lifecycle (unchanged, selected per season in data-meta)
+    tests: tools/tests/test_league_lifecycle_facts.py
+  document: Product, SchemaVersion, CanonicalLeagueID, Season, Inputs (SHA-256 of the canonical league source), ProviderStatus, Settings, LeagueScoredWeek, LastLeagueWeek, Games (Week, Key, KickoffUtc, Final)
+  rules:
+    - Identity is CanonicalLeagueID plus Season; there is no clock inside the file and it is written only on a byte difference.
+    - Drafts come from the league-drafts product; cap deadline, cap buffer and the lifecycle model come from data-meta at read time.
+    - A reader fails closed when the product, the league-drafts product or the data-meta entry is missing, foreign or of another schema.
+    - Equivalence - resolve from the product equals league_lifecycle.resolve_lifecycle for every instant (pinned by test).
+    - Freshness - league-live.yml writes it every tick, update-history.yml for all seasons; a change reaches readers with the next tick. The product can therefore lag the canonical sources by up to one League Live run (about ten minutes); schedule, finality and LeagueScoredWeek carry no digest in Inputs.

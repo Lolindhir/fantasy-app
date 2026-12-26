@@ -25,7 +25,7 @@ playoffs, awards and the all-time standing through that season. The seasons are 
 always rebuilt chronologically in one run; the models come from data-meta (standings-v1, awards-v1, awards-v2 or awards-v3).
 
 Usage:
-  derived_data.py materialize --product player-valuation|league-transactions|league-drafts|league-standings|season-statistics|league-rivalry|league-teams|league-player-refs|player-id-bridge|league-trade-review|league-draft-review|player-season-points|best-teams [--league nfl-reise]
+  derived_data.py materialize --product player-valuation|league-transactions|league-drafts|league-standings|season-statistics|league-rivalry|league-teams|league-player-refs|player-id-bridge|league-lifecycle-facts|league-trade-review|league-draft-review|player-season-points|best-teams [--league nfl-reise]
                               [--season 2026 ...] [--out-root DIR] [--check]
 """
 from __future__ import annotations
@@ -66,7 +66,7 @@ from best_teams_sources import load_and_compute as compute_best_teams  # noqa: E
 from derived_data_lib.best_teams import BestTeamsError, compute_history  # noqa: E402
 import league_standings_sources as standings_sources  # noqa: E402
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver, provider_draft_names, resolve_document as resolve_league_player_refs  # noqa: E402
-from derived_data_lib import player_id_bridge  # noqa: E402
+from derived_data_lib import player_id_bridge, league_lifecycle_facts  # noqa: E402
 from derived_data_lib.league_player_refs_product import PRODUCT as LEAGUE_PLAYER_REFS, product_path as league_player_refs_path, serialize as serialize_player_refs  # noqa: E402,F401
 
 LEAGUE_TRANSACTIONS = "league-transactions"
@@ -79,7 +79,8 @@ LEAGUE_DRAFT_REVIEW = "league-draft-review"
 PLAYER_SEASON_POINTS = "player-season-points"
 BEST_TEAMS = "best-teams"
 PLAYER_ID_BRIDGE = player_id_bridge.PRODUCT
-PRODUCTS = (sources.PRODUCT, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS, LEAGUE_STANDINGS, SEASON_STATISTICS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_TRADE_REVIEW, LEAGUE_DRAFT_REVIEW, PLAYER_SEASON_POINTS, BEST_TEAMS)
+LEAGUE_LIFECYCLE_FACTS = league_lifecycle_facts.PRODUCT
+PRODUCTS = (sources.PRODUCT, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS, LEAGUE_STANDINGS, SEASON_STATISTICS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_LIFECYCLE_FACTS, LEAGUE_TRADE_REVIEW, LEAGUE_DRAFT_REVIEW, PLAYER_SEASON_POINTS, BEST_TEAMS)
 EXIT_CHANGED = 3  # --check found a snapshot that differs from disk
 
 
@@ -417,6 +418,14 @@ def materialize_player_id_bridge(
     return materialize(repo_root, out_root, league_id, seasons, check_only)
 
 
+def materialize_league_lifecycle_facts(
+    repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
+) -> dict[str, Any]:
+    """Time-independent lifecycle inputs per league season (Issue #2021, ADR-117); all manifest seasons without ``--season``/``--scope``."""
+    from league_lifecycle_facts_materialize import materialize
+    return materialize(repo_root, out_root, league_id, seasons or seasons_for_scope(repo_root, league_id, "all"), check_only)
+
+
 def league_teams_path(out_root: Path, league_id: str) -> Path:
     """One file per league (all seasons): data-derived/league-teams/<CanonicalLeagueID>.json."""
     return out_root / LEAGUE_TEAMS / f"{league_id}.json"
@@ -702,6 +711,11 @@ def main() -> int:
         elif args.product == PLAYER_ID_BRIDGE:
             results = [
                 materialize_player_id_bridge(args.repo_root, out_root, league, args.season, args.check)
+                for league in leagues
+            ]
+        elif args.product == LEAGUE_LIFECYCLE_FACTS:
+            results = [
+                materialize_league_lifecycle_facts(args.repo_root, out_root, league, per_league[league], args.check)
                 for league in leagues
             ]
         elif args.product == LEAGUE_PLAYER_REFS:
