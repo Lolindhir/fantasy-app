@@ -64,7 +64,7 @@ interface IdentityDisplay {
       min-width: 0;
     }
 
-    .player-identity-card {
+    .player-identity {
       display: grid;
       grid-template-columns: 34px minmax(0, 1fr);
       gap: 8px;
@@ -137,7 +137,7 @@ interface IdentityDisplay {
     }
 
     @media (max-width: 700px) {
-      .player-identity-card {
+      .player-identity {
         display: flex;
         width: 100%;
         height: 100%;
@@ -193,6 +193,8 @@ export class PlayerIdentityComponent {
   @Input() player?: Player;
   /** Identity only; resolved on demand, reduced detail when it is not a current player. */
   @Input() identity?: PlayerIdentitySummary | ReducedPlayerIdentity;
+  /** Historical reference (ID plus name): the full detail when exactly one current player has that ID and name, else the reduced detail. */
+  @Input() reference?: ReducedPlayerIdentity;
   @Input() density: 'compact' | 'comfortable' = 'compact';
 
   constructor() {
@@ -200,7 +202,7 @@ export class PlayerIdentityComponent {
   }
 
   get display(): IdentityDisplay | undefined {
-    return this.player ?? this.identity;
+    return this.player ?? this.identity ?? this.reference;
   }
 
   shortName(p: { Name: string; NameShort?: string }): string {
@@ -219,11 +221,13 @@ export class PlayerIdentityComponent {
     event?.stopPropagation();
     if (this.opening) return;
     const target = this.identity;
-    if (!this.player && !target) return;
+    const ref = this.reference;
+    if (!this.player && !target && !ref) return;
     this.opening = true;
     try {
       if (this.player) await this.detail.openPlayer(this.player);
-      else await this.detail.openIdentity(target!);
+      else if (target) await this.detail.openIdentity(target);
+      else await this.detail.openReference(ref!);
     } finally {
       if (!this.destroyed) this.opening = false;
     }

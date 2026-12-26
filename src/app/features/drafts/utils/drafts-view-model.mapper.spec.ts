@@ -204,6 +204,23 @@ describe('historical draft identity in the routed Drafts page', () => {
       expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
     });
 
+    it('opens the full detail for a reference that matches exactly one current player by ID and name', async () => {
+      const { data, dialog, card } = createCard();
+      data.getLeagueWithPlayers.and.returnValue(of({ players: [reusedIdPlayer] } as unknown as LeagueWithPlayers));
+      card.reference = { ID: reusedIdPlayer.ID, Name: reusedIdPlayer.Name, Position: null, Picture: null };
+      await card.open();
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: reusedIdPlayer }));
+    });
+
+    it('opens the reduced detail for a reference with a different name or no current player', async () => {
+      const { data, dialog, card } = createCard();
+      data.getLeagueWithPlayers.and.returnValue(of({ players: [reusedIdPlayer] } as unknown as LeagueWithPlayers));
+      const ref = { ID: reusedIdPlayer.ID, Name: 'Somebody Else', Position: null, Picture: null };
+      card.reference = ref;
+      await card.open();
+      expect(dialog.open).toHaveBeenCalledOnceWith(PlayerDetailDialogComponent, jasmine.objectContaining({ data: { reduced: true, identity: ref } }));
+    });
+
     it('opens the reduced detail for an identity without a current player', async () => {
       const { data, dialog, card } = createCard();
       const ref = { ID: 'gone', Name: 'Former Player', Position: 'RB', Picture: null };
