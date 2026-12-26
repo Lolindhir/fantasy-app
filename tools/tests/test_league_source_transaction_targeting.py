@@ -32,7 +32,7 @@ class LeagueSourceTransactionTargetingTests(unittest.TestCase):
 
     @staticmethod
     def _write_schedule(root: Path, season: int, last_week: int = 18) -> None:
-        path = root / "data-source" / "nfl" / "schedules" / f"{season}.json"
+        path = root / "data-canonical" / "nfl" / "schedules" / f"{season}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps(
@@ -64,7 +64,7 @@ class LeagueSourceTransactionTargetingTests(unittest.TestCase):
         self._write_schedule(root, season)
         season_id = canonical_league_season_id(canonical_league_id, season)
 
-        mappings = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+        mappings = root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
         mappings.parent.mkdir(parents=True, exist_ok=True)
         mappings.write_text(
             json.dumps(
@@ -85,7 +85,7 @@ class LeagueSourceTransactionTargetingTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        league_root = root / "data-source" / "leagues" / canonical_league_id
+        league_root = root / "data-canonical" / "leagues" / canonical_league_id
         league_root.mkdir(parents=True, exist_ok=True)
         (league_root / "manifest.json").write_text(
             json.dumps(
@@ -267,7 +267,7 @@ class LeagueSourceTransactionTargetingTests(unittest.TestCase):
             self.assertEqual(len(outputs), 1)
             self.assertEqual(
                 outputs[0].path.relative_to(root).as_posix(),
-                "data-source/leagues/test-league/seasons/2026/transactions/week-7.json",
+                "data-canonical/leagues/test-league/seasons/2026/transactions/week-7.json",
             )
             self.assertEqual(
                 TRANSACTION_SCOPE_DEPENDENCIES,
@@ -295,7 +295,7 @@ class LeagueSourceTransactionTargetingTests(unittest.TestCase):
             self.assertEqual(first["CanonicalFilesChanged"], 1)
             self.assertEqual(second["CanonicalFilesChanged"], 0)
 
-            season_root = root / "data-source" / "leagues" / "test-league" / "seasons" / "2026"
+            season_root = root / "data-canonical" / "leagues" / "test-league" / "seasons" / "2026"
             self.assertFalse((season_root / "league.json").exists())
             self.assertFalse((season_root / "drafts.json").exists())
             self.assertFalse((season_root / "matchups").exists())
@@ -308,7 +308,7 @@ class LeagueSourceTransactionTargetingTests(unittest.TestCase):
             self._write_transaction_scope_fixture(root)
             roster_path = (
                 root
-                / "data-source"
+                / "data-canonical"
                 / "leagues"
                 / "test-league"
                 / "seasons"

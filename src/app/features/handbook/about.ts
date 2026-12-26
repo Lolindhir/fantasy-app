@@ -22,7 +22,8 @@ const HANDBOOK_PAGES: readonly HandbookPage[] = [
   { id: 'Draft_Waiver_Order', label: 'Draft & Waiver Regeln' },
   { id: 'Playoff_Odds_Schedule', label: 'Playoff-Chancen & Gegnerstärke' },
   { id: 'Projections_Explanation', label: 'Prognosen & Siegchancen' },
-  { id: 'Injury_Impact', label: 'Verletzungs-Impact' }
+  { id: 'Injury_Impact', label: 'Verletzungs-Impact' },
+  { id: 'Alternative_Formats', label: 'Alternative Formats' }
 ];
 
 @Component({

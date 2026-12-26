@@ -26,22 +26,27 @@ production model selection or publication approval.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
+import canonical_routing  # noqa: E402
+from canonical_routing import mirror_data_roots
 from data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
 from derived_data import (
-    LEAGUE_DRAFTS, LEAGUE_RIVALRY, LEAGUE_STANDINGS, LEAGUE_TEAMS, LEAGUE_TRANSACTIONS, SEASON_STATISTICS,
-    materialize_league_history, materialize_league_rivalry, materialize_league_standings, materialize_league_teams, materialize_player_valuation, materialize_season_statistics, serialize,
+    LEAGUE_DRAFTS, LEAGUE_RIVALRY, LEAGUE_STANDINGS, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_LIFECYCLE_FACTS, LEAGUE_ROSTERS, LEAGUE_CORE, BEST_TEAMS, LEAGUE_TRANSACTIONS, PLAYER_SEASON_POINTS, SEASON_STATISTICS,
+    materialize_best_teams, materialize_league_history, materialize_league_rivalry, materialize_league_standings, materialize_league_player_refs, materialize_player_id_bridge, materialize_league_lifecycle_facts, materialize_league_rosters, materialize_league_core, materialize_league_teams, materialize_player_season_points, materialize_player_valuation, materialize_season_statistics, seasons_for_scope, serialize,
 )
 from league_records_materialize import PRODUCT as LEAGUE_RECORDS, materialize as materialize_league_records
-from historical_pwf_batch import materialize_historical
+from awards_materialize import SEASON as SEASON_AWARDS, WEEKLY as WEEKLY_AWARDS, materialize as materialize_awards
+from historical_pwf_batch import discover_scored_weeks, materialize_historical
 from league_metadata import list_league_ids, load_league_metadata
 from league_schedule_outlook_preview import preview_all
 from derived_data_lib.league_schedule_outlook import assemble
@@ -49,7 +54,7 @@ from derived_data_lib.models.registry import get_model
 from league_standings_sources import current_season, manifest
 from matchup_context_materialize import EXPECTED_ERRORS as MATCHUP_CONTEXT_ERRORS, PRODUCT as MATCHUP_CONTEXT, materialize as materialize_matchup_context
 from datetime import datetime, timezone
-from weekly_recaps_materialize import EXPECTED_ERRORS as WEEKLY_RECAPS_ERRORS, PRODUCT as WEEKLY_RECAPS, materialize as materialize_weekly_recaps
+from weekly_recaps_materialize import PRODUCT as WEEKLY_RECAPS
 from nfl_games_materialize import discover_seasons, materialize as materialize_nfl_games
 from nfl_injuries_phase import plan_injury_phase
 from nfl_player_availability_materialize import discover_seasons as discover_availability_seasons, materialize as materialize_nfl_availability
@@ -63,13 +68,15 @@ NFL_INJURIES = "nfl-injuries"
 NFL_PLAYER_AVAILABILITY = "nfl-player-availability"
 
 # Stable build and report order, upstream before downstream; official TeamWeekPerformance is independent of PWF score
-# parity. The clean-root variant starts empty, so a product that reads another persisted product (awards-v2/v3 of
-# league-standings read season-statistics, which reads PlayerWeekFantasy) must be built after it, exactly like the
-# productive-like variant where the published products are already visible.
+# parity. The clean-root variant starts empty: season-awards reads standings facts and, for awards-v2/v3,
+# season-statistics (which reads PlayerWeekFantasy). Standings facts do not depend on season-statistics.
+# Build every upstream before its readers, exactly as in the productive-like variant.
 PRODUCTS = (
     PLAYER_VALUATION, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS,
-    PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY, SEASON_STATISTICS,
-    LEAGUE_RECORDS, LEAGUE_STANDINGS, LEAGUE_RIVALRY, LEAGUE_TEAMS, MATCHUP_CONTEXT, WEEKLY_RECAPS,
+    PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY,
+    LEAGUE_STANDINGS, SEASON_STATISTICS,
+    LEAGUE_RECORDS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_LIFECYCLE_FACTS, LEAGUE_ROSTERS, LEAGUE_CORE, SEASON_AWARDS, MATCHUP_CONTEXT, WEEKLY_AWARDS, WEEKLY_RECAPS,
+    PLAYER_SEASON_POINTS, BEST_TEAMS,
 )
 GLOBAL_PRODUCTS = frozenset({NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY})
 
@@ -95,7 +102,7 @@ def _files(root: Path, unit: Unit) -> dict[str, str]:
     directory = root / DATA_DERIVED_ROOT / product
     if league is not None:
         single = directory / f"{league}.json"
-        if single.is_file():  # one file per league (league-rivalry, league-teams), no league directory
+        if single.is_file():  # one file per league (league-rivalry, league-teams, league-player-refs), no league directory
             return {single.name: hashlib.sha256(single.read_bytes()).hexdigest()}
         directory = directory / league
     if not directory.is_dir():
@@ -105,10 +112,17 @@ def _files(root: Path, unit: Unit) -> dict[str, str]:
         # The running season's documents depend on the clock through the Decision Windows (ADR-089): a current snapshot,
         # not byte-reproducible from a clean root. Every completed season is covered.
         skip = directory / str(current_season(manifest(root, league)))
+    if product in (PLAYER_SEASON_POINTS, BEST_TEAMS, LEAGUE_LIFECYCLE_FACTS, LEAGUE_ROSTERS, LEAGUE_CORE):
+        # The running season reads the current matchup-context snapshot (clock-dependent, ADR-089) and is written by League Live only.
+        # (league-lifecycle-facts shares this skip for another reason: League Live rewrites its running season every tick.)
+        skip = directory / f"{current_season(manifest(root, league))}.json"
     return {
         p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(directory.rglob("*.json"))
-        if skip is None or skip not in p.parents
+        if (skip is None or (skip != p and skip not in p.parents))
+        # The all-time history includes the running season (not restorable from a clean root); it is a pure function of the season
+        # documents compared above and is covered by the Fast determinism tests (best-team-v2).
+        and not (product == BEST_TEAMS and p == directory / "history.json")
     }
 
 
@@ -125,9 +139,46 @@ def _blocked_reason(report: dict[str, Any]) -> str:
     return f"{report['BlockedCount']} blocked weeks, first: {reasons[:2]}"
 
 
+# Issue #1880 K2: PlayerWeekFantasy is ~85 % of the gate's runtime (one pass ~15 min, three passes).
+# Its weeks are independent partitions (every week reads canonical Source only), so they can be built by
+# several processes into disjoint files. 1 keeps the former sequential path.
+_PWF_WORKERS = 1
+
+
+def _pwf_week_chunk(root: Path, league: str | None, items: list[tuple[int, int]]) -> list[dict[str, Any]]:
+    """Worker process: build the given (season, week) partitions one by one, return per-week outcomes."""
+    outcomes = []
+    for season, week in items:
+        report = materialize_historical(root, league_id=league, seasons=[season], weeks=[week], write=True)
+        outcomes.append({
+            "Season": season, "Week": week, "Blocked": int(report["BlockedCount"]),
+            "Changed": int(report.get("ChangedCount", 0)),
+            "Reason": _blocked_reason(report) if report["BlockedCount"] else "",
+        })
+    return outcomes
+
+
+def _build_pwf_parallel(root: Path, league: str | None, workers: int) -> int:
+    targets = [(y, w) for _, y, w in discover_scored_weeks(root, league_id=league)]
+    if not targets:
+        raise ValueError("No scored PlayerWeekFantasy weeks discovered")
+    chunks = [targets[i::workers] for i in range(workers) if targets[i::workers]]
+    outcomes: list[dict[str, Any]] = []
+    with concurrent.futures.ProcessPoolExecutor(max_workers=len(chunks)) as pool:
+        for part in [pool.submit(_pwf_week_chunk, root, league, chunk) for chunk in chunks]:
+            outcomes.extend(part.result())  # a crashed worker raises here and blocks the unit (fail-closed)
+    # Completeness: a missing partial result must never pass as success.
+    if sorted((o["Season"], o["Week"]) for o in outcomes) != sorted(targets):
+        raise ValueError(f"Incomplete PlayerWeekFantasy shard results: {len(outcomes)} of {len(targets)} weeks")
+    blocked = [o for o in outcomes if o["Blocked"]]
+    if blocked:
+        raise ValueError(f"{len(blocked)} blocked shard weeks, first: {[o['Reason'] for o in blocked[:2]]}")
+    return sum(o["Changed"] for o in outcomes)
+
+
 def discover_injury_seasons(root: Path) -> list[int]:
     """Use canonical Source season directories, never published Derived output, for coverage."""
-    folder = root / DATA_SOURCE_ROOT / "nfl" / "injuries"
+    folder = canonical_routing.injuries_family_dir(root, require=False)
     if not folder.is_dir():
         raise ValueError("Canonical NFL injuries Source directory is missing")
     seasons = sorted(
@@ -147,7 +198,9 @@ def _build_nfl_injuries(root: Path) -> int:
     so resolve that existing audit-owned Source link before reading; Derived
     output always stays inside the shadow, never in the real repository.
     """
-    source_root = (root / DATA_SOURCE_ROOT).resolve().parent
+    # data-source in the shadow is a real directory of symlinked children (strict family
+    # owner); the real repository root was recorded when the shadow was prepared.
+    source_root = _REAL_SOURCE_ROOTS.get(root.resolve(), (root / DATA_SOURCE_ROOT).resolve().parent)
     written = 0
     for season in discover_injury_seasons(root):
         relative = f"{DATA_DERIVED_ROOT}/{NFL_INJURIES}/{season}.json"
@@ -175,14 +228,34 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
         return _written(materialize_league_history(root, output, league, product, None, False)), 0
     if product == LEAGUE_STANDINGS:
         return _written(materialize_league_standings(root, output, league, None, False)), 0
+    if product == SEASON_AWARDS:
+        return int(materialize_awards(root, product, "all", league=league, check_only=False)["Written"]), 0
     if product == LEAGUE_RIVALRY:
         return _written(materialize_league_rivalry(root, output, league, None, False)), 0
     if product == LEAGUE_RECORDS:
         return int(materialize_league_records(root, output, league, write=True)["Written"]), 0
     if product == LEAGUE_TEAMS:
         return _written(materialize_league_teams(root, output, league, None, False)), 0
+    if product == PLAYER_ID_BRIDGE:
+        return _written(materialize_player_id_bridge(root, output, league, None, False)), 0
+    if product == LEAGUE_LIFECYCLE_FACTS:
+        # Completed seasons only: the running season is a snapshot that League Live refreshes every tick (not compared from a clean root).
+        seasons = seasons_for_scope(root, league, "history")
+        return _written(materialize_league_lifecycle_facts(root, output, league, seasons, False)) if seasons else 0, 0
+    if product == LEAGUE_ROSTERS:
+        # Completed seasons only; the running season is rewritten by League Live every tick.
+        seasons = seasons_for_scope(root, league, "history")
+        return _written(materialize_league_rosters(root, output, league, seasons, False)) if seasons else 0, 0
+    if product == LEAGUE_CORE:
+        # Completed seasons only; the running season is rewritten by League Live every tick.
+        seasons = seasons_for_scope(root, league, "history")
+        return _written(materialize_league_core(root, output, league, seasons, False)) if seasons else 0, 0
+    if product == LEAGUE_PLAYER_REFS:
+        return _written(materialize_league_player_refs(root, output, league, None, False)), 0
     if product == SEASON_STATISTICS:
         return _written(materialize_season_statistics(root, output, league, None, False)), 0
+    if product == PLAYER_WEEK_FANTASY and _PWF_WORKERS > 1:
+        return _build_pwf_parallel(root, league, _PWF_WORKERS), 0
     if product == PLAYER_WEEK_FANTASY:
         report = materialize_historical(root, league_id=league, write=True)
         if report["BlockedCount"]:
@@ -206,33 +279,73 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
             int(materialize_nfl_availability(root, season, out_root=output, write=True)["Written"])
             for season in discover_availability_seasons(root, output)
         ), 0
+    if product == PLAYER_SEASON_POINTS:
+        # Completed seasons only: they are reproducible from persisted canonical, PlayerWeekFantasy and matchup-context inputs of the same root.
+        seasons = seasons_for_scope(root, league, "history")
+        return _written(materialize_player_season_points(root, output, league, seasons, False)) if seasons else 0, 0
+    if product == BEST_TEAMS:
+        # Reads the player-season-points documents built just before it in the same root (upstream before downstream).
+        seasons = seasons_for_scope(root, league, "history")
+        if not seasons:
+            return 0, 0
+        summary = materialize_best_teams(root, output, league, seasons, False)
+        if summary.get("Failed"):
+            raise RuntimeError("best-teams not restorable: " + "; ".join(summary["Failed"]))
+        return _written(summary), 0
     if product == MATCHUP_CONTEXT:
         try:
             summaries = materialize_matchup_context(root, output, league, "history", datetime.now(timezone.utc))
         except MATCHUP_CONTEXT_ERRORS as error:
             raise ValueError(f"{type(error).__name__}: {error}") from error
         return sum(int(x["Written"]) for x in summaries), 0
-    if product == WEEKLY_RECAPS:
-        # Pure function of canonical facts and the products built before it (team-week-performance, league-standings): every season is covered.
-        try:
-            summaries = materialize_weekly_recaps(root, output, league, "all")
-        except WEEKLY_RECAPS_ERRORS as error:
-            raise ValueError(f"{type(error).__name__}: {error}") from error
-        return sum(int(x["Written"]) for x in summaries), 0
     raise ValueError(f"Unknown product: {product}")
 
 
 def _run_variant(
-    shadow: Path, units: list[Unit], *, passes: int,
+    shadow: Path, units: list[Unit], *, passes: int, label: str = "variant",
 ) -> dict[Unit, dict[str, Any]]:
     results: dict[Unit, dict[str, Any]] = {}
     for unit in units:
+        if unit in results:
+            continue
         product, league = unit
-        entry: dict[str, Any] = {"error": None, "writes": [], "files": [], "held": 0}
+        if product == WEEKLY_AWARDS:
+            pair = (unit, (WEEKLY_RECAPS, league))
+            if pair[1] not in units:
+                raise ValueError("Restore requires both weekly products")
+            for member in pair:
+                results[member] = {"error": None, "writes": [], "files": [], "held": 0, "seconds": []}
+            try:
+                for _ in range(passes):
+                    started = time.perf_counter()
+                    report = materialize_awards(shadow, WEEKLY_AWARDS, "all", league=league,
+                                                check_only=False, source_weekly=True)
+                    changed = [Path(p) for p in report["ChangedPaths"]]
+                    if (len(set(changed)) != report["Written"] or len(changed) != report["Written"]
+                            or any(len(p.parts) != 3 or (p.parts[0], p.parts[1]) not in pair
+                                   for p in changed)):
+                        raise ValueError("Unexpected paired weekly restore write set")
+                    for member in pair:
+                        results[member]["writes"].append(sum(p.parts[0] == member[0] for p in changed))
+                        results[member]["files"].append(_files(shadow, member))
+                    # The paired batch is one materialization; its time is attributed to weekly-awards.
+                    results[unit]["seconds"].append(round(time.perf_counter() - started, 1))
+                    print(f"[restore-timing] {label} {unit_key(unit)}+{WEEKLY_RECAPS} pass {len(results[unit]['seconds'])}: "
+                          f"{results[unit]['seconds'][-1]} s", flush=True)
+                if any(not results[member]["files"][0] for member in pair):
+                    raise ValueError("Paired materializer produced no product snapshots")
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                for member in pair:
+                    results[member]["error"] = str(exc) or type(exc).__name__
+            continue
+        entry: dict[str, Any] = {"error": None, "writes": [], "files": [], "held": 0, "seconds": []}
         results[unit] = entry
         try:
             for index in range(passes):
+                started = time.perf_counter()
                 writes, held = _build(unit, shadow)
+                entry["seconds"].append(round(time.perf_counter() - started, 1))
+                print(f"[restore-timing] {label} {unit_key(unit)} pass {index + 1}: {entry['seconds'][-1]} s", flush=True)
                 if index == 0:
                     entry["held"] = held
                 entry["writes"].append(writes)
@@ -309,9 +422,13 @@ def _classify(empty: dict[str, Any], normal: dict[str, Any], published: dict[str
     return result
 
 
+_REAL_SOURCE_ROOTS: dict[Path, Path] = {}
+
+
 def _prepare(shadow: Path, source: Path, *, published: bool) -> None:
-    for name in (DATA_SOURCE_ROOT, DATA_META_ROOT):
-        (shadow / name).symlink_to(source / name, target_is_directory=True)
+    _REAL_SOURCE_ROOTS[shadow.resolve()] = source.resolve()
+    (shadow / DATA_META_ROOT).symlink_to(source / DATA_META_ROOT, target_is_directory=True)
+    mirror_data_roots(source, shadow)
     (shadow / "public/data").mkdir(parents=True)
     # PowerShell bridge of TeamWeekPerformance (existing FantasyRelevance slot rules).
     if (source / "public/requests").is_dir():
@@ -329,11 +446,16 @@ def _prepare(shadow: Path, source: Path, *, published: bool) -> None:
 
 def audit(
     repo_root: Path, *, leagues: list[str] | None = None, candidate_model_id: str | None = None,
+    include_awards_candidate: bool = False, workers: int = 1,
 ) -> dict[str, Any]:
     """Rebuild every product with and without existing Derived/App files and compare with the published ones.
 
     Live repository data-derived, public/data and workflow state remain untouched.
     """
+    global _PWF_WORKERS
+    if workers < 1:
+        raise ValueError("workers must be at least 1")
+    _PWF_WORKERS = workers
     source = repo_root.resolve()
     for name in (DATA_SOURCE_ROOT, DATA_META_ROOT):
         if not (source / name).is_dir():
@@ -343,7 +465,8 @@ def audit(
         raise ValueError("No league found in data-meta")
     if candidate_model_id is not None:
         get_model(candidate_model_id, kind="schedule-outlook")
-    source_before = _schedule_outlook_source_witness(source) if candidate_model_id is not None else None
+    source_before = _schedule_outlook_source_witness(source) if candidate_model_id is not None or include_awards_candidate else None
+    awards_advisory: dict[str, dict[str, Any]] = {}
     advisory: dict[str, dict[str, Any]] = {}
     units: list[Unit] = [
         (product, None if product in GLOBAL_PRODUCTS else league)
@@ -355,8 +478,8 @@ def audit(
         empty_root, normal_root = Path(empty_dir), Path(normal_dir)
         _prepare(empty_root, source, published=False)
         _prepare(normal_root, source, published=True)
-        empty = _run_variant(empty_root, units, passes=2)
-        normal = _run_variant(normal_root, units, passes=1)
+        empty = _run_variant(empty_root, units, passes=2, label="empty")
+        normal = _run_variant(normal_root, units, passes=1, label="normal")
         if candidate_model_id is not None:
             # Reuse the already rebuilt roots: no second PWF/TWP/Stats pass.
             for league_id in league_ids:
@@ -404,6 +527,46 @@ def audit(
                 if candidate["CandidatePass"]:
                     candidate["Status"] = ("verified-candidate" if source_verified
                                            else "unverified-candidate")
+        if include_awards_candidate:
+            # Reuse the already restored upstream roots; never run another full
+            # PWF/TWP reconstruction or add a new product to the live inventory.
+            for league_id in league_ids:
+                try:
+                    upstream = [(product, league_id) for product in (
+                        PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, SEASON_STATISTICS,
+                        LEAGUE_STANDINGS, LEAGUE_TEAMS, WEEKLY_RECAPS)] + [(NFL_GAMES, None)]
+                    for unit in upstream:
+                        first, other = empty[unit], normal[unit]
+                        if first["error"] or other["error"]:
+                            raise ValueError(f"Upstream {unit_key(unit)} blocked: {first['error'] or other['error']}")
+                        if (len(first["files"]) != 2 or first["writes"][1] != 0
+                                or first["files"][0] != first["files"][1]):
+                            raise ValueError(f"Upstream {unit_key(unit)} second-pass no-op failed")
+                    first_digests = _awards_candidate_digests(empty_root, league_id)
+                    second_digests = _awards_candidate_digests(empty_root, league_id)
+                    normal_digests = _awards_candidate_digests(normal_root, league_id)
+                    stable = first_digests == second_digests
+                    equal = first_digests == normal_digests
+                    awards_advisory[league_id] = {
+                        "Status": "candidate-pass" if stable and equal else "restore-defect",
+                        "CandidatePass": stable and equal, "SecondPassByteIdentical": stable,
+                        "EmptyAndNormalIdentical": equal, "PartitionCount": len(first_digests),
+                        "DigestDifferences": _diff(first_digests, normal_digests) if not equal else {},
+                        "ProviderFreshnessVerified": False, "ReadyForPublication": False,
+                    }
+                except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                    awards_advisory[league_id] = {
+                        "Status": "blocked-candidate", "CandidatePass": False,
+                        "VerifiedCandidatePass": False, "Reason": str(exc),
+                        "ProviderFreshnessVerified": False, "ReadyForPublication": False,
+                    }
+            source_verified = source_before is not None and source_before == _schedule_outlook_source_witness(source)
+            for candidate in awards_advisory.values():
+                candidate["SourceRevisionVerified"] = source_verified
+                candidate["SourceRevisionWitness"] = source_before if source_verified else None
+                candidate["VerifiedCandidatePass"] = bool(candidate["CandidatePass"] and source_verified)
+                if candidate["CandidatePass"]:
+                    candidate["Status"] = "verified-candidate" if source_verified else "unverified-candidate"
     results: dict[str, dict[str, Any]] = {}
     for unit in units:
         product, league = unit
@@ -422,11 +585,28 @@ def audit(
         "FailedProducts": failed,
         "HintProducts": {k: v["Status"] for k, v in sorted(results.items()) if v["Status"] in HINTS},
         "ReadyForFullRestore": not failed,
+        # Diagnostic only (Issue #1880 K1): seconds per materialization pass; never part of a verdict.
+        "TimingSeconds": {
+            unit_key(u): {"Empty": empty[u].get("seconds", []), "Normal": normal[u].get("seconds", [])}
+            for u in units
+        },
     }
     if candidate_model_id is not None:
         report["AdvisoryScheduleOutlookCandidate"] = advisory
         report["CandidateModelID"] = candidate_model_id
+    if include_awards_candidate:
+        report["AdvisoryAwardsCandidate"] = awards_advisory
     return report
+
+
+def _awards_candidate_digests(root: Path, league_id: str) -> dict[str, str]:
+    """Read-only C2a replay over the restored upstream products."""
+    from derived_data_lib.league_awards import scratch
+    files, _ = scratch.build_league(root, league_id)
+    if not files:
+        raise ValueError("Awards candidate produced no partitions")
+    return {path.as_posix(): hashlib.sha256(scratch.serialize(doc).encode("utf-8")).hexdigest()
+            for path, doc in files.items()}
 
 
 def _schedule_outlook_source_witness(root: Path) -> dict[str, str] | None:
@@ -584,6 +764,16 @@ def render_summary(result: dict[str, Any]) -> str:
     for key, item in sorted(result["Products"].items(), key=lambda kv: (kv[0] not in failed, kv[0])):
         detail = str(item.get("Reason") or "").replace("|", "/").replace("\n", " ")
         lines.append(f"| {key} | {item['Status']} | {detail} |")
+    timing = result.get("TimingSeconds") or {}
+    if timing:
+        total = sum(sum(v["Empty"]) + sum(v["Normal"]) for v in timing.values())
+        lines += ["", f"### Restore timing (seconds, diagnostic; sum {total:.0f} s)", "",
+                  "| Unit | Empty pass 1 | Empty pass 2 | Normal |", "|---|---:|---:|---:|"]
+        for key, item in sorted(timing.items(), key=lambda kv: -(sum(kv[1]["Empty"]) + sum(kv[1]["Normal"]))):
+            empty = item["Empty"] + [None] * (2 - len(item["Empty"]))
+            normal = (item["Normal"] + [None])[0]
+            cell = lambda x: "" if x is None else f"{x:.1f}"
+            lines.append(f"| {key} | {cell(empty[0])} | {cell(empty[1])} | {cell(normal)} |")
     if result["HintProducts"]:
         lines += ["", "Hints (no failure): " + ", ".join(
             f"{k} = {v}" for k, v in result["HintProducts"].items())]
@@ -599,6 +789,16 @@ def render_summary(result: dict[str, Any]) -> str:
                          f"{candidate.get('SnapshotCount', 0)} | {reason} |")
         lines += ["", "Candidate findings do not alter the existing product restore gate. "
                   "No Outlook snapshot has been published."]
+    if "AdvisoryAwardsCandidate" in result:
+        lines += ["", "### Awards & Records (C2a read-only candidate; advisory)",
+                  "", "| League | Candidate status | Partitions | Evidence |", "|---|---|---:|---|"]
+        for league, candidate in sorted(result["AdvisoryAwardsCandidate"].items()):
+            reason = str(candidate.get("Reason") or
+                         ("clean committed Source roots" if candidate.get("SourceRevisionVerified")
+                          else "source revision not verified")).replace("|", "/").replace("\n", " ")
+            lines.append(f"| {league} | {candidate['Status']} | "
+                         f"{candidate.get('PartitionCount', 0)} | {reason} |")
+        lines += ["", "No Awards candidate output was published; the productive restore gate is unchanged."]
     return "\n".join(lines) + "\n"
 
 
@@ -612,13 +812,17 @@ def main() -> int:
                         help="opt-in source-only, in-memory Schedule Outlook restore/replay (not a publisher)")
     parser.add_argument("--include-schedule-outlook-candidate", action="store_true",
                         help="advisory Outlook replay inside the existing full restore, reusing built shadows")
+    parser.add_argument("--include-awards-candidate", action="store_true",
+                        help="advisory isolated Awards replay reusing the existing full restore roots")
+    parser.add_argument("--workers", type=int, default=1,
+                        help="processes for the independent PlayerWeekFantasy weeks (default 1 = sequential)")
     parser.add_argument("--season", action="append", type=int,
                         help="candidate-only season selection; default all configured seasons")
     parser.add_argument("--model-id",
                         help="candidate-only explicit schedule-outlook model ID (no metadata default)")
     args = parser.parse_args()
     if args.schedule_outlook_candidate:
-        if args.include_schedule_outlook_candidate:
+        if args.include_schedule_outlook_candidate or args.include_awards_candidate:
             parser.exit(2, "Choose standalone or integrated candidate mode, not both\n")
         if not args.league or len(args.league) != 1 or not args.model_id:
             parser.exit(2, "Candidate replay requires exactly one --league and explicit --model-id\n")
@@ -640,6 +844,7 @@ def main() -> int:
         result = audit(
             args.repo_root, leagues=args.league,
             candidate_model_id=args.model_id if args.include_schedule_outlook_candidate else None,
+            include_awards_candidate=args.include_awards_candidate, workers=args.workers,
         )
     except (OSError, ValueError) as exc:
         parser.exit(2, f"Clean-root probe could not start: {exc}\n")

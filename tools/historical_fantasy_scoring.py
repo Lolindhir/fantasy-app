@@ -6,7 +6,8 @@ import argparse
 import json
 from pathlib import Path
 from typing import Any
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import league_source_dir
 
 # Sleeper scoring keys are intentionally mapped to canonical nflverse raw-stat fields.
 # Provider fantasy-point columns are never consumed here.
@@ -139,7 +140,9 @@ POSITIONAL_KEYS = POSITIONAL_RECEPTION_BONUS_KEYS | POSITIONAL_FIRST_DOWN_BONUS_
 
 
 def read_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
+    from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+    return resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
 
 
 def number(value: Any) -> float:
@@ -199,7 +202,7 @@ def load_special_teams_fumble_events_for_player(
     week: int,
     player_id: str,
 ) -> list[dict[str, Any]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.FUMBLE_DATASET, season, week)
     if not path.exists():
         raise ValueError(
             "Canonical special-teams fumble evidence is missing; zero-by-absence is not allowed: "
@@ -299,11 +302,11 @@ def score_record(
 
 
 def league_season_path(repo_root: Path, league_id: str, season: int) -> Path:
-    return repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    return league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
 
 
 def find_player_record(repo_root: Path, season: int, week: int, player_id: str) -> dict[str, Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
     payload = read_json(path)
     matches = [row for row in payload.get("Records", []) if row.get("CanonicalPlayerID") == player_id]
     if len(matches) != 1:
@@ -312,7 +315,7 @@ def find_player_record(repo_root: Path, season: int, week: int, player_id: str) 
 
 
 def snap_context(repo_root: Path, season: int, week: int, player_id: str) -> dict[str, Any] | None:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/snap-counts" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.SNAP_DATASET, season, week)
     if not path.exists():
         return None
     rows = [row for row in read_json(path).get("Records", []) if row.get("CanonicalPlayerID") == player_id]

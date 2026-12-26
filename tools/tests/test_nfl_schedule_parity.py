@@ -66,7 +66,7 @@ class SchedulePariyTest(unittest.TestCase):
     def test_run_reads_canonical_schedule_and_exit_code_follows_flag(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            path = root / DATA_SOURCE_ROOT / "nfl" / "schedules" / "2030.json"
+            path = root / "data-canonical" / "nfl" / "schedules" / "2030.json"
             path.parent.mkdir(parents=True)
             path.write_text(json.dumps({"Games": [game("G1", "2030-11-24", "13:00", "1")]}), encoding="utf-8")
             result = parity.run(root, 2030, date(2030, 11, 22), 7, lambda day: scoreboard(("1", "2030-11-24T21:25Z")))

@@ -8,23 +8,20 @@ salary witness for client-side stale checking only.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import OutlookError  # noqa: F401 (re-export, read-free module)
+
 import json
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT, data_derived_dir
+from data_roots import data_derived_dir, league_source_dir
 from league_metadata import data_meta_root, load_league_metadata, model_for
 from league_standings_sources import _sleeper_value, current_season, manifest
 
 from .models import registry
 from .models.roster_cap.v1 import SalaryEntry
 
-CONTRACT_VERSION = 1
-PRODUCT = "team-cap-outlook"
-
-
-class OutlookError(ValueError):
-    """Inputs cannot safely produce the current-season team-cap outlook."""
+from derived_data_lib.team_cap_outlook_product import CONTRACT_VERSION, PRODUCT, product_path, read_product, serialize  # noqa: E402,F401 (re-export, read-free module)
 
 
 def _json(path: Path) -> Any:
@@ -155,7 +152,7 @@ def build(
 
 def load(repo_root: Path, league_id: str) -> dict[str, Any]:
     season = current_season(manifest(repo_root, league_id))
-    season_root = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_root = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     rosters = _json(season_root / "rosters.json")
     folder = data_derived_dir(repo_root) / "player-valuation" / league_id / str(season)
     snapshots = sorted(folder.glob("week-*.json"))
@@ -164,20 +161,3 @@ def load(repo_root: Path, league_id: str) -> dict[str, Any]:
     snapshot = _json(snapshots[-1])
     metadata = load_league_metadata(league_id, data_meta_root(repo_root))
     return build(league_id, season, rosters, snapshot, metadata)
-
-
-def product_path(repo_root: Path, league_id: str, season: int) -> Path:
-    return data_derived_dir(repo_root) / PRODUCT / league_id / f"{season}.json"
-
-
-def serialize(document: dict[str, Any]) -> str:
-    return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
-
-
-def read_product(repo_root: Path, league_id: str) -> dict[str, Any]:
-    """The persisted current-season product document (ADR-089); never recomputed here."""
-    season = current_season(manifest(repo_root, league_id))
-    path = product_path(repo_root, league_id, season)
-    if not path.is_file():
-        raise OutlookError(f"TeamCapOutlook product missing for {league_id}/{season}")
-    return _json(path)

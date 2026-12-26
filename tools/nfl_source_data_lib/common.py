@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import http.client
 import json
+import random
 import shutil
+import sys
+import time
 import tempfile
 import urllib.error
 import urllib.request
@@ -17,7 +21,7 @@ from .source_projection import (
     project_source,
     projection_output_format,
 )
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
 
 SCHEMA_VERSION = 1
 CANONICAL_SCHEMA_VERSION = 2
@@ -213,10 +217,41 @@ def inspect_source_file(
     raise ValueError(f"Unsupported source format: {source_format}")
 
 
+DOWNLOAD_RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+DOWNLOAD_RETRY_BACKOFF_SECONDS = (2.0, 5.0, 10.0)
+
+
+def _download_is_transient(error: BaseException) -> bool:
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in DOWNLOAD_RETRY_STATUSES
+    # URLError (DNS, reset), timeouts and truncated reads; HTTPError is handled above.
+    return isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead))
+
+
 def download(url: str, target: Path) -> None:
+    """Download one upstream artifact; transient failures are retried three times.
+
+    Only 429/5xx, network errors and timeouts are retried (about 2, 5 and 10 seconds
+    plus jitter, each retry logged as a warning). 404 and other client errors fail
+    immediately, as does an error that survives all retries.
+    """
     request = urllib.request.Request(url, headers={"User-Agent": "Lolindhir-fantasy-app-nfl-source-data/1.0"})
-    with urllib.request.urlopen(request, timeout=120) as response, target.open("wb") as output:
-        shutil.copyfileobj(response, output)
+    attempt = 0
+    while True:
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response, target.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            return
+        except Exception as error:  # noqa: BLE001 - classified below, re-raised when not transient
+            if attempt >= len(DOWNLOAD_RETRY_BACKOFF_SECONDS) or not _download_is_transient(error):
+                raise
+            delay = DOWNLOAD_RETRY_BACKOFF_SECONDS[attempt] + random.uniform(0, 1)
+            attempt += 1
+            print(
+                f"::warning::Transient download error ({error}); retry {attempt}/{len(DOWNLOAD_RETRY_BACKOFF_SECONDS)} in {delay:.1f}s: {url}",
+                file=sys.stderr,
+            )
+            time.sleep(delay)
 
 
 class UpstreamDownloadCache:
@@ -525,7 +560,7 @@ def planned_dataset_ids(repo_root: Path) -> list[str]:
 
 
 def current_source_season(repo_root: Path) -> int:
-    """Current season from canonical League facts (``data-source/leagues/*/manifest.json``).
+    """Current season from canonical League facts (``data-canonical/leagues/*/manifest.json``).
 
     The NFL source layer must not depend on App delivery read models or manual
     league metadata, so nothing under ``public/data`` is read here. With several
@@ -533,7 +568,7 @@ def current_source_season(repo_root: Path) -> int:
     cannot be resolved fails closed; without any league manifest the UTC year is the last resort.
     """
     seasons: list[int] = []
-    for manifest_path in sorted((repo_root / DATA_SOURCE_ROOT / "leagues").glob("*/manifest.json")):
+    for manifest_path in sorted((league_source_dir(repo_root)).glob("*/manifest.json")):
         manifest = load_json(manifest_path, {}) or {}
         current_id = str(manifest.get("CurrentCanonicalLeagueSeasonID") or "").strip()
         matches = [

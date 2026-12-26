@@ -11,6 +11,9 @@ SCRIPT_DIRECTORY = Path(__file__).resolve().parents[1]
 if str(SCRIPT_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIRECTORY))
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_league_teams_product, write_season_index  # noqa: E402
 from build_managed_roster_overview import RosterOverviewError, build, render_markdown  # noqa: E402
 
 
@@ -112,10 +115,11 @@ class ManagedRosterOverviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._write_fixture(root)
-            path = root / "data-source/leagues/test-league/seasons/2026/league.json"
+            path = root / "data-canonical/leagues/test-league/seasons/2026/league.json"
             league = json.loads(path.read_text(encoding="utf-8"))
             league["Settings"]["taxi_slots"] = -1
             path.write_text(json.dumps(league), encoding="utf-8")
+            write_season_index(root, "test-league", 2026)
             with self.assertRaisesRegex(RosterOverviewError, "taxi_slots"):
                 build_with_fixture_lifecycle(root, root / "fantasy-management/automation/managed-roster-overview.json")
 
@@ -211,7 +215,7 @@ class ManagedRosterOverviewTests(unittest.TestCase):
             "public/data",
             "fantasy-management/generated/operations",
             "fantasy-management/automation",
-            "data-source/leagues/test-league/seasons/2026",
+            "data-canonical/leagues/test-league/seasons/2026",
         ):
             (root / path).mkdir(parents=True, exist_ok=True)
 
@@ -253,7 +257,7 @@ class ManagedRosterOverviewTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/league.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test-league", "Season": 2026,
                 "RosterPositions": ["QB", "RB", "WR", "FLEX", "K", "BN"],
@@ -261,10 +265,14 @@ class ManagedRosterOverviewTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/members.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/members.json",
             [{"CanonicalLeagueMemberID": "member-1", "DisplayName": "Owner",
+              "ProviderMappings": [{"Provider": "Sleeper", "ProviderUserID": "user-1"}],
               "Metadata": {"team_name": "Mighty Giants"}}],
         )
+        write_league_teams_product(root, "test-league", 2026)
+        # The ownership snapshot is mocked here; the provenance record only needs the persisted product.
+        self._write_json(root / "data-derived/league-rosters/test-league/2026.json", {"Product": "league-rosters"})
         self._write_json(
             root / "fantasy-management/generated/operations/managed-roster-signals.json",
             {

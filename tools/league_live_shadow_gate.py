@@ -35,16 +35,19 @@ STAGE_INPUTS = {
     ),
 }
 STAGE_OUTPUTS = {
-    "standings": ("public/data/Standings.json", f"{DATA_DERIVED_ROOT}/league-standings"),
+    "standings": ("public/data/Standings.json", f"{DATA_DERIVED_ROOT}/league-standings",
+                  "public/data/AwardCatalog.json", f"{DATA_DERIVED_ROOT}/season-awards"),
     "league": ("public/data/League.json", "public/data/DecisionWindows.json",
                "public/data/Matchups.json", "public/data/FantasyGameContext.json",
                "public/data/PlayerWeekFantasy.json", "public/data/WeeklyRecaps.json",
+               "public/data/PlayerAwardHistory.json",
                "public/data/Timestamps.json",
                # Existence is only a weak readiness signal: exact configured
                # future-season partitions and owner parity require separate
                # canonical evidence before any real early exit.
                "public/data/Drafts.json", "public/data/Transactions.json",
-               f"{DATA_DERIVED_ROOT}/league-drafts", f"{DATA_DERIVED_ROOT}/league-transactions"),
+               f"{DATA_DERIVED_ROOT}/league-drafts", f"{DATA_DERIVED_ROOT}/league-transactions",
+               f"{DATA_DERIVED_ROOT}/weekly-awards", f"{DATA_DERIVED_ROOT}/weekly-recaps"),
 }
 
 
@@ -222,9 +225,8 @@ def audit_draft_content(repo_root: Path, league_id: str) -> dict[str, Any]:
     root = str(Path(__file__).resolve().parents[1])
     if root not in sys.path:
         sys.path.insert(0, root)
-    from tools.league_history_app_publish import (
-        _difference, build_history, load_inputs, render, verified_product_history,
-    )
+    from tools.league_history_app_publish import _difference, render
+    from tools.league_history_witness import build_history, load_inputs, verified_product_history
 
     result: dict[str, Any] = {
         "schemaVersion": SCHEMA, "mode": "offline-draft-content",

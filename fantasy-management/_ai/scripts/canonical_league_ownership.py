@@ -2,7 +2,7 @@
 """Canonical League ownership adapter for Fantasy Management consumers.
 
 This module exposes only shared league basis facts that already belong to
-`data-source/leagues/**`. It deliberately does not reproduce App/Fantasy
+`data-canonical/leagues/**`. It deliberately does not reproduce App/Fantasy
 derived fields such as salary, standings, awards, draft-pick readmodels or team
 windows.
 
@@ -90,30 +90,60 @@ def _provider_player_ids(entries: Any, context: str) -> list[str]:
     return result
 
 
+def load_members_and_rosters(repo_root: Path, *, canonical_league_id: str, season: int) -> tuple[list[Any], list[Any]]:
+    """Members and rosters of one season from the Shared Derived league-rosters product (Issue #2021, ADR-118)."""
+
+    tools_dir = str(Path(__file__).resolve().parents[3] / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from derived_data_lib import league_rosters  # noqa: E402
+    from derived_data_lib.product_errors import LeagueRostersError  # noqa: E402
+
+    try:
+        document = league_rosters.load(repo_root.resolve(), canonical_league_id, int(season))
+    except LeagueRostersError as exc:
+        raise CanonicalOwnershipError(str(exc)) from exc
+    return (
+        _require_list(document.get("Members"), "league-rosters.Members"),
+        _require_list(document.get("Rosters"), "league-rosters.Rosters"),
+    )
+
+
+def _player_id_list(entries: Any, context: str) -> list[str]:
+    rows = _require_list(entries, context)
+    if len(set(map(str, rows))) != len(rows):
+        raise CanonicalOwnershipError(f"{context} contains duplicate Sleeper player IDs.")
+    return [str(row) for row in rows]
+
+
+def _season_index(root: Path, canonical_league_id: str) -> dict[str, Any]:
+    """SeasonIndex of the Shared Derived league-teams product (Issue #2021); no canonical manifest or league.json is read."""
+    path = root / "data-derived" / "league-teams" / f"{canonical_league_id}.json"
+    document = _require_object(_read_json(path), "league-teams product")
+    index = _require_object(document.get("SeasonIndex"), "league-teams.SeasonIndex")
+    if index.get("CanonicalLeagueID") != canonical_league_id:
+        raise CanonicalOwnershipError(
+            "Canonical league manifest identity mismatch: "
+            f"expected {canonical_league_id!r}, found {index.get('CanonicalLeagueID')!r}."
+        )
+    return index
+
+
 def resolve_current_canonical_season(
     repo_root: Path,
     *,
     canonical_league_id: str,
 ) -> int:
-    """Resolve the active season only from the Canonical League manifest."""
+    """Resolve the active season only from the league-teams SeasonIndex (manifest lineage)."""
 
-    root = repo_root.resolve()
-    manifest_path = root / "data-source" / "leagues" / canonical_league_id / "manifest.json"
-    manifest = _require_object(_read_json(manifest_path), "manifest.json")
-
-    if manifest.get("CanonicalLeagueID") != canonical_league_id:
-        raise CanonicalOwnershipError(
-            "Canonical league manifest identity mismatch: "
-            f"expected {canonical_league_id!r}, found {manifest.get('CanonicalLeagueID')!r}."
-        )
-
-    current_season_id = manifest.get("CurrentCanonicalLeagueSeasonID")
+    index = _season_index(repo_root.resolve(), canonical_league_id)
+    current_season_id = index.get("CurrentCanonicalLeagueSeasonID")
     if not isinstance(current_season_id, str) or not current_season_id:
         raise CanonicalOwnershipError(
-            "manifest.json has no CurrentCanonicalLeagueSeasonID."
+            "SeasonIndex has no CurrentCanonicalLeagueSeasonID."
         )
 
-    seasons = _require_list(manifest.get("Seasons"), "manifest.json.Seasons")
+    seasons = _require_list(index.get("Seasons"), "SeasonIndex.Seasons")
     matches = [
         row
         for row in seasons
@@ -140,33 +170,64 @@ def resolve_current_canonical_season(
     return season
 
 
+def load_league_settings(repo_root: Path, *, canonical_league_id: str, season: int) -> dict[str, Any]:
+    """League configuration (ScoringSettings, RosterPositions, Settings) of one season from the SeasonIndex."""
+
+    index = _season_index(repo_root.resolve(), canonical_league_id)
+    for row in _require_list(index.get("Seasons"), "SeasonIndex.Seasons"):
+        if isinstance(row, dict) and int(row.get("Season", -1)) == int(season):
+            return _require_object(row.get("LeagueSettings"), f"SeasonIndex[{season}].LeagueSettings")
+    raise CanonicalOwnershipError(f"Season {season} is not in the league-teams SeasonIndex.")
+
+
+def league_product_paths(repo_root: Path, *, canonical_league_id: str, season: int) -> dict[str, Path]:
+    """Paths of the Shared Derived products FM provenance records point at (Issue #2021)."""
+
+    root = repo_root.resolve()
+    return {
+        "league_teams_product": root / "data-derived" / "league-teams" / f"{canonical_league_id}.json",
+        "league_rosters_product": root / "data-derived" / "league-rosters" / canonical_league_id / f"{int(season)}.json",
+    }
+
+
+def load_league_rules(repo_root: Path, *, canonical_league_id: str, season: int) -> dict[str, Any]:
+    """RosterPositions and Settings of one season from the league-teams SeasonIndex, fail-closed.
+
+    Owner of these fields is the league-teams product (SeasonIndex.LeagueSettings); lifecycle-facts
+    carries only the lifecycle inputs.
+    """
+
+    settings = load_league_settings(repo_root, canonical_league_id=canonical_league_id, season=season)
+    positions = settings.get("RosterPositions")
+    if (not isinstance(positions, list) or not positions
+            or any(not isinstance(pos, str) or not pos.strip() for pos in positions)):
+        raise CanonicalOwnershipError("Canonical league RosterPositions must be a non-empty string array")
+    league_settings = settings.get("Settings")
+    if not isinstance(league_settings, dict):
+        raise CanonicalOwnershipError("Canonical league Settings must be an object")
+    for key in ("taxi_slots", "reserve_slots"):
+        value = league_settings.get(key)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise CanonicalOwnershipError(f"Canonical league Settings.{key} must be a non-negative integer")
+    return {
+        "CanonicalLeagueID": canonical_league_id,
+        "Season": int(season),
+        "RosterPositions": positions,
+        "Settings": league_settings,
+    }
+
+
 def load_canonical_league_scoring_settings(
     repo_root: Path,
     *,
     canonical_league_id: str,
 ) -> dict[str, Any]:
-    """Return the current season's league ScoringSettings from Canonical League data."""
+    """Return the current season's league ScoringSettings from the league-teams SeasonIndex."""
 
     root = repo_root.resolve()
     season = resolve_current_canonical_season(root, canonical_league_id=canonical_league_id)
-    league_path = (
-        root / "data-source" / "leagues" / canonical_league_id / "seasons" / str(season) / "league.json"
-    )
-    league = _require_object(_read_json(league_path), "league.json")
-    if league.get("CanonicalLeagueID") != canonical_league_id:
-        raise CanonicalOwnershipError(
-            "Canonical league scoring source identity mismatch: "
-            f"expected {canonical_league_id!r}, found {league.get('CanonicalLeagueID')!r}."
-        )
-    try:
-        source_season = int(league.get("Season"))
-    except (TypeError, ValueError) as exc:
-        raise CanonicalOwnershipError("Canonical league scoring source has invalid Season.") from exc
-    if source_season != season:
-        raise CanonicalOwnershipError(
-            f"Canonical league scoring season mismatch: expected {season}, found {league.get('Season')!r}."
-        )
-    return _require_object(league.get("ScoringSettings"), "league.json.ScoringSettings")
+    settings = load_league_settings(root, canonical_league_id=canonical_league_id, season=season)
+    return _require_object(settings.get("ScoringSettings"), "LeagueSettings.ScoringSettings")
 
 
 def build_canonical_ownership_snapshot(
@@ -197,27 +258,8 @@ def build_canonical_ownership_snapshot(
             f"expected {canonical_league_id!r}, found {configured_league_id!r}."
         )
 
-    season_root = (
-        root
-        / "data-source"
-        / "leagues"
-        / canonical_league_id
-        / "seasons"
-        / str(season)
-    )
-    league = _require_object(_read_json(season_root / "league.json"), "league.json")
-    members = _require_list(_read_json(season_root / "members.json"), "members.json")
-    rosters = _require_list(_read_json(season_root / "rosters.json"), "rosters.json")
-
-    if league.get("CanonicalLeagueID") != canonical_league_id:
-        raise CanonicalOwnershipError(
-            "Canonical league source identity mismatch in league.json."
-        )
-    if int(league.get("Season", -1)) != int(season):
-        raise CanonicalOwnershipError(
-            f"Canonical league season mismatch: expected {season}, "
-            f"found {league.get('Season')!r}."
-        )
+    league = load_league_settings(root, canonical_league_id=canonical_league_id, season=season)
+    members, rosters = load_members_and_rosters(root, canonical_league_id=canonical_league_id, season=season)
 
     member_by_id: dict[str, dict[str, Any]] = {}
     for index, raw_member in enumerate(members):
@@ -287,12 +329,9 @@ def build_canonical_ownership_snapshot(
                 f"TeamID {team_id} maps to member {member_id} without a canonical roster."
             )
 
-        provider_owner_id = _unique_provider_value(
-            member.get("ProviderMappings"),
-            provider="Sleeper",
-            field="ProviderUserID",
-            context=f"member {member_id}",
-        )
+        provider_owner_id = str(member.get("ProviderUserID") or "")
+        if not provider_owner_id:
+            raise CanonicalOwnershipError(f"Canonical member {member_id} has no ProviderUserID.")
         roster_owner_id = str(roster.get("ProviderOwnerUserID") or "")
         if roster_owner_id != provider_owner_id:
             raise CanonicalOwnershipError(
@@ -300,10 +339,10 @@ def build_canonical_ownership_snapshot(
                 f"member={provider_owner_id!r}, roster={roster_owner_id!r}."
             )
 
-        roster_ids = _provider_player_ids(roster.get("Players"), f"TeamID {team_id}.Players")
-        reserve_ids = _provider_player_ids(roster.get("Reserve"), f"TeamID {team_id}.Reserve")
-        taxi_ids = _provider_player_ids(roster.get("Taxi"), f"TeamID {team_id}.Taxi")
-        starter_ids = _provider_player_ids(roster.get("Starters"), f"TeamID {team_id}.Starters")
+        roster_ids = _player_id_list(roster.get("Players"), f"TeamID {team_id}.Players")
+        reserve_ids = _player_id_list(roster.get("Reserve"), f"TeamID {team_id}.Reserve")
+        taxi_ids = _player_id_list(roster.get("Taxi"), f"TeamID {team_id}.Taxi")
+        starter_ids = _player_id_list(roster.get("Starters"), f"TeamID {team_id}.Starters")
 
         roster_set = set(roster_ids)
         for bucket_name, bucket_ids in (
@@ -333,6 +372,10 @@ def build_canonical_ownership_snapshot(
                 f"TeamID {team_id} canonical roster has no CanonicalLeagueRosterID."
             )
 
+        provider_roster_id = str(roster.get("ProviderRosterID") or "")
+        if not provider_roster_id:
+            raise CanonicalOwnershipError(f"Canonical roster of member {member_id} has no ProviderRosterID.")
+
         teams.append(
             {
                 "TeamID": team_id,
@@ -340,12 +383,7 @@ def build_canonical_ownership_snapshot(
                 "CanonicalLeagueRosterID": canonical_roster_id,
                 "OwnerDisplayName": member.get("DisplayName"),
                 "ProviderOwnerUserID": provider_owner_id,
-                "ProviderRosterID": _unique_provider_value(
-                    roster.get("ProviderMappings"),
-                    provider="Sleeper",
-                    field="ProviderRosterID",
-                    context=f"roster {canonical_roster_id}",
-                ),
+                "ProviderRosterID": provider_roster_id,
                 "Roster": roster_ids,
                 "Reserve": reserve_ids,
                 "Taxi": taxi_ids,
@@ -353,7 +391,7 @@ def build_canonical_ownership_snapshot(
             }
         )
 
-    expected_team_count = league.get("Settings", {}).get("num_teams")
+    expected_team_count = (league.get("Settings") or {}).get("num_teams")
     if expected_team_count is not None and int(expected_team_count) != len(teams):
         raise CanonicalOwnershipError(
             f"Canonical team count mismatch: league expects {expected_team_count}, "

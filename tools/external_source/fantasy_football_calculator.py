@@ -31,6 +31,8 @@ from external_source.fantasy_football_calculator_adp_core import (  # noqa: E402
     FantasyFootballCalculatorFetchError,
     build_source_url,
     fetch_payload,
+    inspect_payload,
+    sample_age_status,
     parse_players,
     parse_timestamp,
     request_parameters,
@@ -49,6 +51,7 @@ from external_source.fantasy_football_calculator_kicker_adp import (  # noqa: E4
 from external_source.fantasy_football_calculator_source_quality import (  # noqa: E402
     FantasyFootballCalculatorQualityError,
     evaluate_dataset_coverage,
+    evaluate_observation_quality,
     load_contract,
     write_observation,
 )
@@ -136,13 +139,16 @@ def main(argv: list[str] | None = None) -> int:
                     args.timeout,
                 )
 
-            sample = validate_payload(
-                payload,
-                config,
-                season=args.season,
-                fetched_at=fetched_at,
-                max_stale_days=args.max_stale_days,
+            # Structural validation remains strict. Sample age is independently
+            # recorded as a publication/usability decision for each dataset.
+            sample = inspect_payload(
+                payload, config, season=args.season, fetched_at=fetched_at
             )
+            age_status = sample_age_status(sample, args.max_stale_days)
+            age_quality = {
+                "sample_age_status": age_status,
+                "max_sample_age_days": args.max_stale_days,
+            }
             rows, diagnostics = parse_players(payload, config, sample)
             quality = evaluate_dataset_coverage(
                 contract,
@@ -154,10 +160,12 @@ def main(argv: list[str] | None = None) -> int:
                 "dataset_id": config["ranking_id"],
                 "technical_status": "valid",
                 **quality,
+                **age_quality,
+                "publishable": quality["publishable"] and age_status == "current",
                 "sample": sample,
                 "diagnostics": diagnostics,
             }
-            if quality["publishable"]:
+            if observations[config["ranking_id"]]["publishable"]:
                 prepared.append({
                     "key": key,
                     "config": config,
@@ -181,10 +189,12 @@ def main(argv: list[str] | None = None) -> int:
                     "dataset_id": KICKER_RANKING_ID,
                     "technical_status": "valid",
                     **kicker_quality,
+                    **age_quality,
+                    "publishable": kicker_quality["publishable"] and age_status == "current",
                     "sample": sample,
                     "diagnostics": kicker_diagnostics,
                 }
-                if kicker_quality["publishable"]:
+                if observations[KICKER_RANKING_ID]["publishable"]:
                     kicker_prepared = {
                         "payload": payload,
                         "response_headers": response_headers,
@@ -194,17 +204,44 @@ def main(argv: list[str] | None = None) -> int:
                         "diagnostics": kicker_diagnostics,
                     }
 
+        observation_payload = {
+            "schema_version": 1,
+            "source_id": "fantasy-football-calculator",
+            "technical_status": "success",
+            "checked_at": fetched_at.isoformat().replace("+00:00", "Z"),
+            "season_context": season_context,
+            "datasets": observations,
+        }
+        # The same source-near validator also serves consumers. Check all
+        # observation facts before the first local ranking publication.
+        for dataset_id in observations:
+            evaluate_observation_quality(
+                observation_payload, source_id="fantasy-football-calculator",
+                dataset_id=dataset_id, as_of=fetched_at,
+            )
+
         if args.dry_run:
+            stale = False
             for dataset_id, observation in observations.items():
+                sample = observation["sample"]
+                age_status = observation["sample_age_status"]
+                stale = stale or age_status == "stale"
+                publishable = observation["publishable"]
                 print(
                     f"FFC ADP ranking={dataset_id} "
                     f"rows={observation['observed_rows']} "
                     f"coverage={observation['coverage_status']} "
                     f"minimum={observation['minimum_usable_rows']} "
                     f"expected={observation['expected_minimum_rows']} "
-                    f"phase={season_context['phase']}"
+                    f"phase={season_context['phase']} "
+                    f"technical=valid sample_end={sample['end_date']} "
+                    f"sample_age_days={sample['age_days']} "
+                    f"sample_age_status={age_status} "
+                    f"publishable={str(publishable).lower()}"
                 )
-            return 0
+            # Preserve the diagnostic exit convention for stale samples.
+            # Normal refresh reports technical success and unusable quality separately.
+            return 1 if stale else 0
 
         for item in prepared:
             paths, created = write_format(
@@ -248,21 +285,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     f"[ffc-adp:{dataset_id}] preserving-last-good: "
                     f"coverage={observation['coverage_status']} "
+                    f"sample_age_status={observation['sample_age_status']} "
                     f"rows={observation['observed_rows']}",
                     file=sys.stderr,
                 )
 
-        observation_path = write_observation(
-            repo_root,
-            {
-                "schema_version": 1,
-                "source_id": "fantasy-football-calculator",
-                "technical_status": "success",
-                "checked_at": fetched_at.isoformat().replace("+00:00", "Z"),
-                "season_context": season_context,
-                "datasets": observations,
-            },
-        )
+        observation_path = write_observation(repo_root, observation_payload)
         print(observation_path)
         return 0
     except (

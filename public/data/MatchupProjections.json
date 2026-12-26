@@ -2,7 +2,7 @@
   "SchemaVersion": 3,
   "CanonicalLeagueID": "nfl-reise",
   "Season": 2026,
-  "Week": 13,
+  "Week": 16,
   "DisplayLevel": 0.9,
   "Method": {
     "Id": "normal-independent-v1",
@@ -17,56 +17,54 @@
     "OutStarters": "zero-without-variance",
     "ParticipationCondition": "conditional-on-participation"
   },
-  "WinProbabilityModel": "win-prob-v1",
+  "WinProbabilityModel": "win-prob-v2",
   "BestBallFallbackMethod": "season-bestball-actual-efficiency-v1",
   "BestBallFallbackVolatilityMethod": "season-final-score-sample-sd-v1",
   "Matchups": [
     {
-      "FantasyMatchupID": "fgm-1d084565e05a9aa9a922e0ca",
+      "FantasyMatchupID": "fgm-911c3dc3cf723c267efcb439",
       "Teams": [
         {
-          "FantasyTeamID": "4",
+          "FantasyTeamID": "1",
           "State": "available",
           "StarterCount": 13,
           "ResolvedStarterCount": 13,
-          "FinalStarterCount": 0,
-          "ScoredPoints": 0.0,
-          "PregameProjectedScore": 192.1275,
-          "ProjectedFinalScore": 192.1275,
-          "StandardDeviation": 28.1791,
+          "FinalStarterCount": 3,
+          "ScoredPoints": 39.4,
+          "PregameProjectedScore": 187.71,
+          "ProjectedFinalScore": 191.0277,
+          "StandardDeviation": 26.1534,
           "Ranges": [
             {
               "Level": 0.5,
-              "Lower": 173.121,
-              "Upper": 211.134
+              "Lower": 173.3875,
+              "Upper": 208.6679
             },
             {
               "Level": 0.8,
-              "Lower": 156.0145,
-              "Upper": 228.2405
+              "Lower": 157.5108,
+              "Upper": 224.5446
             },
             {
               "Level": 0.9,
-              "Lower": 145.777,
-              "Upper": 238.478
+              "Lower": 148.0092,
+              "Upper": 234.0462
             }
           ],
           "ByeStarterPlayerIDs": [],
           "OutStarterPlayerIDs": [],
           "UncertainStarterPlayerIDs": [
-            "12490",
-            "6770",
-            "8183"
+            "9224"
           ],
           "UnavailableStarterPlayerIDs": [],
           "BestBallEfficiencyFallback": {
-            "Points": 167.1794,
+            "Points": 172.8488,
             "Method": "season-bestball-actual-efficiency-v1",
-            "SourceThroughWeek": 12,
-            "ProjectedBestBallPoints": 198.6133,
-            "ManagerEfficiencyPercent": 84.1733,
-            "ScoreStandardDeviation": 26.9442,
-            "ScoreVolatilityGames": 12,
+            "SourceThroughWeek": 13,
+            "ProjectedBestBallPoints": 214.561,
+            "ManagerEfficiencyPercent": 80.5593,
+            "ScoreStandardDeviation": 30.6339,
+            "ScoreVolatilityGames": 13,
             "ScoreVolatilityMethod": "season-final-score-sample-sd-v1"
           },
           "HybridExpected": {
@@ -75,49 +73,49 @@
             "Reason": null,
             "PoolBasis": "active-roster-only",
             "ParticipationBasis": "conditional-on-participation",
-            "SourceThroughWeek": 12,
-            "ManagerEfficiencyPercent": 84.1733,
-            "ExpectedPoints": 164.7127,
+            "SourceThroughWeek": 13,
+            "ManagerEfficiencyPercent": 80.5593,
+            "ExpectedPoints": 167.7311,
             "LockedProjectedPoints": 0.0,
-            "LockedActualPoints": 0.0,
-            "RemainingBestBallPoints": 195.6828,
-            "LockedStarterPlayerIDs": [],
+            "LockedActualPoints": 39.4,
+            "RemainingBestBallPoints": 159.3002,
+            "LockedStarterPlayerIDs": [
+              "12492",
+              "12534",
+              "3451"
+            ],
             "OptimalRemainingPlayerIDs": [
-              "6770",
-              "8183",
-              "13345",
-              "12490",
-              "7564",
-              "6794",
-              "4217",
-              "5844",
-              "8228",
-              "12519",
-              "10232",
-              "12489",
-              "8259"
+              "4046",
+              "11566",
+              "8151",
+              "12526",
+              "8130",
+              "12506",
+              "8137",
+              "11632",
+              "9224",
+              "12481"
             ],
             "UnfilledSlotIDs": [],
             "ExcludedPlayerCounts": {
-              "bye": 2,
-              "ir": 2,
+              "ir": 5,
+              "locked-bench": 5,
+              "locked-starter": 3,
               "taxi": 2
             },
             "ConditionalAvailabilityPlayerIDs": [
-              "10232",
-              "12489",
-              "12490",
-              "6770",
-              "8183"
+              "11566",
+              "12481",
+              "9224"
             ]
           },
-          "DisplayProjectedScore": 192.1275,
+          "DisplayProjectedScore": 191.0277,
           "DisplayProjectionMethod": "normal-independent-v1",
-          "WinProbability": 44,
-          "WinProbabilityRaw": 0.4360678143016126,
+          "WinProbability": 67,
+          "WinProbabilityRaw": 0.6654825878727054,
           "WinProbabilityIsDeterministic": false,
-          "DisplayWinProbability": 44,
-          "DisplayWinProbabilityRaw": 0.4360678143016126,
+          "DisplayWinProbability": 67,
+          "DisplayWinProbabilityRaw": 0.6654825878727054,
           "DisplayWinProbabilityIsDeterministic": false,
           "DisplayWinProbabilityBasis": "lineup"
         },
@@ -126,45 +124,42 @@
           "State": "available",
           "StarterCount": 13,
           "ResolvedStarterCount": 13,
-          "FinalStarterCount": 0,
-          "ScoredPoints": 0.0,
-          "PregameProjectedScore": 198.6903,
-          "ProjectedFinalScore": 198.6903,
-          "StandardDeviation": 29.4728,
+          "FinalStarterCount": 3,
+          "ScoredPoints": 30.2,
+          "PregameProjectedScore": 201.3799,
+          "ProjectedFinalScore": 175.3951,
+          "StandardDeviation": 25.5607,
           "Ranges": [
             {
               "Level": 0.5,
-              "Lower": 178.8112,
-              "Upper": 218.5694
+              "Lower": 158.1547,
+              "Upper": 192.6355
             },
             {
               "Level": 0.8,
-              "Lower": 160.9194,
-              "Upper": 236.4612
+              "Lower": 142.6377,
+              "Upper": 208.1525
             },
             {
               "Level": 0.9,
-              "Lower": 150.2119,
-              "Upper": 247.1687
+              "Lower": 133.3515,
+              "Upper": 217.4387
             }
           ],
           "ByeStarterPlayerIDs": [],
           "OutStarterPlayerIDs": [],
           "UncertainStarterPlayerIDs": [
-            "13298",
-            "2216",
-            "5892",
-            "8172"
+            "7611"
           ],
           "UnavailableStarterPlayerIDs": [],
           "BestBallEfficiencyFallback": {
-            "Points": 174.5619,
+            "Points": 174.4036,
             "Method": "season-bestball-actual-efficiency-v1",
-            "SourceThroughWeek": 12,
-            "ProjectedBestBallPoints": 211.0091,
-            "ManagerEfficiencyPercent": 82.7272,
-            "ScoreStandardDeviation": 38.8725,
-            "ScoreVolatilityGames": 12,
+            "SourceThroughWeek": 13,
+            "ProjectedBestBallPoints": 211.1332,
+            "ManagerEfficiencyPercent": 82.6036,
+            "ScoreStandardDeviation": 38.0065,
+            "ScoreVolatilityGames": 13,
             "ScoreVolatilityMethod": "season-final-score-sample-sd-v1"
           },
           "HybridExpected": {
@@ -173,47 +168,48 @@
             "Reason": null,
             "PoolBasis": "active-roster-only",
             "ParticipationBasis": "conditional-on-participation",
-            "SourceThroughWeek": 12,
-            "ManagerEfficiencyPercent": 82.7272,
-            "ExpectedPoints": 175.8968,
+            "SourceThroughWeek": 13,
+            "ManagerEfficiencyPercent": 82.6036,
+            "ExpectedPoints": 156.9634,
             "LockedProjectedPoints": 0.0,
-            "LockedActualPoints": 0.0,
-            "RemainingBestBallPoints": 212.6227,
-            "LockedStarterPlayerIDs": [],
-            "OptimalRemainingPlayerIDs": [
+            "LockedActualPoints": 30.2,
+            "RemainingBestBallPoints": 153.4599,
+            "LockedStarterPlayerIDs": [
               "11560",
-              "6804",
+              "5850",
+              "6804"
+            ],
+            "OptimalRemainingPlayerIDs": [
               "9221",
               "7588",
               "6786",
               "6801",
               "10859",
               "7002",
-              "8150",
-              "5850",
-              "2216",
               "7611",
+              "2216",
+              "13279",
               "7839"
             ],
             "UnfilledSlotIDs": [],
             "ExcludedPlayerCounts": {
-              "bye": 2,
-              "ir": 5
+              "ir": 5,
+              "locked-bench": 5,
+              "locked-starter": 3
             },
             "ConditionalAvailabilityPlayerIDs": [
+              "13279",
               "2216",
-              "5850",
-              "6801",
-              "7002"
+              "7611"
             ]
           },
-          "DisplayProjectedScore": 198.6903,
+          "DisplayProjectedScore": 175.3951,
           "DisplayProjectionMethod": "normal-independent-v1",
-          "WinProbability": 56,
-          "WinProbabilityRaw": 0.5639321856983873,
+          "WinProbability": 33,
+          "WinProbabilityRaw": 0.33451741212729463,
           "WinProbabilityIsDeterministic": false,
-          "DisplayWinProbability": 56,
-          "DisplayWinProbabilityRaw": 0.5639321856983873,
+          "DisplayWinProbability": 33,
+          "DisplayWinProbabilityRaw": 0.33451741212729463,
           "DisplayWinProbabilityIsDeterministic": false,
           "DisplayWinProbabilityBasis": "lineup"
         }
@@ -225,146 +221,47 @@
       }
     },
     {
-      "FantasyMatchupID": "fgm-e46e89431885b266636f2f6c",
+      "FantasyMatchupID": "fgm-a0996c7b779aa9c6b028dfa5",
       "Teams": [
-        {
-          "FantasyTeamID": "1",
-          "State": "available",
-          "StarterCount": 13,
-          "ResolvedStarterCount": 13,
-          "FinalStarterCount": 0,
-          "ScoredPoints": 0.0,
-          "PregameProjectedScore": 196.2267,
-          "ProjectedFinalScore": 196.2267,
-          "StandardDeviation": 28.8169,
-          "Ranges": [
-            {
-              "Level": 0.5,
-              "Lower": 176.79,
-              "Upper": 215.6634
-            },
-            {
-              "Level": 0.8,
-              "Lower": 159.2963,
-              "Upper": 233.1571
-            },
-            {
-              "Level": 0.9,
-              "Lower": 148.8271,
-              "Upper": 243.6263
-            }
-          ],
-          "ByeStarterPlayerIDs": [],
-          "OutStarterPlayerIDs": [],
-          "UncertainStarterPlayerIDs": [
-            "11632",
-            "12506",
-            "4866",
-            "5947"
-          ],
-          "UnavailableStarterPlayerIDs": [],
-          "BestBallEfficiencyFallback": {
-            "Points": 173.7921,
-            "Method": "season-bestball-actual-efficiency-v1",
-            "SourceThroughWeek": 12,
-            "ProjectedBestBallPoints": 214.0924,
-            "ManagerEfficiencyPercent": 81.1762,
-            "ScoreStandardDeviation": 29.0001,
-            "ScoreVolatilityGames": 12,
-            "ScoreVolatilityMethod": "season-final-score-sample-sd-v1"
-          },
-          "HybridExpected": {
-            "Method": "weekly-hybrid-actual-efficiency-preview-v1",
-            "State": "available",
-            "Reason": null,
-            "PoolBasis": "active-roster-only",
-            "ParticipationBasis": "conditional-on-participation",
-            "SourceThroughWeek": 12,
-            "ManagerEfficiencyPercent": 81.1762,
-            "ExpectedPoints": 175.5386,
-            "LockedProjectedPoints": 0.0,
-            "LockedActualPoints": 0.0,
-            "RemainingBestBallPoints": 216.2439,
-            "LockedStarterPlayerIDs": [],
-            "OptimalRemainingPlayerIDs": [
-              "4046",
-              "11566",
-              "8151",
-              "6790",
-              "9493",
-              "8137",
-              "8130",
-              "12506",
-              "11632",
-              "12526",
-              "12481",
-              "9224",
-              "3451"
-            ],
-            "UnfilledSlotIDs": [],
-            "ExcludedPlayerCounts": {
-              "bye": 4,
-              "ir": 5,
-              "taxi": 2
-            },
-            "ConditionalAvailabilityPlayerIDs": [
-              "11632",
-              "12481",
-              "12506",
-              "9493"
-            ]
-          },
-          "DisplayProjectedScore": 196.2267,
-          "DisplayProjectionMethod": "normal-independent-v1",
-          "WinProbability": 58,
-          "WinProbabilityRaw": 0.5842791709194943,
-          "WinProbabilityIsDeterministic": false,
-          "DisplayWinProbability": 58,
-          "DisplayWinProbabilityRaw": 0.5842791709194943,
-          "DisplayWinProbabilityIsDeterministic": false,
-          "DisplayWinProbabilityBasis": "lineup"
-        },
         {
           "FantasyTeamID": "2",
           "State": "available",
           "StarterCount": 13,
           "ResolvedStarterCount": 13,
-          "FinalStarterCount": 0,
-          "ScoredPoints": 0.0,
-          "PregameProjectedScore": 187.7305,
-          "ProjectedFinalScore": 187.7305,
-          "StandardDeviation": 27.6199,
+          "FinalStarterCount": 8,
+          "ScoredPoints": 128.7,
+          "PregameProjectedScore": 204.5961,
+          "ProjectedFinalScore": 198.3757,
+          "StandardDeviation": 16.4964,
           "Ranges": [
             {
               "Level": 0.5,
-              "Lower": 169.1012,
-              "Upper": 206.3598
+              "Lower": 187.249,
+              "Upper": 209.5024
             },
             {
               "Level": 0.8,
-              "Lower": 152.3342,
-              "Upper": 223.1268
+              "Lower": 177.2347,
+              "Upper": 219.5167
             },
             {
               "Level": 0.9,
-              "Lower": 142.2999,
-              "Upper": 233.1611
+              "Lower": 171.2415,
+              "Upper": 225.5099
             }
           ],
           "ByeStarterPlayerIDs": [],
           "OutStarterPlayerIDs": [],
-          "UncertainStarterPlayerIDs": [
-            "8167"
-          ],
+          "UncertainStarterPlayerIDs": [],
           "UnavailableStarterPlayerIDs": [],
           "BestBallEfficiencyFallback": {
-            "Points": 171.7416,
+            "Points": 171.9943,
             "Method": "season-bestball-actual-efficiency-v1",
-            "SourceThroughWeek": 12,
-            "ProjectedBestBallPoints": 211.7717,
-            "ManagerEfficiencyPercent": 81.0975,
-            "ScoreStandardDeviation": 30.9743,
-            "ScoreVolatilityGames": 12,
+            "SourceThroughWeek": 13,
+            "ProjectedBestBallPoints": 210.5413,
+            "ManagerEfficiencyPercent": 81.6915,
+            "ScoreStandardDeviation": 29.8634,
+            "ScoreVolatilityGames": 13,
             "ScoreVolatilityMethod": "season-final-score-sample-sd-v1"
           },
           "HybridExpected": {
@@ -373,102 +270,90 @@
             "Reason": null,
             "PoolBasis": "active-roster-only",
             "ParticipationBasis": "conditional-on-participation",
-            "SourceThroughWeek": 12,
-            "ManagerEfficiencyPercent": 81.0975,
-            "ExpectedPoints": 157.6882,
+            "SourceThroughWeek": 13,
+            "ManagerEfficiencyPercent": 81.6915,
+            "ExpectedPoints": 185.6191,
             "LockedProjectedPoints": 0.0,
-            "LockedActualPoints": 0.0,
-            "RemainingBestBallPoints": 194.4428,
-            "LockedStarterPlayerIDs": [],
-            "OptimalRemainingPlayerIDs": [
-              "4984",
-              "9228",
+            "LockedActualPoints": 128.7,
+            "RemainingBestBallPoints": 69.6757,
+            "LockedStarterPlayerIDs": [
+              "11435",
               "11586",
-              "9753",
-              "9488",
+              "11620",
+              "4984",
+              "6790",
+              "7569",
               "8167",
+              "9488"
+            ],
+            "OptimalRemainingPlayerIDs": [
+              "9228",
+              "8148",
               "8131",
               "1466",
-              "7569",
-              "8148",
-              "11620",
-              "11834",
-              "6650"
+              "11792"
             ],
             "UnfilledSlotIDs": [],
             "ExcludedPlayerCounts": {
-              "bye": 3,
-              "ir": 3
+              "ir": 4,
+              "locked-bench": 6,
+              "locked-starter": 8
             },
-            "ConditionalAvailabilityPlayerIDs": [
-              "11834",
-              "6650",
-              "8167",
-              "9228"
-            ]
+            "ConditionalAvailabilityPlayerIDs": []
           },
-          "DisplayProjectedScore": 187.7305,
+          "DisplayProjectedScore": 198.3757,
           "DisplayProjectionMethod": "normal-independent-v1",
-          "WinProbability": 42,
-          "WinProbabilityRaw": 0.41572082908050567,
+          "WinProbability": 52,
+          "WinProbabilityRaw": 0.5210341210054671,
           "WinProbabilityIsDeterministic": false,
-          "DisplayWinProbability": 42,
-          "DisplayWinProbabilityRaw": 0.41572082908050567,
+          "DisplayWinProbability": 52,
+          "DisplayWinProbabilityRaw": 0.5210341210054671,
           "DisplayWinProbabilityIsDeterministic": false,
           "DisplayWinProbabilityBasis": "lineup"
-        }
-      ],
-      "Axis": {
-        "Min": 120,
-        "Max": 260,
-        "Step": 20
-      }
-    },
-    {
-      "FantasyMatchupID": "fgm-e9472ef508643b5d7dc7955b",
-      "Teams": [
+        },
         {
           "FantasyTeamID": "3",
           "State": "available",
           "StarterCount": 13,
           "ResolvedStarterCount": 13,
-          "FinalStarterCount": 0,
-          "ScoredPoints": 0.0,
-          "PregameProjectedScore": 214.254,
-          "ProjectedFinalScore": 214.254,
-          "StandardDeviation": 30.9922,
+          "FinalStarterCount": 3,
+          "ScoredPoints": 39.1,
+          "PregameProjectedScore": 201.7049,
+          "ProjectedFinalScore": 196.7978,
+          "StandardDeviation": 24.9534,
           "Ranges": [
             {
               "Level": 0.5,
-              "Lower": 193.3501,
-              "Upper": 235.1579
+              "Lower": 179.967,
+              "Upper": 213.6286
             },
             {
               "Level": 0.8,
-              "Lower": 174.5359,
-              "Upper": 253.9721
+              "Lower": 164.8188,
+              "Upper": 228.7768
             },
             {
               "Level": 0.9,
-              "Lower": 163.2764,
-              "Upper": 265.2316
+              "Lower": 155.7532,
+              "Upper": 237.8424
             }
           ],
           "ByeStarterPlayerIDs": [],
-          "OutStarterPlayerIDs": [],
+          "OutStarterPlayerIDs": [
+            "9509"
+          ],
           "UncertainStarterPlayerIDs": [
-            "12501",
-            "8138"
+            "7547"
           ],
           "UnavailableStarterPlayerIDs": [],
           "BestBallEfficiencyFallback": {
-            "Points": 191.9672,
+            "Points": 190.6252,
             "Method": "season-bestball-actual-efficiency-v1",
-            "SourceThroughWeek": 12,
-            "ProjectedBestBallPoints": 221.0046,
-            "ManagerEfficiencyPercent": 86.8612,
-            "ScoreStandardDeviation": 25.9389,
-            "ScoreVolatilityGames": 12,
+            "SourceThroughWeek": 13,
+            "ProjectedBestBallPoints": 221.0847,
+            "ManagerEfficiencyPercent": 86.2227,
+            "ScoreStandardDeviation": 28.7899,
+            "ScoreVolatilityGames": 13,
             "ScoreVolatilityMethod": "season-final-score-sample-sd-v1"
           },
           "HybridExpected": {
@@ -477,147 +362,58 @@
             "Reason": null,
             "PoolBasis": "active-roster-only",
             "ParticipationBasis": "conditional-on-participation",
-            "SourceThroughWeek": 12,
-            "ManagerEfficiencyPercent": 86.8612,
-            "ExpectedPoints": 192.8715,
+            "SourceThroughWeek": 13,
+            "ManagerEfficiencyPercent": 86.2227,
+            "ExpectedPoints": 193.5342,
             "LockedProjectedPoints": 0.0,
-            "LockedActualPoints": 0.0,
-            "RemainingBestBallPoints": 222.0456,
-            "LockedStarterPlayerIDs": [],
+            "LockedActualPoints": 39.1,
+            "RemainingBestBallPoints": 179.1108,
+            "LockedStarterPlayerIDs": [
+              "12501",
+              "1433",
+              "8138"
+            ],
             "OptimalRemainingPlayerIDs": [
               "3294",
               "3163",
-              "4034",
               "7594",
+              "4034",
               "7547",
-              "8144",
-              "9484",
+              "11604",
               "2505",
-              "9509",
               "11584",
-              "8138",
-              "12501",
-              "11533"
+              "8144",
+              "9487"
             ],
             "UnfilledSlotIDs": [],
             "ExcludedPlayerCounts": {
-              "bye": 3,
-              "ir": 3,
+              "confirmed-out": 1,
+              "ir": 4,
+              "locked-bench": 2,
+              "locked-starter": 3,
               "taxi": 1
             },
             "ConditionalAvailabilityPlayerIDs": [
-              "12501",
+              "11584",
               "2505",
-              "3294",
-              "8138"
+              "3163",
+              "7547"
             ]
           },
-          "DisplayProjectedScore": 214.254,
+          "DisplayProjectedScore": 196.7978,
           "DisplayProjectionMethod": "normal-independent-v1",
-          "WinProbability": 89,
-          "WinProbabilityRaw": 0.8910857647321635,
+          "WinProbability": 48,
+          "WinProbabilityRaw": 0.4789658789945329,
           "WinProbabilityIsDeterministic": false,
-          "DisplayWinProbability": 89,
-          "DisplayWinProbabilityRaw": 0.8910857647321635,
-          "DisplayWinProbabilityIsDeterministic": false,
-          "DisplayWinProbabilityBasis": "lineup"
-        },
-        {
-          "FantasyTeamID": "5",
-          "State": "available",
-          "StarterCount": 13,
-          "ResolvedStarterCount": 13,
-          "FinalStarterCount": 0,
-          "ScoredPoints": 0.0,
-          "PregameProjectedScore": 162.1608,
-          "ProjectedFinalScore": 162.1608,
-          "StandardDeviation": 28.7478,
-          "Ranges": [
-            {
-              "Level": 0.5,
-              "Lower": 142.7707,
-              "Upper": 181.5509
-            },
-            {
-              "Level": 0.8,
-              "Lower": 125.319,
-              "Upper": 199.0026
-            },
-            {
-              "Level": 0.9,
-              "Lower": 114.8749,
-              "Upper": 209.4467
-            }
-          ],
-          "ByeStarterPlayerIDs": [],
-          "OutStarterPlayerIDs": [],
-          "UncertainStarterPlayerIDs": [
-            "7525"
-          ],
-          "UnavailableStarterPlayerIDs": [],
-          "BestBallEfficiencyFallback": {
-            "Points": 141.1302,
-            "Method": "season-bestball-actual-efficiency-v1",
-            "SourceThroughWeek": 12,
-            "ProjectedBestBallPoints": 184.2221,
-            "ManagerEfficiencyPercent": 76.6087,
-            "ScoreStandardDeviation": 28.3839,
-            "ScoreVolatilityGames": 12,
-            "ScoreVolatilityMethod": "season-final-score-sample-sd-v1"
-          },
-          "HybridExpected": {
-            "Method": "weekly-hybrid-actual-efficiency-preview-v1",
-            "State": "available",
-            "Reason": null,
-            "PoolBasis": "active-roster-only",
-            "ParticipationBasis": "conditional-on-participation",
-            "SourceThroughWeek": 12,
-            "ManagerEfficiencyPercent": 76.6087,
-            "ExpectedPoints": 128.4706,
-            "LockedProjectedPoints": 0.0,
-            "LockedActualPoints": 0.0,
-            "RemainingBestBallPoints": 167.6972,
-            "LockedStarterPlayerIDs": [],
-            "OptimalRemainingPlayerIDs": [
-              "12522",
-              "11563",
-              "5967",
-              "13337",
-              "7525",
-              "8112",
-              "7600",
-              "7553",
-              "2449",
-              "10229",
-              "11646",
-              "12512",
-              "7042"
-            ],
-            "UnfilledSlotIDs": [],
-            "ExcludedPlayerCounts": {
-              "bye": 7,
-              "ir": 3
-            },
-            "ConditionalAvailabilityPlayerIDs": [
-              "12512",
-              "2449",
-              "7525"
-            ]
-          },
-          "DisplayProjectedScore": 162.1608,
-          "DisplayProjectionMethod": "normal-independent-v1",
-          "WinProbability": 11,
-          "WinProbabilityRaw": 0.10891423526783651,
-          "WinProbabilityIsDeterministic": false,
-          "DisplayWinProbability": 11,
-          "DisplayWinProbabilityRaw": 0.10891423526783651,
+          "DisplayWinProbability": 48,
+          "DisplayWinProbabilityRaw": 0.4789658789945329,
           "DisplayWinProbabilityIsDeterministic": false,
           "DisplayWinProbabilityBasis": "lineup"
         }
       ],
       "Axis": {
-        "Min": 100,
-        "Max": 280,
+        "Min": 140,
+        "Max": 260,
         "Step": 20
       }
     }

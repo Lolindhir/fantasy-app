@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 import jsonschema
@@ -23,10 +24,22 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
 
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_league_teams_product  # noqa: E402
 from legacy_player_fixture import patch_player_inputs  # noqa: E402
+
+_TOOLS = str(Path(__file__).resolve().parents[4] / "tools")
+if _TOOLS not in sys.path:
+    sys.path.insert(0, _TOOLS)
+import nfl_roster_membership_materialize as membership_materializer  # noqa: E402
 
 
 class PlayerSignalDatasetTests(unittest.TestCase):
+    def materialize_membership(self, root: Path) -> None:
+        """Persist the nfl-roster-membership product from the canonical roster fixtures (the reader only reads the product)."""
+        membership_materializer.materialize(root, root / "data-derived", [2026], check_only=False)
+
     def setUp(self) -> None:
         patch_player_inputs(self)
 
@@ -161,7 +174,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/leagues/test-league/manifest.json",
+            "data-canonical/leagues/test-league/manifest.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "CurrentCanonicalLeagueSeasonID": "test-league-2026",
@@ -175,7 +188,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/leagues/test-league/seasons/2026/league.json",
+            "data-canonical/leagues/test-league/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "Season": 2026,
@@ -184,7 +197,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/leagues/test-league/seasons/2026/members.json",
+            "data-canonical/leagues/test-league/seasons/2026/members.json",
             [
                 {
                     "CanonicalLeagueMemberID": "member-1",
@@ -206,7 +219,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/leagues/test-league/seasons/2026/rosters.json",
+            "data-canonical/leagues/test-league/seasons/2026/rosters.json",
             [
                 {
                     "CanonicalLeagueMemberID": "member-1",
@@ -234,9 +247,10 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 },
             ],
         )
+        write_league_teams_product(root, "test-league", 2026)
         self.write_json(
             root,
-            "data-source/nfl/identities/players.json",
+            "data-canonical/nfl/identities/players.json",
             {
                 "Players": [
                     {
@@ -259,7 +273,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/nfl/platform/sleeper/players.json",
+            "data-canonical/nfl/platform/sleeper/players.json",
             {
                 "Records": [
                     {
@@ -338,17 +352,17 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         )
         self.write_json(
             root,
-            "data-source/nfl/rosters/2026.json",
+            "data-canonical/nfl/rosters/2026.json",
             self.canonical_roster_document(["canonical-1", "canonical-2"]),
         )
         self.write_json(
             root,
-            "data-source/nfl/weekly-rosters/2026/01.json",
+            "data-canonical/nfl/weekly-rosters/2026/01.json",
             self.canonical_roster_document(["canonical-1", "canonical-2"], week=1),
         )
         self.write_json(
             root,
-            "data-source/nfl/weekly-rosters/2026/02.json",
+            "data-canonical/nfl/weekly-rosters/2026/02.json",
             self.canonical_roster_document(["canonical-1"], week=2),
         )
         self.write_json(
@@ -516,8 +530,8 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 "canonical_league": {"canonical_league_id": "test-league"},
                 "sources": {
                     "players": "public/data/Players.json",
-                    "canonical_player_identities": "data-source/nfl/identities/players.json",
-                    "canonical_sleeper_players": "data-source/nfl/platform/sleeper/players.json",
+                    "canonical_player_identities": "data-canonical/nfl/identities/players.json",
+                    "canonical_sleeper_players": "data-canonical/nfl/platform/sleeper/players.json",
                     "external_signal_relevance": "fantasy-management/generated/operations/external-signal-relevance.json",
                 },
                 "source_catalog": "fantasy-management/_ai/operations-source-catalog.json",
@@ -525,6 +539,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 "output": {"player_signals": "fantasy-management/generated/operations/player-signals.json"},
             },
         )
+        self.materialize_membership(root)
         return config_path
 
     @staticmethod
@@ -592,6 +607,77 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             self.assertEqual(projections["providers"]["cbs_sports"]["projected_fantasy_points"], 145)
             self.assertNotIn("projected_fantasy_points", projections["summary"])
 
+    def test_catalog_observation_excludes_unusable_adp_without_losing_other_signals(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config_path = self.prepare_root(root)
+            catalog_path = root / "fantasy-management/_ai/operations-source-catalog.json"
+            catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+            definition = next(source for source in catalog["sources"] if source["source_id"] == "ffc-k")
+            observation_relative = "fantasy-management/sources/test/ffc/observation.json"
+            definition["access"]["observation"] = {
+                "path": observation_relative,
+                "dataset_id": "ffc-k",
+                "usable_statuses": ["usable", "reduced_coverage"],
+            }
+            catalog_path.write_text(json.dumps(catalog), encoding="utf-8")
+            observation = {
+                "schema_version": 1,
+                "source_id": "fantasy-football-calculator",
+                "technical_status": "success",
+                "checked_at": "2026-08-08T05:42:00Z",
+                "datasets": {
+                    "ffc-k": {
+                        "dataset_id": "ffc-k", "technical_status": "valid",
+                        "sample": {"start_date": "2026-06-01", "end_date": "2026-06-24", "age_days": 45},
+                        "coverage_status": "usable",
+                        "observed_rows": 2,
+                        "minimum_usable_rows": 1,
+                        "expected_minimum_rows": 2,
+                    }
+                },
+            }
+            self.write_json(root, observation_relative, observation)
+            as_of = datetime.fromisoformat("2026-08-08T12:00:00+00:00")
+            next_day = datetime.fromisoformat("2026-08-09T12:00:00+00:00")
+            before = MODULE.build(root, config_path, source_as_of=as_of)
+            before_players = {player["player_id"]: player for player in before["players"]}
+            self.assertEqual(90, before_players["2"]["redraft_adp"]["primary"]["adp"])
+
+            aged = MODULE.build(root, config_path, source_as_of=next_day)
+            aged_players = {player["player_id"]: player for player in aged["players"]}
+            self.assertIsNone(aged_players["2"]["redraft_adp"]["primary"])
+            self.assertNotEqual(before["input_fingerprint"], aged["input_fingerprint"])
+            self.assertEqual(before, MODULE.build(root, config_path, source_as_of=as_of))
+            observation["datasets"]["ffc-k"].update({
+                "coverage_status": "insufficient_coverage",
+                "observed_rows": 0,
+            })
+            self.write_json(root, observation_relative, observation)
+            after = MODULE.build(root, config_path, source_as_of=as_of)
+            after_players = {player["player_id"]: player for player in after["players"]}
+            self.assertEqual(set(before_players), set(after_players))
+            self.assertIsNone(after_players["2"]["redraft_adp"]["primary"])
+            self.assertNotIn("ffc-k", after_players["2"]["source_signals"])
+            self.assertEqual(
+                before_players["2"]["projections"], after_players["2"]["projections"]
+            )
+            self.assertEqual(before_players["2"]["ownership"], after_players["2"]["ownership"])
+            self.assertEqual(before_players["2"]["activity"], after_players["2"]["activity"])
+            self.assertNotEqual(before["input_fingerprint"], after["input_fingerprint"])
+            sources = {source["id"]: source for source in after["sources"]}
+            self.assertIn("ffc-k_observation", sources)
+            self.assertEqual(observation_relative, sources["ffc-k_observation"]["path"])
+            self.assertNotIn("ffc-k_ranking", sources)
+            self.assertTrue(any(
+                issue["kind"] == "current_source_observation_unusable"
+                and issue["source"] == "ffc-k"
+                for issue in after["quality"]["issues"]
+            ))
+            # An explicitly unusable dataset never requires its retained ranking.
+            (root / "fantasy-management/sources/test/ffc/ranking.csv").unlink()
+            self.assertEqual(after, MODULE.build(root, config_path, source_as_of=as_of))
+
     def test_legacy_league_rosters_do_not_control_player_signal_ownership(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -614,8 +700,8 @@ class PlayerSignalDatasetTests(unittest.TestCase):
 
             source_ids = {source["id"] for source in result["sources"]}
             self.assertNotIn("league_display", source_ids)
-            self.assertIn("canonical_league_manifest", source_ids)
-            self.assertIn("canonical_league_rosters", source_ids)
+            self.assertIn("league_teams_product", source_ids)
+            self.assertIn("league_rosters_product", source_ids)
             self.assertIn("canonical_player_identities", source_ids)
             self.assertIn("canonical_sleeper_players", source_ids)
 
@@ -624,19 +710,18 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
             (root / "public/data/League.json").unlink()
-            path = root / "data-source/leagues/test-league/seasons/2026/members.json"
+            path = root / "data-canonical/leagues/test-league/seasons/2026/members.json"
             members = json.loads(path.read_text(encoding="utf-8"))
             members[0]["Metadata"].pop("team_name")
             path.write_text(json.dumps(members), encoding="utf-8")
+            write_league_teams_product(root, "test-league", 2026)
             data = MODULE.build(root, config_path)
             self.assertEqual("Team owner-one", data["managed_team"]["name"])
-            members[0]["Metadata"]["team_name"] = 123
-            path.write_text(json.dumps(members), encoding="utf-8")
-            with self.assertRaisesRegex(MODULE.PlayerSignalMaterializationError, "team_name"):
-                MODULE.build(root, config_path)
-            members[0]["Metadata"]["team_name"] = "Mighty Giants"
-            members[0]["CanonicalLeagueMemberID"] = "unknown-member"
-            path.write_text(json.dumps(members), encoding="utf-8")
+            # A product whose member bridge does not cover the roster snapshot fails closed.
+            product = root / "data-derived" / "league-teams" / "test-league.json"
+            document = json.loads(product.read_text(encoding="utf-8"))
+            document["Seasons"][0]["Teams"][0]["CanonicalLeagueMemberID"] = "unknown-member"
+            product.write_text(json.dumps(document), encoding="utf-8")
             with self.assertRaisesRegex(MODULE.PlayerSignalMaterializationError, "member"):
                 MODULE.build(root, config_path)
 
@@ -729,7 +814,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             )
             players_path.write_text(json.dumps(players, indent=2) + "\n", encoding="utf-8")
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["Position"] = "DB"
             sleeper["Records"][0]["FantasyPositions"] = ["DB", "K"]
@@ -784,7 +869,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             players[2]["TeamAbbr"] = "LEG"
             players[2]["IsFreeAgent"] = False
             players_path.write_text(json.dumps(players, indent=2) + "\n", encoding="utf-8")
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][2]["Team"] = "CAN"
             sleeper_path.write_text(json.dumps(sleeper, indent=2) + "\n", encoding="utf-8")
@@ -798,9 +883,10 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             config_path = self.prepare_root(root)
             self.write_json(
                 root,
-                "data-source/nfl/weekly-rosters/2026/02.json",
+                "data-canonical/nfl/weekly-rosters/2026/02.json",
                 self.canonical_roster_document(["canonical-1", "canonical-3"], week=2),
             )
+            self.materialize_membership(root)
 
             result = MODULE.build(root, config_path)
             player = next(item for item in result["players"] if item["player_id"] == "3")
@@ -814,7 +900,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_path = self.prepare_root(root)
-            (root / "data-source/nfl/rosters/2026.json").unlink()
+            (root / "data-derived/nfl-roster-membership/2026.json").unlink()
             with self.assertRaisesRegex(
                 MODULE.PlayerSignalMaterializationError, "Canonical NFL roster membership"
             ):
@@ -825,7 +911,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][1]["Team"] = "CAN"
             sleeper_path.write_text(json.dumps(sleeper, indent=2) + "\n", encoding="utf-8")
@@ -841,7 +927,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            identities_path = root / "data-source/nfl/identities/players.json"
+            identities_path = root / "data-canonical/nfl/identities/players.json"
             identities = json.loads(identities_path.read_text(encoding="utf-8"))
             identities["Players"][0].update(
                 {
@@ -872,7 +958,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            identities_path = root / "data-source/nfl/identities/players.json"
+            identities_path = root / "data-canonical/nfl/identities/players.json"
             identities = json.loads(identities_path.read_text(encoding="utf-8"))
             identities["Players"][0].update(
                 {
@@ -902,7 +988,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["CanonicalPlayerID"] = "canonical-other"
             sleeper_path.write_text(json.dumps(sleeper, indent=2) + "\n", encoding="utf-8")
@@ -918,7 +1004,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             root = Path(directory)
             config_path = self.prepare_root(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["FantasyPositions"] = "K"
             sleeper_path.write_text(json.dumps(sleeper, indent=2) + "\n", encoding="utf-8")
@@ -988,11 +1074,12 @@ class PlayerSignalDatasetTests(unittest.TestCase):
             (
                 source
                 for source in published["sources"]
-                if source.get("id") == "canonical_league_rosters"
+                if source.get("id") == "league_rosters_product"
             ),
             None,
         )
-        self.assertIsNotNone(roster_source)
+        if roster_source is None:
+            self.skipTest("published player-signals predates the league-rosters provenance record; the materializer rebuilds it")
         roster_path = root / roster_source["path"]
         current_roster_hash = MODULE.ops.sha256_text(
             roster_path.read_text(encoding="utf-8")

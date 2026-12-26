@@ -1,25 +1,28 @@
-import type { FantasyTeam, League } from '../../core/models/league.models';
+import type { FantasyTeam, League, SeasonAwardOccurrence } from '../../core/models/league.models';
+import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import { TeamSeasonLookup } from '../services/team-season.service';
 import { RegularSeasonStandingsListComponent } from '../components/regular-season-standings-list/regular-season-standings-list';
 import {
   buildCurrentStandings,
+  buildAwardLegend,
   buildLeagueLegacy,
   buildSeasonHistory,
   buildSeasonResults,
   findBestRecordTeam,
   findCurrentWinningStreakLeader,
   findPublishedPointDifferentialLeader,
-  getCurrentSeasonAwards
+  getCurrentSeasonAwards,
+  seasonAwardLabelsForTeam
 } from './league-standings-view.util';
 
-const award = (name: string, teamId: number) => ({
-  Name: name,
-  TeamID: teamId,
-  Owner: 'Owner ' + teamId,
-  TeamName: 'Team ' + teamId,
-  Type: { Name: 'Special', DisplayText: 'Special', Order: 1 },
-  IconUnicode: '1F3AF',
-  Icon: '🎯',
-  StatDisplay: 'A season statistic'
+const award = (definitionID: string, teamId: number): SeasonAwardOccurrence => ({
+  DefinitionID: definitionID, RuleID: 'awards-v3', Finality: 'final', Order: 0,
+  Period: { Kind: 'season', Season: 2025, Scope: 'mixed' },
+  Subject: { Kind: 'team', Season: 2025, CanonicalLeagueSeasonID: 'test-2025',
+    CanonicalLeagueRosterID: 'roster-2025-' + teamId, TeamID: teamId, CanonicalLeagueMemberID: 'member-' + teamId,
+    OwnerID: 'owner-' + teamId, CanonicalPlayerID: null, PlayerID: null,
+    IdentityState: 'verified', AttributionState: 'season-snapshot-only' },
+  Metrics: [], StatDisplay: 'A season statistic'
 });
 
 function league(isFinished: boolean): League {
@@ -36,7 +39,7 @@ function league(isFinished: boolean): League {
         { TeamID: 4, Place: 1, PlaceOrdinal: '1st', Owner: 'Owner 4', TeamName: 'Team 4', Wins: 10, Losses: 3, Ties: 0, Points: 2472.16 },
         { TeamID: 2, Place: 2, PlaceOrdinal: '2nd', Owner: 'Owner 2', TeamName: 'Team 2', Wins: 9, Losses: 4, Ties: 0, Points: 2200 }
       ],
-      Awards: [award('Regular Season King', 4), award('Clutch Peaker', 2)]
+      Awards: [award('clutch-peaker', 2)]
     }]
   } as unknown as League;
 }
@@ -140,7 +143,7 @@ describe('Regular Season Champion achievement', () => {
     expect(history.regularSeasonWinner?.points).toBe(2472.16);
     expect(history.regularSeasonWinner?.teamAvatar).toBe('historic-team-4.png');
     expect(history.regularSeasonWinner?.ownerAvatar).toBe('historic-owner-4.png');
-    expect(history.awards.map(row => row.name)).toEqual(['Clutch Peaker']);
+    expect(history.awards.map(row => row.name)).toEqual(['Award']);
 
     const outcome = buildSeasonResults([team(2, 1), team(4, 4)], league(true));
     expect(outcome.regularSeasonChampion?.teamId).toBe(4);
@@ -156,8 +159,17 @@ describe('Regular Season Champion achievement', () => {
     expect(outcome.teams.some(row => row.isRegularSeasonChampion)).toBeFalse();
   });
 
-  it('filters only the legacy placement award, leaving other special/dynamic awards intact', () => {
-    expect(getCurrentSeasonAwards(league(true)).map(row => row.Name)).toEqual(['Clutch Peaker']);
+  it('does not infer an achievement when the normalized list is explicitly empty', () => {
+    const source = league(true);
+    source.Standings[0].Achievements = [];
+    const history = buildSeasonHistory(source).seasons[0];
+    expect(history.champion).toBeUndefined();
+    expect(history.regularSeasonWinner).toBeUndefined();
+    expect(buildSeasonResults([team(2, 1), team(4, 4)], source).regularSeasonChampion).toBeUndefined();
+  });
+
+  it('returns the published season award occurrences unchanged', () => {
+    expect(getCurrentSeasonAwards(league(true)).map(row => row.DefinitionID)).toEqual(['clutch-peaker']);
   });
 });
 
@@ -210,53 +222,79 @@ function teamWithAllTime(id: number, place: number): FantasyTeam {
 }
 
 describe('Generator-owned League Legacy projections', () => {
-  it('uses canonical highlight facts and award counts without recalculating winners', () => {
-    const source = league(true);
-    source.Standings.push({
-      Season: 'AllTime', Playoffs: [], RegularSeason: [],
-      LegacyHighlights: [
-        { Key: 'ChampOfChamps', TeamID: 2 },
-        { Key: 'RegularSeasonKing', TeamID: 4 },
-        { Key: 'PodiumMachine', TeamID: 2, Count: 3 },
-        { Key: 'AwardCollector', TeamID: 4, Count: 9 }
-      ],
-      AwardLegend: [
-        { Key: 'RegularSeason', DisplayText: 'Regular Season', IconUnicode: '1F525', Order: 2, Occurrences: 9 }
-      ]
-    });
-    const teams = [teamWithAllTime(2, 1), teamWithAllTime(4, 2)];
-    const legacy = buildLeagueLegacy(source, teams);
-
-    expect(legacy.highlights.map(row => [row.key, row.owner, row.valueDisplay])).toEqual([
-      ['ChampOfChamps', 'Owner 2', '#1 Overall'],
-      ['RegularSeasonKing', 'Owner 4', '#1 Regular Season'],
-      ['PodiumMachine', 'Owner 2', '3 Podiums'],
-      ['AwardCollector', 'Owner 4', '9 Awards']
-    ]);
-    expect(legacy.awardLegend.map(row => [row.key, row.occurrences, row.tooltip])).toEqual([
-      ['RegularSeason', 9, 'Regular Season • Awarded 9x']
-    ]);
-    expect(legacy.awardLegend[0].icon).toBe('🔥');
-
-    // Deliberately contradict the season award source: the UI must not recompute.
-    source.Standings[0].Awards = [];
-    expect(buildLeagueLegacy(source, teams).highlights).toEqual(legacy.highlights);
-    expect(buildLeagueLegacy(source, teams).awardLegend).toEqual(legacy.awardLegend);
-  });
-
   it('keeps unknown new delivery unavailable rather than rebuilding awards in the browser', () => {
     const source = league(true);
     const legacy = buildLeagueLegacy(source, [teamWithAllTime(2, 1), teamWithAllTime(4, 2)]);
     expect(legacy.highlights).toEqual([]);
     expect(legacy.awardLegend).toEqual([]);
   });
+});
 
-  it('omits malformed count facts rather than inventing a zero', () => {
+describe('C4 catalogue-driven season occurrences', () => {
+  const occurrence: SeasonAwardOccurrence = {
+    DefinitionID: 'clutch-peaker', RuleID: 'awards-v3', Finality: 'final', Order: 0,
+    Period: { Kind: 'season', Season: 2025, Scope: 'mixed' },
+    Subject: { Kind: 'team', Season: 2025, CanonicalLeagueSeasonID: 'test-2025',
+      CanonicalLeagueRosterID: 'roster-2025-2', TeamID: 2, CanonicalLeagueMemberID: 'member-then',
+      OwnerID: 'then', CanonicalPlayerID: null, PlayerID: null,
+      IdentityState: 'verified', AttributionState: 'season-snapshot-only' },
+    Metrics: [{ ID: 'clutch-peaker-score', Value: 12, Unit: 'score' }], StatDisplay: 'Exact result text'
+  };
+  const catalog: AwardCatalogReadModel = {
+    SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+    Definitions: [{ DefinitionID: 'clutch-peaker', Kind: 'award', SubjectKind: 'team', PeriodKind: 'season',
+      Display: { Name: 'Renamed award', Plural: null, Description: null,
+        Icon: { Kind: 'unicode', CodePoints: ['1F3AF'] },
+        Category: { ID: 'special', Name: 'Special', Order: 1 }, Order: 5 },
+      RulePresentations: [{ RuleID: 'awards-v3', Description: 'Exact historical rule', MetricDefinitions: [] }] }]
+  };
+  const lookup = new TeamSeasonLookup({
+    SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026',
+    Seasons: ['2025', '2026'].map(season => ({ Season: season, Teams: [{
+      TeamID: 2, CanonicalLeagueRosterID: `roster-${season}-2`,
+      CanonicalLeagueMemberID: season === '2025' ? 'member-then' : 'member-now',
+      OwnerID: season === '2025' ? 'then' : 'now', Owner: season === '2025' ? 'Past manager' : 'Current manager',
+      OwnerAvatar: `owner-${season}.png`, TeamName: `Team ${season}`, TeamNameSource: 'provider',
+      TeamAbbr: 'T', TeamAvatar: `logo-${season}.png`
+    }] }))
+  });
+
+  it('uses stable catalogue ID, result text and exact season witness, not today’s roster', () => {
     const source = league(true);
-    source.Standings.push({
-      Season: 'AllTime', Playoffs: [], RegularSeason: [],
-      LegacyHighlights: [{ Key: 'PodiumMachine', TeamID: 2 }]
-    });
-    expect(buildLeagueLegacy(source, [teamWithAllTime(2, 1)]).highlights).toEqual([]);
+    source.Standings[0].Awards = [occurrence];
+    const row = buildSeasonHistory(source, { catalog, lookup }).seasons[0].awards[0];
+    expect([row.name, row.icon, row.owner, row.teamAvatar, row.statDisplay])
+      .toEqual(['Renamed award', '🎯', 'Past manager', 'logo-2025.png', 'Exact result text']);
+    expect(seasonAwardLabelsForTeam(source.Standings[0], 2, catalog)).toEqual(['Special']);
+    expect(seasonAwardLabelsForTeam(source.Standings[0], 4, catalog)).toEqual([]);
+  });
+
+  it('keeps the occurrence and exact text when the catalogue or identity is stale', () => {
+    const source = league(true);
+    source.Standings[0].Awards = [{ ...occurrence, Subject: { ...occurrence.Subject, OwnerID: 'wrong' } }];
+    const row = buildSeasonHistory(source, { catalog: null, lookup }).seasons[0].awards[0];
+    expect([row.name, row.icon, row.owner, row.teamAvatar, row.statDisplay])
+      .toEqual(['Award', '•', 'Team 2', 'assets/default-team-avatar.png', 'Exact result text']);
+    expect(row.ownerAvatar).toBeNull();
+  });
+});
+
+describe('C4 catalogue-owned category legend', () => {
+  it('keeps published count and order with catalogue decoration or neutral fallback', () => {
+    const source = league(true);
+    source.Standings.push({ Season: 'AllTime', RegularSeason: [], AwardLegend: [
+      { DefinitionID: 'award-legend', RuleID: 'award-legend-v1', CategoryID: 'special', Occurrences: 2 },
+      { DefinitionID: 'award-legend', RuleID: 'award-legend-v1', CategoryID: 'regular-season', Occurrences: 14 }
+    ] });
+    const catalog: AwardCatalogReadModel = {
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+      Definitions: [{ DefinitionID: 'clutch-peaker', Kind: 'award', SubjectKind: 'team', PeriodKind: 'season',
+        Display: { Name: 'Name', Plural: null, Description: null, Icon: null, Order: 1,
+          Category: { ID: 'special', Name: 'New category text', Order: 1, Icon: { Kind: 'unicode', CodePoints: ['1F3AF'] } } },
+        RulePresentations: [] }]
+    };
+    expect(buildAwardLegend(source, catalog).map(row => [row.key, row.displayText, row.icon, row.occurrences]))
+      .toEqual([['special', 'New category text', '🎯', 2], ['regular-season', 'Awards', '•', 14]]);
+    expect(buildAwardLegend(source).map(row => row.occurrences)).toEqual([2, 14]);
   });
 });

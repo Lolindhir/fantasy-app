@@ -24,7 +24,7 @@ describe('LeagueActivityComponent context reuse', () => {
     let bundleSubscriptions = 0;
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
       'getLeagueWithPlayers', 'getPastSeasonsIndex', 'getTransactionsForContext',
-      'getTransactionsForSources', 'getPastDraftsRaw'
+      'getTransactionsForSources', 'getPastDraftsRaw', 'getTradeReview'
     ]);
     dataService.getLeagueWithPlayers.and.returnValue(defer(() => {
       bundleSubscriptions++;
@@ -45,6 +45,7 @@ describe('LeagueActivityComponent context reuse', () => {
       ...(paths.includes(transactionPath) ? [move('2025')] : [])
     ]));
     dataService.getPastDraftsRaw.and.returnValue(of([pastDraft]));
+    dataService.getTradeReview.and.returnValue(of(null));
     TestBed.configureTestingModule({
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
@@ -108,5 +109,21 @@ describe('LeagueActivityComponent context reuse', () => {
     expect(seen).toEqual([['2025', 0, true], ['2025', 1, false]]);
     expect(bundleSubscriptions()).toBe(1);
     subscription.unsubscribe();
+  });
+
+  it('joins the trade review by TransactionID and stays usable without the file', () => {
+    const { component, dataService } = create();
+    dataService.getTradeReview.and.returnValue(of({
+      SchemaVersion: 1, Product: 'league-trade-review', CanonicalLeagueID: 'x',
+      AsOf: { ThroughWeek: { Season: '2026', Week: 3 } },
+      Trades: [{ TransactionID: '2026', Season: '2026', Week: 1, EffectiveAt: 1, Sides: [] }]
+    }));
+    const component2 = TestBed.runInInjectionContext(() => new LeagueActivityComponent());
+    let joined: string[] = [];
+    component2.vm$.subscribe(vm => { joined = [...vm.TradeReviews.keys()]; });
+    expect(joined).toEqual(['2026']);
+    let none = -1;
+    component.vm$.subscribe(vm => { none = vm.TradeReviews.size; });
+    expect(none).toBe(0);
   });
 });

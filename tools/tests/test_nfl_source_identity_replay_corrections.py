@@ -10,10 +10,11 @@ sys.path.insert(0, str(TOOLS))
 
 from nfl_source_data_lib import common as common_mod
 from nfl_source_data_lib.materialize import materialize
+from provider_mapping_store import load_provider_mappings
 
 def _write_league_manifest(root: Path, season: int) -> None:
     """Canonical League fact that owns the current season of the NFL source layer."""
-    path = root / "data-source/leagues/test-league/manifest.json"
+    path = root / "data-canonical/leagues/test-league/manifest.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
@@ -182,7 +183,7 @@ def write_supporting_files(root: Path):
 
 
 def write_existing_identity_state(root: Path, players, mappings):
-    path = root / "data-source/nfl/identities"
+    path = root / "data-canonical/nfl/identities"
     path.mkdir(parents=True, exist_ok=True)
     (path / "players.json").write_text(
         json.dumps(
@@ -322,7 +323,7 @@ class NflSourceIdentityReplayCorrectionTests(unittest.TestCase):
 
             result = materialize(root, datasets)
             payload = json.loads(
-                (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8")
             )
             rows = {row["CanonicalPlayerID"]: row for row in payload["Players"]}
             self.assertEqual("PlayerA02", rows["NFLP-a"]["IDs"]["PFR"])
@@ -335,11 +336,7 @@ class NflSourceIdentityReplayCorrectionTests(unittest.TestCase):
                 result["audit"]["identityInvariantViolations"]["duplicateLinkProviderIDCount"],
             )
 
-            mapping_payload = json.loads(
-                (root / "data-source/nfl/identities/provider-mappings.json").read_text(
-                    encoding="utf-8"
-                )
-            )
+            mapping_payload = load_provider_mappings(root)
             pfr = {
                 (item["ExternalID"], item["CanonicalPlayerID"])
                 for item in mapping_payload["Mappings"]
@@ -419,7 +416,7 @@ class NflSourceIdentityReplayCorrectionTests(unittest.TestCase):
 
             result = materialize(root, datasets)
             payload = json.loads(
-                (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8")
+                (root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8")
             )
             row = next(item for item in payload["Players"] if item["CanonicalPlayerID"] == "NFLP-e")
             self.assertEqual("2002-08-07", row["BirthDate"])

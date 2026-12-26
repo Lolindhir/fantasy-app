@@ -11,9 +11,12 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
+from canonical_routing import mirror_data_roots  # noqa: E402
 from ci_tier import deep_only  # noqa: E402
 from nfl_source_data_lib.common import load_registry  # noqa: E402
 from nfl_source_data_lib.materialize import materialize  # noqa: E402
+from provider_mapping_store import load_provider_mappings  # noqa: E402
+from nfl_source_data_lib.identity_redirect import load_redirect_map  # noqa: E402
 from nfl_source_data_lib.phase1 import _ODDS_FIELD_NAMES  # noqa: E402
 from nfl_source_data_lib.player_profiles import _PROFILE_FIELDS  # noqa: E402
 from nfl_source_data_lib.common import CANONICAL_SCHEMA_VERSION  # noqa: E402
@@ -33,7 +36,7 @@ POSITIONS = {"QB", "RB", "WR", "TE", "FB", "K"}
 def snapshot(root: Path) -> dict[str, str]:
     """Hash all canonical NFL and source-audit outputs; raw evidence is input."""
     result = {}
-    for directory in ("data-source/nfl", "data-source/audits"):
+    for directory in ("data-source/nfl", "data-source/audits", "data-canonical/nfl"):
         for path in sorted((root / directory).rglob("*.json")):
             digest = hashlib.sha256()
             with path.open("rb") as handle:
@@ -227,7 +230,7 @@ def safe_current_odds_refresh(old: dict, new: dict) -> bool:
     return before == after
 
 
-def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=()) -> bool:
+def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=(), redirect=None) -> bool:
     """Reject ownership changes except exact confirmed season-scoped transfers.
 
     The caller must derive the allowed tuples from applicable adjudications,
@@ -243,11 +246,14 @@ def safe_current_sleeper_refresh(old: dict, new: dict, reviewed_transfers=()) ->
     if len(old_by_id) != len(before) or None in old_by_id:
         return False
     allowed = set(reviewed_transfers)
+    redirect = redirect or {}
     changes = {
         (str(player_id), record["CanonicalPlayerID"], new_by_id[player_id].get("CanonicalPlayerID"))
         for player_id, record in old_by_id.items()
         if record.get("CanonicalPlayerID") and player_id in new_by_id
         and record["CanonicalPlayerID"] != new_by_id[player_id].get("CanonicalPlayerID")
+        # An automatic duplicate merge retires the old ID behind a permanent redirect.
+        and redirect.get(record["CanonicalPlayerID"]) != new_by_id[player_id].get("CanonicalPlayerID")
     }
     rejected = changes - allowed
     print("#1756 Sleeper owner changes: " + json.dumps({
@@ -547,9 +553,8 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
         return index
 
     old_tokens = provider_index(previous)
-    relative_mapping = "data-source/nfl/identities/provider-mappings.json"
-    oldmap = json.loads((source / relative_mapping).read_text(encoding="utf-8"))
-    newmap = json.loads((root / relative_mapping).read_text(encoding="utf-8"))
+    oldmap = load_provider_mappings(source)
+    newmap = load_provider_mappings(root)
 
     def claim_intervals(rows):
         claims = defaultdict(list)
@@ -569,6 +574,16 @@ def audit_provider_mapping_and_possible_duplicates(source, root, weekly_changed,
         previous, rebuilt, oldmap, newmap, season,
     )
     replacements = {**same_owner_replacements, **reviewed_replacements}
+    # Automatic duplicate merges retire the duplicate ID behind a permanent redirect; the claim lives on
+    # under the redirect target (or stays under the duplicate), both are fine.
+    redirect = load_redirect_map(root)
+    def _redirected(claims):
+        merged = {}
+        for k, v in claims.items():
+            merged.setdefault((k[0], k[1], redirect.get(k[2], k[2])), []).extend(v)
+        return merged
+    if redirect:
+        before, after = _redirected(before), _redirected(after)
     lost_claims, reviewed_losses = _classify_mapping_losses(before, after, replacements, season)
     ordinary_refresh_losses = [row for row in reviewed_losses if row[0] not in reviewed_replacements]
     reviewed_losses = [row for row in reviewed_losses if row[0] in reviewed_replacements]
@@ -1007,7 +1022,7 @@ class LiveWeeklyObservationRefreshTests(unittest.TestCase):
 @deep_only("full real-source scratch replay (15-20 min)")
 class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
     @unittest.skipUnless(
-        (SOURCE / "data-source/nfl/identities/players.json").is_file(),
+        (SOURCE / "data-canonical/nfl/identities/players.json").is_file(),
         "Requires persisted canonical NFL sources",
     )
     def test_real_source_materialization_and_second_no_op(self):
@@ -1015,6 +1030,9 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             root = Path(scratch)
             # Real copies, NEVER hardlinks or symlinks for writable canonical data.
             shutil.copytree(SOURCE / "data-source", root / "data-source")
+            # M3a (#1618): the Combine 2024 pilot partition lives under data-canonical.
+            if (SOURCE / "data-canonical").is_dir():
+                shutil.copytree(SOURCE / "data-canonical", root / "data-canonical")
             app = root / "public/data"
             app.mkdir(parents=True)
             players = SOURCE / "public/data/Players.json"
@@ -1035,7 +1053,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             baseline = snapshot(root)
             old_rosters = {
                 (year, week): json.loads((root /
-                    f"data-source/nfl/weekly-rosters/{year}/{week:02d}.json").read_text(encoding="utf-8"))
+                    f"data-canonical/nfl/weekly-rosters/{year}/{week:02d}.json").read_text(encoding="utf-8"))
                 for year, week in TARGETS
             }
             datasets = {d.id: d for d in load_registry(root) if d.materialize}
@@ -1054,17 +1072,18 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             paths = sorted(set(baseline) | set(once))
             changed = [p for p in paths if baseline.get(p) != once.get(p)]
             fixed = {
-                "data-source/nfl/identities/players.json",
-                "data-source/nfl/identities/provider-mappings.json",
+                "data-canonical/nfl/identities/players.json",
+                "data-canonical/nfl/identities/provider-mappings.json",
                 "data-source/audits/nfl-source-data-audit.json",
             }
-            prefixes = ("data-source/nfl/weekly-rosters/", "data-source/nfl/player-stats/")
+            prefixes = ("data-canonical/nfl/weekly-rosters/", "data-canonical/nfl/player-stats/",
+                        "data-canonical/nfl/identities/provider-mappings/")
             # Current-season roster facts are mutable between provider raw
             # fetch and canonical publication. Preserve the strict identity-only
             # check when facts are equal; otherwise require unchanged ownership
             # for every continuing GSIS rather than rejecting legitimate facts.
             # Frozen historical weekly rosters below retain full field parity.
-            current_roster = "data-source/nfl/rosters/2026.json"
+            current_roster = "data-canonical/nfl/rosters/2026.json"
             if current_roster in changed:
                 old_current = json.loads((SOURCE / current_roster).read_text(encoding="utf-8"))
                 new_current = json.loads((root / current_roster).read_text(encoding="utf-8"))
@@ -1087,7 +1106,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 )
                 fixed.add(current_roster)
 
-            weekly_changed = [p for p in changed if p.startswith("data-source/nfl/weekly-rosters/")]
+            weekly_changed = [p for p in changed if p.startswith("data-canonical/nfl/weekly-rosters/")]
             weekly_filled = 0
             live_weekly_refreshes = 0
             for relative_path in weekly_changed:
@@ -1110,7 +1129,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             # isolated. Classify only the two known independently owned live
             # producer outputs, and validate their unaffected invariant fields:
             # never ignore arbitrary new changed paths or identity reassignment.
-            live_odds = "data-source/nfl/schedule-odds/2026.json"
+            live_odds = "data-canonical/nfl/schedule-odds/2026.json"
             if live_odds in changed:
                 old_odds = json.loads((SOURCE / live_odds).read_text(encoding="utf-8"))
                 new_odds = json.loads((root / live_odds).read_text(encoding="utf-8"))
@@ -1120,8 +1139,8 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 )
                 fixed.add(live_odds)
             for live_observation in (
-                "data-source/nfl/qbr-week/2026.json",
-                "data-source/nfl/player-game-long-gains/2026.json",
+                "data-canonical/nfl/qbr-week/2026.json",
+                "data-canonical/nfl/player-game-long-gains/2026.json",
             ):
                 if live_observation in changed:
                     old_obs = json.loads((SOURCE / live_observation).read_text(encoding="utf-8"))
@@ -1134,12 +1153,13 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                     print(f"#1061 live weekly observation {live_observation}: preserved_owners={obs_owners}",
                           flush=True)
                     fixed.add(live_observation)
-            live_sleeper = "data-source/nfl/platform/sleeper/players.json"
+            live_sleeper = "data-canonical/nfl/platform/sleeper/players.json"
             if live_sleeper in changed:
                 old_sleeper = json.loads((SOURCE / live_sleeper).read_text(encoding="utf-8"))
                 new_sleeper = json.loads((root / live_sleeper).read_text(encoding="utf-8"))
                 self.assertTrue(
-                    safe_current_sleeper_refresh(old_sleeper, new_sleeper, reviewed_sleeper_transfers),
+                    safe_current_sleeper_refresh(old_sleeper, new_sleeper, reviewed_sleeper_transfers,
+                                                 load_redirect_map(root)),
                     "Sleeper raw refresh re-mapped a previously owned provider ID",
                 )
                 fixed.add(live_sleeper)
@@ -1153,7 +1173,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             # canonical profile projection. Mutable profile attributes (e.g.
             # Status/LatestTeam) are not identity drift; all continuing source
             # GSIS-to-canonical assignments must remain unchanged.
-            live_profiles = "data-source/nfl/player-profiles/nflverse.json"
+            live_profiles = "data-canonical/nfl/player-profiles/nflverse.json"
             if live_profiles in changed:
                 old_profiles = json.loads((SOURCE / live_profiles).read_text(encoding="utf-8"))
                 new_profiles = json.loads((root / live_profiles).read_text(encoding="utf-8"))
@@ -1173,10 +1193,9 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             from nfl_source_data_lib.canonical_identity import identity_lookup
             from nfl_source_data_lib.common import iter_csv
             from nfl_source_data_lib.combine import _draft_index
-            new_identity = json.loads((root / "data-source/nfl/identities/players.json").read_text(
+            new_identity = json.loads((root / "data-canonical/nfl/identities/players.json").read_text(
                 encoding="utf-8"))["Players"]
-            new_mapping = json.loads((root / "data-source/nfl/identities/provider-mappings.json").read_text(
-                encoding="utf-8"))
+            new_mapping = load_provider_mappings(root)
             current_lookup = identity_lookup(new_identity)
             temporal_owner = indexed_temporal_owner_lookup(new_mapping)
             snap_raw_facts = current_snap_raw_fact_index(
@@ -1193,11 +1212,13 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                 if owner != current_lookup.get((provider, token)):
                     return None
                 return owner
-            draft_path = root / f"data-source/nfl/draft/{season}.json"
+            draft_path = root / f"data-canonical/nfl/draft/{season}.json"
             draft_index = _draft_index({season: json.loads(draft_path.read_text(encoding="utf-8"))})
             for path in changed:
-                if path == f"data-source/nfl/combine/{season}.json" or path.startswith(
-                        f"data-source/nfl/snap-counts/{season}/"):
+                if path in (f"data-source/nfl/combine/{season}.json",
+                            f"data-canonical/nfl/combine/{season}.json") or path.startswith(
+                        f"data-source/nfl/snap-counts/{season}/") or path.startswith(
+                        f"data-canonical/nfl/snap-counts/{season}/"):
                     if not (SOURCE / path).exists() or not (root / path).exists():
                         continue
                     a = json.loads((SOURCE / path).read_text(encoding="utf-8"))
@@ -1214,7 +1235,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                     print(f"#1756 current {product} identity diff: {path} safe={safe} changes={changes}", flush=True)
                     if safe:
                         fixed.add(path)
-                elif path.startswith(f"data-source/nfl/special-teams-fumble-events/{season}/"):
+                elif path.startswith(f"data-canonical/nfl/special-teams-fumble-events/{season}/"):
                     if not (SOURCE / path).exists() or not (root / path).exists():
                         continue
                     a = json.loads((SOURCE / path).read_text(encoding="utf-8"))
@@ -1236,27 +1257,39 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
 
             prior_ids = {
                 row["CanonicalPlayerID"]
-                for row in json.loads((SOURCE / "data-source/nfl/identities/players.json")
+                for row in json.loads((SOURCE / "data-canonical/nfl/identities/players.json")
                                       .read_text(encoding="utf-8"))["Players"]
             }
             replay_ids = {
                 row["CanonicalPlayerID"]
-                for row in json.loads((root / "data-source/nfl/identities/players.json")
+                for row in json.loads((root / "data-canonical/nfl/identities/players.json")
                                       .read_text(encoding="utf-8"))["Players"]
             }
             self.assertFalse(prior_ids - replay_ids, "Previously issued identities disappeared")
             print(f"#1061 newly added canonical identities={len(replay_ids - prior_ids)}", flush=True)
-            old_players = json.loads((SOURCE / "data-source/nfl/identities/players.json")
+            old_players = json.loads((SOURCE / "data-canonical/nfl/identities/players.json")
                                      .read_text(encoding="utf-8"))["Players"]
-            new_players = json.loads((root / "data-source/nfl/identities/players.json")
+            new_players = json.loads((root / "data-canonical/nfl/identities/players.json")
                                      .read_text(encoding="utf-8"))["Players"]
             impact = audit_provider_mapping_and_possible_duplicates(
                 SOURCE, root, weekly_changed, old_players, new_players, decisions, season,
             )
             self.assertFalse(impact["lost_prior_mapping_intervals"],
                              "Existing provider mapping validity was lost in source replay")
-            self.assertFalse(impact["wrong_reviewed_mapping_owners"],
-                             f"Reviewed current transfers not reflected in mappings: {impact['wrong_reviewed_mapping_owners'][:10]}")
+            # Persisted V2 (#1768) deliberately holds an owner-approved reviewed
+            # secondary token instead of transferring it: the held token must have
+            # NO active owner. Only that exact hold is exempt; every other reviewed
+            # transfer must still be reflected in the mappings.
+            held_secondary = {
+                (str(h["Provider"]), str(h["ExternalID"]), str(h["CanonicalPlayerID"]))
+                for h in first.get("reviewedSecondaryHolds") or []
+            }
+            wrong_reviewed = [
+                row for row in impact["wrong_reviewed_mapping_owners"]
+                if not (tuple(str(v) for v in row[1]) in held_secondary and not row[2])
+            ]
+            self.assertFalse(wrong_reviewed,
+                             f"Reviewed current transfers not reflected in mappings: {wrong_reviewed[:10]}")
             self.assertFalse(impact["new_conflicts_involving_new_identity"],
                              "New canonical identity appears in ambiguous provider claim")
             self.assertFalse(impact["new_identity_season_valid_provider_overlap_count"],
@@ -1265,7 +1298,7 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
                              "Existing historical mapping conflict provenance was lost")
 
             for year, week in TARGETS:
-                path = root / f"data-source/nfl/weekly-rosters/{year}/{week:02d}.json"
+                path = root / f"data-canonical/nfl/weekly-rosters/{year}/{week:02d}.json"
                 result = json.loads(path.read_text(encoding="utf-8"))
                 safe, filled = safe_frozen_enrichment(old_rosters[(year, week)], result)
                 unresolved = [
@@ -1303,6 +1336,37 @@ class HistoricalIdentityIsolatedFullReplay(unittest.TestCase):
             )
             self.assertFalse(drift, f"Second run not a no-op: {drift[:30]}")
             self.assertFalse(unexpected, f"Unexpected canonical outputs: {unexpected[:30]}")
+
+    @unittest.skipUnless(
+        (SOURCE / "data-canonical/nfl/identities/players.json").is_file(),
+        "Requires persisted canonical NFL sources",
+    )
+    def test_downstream_pwf_twp_on_persisted_source(self):
+        """PWF/TWP acceptance directly on the checked-in canonical source.
+
+        Split from the materialization replay so both run as parallel Deep
+        shards. The materialization replay (previous test) proves the persisted
+        source is a fixed point; here a fail-closed guard re-checks the
+        identity precondition PWF depends on instead of assuming it. The
+        source is only read (symlink); every write goes to the scratch root's
+        data-derived tree. Nothing leaves the scratch root.
+        """
+        with tempfile.TemporaryDirectory(prefix="nfl-1061-downstream-") as scratch:
+            root = Path(scratch)
+            mirror_data_roots(SOURCE, root)
+            shutil.copytree(SOURCE / "data-meta", root / "data-meta")
+            shutil.copytree(SOURCE / "public/requests/utils", root / "public/requests/utils")
+            # Guard: PWF-relevant rows of the target weeks must be identity
+            # resolved in the persisted source, as the replay shard requires.
+            for year, week in TARGETS:
+                path = SOURCE / f"data-canonical/nfl/weekly-rosters/{year}/{week:02d}.json"
+                records = json.loads(path.read_text(encoding="utf-8"))["Records"]
+                unresolved = [
+                    r for r in records
+                    if r.get("Position") in POSITIONS and r.get("Status") != "RET"
+                    and not r.get("CanonicalPlayerID")
+                ]
+                self.assertFalse(unresolved, f"Persisted source not materialized: {path}")
 
             # Cross-PR acceptance: #1060's historical producer is not merged,
             # so exercise its existing PWF calculation/finality primitives on

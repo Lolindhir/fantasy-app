@@ -1,0 +1,30 @@
+:host { display: block; min-width: 0; }
+
+.pr { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding-top: 12px; border-top: 1px solid rgba(148, 163, 184, 0.35); }
+.pr__head { display: flex; flex-direction: column; gap: 2px; }
+.pr__title { margin: 0; color: #475569; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; }
+.pr__chip { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #92400e; background: rgba(245, 158, 11, 0.16); border-radius: 999px; padding: 2px 8px; }
+.pr__sub, .pr__note { margin: 0; color: #64748b; font-size: 0.74rem; line-height: 1.4; }
+
+.pr-table { display: flex; flex-direction: column; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 10px; overflow: hidden; background: #fff; }
+.pr-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 64px minmax(0, 1.1fr); align-items: center; gap: 8px; padding: 7px 10px; font-size: 0.84rem; color: #0f172a; }
+.pr-row + .pr-row { border-top: 1px solid rgba(148, 163, 184, 0.22); }
+.pr-row--head { background: rgba(241, 245, 249, 0.8); color: #64748b; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.045em; }
+.pr-place { font-weight: 800; font-variant-numeric: tabular-nums; display: inline-flex; align-items: baseline; gap: 4px; }
+.pr-team { min-width: 0; overflow: hidden; }
+.pr-cell { font-variant-numeric: tabular-nums; }
+.pr-sub { margin-left: 4px; color: #94a3b8; font-size: 0.72rem; }
+.pr-delta { font-size: 0.68rem; font-weight: 800; }
+.pr-delta--pos { color: #15803d; }
+.pr-delta--neg { color: #b91c1c; }
+.pr-delta--zero { color: #94a3b8; }
+
+.pr-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; color: #64748b; font-size: 0.74rem; }
+.pr-notes li { display: flex; align-items: center; gap: 8px; }
+
+@media (max-width: 640px) {
+  .pr-row { grid-template-columns: 44px minmax(0, 1fr) 54px; }
+  .pr-cell--draft { grid-column: 2 / -1; font-size: 0.74rem; color: #64748b; }
+  .pr-cell--empty { display: none; }
+  .pr-row--head .pr-cell--draft { display: none; }
+}

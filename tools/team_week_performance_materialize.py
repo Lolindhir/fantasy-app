@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, data_meta_dir
+from data_roots import DATA_DERIVED_ROOT, data_meta_dir, league_source_dir
 from league_metadata import (data_meta_root, default_league_id, list_league_ids, load_league_metadata, validate_against_manifest)
 from team_week_performance import (
     build_team_week_performance,
@@ -97,7 +97,7 @@ def discover_finalized_weeks(
             raise ValueError(f"Invalid CanonicalLeagueID: {current_id!r}")
         metadata = load_league_metadata(current_id, metadata_root)
         manifest_path = (
-            repo_root / DATA_SOURCE_ROOT / "leagues" / current_id / "manifest.json"
+            league_source_dir(repo_root) / current_id / "manifest.json"
         )
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

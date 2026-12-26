@@ -3,6 +3,8 @@ export interface HistoricalPlayerRef {
   Name: string | null;
   Position: string | null;
   Picture: string | null;
+  /** Today's Sleeper ID of the same person (canonical identity); null when none or ambiguous; absent in data from before Issue #2061. */
+  CurrentPlayerID?: string | null;
 }
 
 export interface RawDraft {

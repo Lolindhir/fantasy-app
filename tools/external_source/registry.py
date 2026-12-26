@@ -22,7 +22,7 @@ RETENTION_POLICIES = {"latest-with-git-history"}
 LIFECYCLES = {"active", "retired"}
 PHASES = ("pre_regular_season", "regular_season", "postseason", "post_regular_season")
 PHASE_EXPECTATIONS = {"expected", "optional", "inactive"}
-# Provider keys that exist in data-source/nfl/identities/provider-mappings.json and are used here.
+# Provider keys that exist in data-canonical/nfl/identities/provider-mappings.json and are used here.
 IDENTITY_PROVIDER_KEYS = {"FantasyPros", "CBS", "Sleeper"}
 RIGHTS_KEYS = {"license", "attribution", "storage", "publication", "evidence"}
 RIGHTS_STATES = {"unknown", "allowed", "restricted", "forbidden"}

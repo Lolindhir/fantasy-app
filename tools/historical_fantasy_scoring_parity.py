@@ -16,18 +16,12 @@ from historical_fantasy_scoring import (
     score_record,
 )
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
+from league_matchup_roster_sources import matchup_path
 
 
 def _player_points_for_week(repo_root: Path, league_id: str, season: int, week: int) -> dict[str, float]:
-    path = (
-        repo_root
-        / DATA_SOURCE_ROOT / "leagues"
-        / league_id
-        / "seasons"
-        / str(season)
-        / "matchups"
-        / f"week-{week}.json"
-    )
+    path = matchup_path(repo_root, league_id, season, week)
     payload = read_json(path)
     if not isinstance(payload, list):
         raise ValueError(f"Canonical League matchup payload must be an array: {path}")
@@ -55,7 +49,7 @@ def _player_points_for_week(repo_root: Path, league_id: str, season: int, week: 
 
 
 def _player_stats_for_week(repo_root: Path, season: int, week: int) -> dict[str, dict[str, Any]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
     payload = read_json(path)
     rows = payload.get("Records") if isinstance(payload, dict) else None
     if not isinstance(rows, list):
@@ -79,7 +73,7 @@ def _special_teams_events_for_week(
     season: int,
     week: int,
 ) -> dict[str, list[dict[str, Any]]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.FUMBLE_DATASET, season, week)
     if not path.exists():
         raise ValueError(
             "Canonical special-teams fumble evidence is missing; parity cannot assume zero: "

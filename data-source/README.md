@@ -131,13 +131,13 @@ The resolver establishes person components from corroborated NFL identity eviden
 Canonical persons are stored in:
 
 ```text
-data-source/nfl/identities/players.json
+data-canonical/nfl/identities/players.json
 ```
 
 Historical provider mappings are stored in:
 
 ```text
-data-source/nfl/identities/provider-mappings.json
+data-canonical/nfl/identities/provider-mappings.json
 ```
 
 Provider mappings use season-level observation intervals. A provider ID may map to different `CanonicalPlayerID` values in non-overlapping seasons; overlapping contradictory claims fail closed and are recorded as conflicts.
@@ -163,7 +163,7 @@ data-source/providers/nflverse/combine/raw-latest.csv
 Canonical Combine data is season-partitioned at:
 
 ```text
-data-source/nfl/combine/<season>.json
+data-canonical/nfl/combine/<season>.json   (moved out of data-source by #1618 M3a (2024) and M3b (all seasons); the storage audit counts data-canonical separately)
 ```
 
 Combine identity resolves to `CanonicalPlayerID` only through an unambiguous PFR provider mapping. `player_name`, position and school are descriptive evidence and never authoritative identity joins. `cfb_id` remains provenance rather than a matching shortcut.

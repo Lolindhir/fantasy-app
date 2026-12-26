@@ -1,0 +1,86 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 1910
+architectureDecision: ADR-106
+implementationState: 'Issue #1944 (2026-12-22): SchemaVersion 3 adds SeasonValues (per side) and DirectBySeason (per asset), orders trades and tenure by the central league week (Week 0, ADR-108) and fixes the evidence window of an asset that leaves before the first scored week (Direct 0 instead of null). All-time values are unchanged (parity proven on the real league). Earlier: Issue #1910: model trade-review-v1, product data-derived/league-trade-review, App file public/data/TradeReview.json (SchemaVersion 3, Angular also accepts 2) and the Moves frontend are live. 2026-12-21: the weighting of follow-up packages was removed (Robert); the correction was finished inside v1 (documented exception, derived-models.yaml immutability).'
+
+purpose: >
+  Define the Shared Derived Data product LeagueTradeReview: for one league the neutral points account of every completed trade. It is a factual account of what every manager made of what they received, not a trade evaluation. For each side of a trade the
+  assets it received (players and draft picks) are followed through the team's canonical matchup rosters, through the chain of follow-up trades and, for picks, through the
+  draft to the drafted player. The product names no winner, grade, salary or market value (Robert, 2026-12-20: only points count).
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/league-trade-review/<CanonicalLeagueID>.json
+  models: .ai-context/manual/derived-models.yaml (trade-review-v1)
+  owner:
+    function: tools/derived_data_lib/trade_review.py compute(Inputs, model) and resolve(repo_root, CanonicalLeagueID, derived_root)
+    model: tools/derived_data_lib/models/trade_review/v1.py
+    tenureLibrary: tools/derived_data_lib/roster_tenure.py (reusable "points while on a team's roster", later reused by the draft review)
+    matchupRosterLoader: tools/league_matchup_roster_sources.py (the only reader of roster, starters and player points of the canonical matchups; preparation for #1618)
+    materializer: tools/derived_data.py materialize --product league-trade-review
+    tests: tools/tests/test_trade_review.py
+  rules:
+    - The product is consumer-neutral. A consumer file (public/data/TradeReview.json) is a later delivery by a consumer generator joined by TransactionID; consumer shapes never feed back.
+    - Inputs are only the persisted league-transactions and league-drafts products of the same derived root, the canonical matchup rosters (through the single loader), the week finality (LeagueScoredWeek, ADR-071) and data-meta. No public/data file is an input.
+    - The rules are central and league-independent (immutable trade-review-v1). The league selects a model ID per season in data-meta (Models.TradeReview); the product aggregates all seasons with one model and fails closed when the seasons choose different ones.
+    - Team identity is the provider roster ID; name and logo are looked up by the consumer in league-teams in the version of the trade season.
+    - Missing evidence is null, never 0.
+
+rules:
+  metrics:
+    TotalPoints: all league points an asset scored while it was on the receiving team's matchup roster of a league-scored week
+    StarterPoints: the part of TotalPoints scored in weeks in which the player was in the starting lineup
+    weeks: RosteredWeeks, StartedWeeks and UnknownPointWeeks (rostered but no points row; those weeks add no points and are never counted as 0)
+  weeksCounted:
+    - Only league-scored weeks count (LeagueScoredWeek of every season, ADR-071), playoffs included. The running week and later weeks do not count.
+    - The stand of the product is "through week X" (AsOf.ThroughWeek); every value is evaluated up to that week.
+  tenure:
+    - Roster membership comes from the team's canonical matchup roster of the week, never from date arithmetic.
+    - The tenure starts in the first scored week at or after the trade (for a drafted pick at or after the draft) in which the player is on the roster and ends in the first known week without him. A drop ends the chain; a later return, also to the same team, never counts.
+    - A week without a matchup partition or without the team is a gap; it neither starts nor ends a tenure and its points are unknown.
+    - A player who was never on the roster in a scored week after the trade has 0 points (Fate not-rostered) when at least one week of evidence exists; without any scored week of evidence the values are null.
+  tradeChain:
+    - Every side of a trade is computed independently of every other side; what a trade partner did with their assets later never enters a review. There is no weighting, share or winner.
+    - When a received asset is traded on (player, pick or the player a pick became), the full return of that follow-up trade is added: everything the team receives in it, also when further assets (not from this review) were added to the package. This is followed recursively without a fixed depth.
+    - Within one review every acquisition (roster, asset, acquiring transaction) counts once, however many branches of the chain lead to it (several assets of the review handed over in one trade, or branches converging on different levels). The dedup unit is the acquisition, never the player ID alone: the same player acquired in different trades with different roster periods counts for each period.
+    - The same return counts in every different original review that leads to it; the aggregated points are the yield of the connected trade chain, not the causal value of the original trade decision.
+    - A shared follow-up trade is listed once per side (FollowUps) with its full package (assets from this review are flagged InReview, added assets are not) and its full return, so shared returns are not shown as additive yields of several assets.
+    - Multi-team trades are supported; the receiver of every asset is taken from the transaction.
+  picks:
+    open: the pick is not drafted yet; Direct is null (unknown, never 0)
+    traded: the pick is traded on (chain)
+    drafted: the pick was used; the drafted player counts from the draft by the same tenure rules (DraftedPlayer names him); when the team trades him on, the chain continues from that trade (the drafted player is matched in the follow-up package like any player)
+    identity: PickKey of the transaction pick (fallback Season, Round and original owner)
+  output:
+    - Points are rounded half up to two digits at the output only; internal sums use exact hundredths.
+    - Trades are listed newest first (EffectiveAt, TransactionID). Each side has Received, Gave, FollowUps, Value, Series (value per scored week from the trade week, every acquisition once) and ThroughWeek. Value is the sum of the Direct points of every distinct acquisition of the review.
+    - SeasonValues (per side) lists TotalPoints and StarterPoints per season in which at least one chain asset of the side was on its roster (seasons after the chain ended are not listed), each the sum of the distinct acquisitions in that season; a season without matchup evidence is null, never 0. DirectBySeason (per asset) lists TotalPoints, StarterPoints, RosteredWeeks, StartedWeeks and UnknownPointWeeks only for seasons with RosteredWeeks above 0. Invariant: the seasons add up to the all-time Value and Direct (exact hundredths). Aggregation stays in the product; the frontend only displays.
+    - Trade and follow-up documents carry LeagueWeek and WeekPhase of the central Week 0 rule (league-history.yaml leagueWeek); ordering uses the same key, so a preseason trade (Week 0) is ordered before week 1.
+    - Only completed transactions (Status complete) of type trade are reviewed; other transactions only end a tenure when they drop the player.
+
+document:
+  SchemaVersion: 3   # 3 (2026-12-22): SeasonValues, DirectBySeason, LeagueWeek/WeekPhase; 2 (2026-12-21): weighting fields removed, FollowUps added. The only consumer is the Angular delivery, which accepts 2 and 3
+  Product: league-trade-review
+  fields: [CanonicalLeagueID, Models, AsOf, Trades]
+  trade: [TransactionID, Season, Week, LeagueWeek, WeekPhase, EffectiveAt, Sides]
+  side: [RosterID, Received, Gave, FollowUps, Value, SeasonValues, Series, ThroughWeek]
+  followUp: [TransactionID, Season, Week, LeagueWeek, WeekPhase, EffectiveAt, Package (assets given by the side, InReview flag), Returned (assets with Direct)]
+  asset: [Kind, Fate, PlayerID, CanonicalPlayerID, PlayerRef, PickKey, Season, DraftType, Round, OriginalOwnerRosterID, PickState, DraftedPlayer, Direct, DirectBySeason, OnwardTransactionID]
+  fate: [held, dropped, traded, left, open, not-rostered]
+  identity: CanonicalLeagueID + TransactionID + RosterID + asset identity + the selected model ID
+
+invalidation:
+  - A change of the persisted league-transactions or league-drafts products, of a canonical matchup partition, of the week finality or of the model choice in data-meta changes the product; the next write is a semantic no-op when nothing changed (byte comparison).
+  - Corrected older weeks are picked up by the weekly history run (the current pass of League Live does not write this product).
+
+limitations:
+  - A drafted player who is dropped before his first scored week and picked up again by the same team is counted, because the draft time is not week based.
+  - Trades in weeks without any matchup evidence show null values until the evidence exists.
+  - Because the full return counts for every review that leads to it, the points of different reviews overlap by design and must not be added across trades.
+  - The product measures points only; it does not judge roster fit, salary or future value.
+
+validation:
+  - Fast tests with constructed trades (tools/tests/test_trade_review.py) pin every rule (simple trade, drop, return, trade chain, extra assets in a package, open pick, the four binding review examples of 2026-12-21, converging branches, same player in different tenures, independence from the partner, missing week, unscored week, playoff week, drafted pick, drafted player traded on) plus a read-only structural guard on the committed league data.
+  - Publication (own step): the write prefix data-derived/league-trade-review only in update-history.yml, classified in workflow-publication.yaml; until then the product is not part of the restore probe (README marker pending first publication).

@@ -1,3 +1,5 @@
+import { buildNflWeekView } from '../../shared/utils/nfl-schedule-view.util';
+import type { NflScheduleReadModel } from '../../core/models/nfl-schedule.models';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -9,6 +11,8 @@ import type { Player, PlayerIdentitySummary } from '../../core/models/player.mod
 import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../../core/models/fantasy-game-context.models';
 import type { MatchupsReadModel } from '../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
+import { UPSET_CATALOG_DEFINITIONS } from '../../testing/award-catalog.fixture';
+import { parseAwardCatalog } from '../../core/models/award-catalog.models';
 import { DataService, type LeagueWithPlayers } from '../../core/services/data.service';
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
 import { TeamDetailDialogService } from '../../shared/services/team-detail-dialog.service';
@@ -47,6 +51,22 @@ function matchups(season: string, weeks: Array<{ week: number; stage: 'regular-s
         ],
         Result: state === 'final' ? { Type: 'win' as const, WinnerTeamID: 1 } : null
       }]
+    }))
+  };
+}
+
+/** Published playoff series (matchup-context product): the titles are data, so the page only formats them. */
+function withSeries(model: MatchupsReadModel, series: Array<{ match: number; round: number; title: string; legs: Array<[number, string]> }>): void {
+  model.Playoffs = {
+    SchemaVersion: 1,
+    Format: null,
+    Byes: [],
+    Series: series.map(item => ({
+      BracketSide: 'winners' as const, Match: item.match, Round: item.round, RoundCount: 2, RoundWeeks: item.legs.map(leg => leg[0]),
+      Category: 'championship' as const, Title: item.title, ShortTitle: item.title, RoundTitle: item.title, Placement: null, OverallPlaces: null,
+      Participants: [], Legs: item.legs.map(([week, id]) => ({ Week: week, FantasyMatchupID: id, CompletionState: 'final' as const, Points: [1, 2] as [number, number] })),
+      Totals: [null, null] as [number | null, number | null], LeaderTeamID: null, Margin: null, State: 'final' as const, WinnerTeamID: null, LoserTeamID: null,
+      SeriesWinProbability: null, SeriesWinProbabilityRaw: null, SeriesWinProbabilityIsDeterministic: null
     }))
   };
 }
@@ -113,6 +133,8 @@ describe('WeeksPageComponent', () => {
       'getNflTeams',
       'getMatchups',
       'getWeeklyRecaps',
+      'getAwardCatalog',
+      'getPlayerAwardHistory',
       'getPastMatchupsRaw',
       'getPastWeeklyRecapsRaw',
       'getFantasyGameContext',
@@ -122,7 +144,8 @@ describe('WeeksPageComponent', () => {
       'getFantasyGameContextHistory',
       'getNflSchedule',
       'getPastNflScheduleRaw',
-      'getTeamSeasons'
+      'getTeamSeasons',
+      'getSeasonStatistics'
     ]);
     dataService.getTeamSeasons.and.returnValue(of({
       SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026', Seasons: []
@@ -145,6 +168,10 @@ describe('WeeksPageComponent', () => {
       { week: 3, stage: 'regular-season', state: 'open' }
     ])));
     dataService.getWeeklyRecaps.and.returnValue(of(recaps('2026', [1, 2])));
+    dataService.getAwardCatalog.and.returnValue(of(parseAwardCatalog({
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test', Definitions: UPSET_CATALOG_DEFINITIONS
+    })));
+    dataService.getPlayerAwardHistory.and.returnValue(of(null));
     dataService.getPastMatchupsRaw.and.returnValue(of(matchups('2025', [
       { week: 1, stage: 'regular-season', state: 'final' },
       { week: 2, stage: 'playoffs', state: 'final' }
@@ -175,6 +202,17 @@ describe('WeeksPageComponent', () => {
         ] }
       ]
     };
+
+    it('updates NFL game status at kickoff without fantasy context or a fabricated score', () => {
+      const schedule = nflSchedule as unknown as NflScheduleReadModel;
+      const before = buildNflWeekView(schedule, 3, [], null, 'UTC', new Date('2026-10-02T16:59:59Z'))!;
+      const live = buildNflWeekView(schedule, 3, [], null, 'UTC', new Date('2026-10-02T17:00:00Z'))!;
+      expect(before.days[1].tiles[0].statusLabel).toBe('Upcoming');
+      expect(live.days[0].tiles[0].statusLabel).toBe('Final');
+      expect(live.days[1].tiles[0].statusLabel).toBe('Live');
+      expect(live.days[1].tiles[0].awayScore).toBeNull();
+      expect(live.days[1].tiles[0].homeScore).toBeNull();
+    });
 
     async function openNfl(): Promise<HTMLElement> {
       dataService.getNflSchedule.and.returnValue(of(nflSchedule));
@@ -373,15 +411,10 @@ describe('WeeksPageComponent', () => {
       { week: 16, stage: 'playoffs', state: 'final' },
       { week: 17, stage: 'playoffs', state: 'final' }
     ]);
-    for (const week of season.Weeks) {
-      const fixture = week.Matchups[0];
-      fixture.Bracket = 'championship';
-      fixture.PlayoffRound = week.Week <= 15 ? 1 : 2;
-      fixture.PlayoffRoundCount = 2;
-      fixture.PlayoffPlacement = week.Week <= 15 ? null : 1;
-      fixture.PlayoffRoundWeek = week.Week % 2 === 0 ? 1 : 2;
-      fixture.PlayoffRoundWeeks = 2;
-    }
+    withSeries(season, [
+      { match: 1, round: 1, title: 'Semifinal', legs: [[14, '2025-14'], [15, '2025-15']] },
+      { match: 2, round: 2, title: 'Final', legs: [[16, '2025-16'], [17, '2025-17']] }
+    ]);
     dataService.getPastMatchupsRaw.and.returnValue(of(season));
     const host = await create({ season: '2025' }, 'overview');
     const labels = Array.from(host.querySelectorAll('.schedule-played .week-matchup-playoff-label'))
@@ -406,10 +439,6 @@ describe('WeeksPageComponent', () => {
     ]);
     for (const [index, week] of season.Weeks.entries()) {
       const first = week.Matchups[0];
-      Object.assign(first, {
-        Bracket: 'championship', PlayoffRound: 1, PlayoffRoundCount: 2, PlayoffPlacement: null,
-        PlayoffRoundWeek: index + 1, PlayoffRoundWeeks: 2
-      });
       const second = {
         ...first,
         FantasyMatchupID: `other-${week.Week}`,
@@ -421,6 +450,10 @@ describe('WeeksPageComponent', () => {
       };
       week.Matchups = index === 0 ? [first, second] : [second, first];
     }
+    withSeries(season, [
+      { match: 1, round: 1, title: 'Semifinal', legs: [[14, '2025-14'], [15, '2025-15']] },
+      { match: 2, round: 1, title: 'Semifinal', legs: [[14, 'other-14'], [15, 'other-15']] }
+    ]);
     dataService.getPastMatchupsRaw.and.returnValue(of(season));
     const host = await create({ season: '2025' }, 'overview');
     const weeks = Array.from(host.querySelectorAll('.schedule-played .schedule-week'));
@@ -437,18 +470,137 @@ describe('WeeksPageComponent', () => {
       .map(node => node.textContent?.trim())).toEqual(['Semifinal II · 2/2', 'Semifinal I · 2/2']);
   });
 
-  it('does not display an exact playoff label for legacy or unclassified evidence', async () => {
+  it('does not display a playoff label without a published series title', async () => {
     const season = matchups('2025', [
       { week: 14, stage: 'playoffs', state: 'final' },
       { week: 15, stage: 'playoffs', state: 'final' }
     ]);
     season.Weeks[0].Matchups[0].Bracket = 'unclassified';
-    season.Weeks[1].Matchups[0].Bracket = 'championship'; // legacy label without exact round facts
+    season.Weeks[1].Matchups[0].Bracket = 'championship'; // legacy bracket metadata alone never produces a label
     dataService.getPastMatchupsRaw.and.returnValue(of(season));
     const host = await create({ season: '2025' }, 'overview');
     expect(host.querySelectorAll('.week-matchup-playoff-label').length).toBe(0);
     expect(host.querySelectorAll('.schedule-played .week-matchup').length).toBe(2);
   });
+
+  for (const mode of ['verified', 'missing', 'contradictory', 'same-owner'] as const) {
+    it('uses only the season roster witness for historical award owners (' + mode + ')', async () => {
+      const current = { ...team(1), OwnerID: 'current-owner', OwnerAvatar: '/current-owner.png' };
+      dataService.getLeagueRosterSummary.and.returnValue(of({
+        league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past',
+          Teams: [current, team(2)] } as unknown as LeagueSummary,
+        rosterPlayerIds: []
+      }));
+      const model = recaps('2025', [1]);
+      const winner = { CanonicalLeagueRosterID: 'r-old', FantasyTeamID: 1, PotentialPoints: 123 };
+      model.Weeks[0].TeamAwards = { State: 'available', BestManager: [winner], BestCoach: [] };
+      dataService.getPastWeeklyRecapsRaw.and.returnValue(of(model));
+      const roster = { TeamID: 1, CanonicalLeagueRosterID: mode === 'contradictory' ? 'wrong-roster' : 'r-old',
+        CanonicalLeagueMemberID: 'm-old', OwnerID: mode === 'same-owner' ? 'current-owner' : 'old-owner',
+        Owner: 'Historical Owner', OwnerAvatar: '/old-owner.png', TeamName: 'Historical Team',
+        TeamNameSource: 'provider' as const, TeamAbbr: 'OLD', TeamAvatar: null };
+      dataService.getTeamSeasons.and.returnValue(mode === 'missing'
+        ? throwError(() => new Error('unavailable'))
+        : of({ SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026',
+          Seasons: [{ Season: '2025', Teams: [roster] }, { Season: '2026', Teams: [{
+            ...roster, CanonicalLeagueRosterID: 'r-current', OwnerID: 'current-owner', Owner: 'Current Owner',
+            OwnerAvatar: '/current-owner.png', TeamName: 'Current Team'
+          }] }]
+        }));
+      const host = await create({ season: '2025', week: '1' });
+      const award = host.querySelector('.weekly-recap-award-winner')!;
+      expect(award.textContent).toContain('123');
+      const button = award.querySelector<HTMLButtonElement>('.weekly-recap-award-owner')!;
+      if (mode === 'verified' || mode === 'same-owner') {
+        expect(button.textContent).toContain('Historical Owner');
+        expect(button.querySelector('img')?.getAttribute('src')).toBe('/old-owner.png');
+      } else {
+        expect(button.textContent).toContain('Team 1');
+        expect(button.querySelector('img')).toBeNull();
+      }
+      expect(button.disabled).toBe(mode !== 'same-owner');
+      const dialog = TestBed.inject(TeamDetailDialogService) as jasmine.SpyObj<TeamDetailDialogService>;
+      const child = fixture.debugElement.query(By.directive(WeekRecapContentComponent)).componentInstance as WeekRecapContentComponent;
+      child.openTeamAwardWinner(winner);
+      if (mode === 'same-owner') expect(dialog.open).toHaveBeenCalledOnceWith(1);
+      else expect(dialog.open).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const mode of ['verified', 'missing', 'conflicting', 'wrong-event', 'duplicate', 'missing-team'] as const) {
+    it('uses the existing canonical history witness for historical award display (' + mode + ')', async () => {
+      const current = { ...team(1), Team: 'Current Team', TeamAbbr: 'NOW', Avatar: '/current-team.png' };
+      dataService.getLeagueRosterSummary.and.returnValue(of({
+        league: { Season: '2026', LeagueID: 'league-current', LeagueIDPrevious: 'league-past',
+          Teams: [current, team(2)] } as unknown as LeagueSummary,
+        // The historical winner is not required to be on today's roster.
+        rosterPlayerIds: mode === 'conflicting' ? ['missing-player'] : []
+      }));
+      const model = recaps('2025', [1]);
+      const entry = { PlayerID: 'missing-player', CanonicalPlayerID: 'historical-person', FantasyTeamID: 1,
+        FantasyMatchupID: '2025-1', Position: 'QB', Points: 30.5 };
+      model.Weeks[0].PlayerAwards = { State: 'available', MVP: [entry], MatchupHero: [], Heartbreaker: [], UnsungHero: [] };
+      dataService.getPastWeeklyRecapsRaw.and.returnValue(of(model));
+      const reference = { PlayerID: 'missing-player',
+        CanonicalPlayerID: mode === 'conflicting' ? 'different-person' : 'historical-person',
+        Name: 'Former Player', Position: 'QB', Picture: '/former.png', Counts: { MVP: 1 }, Total: 1,
+        Entries: [{ Season: 2025, Week: mode === 'wrong-event' ? 2 : 1, Award: 'MVP',
+          FantasyTeamID: 1, FantasyMatchupID: '2025-1', Points: 30.5 }] };
+      dataService.getPlayerAwardHistory.and.returnValue(of(mode === 'missing' ? null : {
+        SchemaVersion: 1, Awards: ['MVP'], Seasons: [{ Season: 2025, Weeks: [1] }],
+        Players: mode === 'duplicate' ? [reference, reference] : [reference]
+      }));
+      dataService.getPlayerIdentitySummaries.and.returnValue(of([{ ID: 'missing-player', Name: 'Current Player',
+        Position: 'QB', Picture: '/current.png', TeamNFL: { ID: 'KC', Name: 'Chiefs', Abv: 'KC', Logo: '/kc.png' } }]));
+      if (mode !== 'missing-team') {
+        dataService.getTeamSeasons.and.returnValue(of({
+          SchemaVersion: 1, Product: 'league-teams', CanonicalLeagueID: 'test', CurrentSeason: '2026',
+          Seasons: [{ Season: '2025', Teams: [{ TeamID: 1, CanonicalLeagueRosterID: 'old-roster',
+            CanonicalLeagueMemberID: 'old-member', OwnerID: 'old-owner', Owner: 'Old Owner',
+            OwnerAvatar: null, TeamName: 'Historical Team', TeamNameSource: 'provider', TeamAbbr: 'OLD',
+            TeamAvatar: '/historical-team.png' }] }]
+        }));
+      }
+      const host = await create({ season: '2025', week: '1' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+      expect(dataService.getPlayerAwardHistory).toHaveBeenCalledTimes(1);
+      const award = host.querySelector<HTMLButtonElement>('.weekly-recap-player-award-winner')!;
+      const known = mode === 'verified' || mode === 'missing-team';
+      expect(award.querySelector('.weekly-recap-player-copy strong')?.textContent?.trim())
+        .toBe(known ? 'Former Player' : 'Player missing-player');
+      expect(award.querySelector('.weekly-recap-player-portrait')?.getAttribute('src') ?? null)
+        .toBe(known ? '/former.png' : null);
+      expect(award.querySelector('.weekly-recap-player-nfl')).toBeNull();
+      expect(award.querySelector('.weekly-recap-player-owner')?.textContent?.trim())
+        .toBe(mode === 'missing-team' ? 'T1' : 'OLD');
+      expect(award.querySelector('.weekly-recap-player-owner-logo')?.getAttribute('src') ?? null)
+        .toBe(mode === 'missing-team' ? null : '/historical-team.png');
+      expect(award.textContent).toContain('30.5');
+      expect(award.disabled).toBe(!known);
+      const child = fixture.debugElement.query(By.directive(WeekRecapContentComponent)).componentInstance as WeekRecapContentComponent;
+      const open = spyOn(fixture.debugElement.injector.get(MatDialog), 'open').and.stub();
+      child.openAwardPlayerDetail(entry);
+      child.openRecapPlayerDetail(child.recap!.players[0]);
+      if (known) {
+        expect(open).toHaveBeenCalledTimes(2);
+        for (const [, config] of open.calls.allArgs()) {
+          expect(config?.data).toEqual(jasmine.objectContaining({
+            reduced: true,
+            identity: { ID: 'missing-player', Name: 'Former Player', Position: 'QB', Picture: '/former.png' },
+            historicalAward: jasmine.objectContaining({
+              canonicalPlayerID: 'historical-person',
+              event: jasmine.objectContaining({ Season: 2025, Week: 1, Award: 'MVP', Points: 30.5 })
+            })
+          }));
+        }
+      } else {
+        expect(open).not.toHaveBeenCalled();
+      }
+      expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+    });
+  }
 
   it('shows all known archived weeks without hiding playoffs or inventing unavailable results', async () => {
     const host = await create({ season: '2025' }, 'overview');
@@ -623,10 +775,50 @@ describe('WeeksPageComponent', () => {
     expect(open.calls.mostRecent()?.args[1]?.data).toBe(full);
   });
 
+  it('renders actual published additional awards and the MVP badge using catalogue presentation', async () => {
+    const model = recaps('2026', [1, 2]);
+    const entry = { PlayerID: 'missing-player', CanonicalPlayerID: 'canonical-player', FantasyTeamID: 1,
+      FantasyMatchupID: '2026-2', Position: 'QB', Points: 30.5 };
+    model.Weeks[1].PlayerAwards = { State: 'available', MVP: [entry], MatchupHero: [], Heartbreaker: [], UnsungHero: [],
+      'extra-award': [entry] };
+    dataService.getWeeklyRecaps.and.returnValue(of(model));
+    const definition = (id: string, name: string, order: number) => ({
+      DefinitionID: id, Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+      Display: { Name: name, Plural: null, Description: null, Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] },
+        Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: order },
+      RulePresentations: []
+    });
+    dataService.getAwardCatalog.and.returnValue(of(parseAwardCatalog({
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+      Definitions: [{ ...definition('week-mvp', 'Renamed MVP', 2), LegacyPlayerAlias: 'MVP' },
+        definition('extra-award', 'Additional Award', 1)]
+    })));
+    const host = await create();
+    const chips = Array.from(host.querySelectorAll('.weekly-recap-player-award'));
+    expect(chips.map(chip => chip.getAttribute('aria-label'))).toEqual(['Additional Award award', 'Renamed MVP award']);
+    expect(host.querySelector('.weekly-recap-mvp-badge')?.textContent).toBe('🏆');
+    expect(host.querySelector('.weekly-recap-player')?.getAttribute('aria-label')).toContain('Renamed MVP');
+    expect(dataService.getAwardCatalog).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps published recap winners when catalogue loading fails', async () => {
+    const model = recaps('2026', [1, 2]);
+    const entry = { PlayerID: 'missing-player', CanonicalPlayerID: null, FantasyTeamID: 1,
+      FantasyMatchupID: '2026-2', Position: 'QB', Points: 30.5 };
+    model.Weeks[1].PlayerAwards = { State: 'available', MVP: [entry], MatchupHero: [], Heartbreaker: [], UnsungHero: [] };
+    dataService.getWeeklyRecaps.and.returnValue(of(model));
+    dataService.getAwardCatalog.and.returnValue(throwError(() => new Error('unavailable')));
+    const host = await create();
+    expect(host.querySelector('.weekly-recap-player-award')?.getAttribute('aria-label')).toBe('Award (MVP) award');
+    expect(host.querySelector('.weekly-recap-mvp-badge')?.textContent).toBe('•');
+    expect(host.querySelector('.weekly-recap-player-award')?.textContent).toContain('30.5');
+  });
+
   it('shows a visible fallback instead of a name when a recap player no longer resolves', async () => {
     const host = await create();
 
     expect(host.querySelector('.weekly-recap-player-copy strong')?.textContent).toContain('Player missing-player');
+    expect(dataService.getAwardCatalog).not.toHaveBeenCalled();
     expect((host.querySelector('.weekly-recap-player') as HTMLButtonElement).disabled).toBeTrue();
   });
 
@@ -747,5 +939,24 @@ describe('WeeksPageComponent', () => {
 
     expect(host.querySelector('app-win-chance-bar')).toBeNull();
     expect(host.textContent).not.toContain('Upset');
+  });
+
+  it('shows a hypothetical Best Ball line per final matchup in the Week view only, and nothing without the product values', async () => {
+    const week = (points: [number, number]) => ({ Week: 1, Coverage: 'complete', LeagueMedian: 95,
+      Teams: [1, 2].map((id, i) => ({ TeamID: id, Points: points[i], OpponentID: 3 - id, OpponentPoints: 1, MatchupResult: 'W', LeagueMedian: 95, MedianResult: 'W', Coverage: 'complete' })) });
+    const stats = (points: [number, number]) => ({ SchemaVersion: 3, Season: 2026, Teams: [{ TeamID: 1 }, { TeamID: 2 }], Formats: { Model: 'm', Modes: {
+      Actual: { Weeks: [], Teams: [{ TeamID: 1 }, { TeamID: 2 }] }, BestBall: { Weeks: [week(points)], Teams: [{ TeamID: 1 }, { TeamID: 2 }] } } } });
+    dataService.getSeasonStatistics.and.returnValue(of(stats([120, 130])) as never);
+    const host = await create({ season: '2026', week: '1' });
+    const line = host.querySelector('.week-matchup-bb');
+    expect(line?.textContent).toContain('Best Ball');
+    expect(line?.textContent).toContain('120 – 130');
+    expect(line?.textContent).toContain('would have won');
+    expect(host.querySelectorAll('.week-matchup-bb').length).toBe(1);
+  });
+
+  it('shows no Best Ball line without statistics (fail-soft)', async () => {
+    const host = await create({ season: '2026', week: '1' });
+    expect(host.querySelector('.week-matchup-bb')).toBeNull();
   });
 });

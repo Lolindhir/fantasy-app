@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 from weekly_lineup_optimizer import StartingSlot
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
+from league_matchup_roster_sources import MatchupPartitionMissing, MatchupRosterSourceError, matchup_path, read_partition
 from derived_data_lib.decision_windows import DecisionWindowsError, slot_definitions, slot_eligible
 
 
@@ -24,15 +26,28 @@ def _read_json(path: Path) -> Any:
     if not path.is_file():
         raise WeekSourceNotReady(f"Required canonical source is missing: {path}")
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+        return resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
     except (OSError, json.JSONDecodeError) as exc:
+        raise WeekSourceNotReady(f"Invalid canonical source: {path}") from exc
+
+
+def _read_matchup_partition(repo_root: Path, canonical_league_id: str, season: int, week: int) -> Any:
+    """Canonical matchup rows of the week through the single partition owner, with the historical error texts of this reader."""
+    path = matchup_path(repo_root, canonical_league_id, season, week)
+    try:
+        return read_partition(path)
+    except MatchupPartitionMissing as exc:
+        raise WeekSourceNotReady(f"Required canonical source is missing: {path}") from exc
+    except MatchupRosterSourceError as exc:
         raise WeekSourceNotReady(f"Invalid canonical source: {path}") from exc
 
 
 def _league_source(repo_root: Path, league_id: str, season: int) -> tuple[Path, dict]:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", league_id):
         raise ValueError("Invalid canonical league ID")
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     league = _read_json(path)
     if not isinstance(league, dict) or league.get("CanonicalLeagueID") != league_id or league.get("Season") != season:
         raise WeekSourceNotReady(f"Canonical league/season identity mismatch: {path}")
@@ -83,7 +98,7 @@ def resolve_week_positions(
     finalized same-season roster, then consistent finalized PRIOR NFL seasons.
     Never use mutable current player profiles or unfinalized season rosters.
     """
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/weekly-rosters" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, season, week)
     payload = _read_json(path)
     if not isinstance(payload, dict) or payload.get("Season") != season or payload.get("Week") != week:
         raise WeekSourceNotReady(f"NFL weekly roster season/week mismatch: {path}")
@@ -137,8 +152,9 @@ def resolve_week_positions(
     if missing:
         # A finalized season roster is historical (not a mutable current-state
         # snapshot); its season-scoped position can fill unmatched inactive rows.
-        season_path = repo_root / DATA_SOURCE_ROOT / "nfl/rosters" / f"{season}.json"
-        if season_path.is_file():
+        season_path = canonical_routing.existing_season_partition(
+            repo_root, canonical_routing.SEASON_ROSTER_DATASET, season)
+        if season_path is not None:
             season_doc = _read_json(season_path)
             if not isinstance(season_doc, dict) or season_doc.get("Season") != season:
                 raise WeekSourceNotReady(f"NFL season roster identity mismatch: {season_path}")
@@ -162,34 +178,33 @@ def resolve_week_positions(
         # for a player who has no current-season NFL roster row (e.g. IR).
         # Match by CanonicalPlayerID and reject disagreements across years.
         historical_positions: dict[str, str] = {}
-        historical_dir = repo_root / DATA_SOURCE_ROOT / "nfl/rosters"
-        if historical_dir.is_dir():
-            for prior_path in sorted(historical_dir.glob("*.json")):
-                if not prior_path.stem.isdecimal():
+        historical_dir = canonical_routing.season_family_dir(repo_root, canonical_routing.SEASON_ROSTER_DATASET)
+        for prior_path in sorted(historical_dir.glob("*.json")):
+            if not prior_path.stem.isdecimal():
+                continue
+            prior_season = int(prior_path.stem)
+            if prior_season >= season:
+                continue
+            prior_doc = _read_json(prior_path)
+            if not isinstance(prior_doc, dict) or prior_doc.get("Season") != prior_season:
+                raise WeekSourceNotReady(f"Historical NFL roster identity mismatch: {prior_path}")
+            if prior_doc.get("Finalized") is not True:
+                continue
+            prior_rows = prior_doc.get("Records")
+            if not isinstance(prior_rows, list):
+                raise WeekSourceNotReady(f"Finalized historical NFL roster missing Records: {prior_path}")
+            for row in prior_rows:
+                if not isinstance(row, dict):
+                    raise WeekSourceNotReady(f"Invalid historical NFL roster row: {prior_path}")
+                player_id, position = row.get("CanonicalPlayerID"), row.get("Position")
+                if player_id not in missing or not isinstance(position, str) or not position.strip():
                     continue
-                prior_season = int(prior_path.stem)
-                if prior_season >= season:
-                    continue
-                prior_doc = _read_json(prior_path)
-                if not isinstance(prior_doc, dict) or prior_doc.get("Season") != prior_season:
-                    raise WeekSourceNotReady(f"Historical NFL roster identity mismatch: {prior_path}")
-                if prior_doc.get("Finalized") is not True:
-                    continue
-                prior_rows = prior_doc.get("Records")
-                if not isinstance(prior_rows, list):
-                    raise WeekSourceNotReady(f"Finalized historical NFL roster missing Records: {prior_path}")
-                for row in prior_rows:
-                    if not isinstance(row, dict):
-                        raise WeekSourceNotReady(f"Invalid historical NFL roster row: {prior_path}")
-                    player_id, position = row.get("CanonicalPlayerID"), row.get("Position")
-                    if player_id not in missing or not isinstance(position, str) or not position.strip():
-                        continue
-                    position = position.strip().upper()
-                    if player_id in historical_positions and historical_positions[player_id] != position:
-                        raise WeekSourceNotReady(
-                            f"Conflicting finalized prior-season positions for {player_id}"
-                        )
-                    historical_positions[player_id] = position
+                position = position.strip().upper()
+                if player_id in historical_positions and historical_positions[player_id] != position:
+                    raise WeekSourceNotReady(
+                        f"Conflicting finalized prior-season positions for {player_id}"
+                    )
+                historical_positions[player_id] = position
         positions.update(historical_positions)
     missing = sorted(owned - positions.keys())
     if missing:
@@ -236,10 +251,7 @@ def load_verified_week_inputs(
     """
     _, league = _league_source(repo_root, canonical_league_id, season)
     evidence = validate_final_week(repo_root, league, season, week, nfl_finality=nfl_finality)
-    matchups = _read_json(
-        repo_root / DATA_SOURCE_ROOT / "leagues" / canonical_league_id / "seasons" / str(season)
-        / "matchups" / f"week-{week}.json"
-    )
+    matchups = _read_matchup_partition(repo_root, canonical_league_id, season, week)
     if not isinstance(matchups, list) or not matchups:
         raise WeekSourceNotReady("Missing canonical fantasy team matchup rows")
     league_settings = league.get("Settings")

@@ -4,7 +4,7 @@
 
 * data-derived/nfl-player-availability/<season>.json   availability evidence (State, Available, Played), contract v2
 * data-derived/player-week-fantasy/<league>/<season>/NN.json  participation-conditional projections of the week
-* data-source/leagues/... matchups, league settings, canonical weekly NFL rosters (rostered players, positions, slots), through the
+* data-canonical/leagues/... matchups, league settings, canonical weekly NFL rosters (rostered players, positions, slots), through the
   verified week inputs of team_week_performance_sources
 * data-meta Models.InjuryImpact                          the model of the season
 
@@ -14,6 +14,8 @@ in ``UnavailableWeeks`` with its reason and never filled in. The document carrie
 joined by the consumer. Contract: .ai-context/manual/team-injury-impact.yaml.
 """
 from __future__ import annotations
+
+from derived_data_lib.product_errors import TeamInjuryImpactError  # noqa: F401 (re-export, read-free module)
 
 import hashlib
 import json
@@ -30,10 +32,6 @@ from .week_finality import resolve_week_finality
 
 PRODUCT = "team-injury-impact"
 SCHEMA_VERSION = 1
-
-
-class TeamInjuryImpactError(ValueError):
-    """Unusable or contradicting inputs (fail closed)."""
 
 
 def _digest(rows: list[Any]) -> str:

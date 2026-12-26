@@ -10,6 +10,7 @@ import type {
   PastSeasonIndexEntry,
   PastSeasonsIndex
 } from '../../core/services/data-api.service';
+import type { TradeReviewTrade, TradeReviewWeek } from '../../core/models/trade-review.models';
 import { SharedMaterialImports } from '../../shared/shared-material-imports';
 import { TransactionCardComponent } from '../../shared/components/transaction-card/transaction-card';
 import { buildMovesViewModel, getMoveCategory, type MovesFilter } from './moves-view-model.util';
@@ -55,6 +56,8 @@ export class LeagueActivityComponent {
   );
 
   loadFailed = false;
+  /** Opened by the Player Detail link (?review=1) together with tx. */
+  readonly openReviewOnLink = this.route.snapshot.queryParamMap.get('review') === '1';
   selectedFilter: MovesFilter = 'all';
   /** Set by links such as the Player Journey (?season=2025&tx=<TransactionID>); highlighted once. */
   linkedTransactionID: string | null = this.route.snapshot.queryParamMap.get('tx');
@@ -105,11 +108,22 @@ export class LeagueActivityComponent {
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
+  private readonly tradeReview$ = this.dataService.getTradeReview().pipe(
+    map(review => ({
+      byTransaction: new Map<string, TradeReviewTrade>((review?.Trades ?? []).map(trade => [trade.TransactionID, trade])),
+      throughWeek: (review?.AsOf?.ThroughWeek ?? null) as TradeReviewWeek | null
+    })),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
+
   readonly vm$ = combineLatest([
     this.selectedData$,
-    this.selectedFilter$
+    this.selectedFilter$,
+    this.tradeReview$
   ]).pipe(
-    map(([{ transactions, context, drafts, teams }, selectedFilter]) => ({
+    map(([{ transactions, context, drafts, teams }, selectedFilter, review]) => ({
+      TradeReviews: review.byTransaction,
+      ReviewThroughWeek: review.throughWeek,
       ...buildMovesViewModel(transactions, selectedFilter),
       SeasonLabel: context.SeasonLabel,
       SeasonOptions: context.SeasonOptions,

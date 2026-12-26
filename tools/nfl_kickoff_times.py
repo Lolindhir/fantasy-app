@@ -17,11 +17,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+import canonical_routing  # noqa: E402
 from derived_data_lib.nfl_games import kickoff_epoch  # noqa: E402
 
 
 def season_map(repo_root: Path, season: int) -> dict[str, str | None]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     games = json.loads(path.read_text(encoding="utf-8")).get("Games")
     if not isinstance(games, list) or not games:
         raise ValueError(f"Canonical NFL schedule {season} contains no games.")

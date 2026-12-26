@@ -17,10 +17,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
+from sleeper_slot_eligibility import slot_eligible
 from league_metadata import LeagueMetadataError, data_meta_root, load_league_metadata, model_for
 from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError
-from derived_data_lib.nfl_schedule_games import ScheduleArchiveError, build_schedule
+from derived_data_lib.nfl_schedule_canonical import ScheduleArchiveError, build_schedule
 
 from .league_lifecycle import LifecycleError, parse_instant, resolve_lifecycle
 from .models.registry import UnknownModelError, get_model
@@ -438,12 +440,6 @@ def build_base_model(
 # ---------------------------------------------------------------------------------------------------------------------
 # Fantasy Relevance and participant scoring path (port of FantasyRelevanceV2Utils / ParticipantScoringPathDecisionUtils)
 
-_FLEX_ELIGIBILITY = {
-    "FLEX": ("RB", "WR", "TE"),
-    "SUPER_FLEX": ("QB", "RB", "WR", "TE"),
-    "WRRB_FLEX": ("WR", "RB"),
-    "REC_FLEX": ("WR", "TE"),
-}
 RELEVANCE_VERSION = 3
 
 
@@ -471,14 +467,6 @@ def slot_definitions(roster_positions: Any) -> list[dict[str, Any]]:
     return result
 
 
-def slot_eligible(position: str | None, slot_type: str) -> bool:
-    if _blank(position):
-        return False
-    key = str(position).strip().upper()
-    slot = slot_type.strip().upper()
-    if slot in _FLEX_ELIGIBILITY:
-        return key in _FLEX_ELIGIBILITY[slot]
-    return key == slot
 
 
 def game_state(lock: dict[str, Any] | None, game_status: str | None, at_utc: datetime) -> str:
@@ -1040,7 +1028,7 @@ def _inputs(repo_root: Path, league_id: str, season: int, at_utc: datetime) -> d
         lifecycle = resolve_lifecycle(repo_root, league_id, season, at_utc)
     except LifecycleError as exc:
         raise DecisionWindowsError(str(exc)) from exc
-    base = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    base = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league = _read(base / "league.json", "Canonical league source")
     provider_league_id = _sleeper_mapping(league.get("ProviderMappings"), f"Canonical league '{league_id}/{season}'", "ProviderLeagueID")
     if lifecycle["LineupWeek"] is None:
@@ -1053,8 +1041,8 @@ def _inputs(repo_root: Path, league_id: str, season: int, at_utc: datetime) -> d
         population = build_population(repo_root, league_id, season)
     except (ScheduleArchiveError, PopulationError, OSError, KeyError) as exc:
         raise DecisionWindowsError(f"Decision Window input unusable: {exc}") from exc
-    identities = _read(repo_root / DATA_SOURCE_ROOT / "nfl" / "identities" / "players.json", "Canonical player identities").get("Players")
-    snapshot_path = repo_root / DATA_SOURCE_ROOT / "nfl" / "player-availability" / "espn.json"
+    identities = _read(canonical_routing.identities_path(repo_root, "players.json"), "Canonical player identities").get("Players")
+    snapshot_path = canonical_routing.availability_snapshot_path(repo_root)
     try:
         availability_snapshot = _read(snapshot_path, "Canonical player-availability snapshot") if snapshot_path.is_file() else None
     except DecisionWindowsError:

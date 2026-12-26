@@ -11,10 +11,21 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 
-from nfl_source_data_lib.current_identity_adjudications import (  # noqa: E402
+from provider_mapping_store import load_provider_mappings  # noqa: E402
+from nfl_source_data_lib.current_identity_adjudications import (
+    CARRY_FORWARD_KINDS,  # noqa: E402
+    ReviewedDecisionDrift,
     load_current_identity_adjudications,
     validate_current_identity_adjudications_against_state,
 )
+
+
+def load_one(entry: dict[str, Any]) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        CurrentIdentityAdjudicationTests._write_source(root, [entry])
+        (decision,) = load_current_identity_adjudications(root, {"NFLP-target", "NFLP-provisional"}, 2026)
+        return decision
 
 
 class CurrentIdentityAdjudicationTests(unittest.TestCase):
@@ -54,7 +65,7 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
 
     @classmethod
     def _write_source(cls, root: Path, entries: list[dict[str, Any]]) -> None:
-        path = root / "data-source/nfl/identities/current-identity-adjudications.json"
+        path = root / "data-canonical/nfl/identities/current-identity-adjudications.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps({"SchemaVersion": 1, "Adjudications": entries}, indent=2) + "\n",
@@ -85,7 +96,8 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             self.assertEqual("confirmed-unowned-provider-token", result[0]["ResolutionKind"])
             self.assertEqual([], result[0]["SourceCanonicalPlayerIDs"])
             self.assertEqual(2, len(result[0]["IndependentAnchors"]))
-            self.assertEqual([], load_current_identity_adjudications(root, {"NFLP-target"}, 2027))
+            self.assertEqual(1, len(load_current_identity_adjudications(root, {"NFLP-target"}, 2027)))
+            self.assertEqual([], load_current_identity_adjudications(root, {"NFLP-target"}, 2025))
             for mutation, message in [
                 ({"SourceCanonicalPlayerIDs": ["NFLP-provisional"]}, "must be"),
                 ({"IndependentAnchors": entry["IndependentAnchors"][:1]}, "two strong"),
@@ -131,6 +143,64 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             [decision], [{**target, "IDs": {**target["IDs"], "PFR": "WhitCo05"}}], [], 2026
         )
 
+    def test_unowned_pfr_drift_reports_outsider_but_gsis_guard_precedes_it(self) -> None:
+        decision = load_one(self._unowned())
+        target = {"CanonicalPlayerID": "NFLP-target",
+                  "IDs": {"GSIS": "00-0035891", "PFF": "61448"}}
+        third = {"CanonicalPlayerID": "third", "IDs": {"PFR": "WhitCo05"}}
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state([decision], [target, third], [], 2026)
+        self.assertEqual("reviewed-unowned-token-owner", caught.exception.reason)
+        self.assertEqual(["NFLP-target", "third"], caught.exception.affected_ids)
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], [{**target, "IDs": {"GSIS": "00-9999999"}}, third], [], 2026,
+                _isolate_reviewed_drift=True)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        # Preserve the legacy anchor-via-alias contract until coordinated
+        # activation; only isolation introduces the stricter primary guard.
+        aliased = {**target, "IDs": {"PFF": "61448"},
+                   "IDAliases": {"GSIS": ["00-0035891"]}}
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], [aliased], [], 2026)[0]["Status"])
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], [aliased], [], 2026, _isolate_reviewed_drift=True)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
+    def test_unowned_pfr_gsis_mapping_guard_precedes_local_drift(self) -> None:
+        decision = load_one(self._unowned())
+        target = {"CanonicalPlayerID": "NFLP-target",
+                  "IDs": {"GSIS": "00-0035891", "PFF": "61448"}}
+        third = {"CanonicalPlayerID": "third", "IDs": {"PFR": "WhitCo05"}}
+        mapping = {"Provider": "GSIS", "ExternalID": "00-0035891",
+                   "CanonicalPlayerID": "third",
+                   "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+        # A local PFR conflict must not hide a contradictory active GSIS
+        # interval, even when the canonical primary owner is still correct.
+        for players in ([target], [target, third]):
+            with self.subTest(players=players), self.assertRaisesRegex(
+                    ValueError, "missing verified target anchor GSIS") as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], players, [], 2026, mapping_claims=[mapping],
+                    _isolate_reviewed_drift=True)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        # Neither an earlier-only interval nor an exact target interval is
+        # an active contradictory GSIS claim in the observation season.
+        for valid in ({**mapping, "LastObservedSeason": 2025},
+                      {**mapping, "CanonicalPlayerID": "NFLP-target"}):
+            self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                [decision], [target], [], 2026, mapping_claims=[valid],
+                _isolate_reviewed_drift=True)[0]["Status"])
+            with self.assertRaises(ReviewedDecisionDrift) as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], [target, third], [], 2026, mapping_claims=[valid],
+                    _isolate_reviewed_drift=True)
+            self.assertEqual("reviewed-unowned-token-owner", caught.exception.reason)
+        # The inactive guard must not change the legacy contract.
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], [target], [], 2026, mapping_claims=[mapping])[0]["Status"])
+
     def test_confirmed_decision_is_bounded_to_exact_observation_season(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -148,7 +218,9 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             )
 
             self.assertEqual(1, len(current))
-            self.assertEqual([], expired)
+            # Reassignments are person-level decisions and carry into later seasons.
+            self.assertEqual(current, expired)
+            self.assertEqual([], load_current_identity_adjudications(root, {"NFLP-target", "NFLP-provisional"}, 2025))
             self.assertEqual("NFLP-target", current[0]["TargetCanonicalPlayerID"])
             self.assertEqual(
                 "manual.current-identity-adjudication:2026-sleeper-14071-grant-finley",
@@ -587,6 +659,85 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
                 decisions, wrong_position, [], 2026
             )
 
+    def test_override_local_drift_reports_both_sleeper_tokens_and_outsider(self) -> None:
+        decision = load_one(self._override_entry())
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {"Sleeper": "11558"}}
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], self._override_state() + [third], [], 2026)
+        self.assertEqual("reviewed-override-replacement-owner", caught.exception.reason)
+        self.assertEqual(["11376", "11558"], caught.exception.sleeper_tokens)
+        self.assertEqual(["NFLP-provisional", "NFLP-target", "NFLP-third"],
+                         caught.exception.affected_ids)
+
+        state = self._override_state()
+        state[1]["IDs"]["Tank01"] = "changed"
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state([decision], state, [], 2026)
+        self.assertEqual("reviewed-override-source-anchor-changed", caught.exception.reason)
+
+        # A SourceProvider GSIS is itself a transfer token, never a
+        # suspendable override. Missing GSIS evidence must remain hard.
+        gsis_decision = {**decision, "IndependentAnchors": [
+            {"Provider": "ESPN", "SourceProvider": "GSIS", "ExternalID": "4361994"}]}
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [gsis_decision], self._override_state() + [third], [], 2026,
+                _isolate_reviewed_drift=True)
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
+    def test_isolated_override_rejects_third_party_anchor_ownership(self) -> None:
+        decision = load_one(self._override_entry())
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {}}
+        for provider in ("ESPN", "Tank01"):
+            mapping = {"Provider": provider, "ExternalID": "4361994",
+                       "CanonicalPlayerID": "NFLP-third",
+                       "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+            for players, conflicts, claims in (
+                (self._override_state() + [{**third, "IDs": {provider: "4361994"}}], [], []),
+                (self._override_state() + [third], [], [mapping]),
+                (self._override_state() + [third], [
+                    {**mapping, "CanonicalPlayerIDs": ["NFLP-third", "NFLP-target"]}
+                ], []),
+            ):
+                with self.subTest(provider=provider, claims=claims, conflicts=conflicts):
+                    with self.assertRaises(ReviewedDecisionDrift) as caught:
+                        validate_current_identity_adjudications_against_state(
+                            [decision], players, conflicts, 2026, mapping_claims=claims,
+                            _isolate_reviewed_drift=True)
+                    self.assertEqual("reviewed-override-anchor-owner-changed", caught.exception.reason)
+                    self.assertIn("NFLP-third", caught.exception.affected_ids)
+            # A prior-season mapping is not current counterevidence.
+            for valid in ({**mapping, "LastObservedSeason": 2025},
+                          {**mapping, "CanonicalPlayerID": "NFLP-provisional"}):
+                self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                    [decision], self._override_state(), [], 2026, mapping_claims=[valid],
+                    _isolate_reviewed_drift=True)[0]["Status"])
+            # Preserve the current V1 behavior until separate activation.
+            self.assertEqual("active", validate_current_identity_adjudications_against_state(
+                [decision], self._override_state(), [], 2026, mapping_claims=[mapping])[0]["Status"])
+
+    def test_isolated_override_gsis_mapping_precedes_local_replacement_drift(self) -> None:
+        decision = load_one(self._override_entry())
+        decision["IndependentAnchors"] = [
+            {"Provider": "GSIS", "SourceProvider": "Tank01", "ExternalID": "00-0039677"}
+        ]
+        state = self._override_state()
+        state[1]["IDs"]["Tank01"] = "00-0039677"
+        third = {"CanonicalPlayerID": "NFLP-third", "IDs": {"Sleeper": "11558"}}
+        mapping = {"Provider": "GSIS", "ExternalID": "00-0039677",
+                   "CanonicalPlayerID": "NFLP-third",
+                   "FirstObservedSeason": 2025, "LastObservedSeason": 2026}
+        for players in (state, state + [third]):
+            with self.assertRaisesRegex(ValueError, "override GSIS anchor/owner changed") as caught:
+                validate_current_identity_adjudications_against_state(
+                    [decision], players, [], 2026, mapping_claims=[mapping],
+                    _isolate_reviewed_drift=True)
+            self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        self.assertEqual("active", validate_current_identity_adjudications_against_state(
+            [decision], state, [], 2026, mapping_claims=[{**mapping, "LastObservedSeason": 2025}],
+            _isolate_reviewed_drift=True)[0]["Status"])
+
     # --- Issue #1779: stale-temporal-mapping-retirement (mapping-only) ---------
     @classmethod
     def _stale(cls, provider: str = "ESPN") -> dict[str, Any]:
@@ -694,6 +845,34 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             with self.subTest(label), self.assertRaises(ValueError):
                 run(mutate)
 
+    def test_isolated_stale_mapping_local_drift_preserves_structural_guards(self) -> None:
+        decision = self._stale_decision()
+        players, conflicts, claims = self._stale_state()
+        players[0]["IDs"]["ESPN"] = "556"
+        with self.assertRaises(ReviewedDecisionDrift) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims,
+                _isolate_reviewed_drift=True,
+            )
+        self.assertEqual("reviewed-stale-mapping-target-changed", caught.exception.reason)
+        # Simultaneous historical interval drift may not be hidden by that
+        # local conflict. The materializer must fail rather than retire it.
+        claims[0]["FirstObservedSeason"] = 2025
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=claims,
+                _isolate_reviewed_drift=True,
+            )
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+        players, conflicts, claims = self._stale_state(conflict=False)
+        players[0]["IDs"]["ESPN"] = "556"
+        with self.assertRaises(ValueError) as caught:
+            validate_current_identity_adjudications_against_state(
+                [decision], players, conflicts, 2026, mapping_claims=[],
+                _isolate_reviewed_drift=True,
+            )
+        self.assertNotIsInstance(caught.exception, ReviewedDecisionDrift)
+
     def test_stale_mapping_builder_keeps_graph_and_retires_only_the_stale_interval(self) -> None:
         from nfl_source_data_lib.identity import _apply_current_adjudications
         from nfl_source_data_lib.provider_mappings import _retire_transferred_claims
@@ -739,15 +918,147 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
         # Replay on the corrected state changes nothing.
         self.assertEqual([], _retire_transferred_claims(provider_claims, [], [], 2026))
 
+    @classmethod
+    def _split(cls, **overrides: Any) -> dict[str, Any]:
+        value = cls._entry(
+            adjudication_id="2026-split",
+            assignments=[
+                {"Provider": "ESB", "ExternalID": "ESB1"},
+                {"Provider": "NFL", "ExternalID": "N1"},
+                {"Provider": "OTC", "ExternalID": "O1"},
+                {"Provider": "GSIS", "ExternalID": "00-0000001"},
+            ],
+        )
+        value["ReviewedSourceBridge"] = {
+            "Source": "nflverse.players",
+            "GSIS": "00-0000001",
+            "Provider": "ESB",
+            "ExternalID": "ESB1",
+            "SplitScope": "exact-two-party-conflicts",
+        }
+        value.update(overrides)
+        return value
+
+    def test_provider_only_split_loader_is_bounded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            known = {"NFLP-target", "NFLP-provisional"}
+            self._write_source(root, [self._split()])
+            self.assertEqual(1, len(load_current_identity_adjudications(root, known, 2026)))
+            bad_scope = self._split()
+            bad_scope["ReviewedSourceBridge"] = {**bad_scope["ReviewedSourceBridge"], "SplitScope": "any"}
+            no_core = self._split(ProviderAssignments=[
+                {"Provider": "ESB", "ExternalID": "ESB1"}, {"Provider": "GSIS", "ExternalID": "00-0000001"}])
+            foreign = self._split()
+            foreign["ProviderAssignments"] = foreign["ProviderAssignments"] + [
+                {"Provider": "Sleeper", "ExternalID": "1"}]
+            for entry in (bad_scope, no_core, foreign):
+                self._write_source(root, [entry])
+                with self.assertRaisesRegex(ValueError, "provider-only split"):
+                    load_current_identity_adjudications(root, known, 2026)
+
+    def test_provider_only_split_state_accepts_only_exact_two_party_conflicts(self) -> None:
+        target = {"CanonicalPlayerID": "NFLP-target", "IDs": {"GSIS": "00-0000001"}, "IDAliases": {}}
+        shell = {"CanonicalPlayerID": "NFLP-provisional",
+                 "IDs": {"ESB": "ESB1", "NFL": "N1", "OTC": "O1"}, "IDAliases": {}}
+        decision = load_one(self._split())
+        pair = ["NFLP-target", "NFLP-provisional"]
+
+        def conflict(token, members):
+            return {"Provider": token[0], "ExternalID": token[1], "CanonicalPlayerIDs": members,
+                    "FirstObservedSeason": 2026, "LastObservedSeason": 2026, "Status": "ambiguous"}
+
+        two_party = [conflict(("GSIS", "00-0000001"), pair), conflict(("ESB", "ESB1"), pair)]
+        statuses = validate_current_identity_adjudications_against_state(
+            [decision], [target, shell], two_party, 2026)
+        self.assertEqual("active", statuses[0]["Status"])
+        third = [conflict(("GSIS", "00-0000001"), pair + ["NFLP-third"])]
+        with self.assertRaisesRegex(ValueError, "conflicted"):
+            validate_current_identity_adjudications_against_state([decision], [target, shell], third, 2026)
+        # Without the split scope the same exact two-party GSIS conflict stays rejected.
+        plain = self._split()
+        del plain["ReviewedSourceBridge"]["SplitScope"]
+        plain["ProviderAssignments"] = plain["ProviderAssignments"][:3]
+        with self.assertRaisesRegex(ValueError, "conflicted"):
+            validate_current_identity_adjudications_against_state(
+                [load_one(plain)], [target, shell], two_party, 2026)
+
+    def test_provider_only_split_state_rejects_third_party_on_any_token_and_gsis_source(self) -> None:
+        target = {"CanonicalPlayerID": "NFLP-target", "IDs": {"GSIS": "00-0000001"}, "IDAliases": {}}
+        shell = {"CanonicalPlayerID": "NFLP-provisional",
+                 "IDs": {"ESB": "ESB1", "NFL": "N1", "OTC": "O1"}, "IDAliases": {}}
+        decision = load_one(self._split())
+        pair = ["NFLP-target", "NFLP-provisional"]
+
+        def conflict(token, members):
+            return {"Provider": token[0], "ExternalID": token[1], "CanonicalPlayerIDs": members,
+                    "FirstObservedSeason": 2026, "LastObservedSeason": 2026, "Status": "ambiguous"}
+
+        # A third owner on a non-anchor assigned token is rejected.
+        third_on_nfl = [conflict(("NFL", "N1"), pair + ["NFLP-third"])]
+        with self.assertRaisesRegex(ValueError, "unexpected owner/conflict"):
+            validate_current_identity_adjudications_against_state(
+                [decision], [target, shell], third_on_nfl, 2026)
+        # A shell that gained a GSIS is no provider-only source any more.
+        gained = {**shell, "IDs": {**shell["IDs"], "GSIS": "00-0000009"}}
+        with self.assertRaises(ValueError):
+            validate_current_identity_adjudications_against_state(
+                [decision], [target, gained], [], 2026)
+
+    def test_gsis_split_tokens_are_resolved_in_persisted_state(self) -> None:
+        mappings = load_provider_mappings(ROOT)
+        cases = {
+            "NFLP-b5ae9689506d83179401": ("GSIS", "00-0040946"),
+            "NFLP-086689fb7232091d55fd": ("GSIS", "00-0040531"),
+            "NFLP-cba068350814eee48346": ("GSIS", "00-0041403"),
+        }
+        for target, token in cases.items():
+            owners = {
+                m["CanonicalPlayerID"]
+                for m in mappings["Mappings"]
+                if (m["Provider"], m["ExternalID"]) == token and m["FirstObservedSeason"] <= 2026 <= m["LastObservedSeason"]
+            }
+            self.assertEqual({target}, owners)
+            self.assertFalse([
+                c for c in mappings["Conflicts"] if (c["Provider"], c["ExternalID"]) == token
+            ])
+        decisions = json.loads(
+            (ROOT / "data-canonical/nfl/identities/current-identity-adjudications.json").read_text(encoding="utf-8")
+        )["Adjudications"]
+        for decision in (d for d in decisions if "SplitScope" in d.get("ReviewedSourceBridge", {})):
+            target = decision["TargetCanonicalPlayerID"]
+            for a in decision["ProviderAssignments"]:
+                owners = {
+                    m["CanonicalPlayerID"] for m in mappings["Mappings"]
+                    if (m["Provider"], m["ExternalID"]) == (a["Provider"], a["ExternalID"])
+                    and m["FirstObservedSeason"] <= 2026 <= m["LastObservedSeason"]
+                }
+                self.assertEqual({target}, owners, a)
+
+    def test_phil_bates_pfr_token_is_mapping_only_and_conflict_free(self) -> None:
+        mappings = load_provider_mappings(ROOT)
+        owners = {
+            (m["CanonicalPlayerID"], m["FirstObservedSeason"], m["LastObservedSeason"])
+            for m in mappings["Mappings"]
+            if m["Provider"] == "PFR" and m["ExternalID"] == "BatePh00"
+        }
+        self.assertEqual({("NFLP-1099b536241fb80e2975", 2026, 2026)}, owners)
+        self.assertFalse(
+            [c for c in mappings["Conflicts"] if c["Provider"] == "PFR" and c["ExternalID"] == "BatePh00"]
+        )
+        # Mapping-only: the placeholder keeps its own ESB token and both records still exist.
+        placeholder = {
+            m["ExternalID"]
+            for m in mappings["Mappings"]
+            if m["CanonicalPlayerID"] == "NFLP-a38946a1a26f7ab3ba63" and m["Provider"] == "ESB"
+        }
+        self.assertEqual({"BAT138483"}, placeholder)
+
     def test_repository_source_is_valid_against_current_identity_state(self) -> None:
         players = json.loads(
-            (ROOT / "data-source/nfl/identities/players.json").read_text(encoding="utf-8-sig")
+            (ROOT / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8-sig")
         ).get("Players", [])
-        mappings = json.loads(
-            (ROOT / "data-source/nfl/identities/provider-mappings.json").read_text(
-                encoding="utf-8-sig"
-            )
-        )
+        mappings = load_provider_mappings(ROOT)
         conflicts = mappings.get("Conflicts", [])
         known_ids = {
             str(item.get("CanonicalPlayerID") or "")
@@ -755,14 +1066,19 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             if str(item.get("CanonicalPlayerID") or "")
         }
         payload = json.loads(
-            (ROOT / "data-source/nfl/identities/current-identity-adjudications.json").read_text(
+            (ROOT / "data-canonical/nfl/identities/current-identity-adjudications.json").read_text(
                 encoding="utf-8"
             )
         )
 
         decisions = load_current_identity_adjudications(ROOT, known_ids, 2026)
         self.assertEqual(len(payload["Adjudications"]), len(decisions))
-        self.assertEqual([], load_current_identity_adjudications(ROOT, known_ids, 2027))
+        later = load_current_identity_adjudications(ROOT, known_ids, 2027)
+        self.assertEqual(
+            sorted(d["AdjudicationID"] for d in decisions if d["ResolutionKind"] in CARRY_FORWARD_KINDS),
+            sorted(d["AdjudicationID"] for d in later),
+        )
+        self.assertEqual([], load_current_identity_adjudications(ROOT, known_ids, 2025))
 
         statuses = validate_current_identity_adjudications_against_state(
             decisions, players, conflicts, 2026, mapping_claims=mappings.get("Mappings", [])
@@ -775,6 +1091,19 @@ class CurrentIdentityAdjudicationTests(unittest.TestCase):
             {row["Status"] for row in statuses} <= {"active", "superseded-by-upstream"},
             statuses,
         )
+
+    def test_carried_decisions_of_different_seasons_must_agree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = self._unowned()
+            second = dict(self._unowned(), AdjudicationID="2027-pfr-unowned", Season=2027,
+                          TargetCanonicalPlayerID="NFLP-other")
+            self._write_source(root, [first, second])
+            with self.assertRaisesRegex(ValueError, "different players across seasons"):
+                load_current_identity_adjudications(root, {"NFLP-target", "NFLP-other"}, 2027)
+
+    def test_stale_mapping_kind_is_not_carried_forward(self) -> None:
+        self.assertNotIn("stale-temporal-mapping-retirement", CARRY_FORWARD_KINDS)
 
 
 if __name__ == "__main__":

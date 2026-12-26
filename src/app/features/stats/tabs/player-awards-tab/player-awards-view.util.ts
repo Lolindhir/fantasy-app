@@ -1,6 +1,7 @@
 import type { PlayerAwardHistoryPlayer, PlayerAwardHistoryReadModel, PlayerAwardKey } from '../../../../core/models/player-award-history.models';
 import type { PlayerIdentitySummary } from '../../../../core/models/player.models';
-import { PLAYER_AWARD_DISPLAY } from '../../../../shared/utils/player-award-view.util';
+import { playerAwardHistoryKeys, playerAwardHistoryPresentations } from '../../../../shared/utils/player-award-view.util';
+import type { AwardCatalogReadModel, WeeklyPlayerAwardPresentation } from '../../../../core/models/award-catalog.models';
 
 export const ALL_TIME = 'all-time';
 
@@ -22,6 +23,7 @@ export interface PlayerAwardRow {
 export interface PlayerAwardsView {
   /** Season ids in the file, newest first; the all-time view is separate. */
   seasons: string[];
+  columns: WeeklyPlayerAwardPresentation[];
   rows(season: string): PlayerAwardRow[];
 }
 
@@ -29,7 +31,7 @@ export interface PlayerAwardsView {
  * Joins the generator's rankings (all-time Players, per-season Seasons[].Players) with the current player records.
  * Nothing is counted or ranked here: order and counts come from the generator; ties share a rank number by equal totals.
  */
-export function buildPlayerAwardsView(history: PlayerAwardHistoryReadModel | null | undefined, players: readonly PlayerIdentitySummary[]): PlayerAwardsView {
+export function buildPlayerAwardsView(history: PlayerAwardHistoryReadModel | null | undefined, players: readonly PlayerIdentitySummary[], catalog: AwardCatalogReadModel | null = null): PlayerAwardsView {
   const currentById = new Map(players.map(player => [String(player.ID), player]));
   const refById = new Map<string, PlayerAwardHistoryPlayer>((history?.Players ?? []).map(player => [String(player.PlayerID), player]));
 
@@ -67,8 +69,9 @@ export function buildPlayerAwardsView(history: PlayerAwardHistoryReadModel | nul
 
   return {
     seasons: [...bySeason.keys()].sort((a, b) => Number(b) - Number(a)),
+    columns: playerAwardHistoryPresentations(catalog, playerAwardHistoryKeys(history)),
     rows: season => (season === ALL_TIME ? allTime : bySeason.get(season) ?? [])
   };
 }
 
-export const AWARD_COLUMNS = PLAYER_AWARD_DISPLAY;
+

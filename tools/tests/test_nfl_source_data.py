@@ -218,7 +218,7 @@ class NflSourceDataTests(unittest.TestCase):
             self.assertEqual("birthdate_conflict_with_nflverse_players", conflict["Reason"])
             self.assertIn("Sleeper", conflict["SuppressedIDs"])
 
-            canonical = json.loads((root / "data-source/nfl/identities/players.json").read_text())
+            canonical = json.loads((root / "data-canonical/nfl/identities/players.json").read_text())
             self.assertEqual(common_mod.CANONICAL_SCHEMA_VERSION, canonical["SchemaVersion"])
             self.assertEqual("CanonicalPlayerID", canonical["IdentityPolicy"]["InternalKey"])
             self.assertEqual("fantasy-app", canonical["IdentityPolicy"]["CanonicalPlayerIDNamespace"])
@@ -237,7 +237,7 @@ class NflSourceDataTests(unittest.TestCase):
             self.assertTrue(all("CanonicalPlayerID" in row for row in canonical["Players"]))
             self.assertTrue(all("NFLPlayerID" not in row for row in canonical["Players"]))
 
-            draft = json.loads((root / "data-source/nfl/draft/2025.json").read_text())
+            draft = json.loads((root / "data-canonical/nfl/draft/2025.json").read_text())
             self.assertEqual(by_sleeper["S1"]["CanonicalPlayerID"], draft["Picks"][0]["CanonicalPlayerID"])
             self.assertNotIn("NFLPlayerID", draft["Picks"][0])
             self.assertEqual(1, draft["Picks"][0]["PositionInRound"])
@@ -460,7 +460,7 @@ class NflPbpHistoricalFranchiseSourceAuditTests(unittest.TestCase):
         ):
             with self.subTest(season=season), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                schedule = root / f"data-source/nfl/schedules/{season}.json"
+                schedule = root / f"data-canonical/nfl/schedules/{season}.json"
                 schedule.parent.mkdir(parents=True)
                 schedule.write_text(json.dumps({
                     "SchemaVersion": 2,
@@ -567,7 +567,7 @@ class NflPbpCurrentSourceTests(unittest.TestCase):
 
     @staticmethod
     def _identity_schedule(root):
-        path = root / "data-source/nfl/schedules/2026.json"
+        path = root / "data-canonical/nfl/schedules/2026.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({
             "SchemaVersion": 2, "Season": 2026,
@@ -636,7 +636,7 @@ class NflPbpCurrentSourceTests(unittest.TestCase):
             self.assertFalse(manifest["SourceCompletenessCertified"])
             self.assertNotIn("PBPMetricMVPCount", manifest["Audit"])
             self.assertFalse((root / "data-derived").exists())
-            self.assertFalse((root / "data-source/nfl/player-stats").exists())
+            self.assertFalse((root / "data-canonical/nfl/player-stats").exists())
 
     def test_original_source_identity_rejects_unknown_game_context_and_duplicate_play(self):
         cases = (
@@ -829,7 +829,7 @@ class NflPbpHistoricalReconciliationTests(unittest.TestCase):
 
     @staticmethod
     def _root(root, years):
-        base = root / "data-source/nfl/schedules"
+        base = root / "data-canonical/nfl/schedules"
         base.mkdir(parents=True)
         for year in years:
             (base / f"{year}.json").write_text("{}")

@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from derived_data_lib.nfl_games import build_nfl_games
 
 EXIT_DIFFERENT = 3
@@ -35,10 +36,10 @@ def materialize(
     out_root: Path | None = None,
     write: bool = False,
 ) -> dict:
-    source = repo_root / DATA_SOURCE_ROOT / "nfl"
     inputs = [
-        _load(source / name / f"{season}.json")
-        for name in ("schedules", "game-finality", "schedule-odds")
+        _load(canonical_routing.season_partition_path(repo_root, dataset, season))
+        for dataset in (canonical_routing.SCHEDULE_DATASET, canonical_routing.FINALITY_DATASET,
+                        canonical_routing.ODDS_DATASET)
     ]
     document = build_nfl_games(*inputs)
     target = (out_root or (repo_root / DATA_DERIVED_ROOT)) / "nfl-games" / f"{season}.json"
@@ -63,7 +64,7 @@ def materialize(
 
 
 def discover_seasons(repo_root: Path) -> list[int]:
-    base = repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules"
+    base = canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET)
     seasons = sorted({int(p.stem) for p in base.glob("*.json") if p.stem.isdigit()})
     if not seasons:
         raise ValueError("No canonical NFL schedule seasons discovered")

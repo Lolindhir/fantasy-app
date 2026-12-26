@@ -35,21 +35,26 @@ class LeagueMetadataLoaderTests(unittest.TestCase):
         (directory / "metadata.json").write_text(json.dumps(data), encoding="utf-8")
 
     def test_repository_metadata_is_valid_and_matches_manifest(self) -> None:
-        manifest = json.loads((REPO_ROOT / "data-source/leagues" / LEAGUE / "manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((REPO_ROOT / "data-canonical/leagues" / LEAGUE / "manifest.json").read_text(encoding="utf-8"))
         lm.validate_against_manifest(real_metadata(), manifest)
 
     def test_models_cap_deadline_and_legacy_paths_are_retired(self) -> None:
         meta = real_metadata()
-        manifest = json.loads((REPO_ROOT / "data-source/leagues" / LEAGUE / "manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((REPO_ROOT / "data-canonical/leagues" / LEAGUE / "manifest.json").read_text(encoding="utf-8"))
         current = int(manifest["CurrentCanonicalLeagueSeasonID"].rsplit("-", 1)[1])
         self.assertTrue(all(lm.cap_deadline(meta, current)))
         for kind, expected in (("Salary", "salary-v1"), ("SalaryCap", "salary-cap-v1"), ("Grading", "grading-v1"),
-                               ("Standings", "standings-v1"), ("Awards", "awards-v3"), ("Lifecycle", "lifecycle-v1"), ("Repairability", "repairability-v1"), ("TeamRange", "team-range-v1"), ("WinProb", "win-prob-v1"), ("RosterCap", "roster-cap-v1"), ("AutoCut", "auto-cut-v1"), ("SeasonStats", "season-stats-v1"), ("Rivalry", "rivalry-v2"), ("WeeklyRecap", "weekly-recap-v2"), ("ScheduleOutlook", "schedule-outlook-v3")):
+                               ("Standings", "standings-v1"), ("Awards", "awards-v4"), ("Repairability", "repairability-v1"), ("TeamRange", "team-range-v1"), ("RosterCap", "roster-cap-v1"), ("AutoCut", "auto-cut-v1"), ("SeasonStats", "season-stats-v1"), ("Rivalry", "rivalry-v3"), ("WeeklyRecap", "weekly-recap-v2"), ("ScheduleOutlook", "schedule-outlook-v3")):
             for season in meta["Seasons"]:
                 self.assertEqual(expected, lm.model_for(meta, season, kind))
+        for season in meta["Seasons"]:
+            self.assertIn(lm.model_for(meta, season, "Lifecycle"), ("lifecycle-v1", "lifecycle-v2"))
+        # win-prob-v2 (playoff series chance) is chosen from 2026 on; earlier seasons keep the unchanged v1 numbers.
+        for season in meta["Seasons"]:
+            self.assertEqual("win-prob-v2" if int(season) >= 2026 else "win-prob-v1", lm.model_for(meta, season, "WinProb"))
         self.assertFalse((REPO_ROOT / "public/data/Metadata.json").exists())
         self.assertFalse((REPO_ROOT / "public/data/Metadata.ai-doc.yaml").exists())
-        self.assertFalse((REPO_ROOT / "data-source/leagues/_bootstrap").exists())
+        self.assertFalse((REPO_ROOT / "data-canonical/leagues/_bootstrap").exists())
         self.assertFalse((REPO_ROOT / "public/requests/config.ps1").exists())
 
     def test_multiple_leagues_are_iterated(self) -> None:
@@ -95,7 +100,7 @@ class LeagueMetadataLoaderTests(unittest.TestCase):
 
     def test_manifest_season_without_model_choice_fails(self) -> None:
         meta = copy.deepcopy(real_metadata())
-        manifest = json.loads((REPO_ROOT / "data-source/leagues" / LEAGUE / "manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((REPO_ROOT / "data-canonical/leagues" / LEAGUE / "manifest.json").read_text(encoding="utf-8"))
         del meta["Seasons"]["2024"]
         with self.assertRaises(lm.LeagueMetadataError):
             lm.validate_against_manifest(meta, manifest)

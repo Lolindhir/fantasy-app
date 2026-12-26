@@ -1,0 +1,215 @@
+<ng-container *ngIf="variant === 'mini'">
+  <div class="pb-mini" data-playoff-bracket="mini">
+    <header class="pb-mini-head">
+      <span class="pb-mini-title">Playoffs<ng-container *ngIf="mini.heading"> · {{ mini.heading }}</ng-container></span>
+      <a routerLink="/standings" class="pb-mini-link" data-mini-link>Bracket ›</a>
+    </header>
+    <section *ngFor="let section of mini.sections" class="pb-mini-section" [attr.data-mini-section]="section.key">
+      <h3 class="pb-mini-section-title">
+        <img *ngIf="section.key === 'championship'" class="pb-mini-ring" [src]="ringSrc" alt="" />
+        <span>{{ section.title }}</span>
+        <strong *ngIf="section.key === 'championship' && mini.champion as champion" class="pb-mini-champion">{{ champion.TeamAbbr || champion.Team }}</strong>
+      </h3>
+      <div class="pb-mini-grid" [style.--pb-mini-columns]="section.columns.length">
+        <div *ngFor="let column of section.columns" class="pb-mini-column" [class.pb-mini-column--current]="column.isCurrent">
+          <p *ngIf="section.key === 'championship'" class="pb-mini-colhead"><img *ngIf="column.decidesChampion" class="pb-mini-ring pb-mini-ring--column" [src]="ringSrc" alt="" />{{ column.title }}<small>{{ column.weeksLabel }}</small></p>
+          <article *ngFor="let series of column.series; trackBy: trackSeries" class="pb-mini-series" [attr.data-series]="series.id">
+            <p *ngIf="section.key === 'consolation' || series.category !== 'championship'" class="pb-mini-caption">{{ series.title }}<small *ngIf="section.key === 'consolation'">{{ series.weeksLabel }}</small></p>
+            <div class="pb-mini-box">
+              <div *ngFor="let side of series.sides" class="pb-mini-side" [class.pb-mini-side--strong]="isStrong(series, side)" [class.pb-mini-side--weak]="isWeak(series, side)">
+                <span class="pb-seed">{{ side.seed !== null ? side.seed : '' }}</span>
+                <app-team-identity *ngIf="side.team; else miniPlaceholder" class="pb-identity" [team]="side.team" [elements]="logoAbbr" size="small" [interactive]="false"></app-team-identity>
+                <ng-template #miniPlaceholder><span class="pb-placeholder">{{ side.placeholder || 'TBD' }}</span></ng-template>
+                <span class="pb-total">{{ showTotals(series) && side.total !== null ? points(side.total) : '–' }}</span>
+              </div>
+              <div *ngIf="series.stakes.length > 0" class="pb-stakes pb-stakes--mini" data-stakes>
+                <div *ngFor="let stake of series.stakes" class="pb-stake" [class.pb-stake--win]="stake.who === 'W'" [attr.data-stake]="stake.who">
+                  <span class="pb-stake-who">{{ stake.who }}</span>
+                  <span *ngIf="stake.advance" class="pb-chip pb-chip--next">→ {{ stake.advance }}</span>
+                  <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
+                  <span *ngFor="let draft of stake.drafts" class="pb-chip pb-chip--draft" [style.background]="draft.color" [attr.title]="draft.typeName + ' draft position ' + draft.position">{{ draft.typeName + ' #' + draft.position }}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+    <a *ngIf="mini.truncated" routerLink="/standings" class="pb-mini-more" data-mini-more>All rounds ›</a>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="variant === 'compact'">
+  <div class="pb-compact" data-playoff-bracket="compact">
+    <section *ngFor="let round of compactRounds(view.rounds); trackBy: trackRound" class="pb-compact-round">
+      <h3 class="pb-compact-heading">
+        <span>{{ round.title }}</span><span class="pb-compact-weeks">{{ round.weeksLabel }}</span>
+      </h3>
+      <div *ngFor="let series of round.series; trackBy: trackSeries" class="pb-compact-series">
+        <p *ngIf="seriesTitlesDiffer(round)" class="pb-compact-series-title">{{ series.title }}</p>
+        <ng-container *ngTemplateOutlet="compactSeries; context: { $implicit: series }"></ng-container>
+      </div>
+      <p *ngFor="let bye of round.byes" class="pb-compact-bye">
+        <span class="pb-seed">#{{ bye.seed }}</span>
+        <app-team-identity *ngIf="bye.team" [team]="bye.team" [elements]="logoAbbr" size="small" [interactive]="false"></app-team-identity>
+        <span class="pb-bye-note">Bye · enters {{ bye.entersRoundTitle }}</span>
+      </p>
+    </section>
+    <section *ngFor="let round of compactRounds(view.consolation); trackBy: trackRound" class="pb-compact-round">
+      <h3 class="pb-compact-heading">
+        <span>{{ round.series[0]?.title ?? round.title }}</span><span class="pb-compact-weeks">{{ round.weeksLabel }}</span>
+      </h3>
+      <div *ngFor="let series of round.series; trackBy: trackSeries" class="pb-compact-series">
+        <ng-container *ngTemplateOutlet="compactSeries; context: { $implicit: series }"></ng-container>
+      </div>
+    </section>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="variant === 'full'">
+  <ng-container *ngTemplateOutlet="fullBracket"></ng-container>
+</ng-container>
+
+<ng-template #compactSeries let-series>
+  <div *ngFor="let side of series.sides" class="pb-compact-side" [class.pb-compact-side--winner]="side.isWinner">
+    <span class="pb-seed">{{ side.seed !== null ? '#' + side.seed : '' }}</span>
+    <app-team-identity
+      *ngIf="side.team; else compactPlaceholder"
+      [team]="side.team"
+      [elements]="logoAbbr"
+      size="small"
+      [interactive]="false"
+    ></app-team-identity>
+    <ng-template #compactPlaceholder><span class="pb-placeholder">{{ side.placeholder }}</span></ng-template>
+    <strong *ngIf="showTotals(series) && side.total !== null" class="pb-total">{{ points(side.total) }}</strong>
+  </div>
+</ng-template>
+
+<ng-template #fullBracket>
+  <div class="pb-full" data-playoff-bracket="full">
+    <nav class="pb-tabs" aria-label="Playoff rounds">
+      <button
+        *ngFor="let round of view.rounds; trackBy: trackRound"
+        type="button"
+        class="pb-tab"
+        [class.pb-tab--selected]="selectedRound === round.round"
+        [attr.aria-pressed]="selectedRound === round.round"
+        (click)="selectRound(round.round)"
+      >
+        <span class="pb-tab-title"><img *ngIf="decidesChampion(round)" class="pb-round-ring" [src]="ringSrc" alt="" />{{ round.title }}</span><small>{{ round.weeksLabel }}</small>
+      </button>
+    </nav>
+
+    <div #scroller class="pb-rounds" (scroll)="onScroll()">
+      <section
+        *ngFor="let round of view.rounds; trackBy: trackRound; let roundIndex = index"
+        class="pb-round"
+        [attr.data-round]="round.round"
+      >
+        <h3 class="pb-round-heading">
+          <span class="pb-round-title"><img *ngIf="decidesChampion(round)" class="pb-round-ring" [src]="ringSrc" alt="" />{{ round.title }}</span><small>{{ round.weeksLabel }}</small>
+        </h3>
+
+        <div *ngIf="round.byes.length > 0" class="pb-byes-column" data-byes>
+          <span class="pb-byes-head">First-round byes</span>
+          <div *ngFor="let bye of round.byes" class="pb-bye-card" data-bye-card>
+            <span class="pb-seed">#{{ bye.seed }}</span>
+            <app-team-identity *ngIf="bye.team" class="pb-identity" [team]="bye.team" [elements]="logoName" size="small" [interactive]="interactive"></app-team-identity>
+            <span class="pb-bye-note">Bye</span>
+          </div>
+        </div>
+
+        <div class="pb-round-body">
+          <div
+            *ngFor="let group of groups(roundIndex)"
+            class="pb-group"
+            [class.pb-group--pair]="group.pair"
+            [class.pb-group--next]="connects(roundIndex)"
+          >
+            <ng-container *ngFor="let series of group.series; trackBy: trackSeries">
+              <ng-container *ngTemplateOutlet="fullSeries; context: { $implicit: series }"></ng-container>
+            </ng-container>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section *ngIf="view.consolation.length > 0" class="pb-consolation">
+      <h3 class="pb-consolation-heading">Consolation bracket · {{ consolationGames }} {{ consolationGames === 1 ? 'game' : 'games' }}</h3>
+      <div class="pb-consolation-body">
+        <div *ngFor="let round of view.consolation; trackBy: trackRound" class="pb-consolation-round">
+                    <ng-container *ngFor="let series of round.series; trackBy: trackSeries">
+            <ng-container *ngTemplateOutlet="fullSeries; context: { $implicit: series }"></ng-container>
+          </ng-container>
+        </div>
+      </div>
+    </section>
+  </div>
+</ng-template>
+
+<ng-template #fullSeries let-series>
+  <article
+    class="pb-series"
+    [class.pb-series--final]="series.state === 'final'"
+    [class.pb-series--live]="series.state === 'in-progress'"
+    [attr.data-series]="series.id"
+  >
+    <header class="pb-series-head">
+      <span class="pb-series-title">{{ showSeriesTitle(series) ? series.title : '' }}</span>
+      <span class="pb-series-weeks">{{ series.weeksLabel }}</span>
+    </header>
+
+    <ng-container *ngFor="let side of series.sides">
+    <div
+      class="pb-side"
+      [class.pb-side--winner]="side.isWinner"
+      [class.pb-side--leader]="series.state === 'in-progress' && side.isLeader"
+    >
+      <span class="pb-seed">{{ side.seed !== null ? '#' + side.seed : '' }}</span>
+      <app-team-identity
+        *ngIf="side.team; else fullPlaceholder"
+        class="pb-identity"
+        [team]="side.team"
+        [elements]="logoName"
+        size="small"
+        [interactive]="interactive"
+      ></app-team-identity>
+      <ng-template #fullPlaceholder><span class="pb-placeholder">{{ side.placeholder }}</span></ng-template>
+      <strong *ngIf="showTotals(series) && side.total !== null" class="pb-total">{{ points(side.total) }}</strong>
+    </div>
+    <div *ngIf="stakeFor(series, side) as stake" class="pb-stake pb-stake--side" [class.pb-stake--win]="side.isWinner" [attr.data-stake]="stake.who">
+      <span *ngIf="stake.advance" class="pb-chip pb-chip--next">Advances to {{ stake.advance }}</span>
+      <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
+      <span *ngFor="let draft of stake.drafts" class="pb-chip pb-chip--draft" [style.background]="draft.color" [attr.title]="draft.typeName + ' draft position ' + draft.position">{{ draft.typeName + ' #' + draft.position }}</span>
+    </div>
+    </ng-container>
+
+    <p *ngIf="!(view.state === 'final' && series.state === 'final')" class="pb-series-foot">
+      <span class="pb-status" [class.pb-status--live]="series.state === 'in-progress'">{{ seriesStatus(series) }}</span>
+    </p>
+
+    <div *ngIf="series.stakes.length > 0 && !stakesPerSide(series)" class="pb-stakes pb-stakes--full" data-stakes>
+      <div *ngFor="let stake of series.stakes" class="pb-stake" [class.pb-stake--win]="stake.who === 'W'" [attr.data-stake]="stake.who">
+        <span class="pb-stake-who">{{ stake.who === 'W' ? 'Winner' : 'Loser' }}</span>
+        <span *ngIf="stake.advance" class="pb-chip pb-chip--next">Advances to {{ stake.advance }}</span>
+        <span *ngIf="stake.achievement" class="pb-chip pb-chip--place">{{ stake.achievement }}</span>
+        <span *ngFor="let draft of stake.drafts" class="pb-chip pb-chip--draft" [style.background]="draft.color" [attr.title]="draft.typeName + ' draft position ' + draft.position">{{ draft.typeName + ' #' + draft.position }}</span>
+      </div>
+    </div>
+
+    <p *ngIf="series.chanceKnown && series.sides[0].chance !== null && series.sides[1].chance !== null" class="pb-chance-label" data-chance-label>{{ chanceLabel(series) }}</p>
+    <app-win-chance-bar
+      *ngIf="series.chanceKnown && series.sides[0].chance !== null && series.sides[1].chance !== null"
+      class="pb-chance"
+      [left]="series.sides[0].chance"
+      [right]="series.sides[1].chance"
+      [leftRaw]="series.sides[0].chanceRaw"
+      [rightRaw]="series.sides[1].chanceRaw"
+      [deterministic]="series.chanceDeterministic"
+      [compact]="true"
+      [label]="chanceLabel(series)"
+      [leftName]="sideName(series.sides[0])"
+      [rightName]="sideName(series.sides[1])"
+    ></app-win-chance-bar>
+  </article>
+</ng-template>

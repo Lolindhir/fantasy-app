@@ -38,7 +38,8 @@ from player_week_fantasy_materialize import (  # noqa: E402
     output_path,
     write_dataset,
 )
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import league_source_dir
 
 
 
@@ -75,7 +76,7 @@ def resolve_target(repo_root: Path, at_utc: datetime) -> tuple[str, int, int]:
 
 
 def weekly_roster_path(repo_root: Path, season: int, week: int) -> Path:
-    return repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season) / f"{week:02d}.json"
+    return canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, season, week)
 
 
 def refresh_previous_scored_week(
@@ -91,7 +92,7 @@ def refresh_previous_scored_week(
     if current_week <= 1:
         return None
     league = _read_object(
-        repo_root / DATA_SOURCE_ROOT / "leagues" / league_id
+        league_source_dir(repo_root) / league_id
         / "seasons" / str(season) / "league.json"
     )
     bounds = league.get("WeekStructure")

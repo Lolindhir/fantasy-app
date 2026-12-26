@@ -16,7 +16,8 @@ TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
 from ci_tier import deep_only  # noqa: E402
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
+import canonical_routing  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
 from forecast_dependency_trace import (  # noqa: E402
     ROOTS, TraceError, classify_reads, load_rules, trace_python,
 )
@@ -31,6 +32,81 @@ class ForecastTraceTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.rules = load_rules(MANIFEST)
 
+    def migrated_consumer_checkout(self):
+        """Share a detached V2 consumer fixture across the existing Deep witnesses.
+
+        For V1 input, the separate full materializer replay must prove exact
+        source/canonical inventory equivalence (except the non-consumed audit).
+        This is test-only compatibility evidence, not a production migration.
+        """
+        cls = type(self)
+        if getattr(cls, "_migrated_checkout", None) is not None:
+            return cls._migrated_checkout
+        from test_nfl_source_canonical_migration_replay import (
+            changed_paths, head, scratch_checkout, status,
+        )
+        from test_nfl_source_reviewed_merge_replay import (
+            CURRENT_LEDGER as LEDGER, verified_current_migration_candidate,
+        )
+        from test_nfl_source_reviewed_migration_replay import (
+            assert_consumer_inventory, consumer_inventory_digest, projected_consumer_input,
+        )
+        from nfl_source_data_lib.common import load_json
+        from nfl_source_data_lib.identity_redirect import load_redirect_map, load_reviewed_ledger
+        from nfl_source_data_lib.publication_shadow import shadow_snapshot
+
+        original = TOOLS.parent
+        base, before = head(original), status(original)
+        self.assertFalse(before)
+        original_snapshot = shadow_snapshot(original)
+
+        def assert_original_unchanged():
+            self.assertEqual(base, head(original))
+            self.assertEqual(before, status(original))
+            self.assertEqual(original_snapshot, shadow_snapshot(original))
+
+        cls.addClassCleanup(assert_original_unchanged)
+        if load_json(original / LEDGER)["SchemaVersion"] == 1:
+            candidate = verified_current_migration_candidate(self, original)
+            changes, expected = projected_consumer_input(self, original, candidate, original_snapshot[0])
+            checkout = cls.enterClassContext(scratch_checkout(base))
+            legacy = load_redirect_map(original)
+            for path, raw in changes.items():
+                (checkout / path).write_bytes(raw)
+            self.assertEqual(set(changes), changed_paths(checkout))
+            self.assertEqual(legacy, load_redirect_map(checkout))
+            self.assertEqual(candidate["ReviewedMergeReceipts"], load_reviewed_ledger(checkout)[1])
+            fixture_snapshot = shadow_snapshot(checkout)
+            assert_consumer_inventory(self, fixture_snapshot[0], expected)
+
+            def assert_migrated_input_unchanged():
+                self.assertEqual(base, head(checkout))
+                self.assertEqual(fixture_snapshot, shadow_snapshot(checkout))
+
+            cls.addClassCleanup(assert_migrated_input_unchanged)
+            print(f"#1768 projected V2 consumer input base={base} "
+                  f"sha256={consumer_inventory_digest(fixture_snapshot[0])}; "
+                  "requires matching actual migration proof", flush=True)
+        else:
+            load_reviewed_ledger(original)
+            checkout = original
+            print(f"#1768 committed V2 consumer input base={base} "
+                  f"sha256={consumer_inventory_digest(original_snapshot[0])}", flush=True)
+        cls._migrated_checkout = checkout
+        cls.addClassCleanup(setattr, cls, "_migrated_checkout", None)
+        return checkout
+
+    def trace_migrated_consumer(self, root, args, *, timeout):
+        """The one excluded audit must never be consumed by these witnesses."""
+        from test_nfl_source_reviewed_migration_replay import CONSUMER_EXCLUDED_AUDIT
+        result = trace_python(root, args, timeout=timeout)
+        excluded_path = Path(CONSUMER_EXCLUDED_AUDIT).relative_to(DATA_SOURCE_ROOT).as_posix()
+        self.assertFalse(any(event["kind"] == "open" and event["read"]
+                             and event["root"] == "source" and event["path"] == excluded_path
+                             for event in result.events),
+                         "Consumer read the audit excluded from migration input equivalence")
+        return result
+
     def put(self, path, value):
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -42,15 +118,109 @@ class ForecastTraceTests(unittest.TestCase):
         self.assertEqual(rc, result.process.returncode, result.process.stderr)
         return result
 
+    def test_projected_consumer_hold_is_exact_and_equivalence_fails_closed(self):
+        import hashlib
+        from test_nfl_source_reviewed_migration_replay import (
+            CONSUMER_EXCLUDED_AUDIT, assert_consumer_inventory, consumer_inventory_digest,
+            predict_secondary_hold_bytes, projected_consumer_input,
+        )
+        from test_nfl_source_reviewed_merge_replay import (
+            CURRENT_DECISIONS as DECISIONS, CURRENT_IDENTITIES as IDENTITIES,
+            CURRENT_LEDGER as LEDGER, CURRENT_PLAYERS as PLAYERS,
+        )
+        from unittest.mock import patch
+
+        hold = {"AdjudicationID": "fixture-decision", "Provider": "Yahoo",
+                "ExternalID": "fixture-id", "CanonicalPlayerID": "live"}
+        self.put(DECISIONS, {"Adjudications": [{
+            "AdjudicationID": hold["AdjudicationID"], "TargetCanonicalPlayerID": "live",
+            "ResolutionKind": "current-provider-reassignment",
+            "ProviderAssignments": [{"Provider": "Yahoo", "ExternalID": "fixture-id"}],
+        }]})
+        primary = {"CanonicalPlayerID": "live", "IDs": {"Yahoo": "fixture-id", "Sleeper": "safe"}}
+        unrelated = {"CanonicalPlayerID": "other", "IDs": {"Yahoo": "other"}}
+        self.put(PLAYERS, {"Players": [primary, unrelated]})
+        shard = IDENTITIES / "provider-mappings" / "Yahoo.json"
+        row = {"ExternalID": "fixture-id", "CanonicalPlayerID": "live",
+               "FirstObservedSeason": 2025, "LastObservedSeason": 2027,
+               "Sources": ["manual.current-identity-adjudication:fixture-decision"]}
+        other = {**row, "ExternalID": "other", "CanonicalPlayerID": "other"}
+        self.put(shard, {"Mappings": [row, other]})
+        original = {path.as_posix(): (self.root / path).read_bytes() for path in (PLAYERS, shard)}
+        rollback, projected = predict_secondary_hold_bytes(self, self.root, original, [hold], 2026)
+        self.assertEqual(original, rollback)
+        self.assertEqual({"Players": [{"CanonicalPlayerID": "live", "IDs": {"Sleeper": "safe"}},
+                                      unrelated]}, json.loads(projected[PLAYERS.as_posix()]))
+        self.assertEqual({"Mappings": [{**row, "LastObservedSeason": 2025},
+                                       {**row, "FirstObservedSeason": 2027}, other]},
+                         json.loads(projected[shard.as_posix()]))
+        self.assertEqual(original, {path: (self.root / path).read_bytes() for path in original})
+        with self.assertRaises(AssertionError):
+            predict_secondary_hold_bytes(self, self.root, original,
+                                         [{**hold, "CanonicalPlayerID": "wrong"}], 2026)
+        self.put(LEDGER, {"SchemaVersion": 1})
+        original_files = {**original, LEDGER.as_posix(): (self.root / LEDGER).read_bytes()}
+        inventory = {path: (0o644, hashlib.sha256(raw).hexdigest())
+                     for path, raw in original_files.items()}
+        candidate = {"SchemaVersion": 2, "ReviewedMergeReceipts": []}
+        with patch("test_nfl_source_reviewed_migration_replay.EXPECTED_CONSUMER_HOLDS", (hold,)), \
+                patch("nfl_source_data_lib.common.current_source_season", return_value=2026):
+            changes, expected = projected_consumer_input(self, self.root, candidate, inventory)
+        self.assertEqual(projected, {path: raw for path, raw in changes.items()
+                                     if path != LEDGER.as_posix()})
+        self.assertEqual(candidate, json.loads(changes[LEDGER.as_posix()]))
+        self.assertEqual({path: (0o644, hashlib.sha256(raw).hexdigest())
+                          for path, raw in changes.items()}, expected)
+        self.assertEqual(original_files, {path: (self.root / path).read_bytes()
+                                         for path in original_files})
+        actual = {**expected, CONSUMER_EXCLUDED_AUDIT: (0o644, "different-audit")}
+        assert_consumer_inventory(self, actual, expected)
+        self.assertEqual(consumer_inventory_digest(expected), consumer_inventory_digest(actual))
+        # An independently materialized V1 reference may have a regular
+        # source refresh before it is projected. It must not be hidden by a
+        # stale original-tree fixture or be inferred from the V2 result.
+        refresh = str(Path(DATA_SOURCE_ROOT, "nfl", "player-stats", "2026", "01.json"))
+        self.put(refresh, {"Records": [{"actual": 1}]})
+        refreshed_primary = {**primary, "Name": "refreshed V1 fact"}
+        self.put(PLAYERS, {"Players": [refreshed_primary, unrelated]})
+        refreshed_inventory = {**inventory, **{
+            path: (0o644, hashlib.sha256((self.root / path).read_bytes()).hexdigest())
+            for path in (refresh, PLAYERS.as_posix())}}
+        with patch("test_nfl_source_reviewed_migration_replay.EXPECTED_CONSUMER_HOLDS", (hold,)), \
+                patch("nfl_source_data_lib.common.current_source_season", return_value=2026):
+            with self.assertRaisesRegex(AssertionError, "V1 projection baseline inventory mismatch"):
+                projected_consumer_input(self, self.root, candidate, inventory)
+            refreshed_changes, refreshed_expected = projected_consumer_input(
+                self, self.root, candidate, refreshed_inventory)
+        self.assertEqual(refreshed_inventory[refresh], refreshed_expected[refresh])
+        self.assertEqual("refreshed V1 fact", json.loads(refreshed_changes[PLAYERS.as_posix()])["Players"][0]["Name"])
+        self.assertNotEqual(consumer_inventory_digest(expected), consumer_inventory_digest(refreshed_expected))
+        with self.assertRaisesRegex(AssertionError, "Consumer input equivalence failed"):
+            assert_consumer_inventory(self, refreshed_expected, expected)
+        assert_consumer_inventory(self, refreshed_expected, refreshed_expected)
+        for drift in ({**actual, "unexpected-file": (0o644, "hash")},
+                      {**actual, PLAYERS.as_posix(): (0o644, "stale-primary")},
+                      {**actual, shard.as_posix(): (0o755, expected[shard.as_posix()][1])},
+                      {path: value for path, value in actual.items() if path != shard.as_posix()}):
+            with self.assertRaisesRegex(AssertionError, "Consumer input equivalence failed"):
+                assert_consumer_inventory(self, drift, expected)
+        # Even if the manifest were changed later, the excluded audit cannot
+        # be read by the equivalence witnesses.
+        self.put(CONSUMER_EXCLUDED_AUDIT, {"audit": True})
+        with self.assertRaisesRegex(AssertionError, "Consumer read the audit"):
+            self.trace_migrated_consumer(self.root, ["-c",
+                "from pathlib import Path; Path(" + repr(CONSUMER_EXCLUDED_AUDIT) + ").read_bytes()"],
+                timeout=30)
+
     def test_actual_historical_inputs_and_inherited_subprocess(self):
         for league, season in (("league-a", 2024), ("league-b", 2025)):
             self.put(Path(DATA_DERIVED_ROOT, "player-week-fantasy", league, str(season), "01.json"),
                      {"Records": [{"CanonicalPlayerID": "c", "Projection": {"Points": 17}}]})
             self.put(Path(DATA_DERIVED_ROOT, "team-week-performance", league, str(season), "01.json"),
                      {"Teams": [{"CanonicalLeagueRosterID": "r", "EfficiencyPercent": 75}]})
-            self.put(Path(DATA_SOURCE_ROOT, "leagues", league, "seasons", str(season), "matchups", "week-1.json"),
+            self.put(Path(DATA_CANONICAL_ROOT, "leagues", league, "seasons", str(season), "matchups", "week-1.json"),
                      [{"RosterID": 1}])
-            self.put(Path(DATA_SOURCE_ROOT, "nfl", "weekly-rosters", str(season), "01.json"),
+            self.put(Path(DATA_CANONICAL_ROOT, "nfl", "weekly-rosters", str(season), "01.json"),
                      {"Records": [{"CanonicalPlayerID": "c"}]})
         child = (
             "from pathlib import Path; from derived_data_lib import season_statistics as s; "
@@ -58,7 +228,7 @@ class ForecastTraceTests(unittest.TestCase):
         )
         code = f"""
 from pathlib import Path
-from data_roots import DATA_SOURCE_ROOT
+from data_roots import DATA_CANONICAL_ROOT
 from derived_data_lib import weekly_recaps as w
 from derived_data_lib import season_statistics as s
 import subprocess, sys
@@ -66,7 +236,7 @@ for league, year in (('league-a', 2024), ('league-b', 2025)):
     adapter = w if league == 'league-a' else s
     assert adapter._pwf_projections(Path.cwd(), league, year, 1) == {{'c': {{'Points': 17}}}}
     assert len(adapter._weekly_roster_rows(Path.cwd(), year, 1)) == 1
-    season_dir = Path.cwd() / DATA_SOURCE_ROOT / 'leagues' / league / 'seasons' / str(year)
+    season_dir = Path.cwd() / DATA_CANONICAL_ROOT / "leagues" / league / 'seasons' / str(year)
     assert adapter._load_matchup_rows(season_dir, 1) == [{{'RosterID': 1}}]
     assert adapter._pwf_projections(Path.cwd(), league, year, 2) == {{}}
 subprocess.run([sys.executable, '-c', {child!r}], check=True)
@@ -143,7 +313,131 @@ from forecast_dependency_trace import ROOTS
         with self.assertRaisesRegex(TraceError, "Expected one read rule"):
             classify_reads(unknown.events, self.rules)
 
+    def test_population_resolver_reads_only_reviewed_redirect_boundary(self):
+        identities = Path(DATA_CANONICAL_ROOT, "nfl", "identities")
+        self.put(identities / "players.json", {"Players": [
+            {"CanonicalPlayerID": "live", "IDs": {"GSIS": "00-test"}}
+        ]})
+        # The mapping store may use the persisted schema's partition layout;
+        # isolate this existing dependency, not the redirect file read.
+        adjudications = identities / "current-identity-adjudications.json"
+        self.put(adjudications, {"Adjudications": [{
+            "ResolutionKind": "confirmed-canonical-duplicate-merge",
+            "TargetCanonicalPlayerID": "live", "DuplicateCanonicalPlayerIDs": ["retired"]
+        }]})
+        self.put(identities / "redirects.json", {"Redirects": [
+            {"Duplicate": "automatic-retired", "Target": "live"}
+        ]})
+        result = self.run_code("""
+from pathlib import Path
+from unittest.mock import patch
+from sleeper_identity_resolver import SleeperIdentityResolver
+with patch('sleeper_identity_resolver.load_provider_mappings', return_value={'Mappings': [
+    {'Provider': 'Sleeper', 'ExternalID': 'p', 'FirstObservedSeason': 2024,
+     'LastObservedSeason': 2025, 'CanonicalPlayerID': 'retired'}
+]}):
+    assert SleeperIdentityResolver.from_repo(Path.cwd()).resolve('p', 2025) == ('live', 'resolved')
+""")
+        rows = classify_reads(result.events, self.rules, own_product="matchup-context")
+        self.assertEqual({"population-resolver-players", "population-resolver-reviewed-redirects",
+                          "identity-redirect-ledger"},
+                         {row["rule"] for row in rows})
+        self.assertTrue(all(row["role"] == "input" for row in rows))
+        self.assertFalse(any(event.get("write") for event in result.events))
+        # Same file, but not the reviewed resolver call path: still fail closed.
+        unknown = self.run_code("""
+from pathlib import Path
+from nfl_source_data_lib.identity_redirect import load_redirect_map
+assert load_redirect_map(Path.cwd()) == {'retired': 'live', 'automatic-retired': 'live'}
+""")
+        with self.assertRaisesRegex(TraceError, "Expected one read rule"):
+            classify_reads(unknown.events, self.rules, own_product="matchup-context")
+
+    def test_linked_source_redirects_stay_in_scratch_namespace(self):
+        upstream = tempfile.TemporaryDirectory()
+        self.addCleanup(upstream.cleanup)
+        source = Path(upstream.name) / DATA_SOURCE_ROOT
+        identities = source.parent / DATA_CANONICAL_ROOT / "nfl/identities"
+        identities.mkdir(parents=True)
+        (identities / "current-identity-adjudications.json").write_text(json.dumps({"Adjudications": [{
+            "ResolutionKind": "confirmed-canonical-duplicate-merge",
+            "TargetCanonicalPlayerID": "reviewed-live", "DuplicateCanonicalPlayerIDs": ["reviewed-retired"]
+        }]}))
+        (identities / "redirects.json").write_text(json.dumps({"Redirects": [
+            {"Duplicate": "automatic-retired", "Target": "automatic-live"}
+        ]}))
+        profiles = source / "nfl/player-profiles"
+        profiles.mkdir(parents=True)
+        (profiles / "nflverse.json").write_text("{}")
+        canonical_routing.mirror_data_roots(Path(upstream.name), self.root, canonical=True)
+        result = self.run_code("""
+from pathlib import Path
+from data_roots import DATA_SOURCE_ROOT
+from nfl_source_data_lib.identity_redirect import resolve_loaded
+path = Path.cwd() / DATA_SOURCE_ROOT / 'nfl/player-profiles/nflverse.json'
+rows = [{'CanonicalPlayerID': 'reviewed-retired'}, {'CanonicalPlayerID': 'automatic-retired'}]
+assert resolve_loaded(path, rows) == [{'CanonicalPlayerID': 'reviewed-live'},
+                                       {'CanonicalPlayerID': 'automatic-live'}]
+""")
+        rows = classify_reads(result.events, self.rules, own_product="matchup-context")
+        self.assertEqual({"partition-reader-reviewed-redirects", "identity-redirect-ledger"},
+                         {row["rule"] for row in rows})
+        self.assertEqual(2, len(rows))
+        self.assertTrue(all(row["root"] in {"source", "canonical"} and row["role"] == "input" for row in rows))
+        self.assertFalse(any(event.get("write") for event in result.events))
+        # A direct ledger read from an unclassified caller is still forbidden.
+        unknown = self.run_code("""
+from pathlib import Path
+from nfl_source_data_lib.identity_redirect import load_ledger
+assert load_ledger(Path.cwd()) == {'automatic-retired': 'automatic-live'}
+""")
+        with self.assertRaisesRegex(TraceError, "Expected one read rule"):
+            classify_reads(unknown.events, self.rules)
+
+    def test_v2_linked_source_redirects_only_activate_completed_receipts(self):
+        upstream = tempfile.TemporaryDirectory()
+        self.addCleanup(upstream.cleanup)
+        source = Path(upstream.name) / DATA_SOURCE_ROOT
+        identities = source.parent / DATA_CANONICAL_ROOT / "nfl/identities"
+        identities.mkdir(parents=True)
+        (identities / "current-identity-adjudications.json").write_text(json.dumps({
+            "Adjudications": [{
+                "AdjudicationID": "pending",
+                "ResolutionKind": "confirmed-canonical-duplicate-merge",
+                "TargetCanonicalPlayerID": "live", "DuplicateCanonicalPlayerIDs": ["pending-id"],
+            }],
+        }))
+        (identities / "redirects.json").write_text(json.dumps({
+            "SchemaVersion": 2, "Rule": "auto-pair-and-reviewed-merge",
+            "Redirects": [{"Duplicate": "auto", "Target": "live"}],
+            "ReviewedMergeReceipts": [
+                {"AdjudicationID": "done", "Target": "live", "Duplicates": ["retired"]},
+            ],
+        }))
+        profiles = source / "nfl/player-profiles"
+        profiles.mkdir(parents=True)
+        (profiles / "nflverse.json").write_text("{}")
+        canonical_routing.mirror_data_roots(Path(upstream.name), self.root, canonical=True)
+        result = self.run_code("""
+from pathlib import Path
+from data_roots import DATA_SOURCE_ROOT
+from nfl_source_data_lib.identity_redirect import resolve_loaded
+path = Path.cwd() / DATA_SOURCE_ROOT / 'nfl/player-profiles/nflverse.json'
+rows = [{'CanonicalPlayerID': 'retired'}, {'CanonicalPlayerID': 'auto'},
+        {'CanonicalPlayerID': 'pending-id'}]
+assert resolve_loaded(path, rows) == [{'CanonicalPlayerID': 'live'},
+                                       {'CanonicalPlayerID': 'live'},
+                                       {'CanonicalPlayerID': 'pending-id'}]
+""")
+        rows = classify_reads(result.events, self.rules, own_product="matchup-context")
+        self.assertEqual({"partition-reader-reviewed-redirects", "identity-redirect-ledger"},
+                         {row["rule"] for row in rows})
+        self.assertEqual(2, len(rows))
+        self.assertFalse(any(event.get("write") for event in result.events))
+
     def test_missing_roster_is_an_attempt_not_a_success(self):
+        # A missing week inside an existing family; an absent family is a routing error (#1618 M4b-1).
+        self.put(Path(DATA_CANONICAL_ROOT, "nfl", "weekly-rosters", "2025", "02.json"), {"Records": []})
         result = self.run_code("""
 from pathlib import Path
 from derived_data_lib.weekly_recaps import _weekly_roster_rows
@@ -190,7 +484,7 @@ assert games[1]['Projection'] is None
         metadata = self.metadata_fixture("league-a")
         year = sorted(metadata["Seasons"])[0]
         self.put(ROOTS["meta"] / "league-a" / "metadata.json", metadata)
-        season_dir = ROOTS["source"] / "leagues" / "league-a" / "seasons" / year
+        season_dir = ROOTS["canonical"] / "leagues" / "league-a" / "seasons" / year
         self.put(season_dir / "league.json", {"ProviderMappings": [{"Provider": "Sleeper",
                   "ProviderLeagueID": "provider-fixture"}], "RosterPositions": ["QB"]})
         player = {"CanonicalPlayerID": "c1", "ProviderMappings": [{"Provider": "Sleeper",
@@ -200,14 +494,14 @@ assert games[1]['Projection'] is None
                  "Players": [player], "Starters": [player]}])
         raw = ROOTS["source"] / "providers" / "sleeper" / "leagues" / "provider-fixture" / "rosters.json"
         self.put(raw, [{"roster_id": 1, "starters": ["p1", "0"]}])
-        self.put(ROOTS["source"] / "nfl" / "identities" / "players.json", {"Players": []})
-        availability = ROOTS["source"] / "nfl" / "player-availability" / "espn.json"
+        self.put(ROOTS["canonical"] / "nfl" / "identities" / "players.json", {"Players": []})
+        availability = ROOTS["canonical"] / "nfl" / "player-availability" / "espn.json"
         self.put(availability, {"Records": []})
-        self.put(ROOTS["source"] / "nfl" / "rosters" / (year + ".json"),
+        self.put(ROOTS["canonical"] / "nfl" / "rosters" / (year + ".json"),
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
-        self.put(ROOTS["source"] / "nfl" / "weekly-rosters" / year / "01.json",
+        self.put(ROOTS["canonical"] / "nfl" / "weekly-rosters" / year / "01.json",
                  {"Records": [{"CanonicalPlayerID": "c1"}]})
-        self.put(ROOTS["source"] / "nfl" / "draft" / (year + ".json"),
+        self.put(ROOTS["canonical"] / "nfl" / "draft" / (year + ".json"),
                  {"Picks": [{"CanonicalPlayerID": "c1"}]})
         code = f"""
 from pathlib import Path
@@ -378,7 +672,7 @@ with patch.object(m.source, 'load_season_inputs', side_effect=lambda *a: f.input
         from league_metadata import list_league_ids
         from league_standings_sources import manifest, manifest_seasons, current_season
 
-        checkout = TOOLS.parent
+        checkout = self.migrated_consumer_checkout()
         leagues = list_league_ids(checkout / ROOTS["meta"])
         self.assertTrue(leagues)
         seasons = {}
@@ -394,10 +688,10 @@ with patch.object(m.source, 'load_season_inputs', side_effect=lambda *a: f.input
         # for disk efficiency. The trace guard prohibits Python mutation of
         # those roots and linked upstream products; generated targets are real
         # scratch directories. No repository publisher is invoked.
-        for key in ("source", "canonical", "meta"):
-            upstream = checkout / ROOTS[key]
-            if upstream.is_dir():
-                (self.root / ROOTS[key]).symlink_to(upstream, target_is_directory=True)
+        # Strict family owner: no symlink on a partition route, so source and canonical are mirrored.
+        canonical_routing.mirror_data_roots(checkout, self.root)
+        if (checkout / ROOTS["meta"]).is_dir():
+            (self.root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
         out = self.root / ROOTS["derived"]
         out.mkdir()
         for product in ("player-week-fantasy", "team-week-performance"):
@@ -436,7 +730,7 @@ for league, years in {seasons!r}.items():
     summaries.extend(row['Written'] for row in rows)
 print('AC6A_WRITES=' + json.dumps(summaries))
 """
-            result = trace_python(self.root, ["-c", code], timeout=240)
+            result = self.trace_migrated_consumer(self.root, ["-c", code], timeout=240)
             self.assertEqual(0, result.process.returncode,
                              result.process.stdout + result.process.stderr)
             # List all distinct missing/ambiguous call sites before failing;
@@ -453,6 +747,9 @@ print('AC6A_WRITES=' + json.dumps(summaries))
             self.assertTrue(classified, product)
             self.assertTrue(any(row["role"] == "input" for row in classified))
             self.assertFalse(any(row["root"] == "app" for row in classified))
+            if product == "league-standings":
+                self.assertFalse(any(row["root"] == "derived" and row["path"].startswith("season-statistics/")
+                                     for row in classified), "Facts-only standings must not read season statistics")
             writes = [event for event in result.events if event.get("write")]
             self.assertTrue(all(event["root"] == "derived"
                                 and event["path"].split("/")[0] == product
@@ -505,7 +802,7 @@ print('AC6A_WRITES=' + json.dumps(summaries))
         from league_metadata import list_league_ids
         from league_standings_sources import manifest, manifest_seasons, current_season
 
-        checkout = TOOLS.parent
+        checkout = self.migrated_consumer_checkout()
         leagues = list_league_ids(checkout / ROOTS["meta"])
         self.assertTrue(leagues)
         seasons = {}
@@ -514,10 +811,10 @@ print('AC6A_WRITES=' + json.dumps(summaries))
             current = current_season(lineage)
             seasons[league] = [year for year in manifest_seasons(lineage) if year <= current]
             self.assertIn(current, seasons[league])
-        for key in ("source", "canonical", "meta"):
-            upstream = checkout / ROOTS[key]
-            if upstream.is_dir():
-                (self.root / ROOTS[key]).symlink_to(upstream, target_is_directory=True)
+        # Strict family owner: no symlink on a partition route, so source and canonical are mirrored.
+        canonical_routing.mirror_data_roots(checkout, self.root)
+        if (checkout / ROOTS["meta"]).is_dir():
+            (self.root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
         out = self.root / ROOTS["derived"]
         out.mkdir()
         for product in ("player-week-fantasy", "team-week-performance", "season-statistics",
@@ -565,7 +862,7 @@ for league, years in {seasons!r}.items():
     summaries.extend(row['Written'] for row in rows)
 print('AC6A_WRITES=' + json.dumps(summaries))
 """
-            result = trace_python(self.root, ["-c", code], timeout=480)
+            result = self.trace_migrated_consumer(self.root, ["-c", code], timeout=480)
             self.assertEqual(0, result.process.returncode,
                              result.process.stdout + result.process.stderr)
             uncovered = {}
@@ -647,21 +944,28 @@ print('AC6A_WRITES=' + json.dumps(summaries))
         # The existing full Restore Gate is responsible for all PWF weeks.
         # TWP is fully rebuilt with no PWF, then with PWF for optional parity.
         from historical_pwf_batch import discover_scored_weeks
+        from derived_data_lib.week_finality import resolve_week_finality
         from league_metadata import list_league_ids
 
-        checkout = TOOLS.parent
+        checkout = self.migrated_consumer_checkout()
         targets = discover_scored_weeks(checkout)
         by_season = {}
+        stats_final = {}
         for league, year, week in targets:
-            by_season.setdefault((league, year), []).append(week)
+            # PWF Actual needs complete NFL stats (StatsFinalWeek, ADR-071); the league can score a week hours earlier
+            # (Tuesday after Monday night), so that transient window must not turn the witness red.
+            if (league, year) not in stats_final:
+                stats_final[(league, year)] = int(resolve_week_finality(checkout, league, year)["StatsFinalWeek"])
+            if week <= stats_final[(league, year)]:
+                by_season.setdefault((league, year), []).append(week)
         self.assertTrue(by_season)
         selections = [(league, year, sorted({min(weeks), max(weeks)}))
                       for (league, year), weeks in sorted(by_season.items())]
         leagues = list_league_ids(checkout / ROOTS["meta"])
-        for key in ("source", "canonical", "meta"):
-            upstream = checkout / ROOTS[key]
-            if upstream.is_dir():
-                (self.root / ROOTS[key]).symlink_to(upstream, target_is_directory=True)
+        # Strict family owner: no symlink on a partition route, so source and canonical are mirrored.
+        canonical_routing.mirror_data_roots(checkout, self.root)
+        if (checkout / ROOTS["meta"]).is_dir():
+            (self.root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
         out = self.root / ROOTS["derived"]
         out.mkdir()
         for name in ("PlayerWeekFantasy.json", "League.json", "Players.json"):
@@ -697,7 +1001,7 @@ for report in reports:
     assert report['ReadyCount'] == report['TargetCount'] > 0, report
 print('AC6A_WRITES=' + json.dumps([r['ChangedCount'] for r in reports]))
 """
-            result = trace_python(self.root, ["-c", code], timeout=480)
+            result = self.trace_migrated_consumer(self.root, ["-c", code], timeout=480)
             self.assertEqual(0, result.process.returncode,
                              result.process.stdout + result.process.stderr)
             uncovered = {}
@@ -766,7 +1070,7 @@ print('AC6A_WRITES=' + json.dumps([r['ChangedCount'] for r in reports]))
         from league_metadata import list_league_ids
         from league_standings_sources import manifest, manifest_seasons, current_season
 
-        checkout = TOOLS.parent
+        checkout = self.migrated_consumer_checkout()
         leagues = list_league_ids(checkout / ROOTS["meta"])
         self.assertTrue(leagues)
         for league in leagues:
@@ -775,18 +1079,27 @@ print('AC6A_WRITES=' + json.dumps([r['ChangedCount'] for r in reports]))
                 lineage = manifest(checkout, league)
                 current = current_season(lineage)
                 years = [year for year in manifest_seasons(lineage) if year <= current]
-                for key in ("source", "canonical", "meta"):
-                    upstream = checkout / ROOTS[key]
-                    if upstream.is_dir():
-                        (root / ROOTS[key]).symlink_to(upstream, target_is_directory=True)
+                canonical_routing.mirror_data_roots(checkout, root)
+                if (checkout / ROOTS["meta"]).is_dir():
+                    (root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
                 out = root / ROOTS["derived"]
                 out.mkdir()
                 for product in ("player-week-fantasy", "player-valuation", "season-statistics",
                                 "league-records", "weekly-recaps", "matchup-context",
-                                "league-schedule-outlook", "team-injury-impact"):
+                                "league-schedule-outlook", "team-injury-impact", "league-teams", "league-player-refs", "player-id-bridge"):
                     upstream = checkout / ROOTS["derived"] / product
                     self.assertTrue(upstream.is_dir(), product)
                     (out / product).symlink_to(upstream, target_is_directory=True)
+                # C3 history delivery consumes the accepted neutral aggregate and
+                # its exact sibling partitions, not the legacy recap archive.
+                # Award storage rejects symlink routes even for a read: copy
+                # the bounded league directory rather than weakening that guard.
+                award_source = checkout / ROOTS["derived"] / "weekly-awards" / league
+                award_target = out / "weekly-awards" / league
+                self.assertTrue((award_source / "history.json").is_file())
+                shutil.copytree(award_source, award_target)
+                award_inputs = {p.name: p.read_bytes() for p in award_target.glob("*.json")}
+                self.assertTrue(award_inputs)
                 # Select an explicit accepted PWF partition for delivery; no
                 # prediction of a different target from this file inventory.
                 pf = out / "player-week-fantasy" / league / str(current)
@@ -835,7 +1148,7 @@ players_changed, warnings = players.write(root, league, now.date().isoformat(), 
 print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_changed)]))
 """
                 def run_delivery():
-                    result = trace_python(root, ["-c", code], timeout=480)
+                    result = self.trace_migrated_consumer(root, ["-c", code], timeout=480)
                     self.assertEqual(0, result.process.returncode,
                                      result.process.stdout + result.process.stderr)
                     uncovered = {}
@@ -848,6 +1161,13 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
                     self.assertFalse(uncovered, repr(uncovered))
                     rows = classify_reads(result.events, self.rules)
                     self.assertTrue(any(row["role"] == "delivery" for row in rows))
+                    self.assertTrue({"app-weekly-award-history", "app-weekly-award-season",
+                                     "app-weekly-award-metadata"} <= {row["rule"] for row in rows})
+                    self.assertTrue(all(row["role"] == "delivery"
+                                        for row in rows if row["root"] == "derived"
+                                        and row["path"].startswith("weekly-awards/")))
+                    self.assertEqual(award_inputs, {p.name: p.read_bytes()
+                                                   for p in award_target.glob("*.json")})
                     self.assertTrue(all(row["role"] == "comparison"
                                         for row in rows if row["root"] == "app"))
                     writes = [event for event in result.events if event.get("write")]
@@ -866,7 +1186,7 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
                 self.assertGreater(writes, 0)
                 expected = snapshot()
                 for name in ("Matchups", "FantasyGameContext", "MatchupProjections",
-                             "WeeklyRecaps", "SeasonStatistics", "ScheduleOutlook",
+                             "WeeklyRecaps", "PlayerAwardHistory", "SeasonStatistics", "ScheduleOutlook",
                              "InjuryImpact", "PlayerWeekFantasy", "Players"):
                     self.assertIn(name + ".json", expected)
                 player_rows = json.loads(expected["Players.json"])
@@ -879,7 +1199,8 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
                 self.assertEqual(expected, snapshot())
                 # Candidate model values must not be derived from stale App
                 # delivery values. Keep timestamp bookkeeping unchanged.
-                for name in ("MatchupProjections.json", "SeasonStatistics.json", "PlayerWeekFantasy.json"):
+                for name in ("MatchupProjections.json", "SeasonStatistics.json", "PlayerWeekFantasy.json",
+                             "PlayerAwardHistory.json"):
                     (app / name).write_text('{"poison": true}', encoding="utf-8")
                 (app / "Players.json").write_text("[]", encoding="utf-8")
                 repaired, writes, reads = run_delivery()
@@ -893,16 +1214,13 @@ print('AC6A_WRITES=' + json.dumps([len(changed), int(pwf_changed), int(players_c
         # Actual FM canonical scoring reader + external projection adapter.
         # This is a bounded runtime witness, not a full FM Operations build.
         for league, pass_td in (("league-a", 4), ("league-b", 5)):
-            self.put(ROOTS["source"] / "leagues" / league / "manifest.json", {
+            self.put(ROOTS["derived"] / "league-teams" / f"{league}.json", {"Seasons": [], "SeasonIndex": {
                 "CanonicalLeagueID": league,
                 "CurrentCanonicalLeagueSeasonID": f"{league}-2025",
-                "Seasons": [{"CanonicalLeagueSeasonID": f"{league}-2025", "Season": 2025}],
-            })
-            self.put(ROOTS["source"] / "leagues" / league / "seasons" / "2025" / "league.json", {
-                "CanonicalLeagueID": league, "Season": 2025,
-                "ScoringSettings": {"pass_yd": 0.04, "pass_td": pass_td, "pass_int": -1,
-                                    "rush_yd": 0.1, "rush_td": 6},
-            })
+                "Seasons": [{"CanonicalLeagueSeasonID": f"{league}-2025", "Season": 2025, "LeagueSettings": {
+                    "ScoringSettings": {"pass_yd": 0.04, "pass_td": pass_td, "pass_int": -1,
+                                        "rush_yd": 0.1, "rush_td": 6}}}],
+            }})
             self.put(ROOTS["derived"] / "player-week-fantasy" / league / "2025" / "01.json",
                      {"Poison": "not external season stats"})
         for name in ("MatchupProjections", "PlayerWeekFantasy", "ScheduleOutlook", "League"):
@@ -932,9 +1250,9 @@ for league, expected in (('league-a', 350.0), ('league-b', 380.0)):
     assert view['summary']['provider_fantasy_points_policy'] == 'kept_separate_not_averaged'
 """)
         rows = classify_reads(result.events, self.rules)
-        self.assertEqual(["fm-scoring-manifest", "fm-scoring-league"] * 2,
-                         [row["rule"] for row in rows])
-        self.assertTrue(all(row["root"] == "source" for row in rows))
+        self.assertEqual({"fm-scoring-league-teams"}, {row["rule"] for row in rows})
+        self.assertEqual(4, len(rows))  # current season + settings, per league
+        self.assertTrue(all(row["root"] == "derived" for row in rows))
         self.assertFalse(any(event.get("write") for event in result.events))
 
     def test_real_powershell_metadata_read_boundary(self):

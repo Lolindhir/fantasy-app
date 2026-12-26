@@ -155,6 +155,10 @@ def build_nfl_games(
             "AwayScore": away,
             "HomeScore": home,
             "Final": state["Final"],
+            # Additive schedule identity (Issue #2021): lets the Schedule archive render from this product.
+            "Location": source.get("Location"),
+            "Overtime": source.get("Overtime"),
+            "ESPNGameID": ((source.get("ProviderGameIDs") or {}).get("ESPN")),
             "Market": {
                 "SourceDataset": ODDS_SOURCE,
                 "SpreadLine": float(spread) if spread is not None else None,

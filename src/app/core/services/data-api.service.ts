@@ -20,7 +20,11 @@ import type { WeeklyRecapsReadModel } from '../models/weekly-recap.models';
 import type { PlayerAwardHistoryReadModel } from '../models/player-award-history.models';
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
+import type { BestTeamsReadModel } from '../models/best-teams.models';
+import type { BestTeamsHistoryReadModel } from '../models/best-teams-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
+import type { DraftReviewReadModel } from '../models/draft-review.models';
+import type { TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
 import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
 
@@ -56,6 +60,7 @@ export interface PastSeasonIndexEntry {
     FantasyGameContext?: PastSeasonResourceIndex;
     WeeklyRecaps?: PastSeasonResourceIndex;
     SeasonStatistics?: PastSeasonResourceIndex;
+    BestTeams?: PastSeasonResourceIndex;
     NflSchedule?: PastSeasonResourceIndex;
   };
 }
@@ -123,12 +128,25 @@ export class DataApiService {
     return this.http.get<RivalryReadModel>('data/Rivalry.json');
   }
 
+  getTradeReviewRaw(): Observable<TradeReviewReadModel> {
+    return this.http.get<TradeReviewReadModel>('data/TradeReview.json');
+  }
+
+  getDraftReviewRaw(): Observable<DraftReviewReadModel> {
+    return this.http.get<DraftReviewReadModel>('data/DraftReview.json');
+  }
+
   getTeamSeasonsRaw(): Observable<TeamSeasonsReadModel> {
     return this.http.get<TeamSeasonsReadModel>('data/TeamSeasons.json');
   }
 
   getWeeklyRecapsRaw(): Observable<WeeklyRecapsReadModel> {
     return this.http.get<WeeklyRecapsReadModel>('data/WeeklyRecaps.json');
+  }
+
+  /** Current catalogue; uses the existing JSON cache-busting interceptor. */
+  getAwardCatalogRaw(): Observable<unknown> {
+    return this.http.get<unknown>('data/AwardCatalog.json');
   }
 
   getPlayerAwardHistoryRaw(): Observable<PlayerAwardHistoryReadModel> {
@@ -149,6 +167,18 @@ export class DataApiService {
 
   getSeasonStatisticsRaw(): Observable<SeasonStatisticsReadModel> {
     return this.http.get<SeasonStatisticsReadModel>('data/SeasonStatistics.json');
+  }
+
+  getBestTeamsRaw(): Observable<BestTeamsReadModel> {
+    return this.http.get<BestTeamsReadModel>('data/BestTeams.json');
+  }
+
+  getBestTeamsHistoryRaw(): Observable<BestTeamsHistoryReadModel> {
+    return this.http.get<BestTeamsHistoryReadModel>('data/BestTeamsHistory.json');
+  }
+
+  getPastBestTeamsRaw(path: string): Observable<BestTeamsReadModel> {
+    return this.getPastResource<BestTeamsReadModel>(path, 'BestTeams');
   }
 
   getScheduleOutlookRaw(): Observable<ScheduleOutlookReadModel> {

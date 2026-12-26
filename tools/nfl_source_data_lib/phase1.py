@@ -12,7 +12,7 @@ from .common import CANONICAL_SCHEMA_VERSION, Dataset, as_float, as_int, clean, 
 from .lifecycle import effective_partition_payload
 from .schedule_kickoff_overlay import APPLIED as KICKOFF_OVERLAY_APPLIED, apply_espn_kickoff_overlay
 from .player_profiles import PLAYER_PROFILES_DATASET_ID, build_player_profiles
-from .teams import TEAMS_DATASET_ID, TEAMS_RELATIVE_PATH, build_teams_payload
+from .teams import TEAMS_DATASET_ID, build_teams_payload
 from data_roots import DATA_SOURCE_ROOT
 
 
@@ -89,6 +89,11 @@ def _scalar(value: Any) -> int | float | str | bool | None:
         return text
 
 
+def _week_owner():
+    import canonical_routing
+    return canonical_routing
+
+
 def _canonical_partition(
     repo_root: Path,
     dataset: Dataset,
@@ -99,8 +104,9 @@ def _canonical_partition(
     payload: dict[str, Any],
     force: bool,
     approved_snap_pfr_bindings: frozenset[tuple[str, str]] = frozenset(),
+    path_override: Path | None = None,
 ) -> tuple[Path, dict[str, Any], bool]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / relative_path
+    path = path_override or repo_root / DATA_SOURCE_ROOT / "nfl" / relative_path
     effective, preserved = effective_partition_payload(
         dataset,
         path=path,
@@ -193,6 +199,7 @@ def _build_schedules(
             observation_season=observation_season,
             payload=payload,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/schedules", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -301,6 +308,7 @@ def _build_schedule_odds(
             observation_season=observation_season,
             payload=payload,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/schedule-odds", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -387,6 +395,7 @@ def _build_game_finality(
             observation_season=observation_season,
             payload=payload,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/game-finality", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -567,6 +576,8 @@ def _build_rosters(
                     observation_season=observation_season,
                     payload=payload,
                     force=force,
+                    # #1618 M4b-1: the family owner resolves the route (a wrong route fails closed).
+                    path_override=_week_owner().week_partition_path(repo_root, "nfl/weekly-rosters", season, week),
                 )
                 outputs.append((path, effective))
                 preserved += int(was_preserved)
@@ -587,6 +598,7 @@ def _build_rosters(
                 observation_season=observation_season,
                 payload=payload,
                 force=force,
+                path_override=_week_owner().season_partition_path(repo_root, "nfl/rosters", season),
             )
             outputs.append((path, effective))
             preserved += int(was_preserved)
@@ -693,6 +705,8 @@ def _build_player_stats(
                 observation_season=observation_season,
                 payload=payload,
                 force=force,
+                # #1618 M4a-2: the family owner resolves the route (a wrong route fails closed).
+                path_override=_week_owner().week_partition_path(repo_root, "nfl/player-stats", season, week),
             )
             outputs.append((path, effective))
             preserved += int(was_preserved)
@@ -708,7 +722,7 @@ def _build_player_stats(
 
 
 def _historical_week_finality(repo_root: Path, season: int) -> dict[int, bool]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json"
+    path = _week_owner().season_partition_path(repo_root, "nfl/game-finality", season)
     if not path.exists():
         raise ValueError(
             f"Historical special-teams fumble materialization requires persisted game-finality evidence: {path}"
@@ -873,6 +887,7 @@ def _build_player_game_long_gains(
             observation_season=observation_season,
             payload=candidate,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/player-game-long-gains", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -1052,6 +1067,9 @@ def _build_special_teams_fumble_events(
                 observation_season=observation_season,
                 payload=candidate,
                 force=force,
+                # #1618 M4b-1: the family owner resolves the route (a wrong route fails closed).
+                path_override=_week_owner().week_partition_path(
+                    repo_root, "nfl/special-teams-fumble-events", season, week),
             )
             outputs.append((path, effective))
             preserved += int(was_preserved)
@@ -1148,6 +1166,8 @@ def _build_snap_counts(
                 payload=payload,
                 force=force,
                 approved_snap_pfr_bindings=approved_snap_pfr_bindings,
+                # #1618 M4a-1: the family owner resolves the route (a wrong route fails closed).
+                path_override=_week_owner().week_partition_path(repo_root, "nfl/snap-counts", season, week),
             )
             outputs.append((path, effective))
             preserved += int(was_preserved)
@@ -1201,7 +1221,7 @@ def _qbr_materialized_seasons(
     (frozen or explicitly repaired), never speculatively.
     """
     seasons = {observation_season}
-    directory = repo_root / DATA_SOURCE_ROOT / "nfl/qbr-week"
+    directory = repo_root / _week_owner().family_relative_root("qbr-week")
     if directory.is_dir():
         for path in directory.glob("*.json"):
             if re.fullmatch(r"\d{4}", path.stem):
@@ -1354,6 +1374,7 @@ def _build_qbr_week(
             observation_season=observation_season,
             payload=payload,
             force=force,
+            path_override=_week_owner().season_partition_path(repo_root, "nfl/qbr-week", season),
         )
         outputs.append((path, effective))
         preserved += int(was_preserved)
@@ -1417,7 +1438,7 @@ def _build_sleeper_players(
         "SourceDataset": dataset.id,
         "Records": records,
     }
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/platform/sleeper/players.json"
+    path = _week_owner().sleeper_players_path(repo_root)
     audit = {
         "recordCount": len(records),
         "resolvedIdentityCount": resolved_count,
@@ -1568,7 +1589,7 @@ def build_phase1_outputs(
     teams_dataset = datasets.get(TEAMS_DATASET_ID)
     if teams_dataset is not None:
         teams_payload, coverage = build_teams_payload(teams_dataset)
-        outputs.append((repo_root / TEAMS_RELATIVE_PATH, teams_payload))
+        outputs.append((_week_owner().teams_registry_path(repo_root), teams_payload))
         audit["teams"] = coverage
 
     duplicate_paths = [path for path, count in Counter(path for path, _ in outputs).items() if count > 1]

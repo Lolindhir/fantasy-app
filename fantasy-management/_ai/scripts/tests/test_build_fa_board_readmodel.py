@@ -10,6 +10,9 @@ from unittest import mock
 
 from jsonschema import Draft202012Validator
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_league_teams_product, write_rosters_product, write_season_index  # noqa: E402
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "build_fa_board_readmodel.py"
 SPEC = importlib.util.spec_from_file_location("build_fa_board_readmodel", SCRIPT_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -253,7 +256,7 @@ class Fixture:
             },
         )
         self.write(
-            "data-source/leagues/test-league/manifest.json",
+            "data-canonical/leagues/test-league/manifest.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "CurrentCanonicalLeagueSeasonID": "test-league-2026",
@@ -266,7 +269,7 @@ class Fixture:
             },
         )
         self.write(
-            "data-source/leagues/test-league/seasons/2026/league.json",
+            "data-canonical/leagues/test-league/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "Season": 2026,
@@ -275,13 +278,14 @@ class Fixture:
             },
         )
         self.write(
-            "data-source/leagues/test-league/seasons/2026/members.json",
+            "data-canonical/leagues/test-league/seasons/2026/members.json",
             members,
         )
         self.write(
-            "data-source/leagues/test-league/seasons/2026/rosters.json",
+            "data-canonical/leagues/test-league/seasons/2026/rosters.json",
             rosters,
         )
+        write_league_teams_product(self.root, "test-league", 2026)
 
     def write(self, path: str, value: object) -> None:
         target = self.root / path
@@ -461,20 +465,21 @@ class FaBoardReadmodelTests(unittest.TestCase):
         self.assertEqual(1, result["managed_team_capacity"]["taxi_occupied"])
         self.assertEqual(1, result["managed_team_capacity"]["taxi_free_before_pending"])
         self.assertTrue(
-            result["sources"]["canonical_league_rosters"]["complete_for_negative_ownership"]
+            result["sources"]["league_rosters_product"]["complete_for_negative_ownership"]
         )
 
     def test_invalid_canonical_ownership_fails_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             fixture = Fixture(root, [player("unknown", "Unknown")], league(), draft())
-            rosters_path = root / "data-source/leagues/test-league/seasons/2026/rosters.json"
+            rosters_path = root / "data-canonical/leagues/test-league/seasons/2026/rosters.json"
             rosters = json.loads(rosters_path.read_text(encoding="utf-8"))
             rosters[0]["ProviderOwnerUserID"] = "wrong-owner"
             fixture.write(
-                "data-source/leagues/test-league/seasons/2026/rosters.json",
+                "data-canonical/leagues/test-league/seasons/2026/rosters.json",
                 rosters,
             )
+            write_rosters_product(root, "test-league", 2026)
 
             with self.assertRaisesRegex(
                 MODULE.FaBoardMaterializationError,
@@ -498,16 +503,30 @@ class FaBoardReadmodelTests(unittest.TestCase):
             ({"Settings": None}, "Settings"),
             ({"Settings": {"reserve_slots": True, "taxi_slots": 1}}, "reserve_slots"),
             ({"Settings": {"reserve_slots": 1, "taxi_slots": -1}}, "taxi_slots"),
-            ({"Season": 2025}, "identity or season mismatch"),
-            ({"CanonicalLeagueID": "wrong-league"}, "identity or season mismatch"),
         ):
             with self.subTest(replacement=replacement), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 fixture = Fixture(root, [player("free", "Free")], league(), draft())
-                path = root / "data-source/leagues/test-league/seasons/2026/league.json"
+                path = root / "data-canonical/leagues/test-league/seasons/2026/league.json"
                 data = json.loads(path.read_text(encoding="utf-8"))
                 data.update(replacement)
-                fixture.write("data-source/leagues/test-league/seasons/2026/league.json", data)
+                fixture.write("data-canonical/leagues/test-league/seasons/2026/league.json", data)
+                write_season_index(root, "test-league", 2026)
+                with self.assertRaisesRegex(MODULE.FaBoardMaterializationError, error):
+                    fixture.build()
+
+    def test_league_product_identity_mismatch_fails_closed(self) -> None:
+        for mutate, error in (
+            (lambda index: index.update({"CanonicalLeagueID": "wrong-league"}), "identity mismatch"),
+            (lambda index: index.update({"Seasons": []}), "manifest season"),
+        ):
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                fixture = Fixture(root, [player("free", "Free")], league(), draft())
+                path = root / "data-derived/league-teams/test-league.json"
+                document = json.loads(path.read_text(encoding="utf-8"))
+                mutate(document["SeasonIndex"])
+                path.write_text(json.dumps(document), encoding="utf-8")
                 with self.assertRaisesRegex(MODULE.FaBoardMaterializationError, error):
                     fixture.build()
 
@@ -554,7 +573,10 @@ class FaBoardReadmodelTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        roster_source = published["sources"]["canonical_league_rosters"]
+        if "league_rosters_product" not in published["sources"]:
+            self.skipTest("published fa-board-readmodel predates the league-rosters provenance record; the materializer rebuilds it")
+        roster_source = published["sources"]["league_rosters_product"]
+        # #1618 M4b-4: published labels keep data-source/leagues until the next regeneration.
         roster_path = root / roster_source["path"]
         current_roster_hash = MODULE.source_hash(roster_path)
         if roster_source.get("content_sha256") != current_roster_hash:

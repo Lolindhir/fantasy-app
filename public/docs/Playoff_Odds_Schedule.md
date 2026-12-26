@@ -14,6 +14,16 @@ Für die neuen mathematischen Playoff-Chancen betrachten wir **alle möglichen S
 
 **Wichtig:** Die mathematischen Chancen sind keine Vorhersage der Spielstärke. Die **Siegchancen, erwarteten Siege und Punkteunterschiede** im Team-Spielplan werden weiterhin separat aus der bisherigen Punktestärke berechnet und fließen nicht in A2 ein. Solange noch das frühere Modell V2 angezeigt wird, beruhen die Playoff-Chancen auf simulierten Punkten und Teamstärke. Die Anzeige erklärt jeweils das verwendete Modell.
 
+## 🏆 Playoff-Serien: Gesamtpunkte und Chance auf das Weiterkommen
+
+Dauert eine Playoff-Runde mehrere Wochen, entscheidet nicht ein einzelnes Spiel, sondern die **Serie** über beide Wochen. Für jede Serie zeigen wir den Stand der einzelnen Wochen, die **Gesamtpunkte** und wer nach Punkten vorne liegt.
+
+- Wer eine Serie gewonnen hat, steht erst fest, wenn die Liga-Plattform das Ergebnis meldet. Der Punktestand allein entscheidet das nicht.
+- **Chance to advance** ist die Chance, dass ein Team die Serie gewinnt. Sie berücksichtigt bereits erzielte Punkte und für die noch offenen Wochen die aktuellen Teamprognosen samt ihrer Unsicherheit.
+- Für spätere Wochen verwenden wir die heutige Prognose. Das ist eine Annahme; wechseln Aufstellungen oder Prognosen, ändert sich die Chance.
+- Fehlen Prognosen, zeigen wir keine Chance statt eines Platzhalters.
+- Die Zahl der Runden, der Teams und der Wochen je Runde ergibt sich aus den Einstellungen der Liga.
+
 ## ✅ Clinched und Eliminated
 
 Diese beiden Hinweise sind **sicher**, nicht geschätzt:

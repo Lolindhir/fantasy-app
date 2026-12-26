@@ -5,7 +5,8 @@ import {
   getDefendingChampionTeamId,
   getLatestChampionSeason,
   getSeasonRingSrc,
-  DEFAULT_TEAM_AVATAR_SRC
+  DEFAULT_TEAM_AVATAR_SRC,
+  placementWinnerTeamIds
 } from './championship.util';
 
 function playoff(place: number, teamId: number, extra: Record<string, unknown> = {}) {
@@ -79,6 +80,32 @@ describe('championship util', () => {
     const room = buildTrophyRoom({ Standings: noLogo, Season: '2026', IsFinished: false }, { TeamID: 5 });
     expect(room.banners[0].teamAvatar).toBe(DEFAULT_TEAM_AVATAR_SRC);
     expect(room.plaques[0].teamAvatar).toBe(DEFAULT_TEAM_AVATAR_SRC);
+  });
+
+  it('uses final published achievements and does not fall back to a provisional table', () => {
+    const current = standing('2026', [playoff(1, 2)], 2);
+    current.Achievements = [];
+    const snapshots = [...standings.filter(s => s.Season !== '2026'), current];
+    expect(getDefendingChampionTeamId(snapshots, '2026', true)).toBe('3');
+    expect(buildTrophyRoom({ Standings: snapshots, Season: '2026', IsFinished: true }, { TeamID: 2 })
+      .rings).toEqual([]);
+
+    const occurrence = (definition: string, teamId: number) => ({
+      DefinitionID: definition, RuleID: 'standings-v1', Finality: 'final' as const,
+      Period: { Kind: 'season' as const, Season: 2026, Scope: 'playoffs' },
+      Subject: { Kind: 'team' as const, Season: 2026, CanonicalLeagueSeasonID: 'league-2026',
+        CanonicalLeagueRosterID: `league-2026-roster-${teamId}`, TeamID: teamId, CanonicalLeagueMemberID: null,
+        OwnerID: null, CanonicalPlayerID: null, PlayerID: null, IdentityState: 'verified' as const,
+        AttributionState: 'verified' },
+      Metrics: [{ ID: 'place', Value: 1, Unit: 'rank' }], StatDisplay: null, Order: 0
+    });
+    current.Achievements = [occurrence('champion', 2), occurrence('regular-season-winner', 2)];
+    current.RegularSeason.push({ Place: 1, PlaceOrdinal: '1st', TeamID: 3, Owner: 'Owner 3', TeamName: 'Team 3' });
+    current.Achievements.push(occurrence('regular-season-winner', 3));
+    expect(placementWinnerTeamIds(current, 'regular-season-winner')).toEqual(['2', '3']);
+    expect(getDefendingChampionTeamId(snapshots, '2026', true)).toBe('2');
+    expect(buildTrophyRoom({ Standings: snapshots, Season: '2026', IsFinished: true }, { TeamID: 3 })
+      .plaques.map(p => p.season)).toEqual(['2026', '2025', '2024']);
   });
 
   it('uses the season ring path contract and a generic fallback constant', () => {

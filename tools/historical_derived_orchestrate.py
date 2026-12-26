@@ -14,18 +14,22 @@ import tempfile
 from pathlib import Path
 from typing import Sequence
 
-from data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_SOURCE_ROOT
+from canonical_routing import mirror_data_roots
 from historical_pwf_batch import discover_scored_weeks, materialize_historical
 from team_week_performance_materialize import materialize as materialize_twp
 
 Target = tuple[str, int, int]
 _WEEK_INPUT = re.compile(
-    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/(?:weekly-rosters|player-stats)/(\d{4})/(\d{2})\.json|"
-    r"leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/matchups/week-(\d+)\.json)$"
+    r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/(?:leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/matchups/week-(\d+)\.json)$"
 )
+# #1618 M4a-2/M4b-1: the player-stats and weekly-rosters families live under the canonical root; same forward-rebuild rule.
+_STATS_INPUT = re.compile(
+    r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/(?:player-stats|weekly-rosters)/(\d{4})/(\d{2})\.json$")
+# #1618 M4b-2/M4b-3: the season roster, schedule and game-finality files live under the canonical root; same NFL-season dependency rule.
+_CANONICAL_SEASON_INPUT = re.compile(r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/nfl/(?:rosters|game-finality|schedules)/(\d{4})\.json$")
 _SEASON_INPUT = re.compile(
-    r"^" + re.escape(DATA_SOURCE_ROOT) + r"/(?:nfl/(?:game-finality|rosters|schedules)/(\d{4})\.json|"
-    r"leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/league\.json)$"
+    r"^" + re.escape(DATA_CANONICAL_ROOT) + r"/leagues/([A-Za-z0-9_-]+)/seasons/(\d{4})/league\.json$"
 )
 
 
@@ -54,10 +58,12 @@ def select_targets(
         if not path or path.startswith("/") or ".." in Path(path).parts or "\\" in path:
             raise ValueError(f"Invalid changed path: {path!r}")
         weekly = _WEEK_INPUT.fullmatch(path)
-        if weekly:
-            year = int(weekly.group(1) or weekly.group(4))
-            leg = int(weekly.group(2) or weekly.group(5))
-            league = weekly.group(3)
+        stats = _STATS_INPUT.fullmatch(path)
+        if weekly or stats:
+            if stats:
+                year, leg, league = int(stats.group(1)), int(stats.group(2)), None
+            else:
+                year, leg, league = int(weekly.group(2)), int(weekly.group(3)), weekly.group(1)
             # NFL history feeds rolling projections and calibration across
             # seasons. Rebuild this week and all later scored weeks, including
             # future seasons; league matchups are week-local by contrast.
@@ -67,15 +73,18 @@ def select_targets(
                               if forward else t[1:] == (year, leg))
                           and (league is None or t[0] == league))
             continue
+        canonical_season = _CANONICAL_SEASON_INPUT.fullmatch(path)
+        if canonical_season:
+            year = int(canonical_season.group(1))
+            chosen.update(t for t in targets if t[1] >= year)
+            continue
         season_match = _SEASON_INPUT.fullmatch(path)
         if season_match:
-            year = int(season_match.group(1) or season_match.group(3))
-            league = season_match.group(2)
-            # NFL season evidence can be a historical projection/calibration
-            # dependency for future seasons; a league's own settings are local.
-            chosen.update(t for t in targets
-                          if (t[1] >= year if league is None else t[1] == year)
-                          and (league is None or t[0] == league))
+            year = int(season_match.group(2))
+            league = season_match.group(1)
+            # A league's own settings are local to that league season (NFL season evidence
+            # is matched by the canonical season input above).
+            chosen.update(t for t in targets if t[1] == year and t[0] == league)
             continue
         # Unexpected source, code, metadata or scoring change: recompute all.
         return targets
@@ -84,11 +93,15 @@ def select_targets(
 
 def _stage(root: Path, destination: Path) -> None:
     """Symlink immutable input readers; copy only owned Derived output products."""
-    for name in (DATA_SOURCE_ROOT, DATA_META_ROOT, "public"):
+    for name in (DATA_META_ROOT, "public"):
         source = root / name
         if not source.is_dir():
             raise ValueError(f"Missing source input directory: {source}")
         (destination / name).symlink_to(source, target_is_directory=True)
+    source_root = root / DATA_SOURCE_ROOT
+    if not source_root.is_dir():
+        raise ValueError(f"Missing source input directory: {source_root}")
+    mirror_data_roots(root, destination)
     derived = destination / DATA_DERIVED_ROOT
     derived.mkdir()
     for product in ("player-week-fantasy", "team-week-performance"):

@@ -15,12 +15,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import DATA_DERIVED_ROOT, league_source_dir
+from league_matchup_roster_sources import partition_dir, partition_path
 
 from .matchup_context import (
     MatchupContextError,
     _blank,
     _read,
+    _read_matchup_partition,
     _sleeper_mapping_strict,
     _text,
     current_matchup_rows,
@@ -1001,15 +1004,14 @@ def resolve_historical_season(
     Raises MatchupContextError when the canonical evidence (league source, matchups, schedule, weekly rosters) is incomplete.
     """
     from nfl_source_data_lib.teams import NflTeamRegistry
-    from derived_data_lib.nfl_schedule_games import ScheduleArchiveError, build_schedule
+    from derived_data_lib.nfl_schedule_canonical import ScheduleArchiveError, build_schedule
 
     from .decision_windows import make_team_key
 
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league_file = season_dir / "league.json"
-    matchup_dir = season_dir / "matchups"
-    roster_dir = repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season)
-    if not league_file.is_file() or not matchup_dir.is_dir() or not roster_dir.is_dir():
+    roster_dir = canonical_routing.week_partition_dir(repo_root, canonical_routing.ROSTER_DATASET, season) or Path("/nonexistent-weekly-rosters")
+    if not league_file.is_file() or not partition_dir(season_dir).is_dir() or not roster_dir.is_dir():
         raise MatchupContextError(f"Historical FantasyGameContext {season} requires canonical league matchups, the canonical NFL schedule and canonical weekly NFL roster evidence.")
     league = _read(league_file, "Canonical league source")
     last_week = to_int(value_of(value_of(league, "WeekStructure"), "FinalLeagueWeek"))
@@ -1026,10 +1028,10 @@ def resolve_historical_season(
     team_key = make_team_key(NflTeamRegistry.load(repo_root))
     weeks: list[dict[str, Any]] = []
     for week in range(1, last_week + 1):
-        matchup_file = matchup_dir / f"week-{week}.json"
+        matchup_file = partition_path(season_dir, week)
         if not matchup_file.is_file():
             continue
-        payload = _read(matchup_file, f"Canonical matchups week {week}")
+        payload = _read_matchup_partition(matchup_file, f"Canonical matchups week {week}")
         facts = canonical_matchup_facts(str(season), week, payload if isinstance(payload, list) else [payload])
         if not facts:
             continue
@@ -1073,7 +1075,7 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
     None keeps the previously published file (PowerShell kept it on a failed matchup load or a lineup/matchup week mismatch).
     """
     from nfl_source_data_lib.teams import NflTeamRegistry
-    from derived_data_lib.nfl_schedule_games import build_schedule
+    from derived_data_lib.nfl_schedule_canonical import build_schedule
 
     from .decision_windows import DecisionWindowsError, make_team_key, resolve as resolve_decision_windows
     from .league_lifecycle import LifecycleError, resolve_lifecycle
@@ -1085,7 +1087,7 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
         lifecycle = resolve_lifecycle(repo_root, league_id, season, at_utc)
     except (DecisionWindowsError, LifecycleError) as exc:
         raise MatchupContextError(str(exc)) from exc
-    league = _read(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
+    league = _read(league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
     week = matchup_load_week(decision_facts, int(lifecycle["LastLeagueWeek"]), _text(value_of(league, "Status")) == "complete")
     if week <= 0 or to_int(value_of(decision_facts, "LineupWeek")) != week:
         return None

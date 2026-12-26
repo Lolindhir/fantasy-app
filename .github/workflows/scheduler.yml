@@ -1,5 +1,5 @@
-name: REPO • Scheduler
-run-name: "REPO • Scheduler • ${{ github.event_name }}"
+name: Ops • Scheduler
+run-name: "${{ format('Ops • Scheduler · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:
@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   dispatch:
+    name: Dispatch Due Workflows
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,15 +25,15 @@ jobs:
       # only the scheduler modules, the schedule config and the canonical NFL schedule/finality
       # partitions (nfl-game-window.cjs); state is read and written through the GitHub API.
       - name: Checkout repository (sparse, blobless)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           filter: blob:none
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/workflow-schedules.json
             /tools/*.cjs
-            /data-source/nfl/schedules/
-            /data-source/nfl/game-finality/
+            /data-canonical/nfl/schedules/
+            /data-canonical/nfl/game-finality/
 
       - name: Verify scheduler inputs (fall back to a complete checkout)
         shell: bash
@@ -42,7 +43,7 @@ jobs:
           for path in .github/workflow-schedules.json tools/run-workflow-scheduler-entry.cjs tools/run-workflow-scheduler-runtime.cjs tools/run-workflow-scheduler.cjs tools/run-project-field-sync-scheduler.cjs tools/run-workflow-scheduler-summary.cjs tools/nfl-game-window.cjs; do
             [[ -f "$path" ]] || { echo "::warning::Missing scheduler input in sparse checkout: $path"; missing=1; }
           done
-          [[ -d data-source/nfl/schedules && -d data-source/nfl/game-finality ]] || { echo "::warning::Missing NFL schedule/finality partitions in sparse checkout"; missing=1; }
+          [[ -d data-canonical/nfl/schedules && -d data-canonical/nfl/game-finality ]] || { echo "::warning::Missing NFL schedule/finality partitions in sparse checkout"; missing=1; }
           if (( missing != 0 )); then
             echo "Falling back to a complete checkout (behavior-preserving)."
             git sparse-checkout disable
@@ -52,7 +53,7 @@ jobs:
           fi
 
       - name: Dispatch due workflows
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const scheduler = require('./tools/run-workflow-scheduler-entry.cjs');

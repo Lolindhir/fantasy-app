@@ -28,9 +28,14 @@ import type { RivalryReadModel } from '../models/rivalry.models';
 import type { TeamSeasonsReadModel } from '../models/team-season.models';
 import type { WeeklyRecapsReadModel } from '../models/weekly-recap.models';
 import type { PlayerAwardHistoryReadModel } from '../models/player-award-history.models';
+import { parseAwardCatalog, type AwardCatalogReadModel } from '../models/award-catalog.models';
 import type { InjuryImpactReadModel } from '../models/injury-impact.models';
 import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
+import type { BestTeamsReadModel } from '../models/best-teams.models';
+import type { BestTeamsHistoryReadModel } from '../models/best-teams-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
+import { DRAFT_REVIEW_SCHEMA_VERSIONS, type DraftReviewReadModel } from '../models/draft-review.models';
+import { TRADE_REVIEW_SCHEMA_VERSIONS, type TradeReviewReadModel } from '../models/trade-review.models';
 import type { LeagueRecordsReadModel } from '../models/league-records.models';
 import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
 import { enrichFantasyGameContextWithProjections } from '../utils/fantasy-context-projections.util';
@@ -320,6 +325,11 @@ export class DataService {
     return transactionLists$.pipe(map(mergeCompletedRawTransactions));
   }
 
+  /** Lazy optional presentation data; missing/incompatible catalogue leaves results usable. */
+  getAwardCatalog(): Observable<AwardCatalogReadModel | null> {
+    return this.dataApiService.getAwardCatalogRaw().pipe(map(parseAwardCatalog), catchError(() => of(null)));
+  }
+
   /** Weekly player award history; null when the file is unavailable so callers hide the feature. */
   getPlayerAwardHistory(): Observable<PlayerAwardHistoryReadModel | null> {
     return this.dataApiService.getPlayerAwardHistoryRaw().pipe(catchError(() => of(null)));
@@ -336,6 +346,22 @@ export class DataService {
   }
 
   /** Optional published all-time records; a missing file is not a null record. */
+  /** Optional enrichment of Moves; a missing or unreadable file simply hides the review. */
+  getTradeReview(): Observable<TradeReviewReadModel | null> {
+    return this.dataApiService.getTradeReviewRaw().pipe(
+      map(model => (model && TRADE_REVIEW_SCHEMA_VERSIONS.includes(model.SchemaVersion) ? model : null)),
+      catchError(() => of(null))
+    );
+  }
+
+  /** Optional enrichment of Drafts; a missing or unreadable file simply hides the review. */
+  getDraftReview(): Observable<DraftReviewReadModel | null> {
+    return this.dataApiService.getDraftReviewRaw().pipe(
+      map(model => (model && DRAFT_REVIEW_SCHEMA_VERSIONS.includes(model.SchemaVersion) ? model : null)),
+      catchError(() => of(null))
+    );
+  }
+
   getLeagueRecords(): Observable<LeagueRecordsReadModel | null> {
     return this.dataApiService.getLeagueRecordsRaw().pipe(catchError(() => of(null)));
   }
@@ -367,6 +393,36 @@ export class DataService {
         })));
       })
     );
+  }
+
+  /** Current and archived Best Teams documents by season; files that are unavailable never block the caller. */
+  getAllBestTeams(): Observable<{ current: BestTeamsReadModel | null; bySeason: Map<string, BestTeamsReadModel> }> {
+    return forkJoin({
+      current: this.dataApiService.getBestTeamsRaw().pipe(catchError(() => of(null))),
+      index: this.getPastSeasonsIndex().pipe(catchError(() => of(null)))
+    }).pipe(
+      switchMap(({ current, index }) => {
+        const entries = (index?.Seasons ?? [])
+          .map(entry => ({ season: String(entry.Season), path: entry.Resources?.BestTeams }))
+          .filter((item, _, all) => item.path?.Exists && item.path.Path
+            && all.filter(candidate => candidate.season === item.season).length === 1);
+        if (entries.length === 0) return of({ current, bySeason: new Map<string, BestTeamsReadModel>() });
+        return forkJoin(entries.map(item =>
+          this.dataApiService.getPastBestTeamsRaw(item.path!.Path as string).pipe(
+            map(doc => String(doc.Season) === item.season ? [item.season, doc] as const : null),
+            catchError(() => of(null))
+          )
+        )).pipe(map(results => ({
+          current,
+          bySeason: new Map(results.filter((r): r is readonly [string, BestTeamsReadModel] => r !== null))
+        })));
+      })
+    );
+  }
+
+  /** All-time best-team ranks per position; an unavailable file never blocks the caller. */
+  getBestTeamsHistory(): Observable<BestTeamsHistoryReadModel | null> {
+    return this.dataApiService.getBestTeamsHistoryRaw().pipe(catchError(() => of(null)));
   }
 
   getScheduleOutlook(): Observable<ScheduleOutlookReadModel> {

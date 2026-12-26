@@ -38,6 +38,16 @@ export class TeamSeasonLookup {
     return teams.length === 1 ? teams[0] : null;
   }
 
+  /** Newest season roster held by this manager (OwnerID), so manager name and picture are the latest known ones; null when unknown. */
+  latestOwner(ownerId: string | number): RawTeamSeasonTeam | null {
+    const seasons = [...this.model.Seasons].sort((a, b) => Number(b.Season) - Number(a.Season));
+    for (const entry of seasons) {
+      const team = entry.Teams.find(candidate => String(candidate.OwnerID) === String(ownerId));
+      if (team) return team;
+    }
+    return null;
+  }
+
   /** Identity of the team in exactly that season, or null when the season or team is unknown (no fallback to another season). */
   identity(season: string | number, teamId: string | number): TeamSeasonIdentity | null {
     const team = this.roster(season, teamId);

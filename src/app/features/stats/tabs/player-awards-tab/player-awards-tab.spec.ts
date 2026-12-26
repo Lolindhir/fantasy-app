@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 
 import type { PlayerAwardHistoryReadModel, PlayerAwardKey } from '../../../../core/models/player-award-history.models';
+import { parseAwardCatalog } from '../../../../core/models/award-catalog.models';
 import type { Player, PlayerIdentitySummary } from '../../../../core/models/player.models';
 import { DataService, type LeagueWithPlayers } from '../../../../core/services/data.service';
 import { PlayerAwardsTabComponent } from './player-awards-tab';
@@ -53,15 +54,22 @@ describe('player awards view', () => {
 });
 
 describe('PlayerAwardsTabComponent', () => {
-  function create(awards: PlayerAwardHistoryReadModel | null, identitiesFail = false) {
+  function create(awards: PlayerAwardHistoryReadModel | null, identitiesFail = false, catalogFail = false) {
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
-      'getLeagueWithPlayers', 'getPlayerIdentitySummaries', 'getPlayerAwardHistory'
+      'getLeagueWithPlayers', 'getPlayerIdentitySummaries', 'getPlayerAwardHistory', 'getAwardCatalog'
     ]);
     const fullPlayer = { ...current('a'), Salary: 123 } as Player;
     dataService.getLeagueWithPlayers.and.returnValue(of({ players: [fullPlayer] } as LeagueWithPlayers));
     dataService.getPlayerIdentitySummaries.and.returnValue(identitiesFail
       ? throwError(() => new Error('identities unavailable')) : of([current('a')]));
     dataService.getPlayerAwardHistory.and.returnValue(of(awards));
+    dataService.getAwardCatalog.and.returnValue(catalogFail ? throwError(() => new Error('unavailable')) : of(parseAwardCatalog({
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+      Definitions: [{ DefinitionID: 'bonus-award', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',
+        Display: { Name: 'Bonus Award', Plural: null, Description: null, Icon: { Kind: 'unicode', CodePoints: ['1F680'] },
+          Category: { ID: 'weekly-player', Name: 'Player Awards', Order: 2 }, Order: 0 },
+        RulePresentations: [] }]
+    })));
     const open = jasmine.createSpy('open');
     TestBed.configureTestingModule({
       imports: [PlayerAwardsTabComponent],
@@ -90,7 +98,26 @@ describe('PlayerAwardsTabComponent', () => {
     expect(root.querySelector('.pa-table')).toBeNull();
     expect(root.textContent).toContain('No player award data');
     expect(dataService.getPlayerIdentitySummaries).not.toHaveBeenCalled();
+    expect(dataService.getAwardCatalog).not.toHaveBeenCalled();
     expect(dataService.getLeagueWithPlayers).not.toHaveBeenCalled();
+  });
+
+  it('adds actual published keys without fixed columns and preserves counts when the catalogue is unavailable', () => {
+    const extended = { ...history, Players: [refs('a', 3, { Counts: { ...counts(1), 'bonus-award': 2 } })] };
+    const { fixture, root, dataService } = create(extended);
+    expect(dataService.getAwardCatalog).toHaveBeenCalledTimes(1);
+    expect(root.querySelectorAll('.pa-row--head .pa-cell').length).toBe(6);
+    expect(root.querySelector('.pa-row--head .pa-cell')?.getAttribute('aria-label')).toBe('Bonus Award');
+    expect(fixture.componentInstance.rows()[0].counts['bonus-award']).toBe(2);
+    expect(fixture.componentInstance.rows()[0].total).toBe(3);
+    expect(fixture.componentInstance.gridTracks().split('var(--pa-award-width)').length - 1).toBe(5);
+  });
+
+  it('retains published extra columns and values if the catalogue fails', () => {
+    const extended = { ...history, Players: [refs('a', 3, { Counts: { ...counts(1), 'bonus-award': 2 } })] };
+    const { root, fixture } = create(extended, false, true);
+    expect(root.querySelector('[aria-label="Award (bonus-award)"]')).not.toBeNull();
+    expect(fixture.componentInstance.rows()[0].counts['bonus-award']).toBe(2);
   });
 
   it('retains published rankings if current identities are unavailable', () => {

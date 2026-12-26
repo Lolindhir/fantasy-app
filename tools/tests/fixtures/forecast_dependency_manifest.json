@@ -13,7 +13,7 @@
     },
     {
       "id": "recaps-roster",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
       "caller": "tools/derived_data_lib/historical_pregame_inputs.py:_weekly_roster_rows",
@@ -22,12 +22,12 @@
     },
     {
       "id": "recaps-matchups",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
-      "caller": "tools/derived_data_lib/historical_pregame_inputs.py:_load_matchup_rows",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/derived_data_lib/historical_pregame_inputs.py:_read_matchup_partition",
       "role": "input",
-      "note": "Recorded matchup facts. Shared historical adapter for Stats and Recaps; stable rule ID retained."
+      "note": "Recorded matchup facts. Shared historical adapter for Stats and Recaps; stable rule ID retained. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "stats-twp",
@@ -37,6 +37,69 @@
       "caller": null,
       "role": "input",
       "note": "Persisted actual lineup efficiency, not a new computation."
+    },
+    {
+      "id": "stats-twp-formats",
+      "root": "derived",
+      "pattern": "team-week-performance/*/*/*.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:_potential_points",
+      "caller": "tools/derived_data_lib/season_statistics.py:_format_weeks",
+      "role": "input",
+      "note": "Persisted Best Ball points (PotentialPoints) for the Formats section (Issue #1948); missing partition is null, never zero."
+    },
+    {
+      "id": "stats-twp-playoff-weeks",
+      "root": "derived",
+      "pattern": "team-week-performance/*/*/*.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:_potential_points",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_weeks",
+      "role": "input",
+      "note": "Persisted Best Ball points (PotentialPoints) of the played playoff weeks for Formats.PlayoffWeeks (Issue #1948); missing partition is null, never zero."
+    },
+    {
+      "id": "stats-replay-twp",
+      "root": "derived",
+      "pattern": "team-week-performance/*/*/*.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:_twp_week_points",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Persisted TeamWeekPerformance points per playoff leg for Formats.PlayoffReplay (Issue #1948 P6); missing partition is null, never zero."
+    },
+    {
+      "id": "stats-replay-standings",
+      "root": "derived",
+      "pattern": "league-standings/*/*.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:_real_seeds",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Persisted real regular-season seeds (league-standings product) for Formats.PlayoffReplay (Issue #1948 P6)."
+    },
+    {
+      "id": "stats-replay-league",
+      "root": "canonical",
+      "pattern": "leagues/*/seasons/*/league.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:optional",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Canonical WeekStructure and Settings for the real playoff bracket template of Formats.PlayoffReplay (Issue #1948 P6)."
+    },
+    {
+      "id": "stats-replay-winners-bracket",
+      "root": "canonical",
+      "pattern": "leagues/*/seasons/*/winners-bracket.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:optional",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Canonical winners bracket template of Formats.PlayoffReplay (Issue #1948 P6)."
+    },
+    {
+      "id": "stats-replay-losers-bracket",
+      "root": "canonical",
+      "pattern": "leagues/*/seasons/*/losers-bracket.json",
+      "reader": "tools/derived_data_lib/season_statistics.py:optional",
+      "caller": "tools/derived_data_lib/season_statistics.py:_playoff_replay",
+      "role": "input",
+      "note": "Canonical losers bracket template of Formats.PlayoffReplay (Issue #1948 P6)."
     },
     {
       "id": "recaps-noop",
@@ -85,7 +148,7 @@
     },
     {
       "id": "dw-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/decision_windows.py:_read",
       "caller": "tools/derived_data_lib/decision_windows.py:_inputs",
@@ -94,7 +157,7 @@
     },
     {
       "id": "dw-canonical-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/rosters.json",
       "reader": "tools/derived_data_lib/decision_windows.py:_read",
       "caller": "tools/derived_data_lib/decision_windows.py:_inputs",
@@ -112,7 +175,7 @@
     },
     {
       "id": "dw-identities",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/players.json",
       "reader": "tools/derived_data_lib/decision_windows.py:_read",
       "caller": "tools/derived_data_lib/decision_windows.py:_inputs",
@@ -121,7 +184,7 @@
     },
     {
       "id": "dw-espn-availability",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-availability/espn.json",
       "reader": "tools/derived_data_lib/decision_windows.py:_read",
       "caller": "tools/derived_data_lib/decision_windows.py:_inputs",
@@ -130,7 +193,7 @@
     },
     {
       "id": "population-nfl-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/rosters/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:roster_basis",
@@ -139,7 +202,7 @@
     },
     {
       "id": "population-weekly-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:roster_basis",
@@ -148,7 +211,7 @@
     },
     {
       "id": "population-nfl-draft",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/draft/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:draft_basis",
@@ -166,7 +229,7 @@
     },
     {
       "id": "standings-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:manifest",
@@ -175,7 +238,7 @@
     },
     {
       "id": "standings-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -184,7 +247,7 @@
     },
     {
       "id": "standings-members",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/members.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -193,7 +256,7 @@
     },
     {
       "id": "standings-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/rosters.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -202,7 +265,7 @@
     },
     {
       "id": "standings-winners-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/winners-bracket.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -211,7 +274,7 @@
     },
     {
       "id": "standings-losers-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/losers-bracket.json",
       "reader": "tools/league_standings_sources.py:_read",
       "caller": "tools/league_standings_sources.py:load_season_inputs",
@@ -220,16 +283,16 @@
     },
     {
       "id": "standings-matchups",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/league_standings_sources.py:_read",
-      "caller": "tools/league_standings_sources.py:weekly_matchups",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/league_standings_sources.py:_read_matchup_partition",
       "role": "input",
-      "note": "Reviewed existing historical materializer input."
+      "note": "Reviewed existing historical materializer input. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "finality-structure",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/week_finality.py:_read",
       "caller": "tools/derived_data_lib/week_finality.py:_structure",
@@ -238,7 +301,7 @@
     },
     {
       "id": "finality-games",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/derived_data_lib/week_finality.py:_read",
       "caller": "tools/derived_data_lib/week_finality.py:_games_final_rows",
@@ -247,7 +310,7 @@
     },
     {
       "id": "finality-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/week_finality.py:_read",
       "caller": "tools/derived_data_lib/week_finality.py:_playing_teams",
@@ -256,7 +319,7 @@
     },
     {
       "id": "finality-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/derived_data_lib/week_finality.py:_read",
       "caller": "tools/derived_data_lib/week_finality.py:_stats_complete",
@@ -295,25 +358,16 @@
       "root": "meta",
       "pattern": "*/metadata.json",
       "reader": "tools/league_metadata.py:load_league_metadata",
-      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_with_skips",
+      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips",
       "role": "input",
       "note": "Reviewed existing historical materializer input."
     },
     {
       "id": "stats-lineup-slots",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/season_statistics.py:_lineup_slots",
       "caller": null,
-      "role": "input",
-      "note": "Reviewed existing historical materializer input."
-    },
-    {
-      "id": "standings-stats",
-      "root": "derived",
-      "pattern": "season-statistics/*/*.json",
-      "reader": "tools/derived_data.py:read_season_statistics",
-      "caller": "tools/derived_data.py:build_league_standings",
       "role": "input",
       "note": "Reviewed existing historical materializer input."
     },
@@ -337,25 +391,25 @@
     },
     {
       "id": "recaps-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
-      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_with_skips",
+      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips",
       "role": "input",
       "note": "Reviewed existing historical materializer input."
     },
     {
       "id": "recaps-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
-      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_with_skips",
+      "caller": "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips",
       "role": "input",
       "note": "Reviewed existing historical materializer input."
     },
     {
       "id": "schedule-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
       "caller": null,
@@ -364,7 +418,7 @@
     },
     {
       "id": "schedule-finality",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
       "caller": null,
@@ -373,7 +427,7 @@
     },
     {
       "id": "schedule-teams",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/teams.json",
       "reader": "tools/derived_data_lib/nfl_schedule_games.py:__init__",
       "caller": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
@@ -382,7 +436,7 @@
     },
     {
       "id": "registry-teams",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/teams.json",
       "reader": "tools/nfl_source_data_lib/common.py:load_json",
       "caller": "tools/nfl_source_data_lib/teams.py:load",
@@ -391,7 +445,7 @@
     },
     {
       "id": "historical-position-weekly",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/team_week_performance_sources.py:_read_json",
       "caller": "tools/team_week_performance_sources.py:resolve_week_positions",
@@ -400,7 +454,7 @@
     },
     {
       "id": "historical-position-season",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/rosters/*.json",
       "reader": "tools/team_week_performance_sources.py:_read_json",
       "caller": "tools/team_week_performance_sources.py:resolve_week_positions",
@@ -445,7 +499,7 @@
     },
     {
       "id": "recaps-scope-completed-season",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/matchup_context_materialize.py:completed_seasons",
       "caller": "tools/weekly_recaps_materialize.py:seasons_for_scope",
@@ -454,7 +508,7 @@
     },
     {
       "id": "context-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:build_matchups_model",
@@ -463,7 +517,7 @@
     },
     {
       "id": "context-resolve-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:resolve_matchups",
@@ -472,25 +526,16 @@
     },
     {
       "id": "context-weeks",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/derived_data_lib/matchup_context.py:_read",
-      "caller": "tools/derived_data_lib/matchup_context.py:build_matchups_model",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/derived_data_lib/matchup_context.py:_read_matchup_partition",
       "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
-    },
-    {
-      "id": "context-current-rows",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/derived_data_lib/matchup_context.py:_read",
-      "caller": "tools/derived_data_lib/matchup_context.py:current_matchup_rows",
-      "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
+      "note": "Reviewed existing production read boundary; runtime coverage pending. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "context-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:schedule_games",
@@ -499,7 +544,7 @@
     },
     {
       "id": "context-finality",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:finality_map",
@@ -508,7 +553,7 @@
     },
     {
       "id": "context-weekly-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/matchup_context.py:weekly_assignment_map",
@@ -517,7 +562,7 @@
     },
     {
       "id": "context-fg-history-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/fantasy_game_context.py:resolve_historical_season",
@@ -525,17 +570,8 @@
       "note": "Reviewed existing production read boundary; runtime coverage pending."
     },
     {
-      "id": "context-fg-history-matchups",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/derived_data_lib/matchup_context.py:_read",
-      "caller": "tools/derived_data_lib/fantasy_game_context.py:resolve_historical_season",
-      "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
-    },
-    {
       "id": "context-fg-current-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/matchup_context.py:_read",
       "caller": "tools/derived_data_lib/fantasy_game_context.py:resolve_current_context",
@@ -553,7 +589,7 @@
     },
     {
       "id": "context-winners-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/winners-bracket.json",
       "reader": "tools/derived_data_lib/playoff_brackets.py:read",
       "caller": "tools/derived_data_lib/playoff_brackets.py:load_season_brackets",
@@ -562,7 +598,7 @@
     },
     {
       "id": "context-losers-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/losers-bracket.json",
       "reader": "tools/derived_data_lib/playoff_brackets.py:read",
       "caller": "tools/derived_data_lib/playoff_brackets.py:load_season_brackets",
@@ -570,8 +606,44 @@
       "note": "Reviewed existing production read boundary; runtime coverage pending."
     },
     {
+      "id": "context-playoffs-league",
+      "root": "canonical",
+      "pattern": "leagues/*/seasons/*/league.json",
+      "reader": "tools/derived_data_lib/matchup_context.py:_read",
+      "caller": "tools/derived_data_lib/matchup_context.py:resolve_playoffs",
+      "role": "input",
+      "note": "Playoff series state and series chance (ADR-104); reads the canonical season facts of the same season."
+    },
+    {
+      "id": "context-playoffs-winners-bracket",
+      "root": "canonical",
+      "pattern": "leagues/*/seasons/*/winners-bracket.json",
+      "reader": "tools/derived_data_lib/matchup_context.py:optional",
+      "caller": "tools/derived_data_lib/matchup_context.py:resolve_playoffs",
+      "role": "input",
+      "note": "Playoff series state and series chance (ADR-104); reads the canonical season facts of the same season."
+    },
+    {
+      "id": "context-playoffs-losers-bracket",
+      "root": "canonical",
+      "pattern": "leagues/*/seasons/*/losers-bracket.json",
+      "reader": "tools/derived_data_lib/matchup_context.py:optional",
+      "caller": "tools/derived_data_lib/matchup_context.py:resolve_playoffs",
+      "role": "input",
+      "note": "Playoff series state and series chance (ADR-104); reads the canonical season facts of the same season."
+    },
+    {
+      "id": "context-playoffs-metadata",
+      "root": "meta",
+      "pattern": "*/metadata.json",
+      "reader": "tools/league_metadata.py:load_league_metadata",
+      "caller": "tools/derived_data_lib/matchup_context.py:resolve_playoffs",
+      "role": "input",
+      "note": "Playoff series state and series chance (ADR-104); reads the canonical season facts of the same season."
+    },
+    {
       "id": "lifecycle-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/derived_data_lib/league_lifecycle.py:_read",
       "caller": "tools/derived_data_lib/league_lifecycle.py:load_facts",
@@ -643,7 +715,7 @@
     },
     {
       "id": "context-view-identities",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/players.json",
       "reader": "tools/derived_data_lib/player_week_fantasy_view.py:_read_json",
       "caller": "tools/derived_data_lib/player_week_fantasy_view.py:load_sleeper_keyed_view",
@@ -652,7 +724,7 @@
     },
     {
       "id": "context-view-sleeper",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/platform/sleeper/players.json",
       "reader": "tools/derived_data_lib/player_week_fantasy_view.py:_read_json",
       "caller": "tools/derived_data_lib/player_week_fantasy_view.py:load_sleeper_keyed_view",
@@ -670,7 +742,7 @@
     },
     {
       "id": "population-snapshot",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/platform/sleeper/players.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:load_snapshot",
@@ -679,7 +751,7 @@
     },
     {
       "id": "population-identity",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/players.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:provider_ids_by_canonical",
@@ -688,7 +760,7 @@
     },
     {
       "id": "population-profiles",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-profiles/nflverse.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_population.py:load_profiles",
@@ -697,7 +769,7 @@
     },
     {
       "id": "population-owned",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/rosters.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:league_owned_sleeper_ids",
@@ -706,25 +778,61 @@
     },
     {
       "id": "population-resolver-mappings",
-      "root": "source",
-      "pattern": "nfl/identities/provider-mappings.json",
-      "reader": "tools/historical_fantasy_scoring.py:read_json",
-      "caller": "tools/players_league_scoring.py:from_repo",
+      "root": "canonical",
+      "pattern": "nfl/identities/provider-mappings/*.json",
+      "reader": "tools/provider_mapping_store.py:_read",
+      "caller": "tools/provider_mapping_store.py:load_provider_mappings",
       "role": "input",
       "note": "Reviewed existing production read boundary; runtime coverage pending."
+    },
+    {
+      "id": "population-resolver-mappings-legacy",
+      "root": "canonical",
+      "pattern": "nfl/identities/provider-mappings.json",
+      "reader": "tools/provider_mapping_store.py:_read",
+      "caller": "tools/provider_mapping_store.py:load_provider_mappings",
+      "role": "input",
+      "note": "Legacy single-file layout, read only until the first sharded canonical publication."
     },
     {
       "id": "population-resolver-players",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/identities/players.json",
-      "reader": "tools/historical_fantasy_scoring.py:read_json",
-      "caller": "tools/players_league_scoring.py:from_repo",
+      "reader": "tools/identity_resolver.py:read_json",
+      "caller": "tools/sleeper_identity_resolver.py:from_repo",
       "role": "input",
       "note": "Reviewed existing production read boundary; runtime coverage pending."
     },
     {
+      "id": "population-resolver-reviewed-redirects",
+      "root": "canonical",
+      "pattern": "nfl/identities/current-identity-adjudications.json",
+      "reader": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
+      "caller": "tools/sleeper_identity_resolver.py:from_repo",
+      "role": "input",
+      "note": "Issue #1768 approved shared read-time redirect boundary: SleeperIdentityResolver uses reviewed duplicate-merge decisions for retired canonical IDs; observed in Full Audit #47560890268 for both matchup-context and App delivery. No broad identity-source permission."
+    },
+    {
+      "id": "partition-reader-reviewed-redirects",
+      "root": "canonical",
+      "pattern": "nfl/identities/current-identity-adjudications.json",
+      "reader": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
+      "caller": "tools/nfl_source_data_lib/identity_redirect.py:cached_redirect_map",
+      "role": "input",
+      "note": "Issue #1768: shared cached partition resolver reads reviewed redirect decisions through the logical repository namespace, including linked scratch roots. Exact file and call boundary; no checkout bypass."
+    },
+    {
+      "id": "identity-redirect-ledger",
+      "root": "canonical",
+      "pattern": "nfl/identities/redirects.json",
+      "reader": "tools/nfl_source_data_lib/identity_redirect.py:_read_ledger_payload",
+      "caller": "tools/nfl_source_data_lib/identity_redirect.py:load_redirect_map",
+      "role": "input",
+      "note": "Issue #1768: the version-aware shared redirect-map loader reads the automatic ledger and completed V2 receipts via one exact file/caller boundary; direct writer reads remain unclassified."
+    },
+    {
       "id": "outlook-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:load_season_inputs",
@@ -733,7 +841,7 @@
     },
     {
       "id": "outlook-members",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/members.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:load_season_inputs",
@@ -742,7 +850,7 @@
     },
     {
       "id": "outlook-rosters",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/rosters.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:load_season_inputs",
@@ -751,34 +859,16 @@
     },
     {
       "id": "outlook-pairings",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/league_schedule_outlook_preview.py:_document",
-      "caller": "tools/league_schedule_outlook_preview.py:pairings",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/league_schedule_outlook_preview.py:_matchup_document",
       "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
-    },
-    {
-      "id": "outlook-results",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/league_schedule_outlook_preview.py:_document",
-      "caller": "tools/league_schedule_outlook_preview.py:results",
-      "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
-    },
-    {
-      "id": "outlook-previous-points",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/league_schedule_outlook_preview.py:_document",
-      "caller": "tools/league_schedule_outlook_preview.py:previous_points",
-      "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
+      "note": "Reviewed existing production read boundary; runtime coverage pending. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "outlook-previous-points-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:previous_points",
@@ -787,7 +877,7 @@
     },
     {
       "id": "outlook-previous-strengths-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:previous_strengths",
@@ -814,7 +904,7 @@
     },
     {
       "id": "outlook-winners-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/winners-bracket.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:brackets",
@@ -823,7 +913,7 @@
     },
     {
       "id": "outlook-losers-bracket",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/losers-bracket.json",
       "reader": "tools/league_schedule_outlook_preview.py:_document",
       "caller": "tools/league_schedule_outlook_preview.py:brackets",
@@ -850,7 +940,7 @@
     },
     {
       "id": "twp-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/team_week_performance_sources.py:_read_json",
       "caller": "tools/team_week_performance_sources.py:_league_source",
@@ -859,16 +949,16 @@
     },
     {
       "id": "twp-matchups",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/matchups/week-*.json",
-      "reader": "tools/team_week_performance_sources.py:_read_json",
-      "caller": "tools/team_week_performance_sources.py:load_verified_week_inputs",
+      "reader": "tools/league_matchup_roster_sources.py:read_partition",
+      "caller": "tools/team_week_performance_sources.py:_read_matchup_partition",
       "role": "input",
-      "note": "Reviewed existing production read boundary; runtime coverage pending."
+      "note": "Reviewed existing production read boundary; runtime coverage pending. Read through the single partition owner (Issue #1959 C6); one rule per translating helper."
     },
     {
       "id": "pwf-required-finality",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -877,7 +967,7 @@
     },
     {
       "id": "context-scope",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/matchup_context_materialize.py:completed_seasons",
       "caller": "tools/matchup_context_materialize.py:seasons_for_scope",
@@ -886,7 +976,7 @@
     },
     {
       "id": "injury-scope",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/matchup_context_materialize.py:completed_seasons",
       "caller": "tools/team_injury_impact_materialize.py:seasons_for_scope",
@@ -931,7 +1021,7 @@
     },
     {
       "id": "pwf-batch-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "tools/historical_pwf_batch.py:discover_scored_weeks",
       "caller": null,
@@ -949,7 +1039,7 @@
     },
     {
       "id": "twp-batch-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "tools/team_week_performance_materialize.py:discover_finalized_weeks",
       "caller": null,
@@ -967,7 +1057,7 @@
     },
     {
       "id": "pwf-batch-league",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/historical_pwf_batch.py:discover_scored_weeks",
       "caller": null,
@@ -976,7 +1066,7 @@
     },
     {
       "id": "pwf-required-scoring",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -985,7 +1075,7 @@
     },
     {
       "id": "pwf-required-roster",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/weekly-rosters/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -994,7 +1084,7 @@
     },
     {
       "id": "pwf-required-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1003,7 +1093,7 @@
     },
     {
       "id": "pwf-required-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1012,7 +1102,7 @@
     },
     {
       "id": "pwf-required-snaps",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1021,7 +1111,7 @@
     },
     {
       "id": "pwf-required-events",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/special-teams-fumble-events/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_week_fantasy_materialize.py:_require_object",
@@ -1030,7 +1120,7 @@
     },
     {
       "id": "pwf-fit-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
@@ -1039,7 +1129,7 @@
     },
     {
       "id": "pwf-fit-snaps",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
@@ -1048,7 +1138,7 @@
     },
     {
       "id": "pwf-fit-events",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/special-teams-fumble-events/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/historical_projection_backtest.py:_require_finalized_partition",
@@ -1104,19 +1194,73 @@
       "id": "app-context",
       "root": "derived",
       "pattern": "matchup-context/*/*/*.json",
-      "reader": "tools/matchup_context_materialize.py:read_document",
+      "reader": "tools/derived_data_lib/matchup_context_documents.py:read_document",
       "caller": "tools/matchup_context_app_publish.py:_product",
       "role": "delivery",
       "note": "Reviewed existing App delivery boundary; actual Deep witness pending."
     },
     {
-      "id": "app-recaps-awards",
+      "id": "app-season-index",
       "root": "derived",
-      "pattern": "weekly-recaps/*/*.json",
-      "reader": "tools/weekly_recaps_materialize.py:read_model",
-      "caller": "tools/weekly_recaps_app_publish.py:product_models",
+      "pattern": "league-teams/*.json",
+      "reader": "tools/league_season_index.py:_document",
+      "caller": null,
       "role": "delivery",
-      "note": "Reviewed existing App delivery boundary; actual Deep witness pending."
+      "note": "Persisted season index of league-teams read by App publishers (Issue 2021); never a producer input."
+    },
+    {
+      "id": "app-injury-impact-teams",
+      "root": "derived",
+      "pattern": "league-teams/*.json",
+      "reader": "tools/injury_impact_app_publish.py:season_teams",
+      "caller": "tools/injury_impact_app_publish.py:render",
+      "role": "delivery",
+      "note": "Season team identity of the persisted league-teams product for the InjuryImpact App delivery (Issue 2021); never a producer input."
+    },
+    {
+      "id": "app-player-id-bridge",
+      "root": "derived",
+      "pattern": "player-id-bridge/*.json",
+      "reader": "tools/derived_data_lib/player_id_bridge.py:load_bridge",
+      "caller": null,
+      "role": "delivery",
+      "note": "Persisted CanonicalPlayerID to Sleeper ID bridge read by the PlayerWeekFantasy view (Issue 2021); never a producer input."
+    },
+    {
+      "id": "app-player-refs",
+      "root": "derived",
+      "pattern": "league-player-refs/*.json",
+      "reader": "tools/derived_data_lib/league_player_refs_product.py:from_repo",
+      "caller": null,
+      "role": "delivery",
+      "note": "Persisted player display references read by App publishers (Issue 2021); never a producer input."
+    },
+    {
+      "id": "app-weekly-award-history",
+      "root": "derived",
+      "pattern": "weekly-awards/*/history.json",
+      "reader": "tools/weekly_recaps_app_publish.py:read",
+      "caller": "tools/weekly_recaps_app_publish.py:award_history_document",
+      "role": "delivery",
+      "note": "C3 validated neutral aggregate; App adaptation only, never a producer input."
+    },
+    {
+      "id": "app-weekly-award-season",
+      "root": "derived",
+      "pattern": "weekly-awards/*/[0-9][0-9][0-9][0-9].json",
+      "reader": "tools/weekly_recaps_app_publish.py:read",
+      "caller": "tools/weekly_recaps_app_publish.py:award_history_document",
+      "role": "delivery",
+      "note": "C3 only referenced season partitions; exact receipt and model validation precedes publication."
+    },
+    {
+      "id": "app-weekly-award-metadata",
+      "root": "meta",
+      "pattern": "*/metadata.json",
+      "reader": "tools/league_metadata.py:load_league_metadata",
+      "caller": "tools/weekly_recaps_app_publish.py:award_history_document",
+      "role": "delivery",
+      "note": "C3 verifies each delivered season's selected WeeklyRecap model against canonical metadata."
     },
     {
       "id": "app-stats",
@@ -1174,7 +1318,7 @@
     },
     {
       "id": "app-injury-profiles",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-profiles/nflverse.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/injury_impact_app_publish.py:load_profiles",
@@ -1183,7 +1327,7 @@
     },
     {
       "id": "app-history-scope",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/app_delivery.py:load_json",
       "caller": "tools/app_delivery.py:history_matchup_seasons",
@@ -1192,7 +1336,7 @@
     },
     {
       "id": "app-awards-profiles",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-profiles/nflverse.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/derived_data_lib/league_player_refs.py:from_repo",
@@ -1201,7 +1345,7 @@
     },
     {
       "id": "app-awards-sleeper",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/platform/sleeper/players.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/derived_data_lib/league_player_refs.py:from_repo",
@@ -1363,7 +1507,7 @@
     },
     {
       "id": "players-manifest",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/manifest.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_valuation_sources.py:league_manifest",
@@ -1372,7 +1516,7 @@
     },
     {
       "id": "players-byes",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/player_valuation_sources.py:team_bye_weeks",
@@ -1399,7 +1543,7 @@
     },
     {
       "id": "players-depth-chart",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/platform/sleeper/players.json",
       "reader": "tools/derived_data_lib/players_read_model.py:load_inputs",
       "caller": null,
@@ -1408,7 +1552,7 @@
     },
     {
       "id": "players-scoring-settings",
-      "root": "source",
+      "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:league_scoring_settings",
@@ -1417,7 +1561,7 @@
     },
     {
       "id": "players-scoring-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:build_weekly_scores",
@@ -1426,7 +1570,7 @@
     },
     {
       "id": "players-scoring-snaps",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:build_weekly_scores",
@@ -1435,7 +1579,7 @@
     },
     {
       "id": "players-scoring-events",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/special-teams-fumble-events/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_league_scoring.py:build_weekly_scores",
@@ -1444,7 +1588,7 @@
     },
     {
       "id": "players-history-schedule",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_index_games",
@@ -1453,7 +1597,7 @@
     },
     {
       "id": "players-history-finality",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_week_final",
@@ -1462,7 +1606,7 @@
     },
     {
       "id": "players-history-stats",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-stats/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_partition_records",
@@ -1471,7 +1615,7 @@
     },
     {
       "id": "players-history-qbr",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/qbr-week/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_qbr_index",
@@ -1480,7 +1624,7 @@
     },
     {
       "id": "players-history-long-gains",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/player-game-long-gains/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:_long_gain_index",
@@ -1489,7 +1633,7 @@
     },
     {
       "id": "players-history-snaps",
-      "root": "source",
+      "root": "canonical",
       "pattern": "nfl/snap-counts/*/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
       "caller": "tools/players_game_history.py:build_game_histories",
@@ -1497,22 +1641,13 @@
       "note": "Reviewed existing App delivery boundary; actual Deep witness pending."
     },
     {
-      "id": "fm-scoring-manifest",
-      "root": "source",
-      "pattern": "leagues/*/manifest.json",
+      "id": "fm-scoring-league-teams",
+      "root": "derived",
+      "pattern": "league-teams/*.json",
       "reader": "fantasy-management/_ai/scripts/canonical_league_ownership.py:_read_json",
-      "caller": "fantasy-management/_ai/scripts/canonical_league_ownership.py:resolve_current_canonical_season",
+      "caller": "fantasy-management/_ai/scripts/canonical_league_ownership.py:_season_index",
       "role": "delivery",
-      "note": "FM external-season projection adapter selects the canonical current league, not an App projection."
-    },
-    {
-      "id": "fm-scoring-league",
-      "root": "source",
-      "pattern": "leagues/*/seasons/*/league.json",
-      "reader": "fantasy-management/_ai/scripts/canonical_league_ownership.py:_read_json",
-      "caller": "fantasy-management/_ai/scripts/canonical_league_ownership.py:load_canonical_league_scoring_settings",
-      "role": "delivery",
-      "note": "Canonical scoring settings reconcile external provider season stats; not internal weekly team forecasts."
+      "note": "FM external-season projection adapter reads the current season and the league scoring settings from the persisted league-teams SeasonIndex (Issue #2021), not an App projection and not canonical facts."
     }
   ]
 }

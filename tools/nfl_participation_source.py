@@ -2,7 +2,7 @@
 """Compact nflverse ``pbp_participation`` Source projection (Issue #1612, CP4).
 
 Positive on-field participation evidence per season/game/CanonicalPlayerID. Only
-a compact projection is retained (``<data-source>/nfl/participation/<season>.json``);
+a compact projection is retained (``data-canonical/nfl/participation/<season>.json``);
 the upstream CSV (CC BY-SA 4.0, 20-50 MB per season) is never stored and no
 Release asset is created. Evidence rule: a player is positively observed in a
 play when its GSIS id appears in ``offense_players`` or ``defense_players``
@@ -31,7 +31,9 @@ import urllib.error
 from pathlib import Path
 from typing import Any, Iterable
 
+from identity_resolver import token_owners
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_source_data_lib.common import current_source_season, download, load_json, write_json_if_changed
 from nfl_pbp_source_auto import api_json
 
@@ -39,7 +41,6 @@ SOURCE_REPOSITORY = "nflverse/nflverse-data"
 RELEASE_TAG = "pbp_participation"
 FIRST_SEASON = 2016
 MAX_NEW_SEASONS_PER_RUN = 3
-OUTPUT_DIR = Path(DATA_SOURCE_ROOT) / "nfl" / "participation"
 GSIS = re.compile(r"^00-\d{7}$")
 SHA = re.compile(r"^sha256:([0-9a-f]{64})$")
 REQUIRED_COLUMNS = {"nflverse_game_id", "play_id", "offense_players", "defense_players"}
@@ -53,14 +54,7 @@ def attribution(season: int) -> str:
 
 
 def gsis_owners(identities: dict[str, Any]) -> dict[str, set[str]]:
-    owners: dict[str, set[str]] = collections.defaultdict(set)
-    for player in identities.get("Players") or []:
-        ids = player.get("IDs") or {}
-        aliases = (player.get("IDAliases") or {}).get("GSIS") or []
-        for gsis in [ids.get("GSIS"), *aliases]:
-            if gsis:
-                owners[gsis].add(player["CanonicalPlayerID"])
-    return owners
+    return token_owners(identities, "GSIS")
 
 
 def build_projection(
@@ -166,15 +160,14 @@ def _trusted(asset: dict[str, Any], season: int) -> tuple[str, str]:
 
 def run(root: Path, token: str, *, limit: int = MAX_NEW_SEASONS_PER_RUN) -> dict[str, Any]:
     current = current_source_season(root)
-    out_dir = root / OUTPUT_DIR
     assets = upstream_assets(token)
-    owners = gsis_owners(load_json(root / DATA_SOURCE_ROOT / "nfl/identities/players.json", {}) or {})
+    owners = gsis_owners(load_json(canonical_routing.identities_path(root, "players.json"), {}) or {})
     if not owners:
         raise ValueError("Canonical identities unavailable for participation projection")
     report: dict[str, Any] = {"Accepted": [], "Unavailable": [], "ReviewNotices": [], "Blocked": []}
     new_budget = limit
     for season in range(FIRST_SEASON, current + 1):
-        path = out_dir / f"{season}.json"
+        path = canonical_routing.season_partition_path(root, canonical_routing.PARTICIPATION_DATASET, season)
         stored = load_json(path)
         asset = assets.get(f"pbp_participation_{season}.csv")
         if asset is None:
@@ -190,7 +183,7 @@ def run(root: Path, token: str, *, limit: int = MAX_NEW_SEASONS_PER_RUN) -> dict
                 continue
             if new_budget <= 0:
                 continue
-            schedule = load_json(root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json")
+            schedule = load_json(canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, season))
             if not schedule:
                 raise ValueError("Canonical schedule missing")
             with tempfile.TemporaryDirectory(prefix=f"nfl-participation-{season}-") as tmp:

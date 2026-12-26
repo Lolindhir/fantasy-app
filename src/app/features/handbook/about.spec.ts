@@ -30,7 +30,8 @@ describe('Handbook navigation', () => {
       'Draft_Waiver_Order',
       'Playoff_Odds_Schedule',
       'Projections_Explanation',
-      'Injury_Impact'
+      'Injury_Impact',
+      'Alternative_Formats'
     ]);
     expect(new Set(component.tabs.map(tab => tab.id)).size).toBe(component.tabs.length);
     expect(component.mobileSelectionLabel).toBe('Themen wählen');

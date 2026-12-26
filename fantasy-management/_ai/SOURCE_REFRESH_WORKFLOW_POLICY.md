@@ -2,7 +2,7 @@
 
 Status: kanonisch
 
-Diese Regel gilt für die sechs automatisierten Fantasy-Management-Source-Producer. Seit Issue #947 laufen sie als Matrix-Jobs `Provider • <id>` im gemeinsamen Workflow `FM • Pipeline • Daily` (`.github/workflows/fm-daily.yml`); ihre Heartbeat-Labels bleiben unverändert:
+Diese Regel gilt für die sechs automatisierten Fantasy-Management-Source-Producer. Seit Issue #947 laufen sie als Matrix-Jobs `Provider • <id>` im gemeinsamen Workflow `Pipeline • FM Daily` (`.github/workflows/fm-daily.yml`); ihre Heartbeat-Labels bleiben unverändert:
 
 - `FM • Ranking • FantasyPros ECR`
 - `FM • Ranking • FantasyCalc Market`
@@ -19,7 +19,7 @@ Der Workflow wird vom zentralen Scheduler (Ziel `fm-daily`, täglich 05:20 Europ
 2. Ein Pull Request, der einen Fetcher, einen Fetcher-Test oder die Workflow-YAML ändert, führt nur die Fetcher-Tests aus. Er veröffentlicht weder Heartbeat noch Source-Commit.
 3. Ein Merge von Fetcher-Code löst keinen sofortigen Source-Refresh mehr aus (entfallen mit Issue #947); der nächste tägliche Lauf führt den geänderten Fetcher produktiv aus.
 4. Generierte Source-Daten unter `fantasy-management/sources/` sind ausdrücklich keine Push-Trigger. Die Pipeline materialisiert nach den Providern selbst; ein Source-Commit startet keinen zweiten Lauf.
-5. Der Workflow verwendet einen `run-name` im Schema `FM • Pipeline • Daily • <Commit-/PR-Titel/Event>`.
+5. Der Workflow verwendet einen `run-name` im Schema `Pipeline • FM Daily · <Auslöser>` (scheduled, manual, push, PR #N).
 6. PR-Läufe müssen von allen schreibenden Schritten durch `github.event_name != 'pull_request'` getrennt bleiben.
 
 ## Abgrenzung

@@ -20,7 +20,7 @@ from typing import Any, Callable
 ROOT = str(__import__("pathlib").Path(__file__).resolve().parents[1])
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
-from tools.data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT
+from tools.data_roots import DATA_DERIVED_ROOT, DATA_META_ROOT, LEAGUES_CANONICAL_RELATIVE
 from tools import audit_workflow_job_costs as github
 from tools import league_live_shadow_gate as shadow
 
@@ -180,7 +180,7 @@ def audit_immutable_outputs(fetch: github.Fetcher, commit_sha: str) -> dict[str,
         if (not league_ids or any(not LEAGUE.fullmatch(name)
                or row["type"] != "tree" for name, row in meta_rows.items())):
             raise SnapshotError("canonical-league-collection-unknown")
-        source_leagues = snapshot.directory(f"{DATA_SOURCE_ROOT}/leagues")
+        source_leagues = snapshot.directory(LEAGUES_CANONICAL_RELATIVE)
         if set(source_leagues) != set(league_ids) or any(
             row["type"] != "tree" for row in source_leagues.values()
         ):
@@ -196,7 +196,7 @@ def audit_immutable_outputs(fetch: github.Fetcher, commit_sha: str) -> dict[str,
         coverage: list[dict[str, Any]] = []
         for league in league_ids:
             metadata = snapshot.json(f"{DATA_META_ROOT}/{league}/metadata.json")
-            manifest = snapshot.json(f"{DATA_SOURCE_ROOT}/leagues/{league}/manifest.json")
+            manifest = snapshot.json(f"{LEAGUES_CANONICAL_RELATIVE}/{league}/manifest.json")
             season_id = manifest.get("CurrentCanonicalLeagueSeasonID")
             current = (int(season_id.rsplit("-", 1)[1])
                        if isinstance(season_id, str)

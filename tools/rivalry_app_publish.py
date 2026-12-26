@@ -21,15 +21,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import data_derived_dir  # noqa: E402
-from derived_data import league_rivalry_path  # noqa: E402
-from derived_data_lib.league_lifecycle import LifecycleError  # noqa: E402
-from derived_data_lib.matchup_context import MatchupContextError  # noqa: E402
-from derived_data_lib.rivalry import RivalryError  # noqa: E402
+from derived_data_lib.product_names import league_rivalry_path  # noqa: E402
+from derived_data_lib.product_errors import LifecycleError  # noqa: E402
+from derived_data_lib.product_errors import MatchupContextError  # noqa: E402
+from derived_data_lib.product_errors import RivalryError  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
-from league_standings_sources import StandingsSourceError  # noqa: E402
+from league_season_index import SeasonIndexError  # noqa: E402
 from app_delivery import Writer, load_json, warn  # noqa: E402
 
-EXPECTED_ERRORS = (RivalryError, MatchupContextError, LifecycleError, StandingsSourceError, LeagueMetadataError)
+EXPECTED_ERRORS = (RivalryError, MatchupContextError, LifecycleError, SeasonIndexError, LeagueMetadataError)
 
 
 def leagues(requested: str | None) -> list[str]:

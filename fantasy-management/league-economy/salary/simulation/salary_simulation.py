@@ -36,8 +36,9 @@ import canonical_player_inputs  # noqa: E402
 SALARY_MODEL = registry.get_model("salary-v1", "salary")
 SALARY_CAP_MODEL = registry.get_model("salary-cap-v1", "salary-cap")
 DATA = ROOT / "public" / "data"
-LEAGUE_SRC = ROOT / "data-source" / "leagues" / "nfl-reise" / "seasons"
+LEAGUE_SRC = ROOT / "data-canonical" / "leagues" / "nfl-reise" / "seasons"
 NFL_SRC = ROOT / "data-source" / "nfl"
+ROOT_CANONICAL_NFL = ROOT / "data-canonical" / "nfl"
 OUT_DIR = Path(__file__).resolve().parents[1] / "analyses"
 OUT_STEM = "2026-10-05-salary-simulation"
 
@@ -231,7 +232,7 @@ def draft_pct(rank: int | None, pool: int) -> float:
 
 
 def sleeper_by_canonical() -> dict[str, str]:
-    identities = load(NFL_SRC / "identities" / "players.json")["Players"]
+    identities = load(ROOT_CANONICAL_NFL / "identities" / "players.json")["Players"]
     mapping = {}
     for entry in identities:
         sleeper = (entry.get("IDs") or {}).get("Sleeper")
@@ -809,7 +810,7 @@ def main():
             "rookie_drafts": "public/data/past_seasons/Drafts/Drafts_<season>.json",
             "nfl_draft": "data-source/nfl/draft/<season>.json",
             "transactions": "public/data/past_seasons/Transactions/*.json + public/data/Transactions.json",
-            "rosters_2025": "data-source/leagues/nfl-reise/seasons/2025/rosters.json",
+            "rosters_2025": "data-canonical/leagues/nfl-reise/seasons/2025/rosters.json",
             "season_2022": "nicht verfügbar (Players_2022.json entfernt, Issue #999); Anteil 0.0",
         },
         "format": fmt,

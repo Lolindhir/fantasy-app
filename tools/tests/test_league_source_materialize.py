@@ -34,7 +34,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
         registry_target.parent.mkdir(parents=True, exist_ok=True)
         registry_target.write_text(registry_source.read_text(encoding="utf-8"), encoding="utf-8")
 
-        schedule_path = root / "data-source" / "nfl" / "schedules" / "2025.json"
+        schedule_path = root / "data-canonical" / "nfl" / "schedules" / "2025.json"
         schedule_path.parent.mkdir(parents=True, exist_ok=True)
         schedule_path.write_text(
             json.dumps(
@@ -50,7 +50,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        mappings_path = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+        mappings_path = root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
         mappings_path.parent.mkdir(parents=True, exist_ok=True)
         mappings_path.write_text(
             json.dumps(
@@ -71,7 +71,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        manifest_path = root / "data-source" / "leagues" / canonical_league_id / "manifest.json"
+        manifest_path = root / "data-canonical" / "leagues" / canonical_league_id / "manifest.json"
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(
             json.dumps(
@@ -180,7 +180,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             result = persist_canonical_outputs(outputs)
             self.assertGreater(result["CanonicalFilesChanged"], 0)
 
-            season_root = root / "data-source" / "leagues" / canonical_league_id / "seasons" / "2025"
+            season_root = root / "data-canonical" / "leagues" / canonical_league_id / "seasons" / "2025"
             league = json.loads((season_root / "league.json").read_text(encoding="utf-8"))
             rosters = json.loads((season_root / "rosters.json").read_text(encoding="utf-8"))
             self.assertEqual(league["WeekStructure"]["ObservedPlayoffFormat"], "two-week-rounds")
@@ -269,7 +269,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             )
             league_path = (
                 root
-                / "data-source"
+                / "data-canonical"
                 / "leagues"
                 / canonical_league_id
                 / "seasons"
@@ -342,7 +342,7 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             registry = load_league_registry(root)
             resolver = PlayerMappingResolver.load(root)
             persist_canonical_outputs(plan_canonical_materialization(root, canonical_league_id, registry, resolver))
-            season_root = root / "data-source" / "leagues" / canonical_league_id / "seasons" / "2025"
+            season_root = root / "data-canonical" / "leagues" / canonical_league_id / "seasons" / "2025"
             transaction = json.loads((season_root / "transactions" / "week-3.json").read_text(encoding="utf-8"))[0]
             draft_result = json.loads((season_root / "drafts.json").read_text(encoding="utf-8"))[0]
             self.assertTrue(transaction["CanonicalLeagueTransactionID"].startswith("clt-"))
@@ -354,10 +354,10 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
         finally:
             temporary.cleanup()
 
-    def test_ambiguous_player_mapping_fails_closed(self) -> None:
+    def test_ambiguous_player_mapping_is_quarantined_not_resolved(self) -> None:
         temporary, root, canonical_league_id, _ = self._repo()
         try:
-            mapping_path = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+            mapping_path = root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
             mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
             mapping["Conflicts"] = [
                 {
@@ -371,8 +371,12 @@ class LeagueSourceMaterializeTests(unittest.TestCase):
             mapping_path.write_text(json.dumps(mapping), encoding="utf-8")
             registry = load_league_registry(root)
             resolver = PlayerMappingResolver.load(root)
-            with self.assertRaises(ValueError):
-                plan_canonical_materialization(root, canonical_league_id, registry, resolver)
+            plan_canonical_materialization(root, canonical_league_id, registry, resolver)
+            self.assertEqual(
+                [(q["Provider"], q["ExternalID"], q["Reason"]) for q in resolver.quarantined],
+                [("Sleeper", "p1", "multiple-active-candidates")],
+            )
+            self.assertIsNone(resolver.resolve("Sleeper", "p1", 2025))
         finally:
             temporary.cleanup()
 

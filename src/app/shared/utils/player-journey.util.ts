@@ -1,6 +1,8 @@
 import type { RawDraft } from '../../core/models/draft.models';
 import type { FantasyTeam } from '../../core/models/league.models';
 import type { Transaction } from '../../core/models/transaction.models';
+import type { DraftReviewReadModel } from '../../core/models/draft-review.models';
+import { buildDraftReviewRow } from './draft-review-view.util';
 
 export type PlayerJourneyEventKind = 'drafted' | 'traded' | 'added' | 'dropped';
 
@@ -20,6 +22,8 @@ export interface PlayerJourneyEvent {
   fromTeam: FantasyTeam | null;
   fromRosterID: number | null;
   transactionID: string | null;
+  /** Drafted only: the stored draft review of this pick (mark and horizon), shown as a hint; null without a review. */
+  review?: { mark: 'steal' | 'bust' | null; text: string } | null;
 }
 
 export interface PlayerJourney {
@@ -50,16 +54,27 @@ function rosterIdOf(value: number | string | undefined): number | null {
  * evaluate anything (no trade grades); it only orders what happened. Waiver claims carry no bid.
  * Only completed transactions are expected (the mapped read model never contains pending ones).
  */
+function draftReviewHint(pick: DraftReviewReadModel['Drafts'][number]['Picks'][number] | undefined): PlayerJourneyEvent['review'] {
+  if (!pick) return null;
+  const row = buildDraftReviewRow(pick);
+  if (!row.markLabel) return null;
+  return { mark: row.mark, text: [row.markLabel, row.horizon?.toLowerCase(), row.early ? 'early' : null].filter(Boolean).join(' · ') };
+}
+
 export function buildPlayerJourney(
   playerID: string,
   transactions: readonly Transaction[],
   drafts: readonly RawDraft[],
-  teams: readonly FantasyTeam[]
+  teams: readonly FantasyTeam[],
+  draftReview: DraftReviewReadModel | null = null
 ): PlayerJourney {
   const id = String(playerID);
   const teamByRoster = new Map(teams.map(team => [team.TeamID, team]));
   const teamOf = (rosterID: number | null): FantasyTeam | null =>
     rosterID === null ? null : teamByRoster.get(rosterID) ?? null;
+  const reviewByPick = new Map(
+    (draftReview?.Drafts ?? []).flatMap(draft => draft.Picks.map(pick => [pick.PickKey, pick] as const))
+  );
   const events: PlayerJourneyEvent[] = [];
   const seenDraftPicks = new Set<string>();
 
@@ -82,7 +97,8 @@ export function buildPlayerJourney(
         rosterID,
         fromTeam: null,
         fromRosterID: null,
-        transactionID: null
+        transactionID: null,
+        review: draftReviewHint(reviewByPick.get(pick.PickKey))
       });
     }
   }

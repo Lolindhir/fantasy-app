@@ -173,9 +173,40 @@ class RoutingTests(unittest.TestCase):
         selected = set(self.choose("tools/derived_data_lib/league_schedule_outlook.py")["selected"])
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
 
+    def test_awards_foundation_selects_existing_derived_families(self):
+        for path in ("data-derived/season-awards/nfl-reise/2026.json",
+                      "data-derived/weekly-awards/nfl-reise/history.json",
+                      "public/data/AwardCatalog.json",
+                      "tools/awards_materialize.py",
+                      "tools/award_catalog_app_publish.py",
+                      "tools/derived_data_lib/league_awards/assembly.py",
+                      "tools/derived_data_lib/league_awards/storage.py",
+                      "tools/derived_data_lib/league_awards/catalog.py",
+                     "tools/derived_data_lib/league_awards/adapters.py",
+                     "tools/derived_data_lib/league_awards/partitions.py",
+                     "tools/derived_data_lib/league_awards/history.py",
+                     "tools/derived_data_lib/league_awards/scratch.py",
+                     "tools/derived_data_lib/models/fixed_awards/records_v1.py"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(result["selected"]))
+                self.assertFalse(result["uncertain"])
+                # Persisted Shared Derived partitions do not themselves change an App contract.
+                expected_blocks = {"powershell"} if path.startswith("data-derived/") else {"angular", "powershell"}
+                self.assertEqual(expected_blocks, set(result["blocks"]))
+
     def test_league_records_product_selects_derived_fast_families(self):
         for path in ("tools/derived_data_lib/league_records.py", "tools/league_records_materialize.py"):
             self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(self.choose(path)["selected"]))
+
+    def test_player_season_points_product_selects_derived_fast_families(self):
+        for path in ("tools/derived_data_lib/player_season_points.py", "tools/player_season_points_sources.py",
+                     "tools/derived_data_lib/models/player_contribution/v1.py"):
+            self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(self.choose(path)["selected"]), path)
+
+    def test_best_teams_product_selects_derived_fast_families(self):
+        for path in ("tools/derived_data_lib/best_teams.py", "tools/best_teams_sources.py", "tools/derived_data_lib/models/best_team/v1.py"):
+            self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(self.choose(path)["selected"]), path)
 
     def test_league_teams_product_selects_derived_fast_families(self):
         selected = set(self.choose("tools/derived_data_lib/league_teams.py")["selected"])
@@ -183,6 +214,14 @@ class RoutingTests(unittest.TestCase):
 
     def test_new_schedule_outlook_model_selects_derived_fast_families(self):
         selected = set(self.choose("tools/derived_data_lib/models/schedule_outlook/v1.py")["selected"])
+        self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
+
+    def test_league_formats_model_selects_derived_fast_families(self):
+        selected = set(self.choose("tools/derived_data_lib/models/league_formats/v1.py")["selected"])
+        self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
+
+    def test_playoff_replay_model_selects_derived_fast_families(self):
+        selected = set(self.choose("tools/derived_data_lib/models/playoff_replay/v1.py")["selected"])
         self.assertEqual({"league-pwf-twp", "consumer-restore"}, selected)
 
     def test_league_standings_sources_select_derived_families(self):
@@ -252,6 +291,115 @@ class RoutingTests(unittest.TestCase):
                 result = self.choose(path)
                 self.assertEqual([], result["blocks"])
 
+    def test_prose_contracts_select_core_only(self):
+        # Issue #1880 K5a: contracts that no Fast test reads need Core only.
+        for path in (".ai-context/manual/decisions.yaml", ".ai-context/manual/ai-guidance.yaml",
+                     ".ai-context/manual/handbook.yaml", ".ai-context/manual/frontend-design/index.yaml",
+                     ".ai-context/manual/frontend-design/standards/layout.yaml",
+                     ".ai-context/ai-context.yaml", ".ai-context/manual/work-tracking.yaml"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual([], result["selected"])
+                self.assertEqual([], result["blocks"])
+                self.assertFalse(result["uncertain"])
+
+    def test_read_contracts_select_exactly_their_reader_families(self):
+        expected = {
+            ".ai-context/manual/workflow-monitoring.yaml": ({"league-pwf-twp", "market-restore"}, ["scheduler"]),
+            ".ai-context/manual/workflow-publication.yaml": ({"league-pwf-twp", "market-restore", "consumer-restore"}, []),
+            ".ai-context/manual/team-week-performance.yaml": ({"league-pwf-twp"}, []),
+            ".ai-context/manual/nfl-games.yaml": ({"consumer-restore"}, []),
+            ".ai-context/manual/nfl-games-pbp-metrics.yaml": ({"consumer-restore"}, []),
+        }
+        for path, (families, blocks) in expected.items():
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(families, set(result["selected"]))
+                self.assertEqual(blocks, result["blocks"])
+                self.assertFalse(result["uncertain"])
+
+    def test_unlisted_contract_file_stays_fail_closed(self):
+        for path in (".ai-context/manual/brand-new-contract.yaml", ".ai-context/manual/sub/new.yaml"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertTrue(result["uncertain"])
+
+    def test_contract_plus_code_is_the_union(self):
+        result = self.choose(".ai-context/manual/decisions.yaml", ".ai-context/manual/nfl-games.yaml",
+                             "tools/odds_observation.py")
+        self.assertEqual({"market-restore", "consumer-restore"}, set(result["selected"]))
+        mixed = self.choose(".ai-context/manual/workflow-monitoring.yaml", ".ai-context/manual/nfl-games.yaml")
+        self.assertEqual({"league-pwf-twp", "market-restore", "consumer-restore"}, set(mixed["selected"]))
+        self.assertEqual(["scheduler"], mixed["blocks"])
+        # a fail-closed neighbour is never narrowed by a routed contract
+        closed = self.choose(".ai-context/manual/decisions.yaml", ".ai-context/manual/new-unlisted.yaml")
+        self.assertEqual(set(ci.GROUPS), set(closed["selected"]))
+
+    def test_health_snapshot_builder_routes_to_core_and_scheduler(self):
+        for path in ("tools/build_workflow_health_snapshot.py", "tools/tests/fixtures/liveness-parity.json"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual([], result["selected"])
+                self.assertEqual(["scheduler"], result["blocks"])
+                self.assertFalse(result["uncertain"])
+
+    def test_participation_source_routes_to_nfl_and_consumer(self):
+        result = self.choose("tools/nfl_participation_source.py")
+        self.assertEqual({"nfl-identity-replay", "consumer-restore"}, set(result["selected"]))
+        self.assertFalse(result["uncertain"])
+
+    def test_contract_route_table_has_no_stale_entries(self):
+        manual = ci.ROOT / ".ai-context/manual"
+        for key in ci.CONTRACT_ROUTES:
+            with self.subTest(key=key):
+                target = manual / key.rstrip("/")
+                self.assertTrue(target.exists(), f"stale route: {key}")
+
+    def test_contract_routes_cover_every_reader(self):
+        """Evidence guard: a test that reads a routed contract must be covered by its route.
+
+        A reader is a test file (Python, Node, Angular spec, PowerShell test) with a
+        line naming the contract path under .ai-context. Its Fast family comes from the
+        inventory; its block from its runner. Core readers need nothing.
+        """
+        import re
+        inventory = ci.read_inventory()
+        by_path = {e["path"]: e for e in inventory["tests"]}
+        names = [k for k in ci.CONTRACT_ROUTES if not k.endswith("/")]
+        prefixes = [k for k in ci.CONTRACT_ROUTES if k.endswith("/")]
+        problems = []
+        generic = []
+        for path, entry in sorted(by_path.items()):
+            if path == "tools/tests/test_ci_test_impact.py":
+                continue
+            lines = (ci.ROOT / path).read_text(encoding="utf-8").splitlines()
+            mentioned = set()
+            for line in lines:
+                if ".ai-context" not in line:
+                    continue
+                hit = [n for n in names if n in line] + [p for p in prefixes if p in line]
+                if hit:
+                    mentioned.update(hit)
+                elif ".ai-context/manual/" in line or ".ai-context\'," in line:
+                    generic.append(f"{path}: {line.strip()[:80]}")
+            block = None
+            if re.match(r"tools/tests/run-workflow-scheduler.*\.cjs$", path):
+                block = "scheduler"
+            elif path.startswith("src/") or path == "tools/tests/app-consumer-contract.test.cjs":
+                block = "angular"
+            elif path.startswith("public/requests/"):
+                block = "powershell"
+            for name in mentioned:
+                route = ci.contract_route(ci.CONTRACT_PREFIX + name)
+                missing = set(entry["fastGroups"]) - set(route[0])
+                if block and block not in route[1]:
+                    problems.append(f"{path} reads {name}: block {block} not routed")
+                if missing:
+                    problems.append(f"{path} reads {name}: families {sorted(missing)} not routed")
+        self.assertEqual([], problems)
+        self.assertEqual([], generic, "tests naming an unlisted .ai-context file need a route entry")
+
     def test_mixed_paths_union_families_and_blocks(self):
         result = self.choose("src/app/app.ts", "tools/external_source/fantasypros.py")
         self.assertEqual({"market-restore", "consumer-restore"}, set(result["selected"]))
@@ -290,13 +438,109 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ci.select_from_event({"inputs": {"scope": "everything"}}, self.inventory)
 
+    def test_single_deep_dispatch_runs_only_core_and_its_category(self):
+        # K6 (#1880): no Fast family and no Fast block on a manual single-Deep run.
+        for scope in ci.GROUPS:
+            result = ci.select_from_event({"inputs": {"scope": scope}}, self.inventory)
+            self.assertEqual("deep", result["mode"])
+            self.assertEqual([], result["selected"])
+            self.assertEqual([], result["blocks"])
+            self.assertEqual([scope], result["deep"])
+
     def test_identity_mapping_selects_full_cross_provider_closure(self):
         self.assertEqual(set(ci.GROUPS), set(self.choose(
-            "data-source/nfl/identities/provider-mappings.json")["selected"]))
+            "data-canonical/nfl/identities/provider-mappings.json")["selected"]))
+
+    def test_identity_preflight_selects_identity_group_only(self):
+        self.assertEqual({"nfl-identity-replay"}, set(self.choose("tools/nfl_identity_preflight.py")["selected"]))
+
+    def test_sharded_identity_mappings_and_store_select_full_closure(self):
+        for path in ("data-canonical/nfl/identities/provider-mappings/GSIS.json",
+                     "data-canonical/nfl/identities/provider-mappings/_index.json",
+                     "tools/provider_mapping_store.py"):
+            with self.subTest(path=path):
+                self.assertEqual(set(ci.GROUPS), set(self.choose(path)["selected"]))
+
+    def test_canonical_draft_family_is_fail_closed(self):
+        result = ci.select([{"filename": "data-canonical/nfl/draft/2024.json", "status": "modified"}],
+                           self.inventory)
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertEqual("Canonical-Draft-family:fail-closed", result["reasons"][0]["rule"])
+
+    def test_canonical_snaps_family_is_fail_closed(self):
+        result = ci.select([{"filename": "data-canonical/nfl/snap-counts/2024/01.json", "status": "modified"}],
+                           self.inventory)
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertEqual("Canonical-Snaps-family:fail-closed", result["reasons"][0]["rule"])
+
+    def test_canonical_stats_family_is_fail_closed(self):
+        result = ci.select([{"filename": "data-canonical/nfl/player-stats/2024/01.json", "status": "modified"}],
+                           self.inventory)
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertEqual("Canonical-Stats-family:fail-closed", result["reasons"][0]["rule"])
+
+    def test_canonical_rosters_and_fumbles_families_are_fail_closed(self):
+        for family, rule in (("weekly-rosters", "Canonical-Rosters-family:fail-closed"),
+                             ("special-teams-fumble-events", "Canonical-Fumbles-family:fail-closed")):
+            with self.subTest(family=family):
+                result = ci.select([{"filename": f"data-canonical/nfl/{family}/2024/01.json", "status": "modified"}],
+                                   self.inventory)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertEqual(rule, result["reasons"][0]["rule"])
+
+    def test_canonical_season_file_families_are_fail_closed(self):
+        for family, rule in (("rosters", "Canonical-SeasonRosters-family:fail-closed"),
+                             ("qbr-week", "Canonical-Qbr-family:fail-closed"),
+                             ("player-game-long-gains", "Canonical-LongGains-family:fail-closed"),
+                             ("schedules", "Canonical-Schedule-family:fail-closed"),
+                             ("game-finality", "Canonical-Schedule-family:fail-closed"),
+                             ("schedule-odds", "Canonical-Schedule-family:fail-closed")):
+            with self.subTest(family=family):
+                result = ci.select([{"filename": f"data-canonical/nfl/{family}/2024.json", "status": "modified"}],
+                                   self.inventory)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertEqual(rule, result["reasons"][0]["rule"])
+
+    def test_canonical_teams_participation_injuries_are_fail_closed(self):
+        for name in ("teams.json", "participation/2024.json", "injuries/2024/01.json", "injuries/2024/manifest.json",
+                     "platform/sleeper/players.json", "player-profiles/nflverse.json"):
+            with self.subTest(path=name):
+                result = ci.select([{"filename": f"data-canonical/nfl/{name}", "status": "modified"}], self.inventory)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertEqual("Canonical-TeamsParticipationInjuries-family:fail-closed", result["reasons"][0]["rule"])
+
+    def test_canonical_combine_pilot_keeps_all_fast_lanes(self):
+        for status in ("added", "modified", "renamed", "removed"):
+            with self.subTest(status=status):
+                result = ci.select([{"filename": "data-canonical/nfl/combine/2024.json",
+                                     "status": status}], self.inventory)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertEqual(set(ci.BLOCKS), set(result["blocks"]))
+                self.assertTrue(result["uncertain"])
+                self.assertEqual(
+                    "Canonical-Combine-family:fail-closed" if status in ("added", "modified")
+                    else f"{status}-cannot-assume-equivalence:fail-closed",
+                    result["reasons"][0]["rule"],
+                )
+
+    def test_other_canonical_paths_remain_unknown_and_fail_closed(self):
+        for path in ("data-canonical/nfl/unlisted/2024.json", "data-canonical/README.md"):
+            with self.subTest(path=path):
+                result = self.choose(path)
+                self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+                self.assertEqual(set(ci.BLOCKS), set(result["blocks"]))
+                self.assertTrue(result["uncertain"])
+                self.assertEqual("Canonical-unknown-partition:fail-closed",
+                                 result["reasons"][0]["rule"])
 
     def test_nfl_source_code_changes_select_affected_deep(self):
         self.assertEqual(set(ci.GROUPS), set(self.choose(
             "tools/nfl_source_data_lib/phase1.py")["selected"]))
+
+    def test_shared_sleeper_slot_semantics_selects_all_families(self):
+        result = self.choose("tools/sleeper_slot_eligibility.py")
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertEqual("shared-sleeper-slot-semantics", result["reasons"][0]["rule"])
 
     def test_scoring_changes_include_identity_and_twp_parity(self):
         groups = self.choose("tools/player_week_fantasy_materialize.py")["selected"]
@@ -321,8 +565,8 @@ class RoutingTests(unittest.TestCase):
 
     def test_union_for_multicomponent_changes(self):
         groups = self.choose("data-source/market/provider/sample.json",
-                             "data-source/leagues/nfl-reise/seasons/2026/league.json")["selected"]
-        self.assertEqual({"market-restore", "consumer-restore", "league-pwf-twp"}, set(groups))
+                             "data-canonical/leagues/nfl-reise/seasons/2026/league.json")["selected"]
+        self.assertEqual({"market-restore", "consumer-restore", "league-pwf-twp", "nfl-identity-replay"}, set(groups))
 
     def test_workflow_timeout_only_is_still_full_deep_in_cp1(self):
         result = self.choose(".github/workflows/sync-nfl-source-data.yml")
@@ -358,7 +602,7 @@ class RoutingTests(unittest.TestCase):
     def test_policy_manifest_and_selector_changes_force_deep(self):
         for path in (".github/ci-test-inventory.json",
                      "tools/ci_test_impact.py",
-                     ".ai-context/manual/workflow-monitoring.yaml"):
+                     ".ai-context/manual/not-listed-contract.yaml"):
             self.assertEqual(set(ci.GROUPS), set(self.choose(path)["selected"]))
 
     def test_unknown_non_doc_code_force_deep(self):
@@ -375,13 +619,17 @@ class FastLaneContractTests(unittest.TestCase):
         import yaml
         cls.workflow = yaml.safe_load((ci.ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8"))
         cls.jobs = cls.workflow["jobs"]
+        cls.inventory = json.loads((ci.ROOT / ".github/ci-test-inventory.json").read_text(encoding="utf-8"))
+
+    def choose(self, *paths):
+        return ci.select([{"filename": p, "status": "modified"} for p in paths], self.inventory)
 
     def test_cp41_display_names_do_not_change_required_job_checks(self):
-        self.assertEqual("CI • Repository Validation", self.workflow["name"])
-        self.assertEqual(
-            "${{ github.event_name == 'pull_request' && 'CI • Repository Validation' || 'CI • Full Repository Audit' }}",
-            self.workflow["run-name"],
-        )
+        self.assertEqual("CI • Tests", self.workflow["name"])
+        run_name = self.workflow["run-name"]
+        self.assertIn("format('CI • Tests · PR #{0}', github.event.pull_request.number)", run_name)
+        self.assertIn("format('CI • Audit · Deep {0}', inputs.scope)", run_name)
+        self.assertIn("'CI • Audit · full'", run_name)
         # Required check uses an independent, stable job name, never a
         # workflow-display label.
         self.assertEqual("CI / Merge Gate", self.jobs["merge-gate"]["name"])
@@ -478,6 +726,108 @@ class FastLaneContractTests(unittest.TestCase):
                 self.assertIn(f"tools/ci_suite_runner.py deep {group}", " ".join(
                     str(s.get("run", "")) for s in job["steps"]))
 
+    def test_deep_nfl_shards_partition_the_group_and_the_job_runs_every_shard(self):
+        from collections import Counter
+        from tools import ci_suite_runner as runner
+        modules = runner.modules_for_lane(ci.read_inventory(), "deep", "nfl-identity-replay")
+        parts = [runner.apply_shard(modules, shard) for shard in runner.SHARDS]
+        expected = Counter(modules)
+        expected[f"tools/tests/{runner.REVIEWED_MODULE}"] = len(runner.REVIEWED_CASES)
+        expected[f"tools/tests/{runner.REPLAY_MODULE}"] = len(runner.REPLAY_CASES)
+        self.assertEqual(expected, Counter(sum(parts, [])))
+        self.assertTrue(all(parts))
+        self.assertEqual(["tools/tests/test_nfl_source_reviewed_migration_replay.py"],
+                         runner.apply_shard(modules, "migration-rollback"))
+        job = self.jobs["deep-nfl"]
+        self.assertEqual(list(runner.SHARDS), job["strategy"]["matrix"]["shard"])
+        self.assertFalse(job["strategy"]["fail-fast"])
+        self.assertEqual(10, job["strategy"]["max-parallel"])
+        self.assertEqual(set(runner.SHARD_START_ORDER), set(list(runner.SHARDS)[:len(runner.SHARD_START_ORDER)]))
+        self.assertEqual(len(runner.SHARDS), len(set(runner.SHARDS)))
+        self.assertEqual("${{ matrix.shard == 'migration-rollback' && 180 || 120 }}", job["timeout-minutes"])
+        self.assertIn("--shard ${{ matrix.shard }}", " ".join(str(x.get("run", "")) for x in job["steps"]))
+
+    def test_parallel_fast_consumer_runs_every_module_in_its_own_process(self):
+        import argparse
+        from tools import ci_suite_runner as runner
+        args = argparse.Namespace(lane="fast", group="consumer-restore", shard=None, jobs=4)
+        cmd, env = runner.module_command("tools/tests/test_x.py", args)
+        self.assertEqual("fast", env["CI_TEST_TIER"])
+        self.assertIn("test_x.py", cmd)
+        steps = " ".join(str(s.get("run", "")) for s in self.jobs["fast-consumer"]["steps"])
+        self.assertIn("tools/ci_suite_runner.py fast consumer-restore --jobs 4", steps)
+
+    def test_historical_replay_cases_split_the_module_and_name_real_tests(self):
+        import ast
+        from tools import ci_suite_runner as runner
+        tree = ast.parse((ci.ROOT / "tools/tests" / runner.REPLAY_MODULE).read_text(encoding="utf-8"))
+        methods = {(c.name, f.name) for c in ast.walk(tree) if isinstance(c, ast.ClassDef)
+                   for f in c.body if isinstance(f, ast.FunctionDef)}
+        self.assertEqual(2, len(runner.REPLAY_CASES))
+        for case in runner.REPLAY_CASES.values():
+            self.assertIn(tuple(case.split(".")), methods)
+        path = f"tools/tests/{runner.REPLAY_MODULE}"
+        modules = runner.modules_for_lane(ci.read_inventory(), "deep", "nfl-identity-replay")
+        for shard in runner.REPLAY_CASES:
+            self.assertEqual([path], runner.apply_shard(modules, shard))
+        self.assertNotIn(path, runner.apply_shard(modules, "builders"))
+
+    def test_reviewed_merge_replay_is_deep_only_and_fetch_is_shard_scoped(self):
+        import ast
+        import re
+        from tools import ci_suite_runner as runner
+
+        inventory = ci.read_inventory()
+        path = "tools/tests/test_nfl_source_reviewed_merge_replay.py"
+        self.assertNotIn(path, runner.modules_for_lane(inventory, "core"))
+        for group in ci.GROUPS:
+            with self.subTest(group=group):
+                self.assertNotIn(path, runner.modules_for_lane(inventory, "fast", group))
+                self.assertEqual(group == "nfl-identity-replay",
+                                 path in runner.modules_for_lane(inventory, "deep", group))
+        for shard in runner.REVIEWED_CASES:
+            self.assertEqual([path], runner.apply_shard(
+                runner.modules_for_lane(inventory, "deep", "nfl-identity-replay"), shard))
+        tree = ast.parse((ci.ROOT / path).read_text(encoding="utf-8"))
+        # Every discovered test method must be selected by exactly one explicit
+        # unittest ID. A new reviewed case must be deliberately allocated.
+        cases = {f"{cls.name}.{method.name}"
+                 for cls in tree.body if isinstance(cls, ast.ClassDef)
+                 for method in cls.body if isinstance(method, ast.FunctionDef)
+                 and method.name.startswith("test_")}
+        self.assertEqual(cases, set(runner.REVIEWED_CASES.values()))
+        self.assertEqual(len(cases), len(runner.REVIEWED_CASES))
+        pins = {}
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1:
+                target = node.targets[0]
+                if isinstance(target, ast.Name) and target.id in {"PRE_COMMIT", "POST_COMMIT", "PROVIDER_PRE_COMMIT", "PROVIDER_POST_COMMIT"}:
+                    pins[target.id] = ast.literal_eval(node.value)
+        self.assertEqual({"PRE_COMMIT", "POST_COMMIT", "PROVIDER_PRE_COMMIT", "PROVIDER_POST_COMMIT"}, set(pins))
+        self.assertTrue(all(re.fullmatch(r"[0-9a-f]{40}", value) for value in pins.values()))
+        self.assertEqual(4, len(set(pins.values())))
+        job = self.jobs["deep-nfl"]
+        fetches = [step for step in job["steps"] if "git fetch" in step.get("run", "")]
+        self.assertEqual(2, len(fetches))
+        self.assertEqual("${{ matrix.shard == 'reviewed-merge-replay' || matrix.shard == 'reviewed-v2-application' }}", fetches[0]["if"])
+        self.assertEqual("${{ matrix.shard == 'reviewed-provider-graph' }}", fetches[1]["if"])
+        for step, keys in zip(fetches, (("PRE_COMMIT", "POST_COMMIT"),
+                                        ("PROVIDER_PRE_COMMIT", "PROVIDER_POST_COMMIT"))):
+            self.assertEqual("git fetch --no-tags --no-recurse-submodules --depth=1 origin "
+                             + " ".join(pins[key] for key in keys), step["run"])
+        self.assertEqual({"contents": "read"}, job["permissions"])
+
+    def test_retired_canonical_arms_leave_no_shard_artifact_or_gate_step(self):
+        from tools import ci_suite_runner as runner
+        self.assertFalse(hasattr(runner, "CANONICAL_ARMS"))
+        self.assertFalse([s for s in runner.SHARDS if s.startswith("canonical-")])
+        for job in ("deep-nfl", "merge-gate"):
+            for step in self.jobs[job]["steps"]:
+                self.assertNotIn("canonical", step.get("name", "").lower())
+                self.assertNotIn("--compare-reports", step.get("run", ""))
+                self.assertFalse(step.get("uses", "").startswith(
+                    ("actions/upload-artifact@", "actions/download-artifact@")))
+
     def test_dispatch_scope_options_cover_full_and_every_deep_group(self):
         options = self.workflow[True]["workflow_dispatch"]["inputs"]["scope"]["options"]
         self.assertEqual(["full", *ci.GROUPS], options)
@@ -566,6 +916,99 @@ jobs:
         self.assertFalse(ci.timeout_only_yaml(base, base.replace(
             "timeout-minutes: 10", "")))
 
+    BASE_WF = (
+        "name: Old name\nrun-name: old\non:\n  push:\n    branches: [main]\n"
+        "permissions:\n  contents: read\nconcurrency:\n  group: g\n"
+        "jobs:\n  build:\n    name: Job A\n    runs-on: ubuntu-latest\n"
+        "    env:\n      X: '1'\n    steps:\n"
+        "      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 1\n"
+        "      - name: Step\n        run: echo hi\n")
+
+    def test_benign_workflow_classes_are_accepted(self):
+        base = self.BASE_WF
+        for variant in (
+            base.replace("name: Old name", "name: New name").replace("run-name: old", "run-name: new"),
+            base.replace("fetch-depth: 1", "fetch-depth: 0"),
+            base.replace("checkout@v4", "checkout@v5"),
+            "# comment\n" + base,
+        ):
+            self.assertTrue(ci.benign_workflow_yaml(base, variant), variant)
+
+    def test_non_benign_workflow_changes_stay_fail_closed(self):
+        base = self.BASE_WF
+        for variant in (
+            base.replace("branches: [main]", "branches: [main, dev]"),          # trigger
+            base.replace("contents: read", "contents: write"),                   # permissions
+            base.replace("group: g", "group: h"),                                # concurrency
+            base.replace("X: '1'", "X: '2'"),                                    # env
+            base.replace("echo hi", "echo bye"),                                 # command
+            base.replace("name: Job A", "name: Job B"),                          # job display name
+            base.replace("name: Step", "name: Step2"),                           # step display name
+            base.replace("  build:", "  build2:"),                               # job set
+            base.replace("actions/checkout@v4", "other/checkout@v4"),            # other action
+            base + "  extra:\n    runs-on: ubuntu-latest\n    steps: []\n",   # new job
+            "jobs: [",                                                            # unparseable
+        ):
+            self.assertFalse(ci.benign_workflow_yaml(base, variant), variant)
+
+    def _event_with(self, files, versions):
+        from unittest.mock import patch
+        event = {"repository": {"full_name": "Lolindhir/fantasy-app"},
+                 "pull_request": {"number": 7, "base": {"sha": "a" * 40},
+                                  "head": {"sha": "b" * 40}, "changed_files": len(files)}}
+        with patch.object(ci, "pr_changes", return_value=files), \
+             patch.object(ci, "_repo_file_at", side_effect=versions), \
+             patch.dict("os.environ", {"GITHUB_TOKEN": "test"}):
+            return ci.select_from_event(event, self.inventory)
+
+    def test_benign_workflow_edit_selects_only_its_readers(self):
+        path = ".github/workflows/odds-refresh.yml"
+        renamed = self.BASE_WF.replace("name: Old name", "name: New name")
+        result = self._event_with([{"filename": path, "status": "modified"}],
+                                  [self.BASE_WF, renamed])
+        self.assertFalse(result["uncertain"])
+        self.assertLess(len(result["selected"]), len(ci.GROUPS))
+        self.assertIn("market-restore", result["selected"])  # test_odds_refresh_activation reads it
+        self.assertEqual("verified-workflow-benign", result["reasons"][0]["rule"])
+
+    def test_non_benign_or_excluded_workflow_edit_is_fully_selected(self):
+        path = ".github/workflows/odds-refresh.yml"
+        trigger = self.BASE_WF.replace("branches: [main]", "branches: [dev]")
+        result = self._event_with([{"filename": path, "status": "modified"}],
+                                  [self.BASE_WF, trigger])
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+        self.assertTrue(result["uncertain"])
+        for excluded in (".github/workflows/build.yml", ".github/workflows/scheduler.yml",
+                         ".github/workflows/workflow-health-snapshot.yml"):
+            result = self._event_with([{"filename": excluded, "status": "modified"}], [])
+            self.assertEqual(set(ci.GROUPS), set(result["selected"]), excluded)
+            self.assertEqual(set(ci.BLOCKS), set(result["blocks"]), excluded)
+
+    def test_mixed_benign_workflow_and_other_change_is_the_union(self):
+        path = ".github/workflows/odds-refresh.yml"
+        renamed = self.BASE_WF.replace("name: Old name", "name: New name")
+        files = [{"filename": path, "status": "modified"},
+                 {"filename": "tools/external_source/adapter.py", "status": "modified"}]
+        result = self._event_with(files, [self.BASE_WF, renamed])
+        expected = set(self.choose("tools/external_source/adapter.py")["selected"])
+        self.assertTrue(expected <= set(result["selected"]))
+        # a non-benign sibling workflow edit keeps the whole selection fail-closed
+        files = [{"filename": path, "status": "modified"},
+                 {"filename": ".github/workflows/fm-daily.yml", "status": "modified"}]
+        result = self._event_with(files, [self.BASE_WF, renamed, self.BASE_WF,
+                                          self.BASE_WF.replace("echo hi", "echo x")])
+        self.assertEqual(set(ci.GROUPS), set(result["selected"]))
+
+    def test_ci_policy_files_remain_fail_closed_with_benign_workflow(self):
+        for other in ("tools/ci_merge_gate.py", ".github/ci-test-inventory.json",
+                      ".github/workflow-schedules.json"):
+            files = [{"filename": ".github/workflows/odds-refresh.yml", "status": "modified"},
+                     {"filename": other, "status": "modified"}]
+            renamed = self.BASE_WF.replace("name: Old name", "name: New name")
+            result = self._event_with(files, [self.BASE_WF, renamed])
+            self.assertEqual(set(ci.GROUPS), set(result["selected"]), other)
+            self.assertTrue(result["uncertain"], other)
+
     def test_timeout_only_event_routing_does_not_hide_other_changes(self):
         from unittest.mock import patch
         path = ".github/workflows/sync-nfl-source-data.yml"
@@ -653,6 +1096,17 @@ jobs:
                 deep_only_modules = [row for row in inventory["tests"]
                                      if row["tier"] == "deep" and group in row["deepGroups"]]
                 self.assertTrue(deep_only_modules)
+
+    def test_canonical_migration_replay_never_runs_in_pr_lanes(self):
+        from tools import ci_suite_runner as runner
+        inventory = ci.read_inventory()
+        path = "tools/tests/test_nfl_source_canonical_migration_replay.py"
+        self.assertNotIn(path, runner.modules_for_lane(inventory, "core"))
+        for group in ci.GROUPS:
+            with self.subTest(group=group):
+                self.assertNotIn(path, runner.modules_for_lane(inventory, "fast", group))
+                self.assertEqual(group == "nfl-identity-replay",
+                                 path in runner.modules_for_lane(inventory, "deep", group))
 
     def test_deep_only_marker_skips_only_in_the_fast_tier(self):
         import os
@@ -831,9 +1285,9 @@ class InventoryTests(unittest.TestCase):
     def test_existing_uncovered_baseline_is_frozen_and_auditable(self):
         data = ci.read_inventory()
         report = ci.validate(ci.ROOT, data)
-        self.assertEqual(12, report["legacyUncovered"])
+        self.assertEqual(6, report["legacyUncovered"])
         self.assertEqual(0, report["explicitlyExceptedUncovered"])
-        self.assertEqual(12, report["currentlyNotInPr"])
+        self.assertEqual(6, report["currentlyNotInPr"])
         # Merely adding to the baseline in the manifest must not legitimize a gap.
         data["coveragePolicy"]["legacyUncoveredTests"].append("tools/tests/test_unreviewed.py")
         with self.assertRaisesRegex(ValueError, "Legacy uncovered-test baseline drift"):
@@ -867,7 +1321,7 @@ class InventoryTests(unittest.TestCase):
             }
             counts = ci.validate(ci.ROOT, data)
             self.assertEqual(1, counts["explicitlyExceptedUncovered"])
-            self.assertEqual(13, counts["currentlyNotInPr"])
+            self.assertEqual(7, counts["currentlyNotInPr"])
             # A waiver for an already-covered test is stale and must fail.
             data["coveragePolicy"]["exceptions"]["tools/tests/test_ci_test_impact.py"] = {
                 "issue": "#1113",

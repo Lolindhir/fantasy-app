@@ -1,34 +1,27 @@
 {
   "schema_version": 1,
   "report_id": "fantasy-operations-data-quality",
-  "generated_at": "2026-12-03T04:46:54.627291Z",
-  "input_fingerprint": "21714b276e6c14ba7621b5c3259a517e48cdb1cd8ab5d947b1a149c89ec18607",
+  "generated_at": "2026-12-26T04:21:59.892099Z",
+  "input_fingerprint": "7d72ce982f8aac847b093983e629a4fb8475175e8239f3bdf95c0de3dc567eed",
   "status": "warning",
   "coverage": {
-    "managed_roster_ids": 37,
-    "resolved_players": 37,
-    "players_with_current_injury_signal": 15,
-    "primary_adp_applicable": 4,
-    "primary_adp_listed": 3,
+    "managed_roster_ids": 36,
+    "resolved_players": 36,
+    "players_with_current_injury_signal": 9,
+    "primary_adp_applicable": 0,
+    "primary_adp_listed": 0,
     "sources": {
       "fantasypros-dynasty-superflex-ppr": {
-        "applicable_players": 36,
-        "listed_players": 36,
+        "applicable_players": 35,
+        "listed_players": 35,
         "not_listed_players": 0,
         "not_applicable_players": 1,
         "ambiguous_players": 0
       },
       "fantasycalc-dynasty-superflex-ppr-8-team": {
-        "applicable_players": 36,
-        "listed_players": 36,
+        "applicable_players": 35,
+        "listed_players": 35,
         "not_listed_players": 0,
-        "not_applicable_players": 1,
-        "ambiguous_players": 0
-      },
-      "ffc-redraft-2qb-10-team": {
-        "applicable_players": 36,
-        "listed_players": 23,
-        "not_listed_players": 13,
         "not_applicable_players": 1,
         "ambiguous_players": 0
       },
@@ -36,38 +29,41 @@
         "applicable_players": 1,
         "listed_players": 1,
         "not_listed_players": 0,
-        "not_applicable_players": 36,
+        "not_applicable_players": 35,
         "ambiguous_players": 0
       },
       "cbs-sports-redraft-kicker-preseason": {
         "applicable_players": 1,
         "listed_players": 1,
         "not_listed_players": 0,
-        "not_applicable_players": 36,
+        "not_applicable_players": 35,
         "ambiguous_players": 0
       }
     },
     "external_signals": {
       "sleeper-trending": {
-        "row_count": 166,
-        "materialized_entity_count": 151,
-        "resolved_players": 151,
+        "row_count": 154,
+        "materialized_entity_count": 156,
+        "resolved_players": 156,
         "unresolved_players": 0,
         "excluded_non_player_entities": {
-          "count": 16,
+          "count": 19,
           "by_type": {
-            "team_defense": 16
+            "team_defense": 19
           },
           "entity_ids": [
-            "ARI",
             "BAL",
-            "BUF",
+            "CAR",
             "CLE",
             "DET",
             "GB",
             "HOU",
             "JAX",
+            "LAC",
+            "LV",
+            "MIN",
             "NE",
+            "NO",
             "NYG",
             "NYJ",
             "PIT",
@@ -78,9 +74,9 @@
           ]
         },
         "ownership": {
-          "fantasy_free_agent": 73,
-          "mighty_giants": 11,
-          "opponent_rostered": 67
+          "fantasy_free_agent": 65,
+          "mighty_giants": 15,
+          "opponent_rostered": 76
         },
         "baseline": false,
         "material_event_eligible": true
@@ -94,128 +90,66 @@
       "source": "ffc-redraft-ppr-8-team",
       "details": {
         "dataset_id": "redraft-ppr-8-team",
-        "coverage_status": "insufficient_coverage",
-        "observed_rows": 2,
+        "coverage_status": "usable",
+        "observed_rows": 162,
         "minimum_usable_rows": 50,
         "expected_minimum_rows": 50,
-        "checked_at": "2026-11-22T04:22:21.834404Z"
+        "sample_age_status": "stale",
+        "sample_age_days": 102,
+        "sample_age_days_basis": "observation",
+        "sample_end_date": "2026-09-15",
+        "max_sample_age_days": 45,
+        "checked_at": "2026-12-26T04:21:56.954534Z"
+      }
+    },
+    {
+      "severity": "warning",
+      "kind": "current_source_observation_unusable",
+      "source": "ffc-redraft-2qb-10-team",
+      "details": {
+        "dataset_id": "redraft-2qb-10-team",
+        "coverage_status": "usable",
+        "observed_rows": 152,
+        "minimum_usable_rows": 50,
+        "expected_minimum_rows": 50,
+        "sample_age_status": "stale",
+        "sample_age_days": 82,
+        "sample_age_days_basis": "observation",
+        "sample_end_date": "2026-10-05",
+        "max_sample_age_days": 45,
+        "checked_at": "2026-12-26T04:21:56.954534Z"
       }
     }
   ],
   "source_freshness": [
     {
-      "id": "canonical_league_manifest",
-      "path": "data-source/leagues/nfl-reise/manifest.json",
+      "id": "league_teams_product",
+      "path": "data-derived/league-teams/nfl-reise.json",
       "source_timestamp": null
     },
     {
-      "id": "canonical_league",
-      "path": "data-source/leagues/nfl-reise/seasons/2026/league.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_league_members",
-      "path": "data-source/leagues/nfl-reise/seasons/2026/members.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_league_rosters",
-      "path": "data-source/leagues/nfl-reise/seasons/2026/rosters.json",
+      "id": "league_rosters_product",
+      "path": "data-derived/league-rosters/nfl-reise/2026.json",
       "source_timestamp": null
     },
     {
       "id": "player_valuation",
-      "path": "data-derived/player-valuation/nfl-reise/2026/week-12.json",
+      "path": "data-derived/player-valuation/nfl-reise/2026/week-15.json",
       "source_timestamp": null
     },
     {
-      "id": "canonical_player_profiles",
-      "path": "data-source/nfl/player-profiles/nflverse.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_rosters",
-      "path": "data-source/nfl/rosters/2026.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_01",
-      "path": "data-source/nfl/weekly-rosters/2026/01.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_02",
-      "path": "data-source/nfl/weekly-rosters/2026/02.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_03",
-      "path": "data-source/nfl/weekly-rosters/2026/03.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_04",
-      "path": "data-source/nfl/weekly-rosters/2026/04.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_05",
-      "path": "data-source/nfl/weekly-rosters/2026/05.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_06",
-      "path": "data-source/nfl/weekly-rosters/2026/06.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_07",
-      "path": "data-source/nfl/weekly-rosters/2026/07.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_08",
-      "path": "data-source/nfl/weekly-rosters/2026/08.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_09",
-      "path": "data-source/nfl/weekly-rosters/2026/09.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_10",
-      "path": "data-source/nfl/weekly-rosters/2026/10.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_11",
-      "path": "data-source/nfl/weekly-rosters/2026/11.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_12",
-      "path": "data-source/nfl/weekly-rosters/2026/12.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_weekly_rosters_13",
-      "path": "data-source/nfl/weekly-rosters/2026/13.json",
-      "source_timestamp": null
-    },
-    {
-      "id": "canonical_nfl_draft",
-      "path": "data-source/nfl/draft/2026.json",
+      "id": "league_player_population_product",
+      "path": "data-derived/league-player-population/nfl-reise/2026.json",
       "source_timestamp": null
     },
     {
       "id": "canonical_player_identities",
-      "path": "data-source/nfl/identities/players.json",
+      "path": "data-canonical/nfl/identities/players.json",
       "source_timestamp": null
     },
     {
       "id": "canonical_sleeper_players",
-      "path": "data-source/nfl/platform/sleeper/players.json",
+      "path": "data-canonical/nfl/platform/sleeper/players.json",
       "source_timestamp": null
     },
     {
@@ -226,42 +160,32 @@
     {
       "id": "ffc-redraft-ppr-8-team_observation",
       "path": "data-source/providers/fantasy-football-calculator/observation.json",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
+      "source_timestamp": "2026-12-26T04:21:56.954534Z"
     },
     {
       "id": "ffc-redraft-2qb-10-team_observation",
       "path": "data-source/providers/fantasy-football-calculator/observation.json",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
+      "source_timestamp": "2026-12-26T04:21:56.954534Z"
     },
     {
       "id": "fantasypros-dynasty-superflex-ppr_pointer",
       "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/latest.json",
-      "source_timestamp": "2026-12-03T04:46:47.753260Z"
+      "source_timestamp": "2026-12-26T04:21:59.892099Z"
     },
     {
       "id": "fantasypros-dynasty-superflex-ppr_ranking",
-      "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-12-03/ranking.csv",
-      "source_timestamp": "2026-12-03T04:46:47.753260Z"
+      "path": "data-source/market/expert-consensus/fantasypros/dynasty-superflex-ppr/snapshots/2026-12-26/ranking.csv",
+      "source_timestamp": "2026-12-26T04:21:59.892099Z"
     },
     {
       "id": "fantasycalc-dynasty-superflex-ppr-8-team_pointer",
       "path": "data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/latest.json",
-      "source_timestamp": "2026-12-03T04:46:51.137900Z"
+      "source_timestamp": "2026-12-26T04:21:58.385849Z"
     },
     {
       "id": "fantasycalc-dynasty-superflex-ppr-8-team_ranking",
-      "path": "data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/snapshots/2026-12-03/ranking.csv",
-      "source_timestamp": "2026-12-03T04:46:51.137900Z"
-    },
-    {
-      "id": "ffc-redraft-2qb-10-team_pointer",
-      "path": "data-source/market/adp/fantasy-football-calculator/redraft-2qb-10-team/latest.json",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
-    },
-    {
-      "id": "ffc-redraft-2qb-10-team_ranking",
-      "path": "data-source/market/adp/fantasy-football-calculator/redraft-2qb-10-team/snapshots/2026-11-22/ranking.csv",
-      "source_timestamp": "2026-11-22T04:22:21.834404Z"
+      "path": "data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/snapshots/2026-12-26/ranking.csv",
+      "source_timestamp": "2026-12-26T04:21:58.385849Z"
     },
     {
       "id": "fftoday-redraft-kicker-preseason_pointer",
@@ -276,17 +200,17 @@
     {
       "id": "cbs-sports-redraft-kicker-preseason_pointer",
       "path": "data-source/market/projection/cbs-sports/redraft-kicker-preseason/latest.json",
-      "source_timestamp": "2026-11-22T04:22:12.634491Z"
+      "source_timestamp": "2026-12-26T04:21:57.767842Z"
     },
     {
       "id": "cbs-sports-redraft-kicker-preseason_ranking",
-      "path": "data-source/market/projection/cbs-sports/redraft-kicker-preseason/snapshots/2026-11-22/ranking.csv",
-      "source_timestamp": "2026-11-22T04:22:12.634491Z"
+      "path": "data-source/market/projection/cbs-sports/redraft-kicker-preseason/snapshots/2026-12-26/ranking.csv",
+      "source_timestamp": "2026-12-26T04:21:57.767842Z"
     },
     {
       "id": "external_signal_sleeper-trending",
       "path": "data-source/market/roster-activity/sleeper/latest.json",
-      "source_timestamp": "2026-12-03T04:46:54.627291Z"
+      "source_timestamp": "2026-12-26T04:21:57.125802Z"
     }
   ],
   "interpretation_limits": [

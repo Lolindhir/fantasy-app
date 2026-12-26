@@ -9,6 +9,8 @@ import type { DecisionWindow, DecisionWindowsReadModel } from '../../../core/mod
 import type { DraftPick, FantasyTeam, League, Player, RawDraft } from '../../../core/models/fantasy.models';
 import type { NFLTeam } from '../../../core/models/player.models';
 import { DataService } from '../../../core/services/data.service';
+import type { AwardCatalogReadModel } from '../../../core/models/award-catalog.models';
+import { seasonAwardLabelsForTeam } from '../../utils/league-standings-view.util';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import {
   METRICS, METRIC_LABELS, decodeColumns, defaultColumns, encodeColumns,
@@ -16,6 +18,8 @@ import {
   type RosterLayout, type RosterMetric, type RosterPreset
 } from '../../utils/roster-columns.util';
 import { PlayerPicturePipe } from '../../pipes/player-picture.pipe';
+import { sizedPlayerPicture } from '../../utils/player-picture.util';
+import type { ReducedPlayerIdentity } from '../../services/player-detail-dialog.service';
 import { SharedMaterialImports } from '../../shared-material-imports';
 import { formatDecisionWindowsUpdatedAt } from '../../utils/decision-window-view.util';
 import { getDraftRoundColor } from '../../utils/draft-ui.util';
@@ -161,6 +165,8 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     ? 2
     : this.data.initialTab === 'rivals' ? (this.decisionWindowPhaseActive ? 8 : 7) : 0;
   isMobile = window.innerWidth <= 600;
+  private seasonAwardCatalog: AwardCatalogReadModel | null = null;
+  private seasonAwardCatalogRequested = false;
   historicalDraftGroups: HistoricalDraftGroup[] = [];
   draftHistoryState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
@@ -202,6 +208,13 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
 
   onTabSelected(label: string): void {
     if (label === 'Drafts') this.loadDraftHistory();
+    if (label === 'History' && !this.seasonAwardCatalogRequested
+        && this.league.Standings.some(standing => standing.Awards?.length)) {
+      this.seasonAwardCatalogRequested = true;
+      this.subscriptions.add(this.dataService.getAwardCatalog().pipe(catchError(() => of(null))).subscribe(catalog => {
+        this.seasonAwardCatalog = catalog;
+      }));
+    }
   }
 
   ngOnDestroy(): void {
@@ -356,9 +369,7 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
         const regular = standing.RegularSeason.find(row => String(row.TeamID) === String(this.team.TeamID));
         if (!regular) return undefined;
         const playoff = standing.Playoffs?.find(row => String(row.TeamID) === String(this.team.TeamID));
-        const awards = (standing.Awards ?? [])
-          .filter(award => String(award.TeamID) === String(this.team.TeamID))
-          .map(award => award.Type.DisplayText || award.Name);
+        const awards = seasonAwardLabelsForTeam(standing, this.team.TeamID, this.seasonAwardCatalog);
         return {
           season: standing.Season,
           record: `${regular.Wins ?? 0}-${regular.Losses ?? 0}${regular.Ties ? `-${regular.Ties}` : ''}`,
@@ -513,6 +524,13 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     // The current player list cannot prove a historical ID's temporal identity.
     if (pick.PlayerRef || !pick.PlayerID) return undefined;
     return this.data.players.find(candidate => candidate.ID === pick.PlayerID);
+  }
+
+  /** Historical display reference; the identity card opens the full detail when the ID and name still match one current player. */
+  historicalReference(pick: DraftPick): ReducedPlayerIdentity | undefined {
+    const name = pick.PlayerRef?.Name || pick.PlayerName;
+    if (!pick.PlayerID || !name) return undefined;
+    return { ID: pick.PlayerID, Name: name, Position: pick.PlayerRef?.Position, Picture: sizedPlayerPicture(pick.PlayerRef?.Picture), ...(pick.PlayerRef?.CurrentPlayerID !== undefined ? { CurrentPlayerID: pick.PlayerRef.CurrentPlayerID } : {}) };
   }
 
   historicalPlayerName(pick: DraftPick): string {

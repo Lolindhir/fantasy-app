@@ -5,7 +5,7 @@ ESPN ``kona_player_info`` is a provider observation of the current NFL injury st
 per player. It is consumer-neutral and independent of any fantasy roster, so the
 snapshot covers every player ESPN returns. Output:
 
-* ``data-source/nfl/player-availability/espn.json`` (canonical, keyed by ESPN player ID)
+* ``data-canonical/nfl/player-availability/espn.json`` (canonical, keyed by ESPN player ID)
 * ``data-source/providers/espn/player-availability/metadata.json`` (provenance)
 
 Rules: a run writes only when the semantic content changed (no-op otherwise);
@@ -26,11 +26,11 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from nfl_source_data_lib.common import current_source_season, load_json, write_json_if_changed
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATASET_ID = "espn.player-availability"
-SNAPSHOT_PATH = Path(DATA_SOURCE_ROOT) / "nfl/player-availability/espn.json"
 METADATA_PATH = Path(DATA_SOURCE_ROOT) / "providers/espn/player-availability/metadata.json"
 SOURCE_URL_TEMPLATE = (
     "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}"
@@ -131,9 +131,9 @@ def metadata_for(snapshot: dict[str, Any], season: int) -> dict[str, Any]:
 
 
 def sync(repo_root: Path, season: int, payload: Any, observed_at: str) -> bool:
-    previous = load_json(repo_root / SNAPSHOT_PATH, None)
+    previous = load_json(canonical_routing.availability_snapshot_path(repo_root), None)
     snapshot = build_snapshot(season, parse_players(payload), previous, observed_at)
-    changed = write_json_if_changed(repo_root / SNAPSHOT_PATH, snapshot)
+    changed = write_json_if_changed(canonical_routing.availability_snapshot_path(repo_root), snapshot)
     if changed:
         write_json_if_changed(repo_root / METADATA_PATH, metadata_for(snapshot, season))
     return changed

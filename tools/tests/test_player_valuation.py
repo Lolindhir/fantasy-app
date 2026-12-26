@@ -19,7 +19,7 @@ sys.path.insert(0, str(TOOLS))
 import derived_data  # noqa: E402
 import league_metadata  # noqa: E402
 import player_valuation_sources as sources  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT, data_meta_dir  # noqa: E402
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir  # noqa: E402
 from derived_data_lib import player_valuation as pv  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
 from derived_data_lib.models.registry import UnknownModelError, get_model  # noqa: E402
@@ -330,7 +330,7 @@ class SnapshotTests(unittest.TestCase):
 
 class SourceAdapterTests(unittest.TestCase):
     def write_schedule(self, root: Path, games: list[dict], dataset: str = "nflverse.schedules", season: int = 2030) -> None:
-        path = root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json"
+        path = root / "data-canonical" / "nfl/schedules" / f"{season}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"Season": season, "SourceDataset": dataset, "Games": games}), encoding="utf-8")
 
@@ -371,12 +371,14 @@ class SourceAdapterTests(unittest.TestCase):
 
 class RegistryAlignmentTests(unittest.TestCase):
     def test_league_metadata_model_catalogue_matches_the_registry(self) -> None:
-        by_kind = {name: {mid for mid in registry.model_ids() if get_model(mid).KIND == kind}
+        by_kind = {name: {mid for mid in registry.model_ids(selection=registry.SELECTABLE) if get_model(mid).KIND == kind}
                    for name, kind in pv.MODEL_KINDS.items()}
-        by_kind.update({name: {mid for mid in registry.model_ids() if get_model(mid).KIND == kind}
-                        for name, kind in (("Standings", "standings"), ("Awards", "awards"), ("Lifecycle", "lifecycle"), ("Repairability", "repairability"), ("TeamRange", "team-range"), ("WinProb", "win-prob"), ("RosterCap", "roster-cap"), ("AutoCut", "auto-cut"), ("SeasonStats", "season-stats"), ("Rivalry", "rivalry"), ("WeeklyRecap", "weekly-recap"), ("ScheduleOutlook", "schedule-outlook"), ("PlayoffOdds", "playoff-odds"), ("InjuryImpact", "injury-impact"))})
+        by_kind.update({name: {mid for mid in registry.model_ids(selection=registry.SELECTABLE) if get_model(mid).KIND == kind}
+                        for name, kind in (("Standings", "standings"), ("Awards", "awards"), ("Lifecycle", "lifecycle"), ("Repairability", "repairability"), ("TeamRange", "team-range"), ("WinProb", "win-prob"), ("RosterCap", "roster-cap"), ("AutoCut", "auto-cut"), ("SeasonStats", "season-stats"), ("Rivalry", "rivalry"), ("WeeklyRecap", "weekly-recap"), ("ScheduleOutlook", "schedule-outlook"), ("PlayoffOdds", "playoff-odds"), ("InjuryImpact", "injury-impact"), ("TradeReview", "trade-review"), ("DraftReview", "draft-review"), ("LeagueFormats", "league-formats"), ("PlayoffReplay", "playoff-replay"), ("PlayerContribution", "player-contribution"), ("BestTeam", "best-team"))})
         known = {name: set(ids) for name, ids in league_metadata.KNOWN_MODEL_IDS.items()}
         self.assertEqual(by_kind, known)
+        self.assertTrue(set(registry.model_ids(selection=registry.FIXED)).isdisjoint(
+            {model_id for ids in known.values() for model_id in ids}))
 
 
 class MaterializerIntegrationTests(unittest.TestCase):
@@ -414,7 +416,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
 
     def test_snapshots_satisfy_the_contract_invariants(self) -> None:
         metadata = league_metadata.load_league_metadata(self.league_id, league_metadata.data_meta_root(REPO_ROOT))
-        settings = json.loads((REPO_ROOT / DATA_SOURCE_ROOT / "leagues" / self.league_id / "seasons" / str(self.season) / "league.json").read_text(encoding="utf-8"))["ScoringSettings"]
+        settings = json.loads((REPO_ROOT / DATA_CANONICAL_ROOT / "leagues" / self.league_id / "seasons" / str(self.season) / "league.json").read_text(encoding="utf-8"))["ScoringSettings"]
         for path in self.season_files():
             snapshot = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(int(path.stem.split("-")[1]), snapshot["AsOfFinalScoredWeek"])

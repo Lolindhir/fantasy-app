@@ -11,9 +11,9 @@ ownership:
   format: deterministic-json-season-partition
   authority: canonical-Source-plus-versioned-derivation
 inputSources:
-  schedule: data-source/nfl/schedules/<season>.json
-  finality: data-source/nfl/game-finality/<season>.json
-  odds: data-source/nfl/schedule-odds/<season>.json
+  schedule: data-canonical/nfl/schedules/<season>.json
+  finality: data-canonical/nfl/game-finality/<season>.json
+  odds: data-canonical/nfl/schedule-odds/<season>.json
 identity:
   season: Season
   game: GameID
@@ -60,6 +60,10 @@ temporal:
     (1999 schedules have unknown times) and is preserved as null; no invented
     kickoff instant/timezone or observation timestamp.
   gameTime: nullable-canonical-source-string
+  scheduleIdentity: >
+    Location, Overtime and ESPNGameID (Issue #2021, additive, SchemaVersion stays 1) copy the canonical schedule row values
+    (Location, Overtime, ProviderGameIDs.ESPN) so the Schedule archive generator renders the past-season App schedule from this
+    product without a canonical read (derived_data_lib/nfl_schedule_games.py::build_schedule_from_product). Null stays null.
   kickoffUtc: >
     KickoffUtc (Issue #1572, additive, SchemaVersion stays 1) is the single central conversion of
     canonical GameDay plus Eastern GameTime (America/New_York) to an absolute UTC instant in the form
@@ -197,7 +201,7 @@ futureGameDetailDirection:
       interpret but must not independently reimplement the shared formula.
   teamSnapUsagePreview:
     status: historical-read-only-preview;team-snap-core-published
-    input: data-source/nfl/snap-counts/<season>/<week>.json
+    input: data-canonical/nfl/snap-counts/<season>/<week>.json
     identity: GameID + Team + Offense/Defense/SpecialTeams
     calculation: >-
       Infer an integer team play count for each of the three units only if
@@ -686,8 +690,8 @@ futureGameDetailDirection:
       status: implemented-read-only-not-published
       detailSchemaVersion: 2
       readInputs:
-        - data-source/nfl/player-stats/<season>/<week>.json
-        - data-source/nfl/snap-counts/<season>/<week>.json
+        - data-canonical/nfl/player-stats/<season>/<week>.json
+        - data-canonical/nfl/snap-counts/<season>/<week>.json
       gameWeekSelection: >-
         The canonical nfl-games season index supplies the Week for the requested
         GameID. Only that single weekly player-stats and snap-counts partition

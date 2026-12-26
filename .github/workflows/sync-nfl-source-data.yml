@@ -1,4 +1,5 @@
-name: Data • NFL Source Sync
+name: Source • NFL
+run-name: "${{ format('Source • NFL · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && github.event.head_commit.message || 'call') }}"
 
 on:
   push:
@@ -58,6 +59,21 @@ on:
         required: false
         type: boolean
         default: false
+      reviewed_migration_evidence:
+        description: "Approved exact-input receipt evidence JSON; initial Identity V2 cutover only"
+        required: false
+        type: string
+        default: ""
+      reviewed_migration_approved_sha256:
+        description: "Independently approved SHA-256 of exact evidence JSON bytes"
+        required: false
+        type: string
+        default: ""
+      reviewed_migration_output_sha256:
+        description: "Independently approved complete source/canonical output inventory SHA-256"
+        required: false
+        type: string
+        default: ""
   workflow_call:
     inputs:
       dataset:
@@ -116,6 +132,7 @@ jobs:
     timeout-minutes: 90
     env:
       MATERIALIZATION_SCOPE: ${{ inputs.materialization_scope || 'full' }}
+      IDENTITY_NEW_CONFLICT_GATE: ${{ vars.IDENTITY_NEW_CONFLICT_GATE || 'on' }}
     outputs:
       main_before_sync: ${{ steps.base.outputs.main_before_sync }}
       injury_history_due: ${{ steps.injury_history_due.outputs.due }}
@@ -181,7 +198,7 @@ jobs:
       # back to a complete checkout (verify step below).
       - name: Checkout main (game-finality sparse, blobless)
         if: inputs.materialization_scope == 'game-finality'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
@@ -192,10 +209,10 @@ jobs:
             /.github/scripts/
             /tools/
             /data-source/*.json
-            /data-source/nfl/*.json
-            /data-source/leagues/*/manifest.json
-            /data-source/nfl/schedules/
-            /data-source/nfl/game-finality/
+            /data-canonical/nfl/teams.json
+            /data-canonical/leagues/*/manifest.json
+            /data-canonical/nfl/schedules/
+            /data-canonical/nfl/game-finality/
             /data-source/providers/nflverse/schedules/
             /data-source/providers/nflverse/game-finality/
             /data-source/providers/espn/schedule/
@@ -203,7 +220,7 @@ jobs:
 
       - name: Checkout main
         if: inputs.materialization_scope != 'game-finality'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: ${{ (inputs.materialization_scope == 'game-finality' || inputs.materialization_scope == 'schedule-odds') && 1 || 0 }}
@@ -216,7 +233,7 @@ jobs:
           set -euo pipefail
           missing=0
           [[ "$(git config --get core.sparseCheckout)" == "true" ]] || { echo "::warning::Sparse checkout disabled"; missing=1; }
-          for path in tools/nfl_source_data.py tools/git_transient.py data-source/registry.json data-source/leagues/nfl-reise/manifest.json data-source/nfl/teams.json data-source/nfl/schedules data-source/nfl/game-finality data-source/providers/nflverse/schedules/raw-latest.csv data-source/providers/nflverse/schedules/metadata.json data-source/providers/nflverse/game-finality/raw-latest.csv data-source/providers/nflverse/game-finality/metadata.json; do
+          for path in tools/nfl_source_data.py tools/git_transient.py data-source/registry.json data-canonical/leagues/nfl-reise/manifest.json data-canonical/nfl/teams.json data-canonical/nfl/schedules data-canonical/nfl/game-finality data-source/providers/nflverse/schedules/raw-latest.csv data-source/providers/nflverse/schedules/metadata.json data-source/providers/nflverse/game-finality/raw-latest.csv data-source/providers/nflverse/game-finality/metadata.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing sparse input: $path"; missing=1; }
           done
           [[ "$(git config --get remote.origin.partialclonefilter)" == "blob:none" ]] || echo "::warning::Blobless Git filter missing; sparse checkout still limits the working tree"
@@ -240,7 +257,7 @@ jobs:
           echo "- Checkout: ${checkout_seconds}s" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -252,6 +269,8 @@ jobs:
           SEASON: ${{ inputs.season }}
           MANUAL_INJURY_HISTORY: ${{ inputs.reconcile_injury_history || 'false' }}
           FORCE: ${{ inputs.force }}
+          HISTORICAL_BACKFILL_LIMIT: ${{ inputs.historical_backfill_limit }}
+          EXPECTED_INJURY_SHA256: ${{ inputs.expected_injury_sha256 || '' }}
         run: |
           set -euo pipefail
           due=false
@@ -259,8 +278,41 @@ jobs:
           # The recurring scheduler owns Mondays; a manual checkbox explicitly
           # opts into the SAME bounded Source -> Canonical -> Derived writers.
           scheduled_monday=false
-          if [[ "$GITHUB_EVENT_NAME" == "repository_dispatch" && "$(TZ=Europe/Berlin date +%u)" == "1" ]]; then
-            scheduled_monday=true
+          if [[ "$GITHUB_EVENT_NAME" == "repository_dispatch" ]]; then
+            # A queued run retains its scheduler slot, not the worker's wall
+            # clock weekday. Do not authorize a new missed-Monday catch-up:
+            # the original request must also have been sent on that Monday.
+            scheduled_monday="$(python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
+              event = json.load(handle)
+          if event.get("action") != "scheduler-sync-nfl-source-data":
+              # Reusable calls can inherit another caller's dispatch event.
+              print("false")
+          else:
+              payload = event.get("client_payload", {})
+              if (payload.get("scheduler_id") != "nfl-source"
+                      or payload.get("workflow") != "sync-nfl-source-data.yml"
+                      or payload.get("ref") != "main"):
+                  raise SystemExit("Invalid NFL Source scheduler slot identity")
+              def timestamp(key):
+                  value = datetime.fromisoformat(payload[key].replace("Z", "+00:00"))
+                  if value.tzinfo is None or value.utcoffset() != timezone.utc.utcoffset(value):
+                      raise ValueError("Scheduler slot timestamps must be UTC")
+                  return value.astimezone(ZoneInfo("Europe/Berlin"))
+              due_at = timestamp("due_at")
+              requested_at = timestamp("requested_at")
+              if (due_at.hour, due_at.minute, due_at.second, due_at.microsecond) != (4, 0, 0, 0):
+                  raise SystemExit("Invalid NFL Source daily due slot")
+              if requested_at < due_at:
+                  raise SystemExit("NFL Source request precedes due slot")
+              print("true" if due_at.weekday() == 0 and due_at.date() == requested_at.date() else "false")
+          PY
+            )"
           fi
           manual_requested=false
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${MANUAL_INJURY_HISTORY:-false}" == "true" ]]; then
@@ -281,7 +333,14 @@ jobs:
              [[ "$scheduled_monday" == "true" || "$manual_requested" == "true" ]]; then
             due=true
           fi
+          daily_full=false
+          if [[ "${MATERIALIZATION_SCOPE:-full}" == "full" && -z "${DATASET:-}" && -z "${SEASON:-}" &&
+                "${HISTORICAL_BACKFILL_LIMIT:-12}" == "12" && "${FORCE:-false}" != "true" &&
+                -z "${EXPECTED_INJURY_SHA256:-}" ]]; then
+            daily_full=true
+          fi
           echo "due=$due" >> "$GITHUB_OUTPUT"
+          echo "daily_full=$daily_full" >> "$GITHUB_OUTPUT"
           echo "- Historical Injury reconciliation due: $due (scheduledMonday=$scheduled_monday; manualRequested=$manual_requested)" >> "$GITHUB_STEP_SUMMARY"
 
       # Regression tests run in PR CI and the periodic full audit.
@@ -302,6 +361,9 @@ jobs:
           FORCE: ${{ inputs.force }}
           EXPECTED_INJURY_SHA256: ${{ inputs.expected_injury_sha256 || '' }}
           INJURY_HISTORY_DUE: ${{ steps.injury_history_due.outputs.due }}
+          REVIEWED_MIGRATION_EVIDENCE: ${{ inputs.reviewed_migration_evidence || '' }}
+          REVIEWED_MIGRATION_APPROVED_SHA256: ${{ inputs.reviewed_migration_approved_sha256 || '' }}
+          REVIEWED_MIGRATION_OUTPUT_SHA256: ${{ inputs.reviewed_migration_output_sha256 || '' }}
           PAT_PUSH: ${{ secrets.PAT_PUSH }}
           # Existing contents:write token for immutable original-PBP Source evidence.
           PBP_ARCHIVE_TOKEN: ${{ github.token }}
@@ -422,15 +484,15 @@ jobs:
             echo "- Materialization scope: $materialization_scope"
             if [[ "$materialization_scope" == "game-finality" ]]; then
               echo "- Scoped raw datasets: nflverse.schedules + nflverse.game-finality"
-              echo "- Canonical write-set: data-source/nfl/schedules/** + data-source/nfl/game-finality/**"
+              echo "- Canonical write-set: data-canonical/nfl/schedules/** + data-canonical/nfl/game-finality/**"
               echo "- Full NFL audit: read/write disabled for scoped materialization"
             elif [[ "$materialization_scope" == "schedule-odds" ]]; then
               echo "- Scoped read dependencies: schedule raw + published canonical schedule"
-              echo "- Canonical write-set: data-source/nfl/schedule-odds/** only"
+              echo "- Canonical write-set: data-canonical/nfl/schedule-odds/** only"
               echo "- Full NFL audit: read/write disabled for scoped materialization"
             elif [[ "$materialization_scope" == "injuries" ]]; then
               echo "- Scoped raw: data-source/providers/nflverse/injuries/raw-<season>.csv and metadata-<season>.json"
-              echo "- Scoped canonical: data-source/nfl/injuries/<season>/**"
+              echo "- Scoped canonical: data-canonical/nfl/injuries/<season>/**"
               echo "- Derived: separate rebuild-and-retry in data-derived/nfl-injuries/<season>.json"
               echo "- Original nflverse release SHA verified before Raw publication"
               echo "- Full NFL audit: disabled; seasonal Injury canonical integrity check only"
@@ -455,25 +517,72 @@ jobs:
           push_url="https://x-access-token:${PAT_PUSH}@github.com/${GITHUB_REPOSITORY}.git"
           max_attempts=3
 
+          # Load the legacy helpers once, before any reset/retry.
+          source tools/nfl_source_data_lib/publication_legacy.sh
+
+          reviewed_migration=false
+          if [[ -n "${REVIEWED_MIGRATION_EVIDENCE:-}${REVIEWED_MIGRATION_APPROVED_SHA256:-}${REVIEWED_MIGRATION_OUTPUT_SHA256:-}" ]]; then
+            require_reviewed_migration_request
+            reviewed_migration=true
+            migration_evidence_file="$(mktemp)"
+            trap 'rm -f -- "$migration_evidence_file"' EXIT
+            printf '%s' "$REVIEWED_MIGRATION_EVIDENCE" > "$migration_evidence_file"
+            if [[ "$(sha256sum "$migration_evidence_file" | cut -d' ' -f1)" != "$REVIEWED_MIGRATION_APPROVED_SHA256" ]]; then
+              echo "Approved migration evidence digest mismatch." >&2
+              exit 2
+            fi
+            migration_input_commit="$(python3 - "$migration_evidence_file" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          commit = json.loads(Path(sys.argv[1]).read_bytes())["InputCommit"]
+          if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+              raise SystemExit("Invalid approved migration input commit")
+          print(commit)
+          PY
+            )"
+            echo "- Explicit Identity V2 cutover: approved input $migration_input_commit; no Raw refresh" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
           reset_to_main() {
             git fetch origin main
             git reset --hard origin/main
-            git clean -fd -- data-source
+            clean_source_worktree
           }
 
-          # Materialization reads only these inputs. Pushes by other writers to any
-          # other path (league source incl. data-source/providers/sleeper/leagues,
-          # fantasy operations, matchups) cannot change the canonical result, so the validated commit may be rebased instead of rebuilt.
+          # Materialization reads only these inputs. Raw league/roster review
+          # evidence is used only after acceptance, never as a writer input.
+          # Concurrent fantasy operations or matchup writes may be rebased.
           materialize_input_pathspecs=(
             data-source/registry.json
             data-source/providers/dynastyprocess
             data-source/providers/espn/schedule
             data-source/providers/nflverse
             data-source/providers/sleeper/players
-            data-source/nfl
+            # The ten-minute ESPN availability snapshot (data-canonical/nfl/player-availability since #1618 M4c-2)
+            # is not read by this materializer and is not a race input here (Issue #1768 sync failure 2026-12-20).
             data-source/audits
-            data-source/historical-identity-backfill.json
-            'data-source/leagues/*/manifest.json'
+            # #1618 M4c-4: identities (incl. the historical backfill and hand-maintained adjudications)
+            data-canonical/nfl/identities
+            'data-canonical/leagues/*/manifest.json'
+            # #1618 M3b: the canonical Combine family and the population audit input
+            data-canonical/nfl/combine
+            data-canonical/nfl/draft
+            data-canonical/nfl/snap-counts
+            data-canonical/nfl/player-stats
+            data-canonical/nfl/weekly-rosters
+            data-canonical/nfl/special-teams-fumble-events
+            data-canonical/nfl/rosters
+            data-canonical/nfl/qbr-week
+            data-canonical/nfl/player-game-long-gains
+            data-canonical/nfl/schedules
+            data-canonical/nfl/game-finality
+            data-canonical/nfl/schedule-odds
+            data-canonical/nfl/teams.json
+            data-canonical/nfl/participation
+            data-canonical/nfl/platform
+            data-canonical/nfl/player-profiles
+            data-canonical/nfl/injuries
+            public/data/Players.json
             public/data/past_seasons
             tools
             .github/workflows/sync-nfl-source-data.yml
@@ -487,8 +596,8 @@ jobs:
               data-source/providers/nflverse/schedules
               data-source/providers/nflverse/schedule-odds
               data-source/providers/espn/schedule
-              data-source/nfl/schedules
-              data-source/nfl/schedule-odds
+              data-canonical/nfl/schedules
+              data-canonical/nfl/schedule-odds
               tools
               .github/workflows/sync-nfl-source-data.yml
             )
@@ -498,13 +607,32 @@ jobs:
             materialize_input_pathspecs=(
               data-source/registry.json
               data-source/providers/nflverse/injuries
-              data-source/nfl/injuries
-              data-source/nfl/identities/players.json
-              data-source/nfl/schedules
-              'data-source/leagues/*/manifest.json'
+              data-canonical/nfl/injuries
+              data-canonical/nfl/identities/players.json
+              data-canonical/nfl/schedules
+              'data-canonical/leagues/*/manifest.json'
               tools
               .github/workflows/sync-nfl-source-data.yml
               .github/workflows/sync-nfl-injuries.yml
+            )
+          fi
+
+          if [[ "${reviewed_migration:-false}" == "true" ]]; then
+            # AR12/AR13: the initial migration binds the complete source/canonical
+            # output inventory AND the transitive mandatory population audit inputs.
+            # Protect entire roots, including league ownership, external signals,
+            # valuation, catalogs, configuration and audit implementations. Apply
+            # this conservative boundary only to the explicitly approved cutover.
+            materialize_input_pathspecs=(
+              data-source
+              data-canonical
+              data-derived
+              data-meta
+              fantasy-management
+              public
+              tools
+              .github
+              .ai-context
             )
           fi
 
@@ -529,10 +657,19 @@ jobs:
                   echo "Schedule-odds history remains shallow after fetch; failing closed." >&2
                   exit 1
                 fi
+              elif [[ "${reviewed_migration:-false}" == "true" ]]; then
+                if ! git fetch origin main; then
+                  echo "Cannot establish current migration publication basis; failing closed." >&2
+                  return 1
+                fi
               else
                 git fetch origin main
               fi
-              if ! git diff --quiet "$base_sha" origin/main -- "${materialize_input_pathspecs[@]}"; then
+              if [[ "${reviewed_migration:-false}" == "true" ]]; then
+                if ! require_reviewed_migration_basis "$base_sha" origin/main "${materialize_input_pathspecs[@]}"; then
+                  return 1
+                fi
+              elif ! git diff --quiet "$base_sha" origin/main -- "${materialize_input_pathspecs[@]}"; then
                 echo "Materialization inputs changed on main; rebuild required."
                 return 1
               fi
@@ -542,78 +679,18 @@ jobs:
                 echo "Rebase of validated canonical commit failed; failing closed." >&2
                 exit 1
               fi
+              if [[ "${reviewed_migration:-false}" == "true" ]]; then
+                # A rebase must not invalidate the already approved full output
+                # inventory. An error here is terminal, before the next push.
+                if ! assert_reviewed_migration_output_digest; then
+                  echo "Approved migration output changed after rebase; refusing publication." >&2
+                  return 1
+                fi
+              fi
               base_sha="$(git rev-parse HEAD~1)"
             done
             echo "main kept advancing outside materialization inputs; rebuild required."
             return 1
-          }
-
-          assert_source_data_only() {
-            mapfile -t changed < <(git status --porcelain=v1 | sed -E 's/^.. //')
-            unexpected=()
-            for path in "${changed[@]}"; do
-              if [[ "$path" != data-source/* ]]; then
-                unexpected+=("$path")
-              fi
-            done
-            if (( ${#unexpected[@]} > 0 )); then
-              printf 'Unexpected changes outside data-source/:\n' >&2
-              printf ' - %s\n' "${unexpected[@]}" >&2
-              return 1
-            fi
-          }
-
-          assert_scoped_raw_write_set() {
-            if [[ "$materialization_scope" != "injuries" ]]; then
-              return 0
-            fi
-            mapfile -t changed < <(git status --porcelain=v1 --untracked-files=all | sed -E 's/^.. //')
-            unexpected=()
-            for path in "${changed[@]}"; do
-              if [[ "$path" == "data-source/providers/nflverse/injuries/raw-${injury_year}.csv" ||
-                    "$path" == "data-source/providers/nflverse/injuries/metadata-${injury_year}.json" ||
-                    "$path" == "$failure_diagnostic_file" ]]; then
-                continue
-              fi
-              unexpected+=("$path")
-            done
-            if (( ${#unexpected[@]} > 0 )); then
-              printf 'Scoped injury Raw sync touched unexpected paths:\\n' >&2
-              printf ' - %s\\n' "${unexpected[@]}" >&2
-              return 1
-            fi
-          }
-
-          assert_scoped_canonical_write_set() {
-            if [[ "$materialization_scope" == "full" ]]; then
-              return 0
-            fi
-            mapfile -t changed < <(git status --porcelain=v1 --untracked-files=all | sed -E 's/^.. //')
-            unexpected=()
-            for path in "${changed[@]}"; do
-              if [[ "$materialization_scope" == "game-finality" ]]; then
-                if [[ "$path" == data-source/nfl/schedules/* || "$path" == data-source/nfl/game-finality/* ]]; then
-                  continue
-                fi
-              elif [[ "$materialization_scope" == "schedule-odds" ]]; then
-                if [[ "$path" == data-source/nfl/schedule-odds/* ]]; then
-                  continue
-                fi
-              elif [[ "$materialization_scope" == "injuries" ]]; then
-                if [[ "$path" == data-source/nfl/injuries/"$injury_year"/* ]]; then
-                  continue
-                fi
-              fi
-              if [[ "$path" == "$failure_diagnostic_file" ]]; then
-                continue
-              fi
-              unexpected+=("$path")
-            done
-            if (( ${#unexpected[@]} > 0 )); then
-              printf 'Scoped %s materialization touched unexpected paths:\n' "$materialization_scope" >&2
-              printf ' - %s\n' "${unexpected[@]}" >&2
-              return 1
-            fi
           }
 
           write_failure_diagnostic() {
@@ -641,7 +718,7 @@ jobs:
               "phase": os.environ["PHASE"],
               "exitCode": int(os.environ["EXIT_CODE"]),
               "recordedAtUtc": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-              "workflow": "Data • NFL Source Sync",
+              "workflow": "Source • NFL",
               "runId": os.environ.get("GITHUB_RUN_ID"),
               "runAttempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
               "datasetInput": os.environ.get("DATASET") or None,
@@ -682,6 +759,14 @@ jobs:
             reset_to_main
             publication_seconds=0
 
+            if [[ "$reviewed_migration" == "true" ]]; then
+              # Reuse the approved complete tree, even if unrelated writers
+              # have advanced main. Never admit changed materialization inputs.
+              require_reviewed_migration_basis "$migration_input_commit" origin/main "${materialize_input_pathspecs[@]}"
+              git reset --hard "$migration_input_commit"
+              clean_source_worktree
+              echo "- Raw Fetch: skipped for approved exact-input Identity V2 cutover" >> "$GITHUB_STEP_SUMMARY"
+            else
             raw_log="$(mktemp)"
             raw_start="$(date +%s)"
             set +e
@@ -843,10 +928,32 @@ jobs:
             # Canonical files are always rebuilt from the raw state already persisted
             # on main. A failed normalization therefore cannot erase validated raw evidence.
             reset_to_main
+            fi
+            attempt_materialize_args=("${materialize_args[@]}")
+            migration_args=()
+            expected_identity_schema=""
+            if [[ "$materialization_scope" == "full" ]]; then
+              if [[ "$reviewed_migration" == "true" ]]; then
+                expected_identity_schema=2
+                migration_args=(--migration-evidence "$migration_evidence_file"
+                                --migration-approved-sha256 "$REVIEWED_MIGRATION_APPROVED_SHA256"
+                                --migration-expected-output-sha256 "$REVIEWED_MIGRATION_OUTPUT_SHA256")
+              else
+                expected_identity_schema="$(PYTHONPATH=tools python3 -c 'from pathlib import Path; from nfl_source_data_lib.identity_redirect import identity_ledger_schema; print(identity_ledger_schema(Path.cwd(), require_explicit=True))')"
+              fi
+              attempt_materialize_args+=(--identity-schema "$expected_identity_schema")
+            fi
+            # Issue #1768 (preflight stage 1, report only): remember the mapping
+            # conflicts before this run so the review report can name new ones.
+            identity_base_conflicts=""
+            if [[ "$materialization_scope" == "full" ]]; then
+              identity_base_conflicts="$(mktemp)"
+              python3 tools/nfl_identity_preflight.py --repo-root . --snapshot-conflicts "$identity_base_conflicts" || { echo "::warning::Identity conflict snapshot unavailable (report only)"; identity_base_conflicts=""; }
+            fi
             materialize_log="$(mktemp)"
             materialize_start="$(date +%s)"
             set +e
-            python tools/nfl_source_data.py "${materialize_args[@]}" 2>&1 | tee "$materialize_log"
+            python tools/nfl_source_data.py "${attempt_materialize_args[@]}" "${migration_args[@]}" 2>&1 | tee "$materialize_log"
             materialize_status=${PIPESTATUS[0]}
             set -e
             materialize_seconds=$(( $(date +%s) - materialize_start ))
@@ -857,7 +964,9 @@ jobs:
             echo "- ${phase_label} (attempt $attempt): ${materialize_seconds}s" >> "$GITHUB_STEP_SUMMARY"
             if (( materialize_status != 0 )); then
               echo "NFL canonical materialization failed; raw source state remains preserved." >&2
-              write_failure_diagnostic "materialize" "$materialize_status" "$materialize_log"
+              if [[ "$reviewed_migration" != "true" ]]; then
+                write_failure_diagnostic "materialize" "$materialize_status" "$materialize_log"
+              fi
               exit "$materialize_status"
             fi
 
@@ -880,7 +989,8 @@ jobs:
             assert_source_data_only
             assert_scoped_canonical_write_set
 
-            python - "$materialize_log" "$materialization_scope" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+            emit_accepted_materialization_summary() {
+              python - "$materialize_log" "$materialization_scope" >> "$GITHUB_STEP_SUMMARY" <<'PY'
           import json
           import sys
           from pathlib import Path
@@ -931,54 +1041,37 @@ jobs:
                   f"phase1Files={result.get('phase1FilesChanged')}, "
                   f"audit={result.get('auditChanged')}"
               )
+              passes = result.get("convergencePasses") or 1
+              print(f"- Identity convergence passes: {passes} (converged={result.get('converged')})")
+              if passes > 1:
+                  print(
+                      f"::warning title=Identity needed {passes} passes::Materialization needed "
+                      f"{passes} passes to reach a fixed point; one pass is expected (Issue #1768).",
+                      file=sys.stderr,
+                  )
+              from tools.nfl_source_data_lib.identity_review_summary import identity_review_summary
+
+              summary, annotations = identity_review_summary(result.get("identityWarnings") or [])
+              for line in summary:
+                  print(line)
+              for line in annotations:
+                  print(line, file=sys.stderr)
           PY
+            }
 
             # The exact same persisted/raw state must be a semantic no-op on pass two.
             noop_log="$(mktemp)"
             noop_start="$(date +%s)"
             set +e
-            python tools/nfl_source_data.py "${materialize_args[@]}" 2>&1 | tee "$noop_log"
+            # Second pass uses persisted V2, never the one-time receipt envelope.
+            python tools/nfl_source_data.py "${attempt_materialize_args[@]}" 2>&1 | tee "$noop_log"
             noop_status=${PIPESTATUS[0]}
             if (( noop_status == 0 )); then
-              python - "$noop_log" "$materialization_scope" <<'PY'
-          import json
-          import sys
-          from pathlib import Path
-
-          result = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-          scope = sys.argv[2]
-          if scope == "game-finality":
-              expected = {
-                  "scheduleFilesChanged": 0,
-                  "scheduleChangedPaths": [],
-                  "gameFinalityFilesChanged": 0,
-                  "gameFinalityChangedPaths": [],
-              }
-          elif scope == "schedule-odds":
-              expected = {
-                  "oddsFilesChanged": 0,
-                  "oddsChangedPaths": [],
-              }
-          elif scope == "injuries":
-              expected = {
-                  "injuryCanonicalFilesChanged": 0,
-                  "injuryCanonicalChangedPaths": [],
-                  "injuryObsoleteRequiresReview": [],
-              }
-          else:
-              expected = {
-                  "identityChanged": False,
-                  "providerMappingsChanged": False,
-                  "draftFilesChanged": 0,
-                  "auditChanged": False,
-              }
-          actual = {key: result.get(key) for key in expected}
-          if actual != expected:
-              raise SystemExit(
-                  "Semantic no-op verification failed: "
-                  + json.dumps({"scope": scope, "expected": expected, "actual": actual}, sort_keys=True)
-              )
-          PY
+              if [[ "$materialization_scope" == "full" ]]; then
+                assert_semantic_noop "$noop_log" "$materialization_scope" "$materialize_log" "$expected_identity_schema"
+              else
+                assert_semantic_noop "$noop_log" "$materialization_scope" "$materialize_log"
+              fi
               noop_status=$?
             fi
             if (( noop_status == 0 )) && [[ "${INJURY_HISTORY_DUE:-false}" == "true" ]]; then
@@ -991,7 +1084,9 @@ jobs:
             echo "- Second idempotency check (attempt $attempt): ${noop_seconds}s" >> "$GITHUB_STEP_SUMMARY"
             if (( noop_status != 0 )); then
               echo "NFL canonical materialization is not a semantic no-op on the second real-source pass." >&2
-              write_failure_diagnostic "semantic-noop" "$noop_status" "$noop_log"
+              if [[ "$reviewed_migration" != "true" ]]; then
+                write_failure_diagnostic "semantic-noop" "$noop_status" "$noop_log"
+              fi
               exit "$noop_status"
             fi
 
@@ -1013,17 +1108,36 @@ jobs:
               echo "- Post-materialization repo-state audit (attempt $attempt): ${post_audit_seconds}s" >> "$GITHUB_STEP_SUMMARY"
               if (( post_audit_status != 0 )); then
                 echo "NFL post-materialization repo-state audit failed; canonical data is not published." >&2
+                if [[ "$reviewed_migration" != "true" ]]; then
                 write_failure_diagnostic "post-materialize-audit" "$post_audit_status" "$post_audit_log"
+              fi
                 exit "$post_audit_status"
               fi
             fi
 
+            # Issue #1768: report only the accepted candidate, after all
+            # mandatory checks and successful publication/no-op. Never feed
+            # review diagnostics back into the Source graph or gate.
+            report_accepted_identity_review() {
+              emit_accepted_materialization_summary || echo "::warning::Accepted materialization summary unavailable"
+              if [[ "$materialization_scope" == "full" ]]; then
+                python3 tools/nfl_identity_preflight.py --repo-root . --review-result "$noop_log" ${identity_base_conflicts:+--base-conflicts "$identity_base_conflicts"} || echo "::warning::Identity review queue failed (report only)"
+              fi
+            }
+
             # The complete NFL audit belongs only to the full materializer. Scoped
             # scoped diagnostics remain execution output and never overwrite it.
             if [[ "$materialization_scope" == "full" ]]; then
-              python tools/nfl_source_data.py audit | tee -a "$materialize_log"
+              python tools/nfl_source_data.py audit
             fi
 
+            if [[ "$reviewed_migration" == "true" ]]; then
+              # Recheck exact approved output after normal V2 no-op and the
+              # mandatory post-audit, before staging or any auxiliary write.
+              assert_reviewed_migration_output_digest
+              assert_reviewed_migration_write_set
+              echo "- Approved output inventory SHA-256: $REVIEWED_MIGRATION_OUTPUT_SHA256 (verified after V2 no-op and audit)" >> "$GITHUB_STEP_SUMMARY"
+            else
             # Issue #1612 (CP4): compact nflverse pbp_participation Source projection
             # (positive on-field evidence only, no raw retention). Runs only on the
             # unfiltered full Source sync, fail-soft: a blocked season never blocks
@@ -1043,12 +1157,35 @@ jobs:
               fi
             fi
             rm -f "$failure_diagnostic_file"
+            fi
+            # Issue #1768 stage 2: block publication of the canonical commit when this
+            # run introduced a mapping conflict for a relevant or unproven player.
+            # Irrelevant (R3) new conflicts only warn. Switch: repository variable
+            # IDENTITY_NEW_CONFLICT_GATE=off disables the gate (rollback without code change).
+            if [[ "$materialization_scope" == "full" && "$reviewed_migration" != "true" && -n "$identity_base_conflicts" && "${IDENTITY_NEW_CONFLICT_GATE:-on}" != "off" ]]; then
+              gate_status=0
+              python3 tools/nfl_identity_preflight.py --repo-root . --review-result "$noop_log" --base-conflicts "$identity_base_conflicts" --gate-new-conflicts --summary-file "" >/dev/null || gate_status=$?
+              if (( gate_status == 3 )); then
+                echo "- Identity new-conflict gate: BLOCKED, new conflict for a relevant or unproven player (canonical commit not published)" >> "$GITHUB_STEP_SUMMARY"
+                echo "Identity new-conflict gate blocked canonical publication; review the new conflict (rollback: IDENTITY_NEW_CONFLICT_GATE=off)." >&2
+                exit 1
+              elif (( gate_status != 0 )); then
+                echo "::warning::Identity new-conflict gate unavailable (exit $gate_status); not blocking"
+              else
+                echo "- Identity new-conflict gate: passed" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
             assert_source_data_only
             assert_scoped_canonical_write_set
 
             mapfile -t changed < <(git status --porcelain=v1 | sed -E 's/^.. //')
             if (( ${#changed[@]} == 0 )); then
+              if [[ "$reviewed_migration" == "true" ]]; then
+                echo "Approved initial migration produced no ledger change." >&2
+                exit 1
+              fi
               echo "No canonical NFL data-source changes detected."
+              report_accepted_identity_review
               echo "- No-op reason: canonical write-set unchanged after validated second pass" >> "$GITHUB_STEP_SUMMARY"
               echo "- Publication (attempt $attempt): ${publication_seconds}s" >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -1057,9 +1194,14 @@ jobs:
             printf 'Validated canonical data-source changes:\n'
             printf ' - %s\n' "${changed[@]}"
 
-            git add -- data-source
+            stage_canonical_write_set
             if git diff --cached --quiet; then
+              if [[ "$reviewed_migration" == "true" ]]; then
+                echo "Approved initial migration produced no staged ledger change." >&2
+                exit 1
+              fi
               echo "No canonical data-source changes to commit."
+              report_accepted_identity_review
               echo "- No-op reason: no staged semantic data-source changes" >> "$GITHUB_STEP_SUMMARY"
               echo "- Publication (attempt $attempt): ${publication_seconds}s" >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -1072,11 +1214,16 @@ jobs:
               publication_seconds=$(( publication_seconds + $(date +%s) - publish_start ))
               echo "NFL data-source publish succeeded."
               echo "- Publication (attempt $attempt): ${publication_seconds}s" >> "$GITHUB_STEP_SUMMARY"
+              report_accepted_identity_review
               echo "- No-op reason: n/a — validated canonical changes published" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             publication_seconds=$(( publication_seconds + $(date +%s) - publish_start ))
 
+            if [[ "$reviewed_migration" == "true" ]]; then
+              echo "Approved migration inputs or publication basis changed; no retry on new inputs." >&2
+              exit 1
+            fi
             if (( attempt == max_attempts )); then
               echo "main advanced during all canonical publish attempts; failing closed." >&2
               exit 1
@@ -1085,6 +1232,14 @@ jobs:
             echo "- Publication (attempt $attempt): ${publication_seconds}s; canonical push raced with main, rebuilding" >> "$GITHUB_STEP_SUMMARY"
           done
 
+
+      - name: Record completed full daily NFL Source scope
+        if: ${{ success() && steps.injury_history_due.outputs.daily_full == 'true' }}
+        run: echo "Full unfiltered NFL Source publication completed"
+
+      - name: Record completed historical NFL Injury Source scope
+        if: ${{ success() && steps.injury_history_due.outputs.due == 'true' }}
+        run: echo "Historical Injury Source and Canonical reconciliation completed"
 
       # Issue #1077: reproducible empirical report on a change to this read-only
       # researcher, using the accepted Release asset. Not a new scheduler or
@@ -1117,14 +1272,14 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Checkout current main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -1149,6 +1304,17 @@ jobs:
           --path data-derived/nfl-games/details
           --
           python3 tools/nfl_game_details_materialize.py --current-season --write
+
+      # Issue #2021 (ADR-120): NFL roster membership of the running season for Fantasy Management. Only after a full Source run
+      # (canonical roster families are checked out and current); skipped for game-finality, schedule-odds and dataset scopes.
+      - name: Rebuild and publish NFL roster membership
+        if: ${{ !inputs.dataset && (inputs.materialization_scope == 'full' || !inputs.materialization_scope) }}
+        run: >-
+          python3 tools/rebuild_and_publish.py
+          --scope nfl-roster-membership
+          --path data-derived/nfl-roster-membership
+          --
+          python3 tools/nfl_roster_membership_materialize.py --write
 
       # A newly accepted historical Original PBP requires an immediate replay,
       # not a wait until the next Monday. Stable history is still replayed
@@ -1216,7 +1382,7 @@ jobs:
 
       - name: Restore reusable historical original-PBP archive cache
         if: steps.historical_pbp_due.outputs.run == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/nfl-pbp-evidence-cache
           key: nfl-pbp-history-original-v1-${{ steps.historical_pbp_cache_key.outputs.key }}
@@ -1257,14 +1423,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout current main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -1298,7 +1464,7 @@ jobs:
           --
           python3 tools/nfl_injuries_history_reconcile.py --phase derived --write
 
-      - name: Rebuild and publish NFL Player Availability Derived (Issue #1590)
+      - name: "Rebuild and publish NFL Player Availability Derived (Issue #1590)"
         run: >-
           python3 tools/rebuild_and_publish.py
           --scope nfl-availability-derived

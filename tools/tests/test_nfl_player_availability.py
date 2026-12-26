@@ -276,18 +276,23 @@ class DeterminismTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             nfl = root / "data-source" / "nfl"
-            (nfl / "schedules").mkdir(parents=True)
-            (nfl / "game-finality").mkdir(parents=True)
+            (root / "data-canonical" / "nfl" / "snap-counts").mkdir(parents=True)
+            (root / "data-canonical" / "nfl" / "player-stats").mkdir(parents=True)
+            (root / "data-canonical" / "nfl" / "participation").mkdir(parents=True)
+            canon = root / "data-canonical" / "nfl"
+            (canon / "schedules").mkdir(parents=True)
+            (canon / "game-finality").mkdir(parents=True)
             games = [game(1, "AAA", "BBB")]
-            (nfl / "schedules" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": games}))
-            (nfl / "game-finality" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": [{"GameID": games[0]["GameID"], "Final": True}]}))
-            (nfl / "weekly-rosters" / str(SEASON)).mkdir(parents=True)
-            (nfl / "weekly-rosters" / str(SEASON) / "01.json").write_text(json.dumps({"Week": 1, "Records": [roster(player(1), "AAA", "RES", "R01")]}))
-            (nfl / "identities").mkdir(parents=True)
-            (nfl / "identities" / "players.json").write_text(json.dumps({"Players": [
+            (canon / "schedules" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": games}))
+            (canon / "game-finality" / f"{SEASON}.json").write_text(json.dumps({"Season": SEASON, "Games": [{"GameID": games[0]["GameID"], "Final": True}]}))
+            roster_dir = root / "data-canonical" / "nfl" / "weekly-rosters" / str(SEASON)
+            roster_dir.mkdir(parents=True)
+            (roster_dir / "01.json").write_text(json.dumps({"Week": 1, "Records": [roster(player(1), "AAA", "RES", "R01")]}))
+            (root / "data-canonical" / "nfl" / "identities").mkdir(parents=True)
+            (root / "data-canonical" / "nfl" / "identities" / "players.json").write_text(json.dumps({"Players": [
                 {"CanonicalPlayerID": player(1), "IDs": {"PFR": "OWN-1"}, "IDAliases": {"PFR": ["OWN-ALIAS"]}},
                 {"CanonicalPlayerID": player(2), "IDs": {}, "IDAliases": {}}]}))
-            self.assertEqual(materializer.pfr_tokens(nfl), {player(1): ["OWN-1", "OWN-ALIAS"]})
+            self.assertEqual(materializer.pfr_tokens(root), {player(1): ["OWN-1", "OWN-ALIAS"]})
             first = materializer.materialize(root, SEASON, write=True)
             second = materializer.materialize(root, SEASON, write=True)
             self.assertTrue(first["Written"])
@@ -585,9 +590,9 @@ class PersistedStateGuard(unittest.TestCase):
             nfl = repo / "data-source" / "nfl"
             injuries_path = repo / "data-derived" / "nfl-injuries" / f"{season}.json"
             injuries = json.loads(injuries_path.read_text(encoding="utf-8")) if injuries_path.is_file() else None
-            schedule = json.loads((nfl / "schedules" / f"{season}.json").read_text(encoding="utf-8"))
+            schedule = json.loads((repo / "data-canonical" / "nfl" / "schedules" / f"{season}.json").read_text(encoding="utf-8"))
             rosters = {int(p.stem): json.loads(p.read_text(encoding="utf-8"))
-                       for p in sorted((nfl / "weekly-rosters" / str(season)).glob("*.json"))}
+                       for p in sorted((repo / "data-canonical" / "nfl" / "weekly-rosters" / str(season)).glob("*.json"))}
             expected = expected_population_keys(season, injuries=injuries, rosters=rosters, schedule=schedule,
                                                 healthy_positions=positions)
             witness = population.get("RecordKeysSha256")

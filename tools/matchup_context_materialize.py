@@ -10,6 +10,7 @@ Layout (CanonicalLeagueID and Season are part of the path; no AsOfUtc is stored,
   <out-root>/matchup-context/<CanonicalLeagueID>/<Season>/matchups.json              season Matchups model
   <out-root>/matchup-context/<CanonicalLeagueID>/<Season>/fantasy-game-context.json  history document (final for a completed season,
                                                                                       partial = finished weeks of the running season)
+  <out-root>/matchup-context/<CanonicalLeagueID>/<Season>/playoffs.json              playoff series (legs, totals, seeds, places, chance to advance)
   <out-root>/matchup-context/<CanonicalLeagueID>/<Season>/current.json               running season only: FantasyGameContext of the lineup
                                                                                       week and MatchupProjections (WinProbability, HybridExpected)
 
@@ -33,24 +34,21 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT, data_derived_dir  # noqa: E402
+from data_roots import data_derived_dir, league_source_dir  # noqa: E402
 from derived_data_lib.fantasy_game_context import (  # noqa: E402
     resolve_current_context, resolve_current_season_history, resolve_historical_season,
 )
 from derived_data_lib.league_lifecycle import LifecycleError  # noqa: E402
-from derived_data_lib.matchup_context import MatchupContextError, resolve_matchups  # noqa: E402
+from derived_data_lib.matchup_context import MatchupContextError, resolve_matchups, resolve_playoffs  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from league_standings_sources import StandingsSourceError, current_season, manifest, manifest_seasons  # noqa: E402
+from derived_data_lib.matchup_context_documents import CONTEXT_HISTORY, CURRENT, MATCHUPS, PLAYOFFS, PRODUCT, product_dir, read_document  # noqa: E402,F401
 from derived_data_lib.matchup_projection import compute_matchup_projections  # noqa: E402
 from derived_data_lib.player_week_fantasy_view import load_sleeper_keyed_view  # noqa: E402
 
-PRODUCT = "matchup-context"
 SCHEMA_VERSION = 1
 CURRENT_PRODUCT = "matchup-context-current"
 FIRST_CONTEXT_HISTORY_SEASON = 2022
-MATCHUPS = "matchups.json"
-CONTEXT_HISTORY = "fantasy-game-context.json"
-CURRENT = "current.json"
 EXPECTED_ERRORS = (MatchupContextError, LifecycleError, StandingsSourceError, LeagueMetadataError)
 
 
@@ -58,19 +56,9 @@ def _warn(title: str, message: str) -> None:
     print(f"::warning title={title}::{message}", file=sys.stderr)
 
 
-def product_dir(out_root: Path, league_id: str, season: int) -> Path:
-    return out_root / PRODUCT / league_id / str(season)
-
-
 def serialize(document: Any) -> str:
     """Deterministic compact JSON; the same bytes the restore probe digests."""
     return json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n"
-
-
-def read_document(out_root: Path, league_id: str, season: int, name: str) -> Any | None:
-    """The persisted document, or None when it was never materialized."""
-    path = product_dir(out_root, league_id, season) / name
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -88,7 +76,7 @@ def _atomic_write(path: Path, text: str) -> None:
 
 def completed_seasons(repo_root: Path, league_id: str, current: int) -> list[int]:
     """Earlier seasons whose canonical league source is complete (the Matchups history rule)."""
-    root = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons"
+    root = league_source_dir(repo_root) / league_id / "seasons"
     seasons: list[int] = []
     for folder in sorted(root.iterdir()) if root.is_dir() else []:
         if not folder.name.isdigit() or int(folder.name) >= current:
@@ -120,14 +108,34 @@ def current_document(repo_root: Path, league_id: str, season: int, at_utc: datet
 def build_documents(
     repo_root: Path, league_id: str, season: int, current: int, at_utc: datetime,
 ) -> dict[str, Callable[[], Any]]:
-    """Lazy builders of the documents of one season; a failing optional document is skipped with a warning by the caller."""
+    """Lazy builders of the documents of one season; a failing optional document is skipped with a warning by the caller.
+
+    The season Matchups model and (running season) the current document are computed once and shared by the dependent documents.
+    """
+    cache: dict[str, Any] = {}
+
+    def matchups() -> Any:
+        if "matchups" not in cache:
+            cache["matchups"] = resolve_matchups(repo_root, league_id, season, at_utc)
+        return cache["matchups"]
+
+    def current_doc() -> Any:
+        if "current" not in cache:
+            cache["current"] = current_document(repo_root, league_id, season, at_utc)
+        return cache["current"]
+
+    def playoffs() -> Any:
+        projections = current_doc().get("MatchupProjections") if season == current else None
+        return resolve_playoffs(repo_root, league_id, season, matchups(), projections)
+
     if season == current:
         return {
-            MATCHUPS: lambda: resolve_matchups(repo_root, league_id, season, at_utc),
+            MATCHUPS: matchups,
             CONTEXT_HISTORY: lambda: resolve_current_season_history(repo_root, league_id, season, at_utc),
-            CURRENT: lambda: current_document(repo_root, league_id, season, at_utc),
+            CURRENT: current_doc,
+            PLAYOFFS: playoffs,
         }
-    builders: dict[str, Callable[[], Any]] = {MATCHUPS: lambda: resolve_matchups(repo_root, league_id, season, at_utc)}
+    builders: dict[str, Callable[[], Any]] = {MATCHUPS: matchups, PLAYOFFS: playoffs}
     if season >= FIRST_CONTEXT_HISTORY_SEASON:
         builders[CONTEXT_HISTORY] = lambda: resolve_historical_season(repo_root, league_id, season)
     return builders

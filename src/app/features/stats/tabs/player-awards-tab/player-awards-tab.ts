@@ -1,11 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { DataService } from '../../../../core/services/data.service';
 import { PlayerDetailDialogService } from '../../../../shared/services/player-detail-dialog.service';
 import { PositionStylePipe } from '../../../../shared/pipes/position-style.pipe';
-import { ALL_TIME, AWARD_COLUMNS, buildPlayerAwardsView, type PlayerAwardRow } from './player-awards-view.util';
+import { ALL_TIME, buildPlayerAwardsView, type PlayerAwardRow } from './player-awards-view.util';
 
 const INITIAL_ROWS = 15;
 
@@ -25,7 +25,6 @@ export class PlayerAwardsTabComponent {
   readonly playerOpenError = signal(false);
 
   readonly allTime = ALL_TIME;
-  readonly columns = AWARD_COLUMNS;
   readonly selected = signal<string>(ALL_TIME);
   readonly expanded = signal(false);
 
@@ -38,10 +37,10 @@ export class PlayerAwardsTabComponent {
           ...history.Players.filter(player => player.Total > 0).map(player => player.PlayerID),
           ...history.Seasons.flatMap(season => (season.Players ?? []).map(player => player.PlayerID))
         ])];
-        return this.dataService.getPlayerIdentitySummaries(ids).pipe(
-          catchError(() => of([])),
-          map(players => ({ view: buildPlayerAwardsView(history, players) }))
-        );
+        return forkJoin({
+          players: this.dataService.getPlayerIdentitySummaries(ids).pipe(catchError(() => of([]))),
+          catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null)))
+        }).pipe(map(({ players, catalog }) => ({ view: buildPlayerAwardsView(history, players, catalog) })));
       }),
       catchError(() => of(null))
     ),
@@ -50,6 +49,9 @@ export class PlayerAwardsTabComponent {
 
   readonly ready = computed(() => this.base());
   readonly seasons = computed(() => this.base()?.view?.seasons ?? []);
+  readonly columns = computed(() => this.base()?.view?.columns ?? []);
+  readonly gridTracks = computed(() => ['var(--pa-rank-width)', 'minmax(0, 1fr)',
+    ...this.columns().map(() => 'var(--pa-award-width)'), 'var(--pa-total-width)'].join(' '));
 
   readonly rows = computed<PlayerAwardRow[]>(() => this.base()?.view?.rows(this.selected()) ?? []);
   readonly visibleRows = computed(() => (this.expanded() ? this.rows() : this.rows().slice(0, INITIAL_ROWS)));

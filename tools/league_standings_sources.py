@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Canonical inputs of the league-standings product (ADR-072, .ai-context/manual/league-standings.yaml).
 
-Reads data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups) and
+Reads data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups) and
 the week basis from tools/derived_data_lib/week_finality.py. Port of CanonicalStandingUtils.psm1; fails closed on
 missing files, missing or duplicate Sleeper mappings and roster/member mismatches.
 """
@@ -14,7 +14,10 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+from data_roots import league_source_dir  # noqa: E402
+from league_matchup_roster_sources import (  # noqa: E402
+    MatchupPartitionEmpty, MatchupPartitionMissing, MatchupRosterSourceError, partition_path, read_partition,
+)
 from derived_data_lib.league_standings import SeasonInputs  # noqa: E402
 from derived_data_lib.league_teams import team_name as league_team_name  # noqa: E402
 from derived_data_lib.week_finality import resolve_week_finality  # noqa: E402
@@ -27,7 +30,7 @@ class StandingsSourceError(ValueError):
 
 
 def league_root(repo_root: Path, league_id: str) -> Path:
-    return repo_root / DATA_SOURCE_ROOT / "leagues" / league_id
+    return league_source_dir(repo_root) / league_id
 
 
 def manifest(repo_root: Path, league_id: str) -> dict[str, Any]:
@@ -45,6 +48,30 @@ def current_season(data: dict[str, Any]) -> int:
     return int(str(data["CurrentCanonicalLeagueSeasonID"]).rsplit("-", 1)[-1])
 
 
+def completed_seasons_before(repo_root: Path, league_id: str, current: int, available: set[int] | None = None) -> list[int]:
+    """Earlier seasons whose canonical league source is complete (provider status complete); optionally limited to manifest seasons.
+
+    Single owner of this canonical read for the lifecycle scopes of the materializers and the history of the App generators
+    (moved here from derived_data.py and app_delivery.py, Issue #2021), so those modules read no canonical root themselves.
+    """
+    root = league_root(repo_root, league_id) / "seasons"
+    seasons: list[int] = []
+    for folder in sorted(root.iterdir()) if root.is_dir() else []:
+        if not folder.name.isdigit() or int(folder.name) >= current:
+            continue
+        if available is not None and int(folder.name) not in available:
+            continue
+        league_file = folder / "league.json"
+        if league_file.is_file() and json.loads(league_file.read_text(encoding="utf-8-sig")).get("Status") == "complete":
+            seasons.append(int(folder.name))
+    return seasons
+
+
+def history_matchup_seasons(repo_root: Path, league_id: str, current: int) -> list[int]:
+    """Earlier seasons whose canonical league source is complete (the Matchups history rule of the App generators)."""
+    return completed_seasons_before(repo_root, league_id, current)
+
+
 def _read(path: Path) -> Any:
     try:
         text = path.read_text(encoding="utf-8")
@@ -53,6 +80,18 @@ def _read(path: Path) -> Any:
         return json.loads(text)
     except json.JSONDecodeError as error:
         raise StandingsSourceError(f"Could not read canonical standings source {path}: {error}") from error
+
+
+def _read_matchup_partition(path: Path) -> Any:
+    """Partition read through the single matchup owner; the error texts equal :func:`_read`."""
+    try:
+        return read_partition(path)
+    except MatchupPartitionEmpty as error:
+        raise StandingsSourceError(f"Canonical standings source is empty: {path}") from error
+    except MatchupPartitionMissing:
+        raise
+    except MatchupRosterSourceError as error:
+        raise StandingsSourceError(f"Could not read canonical standings source {path}: {error.__cause__}") from error
 
 
 def _list(payload: Any) -> list[Any]:
@@ -185,11 +224,11 @@ def weekly_matchups(season_dir: Path, max_week: int) -> list[dict[str, Any]]:
     """Per-week matchup facts of the regular season; weeks without a file are omitted (movement then stops there)."""
     weeks = []
     for week in range(1, max_week + 1):
-        path = season_dir / "matchups" / f"week-{week}.json"
+        path = partition_path(season_dir, week)
         if not path.is_file():
             continue
         entries = []
-        for matchup in _list(_read(path)):
+        for matchup in _list(_read_matchup_partition(path)):
             mapping = next((m for m in matchup.get("ProviderMappings") or [] if m.get("Provider") == "Sleeper"), None)
             if mapping is None:
                 continue

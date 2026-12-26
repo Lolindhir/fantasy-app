@@ -339,8 +339,9 @@ describe('LeagueMatchupsComponent #578/#581 Must Watch presentation', () => {
       ...current,
       Games: current.Games.map(game => ({
         ...game,
-        Status: 'In Progress',
-        RemainingRelevance: { ...game.RemainingRelevance!, LockedActiveStarterCount: 2 }
+        Status: 'Scheduled',
+        StartsAtUtc: '2000-09-17T17:00:00Z',
+        RemainingRelevance: { ...game.RemainingRelevance!, LockedActiveStarterCount: 0 }
       }))
     }));
     const liveFixture = TestBed.createComponent(LeagueMatchupsComponent);
@@ -370,9 +371,10 @@ describe('LeagueMatchupsComponent #578/#581 Must Watch presentation', () => {
       ...current,
       Games: current.Games.map(game => ({
         ...game,
-        Status: 'In Progress',
+        Status: 'Scheduled',
+        StartsAtUtc: '2000-09-17T17:00:00Z',
         Market: null,
-        RemainingRelevance: { ...game.RemainingRelevance!, LockedActiveStarterCount: 2 }
+        RemainingRelevance: { ...game.RemainingRelevance!, LockedActiveStarterCount: 0 }
       }))
     }));
     const liveFixture = TestBed.createComponent(LeagueMatchupsComponent);
@@ -397,6 +399,14 @@ describe('LeagueMatchupsComponent #578/#581 Must Watch presentation', () => {
     };
     expect(fixture.componentInstance.gameIsLiveForFantasy(finalGame)).toBeFalse();
     expect(fixture.componentInstance.gameIsFinal(finalGame)).toBeTrue();
+  });
+
+  it('does not mark a future game live because of stale locked-active starter evidence', () => {
+    const game = makeMarketContext(false).Games[0];
+    expect(fixture.componentInstance.gameIsLiveForFantasy({
+      ...game, StartsAtUtc: '2099-09-17T17:00:00Z',
+      RemainingRelevance: { ...game.RemainingRelevance!, LockedActiveStarterCount: 3 }
+    })).toBeFalse();
   });
 
   it('switches to the real NFL final score and hides market expectations for a final game', () => {
@@ -459,8 +469,9 @@ describe('LeagueMatchupsComponent #578/#581 Must Watch presentation', () => {
         ...current,
         Games: current.Games.map(game => ({
           ...game,
-          Status: 'In Progress',
-          RemainingRelevance: { ...game.RemainingRelevance!, LockedActiveStarterCount: 2 }
+          Status: 'Scheduled',
+          StartsAtUtc: '2000-09-17T17:00:00Z',
+          RemainingRelevance: { ...game.RemainingRelevance!, LockedActiveStarterCount: 0 }
         }))
       } : current));
       const marketFixture = TestBed.createComponent(LeagueMatchupsComponent);

@@ -1,0 +1,143 @@
+schemaVersion: 1
+trackingIssue: 1672
+status: weekly-and-season-cutover
+logicalLayer: Shared Derived Data
+purpose: >
+  Consumer-neutral award partitions and cross-season history. C2b shadow
+  publication uses the existing legacy winners and rules. C3 transfers weekly
+  award selection and history delivery; C4 transfers season award selection and history delivery without changing any rule or model.
+products:
+  season-awards:
+    paths:
+      - data-derived/season-awards/<CanonicalLeagueID>/<Season>.json
+      - data-derived/season-awards/<CanonicalLeagueID>/history.json
+      - data-derived/season-awards/<CanonicalLeagueID>/catalog.json
+    inputs: [canonical league manifest, season-specific roster and member facts, week finality, league-standings, season-statistics]
+    scope: All manifest seasons through the current season; prior standings provide Most Improved evidence.
+    owner: season-awards (dynamic season selection, placement achievements and cross-season history)
+    previousOwner: league-standings schema 1 (historical parity control only)
+    writers: [league-live.yml standings, update-standings.yml update]
+  weekly-awards:
+    paths:
+      - data-derived/weekly-awards/<CanonicalLeagueID>/<Season>.json
+      - data-derived/weekly-awards/<CanonicalLeagueID>/history.json
+    inputs: [canonical league manifest, season-specific roster and member facts, canonical matchup rows, season scoring settings and lineup slots, historical NFL positions, week finality, shared recap eligibility and player selection evidence, team-week-performance]
+    scope: Current-season live or completed historical seasons; aggregate all expected siblings, explicitly mark missing partitions.
+    owner: weekly-awards (player awards and cross-season history); team-week-performance remains the official team winner owner
+    writers: [league-live.yml league, update-history.yml update]
+identity:
+  - CanonicalLeagueID and CanonicalLeagueSeasonID, season-specific CanonicalLeagueRosterID and CanonicalLeagueMemberID
+  - Provider TeamID and OwnerID are evidence scoped to the season, never joined by display names.
+  - Canonical player and matchup witnesses, explicit ambiguous or unknown attribution; no current-roster substitution.
+  - Stable DefinitionID, RuleID, period and winner order; model IDs are selected only by data-meta.
+contract:
+  schema: 1
+  seasonEnvelope: [SchemaVersion, Product, Partition, CanonicalLeagueID, CanonicalLeagueSeasonID, Season, Models, Rules, Coverage, Inputs]
+  results: Season Results or Weekly Weeks with explicit ResultState, ReasonCode, Winner order and structured metrics.
+  history: Validated lifecycle-eligible sibling season documents only; previous history.json is never an input.
+  catalogue: Code-owned global definitions, labels, descriptions, Unicode icon descriptors, presentation variants and stable definition IDs.
+  gaps: Missing inputs are explicit unavailable/partial/not-applicable states as applicable; no fabricated winners.
+  eligibility: Existing legacy recap inclusion and selected WeeklyRecap model govern player awards; TWP team awards are independent of recap inclusion.
+  compatibility: Existing legacy winner IDs, ties, ordering, values and display are the same-input technical baseline; season award and record ownership remains unchanged.
+  invalidation: Narrow consumed-field digests; no clock or App output inputs. Only real input/rule changes alter deterministic partitions.
+  siblingReceipts: Season award-history-occurrences-coverage-v2 and weekly award-history-occurrences-coverage-v3 include selected Models, relevant source and week coverage, result state/reason/finality and consumed occurrence order; weekly also labels TWP snapshot observations and hashes. No display text or entire sibling bytes.
+  siblingValidation: Exact product model kind, target-season metadata, full definition inventory, rule IDs, canonical scored bounds/finality receipts, coherent recap and TWP source/result states, shared TWP provenance and required matchup witnesses. Historical model, bounds or scoring configuration contradictions abort; no sibling recalculation by the other writer.
+  twpFreshness: >
+    Reuse the TWP owner scoring and slot identities and observable official
+    starter, matchup and persisted optimal-lineup point witnesses without
+    running the optimizer or consulting PWF. v1 lacks a complete candidate
+    input digest, so CompleteFreshnessVerified is always false. Freshly
+    built partitions reject mismatched scoring or resolvable lineup identity;
+    observed score lag or unavailable historical slot evidence retains legacy
+    winners with unknown freshness/finality. Present TWP projections share the
+    same settings and lineup snapshot hashes and freshness witness. A reused
+    sibling is checked against the current canonical season scoring identity
+    using the existing owner helper; a mismatch aborts. The other writer does
+    not replay historical positions, slots or official facts; history labels
+    those observations partition-build-snapshot, not latest-source verification.
+    Missing TWP is explicit and has no configuration witness.
+    Observable-facts-match is not proof of full freshness. The existing TWP
+    refresh and subsequent Awards writer reconcile legitimate source corrections.
+    EvaluationState describes legacy result availability, not freshness.
+materializer: tools/awards_materialize.py
+assembly: tools/derived_data_lib/league_awards/assembly.py
+validation:
+  - Explicit write/check and bounded paths, reject symlinks, invalid identities, mixed selected and sibling scope or orphan paths; no automatic deletion.
+  - Build all selected documents and validate before replacing any file. The enclosing existing rebuild-and-retry commit is the publication transaction.
+  - C2b recap replay is a parity control only. The C3 writer selects from the shared core, emits source receipts and projects the unchanged recap schema from the neutral results.
+  - Clean-root and productive-like restore after upstream Standings/TWP; weekly award and recap outputs are rebuilt together, second-pass byte no-op and poisoned-output rebuild; no restore exclusion.
+  - Historical parity and exact permitted C2b-to-C3 receipt delta, Fast/Deep routing, independent C3 delta review and full restore before merge; live readback and runtime/cost evidence after first cutover publication.
+historicalReconciliation:
+  live: Standings refreshes all season awards on its existing bounded league manifest; weekly only current season plus cross-season aggregate.
+  history: Weekly Update History rebuilds completed weekly season partitions; Update Standings rebuilds all season awards.
+  repair: Use accepted current canonical facts and existing upstream historical repair paths; no Source or data-meta writes.
+  missingSibling: >
+    A single current-plus-completed lifecycle inventory governs current,
+    history and all scopes. Unpublished excluded seasons have lifecycle-excluded
+    coverage; missing eligible siblings are sibling-not-published. A valid
+    current sibling with a canonical scored-week prefix lag is excluded from
+    the aggregate until its own writer catches up, with an explicit reason.
+    A previously persisted partition now outside lifecycle eligibility aborts
+    all writer scopes and productive-like restore; retain the file untouched,
+    investigate the lifecycle correction and use an explicitly authorized
+    owner-side recovery before publication. Never silently count or delete it.
+    No extra writer prefix or automatic recovery workflow.
+publication:
+  class: rebuild-and-retry
+  activation: Authorized only in the four existing named jobs after required validation and review. No new scheduler, credentials or permissions.
+  race: Discard stale generated commit and rerun against latest main; sibling history uses the retry's latest valid partitions.
+  rollback: For C3 revert paired weekly writer and App reader together to the previous C2b owners and regenerate through the existing scopes; retain existing C2b paths and season shadow/catalogue delivery. No destructive deletion.
+appDelivery:
+  path: public/data/AwardCatalog.json
+  publisher: tools/award_catalog_app_publish.py
+  timestampsKey: AwardCatalog
+  source: Same-commit code catalogue, never the persisted catalogue as a computation input.
+  legacyPlayerAlias: Optional per-definition LegacyPlayerAlias is derived only from the existing code-owned PLAYER_ALIASES compatibility mapping. It bridges archived weekly player award keys to stable DefinitionIDs without copying presentation rules into Angular or rewriting result history. Duplicate, conflicting or wrong-kind aliases are invalid; older catalogues without the field remain readable with a neutral fallback for unresolved keys.
+  consumerStatus: C3 retains the existing legacy fields; weekly recap and player history App delivery use the paired recap projection and neutral history respectively. Weekly UI presentation reads the optional catalogue.
+  teamAwardMetricPresentation: The TWP projection has null RuleID, not a synthetic rule. The code catalogue Display.Variants.recap.Templates holds result-only formatting templates; the same safe scalar formatter is used for rule and variant templates. The App publisher enriches existing current and archived TeamAwards winners with optional Presentation (Value, Unit, Detail; nullable strings), without altering numeric fields or the stored recap/award partitions. Missing metrics produce null display, older files use neutral number/unit formatting. No additional read or writer.
+  historicalPlayerAwardDisplay: Historical award rows in Weeks reuse the existing optional PlayerAwardHistory reference, only when unique provider row, canonical person, exact season/week/award/matchup/team/points and covered week agree. Name and portrait identify the verified person, not a claim about their event-time appearance or NFL team; absent/ambiguous evidence preserves award facts and neutral display. Never join these winners to today's roster or show today's NFL logo; historical fantasy team decoration uses the exact season roster lookup without a current-team fallback. A key-player row carrying the same historical award uses that reference rather than a current person. Verified historical award links open the existing reduced Player Detail with exactly the witnessed occurrence and already loaded catalogue, not a full current player or an all-time provider-ID aggregate. Withhold Moves, Injury, current projections, aggregate counts and unrelated history because their existing consumers cannot prove the same canonical person. This explicit scoped reduced view is a safety rationale for the FDS-013 SHOULD (Moves timeline); unverified references remain disabled. Current detail behavior is unchanged; no generated schema or writer change, no extra detail data read. History lookup only for visible historical player awards.
+  historicalTeamAwardIdentity: Weeks reuses its existing season lookup to verify the published CanonicalLeagueRosterID and exact season before displaying the historical owner and avatar. Missing or contradictory witnesses preserve the numeric award with neutral identity and disabled navigation. Current team navigation for a historical winner additionally requires the existing same-manager guard and current roster owner witness. No second identity request.
+  playerLeaderReasons: Optional App-only LeaderReasons map keyed by published award alias. The shared renderer uses the exact legacy weekly-recap-v2 description and the fixed player-award-history-v1 LeaderReason template from same-commit code with validated leader names/counts; omit reasons when names or rule description are unavailable. Older files use a neutral display of facts. No neutral-product input, result or history digest changes.
+
+weeklyCutoverC3:
+  materialization: Shared recap core -> neutral weekly award partition and history -> compatibility recap, in one prevalidated scoped batch.
+  receipts: Source-based weekly-recap-eligibility and weekly-player-selection receipts describe consumed canonical facts and model inputs; legacy weekly-recaps receipts remain valid for untouched sibling partitions until their owner refreshes them.
+  delivery: PlayerAwardHistory.json reads the neutral history and exactly its present sibling partitions, validating references and receipts before writing. No recap aggregation fallback. The neutral aggregate may explicitly exclude a missing or lagged sibling, but the legacy App history has no partial-coverage field. Hold the entire previous coherent App history and its timestamp (or omit first fill) on sibling-not-published or current-sibling-scored-week-lag; emit a warning identifying the seasons/reasons. Lifecycle-excluded seasons remain legitimate exclusions. Preserve the legacy no-delivery behavior before any scored eligible v2 week; distinguish disabled/not-yet-scored from unavailable evidence in the receipt/log. If all eligible player awards are unavailable, hold; a covered available week with no winners is a legitimate empty result. Never read old App contents to make this decision. Independent current/history recap delivery may proceed, and the next complete aggregate publishes normally.
+  publication: Both existing weekly writers use the same materializer and existing path allowances; no additional workflow, permission or schedule. Contradictions abort publication.
+  restore: One paired rebuild per pass, independent byte digests and write counts for both products; no exemption for either product.
+  rollback: Revert C3 writer and consumer changes and regenerate with the previous C2b owners; retain generated files, no destructive deletion.
+
+seasonCutoverC4:
+  activation: Authorized under Issue #1672 D1-D7; requires independent review, green CI, merge and first successful existing-writer publication.
+  inputContract: league-standings schema 2 contains only selected Standings model, no Awards field or award annotations. Select the existing Awards model once in the season-awards builder; no model ID changes.
+  dependencies: All manifest facts first; preceding season facts for Most Improved and independently cut-off season-statistics for awards-v2/v3. Preserve the existing statistics-lag semantics.
+  delivery: Standings.json and RequestLeague use the same validated persisted facts, season partitions and history; no selection, aggregation or legacy App input. Season results and achievements are neutral occurrences; AllTime LegacyHighlights and AwardLegend are persisted aggregate projections. The same-commit catalogue supplies display labels and icons.
+  consistency: Validate every season and selected model, facts and predecessor receipts, cutoff, season-specific roster witness, summary coverage and occurrence references before App writes. Missing, V1 or mixed sibling inputs fail closed and retain existing App bytes and timestamps.
+  scope: The existing standings writer transaction builds all facts, season partitions/history/catalogue, App Standings and AwardCatalog. No new writer, path prefix, permission or schedule.
+  restore: Same V2 defaults in the clean-root probe; statistics and facts precede season awards. Exact historical parity controls explicitly invoke legacy helpers; never a productive fallback.
+  rollback: Revert paired producer, readers and contract together and regenerate using existing writers. No generated-file deletion.
+aggregateAwardPrinciple:
+  decision: ADR-112
+  decidedBy: Robert 2026-12-24 (Issue #1959 C5)
+  rule: >-
+    Every season-level and all-time award or selection that aggregates weekly results
+    (for example Manager or Coach of the Season, Team of the Year, all-time team, player
+    award counts) ranks by how often a subject won or appeared in a weekly result of the
+    regular season, not by season point sums or season averages. The season value of the
+    underlying metric is only the first tiebreak; an equal season value shares the award.
+  scope:
+    - Applies to all future aggregate awards and selections, including Issue #1919, for managers, teams and players alike.
+    - Playoff weeks are counted separately and never mixed into the regular-season count.
+    - Weekly winners keep coming from their existing owners (team-week-performance for Best Manager and Best Coach, weekly-awards and best-teams week selections for players).
+  notAffected:
+    - Existing season awards with explicit season definitions (placements, Best Performer, Overperformer and similar) keep their models.
+    - Statistics views (for example the Stats tab Best Teams by season points) are statistics, not awards.
+
+managerAwards:
+  issue: 1959 C5 P4
+  decision: ADR-112
+  model: awards-v4 (all seasons, data-meta Models.Awards by hand)
+  definitions: manager-of-the-season, coach-of-the-season (season, regular season only), aggregations manager-award-history (season) and manager-week-award-history (weekly)
+  rule: Most regular-season weeks won as Best Manager / Best Coach (team-week-performance); season value (Manager potential points, Coach efficiency) only breaks ties, then shared. Open while the regular season runs, unavailable with missing weeks when a partition is absent.
+  aggregation: Fixed model manager-history-v1 groups by season roster OwnerID (titles, podiums, Manager/Coach of the Season, weekly Best Manager/Coach). Season sibling receipt is award-history-occurrences-coverage-v3 (adds ManagerOccurrences). Existing team aggregations unchanged.
+  delivery: Additive ManagerAwards group in the season Standings rendering (existing publisher); no new file. C5 P5 adds the per-manager all-time rows as additive fields of existing files only (no new file, prefix or workflow) - Standings.json AllTime.ManagerAwards [{OwnerID, Subject, Count, Counts}] (titles, podiums, Manager and Coach of the Season, from manager-award-history) and PlayerAwardHistory.json Managers [{OwnerID, Subject, Count, Counts}] (weekly Best Manager and Best Coach, from manager-week-award-history); published rank order, validated against the published counts, never recounted by a consumer.

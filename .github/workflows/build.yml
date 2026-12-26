@@ -1,5 +1,5 @@
-name: CI • Repository Validation
-run-name: "${{ github.event_name == 'pull_request' && 'CI • Repository Validation' || 'CI • Full Repository Audit' }}"
+name: CI • Tests
+run-name: "${{ github.event_name == 'pull_request' && format('CI • Tests · PR #{0}', github.event.pull_request.number) || (github.event_name == 'workflow_dispatch' && inputs.scope != 'full') && format('CI • Audit · Deep {0}', inputs.scope) || 'CI • Audit · full' }}"
 
 on:
   workflow_dispatch:
@@ -52,9 +52,9 @@ jobs:
       deep_consumer: ${{ steps.route.outputs.deep_consumer }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install YAML dependency
@@ -74,9 +74,9 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install workflow-health test dependency
@@ -95,8 +95,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -111,8 +111,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -129,8 +129,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -145,12 +145,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
-      - run: python tools/ci_suite_runner.py fast consumer-restore
+      - run: python tools/ci_suite_runner.py fast consumer-restore --jobs 4
 
   fast-powershell:
     name: CI Fast • PowerShell Data Regressions
@@ -162,9 +162,9 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run existing PowerShell data regression contracts
@@ -184,11 +184,11 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
       - name: Run complete central scheduler regression tests
         run: node --test tools/tests/run-workflow-scheduler*.test.cjs
 
@@ -202,16 +202,16 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Setup Python for App publisher contract checks
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run App producer-consumer contract checks
@@ -237,16 +237,48 @@ jobs:
     needs: selector
     if: ${{ needs.selector.outputs.deep_nfl == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    # The migration transaction is sequential (reference, V2, no-op, rollback).
+    # Run it on its own runner with a bounded larger budget; all other shards
+    # keep the previous timeout and report independently.
+    timeout-minutes: ${{ matrix.shard == 'migration-rollback' && 180 || 120 }}
+    strategy:
+      fail-fast: false
+      # K3 (Issue #1880): at most 10 of the assumed 20 concurrent runner slots for
+      # this matrix, so one audit leaves slots for the other Deep/restore jobs and
+      # productive pipeline runs. Longest cases start first (see SHARD_START_ORDER).
+      max-parallel: 10
+      matrix:
+        shard:
+          - reviewed-merge-replay
+          - reviewed-v2-application
+          - historical-replay
+          - reviewed-provider-graph
+          - historical-roster
+          - migration-rollback
+          - season-rollover
+          - builder-adjudications
+          - builder-coverage
+          - builder-app-bridge
+          - builder-placeholder
+          - historical-replay-downstream
+          - reviewed-population
+          - builders
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      # Fetch only the exact immutable fixture pair needed by the selected case.
+      - name: Fetch pinned reviewed-merge fixture commits
+        if: ${{ matrix.shard == 'reviewed-merge-replay' || matrix.shard == 'reviewed-v2-application' }}
+        run: git fetch --no-tags --no-recurse-submodules --depth=1 origin b8d5c23e4b3147f3286257a0c1f1bded29ac726d 08843afc64052b85c371ed8b4669238517fa6ca6
+      - name: Fetch pinned provider replay fixture commits
+        if: ${{ matrix.shard == 'reviewed-provider-graph' }}
+        run: git fetch --no-tags --no-recurse-submodules --depth=1 origin f38d30dae1c91d6357e0b31a470e8ac15ff12314 6d15457a0d3dedce6a995315aa4c6f2d23350646
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
-      - run: python tools/ci_suite_runner.py deep nfl-identity-replay
+      - run: python tools/ci_suite_runner.py deep nfl-identity-replay --shard ${{ matrix.shard }}
 
   deep-league:
     name: CI Deep • League PWF & TWP
@@ -257,8 +289,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -273,8 +305,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -289,8 +321,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
@@ -308,7 +340,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Validate Core, selected Fast and audit results
         env:
           CI_NEEDS_JSON: ${{ toJSON(needs) }}
@@ -329,11 +361,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyYAML>=6,<7"
       - name: Rebuild every Shared Derived product from an empty root (read-only)
-        run: python tools/derived_clean_root_audit.py --github-summary --include-schedule-outlook-candidate --model-id schedule-outlook-v1
+        run: python tools/derived_clean_root_audit.py --github-summary --include-schedule-outlook-candidate --model-id schedule-outlook-v1 --include-awards-candidate --workers 4
 

@@ -56,7 +56,7 @@ SCAN_GLOBS = (
 def read_model_names(repo_root: Path) -> list[str]:
     # ADR-100: classify the approved new App name even before its first real publication.
     # This adds a scanned name; no consumer-read exception is granted.
-    return sorted({p.stem for p in (repo_root / "public/data").glob("*.json")} | {"LeagueRecords"}, key=len, reverse=True)
+    return sorted({p.stem for p in (repo_root / "public/data").glob("*.json")} | {"LeagueRecords", "AwardCatalog", "DraftReview"}, key=len, reverse=True)
 
 
 def sleeper_functions(repo_root: Path) -> list[str]:
@@ -666,9 +666,9 @@ class ConsumerReadClassificationTest(unittest.TestCase):
         reader = (REPO_ROOT / "tools/derived_data_lib/players_read_model.py").read_text(encoding="utf-8")
         self.assertEqual("canonical-schedule-derived-active", bye["migrationState"])
         self.assertEqual("tools/player_valuation_sources.py::team_bye_weeks", bye["derivedOwner"])
-        self.assertIn("data-source/nfl/schedules/<season>.json", bye["durableCanonicalPrimary"])
+        self.assertIn("data-canonical/nfl/schedules/<season>.json", bye["durableCanonicalPrimary"])
         self.assertNotIn("Tank01", bye["fallback"])
-        self.assertIn('DATA_SOURCE_ROOT / "nfl/schedules"', source)
+        self.assertIn("canonical_routing.SCHEDULE_DATASET", source)
         self.assertIn('schedule.get("SourceDataset") != "nflverse.schedules"', source)
         self.assertIn('bye_weeks=sources.team_bye_weeks(repo_root, season)', reader)
         self.assertNotIn("Tank01", reader)
@@ -959,7 +959,7 @@ class ConsumerReadClassificationTest(unittest.TestCase):
         fns = sleeper_functions(REPO_ROOT)
         registry = load_registry()
         found = scan_repository(REPO_ROOT)
-        path = "public/requests/RequestTeams.ps1"
+        path = "tools/teams_app_publish.py"
         self.assertIn(path, found)
         extra = scan_text(path, "Get-Content https://api.sleeper.app/v1/players/nfl", names, fns)
         found[path] = found[path] | extra

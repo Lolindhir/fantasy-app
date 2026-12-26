@@ -58,7 +58,7 @@ class HistoricalWeeklyRosterIdentityTests(unittest.TestCase):
                 })
 
     def persisted(self, players: list[dict]):
-        target = self.root / "data-source/nfl/identities/players.json"
+        target = self.root / "data-canonical/nfl/identities/players.json"
         target.parent.mkdir(parents=True)
         target.write_text(json.dumps({"Players": players}), encoding="utf-8")
 
@@ -174,7 +174,7 @@ class HistoricalWeeklyRosterIdentityTests(unittest.TestCase):
 
     def test_historical_provider_esb_overlap_blocks_placeholder_link(self):
         self.placeholder_owner()
-        mappings = self.root / "data-source/nfl/identities/provider-mappings.json"
+        mappings = self.root / "data-canonical/nfl/identities/provider-mappings.json"
         mappings.write_text(json.dumps({"Mappings": [{
             "Provider": "ESB", "ExternalID": "BEA416041",
             "CanonicalPlayerID": "NFLP-another", "FirstObservedSeason": 2026,
@@ -191,7 +191,7 @@ class HistoricalWeeklyRosterIdentityTests(unittest.TestCase):
 
     def test_historical_nonoverlapping_esb_is_not_false_veto(self):
         self.placeholder_owner()
-        mappings = self.root / "data-source/nfl/identities/provider-mappings.json"
+        mappings = self.root / "data-canonical/nfl/identities/provider-mappings.json"
         mappings.write_text(json.dumps({"Mappings": [{
             "Provider": "ESB", "ExternalID": "BEA416041",
             "CanonicalPlayerID": "NFLP-another", "FirstObservedSeason": 2010,
@@ -308,7 +308,7 @@ class HistoricalWeeklyRosterIdentityTests(unittest.TestCase):
 @deep_only("read-only identity rebuild over the whole repository (~45 s)")
 class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
     @unittest.skipUnless(
-        (TOOLS.parent / "data-source/nfl/identities/players.json").is_file(),
+        (TOOLS.parent / "data-canonical/nfl/identities/players.json").is_file(),
         "Requires persisted canonical source data",
     )
     def test_missing_2024_2025_gsis_are_source_owned_and_count_impact(self):
@@ -317,7 +317,7 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
         root = TOOLS.parent
         datasets = {item.id: item for item in load_registry(root)}
         identity = json.loads(
-            (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8")
+            (root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8")
         )
         existing_gsis = {
             token
@@ -335,7 +335,7 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
         remaining_unresolved: list[tuple[int, int, str | None]] = []
         for season, week in ((2024, 1), (2024, 2), (2025, 1)):
             payload = json.loads((root / (
-                f"data-source/nfl/weekly-rosters/{season}/{week:02d}.json"
+                f"data-canonical/nfl/weekly-rosters/{season}/{week:02d}.json"
             )).read_text(encoding="utf-8"))
             for row in payload["Records"]:
                 if (row.get("Position") in {"QB", "RB", "WR", "TE", "FB", "K"}
@@ -364,7 +364,7 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
         )
 
     @unittest.skipUnless(
-        (TOOLS.parent / "data-source/nfl/identities/players.json").is_file(),
+        (TOOLS.parent / "data-canonical/nfl/identities/players.json").is_file(),
         "Requires persisted canonical source data",
     )
     def test_read_only_identity_rebuild_impact_and_existing_gsis_owners(self):
@@ -377,11 +377,13 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
         root = TOOLS.parent
         datasets = {item.id: item for item in load_registry(root)}
         previous = json.loads(
-            (root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8")
+            (root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8")
         )["Players"]
+        auto_merges = []
         rebuilt, _, conflicts, provider_claims, mapping_conflicts = build_identities(
-            root, datasets,
+            root, datasets, auto_merges=auto_merges,
         )
+        redirect = {m["Duplicate"]: m["Target"] for m in auto_merges}
 
         def gsis_owners(rows):
             owners = defaultdict(set)
@@ -395,12 +397,24 @@ class CurrentRepositoryHistoricalIdentityAudit(unittest.TestCase):
                         owners[value].add(player["CanonicalPlayerID"])
             return owners
 
-        old_owners = gsis_owners(previous)
+        # Automatic duplicate merges retire the duplicate behind a redirect; its GSIS moves to the target.
+        old_owners = {
+            g: {redirect.get(i, i) for i in ids} for g, ids in gsis_owners(previous).items()
+        }
         new_owners = gsis_owners(rebuilt)
         previous_ids = {row["CanonicalPlayerID"] for row in previous}
         rebuilt_ids = {row["CanonicalPlayerID"] for row in rebuilt}
         new_only = rebuilt_ids - previous_ids
-        lost = previous_ids - rebuilt_ids
+        # Reviewed duplicate merges retire their duplicates too; they only become redirects/receipts
+        # once the Source Sync has materialized them, so the persisted state may still list them.
+        adjudicated = json.loads((root / "data-canonical/nfl/identities/current-identity-adjudications.json")
+                                 .read_text(encoding="utf-8"))["Adjudications"]
+        reviewed_duplicates = {
+            dup for item in adjudicated
+            if item.get("ResolutionKind") == "confirmed-canonical-duplicate-merge"
+            for dup in item.get("DuplicateCanonicalPlayerIDs") or []
+        }
+        lost = previous_ids - rebuilt_ids - set(redirect) - reviewed_duplicates
         reassigned_gsis = {
             token: (sorted(owners), sorted(new_owners.get(token, set())))
             for token, owners in old_owners.items()

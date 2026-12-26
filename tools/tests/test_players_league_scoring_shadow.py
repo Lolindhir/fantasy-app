@@ -276,7 +276,9 @@ class AmbiguousEvidenceTests(unittest.TestCase):
             return {"FantasyPoints": 1.5, "UnsupportedNonZeroSettings": []}
 
         with tempfile.TemporaryDirectory() as tmp:
-            partition = Path(tmp) / "data-source/nfl/player-stats/2026"
+            partition = Path(tmp) / "data-canonical/nfl/player-stats/2026"
+            (Path(tmp) / "data-canonical/nfl/snap-counts").mkdir(parents=True)
+            (Path(tmp) / "data-canonical/nfl/special-teams-fumble-events").mkdir(parents=True)
             partition.mkdir(parents=True)
             records = [
                 {"CanonicalPlayerID": cid, "SeasonType": "REG", "Stats": {}, "Position": "CB"} for cid in ("A", "B")

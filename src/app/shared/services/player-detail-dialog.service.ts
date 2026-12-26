@@ -36,6 +36,12 @@ export class PlayerDetailDialogService {
     return true;
   }
 
+  /** Opens detail for a published player reference (Sleeper ID may be null): full when the player is in Players.json, reduced otherwise. */
+  async openPublishedPlayer(player: { canonicalId: string; playerId: string | null; name: string; position: string | null; picture: string | null }): Promise<void> {
+    if (player.playerId && await this.open(player.playerId, () => true)) return;
+    await this.openIdentity({ ID: player.playerId ?? player.canonicalId, Name: player.name, Position: player.position, Picture: player.picture });
+  }
+
   /** Open the full detail of an already published player. */
   async openPlayer(player: Player): Promise<void> {
     const { PlayerDetailDialogComponent } = await import('../components/player-detail-dialog/player-detail-dialog');
@@ -59,12 +65,15 @@ export class PlayerDetailDialogService {
   }
 
   /**
-   * Open a player known only by a historical reference (ID, name): the full detail when exactly one current Players.json entry has
-   * that ID and the same name, otherwise the reduced detail. A reused ID with another name never opens the wrong player (#593).
+   * Open a player known only by a historical reference. With CurrentPlayerID (canonical identity, Issue #2061) the full detail opens
+   * when exactly one current Players.json entry has that ID; null means no unique current player and opens the reduced detail.
+   * Only data without the field (older archives) falls back to the former rule: same ID and same name (#593).
    */
   async openReference(identity: ReducedPlayerIdentity): Promise<'full' | 'reduced'> {
     const { players } = await firstValueFrom(this.dataService.getLeagueWithPlayers());
-    const matches = players.filter(candidate => candidate.ID === identity.ID && candidate.Name === identity.Name);
+    const matches = identity.CurrentPlayerID !== undefined
+      ? (identity.CurrentPlayerID === null ? [] : players.filter(candidate => candidate.ID === identity.CurrentPlayerID))
+      : players.filter(candidate => candidate.ID === identity.ID && candidate.Name === identity.Name);
     if (matches.length === 1) {
       await this.openPlayer(matches[0]);
       return 'full';
@@ -83,4 +92,6 @@ export interface ReducedPlayerIdentity {
   Name: string;
   Position?: string | null;
   Picture?: string | null;
+  /** Today's Sleeper ID of the same person; null = no unique current player, undefined = older data without the field. */
+  CurrentPlayerID?: string | null;
 }

@@ -1,0 +1,117 @@
+<section class="trade-review" aria-label="Trade review">
+  <div class="trade-review__sides">
+    @for (side of view.sides; track side.rosterId) {
+      <article class="trade-review__side">
+        <header class="trade-review__team">
+          @if (participant(side.rosterId)?.Team; as team) {
+            <app-team-identity [team]="team" size="small" [elements]="['logo', 'name']" [season]="season" />
+          } @else {
+            <span>Team {{ side.rosterId }}</span>
+          }
+        </header>
+
+        <dl class="trade-review__totals">
+          <div>
+            <dt>Total points</dt>
+            <dd>{{ side.total }}</dd>
+          </div>
+          <div>
+            <dt>Starter points</dt>
+            <dd>{{ side.starter }}</dd>
+          </div>
+          @if (side.sparkline) {
+            <svg class="trade-review__spark" viewBox="0 0 60 18" role="img" aria-label="Weekly total points since the trade">
+              <polyline [attr.points]="side.sparkline" />
+            </svg>
+          }
+        </dl>
+
+        @if (side.seasons.length) {
+          <ul class="trade-review__seasons" aria-label="Points per season">
+            @for (row of side.seasons; track row.season) {
+              <li><span>{{ row.season }}</span><b>{{ row.total }}</b><small>{{ row.starter }} as starter</small></li>
+            }
+          </ul>
+        }
+
+        @for (block of side.blocks; track block.key) {
+          <div class="trade-review__block">
+            <ng-container *ngTemplateOutlet="blockTpl; context: { $implicit: block }" />
+          </div>
+        }
+      </article>
+    }
+  </div>
+  <p class="trade-review__through">
+    @if (view.throughLabel) { {{ view.throughLabel }}. }
+    Totals are the yield of the connected trade chain, every acquisition counted once. Chain totals add everything traded on from an asset.
+  </p>
+</section>
+
+<ng-template #iconTpl let-kind="kind" let-playerId="playerId" let-round="pickRound" let-position="position" let-drafted="draftedPlayerId">
+  @if (kind === 'pick') {
+    <span class="trade-review__shield" aria-hidden="true"><small>RD</small><strong>{{ round ?? '?' }}</strong></span>
+    @if (drafted) {
+      @if (portrait(drafted); as pick) {
+        <img class="trade-review__portrait trade-review__portrait--drafted" [src]="pick" alt="" loading="lazy" decoding="async" />
+      } @else {
+        <span class="trade-review__portrait trade-review__portrait--drafted trade-review__portrait--fallback">?</span>
+      }
+    }
+  } @else if (portrait(playerId); as src) {
+    <img class="trade-review__portrait" [src]="src" alt="" loading="lazy" decoding="async" />
+  } @else {
+    <span class="trade-review__portrait trade-review__portrait--fallback">{{ position || '?' }}</span>
+  }
+</ng-template>
+
+<ng-template #rowTpl let-block let-chain="chain" let-mate="mate">
+  <div class="trade-review__row">
+    <ng-container *ngTemplateOutlet="iconTpl; context: { kind: block.kind, playerId: block.playerId, pickRound: block.pickRound, position: block.position, draftedPlayerId: block.draftedPlayerId }" />
+    <span class="trade-review__row-copy">
+      <strong>{{ block.label }}</strong>
+      @if (block.detail) { <small>{{ block.detail }}</small> }
+    </span>
+    <span class="trade-review__row-points">
+      @if (mate && block.total === "–") {
+        <!-- the shared chain total is shown on the first row of the group -->
+      } @else if (chain && block.total === "–" && (block.groupChainTotal || block.chainTotal)) {
+        <b>{{ block.groupChainTotal || block.chainTotal }}</b>
+        <small>{{ block.groupChainTotal ? block.groupChainStarter : block.chainStarter }} as starter · chain</small>
+      } @else {
+        <b>{{ block.total }}</b>
+        @if (block.starter !== "–") { <small>{{ block.starter }} as starter</small> }
+        @if (chain && (block.groupChainTotal || block.chainTotal)) { <small>Chain {{ block.groupChainTotal || block.chainTotal }} · {{ block.groupChainTotal ? block.groupChainStarter : block.chainStarter }} as starter</small> }
+      }
+    </span>
+  </div>
+</ng-template>
+
+<ng-template #blockTpl let-block>
+  <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: block, chain: true }" />
+  @for (mate of block.mates; track mate.key) {
+    <div class="trade-review__mate">
+      <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: mate, chain: false, mate: true }" />
+    </div>
+  }
+  @if (block.onward; as onward) {
+    <div class="trade-review__onward">
+      <p class="trade-review__onward-title">{{ onward.title }}</p>
+      <p class="trade-review__handed">
+        With:
+        @for (item of onward.handed; track $index) {
+          <span [class.trade-review__handed--added]="!item.inReview">{{ item.label }}@if (!item.inReview) { (added) }</span>@if (!$last) {, }
+        }
+      </p>
+      @if (onward.repeated) {
+        <p class="trade-review__repeat">Same trade as shown above, counted once.</p>
+      } @else {
+        @for (child of onward.returned; track child.key) {
+          <div class="trade-review__child">
+            <ng-container *ngTemplateOutlet="blockTpl; context: { $implicit: child }" />
+          </div>
+        }
+      }
+    </div>
+  }
+</ng-template>

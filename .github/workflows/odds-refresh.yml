@@ -1,4 +1,5 @@
-name: Data • NFL Odds Intelligent Refresh
+name: Source • NFL Odds
+run-name: "${{ format('Source • NFL Odds · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:
@@ -17,7 +18,7 @@ permissions:
 
 jobs:
   observe:
-    name: Observe market lines and persist isolated state
+    name: Observe Odds
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -28,7 +29,7 @@ jobs:
       # through the GitHub API only (odds-refresh-state CAS, unchanged). A traced run reads exactly the
       # tools code, data-source/registry.json and the canonical schedules/schedule-odds partitions.
       - name: Checkout canonical main (sparse, blobless)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
@@ -37,18 +38,18 @@ jobs:
           sparse-checkout: |
             /tools/
             /data-source/registry.json
-            /data-source/nfl/schedules/
-            /data-source/nfl/schedule-odds/
+            /data-canonical/nfl/schedules/
+            /data-canonical/nfl/schedule-odds/
 
       - name: Verify observer sparse inputs
         shell: bash
         run: |
           set -euo pipefail
-          for path in tools/odds_observation.py tools/odds_state_publish.py data-source/registry.json data-source/nfl/schedules data-source/nfl/schedule-odds; do
+          for path in tools/odds_observation.py tools/odds_state_publish.py data-source/registry.json data-canonical/nfl/schedules data-canonical/nfl/schedule-odds; do
             [[ -e "$path" ]] || { echo "Missing observer sparse input: $path" >&2; exit 1; }
           done
           echo "- Observer checkout: sparse/blobless profile verified" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Observe and persist technical CAS state (never main)
@@ -96,7 +97,7 @@ jobs:
           PY
 
   publish_source:
-    name: Source-validated scoped Odds publication
+    name: Publish Odds Source
     needs: observe
     if: ${{ needs.observe.outputs.publish == 'true' }}
     uses: ./.github/workflows/sync-nfl-source-data.yml

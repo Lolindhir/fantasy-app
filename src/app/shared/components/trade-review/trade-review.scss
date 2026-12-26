@@ -1,0 +1,42 @@
+:host { display: block; min-width: 0; }
+
+.trade-review { padding: 8px 10px 10px; border-top: 1px solid #edf1f6; background: #fafbfd; color: #1c293d; }
+.trade-review__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.trade-review__side { min-width: 0; padding: 8px; border: 1px solid #e3e9f1; border-radius: 10px; background: #fff; }
+.trade-review__team { margin-bottom: 6px; --team-identity-avatar-size: 22px; --team-identity-title-font-size: 0.7rem; }
+.trade-review__totals { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; }
+.trade-review__totals div { display: flex; flex-direction: column; }
+.trade-review__totals dt { color: #78879b; font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.trade-review__totals dd { margin: 0; font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.trade-review__spark { width: 60px; height: 18px; margin-left: auto; }
+.trade-review__spark polyline { fill: none; stroke: #3975db; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trade-review__block { margin-top: 6px; padding: 6px 8px; border: 1px solid #e3e9f1; border-radius: 8px; background: #fbfcfe; }
+.trade-review__row { display: flex; align-items: center; gap: 8px; }
+.trade-review__row-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.trade-review__row-copy strong { font-size: 0.78rem; overflow-wrap: anywhere; }
+.trade-review__portrait { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #e8edf5; }
+.trade-review__portrait--fallback { display: inline-flex; align-items: center; justify-content: center; color: #5d6c80; font-size: 0.6rem; font-weight: 700; }
+.trade-review__shield { display: flex; flex: 0 0 28px; flex-direction: column; align-items: center; justify-content: center; width: 28px; height: 31px; padding-bottom: 3px; background: #356ac9; color: #fff; clip-path: polygon(0 0, 100% 0, 100% 76%, 50% 100%, 0 76%); }
+.trade-review__shield small { font-size: 0.36rem; line-height: 1.1; letter-spacing: 0.07em; opacity: 0.88; }
+.trade-review__shield strong { font-size: 0.85rem; line-height: 1; }
+.trade-review__onward { margin: 6px 0 0 14px; padding-left: 8px; border-left: 2px solid #cfe0f7; }
+.trade-review__onward-title { margin: 0; color: #3975db; font-size: 0.66rem; font-weight: 700; }
+.trade-review__handed { margin: 0 0 2px; color: #78879b; font-size: 0.64rem; }
+.trade-review__repeat { margin: 2px 0 0; color: #78879b; font-size: 0.64rem; font-style: italic; }
+.trade-review__mate { margin-top: 6px; }
+.trade-review__group-chain { margin: 0; color: #78879b; font-size: 0.64rem; }
+.trade-review__child { margin-top: 6px; }
+.trade-review__child + .trade-review__child { padding-top: 6px; border-top: 1px dashed #aebbd0; }
+.trade-review__handed--added { font-style: italic; }
+.trade-review__row-points { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.trade-review__row-points b { font-size: 0.8rem; }
+.trade-review__through { margin: 8px 0 0; color: #78879b; font-size: 0.66rem; }
+
+@media (max-width: 600px) {
+  .trade-review__sides { grid-template-columns: minmax(0, 1fr); }
+}
+.trade-review__portrait--drafted { margin-left: -6px; border: 2px solid #fbfcfe; }
+.trade-review__seasons { display: grid; gap: 2px; margin: 0 0 6px; padding: 0; list-style: none; font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+.trade-review__seasons li { display: flex; align-items: baseline; gap: 8px; color: #5d6c80; }
+.trade-review__seasons li span { min-width: 2.6rem; font-weight: 700; }
+.trade-review__seasons li b { color: #1c293d; }

@@ -18,6 +18,8 @@ export class HallOfFameComponent {
   @Input() heading = 'Hall of Fame';
   @Input() crest = '🏛️';
   @Input() compact = false;
+  /** Noun of the tie label, e.g. 'managers' for the Managers tab. */
+  @Input() tieNoun = 'players';
   @Input({ required: true }) highlights: readonly HallOfFameHighlight[] | null | undefined;
 
   private readonly injector = inject(Injector);

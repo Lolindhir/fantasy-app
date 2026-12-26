@@ -27,7 +27,7 @@ from nfl_source_data_lib.mapping_history import (  # noqa: E402
 
 def _config(start_season: int = 2024, *, minimum_rows: int | None = 1) -> dict:
     config = json.loads(
-        (TOOLS.parent / "data-source/historical-identity-backfill.json").read_text(
+        (TOOLS.parent / "data-canonical/nfl/identities/historical-identity-backfill.json").read_text(
             encoding="utf-8"
         )
     )
@@ -40,7 +40,7 @@ def _config(start_season: int = 2024, *, minimum_rows: int | None = 1) -> dict:
 def _write_config(
     root: Path, start_season: int = 2024, *, minimum_rows: int | None = 1
 ) -> None:
-    path = root / "data-source/historical-identity-backfill.json"
+    path = root / "data-canonical/nfl/identities/historical-identity-backfill.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(_config(start_season, minimum_rows=minimum_rows)), encoding="utf-8"

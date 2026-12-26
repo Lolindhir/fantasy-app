@@ -42,7 +42,7 @@ identity:
   transactionsFile: CanonicalLeagueID + Season; entry identity is TransactionID (Sleeper transaction ID for provider rows, the ID rule of the former TransactionUtils.psm1::Get-ManualTransactionID, now in league_transactions.py for manual-only rows).
   draftsFile: CanonicalLeagueID + Season; entry identity is DraftKey (<Season>_<DraftCode>), pick identity is PickKey (<DraftKey>_R<Round>_OO<OriginalOwnerRosterID>) exactly as in draft-identity.yaml.
   seasonScope:
-    transactions: every season in data-source/leagues/<CanonicalLeagueID>/manifest.json (completed seasons and the current season).
+    transactions: every season in data-canonical/leagues/<CanonicalLeagueID>/manifest.json (completed seasons and the current season).
     drafts: >
       every manifest season that has at least one draft, plus every later season that
       holds a configured open draft. The set of open future seasons is derived from
@@ -58,10 +58,10 @@ identity:
   noWallClock: No run ID, commit hash or clock-of-materialization timestamp appears in the content. CreatedAt/CreatedDate retain submission provenance; EffectiveAt is deterministically derived from the provider status transition or the documented fallback.
 
 contract:
-  version: 2  # LeagueTransactions and LeagueDrafts; includes historical PlayerRefs
+  version: 3  # LeagueTransactions 3 (LeagueWeek, WeekPhase, WeekBasis; Issue #1943, ADR-108); LeagueDrafts stays 2 (historical PlayerRefs)
   transactionsRootShape: |
     {
-      "ContractVersion": 2,
+      "ContractVersion": 3,
       "CanonicalLeagueID": "nfl-reise",
       "Season": 2026,
       "PlayerIdentities": { "<SleeperPlayerID>": "<CanonicalPlayerID>" | null },
@@ -78,6 +78,20 @@ contract:
     PickKey, DraftSource) and, after the pick-result enrichment of the same materialization,
     PositionInRound, OverallPick, PlayerID, PlayerName, PickStatus, SleeperPickNo. DisplayPick
     is not part of the product.
+  leagueWeek: >
+    Issue #1943, ADR-108, LeagueTransactions ContractVersion 3. Week stays the provider leg (provenance, like CreatedAt next to EffectiveAt).
+    Three additive per-transaction fields are derived once in tools/derived_data_lib/league_week.py from EffectiveAt, the canonical NFL
+    regular-season schedule (incl. the ESPN kickoff overlay) and the canonical league WeekStructure; no consumer repeats the rule.
+    LeagueWeek (integer or null), WeekPhase (preseason | regular | playoffs | post-final | null) and WeekBasis (before-kickoff | provider-leg |
+    after-final | schedule-unavailable | provider-leg-conflict | unknown). EffectiveAt before the first regular-season kickoff is LeagueWeek 0 /
+    preseason (provider leg must be 1, else null with provider-leg-conflict, never fail-closed). After the last kickoff of the last league week
+    (FinalLeagueWeek, in a running season ExpectedLastLeagueWeek) it is null / post-final, never Week 0 of the finished season. In between the
+    provider leg counts, WeekPhase playoffs from PlayoffStartWeek. Missing schedule or week structure gives null with a WeekBasis (never 0) and
+    heals with the next refresh. The derived value beats a Week of the manual overlay (data-meta stays untouched). The single ordering key is
+    week_order_key (Week 0 first, post-final last). Invalidation inputs: the canonical schedule, the WeekStructure (ExpectedLastLeagueWeek is a
+    projection) and EffectiveAt. Self-heal: the League Live derived refresh re-materializes every season whose persisted ContractVersion differs
+    (existing prefix, no new writer); the App history verifier demands exactly version 3 for transactions and 2 for drafts. App Transactions.json
+    carries LeagueWeek and WeekPhase additively.
   playerIdentities: >
     Backward-compatible PlayerIdentities lists every Sleeper PlayerID in Adds, Drops
     or transaction draft pick results, projected from the SAME season-aware
@@ -135,7 +149,12 @@ contract:
     existing league_history_app_publish.py App consumer. App transaction entries carry
     only the relevant Adds/Drops PlayerRefs keyed by Sleeper ID; draft and transaction
     pick results carry an optional PlayerRef resolved against their DRAFT season,
-    never their transaction season. Only Name, Position, Picture are delivered.
+    never their transaction season. Only Name, Position, Picture and CurrentPlayerID are delivered.
+    CurrentPlayerID (Issue #2061) is today's Sleeper ID of the same CanonicalPlayerID, taken only from the
+    persisted league-player-refs product (ADR-114) by league_history_app_publish.py; null when the person has no
+    unique current Sleeper owner (none, or one Sleeper ID claimed by two persons) or the reference is unresolved.
+    Angular opens the full Player Detail by this field alone; only data without the field falls back to ID plus name.
+    The card keeps the historical name and picture.
     The App never projects a current NFL team, roster, status or an invented
     linkable Player into historical events. Angular uses the historical evidence
     first, then its legacy current-player/provider-PlayerName/ID fallbacks.
@@ -169,7 +188,7 @@ materializationOrder:
 
 inputs:
   canonicalLeagueFacts:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, rosters.json, members.json, transactions/week-*.json, drafts.json and draft picks / traded picks)
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, rosters.json, members.json, transactions/week-*.json, drafts.json and draft picks / traded picks)
     adapters: tools/transaction_canonical_consumer.py, tools/transaction_canonical_shadow.py, tools/draft_canonical_consumer.py
   leagueMetadata:
     owner: data-meta/<CanonicalLeagueID>/metadata.json (ADR-054)
@@ -306,3 +325,12 @@ weeklyDerivedPublication:
   exclusions: >-
     No new workflow, cron, source/model policy, App contract, historical
     PlayerWeekFantasy/TeamWeekPerformance writer or UI activation.
+
+consumerWitness:
+  issue: 2021
+  rule: >-
+    tools/league_history_app_publish.py reads only the persisted league-transactions and league-drafts products. The canonical parity proof (Issue #1319)
+    is the non-consumer step tools/league_history_witness.py verify, which runs directly before every publisher call in league-live.yml and update-history.yml,
+    rebuilds the history from canonical facts, data-meta and the manual overlay and requires exact equality of content, contract versions and season sets.
+    A leftover season file without a canonical counterpart (for example after data-meta shrinks the future-draft horizon) blocks publication until it is
+    removed by a normal commit. PlayerRefs of the products are not compared by the witness (unchanged from before).

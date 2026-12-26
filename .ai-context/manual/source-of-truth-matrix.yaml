@@ -79,7 +79,7 @@ matrix:
     facts:
       - permanent real-person identity
       - historical provider-ID mappings
-    durableCanonicalPrimary: data-source/nfl/identities using CanonicalPlayerID in the fantasy-app namespace
+    durableCanonicalPrimary: data-canonical/nfl/identities using CanonicalPlayerID in the fantasy-app namespace
     currentRuntimePrimary: public/data/Players.json uses Sleeper player_id as Players.ID
     secondary:
       - nflverse players / ff-player-ids provider mappings
@@ -136,7 +136,7 @@ matrix:
       - pick within round / overall pick
       - drafting NFL team
       - drafted/undrafted/not-yet-drafted/unknown status
-    durableCanonicalPrimary: nflverse draft-picks normalized to data-source/nfl/draft/<season>.json
+    durableCanonicalPrimary: nflverse draft-picks normalized to data-canonical/nfl/draft/<season>.json
     currentRuntimePrimary: canonical data-source for NFL Draft history; fantasy-league Drafts.json is a separate domain
     secondary:
       - provider raw draft evidence retained as provenance
@@ -157,7 +157,7 @@ matrix:
       - bench press
       - vertical/broad jump
       - three-cone/shuttle
-    durableCanonicalPrimary: nflverse Combine normalized to data-source/nfl/combine/<season>.json
+    durableCanonicalPrimary: nflverse Combine normalized to data-canonical/nfl/combine/<season>.json (all seasons since #1618 M3b; 2024 since M3a)
     currentRuntimePrimary: canonical data-source; not automatically projected into Players.json
     secondary:
       - PFR ID as authoritative identity mapping for this dataset
@@ -171,7 +171,7 @@ matrix:
     guards:
       - same-season duplicate PFR claims from distinguishable rows are quarantined as ambiguous
       - exact duplicate raw rows fail closed
-      - canonical Draft link comes from data-source/nfl/draft rather than upstream Combine draft fields
+      - canonical Draft link comes from data-canonical/nfl/draft rather than upstream Combine draft fields
 
   nflSchedule:
     facts:
@@ -183,7 +183,7 @@ matrix:
       - game identity
       - final scores when published by schedule dataset
     durableCanonicalPrimary: nflverse schedules
-    currentRuntimePrimary: data-source/nfl/schedules/<season>.json plus game-finality/<season>.json consumed by CanonicalScheduleUtils.psm1::Get-CanonicalAppSchedule in RequestSchedule.ps1 (#347 G2, renamed in G4); kickoff is Eastern local time converted with the IANA zone America/New_York
+    currentRuntimePrimary: data-canonical/nfl/schedules/<season>.json plus game-finality/<season>.json consumed through the persisted nfl-games product by tools/schedule_archive.py::build_schedule (Issue #2058) (Schedule.json since #347 G2/G4, rendered by Python since Issue #2058); kickoff is Eastern local time converted with the IANA zone America/New_York
     secondary: none-required
     fallback:
       - none; a missing or inconsistent canonical schedule fails closed and the last published Schedule.json stays
@@ -205,7 +205,7 @@ matrix:
       - explicit Final state
       - derived all-games-final week closure
     durableCanonicalPrimary: nflverse released-games evidence normalized by canonical game_id
-    currentRuntimePrimary: data-source/nfl/game-finality/<season>.json consumed by CanonicalScheduleUtils.psm1 in RequestSchedule.ps1
+    currentRuntimePrimary: data-canonical/nfl/game-finality/<season>.json consumed (through the persisted nfl-games product) by tools/schedule_archive.py write-current for Schedule.json (Issue #2058)
     secondary:
       - nflverse schedules own canonical game identity, game type and final score fields
     fallback:
@@ -356,7 +356,7 @@ matrix:
       - Sleeper depth_chart_order
       - Sleeper-specific fantasy/player catalog metadata
     durableCanonicalPrimary: Sleeper for Sleeper-specific facts only
-    currentRuntimePrimary: canonical data-source/nfl/platform/sleeper/players.json consumed by tools/players_population.py and the Python Players read model, not a live Sleeper call
+    currentRuntimePrimary: canonical data-canonical/nfl/platform/sleeper/players.json consumed by tools/players_population.py and the Python Players read model, not a live Sleeper call
     secondary: none
     fallback: none
     identityKey: Sleeper player_id mapped to CanonicalPlayerID where cross-provider identity is required
@@ -374,7 +374,7 @@ matrix:
       - injury start date where supplied
       - practice participation where supplied
       - richer description/expected return only when a separately accepted source supplies it
-    durableCanonicalPrimary: canonical sleeper.players snapshot (data-source/nfl/platform/sleeper/players.json) for status, start date, body part, notes and practice description; no return date exists in any accepted source
+    durableCanonicalPrimary: canonical sleeper.players snapshot (data-canonical/nfl/platform/sleeper/players.json) for status, start date, body part, notes and practice description; no return date exists in any accepted source
     currentRuntimePrimary: tools/players_population.py and tools/derived_data_lib/players_read_model.py consume canonical Sleeper injury fields; no Tank01 or legacy PowerShell adapter input (#347 H1b/H3, #1226)
     secondary: []
     fallback: none-accepted-for-conflict-resolution
@@ -394,7 +394,7 @@ matrix:
     facts:
       - NFL depth-chart role/order snapshots
     durableCanonicalPrimary: unresolved
-    currentRuntimePrimary: canonical Sleeper platform snapshot (data-source/nfl/platform/sleeper/players.json DepthChartPosition/DepthChartOrder), read by the Python Players consumer; absent evidence stays null (#347 H4, #1226)
+    currentRuntimePrimary: canonical Sleeper platform snapshot (data-canonical/nfl/platform/sleeper/players.json DepthChartPosition/DepthChartOrder), read by the Python Players consumer; absent evidence stays null (#347 H4, #1226)
     secondary:
       - nflverse depth-charts is a candidate snapshot source pending separate evaluation
       - other depth-chart providers may be evaluated separately
@@ -469,7 +469,7 @@ matrix:
   byeWeek:
     facts:
       - current-season bye week used in player read model
-    durableCanonicalPrimary: data-source/nfl/schedules/<season>.json (nflverse schedules)
+    durableCanonicalPrimary: data-canonical/nfl/schedules/<season>.json (nflverse schedules)
     derivedOwner: tools/player_valuation_sources.py::team_bye_weeks
     currentRuntimePrimary: canonical NFL REG schedule via team_bye_weeks, consumed by Python Players read model and PlayerValuation (#1226)
     secondary: []
@@ -562,7 +562,7 @@ matrix:
     migrationState: retained-domain-owner
     guards:
       - explicit SleeperDraftID bindings are authoritative and never fall back to another provider draft
-      - NFL Draft history under data-source/nfl/draft is a separate domain
+      - NFL Draft history under data-canonical/nfl/draft is a separate domain
       - duplicate DraftKey/PickKey/provider IDs fail closed according to provider-join-invariants.yaml
 
 unresolvedDecisionsBeforeAppGeneratorDag:
@@ -635,9 +635,7 @@ repositoryEvidence:
   - .github/workflows/nfl-live.yml
   - .github/workflows/update-games.yml
   - tools/players_app_publish.py
-  - public/requests/RequestSchedule.ps1
-  - public/requests/utils/general/GameFinalityUtils.psm1
-  - public/requests/utils/general/CanonicalScheduleUtils.psm1
+  - tools/schedule_archive.py
 
 nextArchitectureStep: >
   Phase 1 data-source is accepted, #447 migrated current Final truth plus live
@@ -653,8 +651,8 @@ playerWeekFantasy:
   physicalOwner: data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<week>.json
   identity: CanonicalPlayerID + CanonicalLeagueID + Season + Week + ScoringProfile.SettingsHash
   primaryInputs:
-    weeklyPlayerAnchor: data-source/nfl/weekly-rosters/<season>/<week>.json
-    scoringProfile: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/league.json::ScoringSettings
+    weeklyPlayerAnchor: data-canonical/nfl/weekly-rosters/<season>/<week>.json
+    scoringProfile: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/league.json::ScoringSettings
     actualScoring: canonical NFL scoring evidence via tools/historical_fantasy_scoring.py
     projection: canonical historical scoring plus snap/usage evidence under the selected scoring profile
   currentConsumers:
@@ -725,7 +723,7 @@ playersReadModelFieldInventory:
       sleeperBotID joined to Sleeper /players/nfl; that pairing was a provider claim, not a
       canonical identity decision. Inventory evidence below describes the pre-H1b snapshot.
     inputs:
-      - data-source/nfl/platform/sleeper/players.json (canonical Sleeper snapshot, since H1b; replaces the live Sleeper and Tank01 getNFLPlayerList calls)
+      - data-canonical/nfl/platform/sleeper/players.json (canonical Sleeper snapshot, since H1b; replaces the live Sleeper and Tank01 getNFLPlayerList calls)
       - data-source/nfl/teams.json, rosters, draft and identities (population and team key, since H1b)
       - canonical player-stats, snap-counts, qbr-week, player-game-long-gains, schedules and game-finality for GameHistory (since #347 G3; replaces public/data/Games.json)
       - canonical League-season WeekStructure and NFL game finality for LastLeagueWeek, PlayoffStartWeek and FinalScoredWeek (since #347 I1; replaces public/data/League.json)
@@ -782,7 +780,7 @@ playersReadModelFieldInventory:
     convenienceLinks:
       fields: [Picture, FantasyPros, ESPN]
       layer: consumerOnly
-      currentProducer: tools/players_population.py (#347 H2) derives Picture (nflverse headshot, fallback ESPN headshot of the canonical ESPN athlete ID), ESPN link (canonical ESPN athlete ID + name slug) and FantasyPros link (name slug) from data-source/nfl/player-profiles/nflverse.json and identities; published values are not carried forward; a missing slug or ESPN ID yields null
+      currentProducer: tools/players_population.py (#347 H2) derives Picture (nflverse headshot, fallback ESPN headshot of the canonical ESPN athlete ID), ESPN link (canonical ESPN athlete ID + name slug) and FantasyPros link (name slug) from data-canonical/nfl/player-profiles/nflverse.json and identities; published values are not carried forward; a missing slug or ESPN ID yields null
       matrixKey: nflPlayerConvenienceMetadata
       targetOwner: none-required; convenience enrichment
       consumers:
@@ -810,7 +808,7 @@ playersReadModelFieldInventory:
       layer: sharedDerived
       currentProducer: Python Players read model and PlayerValuation inputs using canonical NFL schedules and team mappings (ADR-076, #1226)
       matrixKey: byeWeek
-      targetOwner: derivation from canonical data-source/nfl/schedules/<season>.json
+      targetOwner: derivation from canonical data-canonical/nfl/schedules/<season>.json
       consumers:
         - not read by Angular; used by the Python Players read model and PlayerValuation to derive GamesPotential
     seasonStatsAndPoints:
@@ -898,7 +896,7 @@ playersReadModelFieldInventory:
       verified: true
       evidence: >
         2026-10-04: ByeWeek is 4 for 1104 rows and 5 for 164 rows; none of the 1268
-        rows matches the team's actual bye week in data-source/nfl/schedules/2026.json.
+        rows matches the team's actual bye week in data-canonical/nfl/schedules/2026.json.
         Games.json only holds games already fetched, so the first week without a
         fetched game is taken as bye.
       effect: >
@@ -1028,12 +1026,12 @@ consumerReadClassification:
       reads:
         provider:cbssports: display-link-construction
         provider:espn: display-link-construction
-      note: 'Reads the canonical NFL schedule, game finality and team registry from data-source/nfl (#347 FM-read step); the ESPN and CBS box-score URLs are built for display only, nothing is fetched.'
+      note: 'Reads the nfl-games product and the NFL team registry of the league-teams SeasonIndex (Issue #2021); the ESPN and CBS box-score URLs are built for display only, nothing is fetched.'
     fantasy-management/_ai/scripts/canonical_league_ownership.py:
       reads:
         legacy:League: validation-shadow
         legacy:Players: mention-only
-      note: 'C8g: canonical ownership comes exclusively from data-source/leagues, and team display from the separate operations_team_display canonical-member adapter. The only remaining App League.json access is the explicitly optional --compare-league CLI parity shadow; no production enrichment or membership input. Players.json remains a docstring mention.'
+      note: 'C8g: canonical ownership comes exclusively from data-canonical/leagues, and team display from the separate operations_team_display canonical-member adapter. The only remaining App League.json access is the explicitly optional --compare-league CLI parity shadow; no production enrichment or membership input. Players.json remains a docstring mention.'
     tools/external_source/fantasy_football_calculator_adp_core.py:
       reads:
         provider:fantasyfootballcalculator: provider-evidence-fetcher
@@ -1091,19 +1089,10 @@ consumerReadClassification:
       note: 'Point-in-time salary analysis; population and season inputs come from tools/players_population.py and the PlayerValuation product (Issue #1226 step 1), League/Transactions remain published read models; not a recurring pipeline consumer.'
     # RequestLeague.ps1 consumes shared LeagueDrafts products through
     # TeamDraftPickUtils.psm1::Get-LeagueDraftsProduct (#1263 C7); no App Drafts read.
-    public/requests/RequestTeams.ps1:
-      reads:
-        legacy:Teams: app-output-owner
-      note: 'Writes Teams.json from the canonical NFL team registry (F3c).'
     public/requests/utils/general/AvatarUtils.psm1:
       reads:
         provider:sleeper: display-link-construction
       note: 'Builds an avatar CDN URL string; performs no fetch.'
-    public/requests/utils/general/CanonicalScheduleUtils.psm1:
-      reads:
-        provider:cbssports: display-link-construction
-        provider:espn: display-link-construction
-      note: 'Builds boxscore link strings from canonical provider game IDs; performs no fetch.'
     public/requests/utils/general/FileUtils.psm1:
       reads:
         legacy:DecisionWindows: app-config-path-owner
@@ -1135,17 +1124,19 @@ consumerReadClassification:
       note: 'G5 manually invoked, read-only GitHub Actions runs/jobs API audit; no fantasy provider facts, repository writes or activation (#1263).'
     tools/league_live_shadow_gate.py:
       reads:
+        legacy:AwardCatalog: validation-shadow
         legacy:DecisionWindows: validation-shadow
         legacy:Drafts: validation-shadow
         legacy:FantasyGameContext: validation-shadow
         legacy:League: validation-shadow
         legacy:Matchups: validation-shadow
+        legacy:PlayerAwardHistory: validation-shadow
         legacy:PlayerWeekFantasy: validation-shadow
         legacy:Standings: validation-shadow
         legacy:Timestamps: validation-shadow
         legacy:Transactions: validation-shadow
         legacy:WeeklyRecaps: validation-shadow
-      note: 'G5 League Live non-blocking shadow observer (#1263): these App output paths are checked for existence only as negative evidence for a hypothetical skip, never parsed for Domain inputs or republished. The added Drafts/Transactions existence checks and Shared Derived directory checks are not per-season freshness/parity attestations. Input revision fingerprints cover repository Source/Derived/code trees. Missing previous/race/recovery/clock proof always yields would-run; no productive job is skipped.'
+      note: 'G5 League Live non-blocking shadow observer (#1263): these App output paths are checked for existence only as negative evidence for a hypothetical skip, never parsed for Domain inputs or republished. The Drafts/Transactions/PlayerAwardHistory existence checks and Shared Derived directory checks are not per-season freshness/parity attestations. Input revision fingerprints cover repository Source/Derived/code trees. Missing previous/race/recovery/clock proof always yields would-run; no productive job is skipped.'
     tools/build_workflow_health_snapshot.py:
       reads:
         network: repository-infrastructure
@@ -1156,7 +1147,7 @@ consumerReadClassification:
         legacy:Drafts: validation-shadow
         legacy:Timestamps: app-output-owner
         legacy:Transactions: validation-shadow
-      note: 'Consumer generator of the League history products (ADR-057, Issue #999). compare renders the App-shaped Transactions and Drafts files in memory and compares them exactly with the committed public/data files (validation-shadow, never an input). Since step 5b write publishes those files only on semantic change and updates the Transactions and Drafts keys of Timestamps.json (app-output-owner: the writer owns its own freshness timestamp, never an input).'
+      note: 'Consumer generator of the League history products (ADR-057, Issue #999). The exact comparison against public/data (validation-shadow, never an input) lives in the non-consumer tools/league_history_witness.py compare. Since Issue #2021 write reads only the persisted league-transactions and league-drafts products (the canonical parity proof is the separate fail-closed step tools/league_history_witness.py verify directly before it). Since step 5b write publishes those files only on semantic change and updates the Transactions and Drafts keys of Timestamps.json (app-output-owner: the writer owns its own freshness timestamp, never an input).'
     tools/team_cap_outlook_app_publish.py:
       reads:
         legacy:League: mention-only
@@ -1206,7 +1197,7 @@ consumerReadClassification:
         legacy:Timestamps: app-output-owner
         legacy:WeeklyRecaps: app-output-owner
         legacy:PlayerAwardHistory: app-output-owner
-      note: 'Consumer generator of the weekly recaps (ADR-063, Issue #1199 section 4 step 4). Since Issue #499 it also renders PlayerAwardHistory.json; since ADR-089 (L3 of Issue #1571) it renders all of them from the persisted data-derived/weekly-recaps product (materialized by tools/weekly_recaps_materialize.py from the computed recap function) and reads no published past_seasons archive as an input. write renders WeeklyRecaps.json, PlayerAwardHistory.json and the past_seasons WeeklyRecaps files and publishes them only on a semantic difference. It reads the existing App files only to detect that difference and updates the WeeklyRecaps key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+      note: 'Consumer generator of the weekly recaps (ADR-063, Issue #1199 section 4 step 4). Since Issue #499 it also renders PlayerAwardHistory.json; C3 (ADR-101, after ADR-089) renders recaps from the paired weekly-recaps projection and PlayerAwardHistory from the validated weekly-awards history and referenced season partitions (materialized together by tools/awards_materialize.py) and reads no published past_seasons archive as an input. write renders WeeklyRecaps.json, PlayerAwardHistory.json and the past_seasons WeeklyRecaps files and publishes them only on a semantic difference. It reads the existing App files only to detect that difference and updates the respective WeeklyRecaps and PlayerAwardHistory keys of Timestamps.json; incomplete eligible sibling coverage holds the coherent history and its timestamp (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
     tools/team_injury_impact_materialize.py:
       reads:
         legacy:InjuryImpact: app-output-owner
@@ -1232,11 +1223,38 @@ consumerReadClassification:
         legacy:Rivalry: app-output-owner
         legacy:Timestamps: app-output-owner
       note: 'Consumer generator of the rivalry statistic (Issue #1455). write renders Rivalry.json from the persisted Shared Derived product league-rivalry (materialized beforehand by derived_data.py materialize --product league-rivalry, Issue #1571 L4), only on a semantic difference. It reads the existing App file only to detect that difference and updates the Rivalry key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+    tools/trade_review_app_publish.py:
+      reads:
+        legacy:TradeReview: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of the trade review (Issue #1910, ADR-106). write renders TradeReview.json from the persisted Shared Derived product league-trade-review (materialized beforehand by derived_data.py materialize --product league-trade-review), only on a semantic difference. It reads the existing App file only to detect that difference and updates the TradeReview key of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input).'
+    tools/draft_review_app_publish.py:
+      reads:
+        legacy:DraftReview: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of the draft review (Issue #2030, ADR-115). write renders DraftReview.json from the persisted Shared Derived product league-draft-review (materialized beforehand by derived_data.py materialize --product league-draft-review), only on a semantic difference. It reads the existing App file only to detect that difference and updates the DraftReview key of Timestamps.json (app-output-owner). No value is computed or selected here.'
+    tools/best_teams_app_publish.py:
+      reads:
+        legacy:BestTeams: app-output-owner
+        legacy:BestTeamsHistory: app-output-owner
+        legacy:past_seasons: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of the best teams (Issue #1959 package C4, ADR-111). write renders BestTeams.json and the past_seasons BestTeams files from the persisted Shared Derived products best-teams, player-season-points (team join of league-wide lineups) and league-teams (TeamID of the season), only on a semantic difference; display references come from the shared league-history player resolver. It reads the existing App file only to detect that difference and updates the BestTeams and BestTeamsHistory keys of Timestamps.json (app-output-owner: the writer owns its own output and freshness timestamp, never an input). Since package C5 P2 it also reads the persisted best-teams history.json (data-derived) and renders BestTeamsHistory.json.'
+    tools/award_catalog_app_publish.py:
+      reads:
+        legacy:AwardCatalog: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: '#1672 C2b: delivers the same-commit code-owned global catalogue; existing output and timestamps are only for semantic no-op. No App result or persisted catalogue is a calculation input.'
     tools/league_records_app_publish.py:
       reads:
         legacy:LeagueRecords: app-output-owner
         legacy:Timestamps: app-output-owner
       note: 'ADR-100, #1672: renders LeagueRecords.json from persisted Shared Derived league-records only; existing App output and timestamps are used solely for semantic no-op delivery.'
+    tools/teams_app_publish.py:
+      reads:
+        legacy:Teams: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of Teams.json (Issue #2058, replaces RequestTeams.ps1). write renders the App NFL team list from the NFL team registry carried by the persisted Shared Derived product league-teams (SeasonIndex NflTeams, a delivery copy; the owner stays teams.json), only on a semantic difference. It reads the existing App file only to detect that difference and updates the Teams key of Timestamps.json (app-output-owner).'
     tools/team_seasons_app_publish.py:
       reads:
         legacy:TeamSeasons: app-output-owner
@@ -1252,7 +1270,7 @@ consumerReadClassification:
       reads:
         legacy:past_seasons: validation-shadow
         legacy:WeeklyRecaps: validation-shadow
-      note: 'CLI of the Weekly Recaps (ADR-063, Issue #1199 section 4). resolve reads only canonical data-source, the league-standings and team-week-performance products and data-meta. compare computes the season models and compares every published week exactly with public/data/WeeklyRecaps.json and the past_seasons WeeklyRecaps files (validation-shadow, never an input); weeks only the computed model has are decision R2.'
+      note: 'CLI of the Weekly Recaps (ADR-063, Issue #1199 section 4). resolve reads only canonical data-source, the league-standings and team-week-performance products and data-meta. compare computes the legacy season model and compares every published week with public/data/WeeklyRecaps.json and the past_seasons WeeklyRecaps files (validation-shadow, never an input); verifies exact legacy facts and separately the approved C3 Presentation fields with the same-commit renderer. The post-cutover --require-app-presentation flag requires complete fields; computed-only weeks remain decision R2.'
     tools/league_lifecycle.py:
       reads:
         legacy:League: validation-shadow
@@ -1264,21 +1282,22 @@ consumerReadClassification:
         legacy:Standings: validation-shadow
         legacy:Timestamps: app-output-owner
         provider:sleeper: display-link-construction
-      note: 'Consumer generator of the league-standings product (ADR-072, Issue #987). Since step 4 write renders Standings.json from the product and stamps the Standings key of Timestamps.json (app-output-owner: the writer owns its own freshness timestamp, never an input). compare renders the App-shaped Standings.json and League.json placements in memory and compares them with the committed public/data files (validation-shadow, never an input). write gets the current season from the canonical league manifest (never League.json); only compare reads League.json as a validation shadow. The avatar CDN URL is built from the provider avatar ID of the product; no fetch.'
+      note: 'Consumer generator of the league-standings product (ADR-072, Issue #987). C4 write renders Standings.json from the validated standings facts v2 and season-awards/history and stamps the Standings key of Timestamps.json (app-output-owner: the writer owns its own freshness timestamp, never an input). compare renders from the persisted family and compares both complete App copies, season and placements with the committed public/data files (validation-shadow, never an input). write gets the current season from the canonical league manifest (never League.json); only compare reads League.json as a validation shadow. The avatar CDN URL is built from the provider avatar ID of the product; no fetch.'
     tools/schedule_archive.py:
       reads:
         legacy:past_seasons: app-output-owner
         legacy:Schedule: validation-shadow
-      note: 'Consumer generator of the past-season Schedule archives (ADR-058, Issue #999 step 7b). Facts come from data-source/nfl (schedules, game-finality) and the league manifests (current season); compare-current compares the generator with the published Schedule.json (validation-shadow, never an input). The boxscore links are built from canonical provider game IDs; no fetch.'
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of the past-season Schedule archives (ADR-058, Issue #999 step 7b). Facts come from the persisted nfl-games product (carries schedule and finality since Issue #2021) and the league-teams season index (current season, NFL team registry); compare-current compares the generator with the published Schedule.json (validation-shadow, never an input); since Issue #2058 write-current also renders Schedule.json itself and stamps its own Timestamps key (app-output-owner). The boxscore links are built from canonical provider game IDs; no fetch.'
     tools/derived_data_lib/nfl_schedule_games.py:
       reads:
         provider:cbssports: display-link-construction
         provider:espn: display-link-construction
-      note: 'Neutral App-shaped NFL schedule games from data-source/nfl (schedules, game-finality), extracted from tools/schedule_archive.py (Issue #1263 CP3) so that Decision Windows, lifecycle, FantasyGameContext and Weekly Recaps import no consumer generator. The ESPN and CBS names are display link construction only (no provider request).'
+      note: 'Neutral App-shaped NFL schedule games from data-source/nfl (read-free conversion, Issue #2021; the canonical input variant is nfl_schedule_canonical), extracted from tools/schedule_archive.py (Issue #1263 CP3) so that Decision Windows, lifecycle, FantasyGameContext and Weekly Recaps import no consumer generator. The ESPN and CBS names are display link construction only (no provider request).'
     tools/derived_data_lib/league_teams.py:
       reads:
         provider:sleeper: display-link-construction
-      note: 'Shared Derived league-teams product (Issue #774, ADR-098): reads only canonical data-source/leagues members and rosters; the Sleeper CDN URL is the provider avatar link construction (former AvatarUtils.psm1::Get-SleeperAvatar), not a provider request.'
+      note: 'Shared Derived league-teams product (Issue #774, ADR-098): reads only canonical data-canonical/leagues members and rosters; the Sleeper CDN URL is the provider avatar link construction (former AvatarUtils.psm1::Get-SleeperAvatar), not a provider request.'
     tools/league_source_data_lib/acquire.py:
       reads:
         network: source-layer-acquisition
@@ -1305,12 +1324,17 @@ consumerReadClassification:
       reads:
         network: source-layer-acquisition
         provider:espn: source-layer-acquisition
-      note: 'ESPN kona_player_info injury status snapshot into data-source/nfl/player-availability (#347); consumed by RequestLeague as canonical input.'
+      note: 'ESPN kona_player_info injury status snapshot into data-canonical/nfl/player-availability (#347); consumed by RequestLeague as canonical input.'
     tools/nfl_schedule_parity.py:
       reads:
         network: repository-infrastructure
         provider:espn: repository-infrastructure
       note: 'Read-only kickoff freshness check of the canonical NFL schedule against the ESPN scoreboard (independent observation); reports differences only. Its scoreboard fetch is reused by tools/espn_schedule_snapshot.py (Issue #1627), which stores the observations as Source Evidence.'
+    tools/nfl_source_data_lib/review_population_evidence.py:
+      reads:
+        network: repository-infrastructure
+        provider:sleeper: repository-infrastructure
+      note: 'Read-only live Sleeper rosters GET used only by the post-source identity review report to prove freshness of the persisted league roster snapshot (AR16, #1768); stores nothing and never feeds identity resolution or publication.'
     tools/nfl_injuries_refresh.py:
       reads:
         network: source-layer-acquisition
@@ -1411,7 +1435,7 @@ productiveEdgeAudit: {
       "id": "nfl-schedule-bye",
       "type": "shared-derived",
       "status": "verified",
-      "source": "data-source/nfl/schedules/<Season>.json",
+      "source": "data-canonical/nfl/schedules/<Season>.json",
       "owner": "tools/player_valuation_sources.py::team_bye_weeks",
       "product": "team-by-bye-week",
       "consumers": [
@@ -1452,7 +1476,7 @@ productiveEdgeAudit: {
       "id": "sleeper-platform-current",
       "type": "source-fact",
       "status": "verified",
-      "source": "data-source/nfl/platform/sleeper/players.json",
+      "source": "data-canonical/nfl/platform/sleeper/players.json",
       "owner": "tools/players_population.py::load_snapshot",
       "product": "Current Sleeper status/profile",
       "consumers": [
@@ -1557,9 +1581,9 @@ productiveEdgeAudit: {
       "id": "canonical-standings-model",
       "type": "shared-derived",
       "status": "verified",
-      "source": "data-source/leagues/<LeagueID>/seasons/<Season>/{league,members,rosters,brackets,matchups} plus canonical week finality",
+      "source": "data-canonical/leagues/<LeagueID>/seasons/<Season>/{league,members,rosters,brackets,matchups} plus canonical week finality",
       "owner": "tools/derived_data_lib/league_standings.py",
-      "product": "data-derived/league-standings/<LeagueID>/<Season>.json (regular, weekly, playoffs, awards, all-time)",
+      "product": "data-derived/league-standings/<LeagueID>/<Season>.json (schema 2: regular, weekly, playoffs, all-time)",
       "consumers": [
         "tools/league_standings_app_publish.py"
       ],
@@ -1567,7 +1591,6 @@ productiveEdgeAudit: {
         "CanonicalLeagueID",
         "Season",
         "StandingsModelID",
-        "AwardsModelID",
         "ScoredWeek"
       ],
       "evidenceFiles": [
@@ -1704,7 +1727,7 @@ productiveEdgeAudit: {
       "id": "fm-canonical-league-ownership",
       "type": "consumer-adapter",
       "status": "verified",
-      "source": "data-source/leagues canonical season and owner-registry canonical member bridge",
+      "source": "data-canonical/leagues canonical season and owner-registry canonical member bridge",
       "owner": "fantasy-management/_ai/scripts/canonical_league_ownership.py",
       "product": "Validated Fantasy Operations roster ownership snapshot",
       "consumers": [
@@ -1756,7 +1779,7 @@ productiveEdgeAudit: {
       "id": "fm-canonical-member-display",
       "type": "display-only",
       "status": "verified",
-      "source": "data-source/leagues/<LeagueID>/seasons/<Season>/members.json",
+      "source": "data-canonical/leagues/<LeagueID>/seasons/<Season>/members.json",
       "owner": "fantasy-management/_ai/scripts/operations_team_display.py",
       "product": "Operations team names and presentation abbreviations",
       "consumers": [
@@ -2063,7 +2086,7 @@ sourceFamilyCoverageAudit: {
         "league-finality-to-standings"
       ],
       "evidenceFiles": [
-        "public/requests/utils/general/CanonicalScheduleUtils.psm1",
+        "tools/schedule_archive.py",
         "tools/player_valuation_sources.py"
       ],
       "supported": "Canonical REG schedule supplies Bye Weeks and league finality inputs.",
@@ -2079,7 +2102,7 @@ sourceFamilyCoverageAudit: {
       "evidenceFiles": [
         "tools/nfl_source_data_lib/finality_materialize.py",
         "tools/derived_data_lib/week_finality.py",
-        "public/requests/RequestSchedule.ps1"
+        "tools/schedule_archive.py"
       ],
       "supported": "Canonical game finality contributes week-scoped finality and league lifecycle.",
       "remaining": "Direct Schedule and nfl-games publication, invalidations and canceled/postponed semantics need full consumer tracing."
@@ -2090,7 +2113,7 @@ sourceFamilyCoverageAudit: {
       "edgeIds": [],
       "evidenceFiles": [
         "tools/players_game_history.py",
-        "public/requests/RequestSchedule.ps1"
+        "tools/schedule_archive.py"
       ],
       "supported": "Legacy Tank01 boxscore Games.json publisher is retired under #347 G4; game history now uses canonical NFL facts.",
       "remaining": "Continue scanning for dormant legacy uses; retirement is not proof that all files in the repository are audited."
@@ -2567,7 +2590,7 @@ sourceFamilyCoverageAudit: {
         },
         {
           "file": "tools/matchup_context_app_publish.py",
-          "contains": "writer.put(\"Matchups.json\", matchups"
+          "contains": "writer.put(\"Matchups.json\", with_playoffs("
         },
         {
           "file": "tools/matchup_context_app_publish.py",
@@ -2701,3 +2724,58 @@ analysisSnapshotPolicy:
     - fantasy-management/_ai/**/*.py
     - fantasy-management/_ai/**/*.sh
     - src/**/*.ts
+
+# M5-2 (#1618): role gate. Consumers (App generators, PowerShell delivery chain, Fantasy Management) read only data-derived,
+# data-meta through loaders and their own delivery. Every direct read of data-canonical/** or data-source/** (including the path owners
+# canonical_routing, league_source_dir, DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT and the PowerShell Get-Data*Root) is a classified exception here.
+# The list may shrink, never grow without a reviewed entry; every entry names its removal condition. Test: tools/tests/test_consumer_role_gate.py.
+consumerRoleGate:
+  issue: 1618
+  step: M5-2
+  test: tools/tests/test_consumer_role_gate.py
+  consumerScope:
+    - tools/*_app_publish.py, tools/schedule_archive.py, tools/player_week_fantasy_refresh.py, tools/league_live_derived_refresh.py
+    - public/requests/** (PowerShell, without *RegressionTest.ps1)
+    - fantasy-management/** (Python and shell, without tests)
+  forbiddenRoots: [data-source/providers, data-source, data-canonical]
+  limits: >
+    Python files are scanned by AST (string constants outside docstrings, names of the path owners and one level of imports of tools modules that read themselves); PowerShell, shell and Fantasy Management
+    scripts only by literal scan. Paths assembled from parts are not detected. The producer-role ban on data-source/providers is checked only through the name heuristic provider+mapping in imports. Angular reads only public/data through DataApiService (angularDomainGuard).
+  producerRole:
+    approval: Robert, decision card 2026-12-25 (Issue 2021, critical gate change); scope = exactly these three Python materializer drivers, not the PowerShell adapters and not Fantasy Management scripts
+    meaning: >
+      A producer driver is a materialize-and-publish driver: a thin entry point that orchestrates Shared Derived materializers and renders App files from the resulting products (source loaders live in non-consumer tools modules). The role does not allow writing canonical facts into App files past a product; values for public/data keep coming from the products.
+      It is classified as producer, not as consumer, so it needs no exception. It stays inside the Source-to-Derived direction of ADR-037.
+    members:
+      - tools/players_app_publish.py
+      - tools/player_week_fantasy_refresh.py
+      - tools/league_live_derived_refresh.py
+    rules:
+      - The list is closed and pinned by tools/tests/test_consumer_role_gate.py; a new member needs a new approval.
+      - A member may read canonical facts only through the path owners (canonical_routing, data_roots) or through source loaders; it never spells data-canonical or data-source as a literal and never touches data-source/providers.
+      - A member is never also an exception entry.
+  exceptions:
+    fantasy-management/_ai/scripts/audit_player_signal_population_relevance.py:
+      category: fm-canonical-read
+      reason: "Population relevance audit; needs Name, Position and previous season from canonical roster rows (via canonical_nfl_membership_audit.py), which the nfl-roster-membership product (CanonicalPlayerID sets only) does not carry."
+      removal: "Removed together with canonical_nfl_membership_audit.py: when a Shared Derived product carries Name and Position per NFL roster entry and the audit reads it, or when the audit is retired."
+    fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py:
+      category: fm-canonical-read
+      reason: "Diagnostic reader of the two population audits; they need names, positions and the previous season from the canonical roster rows, which the nfl-roster-membership product (CanonicalPlayerID sets only) does not carry."
+      removal: "Removed when a Shared Derived product carries Name and Position per NFL roster entry and both audits read it, or when the audits are retired."
+    fantasy-management/_ai/scripts/resolve_fantasy_operations_materialization_trigger.py:
+      category: fm-trigger-path-list
+      reason: "Path-prefix list that names data-source/market as a materialization trigger; no file is read."
+      removal: "Removed when the trigger list names data-derived/market-observations only (#988 market-observations cutover)."
+    fantasy-management/league-economy/salary/simulation/salary_simulation.py:
+      category: fm-canonical-read
+      reason: "Frozen Salary analysis snapshot (Issue 879, protected by the G6 read classification): reads canonical identities, the NFL draft and the 2025 league rosters once to reproduce a dated analysis; it is not part of any pipeline and its output is not rebuilt."
+      removal: "Removed when the analysis is retired or re-run against products (player-id-bridge, league-rosters and a Shared Derived NFL-draft product); re-running it must not silently change the frozen snapshot, so it is deliberately not re-hung."
+    public/requests/utils/ConfigUtils.psm1:
+      category: config-path-owner
+      reason: "ConfigUtils owns the technical data-root paths (Get-DataSourceRoot, Get-DataCanonicalRoot); it reads no data."
+      removal: "Permanent: single PowerShell root owner (ADR-003, #788)."
+    fantasy-management/_ai/scripts/resolve_weekly_review_trigger.py:
+      category: fm-sync-witness
+      reason: "Fantasy Management Weekly Review trigger reads the source-owned full-refresh witness (data-source/_sync/league-refresh-witnesses, state feedback of the full League Source sync, id league-full-refresh-evidence). A witness is sync-process evidence, not a fact of any Shared Derived product, so a product replacement would only copy it."
+      removal: "Removed when the Weekly Review is dropped, or when it is activated and a Derived status product carries the full-refresh evidence so the trigger reads that product instead of the witness. Until then it stays a documented, justified residual exception (Opus review of Issue #2021, 2026-12-26)."

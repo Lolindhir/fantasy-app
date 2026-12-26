@@ -33,9 +33,9 @@ function Get-Ordinal {
 # ===========================================================================
 
 
-# Consumer read of the league-standings product (Issue #987, ADR-072): the App-shaped standings are rendered from the
-# persisted data-derived product by tools/league_standings_app_publish.py render, never read back from Standings.json.
-# Fails closed (missing tool, product or output).
+# Consumer read of the paired standings facts v2 and season-awards/history products (C4, ADR-101).
+# The Python render command validates their coherence; it never reads Standings.json as input.
+# Missing, legacy or contradictory siblings fail closed before League publication.
 function Get-LeagueStandingsProduct {
     param(
         [Parameter(Mandatory = $true)][string]$CanonicalLeagueID,

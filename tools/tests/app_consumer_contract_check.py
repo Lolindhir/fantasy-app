@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from app_delivery import Writer
-from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT
 from league_standings_sources import current_season, manifest, manifest_seasons
 import matchup_context_app_publish as matchup
 import season_statistics_app_publish as statistics
@@ -52,7 +52,7 @@ def run() -> None:
             else:
                 shutil.copy2(source, target)
 
-        league_source = Path(DATA_SOURCE_ROOT) / "leagues" / league
+        league_source = Path(DATA_CANONICAL_ROOT) / "leagues" / league
         copy(league_source / "manifest.json")
         for year in manifest_seasons(lineage):
             copy(league_source / "seasons" / str(year) / "league.json")
@@ -85,8 +85,7 @@ def run() -> None:
             print("Active PWF product not yet materialized; validating the retained published target.")
         copy(Path(DATA_DERIVED_ROOT) / "player-week-fantasy" / league /
              str(target_pwf["Season"]) / f"{int(target_pwf['Week']):02d}.json")
-        copy(Path(DATA_SOURCE_ROOT) / "nfl" / "identities" / "players.json")
-        copy(Path(DATA_SOURCE_ROOT) / "nfl" / "platform" / "sleeper" / "players.json")
+        copy(Path(DATA_DERIVED_ROOT) / "player-id-bridge" / f"{league}.json")
         pwf.materialize_app_player_week_fantasy(
             root, league, int(target_pwf["Season"]), int(target_pwf["Week"]),
             output_path=target / "PlayerWeekFantasy.json",

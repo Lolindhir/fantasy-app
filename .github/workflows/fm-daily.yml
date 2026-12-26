@@ -1,5 +1,5 @@
-name: FM • Pipeline • Daily
-run-name: "FM • Pipeline • Daily • ${{ github.event.head_commit.message || github.event.pull_request.title || github.event_name }}"
+name: Pipeline • FM Daily
+run-name: "${{ format('Pipeline • FM Daily · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && github.event.head_commit.message || github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || github.event_name) }}"
 
 # Daily Fantasy Operations chain (Issue #947, step S4 of #471), woken by the scheduler target fm-daily:
 #   providers    six external source refreshes as matrix legs (fail-fast: false); each leg publishes its own
@@ -23,6 +23,7 @@ on:
       - data-derived/player-valuation/**
       - data-meta/*/metadata.json
       - data-derived/league-drafts/*/*.json
+      - data-derived/league-player-population/*/*.json
       - fantasy-management/automation/input-materialization.json
       - fantasy-management/automation/external-signal-materialization.json
       - fantasy-management/automation/player-signal-materialization.json
@@ -104,7 +105,7 @@ jobs:
       reason: ${{ steps.trigger_gate.outputs.reason }}
     steps:
       - name: Checkout repository for trigger classification
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
@@ -207,6 +208,7 @@ jobs:
             fetch: |
               python -m tools.external_source.fantasy_football_calculator --skip-unchanged
             source_id: fantasy-football-calculator
+            quality_observation: data-source/providers/fantasy-football-calculator/observation.json
             content_path: data-source/market/adp/fantasy-football-calculator
             stage_paths: >-
               data-source/market/adp/fantasy-football-calculator
@@ -268,13 +270,13 @@ jobs:
             status_path: data-source/market/_status/sleeper.json
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -292,7 +294,10 @@ jobs:
           --source-id "${{ matrix.source_id }}"
           --workflow "${{ matrix.label }}"
           --trigger "${{ github.event_name }}"
+          --run-id "${{ github.run_id }}"
+          --run-attempt "${{ github.run_attempt }}"
           --content-path "${{ matrix.content_path }}"
+          --quality-observation "${{ matrix.quality_observation }}"
           --output "${{ matrix.status_path }}"
 
       - name: Commit and push updates
@@ -338,13 +343,13 @@ jobs:
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Setup Python
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 

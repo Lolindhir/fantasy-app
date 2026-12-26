@@ -28,6 +28,7 @@ interface IdentityDisplay {
     <button
       class="player-identity"
       [class.player-identity--comfortable]="density === 'comfortable'"
+      [class.player-identity--stacked]="layout === 'stacked'"
       type="button"
       [title]="player.Name"
       [disabled]="opening"
@@ -64,7 +65,7 @@ interface IdentityDisplay {
       min-width: 0;
     }
 
-    .player-identity-card {
+    .player-identity {
       display: grid;
       grid-template-columns: 34px minmax(0, 1fr);
       gap: 8px;
@@ -137,7 +138,7 @@ interface IdentityDisplay {
     }
 
     @media (max-width: 700px) {
-      .player-identity-card {
+      .player-identity {
         display: flex;
         width: 100%;
         height: 100%;
@@ -181,6 +182,47 @@ interface IdentityDisplay {
         height: 16px;
       }
     }
+
+    .player-identity.player-identity--stacked {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      align-content: center;
+      gap: 3px 6px;
+      height: auto;
+    }
+
+    .player-identity--stacked .player-identity-main,
+    .player-identity--stacked .player-identity-meta {
+      display: contents;
+    }
+
+    .player-identity--stacked .player-identity-main strong {
+      order: 0;
+      flex: 0 0 100%;
+      font-size: 0.86rem;
+    }
+
+    .player-identity--stacked .player-identity-picture {
+      order: 1;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+    }
+
+    .player-identity--stacked .player-identity-nfl-logo {
+      order: 2;
+      width: 20px;
+      height: 20px;
+    }
+
+    .player-identity--stacked .player-identity-position {
+      order: 3;
+    }
+
+    .player-identity--stacked .player-identity-meta > span:last-child {
+      display: none;
+    }
   `]
 })
 export class PlayerIdentityComponent {
@@ -193,14 +235,18 @@ export class PlayerIdentityComponent {
   @Input() player?: Player;
   /** Identity only; resolved on demand, reduced detail when it is not a current player. */
   @Input() identity?: PlayerIdentitySummary | ReducedPlayerIdentity;
+  /** Historical reference (ID plus name): the full detail when exactly one current player has that ID and name, else the reduced detail. */
+  @Input() reference?: ReducedPlayerIdentity;
   @Input() density: 'compact' | 'comfortable' = 'compact';
+  /** stacked: name on its own line, portrait, NFL logo and position chip in one row below (as in the Players list). */
+  @Input() layout: 'inline' | 'stacked' = 'inline';
 
   constructor() {
     this.destroyRef.onDestroy(() => (this.destroyed = true));
   }
 
   get display(): IdentityDisplay | undefined {
-    return this.player ?? this.identity;
+    return this.player ?? this.identity ?? this.reference;
   }
 
   shortName(p: { Name: string; NameShort?: string }): string {
@@ -219,11 +265,13 @@ export class PlayerIdentityComponent {
     event?.stopPropagation();
     if (this.opening) return;
     const target = this.identity;
-    if (!this.player && !target) return;
+    const ref = this.reference;
+    if (!this.player && !target && !ref) return;
     this.opening = true;
     try {
       if (this.player) await this.detail.openPlayer(this.player);
-      else await this.detail.openIdentity(target!);
+      else if (target) await this.detail.openIdentity(target);
+      else await this.detail.openReference(ref!);
     } finally {
       if (!this.destroyed) this.opening = false;
     }

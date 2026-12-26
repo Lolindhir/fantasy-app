@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data import league_teams_path  # noqa: E402
-from derived_data_lib.league_teams import LeagueTeamsError  # noqa: E402
+from derived_data_lib.product_errors import LeagueTeamsError  # noqa: E402
 from league_metadata import LeagueMetadataError, list_league_ids  # noqa: E402
 from app_delivery import Writer, load_json, warn  # noqa: E402
 

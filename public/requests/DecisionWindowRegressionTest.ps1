@@ -1,12 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-& "$PSScriptRoot\NflTeamRegistryRegressionTest.ps1"
-& "$PSScriptRoot\NflTeamKeyJoinRegressionTest.ps1"
-& "$PSScriptRoot\NflTeamsReadModelRegressionTest.ps1"
 & "$PSScriptRoot\LeagueWeekBoundaryRegressionTest.ps1"
-& "$PSScriptRoot\GameFinalityRegressionTest.ps1"
-& "$PSScriptRoot\NflByeWeekRegressionTest.ps1"
-& "$PSScriptRoot\CanonicalScheduleRegressionTest.ps1"
 # Preserve the productive Save-JsonFile semantic no-op and timestamp behavior
 # after deleting the legacy DecisionWindowUtils.psm1 compare/derivation module.
 Import-Module "$PSScriptRoot\utils\general\FileUtils.psm1" -ErrorAction Stop -Force

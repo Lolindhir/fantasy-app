@@ -14,6 +14,7 @@ import {
   hasLineupEfficiency,
   weeklyEfficiencyHighs
 } from '../../../../shared/utils/lineup-efficiency.util';
+import { availableFormatModes, formatWeekRow, playoffBestBallPoints, playoffBestBallValues } from '../../../../shared/utils/season-statistics-view.util';
 import {
   buildSeasonGrid,
   buildWeekTabs,
@@ -22,7 +23,7 @@ import {
   type WeeksSeasonOption
 } from '../../../../shared/utils/weeks-view.util';
 
-type SeasonGridMode = 'points' | 'efficiency';
+type SeasonGridMode = 'points' | 'efficiency' | 'bestball' | 'median';
 
 /** Stats > Weekly: points and lineup efficiency per team and week of a season (Issue #1621). Display only. */
 @Component({
@@ -128,11 +129,76 @@ export class WeeklyTabComponent {
       : new Set<string>();
   });
 
-  /** The efficiency view is only offered (and shown) when the season has generator values. */
-  readonly effectiveGridMode = computed<SeasonGridMode>(() =>
-    this.gridMode() === 'efficiency' && this.efficiencyAvailable() ? 'efficiency' : 'points');
+  /** Hypothetical views (Best Ball, Median) the season's statistics file can serve; empty without usable Formats (fail-soft). */
+  readonly formatModes = computed(() => availableFormatModes(this.data()?.statistics));
+  readonly bestBallAvailable = computed(() => this.formatModes().includes('BestBall'));
+  readonly medianAvailable = computed(() => this.formatModes().includes('Median'));
+
+  /** A view is only offered (and shown) when its data exists; everything else falls back to Points. */
+  readonly effectiveGridMode = computed<SeasonGridMode>(() => {
+    const mode = this.gridMode();
+    if (mode === 'efficiency' && this.efficiencyAvailable()) return 'efficiency';
+    if (mode === 'bestball' && this.bestBallAvailable()) return 'bestball';
+    if (mode === 'median' && this.medianAvailable()) return 'median';
+    return 'points';
+  });
+
+  readonly hypothetical = computed(() => this.effectiveGridMode() === 'bestball' || this.effectiveGridMode() === 'median');
+
+  /** Best Ball points with the would-be result, or the real points with the result against the weekly median. Null values stay "–". */
+  formatCell(teamID: number, week: number): { points: number | null; outcome: string | null; real: string | null; title: string } {
+    const mode = this.effectiveGridMode();
+    const stats = this.data()?.statistics;
+    const row = mode === 'bestball' ? formatWeekRow(stats, 'BestBall', week, teamID)
+      : mode === 'median' ? formatWeekRow(stats, 'Median', week, teamID) : null;
+    if (!row && mode === 'bestball') {
+      const playoff = playoffBestBallPoints(stats, week, teamID);
+      if (playoff != null) return { points: playoff, outcome: null, real: null, title: 'Best possible lineup of the full roster; hypothetical. No result is assigned in the playoffs.' };
+    }
+    if (!row) return { points: null, outcome: null, real: null, title: '' };
+    const result = mode === 'median' ? row.MedianResult : row.MatchupResult;
+    const median = row.LeagueMedian != null ? ` League median ${this.formatPoints(row.LeagueMedian)}.` : '';
+    return { points: row.Points, outcome: result, real: mode === 'median' ? row.MatchupResult : null, title: mode === 'median' ? `Result against the weekly league median.${median}` : 'Best possible lineup of the full roster; hypothetical.' };
+  }
 
   private readonly pointsFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+  /** True when the median result differs from the real matchup result (win became loss or the reverse). Missing values never count. */
+  medianFlipped(teamID: number, week: number): boolean {
+    const cell = this.formatCell(teamID, week);
+    const real = cell.real, median = cell.outcome;
+    return !!real && !!median && real !== median && (real === 'W' || real === 'L') && (median === 'W' || median === 'L');
+  }
+
+  /** Highest Best Ball score of a week (ties all marked); display only, from the published Best Ball mode. */
+  isBestBallHigh(teamID: number, week: number): boolean {
+    const stats = this.data()?.statistics;
+    const rows = (stats?.Formats?.Modes?.BestBall?.Weeks ?? []).find(item => item.Week === week)?.Teams ?? [];
+    const playoff = playoffBestBallValues(stats, week);
+    const values = playoff.length ? playoff : rows.map(item => item.Points).filter((value): value is number => value != null);
+    const mine = playoff.length ? playoffBestBallPoints(stats, week, teamID) : rows.find(item => item.TeamID === teamID)?.Points;
+    return mine != null && values.length > 0 && mine === Math.max(...values);
+  }
+
+  /**
+   * Season total of the shown weeks (regular season and playoffs) for the Points and Best Ball views; presentation sum only.
+   * Best Ball is null (shown as a dash) when a played week has no Best Ball value, so a partial total is never presented as complete.
+   */
+  seasonTotal(teamID: number): number | null {
+    const grid = this.seasonGrid();
+    const row = grid?.rows.find(item => item.teamID === teamID);
+    if (!grid || !row) return null;
+    const bestBall = this.effectiveGridMode() === 'bestball';
+    let sum = 0;
+    let any = false;
+    grid.weeks.forEach((week, index) => {
+      const real = row.cells[index].points;
+      const value = bestBall ? this.formatCell(teamID, week.week).points : real;
+      if (value != null) { sum += value; any = true; }
+      else if (bestBall && real != null) sum = Number.NaN;
+    });
+    return any && !Number.isNaN(sum) ? sum : null;
+  }
 
   isEfficiencyHigh(teamID: number, week: number): boolean {
     return this.efficiencyHighs().has(`${week}:${teamID}`);

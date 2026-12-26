@@ -4,7 +4,7 @@ file:
   path: public/data/WeeklyRecaps.json
   kind: generated-json-read-model
   generator: tools/weekly_recaps_app_publish.py
-  derivation: tools/derived_data_lib/weekly_recaps.py
+  derivation: tools/awards_materialize.py (paired shared recap core and weekly-awards projection, ADR-101)
   issue: 505
 
 contract:
@@ -60,8 +60,8 @@ contract:
 sourceOfTruth:
   finality: LeagueScoredWeek of the shared week-finality function (ADR-071, ADR-063 amendment); no published Matchups file is an input
   leagueScoring: data-source/leagues/nfl-reise/seasons/<season>/matchups/week-<week>.json StarterPoints/PlayerPoints
-  nflWeeklyIdentity: data-source/nfl/weekly-rosters/<season>/<week>.json
-  nflScores: data-source/nfl/schedules/<season>.json
+  nflWeeklyIdentity: data-canonical/nfl/weekly-rosters/<season>/<week>.json
+  nflScores: data-canonical/nfl/schedules/<season>.json
   appGameIdentity: derived_data_lib/nfl_schedule_games.py builds the stable app GameID, kickoff and NFL team IDs from canonical schedule and finality (no Schedule.json input)
   fantasyTeamOrdering: '#503 neutral All-Time Overall order; historical runs use cutoff-aware order'
   teamAwards: data-derived/team-week-performance/<CanonicalLeagueID>/<season>/<week:02d>.json
@@ -117,15 +117,16 @@ boundaries:
     UnsungHero (ties shared, State available or unavailable). With weekly-recap-v1 the field is
     absent. Counts and week lists across seasons live in PlayerAwardHistory.json. Carry Job and
     negative awards do not exist.
+  teamAwardPresentation: Optional App-only Presentation on each team award winner (Value, Unit, Detail; nullable strings) from same-commit catalogue templates. Raw numeric values and Shared Derived products are unchanged.
   teamAwards: >
     Best Manager and Best Coach are shared-derived TeamWeekPerformance facts
     projected without recalculation into finalized recap weeks (#355). Missing
     derived partitions do not block pre-existing KeyGames/KeyPlayers. A present
     but invalid finality, version, roster join or winner population fails
     closed rather than being reported as unavailable. Weekly player awards (#499)
-    are computed separately from the matchup facts. Existing League Live + RequestLeaguePublication
-    remain the sole App publisher; each scheduled rerun consumes newly
-    published Derived snapshots.
+    are selected by the unchanged model in the shared weekly-awards owner from canonical matchup and eligibility evidence.
+    League Live and Update History use the paired materializer and tools/weekly_recaps_app_publish.py;
+    RequestLeaguePublication only refreshes the archive index.
   statCorrections: >
     Finality does not mean immutable data. Later canonical scoring corrections may
     rematerialize WeeklyRecaps and legitimately change Key Game/Key Player rankings.

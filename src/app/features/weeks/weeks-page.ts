@@ -11,15 +11,19 @@ import { catchError, combineLatest, firstValueFrom, map, type Observable, of, sw
 import type { FantasyGameContextReadModel } from '../../core/models/fantasy-game-context.models';
 import type { NflScheduleReadModel } from '../../core/models/nfl-schedule.models';
 import { buildNflWeekChips, buildNflWeekView, resolveNflWeek, type NflGameTile } from '../../shared/utils/nfl-schedule-view.util';
+import { createNflGameStatusClockSignal } from '../../shared/utils/nfl-game-status-clock.util';
 import { DataService } from '../../core/services/data.service';
 import type { NFLTeam, PlayerIdentitySummary } from '../../core/models/player.models';
 import {
   type FantasyGameContextDialogData
 } from '../../shared/components/fantasy-game-context-dialog/fantasy-game-context-dialog';
+import { formatWeekRow } from '../../shared/utils/season-statistics-view.util';
 import { TeamIdentityComponent, type TeamIdentityElement } from '../../shared/components/team-identity/team-identity';
 import { SeasonScheduleDataService } from '../../shared/services/season-schedule-data.service';
 import { TeamSeasonService, teamsWithSeasonIdentity } from '../../shared/services/team-season.service';
 import { WeekRecapContentComponent } from '../../shared/components/week-recap-content/week-recap-content';
+import { weeklyRecapPlayerAwardGroups } from '../../core/models/weekly-recap.models';
+import type { PlayerAwardHistoryReadModel } from '../../core/models/player-award-history.models';
 import {
   buildPlayoffDisplayLabels,
   buildScheduleOverview,
@@ -90,6 +94,14 @@ export class WeeksPageComponent {
   readonly activeSeason = computed(() =>
     resolveWeeksSeason(this.seasonOptions(), this.pickedSeason() ?? this.requestedSeason()));
 
+  readonly historicalAwardScope = computed(() => {
+    const base = this.base();
+    const active = this.activeSeason();
+    return base && active && !active.isCurrent ? {
+      season: active.season, week: this.selectedWeek(), currentSeason: String(base.leagueData.league.Season), lookup: base.teamSeasons
+    } : null;
+  });
+
   private readonly seasonData = toSignal(
     toObservable(this.activeSeason).pipe(
       switchMap(option => {
@@ -146,28 +158,36 @@ export class WeeksPageComponent {
     const content = this.activeTab() === 'week' ? this.recap().content : null;
     if (!base || !content) return null;
     const roster = new Set(base.leagueData.rosterPlayerIds);
-    const awards = content.playerAwards;
-    const awardIDs = awards ? [...awards.MVP, ...awards.MatchupHero, ...awards.Heartbreaker, ...awards.UnsungHero]
-      .map(entry => entry.PlayerID) : [];
-    const ids = [...new Set([...content.players.map(player => player.PlayerID), ...awardIDs]
-      .filter((id): id is string => id !== null && roster.has(id)))];
-    return { content, ids };
+    const awardIDs = weeklyRecapPlayerAwardGroups(content.playerAwards)
+      .flatMap(group => group.entries.map(entry => entry.PlayerID));
+    const historical = this.activeSeason()?.isCurrent === false;
+    // Historical award winners are not current roster identities. Exclude
+    // those IDs from the current-identity request, including their key rows.
+    const candidates = historical
+      ? content.players.map(player => player.PlayerID).filter(id => !awardIDs.includes(id))
+      : [...content.players.map(player => player.PlayerID), ...awardIDs];
+    const ids = [...new Set(candidates.filter((id): id is string => id !== null && roster.has(id)))];
+    return { content, ids, historicalAwards: historical && awardIDs.some(id => id !== null) };
   });
 
   private readonly recapContext = toSignal(toObservable(this.recapRequest).pipe(
     switchMap(request => request ? this.dataService.getNflTeams().pipe(
       catchError(() => of([] as NFLTeam[])),
-      switchMap(nflTeams => (request.ids.length
-        ? this.dataService.getPlayerIdentitySummaries(request.ids, nflTeams).pipe(catchError(() => of([] as PlayerIdentitySummary[])))
-        : of([] as PlayerIdentitySummary[])).pipe(
-        map(identities => ({ request, nflTeams, identities: identities.filter(identity =>
-          request.ids.includes(identity.ID) && identities.filter(candidate => candidate.ID === identity.ID).length === 1) }))
-      ))
+      switchMap(nflTeams => combineLatest({
+        identities: request.ids.length
+          ? this.dataService.getPlayerIdentitySummaries(request.ids, nflTeams).pipe(catchError(() => of([] as PlayerIdentitySummary[])))
+          : of([] as PlayerIdentitySummary[]),
+        history: request.historicalAwards
+          ? this.dataService.getPlayerAwardHistory().pipe(catchError(() => of(null)))
+          : of(null as PlayerAwardHistoryReadModel | null)
+      }).pipe(map(({ identities, history }) => ({ request, nflTeams, history, identities: identities.filter(identity =>
+        request.ids.includes(identity.ID) && identities.filter(candidate => candidate.ID === identity.ID).length === 1) }))))
     ) : of(null))
   ), { initialValue: null });
 
   readonly nflTeams = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.nflTeams ?? [] : []);
   readonly recapPlayerIdentities = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.identities ?? [] : []);
+  readonly recapAwardHistory = computed(() => this.recapContext()?.request === this.recapRequest() ? this.recapContext()?.history ?? null : null);
 
   // NFL tab: separate schedule product, independent of the matchup validity logic.
   readonly pickedNflWeek = signal<number | null>(parseWeekParam(this.route.snapshot.queryParamMap.get('week')));
@@ -200,12 +220,13 @@ export class WeeksPageComponent {
     const schedule = this.nflSchedule();
     return schedule ? resolveNflWeek(schedule, this.pickedNflWeek(), this.activeOrNextWeek()) : null;
   });
+  private readonly nflStatusNow = createNflGameStatusClockSignal();
   readonly nflWeekView = computed(() => {
     const schedule = this.nflSchedule();
     const week = this.selectedNflWeek();
     const teams = this.nflTeamsForTab();
     if (!schedule || week === null || !teams) return null;
-    return buildNflWeekView(schedule, week, teams, this.contextForWeek(week));
+    return buildNflWeekView(schedule, week, teams, this.contextForWeek(week), undefined, this.nflStatusNow());
   });
 
   readonly firstPlayoffWeek = computed(() => this.weekTabs().find(tab => tab.isPlayoff)?.week ?? null);
@@ -257,7 +278,8 @@ export class WeeksPageComponent {
         fantasyMatchupId: matchupID,
         players: full.players ?? [],
         lineupEfficiency: recapWeek?.TeamPerformance ?? null,
-        pregameWinProbabilities: recapWeek?.WinProbabilities ?? null
+        pregameWinProbabilities: recapWeek?.WinProbabilities ?? null,
+        statistics: seasonData.statistics
       };
       const { FantasyGameContextDialogComponent } = await import('../../shared/components/fantasy-game-context-dialog/fantasy-game-context-dialog');
       if (!isCurrentSelection()) return;
@@ -286,7 +308,7 @@ export class WeeksPageComponent {
     if (tile.final && tile.awayScore !== null && tile.homeScore !== null) {
       return `${base}, ${tile.awayScore} to ${tile.homeScore}, final`;
     }
-    return tile.kickoffLabel ? `${base}, kickoff ${tile.kickoffLabel}` : `${base}, upcoming`;
+    return `${base}, ${tile.statusLabel}${tile.kickoffLabel ? `, kickoff ${tile.kickoffLabel}` : ''}`;
   }
 
   async openNflGame(gameId: string): Promise<void> {
@@ -381,6 +403,27 @@ export class WeeksPageComponent {
       ? `, winner ${names[winnerIndex]}`
       : matchup.state === 'final' && matchup.isTie ? ', tie' : '';
     return `${names[0] ?? 'Team'} ${result} ${names[1] ?? 'Team'}${outcome}${matchup.playoffLabel ? `, ${matchup.playoffLabel}` : ''}`;
+  }
+
+  /**
+   * Hypothetical Best Ball line of a final matchup (Issue #1948): the best possible lineups of both teams and whether the winner would differ.
+   * Display only; null without both product values, so nothing is ever shown as 0.
+   */
+  bestBallLine(week: number, matchup: WeekScoreboardMatchup): { scores: string; verdict: string } | null {
+    const stats = this.data()?.statistics;
+    if (!stats || matchup.state !== 'final' || matchup.participants.length !== 2) return null;
+    const rows = matchup.participants.map(participant => ({ participant, row: formatWeekRow(stats, 'BestBall', week, participant.teamID) }));
+    if (rows.some(item => item.row?.Points == null)) return null;
+    const [a, b] = rows;
+    const pa = a.row!.Points as number, pb = b.row!.Points as number;
+    const name = (item: typeof a) => item.participant.team?.TeamAbbr || this.teamLabel(item.participant.teamID, null);
+    const bestBallWinner = pa === pb ? null : pa > pb ? a : b;
+    const actualWinner = matchup.isTie ? null : rows.find(item => item.participant.isWinner) ?? null;
+    const same = bestBallWinner === actualWinner;
+    return {
+      scores: `${this.formatPoints(pa)} – ${this.formatPoints(pb)}`,
+      verdict: same ? 'same result' : bestBallWinner ? `${name(bestBallWinner)} would have won` : 'would have been a tie'
+    };
   }
 
   formatPoints(value: number | null | undefined): string {

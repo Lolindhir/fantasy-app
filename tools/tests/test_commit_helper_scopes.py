@@ -7,6 +7,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class CommitHelperScopeTest(unittest.TestCase):
+    def test_award_commit_labels_are_distinct(self):
+        helper = (ROOT / ".github/scripts/Invoke-GeneratedDataCommit.ps1").read_text(encoding="utf-8")
+        for pattern, label in (("^data-derived/season-awards/", "SeasonAwards derived"),
+                               ("^data-derived/weekly-awards/", "WeeklyAwards derived"),
+                               (r"/AwardCatalog\.json$", "AwardCatalog")):
+            self.assertIn(f'"{pattern}" {{ return "{label}" }}', helper)
+
     def test_workflow_scopes_are_accepted_by_commit_helper(self):
         helper = (ROOT / ".github/scripts/Invoke-GeneratedDataCommit.ps1").read_text(encoding="utf-8")
         match = re.search(r"\[ValidateSet\((.*?)\)\]", helper, re.DOTALL)

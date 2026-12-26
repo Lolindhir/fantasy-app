@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
 from historical_fantasy_scoring import read_json
 from players_league_scoring import SleeperIdentityResolver
 from players_population import app_fantasy_position, sized_headshot
@@ -69,8 +69,8 @@ class LeaguePlayerReferenceResolver:
     @classmethod
     def from_repo(cls, root: Any) -> "LeaguePlayerReferenceResolver":
         identity = SleeperIdentityResolver.from_repo(root)
-        profiles = read_json(root / DATA_SOURCE_ROOT / "nfl/player-profiles/nflverse.json")
-        sleeper = read_json(root / DATA_SOURCE_ROOT / "nfl/platform/sleeper/players.json")
+        profiles = read_json(canonical_routing.player_profiles_path(root))
+        sleeper = read_json(canonical_routing.sleeper_players_path(root))
         if profiles.get("SourceDataset") != "nflverse.players" or not isinstance(profiles.get("Records"), list):
             raise ValueError("Unexpected canonical NFL player profiles layout")
         if sleeper.get("SourceDataset") != "sleeper.players" or not isinstance(sleeper.get("Records"), list):
@@ -133,3 +133,58 @@ def player_refs(
 ) -> dict[str, dict[str, Any]]:
     hints = event_names or {}
     return {player_id: resolver(player_id, season, hints.get(player_id)) for player_id in sorted(set(player_ids))}
+
+
+def resolve_document(repo_root: Any, league_id: str) -> dict[str, Any]:
+    """The league-player-refs product document (Issue #2021): references of every Sleeper player in the canonical matchups of each season.
+
+    Reads canonical identities, profiles, the Sleeper snapshot and the canonical league matchups; deterministic, no clock.
+    """
+    from derived_data_lib.league_player_refs_product import PRODUCT, SCHEMA_VERSION
+    from league_matchup_roster_sources import list_matchup_weeks, load_week_rosters
+    from league_standings_sources import manifest, manifest_seasons
+
+    resolver = LeaguePlayerReferenceResolver.from_repo(repo_root)
+    seasons = manifest_seasons(manifest(repo_root, league_id))
+    ids_by_season: dict[int, set[str]] = {}
+    for season in seasons:
+        ids: set[str] = set()
+        for week in list_matchup_weeks(repo_root, league_id, season):
+            rosters = load_week_rosters(repo_root, league_id, season, week) or {}
+            for roster in rosters.values():
+                ids.update(roster.players)
+                ids.update(roster.starters)
+                ids.update(roster.points)
+        ids_by_season[season] = ids
+    owners: dict[str, set[str]] = {}
+    for sleeper_id, row in resolver.sleeper_players.items():
+        canonical = _clean(row.get("CanonicalPlayerID"))
+        if canonical:
+            owners.setdefault(canonical, set()).add(sleeper_id)
+    unique_owner = {canonical: next(iter(ids)) for canonical, ids in owners.items() if len(ids) == 1}
+
+    rows = []
+    canonical_ids: set[str] = set()
+    for season in seasons:
+        players = {pid: resolver.resolve(pid, season) for pid in sorted(ids_by_season[season])}
+        canonical_ids.update(ref["CanonicalPlayerID"] for ref in players.values() if ref["CanonicalPlayerID"])
+        rows.append({"Season": season, "Players": players})
+    canonical: dict[str, dict[str, Any]] = {}
+    for canonical_id in sorted(canonical_ids):
+        profile = resolver.profiles.get(canonical_id)
+        sleeper_id = unique_owner.get(canonical_id)
+        valid = [season for season in seasons
+                 if sleeper_id is not None and resolver.resolve(sleeper_id, season)["CanonicalPlayerID"] == canonical_id]
+        ref = resolver.resolve(sleeper_id, valid[-1]) if valid else {}
+        canonical[canonical_id] = {
+            "SleeperPlayerID": sleeper_id,
+            "Name": _clean(profile.get("DisplayName")) if profile else None,
+            "Picture": sized_headshot(_clean(profile.get("Headshot"))) if profile else None,
+            "Position": _clean(profile.get("Position")) if profile else None,
+            "LatestTeam": _clean(profile.get("LatestTeam")) if profile else None,
+            "Seasons": valid,
+            "RefName": ref.get("Name"),
+            "RefPicture": ref.get("Picture"),
+        }
+    return {"Product": PRODUCT, "SchemaVersion": SCHEMA_VERSION, "CanonicalLeagueID": league_id,
+            "Seasons": rows, "Canonical": canonical}

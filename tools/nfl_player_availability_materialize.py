@@ -14,8 +14,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import canonical_routing  # noqa: E402
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT  # noqa: E402
 from derived_data_lib.nfl_player_availability import PRODUCT, derive_nfl_player_availability  # noqa: E402
+from identity_resolver import player_tokens  # noqa: E402
 
 EXIT_DIFFERENT = 3
 
@@ -23,7 +25,9 @@ EXIT_DIFFERENT = 3
 def _load(path: Path) -> dict:
     if not path.is_file():
         raise ValueError(f"Input unavailable: {path}")
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+    payload = resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
     if not isinstance(payload, dict):
         raise ValueError(f"Input not an object: {path}")
     return payload
@@ -35,6 +39,18 @@ def _weeks(directory: Path) -> dict[int, dict]:
     return {int(p.stem): _load(p) for p in sorted(directory.glob("*.json")) if p.stem.isdigit()}
 
 
+def _snap_weeks(repo_root: Path, season: int) -> dict[int, dict]:
+    # #1618 M4a: the snap-counts family lives under data-canonical; the owner checks the route.
+    return {int(p.stem): _load(p) for p in canonical_routing.week_partition_files(
+        repo_root, canonical_routing.SNAP_DATASET, season) if p.stem.isdigit()}
+
+
+def _stats_weeks(repo_root: Path, season: int) -> dict[int, dict]:
+    # #1618 M4a-2: the player-stats family lives under data-canonical; the owner checks the route.
+    return {int(p.stem): _load(p) for p in canonical_routing.week_partition_files(
+        repo_root, canonical_routing.STATS_DATASET, season) if p.stem.isdigit()}
+
+
 def serialize(document: dict) -> str:
     """Header fields indented, one record per line: reviewable diffs at a bounded size."""
     head = {k: v for k, v in document.items() if k != "Records"}
@@ -44,21 +60,15 @@ def serialize(document: dict) -> str:
     return body[:-2] + ",\n" + records + "\n}\n"
 
 
-def pfr_tokens(nfl: Path) -> dict[str, list[str]]:
+def pfr_tokens(repo_root: Path) -> dict[str, list[str]]:
     """CanonicalPlayerID -> sorted PFR tokens (IDs.PFR plus IDAliases.PFR) from the canonical identities."""
-    tokens: dict[str, list[str]] = {}
-    for player in _load(nfl / "identities" / "players.json").get("Players", []):
-        own = {player.get("IDs", {}).get("PFR"), *(player.get("IDAliases", {}).get("PFR") or [])}
-        own = {t for t in own if isinstance(t, str) and t}
-        if own and player.get("CanonicalPlayerID"):
-            tokens[player["CanonicalPlayerID"]] = sorted(own)
-    return tokens
+    return player_tokens(_load(canonical_routing.identities_path(repo_root, "players.json")), "PFR")
 
 
 def participation_plays(nfl: Path, season: int) -> dict[str, dict[str, int]]:
     """GameID -> CanonicalPlayerID -> plays from the compact participation Source projection (empty when the season has none)."""
-    path = nfl / "participation" / f"{season}.json"
-    if not path.is_file():
+    path = canonical_routing.existing_season_partition(nfl.parent.parent, canonical_routing.PARTICIPATION_DATASET, season)
+    if path is None:
         return {}
     return {g["GameID"]: {p: int(n) for p, n in g.get("Players", {}).items()} for g in _load(path).get("Games", [])}
 
@@ -70,12 +80,13 @@ def build(repo_root: Path, season: int, derived_root: Path | None = None) -> dic
     return derive_nfl_player_availability(
         season,
         injuries=_load(injury_path) if injury_path.is_file() else None,
-        rosters=_weeks(nfl / "weekly-rosters" / str(season)),
-        snap_counts=_weeks(nfl / "snap-counts" / str(season)),
-        player_stats=_weeks(nfl / "player-stats" / str(season)),
-        schedule=_load(nfl / "schedules" / f"{season}.json"),
-        finality=_load(nfl / "game-finality" / f"{season}.json"),
-        player_pfr_tokens=pfr_tokens(nfl),
+        rosters={int(p.stem): _load(p) for p in canonical_routing.week_partition_files(
+            repo_root, canonical_routing.ROSTER_DATASET, season) if p.stem.isdigit()},
+        snap_counts=_snap_weeks(repo_root, season),
+        player_stats=_stats_weeks(repo_root, season),
+        schedule=_load(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)),
+        finality=_load(canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)),
+        player_pfr_tokens=pfr_tokens(repo_root),
         participation_plays=participation_plays(nfl, season),
     )
 
@@ -96,9 +107,9 @@ def materialize(repo_root: Path, season: int, *, out_root: Path | None = None, w
     }
 
 
-def _has_roster_status(season_dir: Path) -> bool:
+def _has_roster_status(repo_root: Path, season: int) -> bool:
     """A roster season is a signal source only when its status column is populated (older seasons carry no status)."""
-    first = next(iter(sorted(season_dir.glob("*.json"))), None)
+    first = next(iter(canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, season)), None)
     return first is not None and any(r.get("Status") is not None for r in _load(first).get("Records", []))
 
 
@@ -108,11 +119,11 @@ def discover_seasons(repo_root: Path, derived_root: Path | None = None) -> list[
     derived = derived_root or (repo_root / DATA_DERIVED_ROOT)
     injury = {int(p.stem) for p in (derived / "nfl-injuries").glob("*.json") if p.stem.isdigit()}
     rostered = {
-        int(p.name) for p in ((nfl / "weekly-rosters").iterdir() if (nfl / "weekly-rosters").is_dir() else ())
-        if p.name.isdigit() and _has_roster_status(p)
+        int(p.name) for p in canonical_routing.week_partition_family_seasons(repo_root, canonical_routing.ROSTER_DATASET)
+        if p.name.isdigit() and _has_roster_status(repo_root, int(p.name))
     }
-    scheduled = {int(p.stem) for p in (nfl / "schedules").glob("*.json") if p.stem.isdigit()}
-    finals = {int(p.stem) for p in (nfl / "game-finality").glob("*.json") if p.stem.isdigit()}
+    scheduled = {int(p.stem) for p in canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET).glob("*.json") if p.stem.isdigit()}
+    finals = {int(p.stem) for p in canonical_routing.season_family_dir(repo_root, canonical_routing.FINALITY_DATASET).glob("*.json") if p.stem.isdigit()}
     seasons = sorted((injury | rostered) & scheduled & finals)
     if not seasons:
         raise ValueError("No NFL player availability seasons discovered")

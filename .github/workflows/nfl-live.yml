@@ -1,4 +1,5 @@
-name: APP • Pipeline • NFL Live
+name: Pipeline • NFL Live
+run-name: "${{ format('Pipeline • NFL Live · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 # NFL live chain (Issue #946, step S3 of #471), woken by the scheduler target nfl-live
 # (game-window mode: dense cadence only around NFL games, sparse idle cadence otherwise):
@@ -35,6 +36,7 @@ jobs:
   # the canonical schedule materialization in the finality job applies it to games that are not scored yet and
   # falls back to nflverse whenever evidence is missing. A failure here never blocks the chain.
   espn-schedule:
+    name: ESPN Kickoff Times
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -50,7 +52,7 @@ jobs:
 
       - name: Checkout repository (sparse, blobless)
         if: steps.gate.outputs.run == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
@@ -60,8 +62,8 @@ jobs:
           sparse-checkout: |
             /.github/scripts/
             /tools/
-            /data-source/leagues/*/manifest.json
-            /data-source/nfl/schedules/
+            /data-canonical/leagues/*/manifest.json
+            /data-canonical/nfl/schedules/
             /data-source/providers/espn/schedule/
 
       - name: Setup Python
@@ -80,6 +82,7 @@ jobs:
           python3 tools/espn_schedule_snapshot.py sync
 
   finality:
+    name: Game Finality
     needs: espn-schedule
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/sync-nfl-source-data.yml
@@ -90,6 +93,7 @@ jobs:
     secrets: inherit
 
   detect:
+    name: Detect Changes
     needs: finality
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -102,7 +106,7 @@ jobs:
       # which never reads the working tree. The checkout therefore materializes no data files; the
       # conservative fallbacks (missing/unfetchable base) are unchanged.
       - name: Checkout repository (sparse, blobless)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
@@ -133,8 +137,8 @@ jobs:
             finality=true; schedule=true; run=true
             reason="base commit $BASE could not be fetched; running conservatively"
           else
-            if [[ -n "$(git diff --name-only "$BASE" HEAD -- data-source/nfl/game-finality)" ]]; then finality=true; fi
-            if [[ -n "$(git diff --name-only "$BASE" HEAD -- data-source/nfl/schedules)" ]]; then schedule=true; fi
+            if [[ -n "$(git diff --name-only "$BASE" HEAD -- data-canonical/nfl/game-finality)" ]]; then finality=true; fi
+            if [[ -n "$(git diff --name-only "$BASE" HEAD -- data-canonical/nfl/schedules)" ]]; then schedule=true; fi
             if [[ "$finality" == "true" || "$schedule" == "true" ]]; then run=true; fi
             reason="finality_changed=$finality schedule_changed=$schedule since $BASE"
           fi
@@ -146,12 +150,14 @@ jobs:
           echo "- NFL Live: schedule publication run=$run, league wake=$finality ($reason)" >> "$GITHUB_STEP_SUMMARY"
 
   publish-schedule:
+    name: Publish Schedule
     needs: detect
     if: ${{ !cancelled() && needs.detect.outputs.run_schedule == 'true' }}
     uses: ./.github/workflows/update-games.yml
     secrets: inherit
 
   league:
+    name: Wake League Live
     needs: [detect, publish-schedule]
     if: ${{ !cancelled() && needs.detect.outputs.finality_changed == 'true' }}
     runs-on: ubuntu-latest
@@ -173,6 +179,7 @@ jobs:
   # current kickoff times. Compares canonical kickoffs with the ESPN scoreboard and only warns (annotation and
   # Job Summary); it writes nothing, never overrides the canonical schedule and never fails the chain.
   schedule-parity:
+    name: Schedule Parity
     needs: finality
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -181,15 +188,15 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository (sparse)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/
-            /data-source/nfl/schedules/
-            /data-source/leagues/*/manifest.json
+            /data-canonical/nfl/schedules/
+            /data-canonical/leagues/*/manifest.json
 
       - name: Compare canonical kickoff times with ESPN
         run: python3 tools/nfl_schedule_parity.py check

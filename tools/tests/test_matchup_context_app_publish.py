@@ -19,7 +19,8 @@ if str(TOOLS) not in sys.path:
 
 import matchup_context_app_publish as publish  # noqa: E402
 import app_delivery  # noqa: E402
-from app_delivery import Writer, history_matchup_seasons  # noqa: E402
+from app_delivery import Writer
+from league_season_index import history_matchup_seasons  # noqa: E402
 from derived_data_lib.matchup_context import MatchupContextError  # noqa: E402
 from matchup_context_materialize import CONTEXT_HISTORY, CURRENT, MATCHUPS  # noqa: E402
 
@@ -125,13 +126,19 @@ class CurrentTests(RepoCase):
 
 class HistoryTests(RepoCase):
     def make_season(self, season: int, status: str) -> None:
-        write_json(self.root / "data-source" / "leagues" / LEAGUE / "seasons" / str(season) / "league.json", {"Status": status})
+        """Register a season with its provider status in the persisted league-teams season index."""
+        path = self.root / "data-derived" / "league-teams" / f"{LEAGUE}.json"
+        document = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {
+            "Product": "league-teams", "CanonicalLeagueID": LEAGUE, "CurrentSeason": "2026", "Seasons": [],
+            "SeasonIndex": {"CanonicalLeagueID": LEAGUE, "CurrentCanonicalLeagueSeasonID": f"{LEAGUE}-2026", "Seasons": []}}
+        document["Seasons"].append({"Season": str(season), "Teams": []})
+        document["SeasonIndex"]["Seasons"].append({"Season": season, "Status": status})
+        write_json(path, document)
 
     def test_matchup_history_seasons_are_complete_earlier_seasons(self):
         for season, status in ((2024, "complete"), (2025, "complete"), (2026, "in_season"), (2023, "drafting")):
             self.make_season(season, status)
-        with mock.patch.object(app_delivery, "DATA_SOURCE_ROOT", "data-source"):
-            self.assertEqual([2024, 2025], history_matchup_seasons(self.root, LEAGUE, 2026))
+        self.assertEqual([2024, 2025], history_matchup_seasons(self.root, LEAGUE, 2026))
 
     def test_context_history_seasons_are_previous_plus_existing_files(self):
         write_json(self.data / "past_seasons" / "FantasyGameContext" / "FantasyGameContext_2023.json", {})
@@ -145,13 +152,22 @@ class HistoryTests(RepoCase):
             self.make_season(season, "complete")
         self.product(2025, MATCHUPS, {"Season": 2025})
         self.product(2025, CONTEXT_HISTORY, {"Season": 2025})
-        with mock.patch.object(app_delivery, "DATA_SOURCE_ROOT", "data-source"):
-            writer = Writer(self.root, NOW)
-            publish.write_history(self.root, LEAGUE, writer, NOW)
-            writer.finish()
+        writer = Writer(self.root, NOW)
+        publish.write_history(self.root, LEAGUE, writer, NOW)
+        writer.finish()
         self.assertEqual({"Old": True}, json.loads((self.data / "past_seasons" / "Matchups" / "Matchups_2024.json").read_text(encoding="utf-8")))
         self.assertTrue((self.data / "past_seasons" / "Matchups" / "Matchups_2025.json").is_file())
         self.assertTrue((self.data / "past_seasons" / "FantasyGameContext" / "FantasyGameContext_2025.json").is_file())
+
+class WithPlayoffsTests(RepoCase):
+    def test_playoffs_document_becomes_additive_block_without_identity_keys(self):
+        self.product(2025, "playoffs.json", {"Product": "x", "CanonicalLeagueID": LEAGUE, "Season": 2025, "Format": {"RoundCount": 2}, "Series": []})
+        out = publish.with_playoffs(self.root, LEAGUE, 2025, {"Season": 2025})
+        self.assertEqual({"Format": {"RoundCount": 2}, "Series": []}, out["Playoffs"])
+        self.assertEqual(2025, out["Season"])
+
+    def test_missing_playoffs_document_keeps_plain_matchups(self):
+        self.assertEqual({"Season": 2025}, publish.with_playoffs(self.root, LEAGUE, 2025, {"Season": 2025}))
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@ import type {
   MatchupCompletionState,
   MatchupStage,
   MatchupWeekReadModel,
-  MatchupsReadModel
+  MatchupsReadModel,
+  PlayoffSeries
 } from '../../core/models/matchup.models';
 import type { WeeklyRecapsReadModel } from '../../core/models/weekly-recap.models';
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
@@ -16,7 +17,6 @@ import {
   buildWeekTabs,
   buildWeeksSeasonOptions,
   parseWeekParam,
-  playoffMatchupLabel,
   resolveDefaultWeek,
   resolveSelectedWeek,
   resolveWeeksSeason,
@@ -198,87 +198,40 @@ describe('weeks view util', () => {
     });
   });
 
-  describe('playoff matchup labels', () => {
-    const playoff = (bracket: string | null, round: number | null, total: number | null, placement: number | null,
-                     leg = 1, legs = 1): FantasyMatchupReadModel => ({
-      ...matchup('p', [1, 100], [2, 90]),
-      Bracket: bracket, PlayoffRound: round, PlayoffRoundCount: total, PlayoffPlacement: placement,
-      PlayoffRoundWeek: leg, PlayoffRoundWeeks: legs
+  describe('playoff display labels from the published series', () => {
+    const seriesOf = (match: number, round: number, title: string, weeks: number[], side: 'winners' | 'losers' = 'winners'): PlayoffSeries => ({
+      BracketSide: side, Match: match, Round: round, RoundCount: 2, RoundWeeks: weeks, Category: 'championship', Title: title,
+      ShortTitle: title, RoundTitle: title, Placement: null, OverallPlaces: null, Participants: [],
+      Legs: weeks.map(week => ({ Week: week, FantasyMatchupID: `m-${side}-${match}-${week}`, CompletionState: 'final' as const, Points: [1, 2] as [number, number] })),
+      Totals: [null, null], LeaderTeamID: null, Margin: null, State: 'final', WinnerTeamID: null, LoserTeamID: null,
+      SeriesWinProbability: null, SeriesWinProbabilityRaw: null, SeriesWinProbabilityIsDeterministic: null
+    });
+    const withSeries = (all: PlayoffSeries[]): MatchupsReadModel =>
+      ({ ...model([]), Playoffs: { SchemaVersion: 1, Format: null, Byes: [], Series: all } });
+
+    it('uses the published title, numbers repeated titles of one round and adds the leg', () => {
+      const labels = buildPlayoffDisplayLabels(withSeries([
+        seriesOf(2, 1, 'Semifinal', [14, 15]), seriesOf(1, 1, 'Semifinal', [14, 15]), seriesOf(3, 2, 'Final', [16, 17])
+      ]));
+      expect(labels.get('14:m-winners-1-14')).toBe('Semifinal I · 1/2');
+      expect(labels.get('15:m-winners-2-15')).toBe('Semifinal II · 2/2');
+      expect(labels.get('17:m-winners-3-17')).toBe('Final · 2/2');
     });
 
-    it('distinguishes finals, placement, semifinal and quarterfinal across configured round counts', () => {
-      expect(playoffMatchupLabel(playoff('championship', 2, 2, 1, 1, 2))).toBe('Final · 1/2');
-      expect(playoffMatchupLabel(playoff('championship', 2, 2, 1, 2, 2))).toBe('Final · 2/2');
-      expect(playoffMatchupLabel(playoff('placement', 2, 2, 3, 2, 2))).toBe('3rd place · 2/2');
-      expect(playoffMatchupLabel(playoff('placement', 2, 3, 5))).toBe('5th place');
-      expect(playoffMatchupLabel(playoff('championship', 1, 2, null))).toBe('Semifinal');
-      expect(playoffMatchupLabel(playoff('championship', 1, 3, null))).toBe('Quarterfinal');
-      expect(playoffMatchupLabel(playoff('championship', 2, 3, null))).toBe('Semifinal');
-      expect(playoffMatchupLabel(playoff('consolation', 1, 2, 1))).toBe('Consolation');
+    it('shows no leg for a one-week series and never guesses without a published title', () => {
+      const untitled = { ...seriesOf(4, 1, 'x', [14]), Title: null };
+      const labels = buildPlayoffDisplayLabels(withSeries([seriesOf(1, 1, 'Quarterfinal', [14]), untitled]));
+      expect(labels.get('14:m-winners-1-14')).toBe('Quarterfinal');
+      expect(labels.has('14:m-winners-4-14')).toBeFalse();
+      expect(buildPlayoffDisplayLabels(null).size).toBe(0);
     });
 
-    it('never guesses a label from absent or inconsistent playoff provenance', () => {
-      expect(playoffMatchupLabel(matchup('legacy', [1, 100], [2, 90]))).toBeNull();
-      expect(playoffMatchupLabel(playoff('unclassified', null, null, null))).toBeNull();
-      expect(playoffMatchupLabel(playoff('placement', 2, 2, null))).toBeNull();
-      expect(playoffMatchupLabel(playoff('championship', 1, null, null))).toBeNull();
-      expect(playoffMatchupLabel(playoff('championship', 3, 2, null))).toBeNull();
-    });
-  });
-
-  describe('stable playoff fixture ordinals', () => {
-    const semifinal = (id: string, a: number, b: number, leg: number): FantasyMatchupReadModel => ({
-      ...matchup(id, [a, 100], [b, 90], 'final', a),
-      Bracket: 'championship', PlayoffRound: 1, PlayoffRoundCount: 2,
-      PlayoffPlacement: null, PlayoffRoundWeek: leg, PlayoffRoundWeeks: 2
-    });
-
-    it('numbers distinct semifinals by first known fixture order and preserves their identity in leg two', () => {
-      const season = model([
-        week(14, 'playoffs', 'final', [
-          semifinal('first-leg-a', 2, 4, 1),
-          semifinal('first-leg-b', 3, 1, 1)
-        ]),
-        week(15, 'playoffs', 'final', [
-          semifinal('second-leg-b', 1, 3, 2),
-          semifinal('second-leg-a', 4, 2, 2)
-        ])
-      ]);
+    it('feeds the scoreboard and the schedule overview identically', () => {
+      const season = withSeries([seriesOf(1, 1, 'Semifinal', [14])]);
+      const weekModel = week(14, 'playoffs', 'final', [matchup('m-winners-1-14', [1, 100], [2, 90], 'final', 1)]);
       const labels = buildPlayoffDisplayLabels(season);
-      expect(labels.get('14:first-leg-a')).toBe('Semifinal I · 1/2');
-      expect(labels.get('14:first-leg-b')).toBe('Semifinal II · 1/2');
-      expect(labels.get('15:second-leg-b')).toBe('Semifinal II · 2/2');
-      expect(labels.get('15:second-leg-a')).toBe('Semifinal I · 2/2');
-      const overview = buildScheduleOverview(season, [], false);
-      expect(overview.played[0].matchups.map(m => m.playoffLabel)).toEqual([
-        'Semifinal II · 2/2', 'Semifinal I · 2/2'
-      ]);
-      expect(buildWeekScoreboard(season.Weeks[1], [], labels).map(m => m.playoffLabel))
-        .toEqual(overview.played[0].matchups.map(m => m.playoffLabel));
-    });
-
-    it('does not number a single two-week fixture or invent labels for unknown pairings', () => {
-      const known = semifinal('one', 1, 2, 1);
-      const secondLeg = semifinal('two', 2, 1, 2);
-      const unknown = { ...semifinal('unknown', 0, 0, 1), Bracket: 'unclassified' };
-      const missingPair = semifinal('missing-pair', 3, 0, 1);
-      const season = model([
-        week(14, 'playoffs', 'final', [known, unknown, missingPair]),
-        week(15, 'playoffs', 'final', [secondLeg])
-      ]);
-      const labels = buildPlayoffDisplayLabels(season);
-      expect(labels.get('14:one')).toBe('Semifinal · 1/2');
-      expect(labels.get('15:two')).toBe('Semifinal · 2/2');
-      expect(labels.get('14:unknown')).toBeUndefined();
-      expect(labels.get('14:missing-pair')).toBe('Semifinal · 1/2');
-    });
-
-    it('does not conflate distinct bracket types or playoff rounds', () => {
-      const final = { ...semifinal('final', 1, 2, 1), PlayoffRound: 2, PlayoffPlacement: 1 };
-      const third = { ...semifinal('third', 3, 4, 1), Bracket: 'placement', PlayoffRound: 2, PlayoffPlacement: 3 };
-      const labels = buildPlayoffDisplayLabels(model([week(16, 'playoffs', 'final', [final, third])]));
-      expect(labels.get('16:final')).toBe('Final · 1/2');
-      expect(labels.get('16:third')).toBe('3rd place · 1/2');
+      expect(buildWeekScoreboard(weekModel, [], labels)[0].playoffLabel).toBe('Semifinal');
+      expect(buildWeekScoreboard(weekModel, [])[0].playoffLabel).toBeNull();
     });
   });
 

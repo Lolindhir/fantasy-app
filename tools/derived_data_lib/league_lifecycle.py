@@ -2,9 +2,9 @@
 
 Reads the canonical facts the lifecycle model needs and calls the model chosen in data-meta (Models.Lifecycle):
 
-* ``data-source/leagues/<league>/seasons/<season>/league.json``  provider status and settings
+* ``data-canonical/leagues/<league>/seasons/<season>/league.json``  provider status and settings
 * ``data-derived/league-drafts/<league>/<season>.json``          drafts of the season (product, not Drafts.json)
-* ``data-source/nfl/schedules`` + ``game-finality``                regular-season kickoffs and final games (the Schedule.json derivation of tools/schedule_archive.py, not Schedule.json)
+* ``data-canonical/nfl/schedules`` + ``game-finality``                regular-season kickoffs and final games (the Schedule.json derivation of tools/schedule_archive.py, not Schedule.json)
 * ``week_finality``                                               FinalScoredWeek and LastLeagueWeek
 * ``data-meta/<league>/metadata.json``                            Cap Deadline, buffer and the model choice
 
@@ -13,24 +13,22 @@ status is guessed. Contract: ``league-lifecycle.yaml``.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import LifecycleError  # noqa: F401 (re-export, read-free module)
+
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_DERIVED_ROOT, league_source_dir
 from league_metadata import LeagueMetadataError, data_meta_root, load_league_metadata, model_for, season_entry
-from derived_data_lib.nfl_schedule_games import ScheduleArchiveError, build_schedule
+from derived_data_lib.nfl_schedule_canonical import ScheduleArchiveError, build_schedule
 
 from .models.lifecycle.v1 import Facts, Game
 from .models.registry import UnknownModelError, get_model
 from .week_finality import WeekFinalityError, resolve_week_finality
 
 UTC = timezone.utc
-
-
-class LifecycleError(ValueError):
-    """Missing or contradicting lifecycle input (fail closed)."""
 
 
 def _read(path: Path, what: str) -> Any:
@@ -79,7 +77,7 @@ def load_facts(repo_root: Path, league_id: str, season: int) -> tuple[Any, Facts
         raise LifecycleError(str(exc)) from exc
     cap_deadline = parse_instant(entry["CapDeadline"], "CapDeadline") if "CapDeadline" in entry else None
 
-    league_path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    league_path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     league = _read(league_path, "Canonical league source")
     if league.get("CanonicalLeagueID") != league_id or str(league.get("Season")) != str(season):
         raise LifecycleError(f"Canonical league source {league_path} belongs to another league or season")

@@ -547,9 +547,9 @@ def verify_publication_commit(
     allowed = (
         "public/data/", f"{DATA_DERIVED_ROOT}/player-week-fantasy/",
         f"{DATA_DERIVED_ROOT}/team-week-performance/", f"{DATA_DERIVED_ROOT}/league-transactions/",
-        f"{DATA_DERIVED_ROOT}/league-drafts/",
+        f"{DATA_DERIVED_ROOT}/league-drafts/", f"{DATA_DERIVED_ROOT}/weekly-awards/",
     ) if scope == "league" else (
-        "public/data/", f"{DATA_DERIVED_ROOT}/league-standings/",
+        "public/data/", f"{DATA_DERIVED_ROOT}/league-standings/", f"{DATA_DERIVED_ROOT}/season-awards/",
     )
     if any(not v["filename"].startswith(allowed) for v in files):
         reasons.add("commit-files-outside-writer-scope")

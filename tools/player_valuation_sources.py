@@ -23,7 +23,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
+import canonical_routing  # noqa: E402
+from data_roots import DATA_SOURCE_ROOT, league_source_dir  # noqa: E402
 from derived_data_lib.player_valuation import GameRef, PlayerBasis  # noqa: E402
 from historical_fantasy_scoring import read_json  # noqa: E402
 from nfl_source_data_lib.teams import NflTeamRegistry  # noqa: E402
@@ -65,7 +66,7 @@ class SeasonSource:
 
 
 def league_manifest(repo_root: Path, league_id: str) -> dict[str, Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "manifest.json"
+    path = league_source_dir(repo_root) / league_id / "manifest.json"
     if not path.is_file():
         raise SourceError(f"League manifest missing: {path}")
     return read_json(path)
@@ -80,7 +81,7 @@ def current_season(manifest: dict[str, Any]) -> int:
 
 
 def team_count(repo_root: Path, league_id: str, season: int) -> int:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     count = (read_json(path).get("Settings") or {}).get("num_teams")
     if isinstance(count, bool) or not isinstance(count, int) or count < 1:
         raise SourceError(f"Settings.num_teams must be a positive integer in {path}")
@@ -89,7 +90,7 @@ def team_count(repo_root: Path, league_id: str, season: int) -> int:
 
 def team_bye_weeks(repo_root: Path, season: int) -> dict[str, int]:
     """Canonical team -> bye week (the single REG week without a game); port of Get-CanonicalNflTeamByeWeeks."""
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     if not path.is_file():
         raise SourceError(f"Canonical NFL schedule is required for bye weeks: {path}")
     schedule = read_json(path)
@@ -120,13 +121,14 @@ def team_bye_weeks(repo_root: Path, season: int) -> dict[str, int]:
 def _roster_records(repo_root: Path, season: int) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Season roster records plus each CanonicalPlayerID's team in the latest weekly roster."""
     nfl = repo_root / DATA_SOURCE_ROOT / "nfl"
-    path = nfl / "rosters" / f"{season}.json"
-    if not path.is_file():
-        raise SourceError(f"Canonical NFL roster missing for {season}: {path}")
+    path = canonical_routing.existing_season_partition(
+        repo_root, canonical_routing.SEASON_ROSTER_DATASET, season)
+    if path is None:
+        raise SourceError(f"Canonical NFL roster missing for {season}")
     records = list(read_json(path)["Records"])
     final_team: dict[str, str] = {}
-    weekly_dir = nfl / "weekly-rosters" / str(season)
-    for weekly_path in sorted(weekly_dir.glob("*.json"), key=lambda p: int(p.stem)) if weekly_dir.is_dir() else []:
+    for weekly_path in sorted(canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, season),
+                              key=lambda p: int(p.stem)):
         for record in read_json(weekly_path)["Records"]:
             records.append(record)
             if record.get("GameType", "REG") == "REG" and record.get("Team"):

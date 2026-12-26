@@ -15,7 +15,11 @@ README = DERIVED / "README.md"
 WORKFLOWS = ROOT / ".github" / "workflows"
 # Own materializer with consistency guard and its own tests; not part of the restore probe (Issue #1519; team-cap-outlook is a
 # current-season snapshot of the live rosters, Issue #1571; team-injury-impact depends on the current PlayerWeekFantasy partition, Issue #1584).
-OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact"})
+# First-fill exception of #1672 C2b is complete: both awards products are published.
+# league-draft-review (Issue #2030): contract and materializer exist since PR 1, the writer step and first publication follow in PR 2.
+PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset()
+
+OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact", "league-trade-review", "league-draft-review", "league-player-population", "nfl-roster-membership"})
 
 
 def _readme_rows() -> dict[str, tuple[str, str, list[str]]]:
@@ -35,7 +39,7 @@ class DataDerivedInventoryTests(unittest.TestCase):
         dirs = {p.name for p in DERIVED.iterdir() if p.is_dir()}
         rows = set(_readme_rows())
         self.assertFalse(dirs - rows)
-        self.assertFalse(rows - dirs)
+        self.assertFalse((rows - dirs) - PENDING_FIRST_PUBLICATION)
 
     def test_contract_materializer_and_writer_workflows_exist(self):
         for product, (contract, materializer, writers) in _readme_rows().items():

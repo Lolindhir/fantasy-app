@@ -128,7 +128,7 @@ class PlayoffCutoffTests(unittest.TestCase):
             compute(13, spec={"PlayoffStartWeek": 14, "PlayoffRoundType": 99, "PlayoffRoundCount": 2})
 
     def test_2024_actual_one_week_bracket_and_byes(self):
-        season_dir = ROOT / "data-source" / "leagues" / "nfl-reise" / "seasons" / "2024"
+        season_dir = ROOT / "data-canonical" / "leagues" / "nfl-reise" / "seasons" / "2024"
         league = json.loads((season_dir / "league.json").read_text(encoding="utf-8"))
         winners = json.loads((season_dir / "winners-bracket.json").read_text(encoding="utf-8"))
         rosters = json.loads((season_dir / "rosters.json").read_text(encoding="utf-8"))
@@ -145,7 +145,7 @@ class PlayoffCutoffTests(unittest.TestCase):
         self.assertEqual(2, sum(bool(x["DirectSeed"]) for g in round2 for x in g["Participants"]))
 
     def test_2025_actual_two_week_first_leg_does_not_leak(self):
-        season_dir = ROOT / "data-source" / "leagues" / "nfl-reise" / "seasons" / "2025"
+        season_dir = ROOT / "data-canonical" / "leagues" / "nfl-reise" / "seasons" / "2025"
         league = json.loads((season_dir / "league.json").read_text(encoding="utf-8"))
         winners = json.loads((season_dir / "winners-bracket.json").read_text(encoding="utf-8"))
         losers = json.loads((season_dir / "losers-bracket.json").read_text(encoding="utf-8"))
@@ -162,7 +162,7 @@ class PlayoffCutoffTests(unittest.TestCase):
         self.assertIsNone(finale["WinnerCanonicalLeagueRosterID"])
 
     def test_2026_current_projected_seeds_stay_unknown(self):
-        season_dir = ROOT / "data-source" / "leagues" / "nfl-reise" / "seasons" / "2026"
+        season_dir = ROOT / "data-canonical" / "leagues" / "nfl-reise" / "seasons" / "2026"
         league = json.loads((season_dir / "league.json").read_text(encoding="utf-8"))
         winners = json.loads((season_dir / "winners-bracket.json").read_text(encoding="utf-8"))
         losers = json.loads((season_dir / "losers-bracket.json").read_text(encoding="utf-8"))

@@ -22,6 +22,7 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 from data_roots import data_source_dir  # noqa: E402
+import canonical_routing  # noqa: E402
 from external_source.identity import MappingIndex, PROVIDER_MAPPINGS_RELATIVE  # noqa: E402
 from external_source import market_observations as market  # noqa: E402
 from external_source.registry import get_dataset, load_registry  # noqa: E402
@@ -129,7 +130,7 @@ def plan_partitions(
             "RendererVersion": candidate["RendererVersion"],
             "ProductAdapterVersion": PRODUCT_ADAPTER_VERSION,
             "SeasonScheduleFile": (
-                data_source_dir(repo_root) / "nfl" / "schedules" / f"{season}.json"
+                canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
             ).relative_to(repo_root).as_posix(),
             "IdentityProviderKey": dataset["identity"]["providerKey"],
             "SourceEvidenceMode": candidate["HistoryMode"],

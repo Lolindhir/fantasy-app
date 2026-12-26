@@ -23,6 +23,7 @@ import sys
 from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing
 from derived_data_lib.nfl_game_detail import build_nfl_game_detail
 from nfl_pbp_metric_field_audit import audit as audit_source
 
@@ -73,7 +74,7 @@ def _stats_baseline(repo: Path, index: dict[str, Any]) -> tuple[dict, dict]:
     source_rows, rows_without_game = 0, 0
     partition_digests = {}
     for week in weeks:
-        path = repo / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+        path = canonical_routing.week_partition_read_path(repo, canonical_routing.STATS_DATASET, season, week)
         if not path.is_file():
             raise ValueError(f"Missing canonical PlayerStats partition {season}/{week:02d}")
         blob = path.read_bytes()

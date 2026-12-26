@@ -1,0 +1,359 @@
+{
+  "schema_version": "1.0.0",
+  "type": "trade_decision_record",
+  "record_id": "trade-2026-12-25-marcel-dandre-swift",
+  "trade_id": "sleeper-1442218301261373440",
+  "transaction_date": "2026-12-25",
+  "created_at": "2026-12-25T16:43:16.231Z",
+  "record_origin": "contemporaneous",
+  "reconstruction": null,
+  "transaction": {
+    "counterparty": {
+      "team_id": 2,
+      "team_name": "Ruhr Valley Packers",
+      "owner_name": "Marcel"
+    },
+    "assets_received": [
+      {
+        "asset_id": "2027_Rookie_R2_OO2",
+        "asset_type": "rookie_pick",
+        "label": "Marcel's original 2027 Rookie 2nd (expected 2.05 or 2.06, not assigned)",
+        "season": 2027,
+        "draft_key": "2027_Rookie",
+        "pick_key": "2027_Rookie_R2_OO2",
+        "pick_label": "Round 2",
+        "original_owner_team_id": 2
+      },
+      {
+        "asset_id": "2027_Free_Agent_R1_OO2",
+        "asset_type": "free_agent_pick",
+        "label": "Marcel's original 2027 FA 1st (Robert expects 1.05; canonical slot still open)",
+        "season": 2027,
+        "draft_key": "2027_Free_Agent",
+        "pick_key": "2027_Free_Agent_R1_OO2",
+        "pick_label": "Round 1",
+        "original_owner_team_id": 2
+      }
+    ],
+    "assets_sent": [
+      {
+        "asset_id": "sleeper-player-6790",
+        "asset_type": "player",
+        "label": "D'Andre Swift",
+        "player_id": "6790",
+        "player_name": "D'Andre Swift"
+      }
+    ],
+    "transaction_refs": [
+      "public/data/Transactions.json#TransactionID=1442218301261373440",
+      "public/data/Drafts.json#PickKey=2027_Rookie_R2_OO2",
+      "public/data/Drafts.json#PickKey=2027_Free_Agent_R1_OO2",
+      "data-meta/nfl-reise/transactions-manual.json#SleeperTransactionID=1442218301261373440",
+      "fantasy-management/league-context/trade-negotiation-history.md#2026-12-25--marcel--teamid-2--swift-for-2027-rookie-2nd-and-fa-1st"
+    ]
+  },
+  "evidence_basis": [
+    {
+      "evidence_id": "E1",
+      "source_type": "canonical_transaction",
+      "source_ref": "public/data/Transactions.json#TransactionID=1442218301261373440 (blob 2105225ad9d6b64c61b7a67fe8b7ab1cceea06c2)",
+      "as_of": "2026-12-25T16:07:49Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 5,
+      "note": "Completed Sleeper_Manual transaction Week 16; Swift to Team 2 and both exact picks from Team 2 to Team 1. FA manual overlay commit 4b415fc3feebe19734846fd6a0863aab43811e63. Platform confirmation establishes executed facts, not later player outcome."
+    },
+    {
+      "evidence_id": "E2",
+      "source_type": "repository_snapshot",
+      "source_ref": "public/data/Drafts.json (blob fcd4a9ac117ec66920f70f2aa383f47933e5230a); public/data/League.json (blob 79e6a59d564e1b90e53d0a41813f2857884b883c)",
+      "as_of": "2026-12-25T16:43:16.231Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 5,
+      "note": "Both picks open, OriginalOwnerRosterID 2, CurrentOwnerRosterID 1 and matching trade-history ID; both PositionInRound and OverallPick null. Robert stated the rookie would be 2.05 or 2.06 and FA 1.05; these are decision-time order expectations, not yet assigned canonical slots."
+    },
+    {
+      "evidence_id": "E3",
+      "source_type": "contemporary_chat",
+      "source_ref": "user_supplied_whatsapp:2026-12-25:robert-marcel-swift-final",
+      "as_of": "2026-12-25T16:08:00Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 5,
+      "note": "Marcel expressed finals need, salary risk, reluctance to trade a first because of aging roster, protected Price/Charbonnet and suggested a loan. Robert rejected loan on integrity grounds, asked 2028 Rookie 1st + 2027 FA 2nd, declined Henry/low-pick alternatives, countered Rookie 2nd + FA 1st 2027. Marcel agreed 16:47 local and confirmed acceptance 17:08."
+    },
+    {
+      "evidence_id": "E4",
+      "source_type": "contemporary_chat",
+      "source_ref": "conversation:2026-12-25:swift-trade-decision-and-calibration",
+      "as_of": "2026-12-25T16:43:16.231Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 5,
+      "note": "Robert explicitly wanted third place, no sale below value and retained Chicago hedge importance; after final agreement he requested a real final check. Before material outcome evidence, Robert explicitly confirmed exact execution-time decision confidence 3/5 (keeping Swift similarly defensible), outcome uncertainty 4/5 (pick returns vary), positive gut feeling."
+    },
+    {
+      "evidence_id": "E5",
+      "source_type": "market_snapshot",
+      "source_ref": "data-source/market/market-value/fantasycalc/dynasty-superflex-ppr-8-team/snapshots/2026-12-25/ranking.csv (blob 4419456538cb93a050ef4164c09e225bd6b59589)",
+      "as_of": "2026-12-25T00:00:00Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 5,
+      "note": "Swift 2838, late Rookie 2nd 1615, Tucker 1159, late Rookie 4th 785. Generic eight-team SF/PPR proxy, not calibrated six-team salary-limited value; FA first has no direct market mapping. Gap to Swift 1223 in that proxy, versus 329 to match contemporaneous marked value of original outgoing assets."
+    },
+    {
+      "evidence_id": "E6",
+      "source_type": "contemporary_analysis",
+      "source_ref": "conversation:2026-12-25:swift-trade-final-check; data-derived/player-valuation/nfl-reise/2026/week-15.json; public/data/League.json pretrade roster",
+      "as_of": "2026-12-25T16:07:00Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 4,
+      "note": "Week-15 through scored data: Swift 214.9 points/13 games (16.53 per game); salary 21,631,753 current and 25,614,903 projected. Top-20 replacement 8,144,648 / 11,523,280; net relief 13,487,105 / 14,091,623. Pre/post projected 2027 cap usage 487,044,326 / 472,952,703 at projected cap 440,284,255 (46,760,071 to 32,668,448 over). Existing rules; future draft salary and pending reform excluded."
+    },
+    {
+      "evidence_id": "E7",
+      "source_type": "contemporary_analysis",
+      "source_ref": "conversation:2026-12-25:week-16-win-prob-v2-swap; public/data/MatchupProjections.json",
+      "as_of": "2026-12-25T16:07:00Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 3,
+      "note": "Conditional Week 16 estimates Swift 16.2832 vs Monangai 12.4546, -3.8286 expected points; Robert weekly win 27.36% to 24.18%, placement series 33.8% to 31.6%; Marcel Swift for Wilson weekly 21.2% to 26.4%, series 18.94% to 22.29%. Model not calibrated, independent player variance, W17 historical fallback does not fully price future lineup change; scenario estimates only."
+    },
+    {
+      "evidence_id": "E8",
+      "source_type": "repository_snapshot",
+      "source_ref": "fantasy-management/decisions/MIGHTY_GIANTS_STRATEGY.md (2026-12-16); fantasy-management/analyses/2026/trades/2026-11-05-dennis-dandre-swift/decision-record.json; public/data/TradeReview.json through Week 15",
+      "as_of": "2026-12-25T00:00:00Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 4,
+      "note": "Targeted reload for 2027 contention; Swift already market-test candidate, no forced sale. Predecessor bought Swift for Tucker + Marcel's 2027 Rookie 4th. Available pre-sale TradeReview showed 64.2 Swift starter points and 12.3 Tucker starter points on Dennis roster, not a causal/net replacement gain. Earlier Monangai hedge thesis remains unchanged. This is prior-trade evidence, not outcome of current sale."
+    },
+    {
+      "evidence_id": "E9",
+      "source_type": "contemporary_analysis",
+      "source_ref": "conversation:2026-12-25:free-agent-pick-calibration; public/data/Drafts.json#DraftKey=2026_Free_Agent",
+      "as_of": "2026-12-25T00:00:00Z",
+      "ex_ante_relevant": true,
+      "evidence_confidence": 3,
+      "note": "2026 FA 1.05 Dobbins, 1.06 Parker Washington, 2.05 Doubs, 2.06 Hubbard illustrate potentially useful player shelf, not projected availability or calibrated fair value in 2027."
+    }
+  ],
+  "decision_context": {
+    "objective": "Sell a productive but increasingly costly veteran RB at an acceptable permanent price, gaining 2027 draft and cap/slot optionality for a targeted reload without giving up on the third-place matchup or selling below value.",
+    "season_phase": "playoffs",
+    "roster_context": "Swift is an established productive starter; Kyle Monangai (same Chicago backfield) remains a viable immediate replacement. That reduces marginal lineup cost but dismantles the two-player hedge; existing injury and prospect risks in the RB room matter. No incoming player occupies a slot until picks are used.",
+    "cap_salary_context": "Under the existing Top-20 model, marginal relief is 13.487m in 2026 and projected 14.092m in 2027, not the full Swift salary. Projected cap overhang remains 32.668m after transaction (previously 46.760m). Future draft contracts, new additions, model updates and not-yet-adopted reform may alter this; no claim that cap compliance for 2027 is solved.",
+    "team_window": "2026 championship no longer attainable; Robert explicitly still aims for third place. Active strategy targets 2027 contention and sustainable 2028–29 competitiveness via targeted reload, not rebuild. Short-term loss is a constraint/check, not the main value objective.",
+    "market_context": "Swift 2838 vs late 2027 Rookie second 1615 on dated FantasyCalc 8-team SF/PPR proxy. FA first needs meaningful shelf value to close approximate 1223 gap; no valid direct FA conversion. The sixth-team league and salary system differ. Acquiring two 2027 picks provides earlier actionable optionality than 2028 compensation.",
+    "why_now": "Marcel is competing for the title and sought immediate RB improvement; the no-deadline setting allowed permanent trade before Friday kickoff. He was prepared to surrender the 2027 second, but guarded first-round rookie capital and his young RB tandem. Robert made a quality-over-quantity counter that Marcel accepted before execution.",
+    "constraints": [
+      "No temporary loan, guaranteed return, or side agreement: both commissioners acknowledged competitive-integrity concern; not represented as a proven explicit league prohibition.",
+      "No forced sale: keeping Swift and Monangai was a genuinely comparable alternative.",
+      "Price quality and 2027 flexibility, not quantity of low FA selections or taking on Henry's age/salary risk.",
+      "Expected Week 16 startable loss modest, but W17 modeled fallback does not fully capture the trade.",
+      "2027 rookie slot expected 2.05/2.06 and FA 1.05 by Robert; canonical slots not assigned at sealing.",
+      "No prospective salary reform assumed; reassess cap/slots including acquisitions and retention."
+    ]
+  },
+  "theses": [
+    {
+      "thesis_id": "T1",
+      "statement": "Under the existing salary model and pretrade roster, permanently moving Swift frees approximately 14.09m projected 2027 marginal top-20 salary and one player slot before spending the acquired picks; this expands practical retention flexibility.",
+      "confidence": null,
+      "horizon": "season",
+      "falsification_conditions": [
+        "Recomputed pre/post cap at comparable inputs shows materially smaller marginal relief.",
+        "Replacement acquisitions/contracts consume the relief without meaningful retained-player or roster flexibility; distinguish model or rule changes from original arithmetic."
+      ]
+    },
+    {
+      "thesis_id": "T2",
+      "statement": "The rookie second plus FA first in 2027 can create sufficient actionable talent or trade optionality to justify Swift's current dynasty value and contribute to the reload; the FA shelf must be meaningful rather than assumed equivalent to a rookie first.",
+      "confidence": null,
+      "horizon": "asset_lifecycle",
+      "falsification_conditions": [
+        "Both available shelves or realized onward options are materially weaker than the foregone Swift retention/trade alternative at the applicable decision point.",
+        "Picks cannot be used or monetized without losing more valuable roster assets; evaluate actual possible alternatives not just drafted player hindsight."
+      ]
+    },
+    {
+      "thesis_id": "T3",
+      "statement": "Keeping Monangai and existing depth limits the immediate third-place marginal loss; simplified Week 16 substitution estimated -3.83 points, with the series estimate only a partial scenario.",
+      "confidence": null,
+      "horizon": "immediate",
+      "falsification_conditions": [
+        "Available alternatives cannot legally or credibly replace Swift in the remaining matchup.",
+        "Comparative usable lineup evidence materially exceeds the expected loss; assess role/availability and opportunity, not a single lucky touchdown."
+      ]
+    },
+    {
+      "thesis_id": "T4",
+      "statement": "Foregoing the Chicago tandem reduces insurance but is acceptable if retained Monangai and other RBs plus obtained assets/cap flexibility sustain competitive 2027 starting quality.",
+      "confidence": null,
+      "horizon": "season",
+      "falsification_conditions": [
+        "Chicago role split/absence exposes a material persistent shortage that keeping Swift would reasonably have prevented.",
+        "Competitive 2027 RB coverage requires a costly replacement that outweighs the retained cap/pick optionality."
+      ]
+    },
+    {
+      "thesis_id": "T5",
+      "statement": "Finals demand allows a permanent sale at the agreed minimum construction without surrendering extra assets or taking back aging salary; the sale should be assessed independently of the favorable initial purchase, with portfolio chain evaluated separately.",
+      "confidence": null,
+      "horizon": "asset_lifecycle",
+      "falsification_conditions": [
+        "Contemporaneously realistic superior alternative was overlooked, or the two-pick package is materially below Swift's achievable standalone return after cap/slot adjustment.",
+        "Linked purchase-to-sale transformation fails to create meaningful pick optionality relative to Tucker plus original fourth, after accounting for actual Swift usable production and opportunity cost."
+      ]
+    }
+  ],
+  "alternatives": [
+    {
+      "description": "Keep Swift and Monangai through playoffs and into offseason; consider selling later or retaining Swift.",
+      "reason_not_chosen": "Comparable defensible path, but concrete finals-buyer offer and cap/draft flexibility gained now; no need to sell below floor.",
+      "status": "less_preferred"
+    },
+    {
+      "description": "2028 Rookie first + 2027 FA second (opening price).",
+      "reason_not_chosen": "Marcel explicitly reluctant to lose a rookie first with his aging roster; no acceptance.",
+      "status": "unavailable"
+    },
+    {
+      "description": "2027 Rookie second + Robert's returned 2027 FA fourth + Marcel's 2028 FA third.",
+      "reason_not_chosen": "Robert preferred higher-quality picks to quantity and countered for FA first.",
+      "status": "rejected"
+    },
+    {
+      "description": "Rookie second + package involving Derrick Henry.",
+      "reason_not_chosen": "Henry at age 32 posed age/retention salary risk and was less attractive than picks; precise package never specified.",
+      "status": "rejected"
+    },
+    {
+      "description": "Price or Charbonnet, potentially with picks.",
+      "reason_not_chosen": "Marcel deliberately retained duo; direct player package not agreed; Price uncertainty and Robert preferred picks.",
+      "status": "unavailable"
+    },
+    {
+      "description": "Temporary Swift loan for average FA pick.",
+      "reason_not_chosen": "Both commissioners acknowledged integrity concern; permanent trade only.",
+      "status": "rejected"
+    },
+    {
+      "description": "2027 rookie first or alternative 2028 pick constructions.",
+      "reason_not_chosen": "First-round concession unlikely and no concrete other acceptable offer; 2027 double-pick counter was accepted.",
+      "status": "not_pursued"
+    }
+  ],
+  "protected_assets": [
+    {
+      "asset": {
+        "asset_id": "sleeper-player-12534",
+        "asset_type": "player",
+        "label": "Kyle Monangai",
+        "player_id": "12534",
+        "player_name": "Kyle Monangai"
+      },
+      "reason": "Retain as immediate Swift replacement and developmental/Chicago backfield option; no additional outgoing player or own rookie picks required."
+    }
+  ],
+  "price_ceiling": {
+    "known": true,
+    "description": "Seller-side minimum acceptable return established in discussion: Marcel's 2027 Rookie second + his 2027 FA first, no additional Mighty Giants assets or salary burden, no temporary loan. Opening 2028 rookie first + 2027 FA second was preferred, not the floor. Robert explicitly wanted no undersell and chose final counter; advisor's absolute numeric ceiling is not represented as independent user quote.",
+    "execution_vs_ceiling": "at",
+    "reason_if_above": null
+  },
+  "known_risks": [
+    {
+      "risk_id": "R1",
+      "description": "Swift remains a productive RB and may outperform Monangai and other RB depth in the rest of 2026 and beyond; viable alternative was to keep him.",
+      "likelihood": "medium",
+      "impact": "high"
+    },
+    {
+      "risk_id": "R2",
+      "description": "2027 rookie and FA picks are contingent on actual draft shelves; late second may yield no durable starter, FA first may lose value with changed cut patterns.",
+      "likelihood": "high",
+      "impact": "high"
+    },
+    {
+      "risk_id": "R3",
+      "description": "Loss of Chicago hedge exposes Robert to Monangai role limitations or injury; same-team holding previously served as insurance.",
+      "likelihood": "unknown",
+      "impact": "high"
+    },
+    {
+      "risk_id": "R4",
+      "description": "Projected salary and reform uncertainty: current relief is marginal Top-20 arithmetic, not guaranteed final cap or automatic compliance; future contracts can consume it.",
+      "likelihood": "high",
+      "impact": "medium"
+    },
+    {
+      "risk_id": "R5",
+      "description": "Win-prob model uncalibrated; W17 effect incomplete, Monangai and other lineup roles uncertain; third-place cost may be larger than modeled.",
+      "likelihood": "unknown",
+      "impact": "medium"
+    },
+    {
+      "risk_id": "R6",
+      "description": "Generic external value proxy differs from six-team league, FA picks not mapped. Cheap original acquisition may create mental accounting anchor; a chain profit does not prove current sale fair.",
+      "likelihood": "unknown",
+      "impact": "high"
+    }
+  ],
+  "decision_state_at_execution": {
+    "decision_confidence": 3,
+    "outcome_uncertainty": 4,
+    "gut_feeling": "positive",
+    "decision_margin": "close",
+    "confidence_rationale": "Robert directly selected 3/5: keeping Swift was comparably defensible. Positive gut feeling despite wide pick return range (4/5); asked for final cap/pick/point check and refused underselling. Assistant grade 7–7.5/10 was a recommendation, not Robert's confidence.",
+    "primary_confidence_driver": "Concrete premium-quality 2027 pick combination plus ~14.09m projected marginal cap relief and retained Monangai.",
+    "primary_source_of_doubt": "Trading established productive RB and destroying valued Swift/Monangai coverage while two picks have uncertain return; still pursues third place.",
+    "known_personal_biases": [
+      "Potential anchoring to favorable original Swift purchase/chain and acquired points, not proof of standalone present sale quality.",
+      "Potential oversalience of high recent production or desire to finish third; do not infer a demonstrated process error.",
+      "Potential urgency from Friday kickoff and counterparty time pressure; Robert explicitly de-escalated."
+    ],
+    "state_provenance": "direct_contemporaneous"
+  },
+  "portfolio_links": [
+    {
+      "linked_trade_id": "sleeper-1424008779854282752",
+      "relationship": "predecessor",
+      "description": "Nov 5 Swift acquisition for Tre Tucker and Marcel's 2027 Rookie fourth; completed sale transforms the asset into two 2027 picks. Not preplanned in November; earlier sealed thesis not rewritten."
+    },
+    {
+      "linked_trade_id": "sleeper-1400904559005532160",
+      "relationship": "pick_chain",
+      "description": "Sep 2 FA 4.04 became Marcel's 2027 Rookie fourth, spent in Nov acquisition. Actual historical provenance; evaluate chain separately."
+    }
+  ],
+  "review_plan": [
+    {
+      "review_kind": "season_end",
+      "trigger_type": "season_checkpoint",
+      "trigger_value": "2026 fantasy playoffs complete",
+      "purpose": "Compare immediate lineup replacement and third-place cost; no final grade for unresolved picks."
+    },
+    {
+      "review_kind": "asset_resolution",
+      "trigger_type": "event",
+      "trigger_value": "Each acquired 2027 pick obtains exact slot, is exercised or traded onward",
+      "purpose": "Resolve actual pick shelf, value and retention constraints, track both pick lifecycles separately."
+    },
+    {
+      "review_kind": "year_1",
+      "trigger_type": "season_checkpoint",
+      "trigger_value": "End 2027 fantasy season",
+      "purpose": "Assess Swift/Monangai and replacement starter/cap value, 2027 competitive rebuild/reload and combined chain, with process/outcome separate."
+    },
+    {
+      "review_kind": "ad_hoc",
+      "trigger_type": "event",
+      "trigger_value": "Material Chicago role/injury shift or adopted salary reform affecting original thesis",
+      "purpose": "Re-evaluate impacted thesis using later evidence in separate review only."
+    }
+  ],
+  "seal": {
+    "status": "sealed",
+    "sealed_at": "2026-12-25T16:43:16.231Z",
+    "sealed_with_user_confirmation": true
+  },
+  "corrections": []
+}

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from .teams import HISTORICAL_ALIAS_LAST_SEASON, PROVIDER_SPELLING_ALIASES
 
 _REQUIRED_COLUMNS = frozenset((
@@ -54,7 +55,7 @@ def _team_matches(observed: str, canonical: str, season: int) -> bool:
 
 
 def _source_schedule(root: Path, season: int) -> tuple[dict[str, dict], str]:
-    path = root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, season)
     blob = path.read_bytes()
     data = json.loads(blob)
     if (not isinstance(data, dict)

@@ -15,8 +15,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from data_roots import DATA_SOURCE_ROOT  # noqa: E402
-from matchup_context import diff_values  # noqa: E402
+from derived_data_lib.value_diff import diff_values  # noqa: E402
 
 
 def load_json(path: Path) -> Any:
@@ -29,19 +28,6 @@ def dump_json(payload: Any) -> str:
 
 def warn(title: str, message: str) -> None:
     print(f"::warning title={title}::{message}", file=sys.stderr)
-
-
-def history_matchup_seasons(repo_root: Path, league_id: str, current: int) -> list[int]:
-    """Earlier seasons whose canonical league source is complete (the Matchups history rule)."""
-    root = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons"
-    seasons: list[int] = []
-    for folder in sorted(root.iterdir()) if root.is_dir() else []:
-        if not folder.name.isdigit() or int(folder.name) >= current:
-            continue
-        league_file = folder / "league.json"
-        if league_file.is_file() and load_json(league_file).get("Status") == "complete":
-            seasons.append(int(folder.name))
-    return seasons
 
 
 class Writer:

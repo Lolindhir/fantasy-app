@@ -68,6 +68,7 @@ function Get-Config {
     $WeeklyRecapsFileHistoricalPrefix = Join-Path $WeeklyRecapsArchiveDir "WeeklyRecaps_"
     $WeeklyRecapsFileHistoricalSuffix = ".json"
     $SeasonStatisticsArchiveDir = Join-Path $PastSeasonsDir "SeasonStatistics"
+    $BestTeamsArchiveDir = Join-Path $PastSeasonsDir "BestTeams"
     $NflScheduleArchiveDir = Join-Path $PastSeasonsDir "NflSchedule"
 
     $PastSeasonScheduleFileHistoricalPrefix = Join-Path $PastSeasonsDir "Schedule_"
@@ -106,6 +107,12 @@ function Get-Config {
             Key = "SeasonStatistics"
             Directory = $SeasonStatisticsArchiveDir
             Prefix = "SeasonStatistics_"
+            Suffix = ".json"
+        },
+        @{
+            Key = "BestTeams"
+            Directory = $BestTeamsArchiveDir
+            Prefix = "BestTeams_"
             Suffix = ".json"
         },
         @{
@@ -149,7 +156,7 @@ function Get-Config {
     $metadataContent = Get-LeagueMetadata -LeagueId $CanonicalLeagueID -Root $DataMetaDir
 
     # LeagueYear is canonical in the League source manifest, not hand-maintained.
-    $manifestPath = Join-Path (Join-Path (Join-Path $DataSourceDir "leagues") $CanonicalLeagueID) "manifest.json"
+    $manifestPath = Join-Path (Join-Path (Join-Path $DataCanonicalDir "leagues") $CanonicalLeagueID) "manifest.json"
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
         throw "League source manifest not found at $manifestPath."
     }

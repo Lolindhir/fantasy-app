@@ -106,6 +106,8 @@ def _min_cost_assignment(costs: list[list[int]]) -> list[int]:
 def maximize_lineup(
     slots: Iterable[StartingSlot],
     players: Iterable[ScoredPlayer],
+    *,
+    fill_slots: bool = False,
 ) -> OptimalLineup:
     """Return the theoretical highest-scoring position-conformant lineup.
 
@@ -114,6 +116,10 @@ def maximize_lineup(
     An empty slot is allowed and scores zero, including when the only legal
     available player has negative points. This is an explicit theoretical
     potential convention, not a simulation of Sleeper lineup submission rules.
+
+    ``fill_slots=True`` is an opt-in used by season best-team selections (Issue #1959): a slot with at least one eligible
+    candidate is filled even when that candidate has negative points; the number of filled slots is maximized first and the
+    points second. A slot without any eligible candidate stays empty. The default keeps the behaviour above for every other caller.
     """
     slot_list = list(slots)
     player_list = list(players)
@@ -145,10 +151,12 @@ def maximize_lineup(
     scale = 10**decimal_places
     weights = [int(score * scale) for _, score in scored]
     penalty = sum(abs(value) for value in weights) + 1
+    # Opt-in fill: every eligible cost gets a shift larger than the whole point spread, so one more filled slot always wins.
+    shift = 2 * penalty if fill_slots else 0
     costs = []
     for slot in slot_list:
         costs.append([
-            -weight if player.position in slot.eligible_positions else penalty
+            -(weight + shift) if player.position in slot.eligible_positions else penalty
             for (player, _), weight in zip(scored, weights)
         ] + [0] * len(slot_list))  # virtual empty candidates, one per slot
 

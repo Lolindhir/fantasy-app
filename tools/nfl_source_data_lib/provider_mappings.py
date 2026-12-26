@@ -9,9 +9,10 @@ from .identity_adjudications import (
     apply_identity_adjudications,
     load_identity_adjudication_claims,
 )
-from .identity_model import ANCHOR_ID_KEYS
+from .identity_model import ANCHOR_ID_KEYS, VALID_GSIS_RE
 from .provisional_reconciliation import _without_season
 from data_roots import DATA_SOURCE_ROOT
+from provider_mapping_store import load_provider_mappings
 
 PLACEHOLDER_GSIS_UPGRADE_REASON = "placeholder_gsis_upgrade_transfers_current_claim"
 CURRENT_ADJUDICATION_REASON = "current_identity_adjudication_transfers_current_claim"
@@ -107,8 +108,14 @@ def build_provider_mapping_payload(
     provider_claims: list[dict[str, Any]],
     mapping_conflicts: list[dict[str, Any]],
     observation_season: int,
+    live_identities: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build season-aware provider mappings without quadratic list scans.
+
+    With ``live_identities`` the current-season conflicts are re-derived each run (Issue #1768):
+    a persisted current-season conflict that today's claims no longer reproduce is dropped
+    only when fewer than two of its competing identities still hold the token (ID or alias);
+    otherwise it stays quarantined. Historical conflicts are never touched.
 
     Current canonical claims represent the active provider bridge for the current
     observation season. Persisted anchor mappings may still represent real older
@@ -116,8 +123,7 @@ def build_provider_mapping_payload(
     corrected current mapping for the same canonical person.
     """
 
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/identities/provider-mappings.json"
-    existing = normalize_legacy_canonical_player_fields(load_json(path, {}) or {})
+    existing = normalize_legacy_canonical_player_fields(load_provider_mappings(repo_root, {}) or {})
     mappings = [dict(item) for item in existing.get("Mappings", [])]
     conflicts = [dict(item) for item in existing.get("Conflicts", [])]
 
@@ -148,7 +154,18 @@ def build_provider_mapping_payload(
         external_id = str(item.get("ExternalID") or "")
         internal_id = str(item.get("CanonicalPlayerID") or "")
         current_values = current_values_by_owner_provider.get((internal_id, provider))
-        if provider not in ANCHOR_ID_KEYS or not current_values or external_id in current_values:
+        if (
+            provider not in ANCHOR_ID_KEYS
+            or not current_values
+            or external_id in current_values
+            # Same rule as the identity builder (Issue #1779): a real GSIS is not
+            # retired by a placeholder-shaped current value.
+            or (
+                provider == "GSIS"
+                and VALID_GSIS_RE.fullmatch(external_id)
+                and not any(VALID_GSIS_RE.fullmatch(value) for value in current_values)
+            )
+        ):
             reconciled_mappings.append(item)
             continue
 
@@ -263,6 +280,60 @@ def build_provider_mapping_payload(
             tuple(sorted(str(value) for value in item.get("CanonicalPlayerIDs") or [])),
         )
 
+    if live_identities is not None:
+        # Empty shells (identity records without any provider ID, left over from consumed
+        # duplicates) are no live party: a conflict needs two live parties (Issue #1768).
+        shell_ids = {
+            str(record.get("CanonicalPlayerID") or "")
+            for record in live_identities
+            if not (record.get("IDs") or {}) and not (record.get("IDAliases") or {})
+        }
+
+        def shell_only(item: dict[str, Any]) -> bool:
+            owners = {str(v) for v in item.get("CanonicalPlayerIDs") or []}
+            return len(owners - shell_ids) < 2
+
+        mapping_conflicts = [item for item in mapping_conflicts if not shell_only(item)]
+        reproduced = {conflict_key(item) for item in mapping_conflicts}
+        holders: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for identity_record in live_identities:
+            cid = str(identity_record.get("CanonicalPlayerID") or "")
+            held = dict(identity_record.get("IDs") or {})
+            aliases = identity_record.get("IDAliases") or {}
+            for provider_key in set(held) | set(aliases):
+                values = [held.get(provider_key)] + list(aliases.get(provider_key) or [])
+                for value in values:
+                    if value not in (None, ""):
+                        holders[(str(provider_key), str(value))].add(cid)
+
+        def rederive(item: dict[str, Any]) -> dict[str, Any] | None:
+            """Return the conflict to keep (possibly with its current season cut off) or None."""
+
+            if str(item.get("Status") or "ambiguous") != "ambiguous":
+                return item  # other status
+            if int(item.get("LastObservedSeason") or 0) != observation_season:
+                # Historical: an empty shell is no party. Withdrawn only if the one live party
+                # carries the token today (H1/H2, Issue #1768); otherwise it stays as evidence.
+                if shell_only(item):
+                    live = {str(v) for v in item.get("CanonicalPlayerIDs") or []} - shell_ids
+                    held = holders.get((str(item.get("Provider")), str(item.get("ExternalID"))), set())
+                    if live and live <= held:
+                        return None
+                return item
+            if conflict_key(item) in reproduced:
+                return item  # reproduced by today's claims between two live parties
+            held_by = holders.get((str(item.get("Provider")), str(item.get("ExternalID"))), set())
+            competing = {str(v) for v in item.get("CanonicalPlayerIDs") or []}
+            if len(competing & held_by) >= 2 and not shell_only(item):
+                return item  # still two live holders: stays quarantined
+            first = int(item.get("FirstObservedSeason") or observation_season)
+            if first < observation_season:
+                # Earlier seasons are history and stay; only the current season is withdrawn.
+                return dict(item, LastObservedSeason=observation_season - 1)
+            return None
+
+        conflicts = [kept for kept in (rederive(item) for item in conflicts) if kept is not None]
+
     conflict_by_key = {conflict_key(item): item for item in conflicts}
 
     for conflict in mapping_conflicts:
@@ -350,6 +421,38 @@ def build_provider_mapping_payload(
         known_canonical_ids,
     )
     return apply_identity_adjudications(payload, adjudication_claims)
+
+
+def hold_reviewed_secondary_intervals(payload, holds, observation_season):
+    """Withdraw only the current interval of an independently proven disputed link.
+
+    Prior/later intervals and transfer reconciliations remain evidence.
+    No invented second owner, conflict record, or new interval is created.
+    Rechecking an already-held token is a no-op.
+    """
+    holds_by_token = {(row["Provider"], row["ExternalID"]): row for row in holds}
+    if not holds_by_token:
+        return payload
+    if len(holds_by_token) != len(holds):
+        raise ValueError("duplicate reviewed secondary hold")
+    active = defaultdict(list)
+    for row in payload.get("Mappings", []):
+        token = (row["Provider"], row["ExternalID"])
+        if token in holds_by_token and row["FirstObservedSeason"] <= observation_season <= row["LastObservedSeason"]:
+            active[token].append(row)
+    for token, hold in holds_by_token.items():
+        rows = active[token]
+        if (len(rows) > 1 or any(row["CanonicalPlayerID"] != hold["CanonicalPlayerID"] or
+                f"{CURRENT_ADJUDICATION_SOURCE_PREFIX}{hold['AdjudicationID']}" not in row.get("Sources", [])
+                for row in rows)
+                or any((row["Provider"], row["ExternalID"]) == token and
+                       row["FirstObservedSeason"] <= observation_season <= row["LastObservedSeason"]
+                       for row in payload.get("Conflicts", []))):
+            raise ValueError(f"reviewed secondary hold has unexpected current mapping/conflict: {token}")
+    mappings = [part for row in payload.get("Mappings", [])
+                for part in (_without_season(row, observation_season)
+                             if (row["Provider"], row["ExternalID"]) in holds_by_token else [row])]
+    return {**payload, "Mappings": mappings}
 
 
 def retire_merged_duplicate_mappings(

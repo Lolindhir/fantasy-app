@@ -16,7 +16,7 @@ from odds_observation_buffer import read_upstream_lines  # noqa: E402
 
 class OddsSourcePreflightTests(unittest.TestCase):
     def test_real_source_candidate_reproduces_canonical_without_writes(self):
-        odds_path = ROOT / "data-source/nfl/schedule-odds/2026.json"
+        odds_path = ROOT / "data-canonical/nfl/schedule-odds/2026.json"
         raw_path = ROOT / "data-source/providers/nflverse/schedule-odds/raw-latest.csv"
         before = odds_path.read_bytes(), raw_path.read_bytes()
         candidate, audit = source_candidate(ROOT, raw_path, 2026)
@@ -60,7 +60,7 @@ class OddsSourcePreflightTests(unittest.TestCase):
 
     def test_missing_current_season_game_fails_closed_without_writes(self):
         raw = ROOT / "data-source/providers/nflverse/schedule-odds/raw-latest.csv"
-        canonical = ROOT / "data-source/nfl/schedule-odds/2026.json"
+        canonical = ROOT / "data-canonical/nfl/schedule-odds/2026.json"
         baseline = canonical.read_bytes()
         with tempfile.TemporaryDirectory() as tmp:
             incomplete = Path(tmp) / "incomplete.csv"
