@@ -93,11 +93,16 @@ def _provider_player_ids(entries: Any, context: str) -> list[str]:
 def load_members_and_rosters(repo_root: Path, *, canonical_league_id: str, season: int) -> tuple[list[Any], list[Any]]:
     """Members and rosters of one season from the Shared Derived league-rosters product (Issue #2021, ADR-118)."""
 
-    path = repo_root.resolve() / "data-derived" / "league-rosters" / canonical_league_id / f"{int(season)}.json"
-    document = _require_object(_read_json(path), "league-rosters product")
-    if (document.get("Product") != "league-rosters" or document.get("CanonicalLeagueID") != canonical_league_id
-            or int(document.get("Season", -1)) != int(season)):
-        raise CanonicalOwnershipError(f"Unexpected league-rosters document for {canonical_league_id}/{season}.")
+    tools_dir = str(Path(__file__).resolve().parents[3] / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from derived_data_lib import league_rosters  # noqa: E402
+    from derived_data_lib.product_errors import LeagueRostersError  # noqa: E402
+
+    try:
+        document = league_rosters.load(repo_root.resolve(), canonical_league_id, int(season))
+    except LeagueRostersError as exc:
+        raise CanonicalOwnershipError(str(exc)) from exc
     return (
         _require_list(document.get("Members"), "league-rosters.Members"),
         _require_list(document.get("Rosters"), "league-rosters.Rosters"),
@@ -288,6 +293,8 @@ def build_canonical_ownership_snapshot(
             )
 
         provider_owner_id = str(member.get("ProviderUserID") or "")
+        if not provider_owner_id:
+            raise CanonicalOwnershipError(f"Canonical member {member_id} has no ProviderUserID.")
         roster_owner_id = str(roster.get("ProviderOwnerUserID") or "")
         if roster_owner_id != provider_owner_id:
             raise CanonicalOwnershipError(
@@ -328,6 +335,10 @@ def build_canonical_ownership_snapshot(
                 f"TeamID {team_id} canonical roster has no CanonicalLeagueRosterID."
             )
 
+        provider_roster_id = str(roster.get("ProviderRosterID") or "")
+        if not provider_roster_id:
+            raise CanonicalOwnershipError(f"Canonical roster of member {member_id} has no ProviderRosterID.")
+
         teams.append(
             {
                 "TeamID": team_id,
@@ -335,7 +346,7 @@ def build_canonical_ownership_snapshot(
                 "CanonicalLeagueRosterID": canonical_roster_id,
                 "OwnerDisplayName": member.get("DisplayName"),
                 "ProviderOwnerUserID": provider_owner_id,
-                "ProviderRosterID": str(roster.get("ProviderRosterID") or ""),
+                "ProviderRosterID": provider_roster_id,
                 "Roster": roster_ids,
                 "Reserve": reserve_ids,
                 "Taxi": taxi_ids,

@@ -19,6 +19,7 @@ architecture:
   document: Product, SchemaVersion, CanonicalLeagueID, Season, Members (CanonicalLeagueMemberID, DisplayName, ProviderUserID), Rosters (CanonicalLeagueRosterID, CanonicalLeagueMemberID, ProviderOwnerUserID, ProviderRosterID, Players, Reserve, Taxi, Starters as Sleeper player IDs)
   rules:
     - Identity is CanonicalLeagueID plus Season; there is no clock inside the file and it is written only on a byte difference.
+    - In League Live the product is written fail-closed - a duplicate player or a player without a Sleeper mapping in rosters.json blocks the whole League Live commit on purpose, because it is a real data error.
     - Extraction is fail-closed - exactly one Sleeper mapping per member, roster and player, unique member, roster and player IDs.
     - A reader fails closed when the product is missing, foreign or of another schema.
     - Equivalence - the ownership snapshot built from the product equals the one built from canonical members and rosters for every season.
