@@ -149,7 +149,12 @@ contract:
     existing league_history_app_publish.py App consumer. App transaction entries carry
     only the relevant Adds/Drops PlayerRefs keyed by Sleeper ID; draft and transaction
     pick results carry an optional PlayerRef resolved against their DRAFT season,
-    never their transaction season. Only Name, Position, Picture are delivered.
+    never their transaction season. Only Name, Position, Picture and CurrentPlayerID are delivered.
+    CurrentPlayerID (Issue #2061) is today's Sleeper ID of the same CanonicalPlayerID, taken only from the
+    persisted league-player-refs product (ADR-114) by league_history_app_publish.py; null when the person has no
+    unique current Sleeper owner (none, or one Sleeper ID claimed by two persons) or the reference is unresolved.
+    Angular opens the full Player Detail by this field alone; only data without the field falls back to ID plus name.
+    The card keeps the historical name and picture.
     The App never projects a current NFL team, roster, status or an invented
     linkable Player into historical events. Angular uses the historical evidence
     first, then its legacy current-player/provider-PlayerName/ID fallbacks.

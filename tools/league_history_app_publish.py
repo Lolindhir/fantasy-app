@@ -32,6 +32,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import data_derived_dir  # noqa: E402
+from derived_data_lib.league_player_refs_product import PlayerRefsIndex  # noqa: E402
 from league_metadata import data_meta_root, default_league_id  # noqa: E402
 
 from derived_data_lib.league_history import CONTRACT_VERSION, TRANSACTION_CONTRACT_VERSION, HistoryResult  # noqa: E402
@@ -107,7 +108,40 @@ def _app_player_ref(ref: dict[str, Any] | None) -> dict[str, str | None] | None:
     if not ref:
         return None
     display = {key: ref.get(key) for key in ("Name", "Position", "Picture")}
-    return display if any(display.values()) else None
+    if not any(display.values()):
+        return None
+    if "CurrentPlayerID" in ref:  # present only when the persisted league-player-refs product was attached (Issue #2061)
+        display["CurrentPlayerID"] = ref["CurrentPlayerID"]
+    return display
+
+
+def attach_current_player_ids(
+    refs: tuple[dict[int, dict[str, dict[str, Any]]], dict[int, dict[str, dict[str, Any]]]],
+    index: PlayerRefsIndex,
+) -> tuple[dict[int, dict[str, dict[str, Any]]], dict[int, dict[str, dict[str, Any]]]]:
+    """Add CurrentPlayerID (today's unique Sleeper ID of the same CanonicalPlayerID, else null) to every resolved reference.
+
+    Source is only the persisted league-player-refs product (ADR-114). A reference without a CanonicalPlayerID, a person
+    without a current Sleeper owner or a current Sleeper ID claimed by more than one person stays null (fail closed).
+    """
+    owners: dict[str, list[str]] = {}
+    for canonical_id, entry in index.canonical.items():
+        sleeper_id = entry.get("SleeperPlayerID")
+        if sleeper_id is not None:
+            owners.setdefault(str(sleeper_id), []).append(canonical_id)
+
+    def current(ref: dict[str, Any]) -> str | None:
+        canonical_id = ref.get("CanonicalPlayerID")
+        sleeper_id = (index.canonical.get(canonical_id) or {}).get("SleeperPlayerID") if canonical_id else None
+        if sleeper_id is None or owners.get(str(sleeper_id)) != [canonical_id]:
+            return None
+        return str(sleeper_id)
+
+    def enrich(per_season: dict[int, dict[str, dict[str, Any]]]) -> dict[int, dict[str, dict[str, Any]]]:
+        return {season: {pid: {**ref, "CurrentPlayerID": current(ref)} for pid, ref in refs_.items()}
+                for season, refs_ in per_season.items()}
+
+    return enrich(refs[0]), enrich(refs[1])
 
 
 # ---------------------------------------------------------------------------- transactions
@@ -279,7 +313,8 @@ def load_persisted_history(
         _, drafts[int(path.stem)], draft_refs[int(path.stem)] = read("league-drafts", path, "Drafts", CONTRACT_VERSION)
     if not drafts or not transactions:
         raise ValueError(f"Shared Derived history missing for {league_id}")
-    return HistoryResult(transactions, drafts, []), (transaction_refs, draft_refs)
+    refs = attach_current_player_ids((transaction_refs, draft_refs), PlayerRefsIndex.from_repo(repo_root, league_id))
+    return HistoryResult(transactions, drafts, []), refs
 
 
 # ---------------------------------------------------------------------------- writing

@@ -77,7 +77,7 @@ function presentPlayerAsset(asset: TransactionPlayerAsset): TransactionCardAsset
     // Current snapshots carry no temporal identity proof. Do not open the
     // wrong current Player when a historical provider ID has been reused.
     player: historical ? undefined : player,
-    identity: historical ? { ID: asset.PlayerID, Name: historical.Name || `Player ${asset.PlayerID}`, Position: historical.Position, Picture: historical.Picture } : undefined
+    identity: historical ? { ID: asset.PlayerID, Name: historical.Name || `Player ${asset.PlayerID}`, Position: historical.Position, Picture: historical.Picture, ...(historical.CurrentPlayerID !== undefined ? { CurrentPlayerID: historical.CurrentPlayerID } : {}) } : undefined
   };
 }
 
