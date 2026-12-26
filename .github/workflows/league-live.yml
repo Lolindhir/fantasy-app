@@ -235,6 +235,7 @@ jobs:
           --path data-derived/league-teams
           --path data-derived/league-player-refs
           --path data-derived/player-id-bridge
+          --path data-derived/league-lifecycle-facts
           --path data-derived/league-schedule-outlook
           --path data-derived/matchup-context
           --path data-derived/weekly-recaps
@@ -248,6 +249,7 @@ jobs:
           'python3 tools/derived_data.py materialize --product league-teams > /dev/null &&
           python3 tools/derived_data.py materialize --product league-player-refs > /dev/null &&
           python3 tools/derived_data.py materialize --product player-id-bridge > /dev/null &&
+          python3 tools/derived_data.py materialize --product league-lifecycle-facts --scope current > /dev/null &&
           python3 tools/league_live_derived_refresh.py &&
           python3 tools/player_week_fantasy_refresh.py &&
           python3 tools/matchup_context_materialize.py --scope current --fail-on-error &&

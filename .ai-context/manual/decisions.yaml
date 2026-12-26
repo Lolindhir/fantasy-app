@@ -3905,3 +3905,25 @@ decisions:
         - Publishers read only data-derived products; one implementation of the bridge.
       negative:
         - A changed identity reaches the consumers only after the next materialization (at most one League Live tick).
+
+  - id: ADR-117
+    title: The lifecycle inputs are a Shared Derived product (league-lifecycle-facts); the lifecycle stays a pure function
+    status: accepted
+    amends: [ADR-073]
+    context: >-
+      The Fantasy Management wrapper resolved the lifecycle through tools/derived_data_lib/league_lifecycle.py, which reads canonical league source, week finality and the
+      canonical NFL schedule directly. That kept the wrapper on the consumer-role-gate exception list (Issue #2021).
+    decision: >-
+      Issue #2021, release by the Opus reviewer under Robert's delegation (elevated effect: new write prefix). A persisted product
+      data-derived/league-lifecycle-facts/<CanonicalLeagueID>/<Season>.json holds only the time-independent inputs: provider status, league settings, LeagueScoredWeek, LastLeagueWeek and the
+      regular-season games (Week, key, KickoffUtc, Final) with the SHA-256 of the league source. Drafts are read from the league-drafts product; cap deadline, buffer and the lifecycle model
+      choice are read from data-meta at read time, so a data-meta change needs no rematerialization. The model function (ADR-073) is unchanged and takes the clock as input; the new read-free reader
+      tools/derived_data_lib/league_lifecycle_facts.py resolves it from the product. Equivalence with the canonical loader is pinned by tools/tests/test_league_lifecycle_facts.py across many instants
+      (cap deadline, kickoffs, draft start, with one second offsets). The existing writers league-live.yml (all current seasons, every tick) and update-history.yml (all seasons) write the product
+      fail-closed in their rebuild-and-retry commits, byte difference only. RequestLeague and the other producers keep league_lifecycle.load_facts. Rollback: remove the prefix and the materializer call from both
+      workflows and restore resolve_lifecycle in the Fantasy Management wrapper.
+    consequences:
+      positive:
+        - The Fantasy Management wrapper reads only data-derived products and data-meta.
+      negative:
+        - A change of finality or kickoff reaches Fantasy Management with the next League Live tick (at most about ten minutes).

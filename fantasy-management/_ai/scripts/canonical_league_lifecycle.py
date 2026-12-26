@@ -1,7 +1,7 @@
 """Lifecycle input of Fantasy Management from the shared lifecycle model (ADR-073, Issue #1199 step 5).
 
 Fantasy Management no longer interprets the League.json Status/Phase of the App delivery: it asks the central
-lifecycle function (tools/derived_data_lib/league_lifecycle.py) for the league season at an explicit instant, so App and
+lifecycle function (tools/derived_data_lib/league_lifecycle_facts.py, persisted league-lifecycle-facts product, ADR-117) for the league season at an explicit instant, so App and
 Management share one answer. Missing or contradicting canonical inputs raise ``LeagueLifecycleUnavailable``.
 """
 from __future__ import annotations
@@ -36,11 +36,11 @@ def resolve_lifecycle_state(root: Path, canonical_league_id: str, season: int, a
     if str(tools) not in sys.path:
         sys.path.insert(0, str(tools))
     try:
-        from derived_data_lib.league_lifecycle import LifecycleError, resolve_lifecycle
+        from derived_data_lib.league_lifecycle_facts import LifecycleError, resolve_lifecycle_from_product
     except ImportError as exc:  # pragma: no cover - repository layout error
         raise LeagueLifecycleUnavailable(f"Lifecycle module is not importable from {tools}: {exc}") from exc
     instant = at if isinstance(at, datetime) else _parse_instant(at)
     try:
-        return resolve_lifecycle(Path(root).resolve(), canonical_league_id, int(season), instant)
+        return resolve_lifecycle_from_product(Path(root).resolve(), canonical_league_id, int(season), instant)
     except LifecycleError as exc:
         raise LeagueLifecycleUnavailable(str(exc)) from exc
