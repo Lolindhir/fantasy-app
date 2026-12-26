@@ -79,8 +79,10 @@ class RepositoryStateTests(unittest.TestCase):
             owned = {p["SleeperID"] for p in doc["Players"] if "league_owned" in p["Reasons"]}
             rosters = json.loads(roster_path.read_text(encoding="utf-8"))["Rosters"]
             expected = {str(pid) for r in rosters for key in ("Players", "Reserve", "Taxi") for pid in (r.get(key) or [])}
-            if owned != expected:
-                self.skipTest("population and league-rosters product differ by one League Live tick")
+            import league_player_population_materialize as mat
+            current = mat.input_digests(ROOT, league, season, int(doc["RosterBasis"]["RosterSeason"]))
+            if owned != expected and current["league_rosters"] != doc["Inputs"]["league_rosters"]:
+                self.skipTest("rosters.json changed after the population was written (one League Live tick)")
             self.assertEqual(expected, owned)
 
 

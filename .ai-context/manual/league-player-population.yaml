@@ -24,4 +24,4 @@ architecture:
     - An empty population or an export of another league season fails closed; a reader fails closed when the product is missing, foreign or of another schema or basis.
     - Written only on a byte difference; update-history.yml never writes it.
     - Clean root - the running season depends on the current snapshot, so the product is excluded from the restore probe (OUTSIDE_RESTORE_PROBE). The Fast test rebuild-equals-persisted and the equivalence test carry the load.
-    - Freshness - it can lag the canonical sources by up to one League Live run (about ten minutes).
+    - Freshness - it can lag the canonical sources by up to one League Live run (about ten minutes). At a season change the product of the new season can be missing for up to one League Live run; the Fantasy Management reader then fails closed, which is accepted.
