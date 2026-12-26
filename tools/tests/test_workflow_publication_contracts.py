@@ -18,7 +18,7 @@ REBUILD_WRITERS = {
     "league-live.yml",
     "update-players.yml",
     "update-games.yml",
-    "update-transactions.yml",
+    "update-history.yml",
     "update-standings.yml",
     "update-teams.yml",
     "sync-nfl-player-availability.yml",
@@ -186,6 +186,19 @@ class WorkflowPublicationContractTests(unittest.TestCase):
                     f"{name} must have a bounded rebuild retry loop",
                 )
 
+    def test_nfl_source_delegates_only_legacy_publication_checks(self) -> None:
+        text = self.read("sync-nfl-source-data.yml")
+        helper = "tools/nfl_source_data_lib/publication_legacy.sh"
+        self.assertTrue((ROOT / helper).is_file())
+        self.assertIn(f"source {helper}", text)
+        self.assertLess(text.index(f"source {helper}"), text.index("reset_to_main()"))
+        self.assertIn("clean_source_worktree", text)
+        self.assertIn('assert_semantic_noop "$noop_log" "$materialization_scope"', text)
+        self.assertIn("git add -- data-source", text)
+        self.assertNotIn("git add -- data-canonical", text)
+        self.assertEqual(self.classifications[".github/workflows/sync-nfl-source-data.yml"],
+                         "rebuild-and-retry")
+
     def test_delegated_rebuild_writers_call_rebuild_classified_workflow(self) -> None:
         for name, delegated_name in sorted(DELEGATED_REBUILD_WRITERS.items()):
             with self.subTest(workflow=name):
@@ -197,6 +210,18 @@ class WorkflowPublicationContractTests(unittest.TestCase):
                     "rebuild-and-retry",
                     f"{name} delegates to a workflow that is not rebuild-and-retry classified",
                 )
+
+    def test_league_records_has_only_the_two_bounded_existing_writers(self) -> None:
+        writers = {"league-live.yml", "update-history.yml"}
+        for path in workflow_paths():
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual(path.name in writers, "--path data-derived/league-records" in text)
+            self.assertEqual(path.name in writers, "tools/league_records_materialize.py --write" in text)
+            if path.name in writers:
+                self.assertEqual(self.classifications[path.relative_to(ROOT).as_posix()], "rebuild-and-retry")
+                self.assertIn("tools/league_records_materialize.py --check", text)
+                self.assertLess(text.index("materialize --product season-statistics"),
+                                text.index("tools/league_records_materialize.py --write"))
 
     def test_no_known_app_writer_has_naked_head_main_push(self) -> None:
         for name in sorted(REBUILD_WRITERS):
@@ -223,6 +248,29 @@ class SharedSourceWriterQueueTests(unittest.TestCase):
                 concurrency = load_yaml(WORKFLOWS / name)["concurrency"]
                 self.assertIs(False, concurrency["cancel-in-progress"])
                 self.assertNotIn("queue", concurrency)
+
+    def test_scheduler_full_success_step_names_exist_in_workflows(self) -> None:
+        # Guard (Issue #1818): an unquoted "#" in a step name starts a YAML comment and
+        # silently shortens the name, so scheduler/health step evidence never matches.
+        import json
+
+        config = json.loads((ROOT / ".github" / "workflow-schedules.json").read_text(encoding="utf-8"))
+
+        for target in config.get("targets", []) if isinstance(config, dict) else []:
+            workflow = target.get("workflow")
+            full = target.get("fullSuccessJobs")
+            if not workflow or not isinstance(full, dict):
+                continue
+            names = set()
+            for job in (load_yaml(WORKFLOWS / workflow).get("jobs") or {}).values():
+                for step in job.get("steps") or []:
+                    if isinstance(step, dict) and step.get("name"):
+                        names.add(str(step["name"]))
+            for scope, jobs in full.items():
+                for job_name, steps in (jobs or {}).items():
+                    for step_name in steps if isinstance(steps, list) else []:
+                        with self.subTest(workflow=workflow, scope=scope, step=step_name):
+                            self.assertIn(step_name, names)
 
 
 if __name__ == "__main__":

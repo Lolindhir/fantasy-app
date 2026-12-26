@@ -40,11 +40,12 @@ export function mapRawTransaction(
     playerById
   ));
   const rosterIDs = collectRosterIDs(raw, adds, drops, draftPicks);
-  // Transitional fallback for old published JSON while the canonical source and
-  // Shared Derived artifacts are being re-materialized. The generator owns EffectiveAt.
-  const effectiveAt = Number.isFinite(raw.EffectiveAt) && (raw.EffectiveAt ?? 0) > 0
-    ? raw.EffectiveAt!
-    : raw.CreatedAt;
+  // EffectiveAt is mandatory for authoritative chronology. Never substitute submission time.
+  const effectiveAt = raw.EffectiveAt;
+  if (typeof effectiveAt !== 'number' || !Number.isSafeInteger(effectiveAt)
+      || effectiveAt <= 0 || !Number.isFinite(new Date(effectiveAt).getTime())) {
+    throw new Error(`Invalid or missing EffectiveAt for transaction ${raw.TransactionID}`);
+  }
 
   return {
     ...raw,

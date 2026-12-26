@@ -1,6 +1,8 @@
 # Data root directories (Issue #788, step 0). The only place in PowerShell that spells out the root names;
 # tools/data_roots.py is the Python counterpart and tools/tests/test_data_roots.py keeps both in sync.
 $script:DataSourceRootName = 'data-source'
+# Reserved in #1618 M2a; not an active publication destination.
+$script:DataCanonicalRootName = 'data-canonical'
 $script:DataDerivedRootName = 'data-derived'
 $script:DataMetaRootName = 'data-meta'
 
@@ -9,6 +11,11 @@ Import-Module "$PSScriptRoot\LeagueMetadataUtils.psm1" -ErrorAction Stop
 function Get-DataSourceRoot {
     param([Parameter(Mandatory = $true)][string]$RepoRoot)
     return (Join-Path $RepoRoot $script:DataSourceRootName)
+}
+
+function Get-DataCanonicalRoot {
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+    return (Join-Path $RepoRoot $script:DataCanonicalRootName)
 }
 
 function Get-DataDerivedRoot {
@@ -30,6 +37,7 @@ function Get-Config {
     $DataDir = "$PSScriptRoot\..\..\data"
     $RepoRootDir = Join-Path $PSScriptRoot "..\..\.."
     $DataSourceDir = Get-DataSourceRoot -RepoRoot $RepoRootDir
+    $DataCanonicalDir = Get-DataCanonicalRoot -RepoRoot $RepoRootDir
     $DataDerivedDir = Get-DataDerivedRoot -RepoRoot $RepoRootDir
     $DataMetaDir = Get-DataMetaRoot -RepoRoot $RepoRootDir
     $BackupDir = Join-Path $DataDir "backup"
@@ -60,6 +68,8 @@ function Get-Config {
     $WeeklyRecapsFileHistoricalPrefix = Join-Path $WeeklyRecapsArchiveDir "WeeklyRecaps_"
     $WeeklyRecapsFileHistoricalSuffix = ".json"
     $SeasonStatisticsArchiveDir = Join-Path $PastSeasonsDir "SeasonStatistics"
+    $BestTeamsArchiveDir = Join-Path $PastSeasonsDir "BestTeams"
+    $NflScheduleArchiveDir = Join-Path $PastSeasonsDir "NflSchedule"
 
     $PastSeasonScheduleFileHistoricalPrefix = Join-Path $PastSeasonsDir "Schedule_"
     $PastSeasonScheduleFileHistoricalSuffix = ".json"
@@ -100,6 +110,18 @@ function Get-Config {
             Suffix = ".json"
         },
         @{
+            Key = "BestTeams"
+            Directory = $BestTeamsArchiveDir
+            Prefix = "BestTeams_"
+            Suffix = ".json"
+        },
+        @{
+            Key = "NflSchedule"
+            Directory = $NflScheduleArchiveDir
+            Prefix = "NflSchedule_"
+            Suffix = ".json"
+        },
+        @{
             Key = "Schedule"
             Directory = $PastSeasonsDir
             Prefix = "Schedule_"
@@ -134,7 +156,7 @@ function Get-Config {
     $metadataContent = Get-LeagueMetadata -LeagueId $CanonicalLeagueID -Root $DataMetaDir
 
     # LeagueYear is canonical in the League source manifest, not hand-maintained.
-    $manifestPath = Join-Path (Join-Path (Join-Path $DataSourceDir "leagues") $CanonicalLeagueID) "manifest.json"
+    $manifestPath = Join-Path (Join-Path (Join-Path $DataCanonicalDir "leagues") $CanonicalLeagueID) "manifest.json"
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
         throw "League source manifest not found at $manifestPath."
     }
@@ -172,6 +194,7 @@ function Get-Config {
 
         DataDir                          = $DataDir
         DataSourceDir                    = $DataSourceDir
+        DataCanonicalDir                 = $DataCanonicalDir
         DataDerivedDir                   = $DataDerivedDir
         DataMetaDir                      = $DataMetaDir
         BackupDir                        = $BackupDir

@@ -1,9 +1,11 @@
 <div class="team-lineup-player-list" aria-label="Affected lineup players">
   @for (row of rows; track row.player.ID) {
+    @let injury = injuryStatus(row.player);
     <button
       type="button"
       class="team-lineup-player-row"
-      [attr.aria-label]="'Open ' + row.player.Name + ' player details'"
+      [class.team-lineup-player-row--scored]="!!row.points"
+      [attr.aria-label]="'Open ' + row.player.Name + ' player details' + (injury ? ', Injury: ' + injury.label : '')"
       (click)="openPlayerDetail(row.player)"
     >
       <span class="team-lineup-player-team-logo">
@@ -18,7 +20,14 @@
         }
       </span>
 
-      <strong class="team-lineup-player-name">{{ row.player.Name }}</strong>
+      <span class="team-lineup-player-identity">
+        <strong class="team-lineup-player-name">{{ row.player.Name }}</strong>
+        @if (injury) {
+          <span class="team-lineup-player-injury" [ngClass]="'team-lineup-player-injury--' + injury.kind">
+            Injury: {{ injury.label }}
+          </span>
+        }
+      </span>
 
       <span
         class="team-lineup-player-position"
@@ -40,6 +49,19 @@
           </span>
         }
       </span>
+
+      @if (row.points; as points) {
+        <span class="team-lineup-player-points" [attr.aria-label]="'Points ' + points.pointsText + (points.projectedText ? ', projected ' + points.projectedText : '')">
+          <strong
+            class="team-lineup-player-points-value"
+            [class.team-lineup-player-points--above]="points.tone === 'above'"
+            [class.team-lineup-player-points--below]="points.tone === 'below'"
+          >{{ points.pointsText }}</strong>
+          @if (points.projectedText) {
+            <small class="team-lineup-player-points-projection">Proj. {{ points.projectedText }}</small>
+          }
+        </span>
+      }
     </button>
   }
 </div>

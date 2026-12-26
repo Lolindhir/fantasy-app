@@ -116,7 +116,7 @@ registry:
 
   sourceSeason:
     resolutionOrder:
-      - data-source/leagues/*/manifest.json -> CurrentCanonicalLeagueSeasonID (latest current season across leagues; unresolvable manifest fails closed)
+      - data-canonical/leagues/*/manifest.json -> CurrentCanonicalLeagueSeasonID (latest current season across leagues; unresolvable manifest fails closed)
       - UTC calendar year as final technical fallback when no league manifest exists
     independenceRule: >
       Die NFL-Source-Schicht liest weder public/data/League.json noch
@@ -168,7 +168,7 @@ registry:
     wiederverwendet. Historische Reparaturen verwenden --force.
 
 historicalIdentityBackfill:
-  configPath: data-source/historical-identity-backfill.json
+  configPath: data-canonical/nfl/identities/historical-identity-backfill.json
   purpose: >
     Persistiert zeitgenoessische historische Provider-Crosswalk-Evidenz, damit
     spaeter hinzugefuegte Fantasy-Ligen alte Sleeper-Player-IDs gegen bereits
@@ -335,7 +335,7 @@ scheduleOddsContract:
   issue: 1073
   providerDataset: nflverse.schedule-odds
   rawPath: data-source/providers/nflverse/schedule-odds/raw-latest.csv
-  canonicalPath: data-source/nfl/schedule-odds/<season>.json
+  canonicalPath: data-canonical/nfl/schedule-odds/<season>.json
   scope: >
     Daily full NFL Source Sync materializes season partitions from the existing raw source.
     NFL Live scoped game-finality sync never fetches or materializes odds. The normal
@@ -365,7 +365,7 @@ scheduleOddsContract:
     The intelligent Odds observer delegates to the existing NFL Source Sync with
     dataset=nflverse.schedule-odds and materialization_scope=schedule-odds.
     This mode uses the same canonical schedule and odds builders as the full
-    source materializer, but only publishes data-source/nfl/schedule-odds/**.
+    source materializer, but only publishes data-canonical/nfl/schedule-odds/**.
     Before writing odds, the evaluated source schedule must match the already
     published canonical schedules; a mismatch fails closed and requires the
     normal full Source Sync to reconcile schedule evidence.
@@ -408,7 +408,7 @@ playerProfilesContract:
   step: F2
   providerDataset: nflverse.players
   upstream: nflverse-data release players, file players.csv (already persisted raw, also read by the identity layer)
-  canonicalPath: data-source/nfl/player-profiles/nflverse.json
+  canonicalPath: data-canonical/nfl/player-profiles/nflverse.json
   implementation: tools/nfl_source_data_lib/player_profiles.py
   acquisition: >
     Unchanged; materialized by the existing NFL Source Sync from the persisted raw CSV. No workflow change.
@@ -426,18 +426,18 @@ playerProfilesContract:
   consumer: tools/players_population.py (#347 H2 - NameShort, Picture, ESPN and FantasyPros links via DisplayName/Headshot). Consumers join by CanonicalPlayerID only.
 
 canonicalOutputs:
-  schedules: data-source/nfl/schedules/<season>.json
-  scheduleOdds: data-source/nfl/schedule-odds/<season>.json
-  gameFinality: data-source/nfl/game-finality/<season>.json
+  schedules: data-canonical/nfl/schedules/<season>.json
+  scheduleOdds: data-canonical/nfl/schedule-odds/<season>.json
+  gameFinality: data-canonical/nfl/game-finality/<season>.json
   rosters: data-source/nfl/rosters/<season>.json
-  weeklyRosters: data-source/nfl/weekly-rosters/<season>/<week>.json
-  playerStats: data-source/nfl/player-stats/<season>/<week>.json
-  specialTeamsFumbleEvents: data-source/nfl/special-teams-fumble-events/<season>/<week>.json
+  weeklyRosters: data-canonical/nfl/weekly-rosters/<season>/<week>.json
+  playerStats: data-canonical/nfl/player-stats/<season>/<week>.json
+  specialTeamsFumbleEvents: data-canonical/nfl/special-teams-fumble-events/<season>/<week>.json
   playerGameLongGains: data-source/nfl/player-game-long-gains/<season>.json
-  snapCounts: data-source/nfl/snap-counts/<season>/<week>.json
+  snapCounts: data-canonical/nfl/snap-counts/<season>/<week>.json
   qbrWeek: data-source/nfl/qbr-week/<season>.json
-  playerProfiles: data-source/nfl/player-profiles/nflverse.json
-  sleeperPlayers: data-source/nfl/platform/sleeper/players.json
+  playerProfiles: data-canonical/nfl/player-profiles/nflverse.json
+  sleeperPlayers: data-canonical/nfl/platform/sleeper/players.json
   teams: data-source/nfl/teams.json
   audit: data-source/audits/nfl-source-data-audit.json
 
@@ -450,7 +450,7 @@ teamRegistryContract:
   implementation: tools/nfl_source_data_lib/teams.py
   resolvers:
     python: tools/nfl_source_data_lib/teams.py::NflTeamRegistry
-    powershell: public/requests/utils/general/NflTeamRegistryUtils.psm1
+    # PowerShell resolver NflTeamRegistryUtils.psm1 retired in Issue #2058 (Teams.json is rendered by tools/teams_app_publish.py from the league-teams product).
   identity: >
     TeamAbbr is the canonical app team key (nflverse abbreviation, LA and WAS for Rams
     and Commanders). FranchiseID is the nflverse team_id and stays stable across relocations.
@@ -468,36 +468,45 @@ teamRegistryContract:
     between NFL team references (DecisionWindows, Lineup Repairability evidence, FantasyGameContext,
     WeeklyRecaps) compare canonical keys through Get-NflTeamJoinKey, which accepts abbreviations,
     provider spellings and legacy numeric IDs on either side and returns unresolvable values
-    unchanged; emitted team IDs are never rewritten. NflScheduleUtils (and, until Issue #1199 section 4, WeeklyRecapUtils) resolve
-    LAR/WSH through the registry instead of local maps. Angular resolves NFL teams by ID or
+    unchanged; emitted team IDs are never rewritten. The Python readers resolve
+    LAR/WSH through the registry instead of local maps (the PowerShell NflScheduleUtils was retired in Issue #2058). Angular resolves NFL teams by ID or
     Teams.json LegacyIDs through shared/utils/nfl-team-key.util.ts and falls back to a neutral team
-    for unknown references. Since F3c public/data/Teams.json is generated by RequestTeams.ps1
+    for unknown references. Since F3c public/data/Teams.json is generated (since Issue #2058 by tools/teams_app_publish.py from the persisted league-teams product, formerly RequestTeams.ps1)
     purely from the registry (no provider call, no API key): ID and Abv are the canonical
     abbreviation (LA, WAS), Name/City/Conference/Division/Logo come from the registry (ESPN logos)
     and LegacyIDs carries the former numeric app ID. Producer switches (F3d) follow in the #347 plan.
 
 fullPlayByPlayTarget:
   confirmedAt: 2026-11-14
-  status: dynamic-current-season-original-source-accepted-into-existing-publisher
+  status: productive-active-and-historical-original-source-evidence
   upstream: nflverse play-by-play season release csv.gz
   responsibility: >
-    Full original play-level records must be persistently and reproducibly
-    accessible as canonical Source Evidence for future game-detail derivations,
-    historic new metrics, replay and audit. Today's reduced special-teams fumble
-    and long-gains projections, with transient full upstream download, do not
-    satisfy the long-term full-play retention requirement.
+    Accepted original play-level bytes are retained as immutable, SHA-addressed
+    GitHub Release gzip assets with per-season Source manifests for every
+    historical season 1999-2024, frozen 2025 and active 2026. They can be
+    reproducibly read for game-detail derivations and audits, without claiming
+    independent completeness of every upstream play or replacing existing
+    special-teams fumble and long-gains projections.
+  productionAcceptance:
+    verifiedAt: 2026-11-23
+    sourceSyncRun: https://github.com/Lolindhir/fantasy-app/actions/runs/45103501097
+    historicalSeasonsAccepted: 26
+    historicalSeasonsMissing: 0
+    historicalGameDetailsWithOriginalRows: 6988
+    mondayFullDerivedReplayChangedOrNew: 0
+    originalSourceBytesCompleteUpstreamCertification: false
+    frozen2025ProviderRevision: review-only-no-implicit-overwrite
   identity: Season + GameID + PlayID + upstream-version
-  designPending:
-    - rights-license-and-attribution-verification
-    - durable-storage-format-and-location-outside-large-git-payloads-if-needed
-    - seasonal-and-per-game-coverage-with-known-unavailable-exceptions
-    - schema-field-preservation-and-player-identity-mapping
-    - upstream-corrections-versioning-and-ex-ante-time-semantics
-    - source-health-hashes-provenance-and-clean-root-replay
-    - incremental-refresh-publisher-and-race-safety
+  remainingQualityAndGovernanceQuestions:
+    - independent-upstream-per-game-and-play-completeness-certification
+    - full-catalog-field-nullability-and-season-valid-player-identity-audits
+    - 2025-frozen-upstream-digest-revision-review-without-automatic-replacement
+    - dataset-specific-rights-attribution-and-any-new-public-redistribution
+    - historical-ex-ante-observation-time-and-upstream-correction-semantics
+    - continued-archive-restorability-and-publisher-race-observability
   downstreamOwner: data-derived/nfl-games
   currentSourceRegistryAndProjectionsUnchanged: true
-  productiveAcquisitionScope: current-season-original-pbp-only-in-existing-source-writer
+  productiveAcquisitionScope: dynamic-current-season-and-bounded-missing-history-in-existing-source-writer
   newWriterOrSchedulerAuthorized: false
   activeSeasonOriginalPbp:
     issue: 1077
@@ -514,8 +523,11 @@ fullPlayByPlayTarget:
     immutableStorage: >-
       Validate official Github release asset ID, URL, sha256 digest, size and
       uploaded state, download full original compressed bytes, check identical
-      digest and byte length, then complete original CSV/identity/metric audit
-      against canonical game context before persisting. Each accepted revision
+      digest and byte length, then perform the Source-only original identity
+      audit (complete GZIP/CSV stream, GameID/PlayID uniqueness, season/week/
+      team/type context against data-canonical/nfl/schedules/<season>.json)
+      before persisting. No data-derived/nfl-games index, future PlayerStats
+      partition or team-metric research replay is an original archive gate. Each accepted revision
       receives a separate immutable content-addressed repository GitHub
       Release and is never overwritten. A per-season manifest under
       data-source/providers/nflverse/play-by-play-original/metadata-<season>.json
@@ -526,15 +538,19 @@ fullPlayByPlayTarget:
       The existing full NFL Source cadence already checks official upstream
       release metadata. Unchanged digest and intact previous archive is a
       no-op with no download, audit or manifest commit. Source revisions
-      trigger full in-memory original/play/game audit. Missing official assets
+      trigger the original-byte and Source schedule/play identity audit;
+      the Source manifest retains SourceScheduleSHA256 and observed counts,
+      not a certificate that the upstream covers every game/play. Missing official assets
       remain unavailable rather than zero; inconsistency in any accepted
       existing asset or new official digest fails closed for this intake.
     downstream: >-
       Existing nfl_games_derived job automatically sees newly accepted current
       Source metadata on successful full Source Sync, retrieves the immutable
       PBP asset and recomputes GameDetail v2 only for source-backed game records.
-      NFL Games season index stays SchemaVersion=1, and Derived writes stay
-      limited to data-derived/nfl-games/details/**.
+      Separate read-only team-metric/PlayerStats reconciliation is a downstream
+      diagnostic and never blocks original Source evidence admission. NFL Games
+      season index stays SchemaVersion=1, and Derived writes stay limited to
+      data-derived/nfl-games/details/**.
     failureIsolation: >-
       Any failed current original PBP audit, GitHub read/release/upload or
       checksum blocks only the new PBP Source manifest and emits explicit
@@ -546,10 +562,65 @@ fullPlayByPlayTarget:
       prior Source snapshots or accepted per-season manifest. Restore the
       latest accepted Source manifest revision if a regression is observed;
       Derived v2 is regenerated through the same existing writer.
+  historicalOriginalPbpReconciliation:
+    issue: 1077
+    status: productive-1999-to-2024-original-archive-complete
+    producer: tools/nfl_pbp_source_history.py
+    sourceOwnership: existing-sync-nfl-source-data-full-raw-publisher
+    discovery: >-
+      Dynamically intersect canonical data-canonical/nfl/schedules/<season>.json
+      history with the exact nflverse pbp release CSV.GZ inventory. Never
+      enumerate a hard-coded year list or derive seasons from Derived/Consumers.
+      Existing accepted metadata are verified against immutable Release assets.
+    initialBackfill: >-
+      At most three missing closed seasons per unfiltered scheduled or
+      manually dispatched full Source sync. Prioritize newest missing years
+      to minimize the impact of isolated legacy anomalies; pin the selected
+      year batch in runner-temp across Source Raw publication retries.
+      Source code pushes, filtered calls and scope-specific invocations do
+      not activate historic intake. Every year undergoes complete Source-only
+      GZIP/CSV, SHA256, canonical-game and play-identity preflight before
+      uploading any new batch assets. Only fully verified immutable releases
+      and their small manifests join the existing Source Raw write set.
+    digestlessHistoricalAsset: >-
+      A provider release asset lacking a published digest (observed 1999)
+      requires exact official release identity, asset ID, URL, uploaded state,
+      byte size, original-byte self-SHA256 and whole-stream Source audit.
+      Store UpstreamSHA256=null, OriginalSHA256=verified self-hash and
+      SourceDigestAuthority=self-sha256-official-asset-no-digest; never
+      attribute the self-hash to the provider. The accepted Release asset
+      itself records GitHub's verified digest. Other years require and check
+      the official provider SHA256.
+    recurringHistory: >-
+      Every full scheduled Monday Source run verifies the upstream inventory
+      and retained accepted manifests/releases. During initial catch-up the
+      same bounded producer runs daily; once all years are accepted, it is
+      a provenance/revision no-op. Source revision or asset replacement in
+      a frozen year is reported for review; it never overwrites the accepted
+      bytes or updates their accepted SHA automatically.
+    originalStorage: >-
+      Preserve unmodified gzip outside Git in content-addressed GitHub
+      Release assets, with only per-year manifests under
+      data-source/providers/nflverse/play-by-play-original. Existing
+      2025/2026 archives, writers and schema remain compatible.
+    affectedDerived: >-
+      A newly admitted historical manifest is discovered by the existing
+      nfl-games-derived GameDetail writer, which can perform an immediate
+      history replay outside Monday. The Monday pass still fully rederives
+      all accepted historical seasons from accepted inputs even when
+      no original asset changed.
+    riskAndRollback: >-
+      Elevated additive persistent Source evidence (approximately 454 MB
+      for 1999-2024), but no additional branch writer, output scope, token
+      or schedule. Revert the bounded historical invocation to stop
+      admissions, preserve already accepted immutable releases/manifests,
+      retain the current-season Source intake and existing Derived product.
+      Never automatically repair/replace/delete frozen Source evidence.
+
   original2025Pilot:
     issue: 1077
     authorizationDate: 2026-11-16
-    status: approved-pilot-implementation-pending-first-successful-real-run
+    status: accepted-immutable-2025-original-frozen-upstream-revision-review-only
     providerAsset: nflverse/nflverse-data release pbp, play_by_play_2025.csv.gz
     sourceDigestSha256: 2f135887790a013fd004e609e37096bb4816d5cc80b9f19122e1bad478961978
     compressedBytes: 19105296
@@ -597,7 +668,7 @@ specialTeamsFumbleEventContract:
   upstream: nflverse play-by-play csv.gz
   upstreamRetention: transient
   providerProjectionPath: data-source/providers/nflverse/special-teams-fumble-events/raw-<season>.json
-  canonicalPath: data-source/nfl/special-teams-fumble-events/<season>/<week>.json
+  canonicalPath: data-canonical/nfl/special-teams-fumble-events/<season>/<week>.json
   projectionRule: >
     Persist only nflverse PBP rows with special=1 and at least one forced-fumble
     or fumble-recovery player ID. Full play-by-play is not retained.
@@ -723,7 +794,7 @@ operationalDatasetEvaluation:
 
   schedules:
     recommendedRole: primary-canonical
-    canonicalPath: data-source/nfl/schedules/<season>.json
+    canonicalPath: data-canonical/nfl/schedules/<season>.json
     primaryFor:
       - NFL-Spielplan und historische Schedule-Metadaten
       - Saison, Woche, Game Type, Datum, Teams und Scores
@@ -733,7 +804,7 @@ operationalDatasetEvaluation:
       gameKey: nflverse game_id
       playerIdentityRequired: false
     currentRuntimeUntilMigration:
-      - Schedule.json wird seit #347 G2 vollstaendig aus kanonischem Schedule plus Finality gebaut (seit #347 G4 ohne jeden Tank01-Aufruf; Produzent ist RequestSchedule.ps1, Games.json entfaellt)
+      - Schedule.json wird seit #347 G2 vollstaendig aus kanonischem Schedule plus Finality gebaut (seit #347 G4 ohne jeden Tank01-Aufruf; Produzent ist seit Issue #2058 tools/schedule_archive.py write-current (zuvor RequestSchedule.ps1), Games.json entfaellt)
     guards:
       - game_id ist innerhalb des kanonischen Schedule-Datasets eindeutig
       - game_type wird explizit erhalten
@@ -741,7 +812,7 @@ operationalDatasetEvaluation:
 
   gameFinality:
     recommendedRole: canonical-finality-evidence
-    canonicalPath: data-source/nfl/game-finality/<season>.json
+    canonicalPath: data-canonical/nfl/game-finality/<season>.json
     evidence: nflverse released_games.csv
     rule: >
       Ein Score allein ist niemals Final-Nachweis. Final=true gilt nur fuer eine
@@ -758,7 +829,7 @@ operationalDatasetEvaluation:
 
   playerStats:
     recommendedRole: primary-canonical
-    canonicalPath: data-source/nfl/player-stats/<season>/<week>.json
+    canonicalPath: data-canonical/nfl/player-stats/<season>/<week>.json
     primaryFor:
       - woechentliche NFL-Player-Rohstats
       - historische Passing-, Rushing-, Receiving-, Kicking- und Return-Statistik
@@ -782,7 +853,7 @@ operationalDatasetEvaluation:
   rosters:
     recommendedRole: primary-canonical-for-nfl-membership
     canonicalSeasonPath: data-source/nfl/rosters/<season>.json
-    canonicalWeeklyPath: data-source/nfl/weekly-rosters/<season>/<week>.json
+    canonicalWeeklyPath: data-canonical/nfl/weekly-rosters/<season>/<week>.json
     primaryFor:
       - NFL-Teamzugehoerigkeit und saisonale Roster-Historie
       - In-Season-Teamwechsel ueber Weekly Rosters
@@ -809,7 +880,7 @@ operationalDatasetEvaluation:
 
   snapCounts:
     recommendedRole: primary-canonical
-    canonicalPath: data-source/nfl/snap-counts/<season>/<week>.json
+    canonicalPath: data-canonical/nfl/snap-counts/<season>/<week>.json
     primaryFor:
       - offensive, defensive und Special-Teams-Snaps pro Spiel
       - historische Snap-Anteile und Snap-Counts
@@ -843,7 +914,7 @@ operationalDatasetEvaluation:
 
   sleeperPlayers:
     recommendedRole: current-platform-and-interim-injury-source
-    canonicalPath: data-source/nfl/platform/sleeper/players.json
+    canonicalPath: data-canonical/nfl/platform/sleeper/players.json
     identity:
       authoritativeProviderKey: Sleeper player_id
       canonicalTarget: CanonicalPlayerID
@@ -919,7 +990,7 @@ combine:
   providerDataset: nflverse.combine
   upstream: nflverse/nflverse-data
   provenance: NFL Combine data courtesy of Pro Football Reference
-  canonicalPath: data-source/nfl/combine/<season>.json
+  canonicalPath: data-canonical/nfl/combine/<season>.json for every season (M3a moved 2024, M3b the rest, #1618); routing in tools/canonical_routing.py COMBINE_ROUTING (CANONICAL, no legacy exception)
   identity:
     masterKey: CanonicalPlayerID
     authoritativeJoin: PFR provider mapping
@@ -933,11 +1004,69 @@ combine:
       Position oder Schule duerfen keinen Gewinner bestimmen. Widerspruechliche
       Same-Season-PFR-Claims werden quarantinisiert.
   draftLink:
-    authoritativeSource: data-source/nfl/draft/<season>.json
+    authoritativeSource: data-canonical/nfl/draft/<season>.json
     sourceEvidenceField: SourceDraftEvidence
     rule: >
       Upstream-Draftfelder bleiben Provenienz. Die normalisierte Draft-
       Verknuepfung stammt aus dem kanonischen Draft-Dataset.
+
+
+participationContract:
+  issue: 1612
+  status: active-after-merge-of-cp4
+  dataset: nflverse.participation
+  output: data-source/nfl/participation/<season>.json
+  implementation: tools/nfl_participation_source.py
+  upstream: nflverse-data release pbp_participation, files pbp_participation_<season>.csv (2016 onward; the current season is absent until FTN publishes after the postseason)
+  rule: >
+    Compact positive-only on-field evidence per season, GameID and CanonicalPlayerID. A player is observed in a play
+    when its GSIS id is in offense_players or defense_players (real GSIS in all seasons; players_on_play is numeric
+    before 2023 and is not used). Plays counts distinct plays. Absence is never evidence of not playing. The upstream
+    file has no play type, so no_play handling belongs to the consumer (threshold decision in the availability product).
+  retention: >
+    No raw CSV and no Release asset (CC BY-SA 4.0 ShareAlike risk, 20-50 MB per season). Provenance (asset id, SHA-256,
+    size, digest source, license, attribution) lives inside the season file. Attribution: FTN Data via nflverse (2023+),
+    NFL NextGenStats via nflverse (up to 2022). Nothing is published to public/data.
+  identity: GSIS to CanonicalPlayerID through data-canonical/nfl/identities/players.json (IDs plus aliases); ambiguous or unresolved ids are excluded and counted in Audit.
+  failClosed:
+    - missing columns, empty file, games not in the canonical schedule, size/SHA mismatch against the official asset
+  frozen: Accepted seasons are never overwritten; a differing upstream digest or size is reported as a review notice.
+  operation: >
+    Runs in the canonical phase of the existing unfiltered full NFL Source sync (fail-soft, at most three new seasons per run,
+    dynamic season discovery up to the current Source season). No new workflow, writer, permission or schedule; the output
+    prefix is inside the existing data-source write set. Rollback: remove the step and the module; delete the directory.
+
+scheduleKickoffOverlayContract:
+  issue: 1627
+  status: active-after-merge
+  decision: ADR-097
+  implementation: tools/nfl_source_data_lib/schedule_kickoff_overlay.py (pure function, applied in phase1._build_schedules)
+  snapshot:
+    dataset: espn.schedule
+    path: data-source/providers/espn/schedule/<season>.json
+    writer: tools/espn_schedule_snapshot.py sync, job espn-schedule of the existing nfl-live.yml (rebuild-and-retry, scope nfl-espn-schedule, path prefix data-source/providers/espn/schedule)
+    content: Observations [EspnGameID, KickoffUtc]; no timestamps (history is in git), written only on semantic change
+    cadence: at most about twice an hour (UTC minute below 20), one scoreboard request per distinct game day of the next 14 days
+    merge: new observations are merged into the previous snapshot; an ESPN outage keeps earlier observations; entries of scored games are pruned
+    failure: the job is continue-on-error and never blocks the chain
+  rule: >
+    nflverse stays the only schedule source. An independent ESPN observation (Source Evidence snapshot, joined by
+    ProviderGameIDs.ESPN) may replace only GameDay, GameTime and WeekDay of a game that is not scored yet, when exactly
+    one observation and exactly one canonical game match, the instant parses and the shift is within the versioned
+    maxShiftDays of the method. The overridden game carries TimeSource=espn and TimeSourceNflverse (original GameDay
+    and GameTime); absent TimeSource means nflverse. The overlay is applied to the nflverse-derived games on every
+    materialization (never to its own output), so it disappears automatically when nflverse delivers the same time.
+  failClosed: >
+    Missing or unavailable ESPN evidence, missing ESPN ID, duplicates, ambiguous joins, scored games, unknown or
+    unparsable time and implausible shifts keep the nflverse time. Unknown is never turned into an invented time.
+  consumers: >
+    Derived (nfl-games, Decision Windows, schedule archives) and consumers keep reading the canonical schedule only;
+    no consumer reads the ESPN snapshot.
+  activation: >
+    Active with the merge of the wiring PR (Robert approved the elevated Source-authority and writer-scope change on
+    2026-11-22: one PR, snapshot dataset plus materializer overlay, nflverse always the fallback). Every applied
+    override appears in the schedule diagnostics (kickoffOverlayApplied) printed by the materializer, and the parity job keeps reporting remaining differences. Rollback: remove
+    the espn-schedule job and the apply_espn_kickoff_overlay call; the next materialization restores the nflverse times.
 
 publication:
   rawFirst: true

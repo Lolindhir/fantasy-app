@@ -1,0 +1,71 @@
+schemaVersion: 1
+status: active-contract-v1
+trackingIssue: 1959
+architectureDecision: ADR-110
+implementationState: >-
+  Issue #1959 package C1 (2026-12-22, merged): model player-contribution-v1, pure function and read-only loader with Fast tests.
+  Package C2 (2026-12-22, elevated effect, explicitly approved by Robert with impact, rollback and the compact-with-Rows decision): the existing writers league-live.yml
+  (running season, fail-soft) and update-history.yml (completed seasons, fail-soft) publish data-derived/player-season-points through tools/derived_data.py materialize;
+  the model is chosen in data-meta Models.PlayerContribution and the product is part of the read-only restore probe (completed seasons). No consumer reads the product yet (C3, C4).
+
+purpose: >
+  Define the Shared Derived Data product PlayerSeasonPoints: per league season what every rostered player scored for the league
+  (started, benched, idle) per team and in total, and what every player scored as fantasy points in total (rostered or free agent).
+  It is the neutral points basis for best-team selections and other later analyses. It names no best team, grade, winner or value.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-064, ADR-071, ADR-110]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/player-season-points/<CanonicalLeagueID>/<Season>.json (compact JSON, written only on a byte difference)
+  owner:
+    function: tools/derived_data_lib/player_season_points.py compute(...) (pure)
+    model: tools/derived_data_lib/models/player_contribution/v1.py (player-contribution-v1)
+    loader: tools/player_season_points_sources.py (read-only CLI, writes nothing)
+    materializer: tools/derived_data.py materialize --product player-season-points [--scope current|history|all] (writes the product, fail-soft in the workflows)
+    tests: tools/tests/test_player_season_points.py
+  modelSelection: >-
+    The model is registered as selectable and chosen per season in data-meta/<CanonicalLeagueID>/metadata.json under Models.PlayerContribution
+    (player-contribution-v1 for all seasons). A new model version is a new ID and is chosen from a season on.
+  publication:
+    runningSeason: league-live.yml league job, after the matchup context, PlayerWeekFantasy refresh and weekly awards of the same run; fail-soft (a failure keeps the last product and warns).
+    completedSeasons: update-history.yml, after the historical matchup context; fail-soft; the weekly run is the periodic historical pass (ADR-089).
+    restoreProbe: tools/derived_clean_root_audit.py rebuilds the completed seasons from a clean root (running season excluded like matchup-context, clock dependent snapshot).
+    rollback: Remove the path prefix and the materializer call from both workflows and the data-meta key; generated files stay inert or are removed by a normal commit.
+  inputs:
+    - canonical matchup rosters, starters and Sleeper PlayerPoints through team_week_performance_sources.load_verified_week_inputs (week finality, positions, slots verified)
+    - data-derived/matchup-context/<CanonicalLeagueID>/<Season>/matchups.json (phase and bracket label per week and team, no new bracket logic)
+    - data-derived/player-week-fantasy partitions (Actual state final)
+    - audited provider divergences data-meta/<CanonicalLeagueID>/scoring-divergences.json
+    - week finality (LeagueScoredWeek, StatsFinalWeek, ADR-071) and the league WeekStructure
+  noPublicDataInput: true
+
+rules:
+  weeks:
+    - Weeks are taken from the league WeekStructure and week finality, never hard-coded. Sleeper-basis weeks run from the start week to LeagueScoredWeek, capped at LastLeagueWeek (a phantom week beyond the last league week is never counted).
+    - The PlayerWeekFantasy part runs up to StatsFinalWeek. A week without a final Actual stays unknown and is never zero-filled (PwfAbsentZeroWeeks only counts final rostered players without a record).
+  attribution:
+    - Started with a matchup counts as ScoredPoints, not started as NonStarterPoints (rostered players minus starters).
+    - Starters of a team without a matchup that week (bye or no opponent) count as IdlePoints, never as scored points. Non-starters are always NonStarter.
+    - Placement and consolation games are scored playoff weeks; the bracket label is an attribute from the matchup context.
+    - CustomPoints (a manual team score override) are not distributed to players; the delta to the starter sum is stored per team week.
+  reconciliation:
+    - The Sleeper basis (Scored, NonStarter, Idle) and the PlayerWeekFantasy basis (Total, free agents) are kept apart. The remaining difference per player and week is reported as ToleranceRest (within 0.010001), ExplainedRest (audited exception with exactly matching values) or UnexplainedRest.
+    - PlayerWeekFantasy total = rostered league points + free-agent points + rests; the coverage block states the partial or complete state.
+  status:
+    - Coverage.Status is complete only when the league WeekStructure names a FinalLeagueWeek, LeagueScoredWeek reaches the last league week and StatsFinalWeek reaches LeagueScoredWeek; a running season is partial.
+  failClosed:
+    - Missing player IDs or points, duplicate ownership of a player in a team week, week or identity mismatches, a scoring hash that differs from the partition and a context stage that contradicts PlayoffStartWeek fail the computation. Missing evidence is null or an explicit coverage value, never 0.
+  precision: Decimal arithmetic, four digits, half up (like TeamWeekPerformance).
+
+invalidation:
+  - Any change of the canonical matchups, week finality, WeekStructure, PlayerWeekFantasy partitions, scoring settings hash, audited divergences, the matchup-context document or the model version.
+
+measurements:
+  documentSize: >-
+    Measured on the real data (2026-12-22): about 2.0 MB compact per season (about 3.1 to 3.2 MB indented); PlayerSeasons (about 1,000 players with free agents) and weekly Rows dominate.
+    Decision (Robert, 2026-12-22): store compact and keep the weekly Rows (they enable team-of-the-week style analyses); no row reduction.
+  runtime: Local build of one season takes about 4 to 8 seconds; the workflow runtime is measured after the first productive runs (Issue #1959).
+
+boundaries:
+  - TeamWeekPerformance, season-statistics, trade review and roster tenure are not extended or changed by this product.
+  - best-teams (ADR-111, C3) reads this product for the best-team selection; an App file or UI (C4) is a separate package.

@@ -25,6 +25,7 @@ from .league_draft_identity import (
     sorted_configs,
 )
 from .league_drafts import DraftBuildError, build_drafts
+from .league_week import SeasonCalendar, apply_league_weeks
 from .league_transactions import (
     TransactionHistoryError,
     assert_unique_transaction_ids,
@@ -50,6 +51,7 @@ class LeagueHistoryInputs:
     manual_rows: list[dict[str, Any]]                # hand-maintained overlay rows
     team_ids: list[int] = field(default_factory=list)  # current RosterIDs (TeamIDs), ascending
     standings_loader: Callable[[], list[dict[str, Any]]] | None = None  # transitional (Issue #987)
+    week_calendars: dict[int, SeasonCalendar] = field(default_factory=dict)  # season -> schedule/week structure (Issue #1943)
 
 
 @dataclass
@@ -131,6 +133,7 @@ def build_transaction_stage(inputs: LeagueHistoryInputs) -> TransactionStage:
     for season in sorted(inputs.seasons):
         base = [dict(item) for item in inputs.canonical_transactions[season]]
         transactions[season] = merge_manual_overlay(base, inputs.manual_rows, str(season), inputs.owners, configs)
+        apply_league_weeks(transactions[season], inputs.week_calendars.get(season))
     assert_unique_transaction_ids(
         [item for season in sorted(transactions) for item in transactions[season]], "all season transactions"
     )
@@ -221,7 +224,7 @@ def drafts_document(
 
 
 CONTRACT_VERSION = 2  # LeagueDrafts: historical PlayerRefs.
-TRANSACTION_CONTRACT_VERSION = 2  # LeagueTransactions: EffectiveAt and PlayerRefs.
+TRANSACTION_CONTRACT_VERSION = 3  # LeagueTransactions: EffectiveAt, PlayerRefs, LeagueWeek/WeekPhase/WeekBasis (Issue #1943).
 
 
 def _player_ids(transactions: list[dict[str, Any]]) -> list[str]:

@@ -13,29 +13,38 @@ purpose: >-
   completed seasons and the team projections) as one pure function of canonical facts, products and data-meta. It replaces the
   PowerShell derivation of public/requests (MatchupReadModelCore, FantasyGameContextCore, FantasyGameContextUtils,
   FantasyMatchupPreviewUtils, FantasyWeeklyWatchUtils, FantasyRelevanceV2Utils context part, CanonicalMatchupUtils,
-  FantasyTeamOrderUtils) and the file-reading tools/matchup_projection.py. The result is computed, never persisted (pattern of
-  league-lifecycle.yaml, decision-windows.yaml and week-finality.yaml). The App files stay deliveries with unchanged contracts.
+  FantasyTeamOrderUtils) and the file-reading tools/matchup_projection.py (moved to tools/derived_data_lib/matchup_projection.py as a pure computation in Issue #1645). The function stays computed; since ADR-089 (Issue #1571) its
+  result is additionally persisted as the Shared Derived product data-derived/matchup-context by tools/matchup_context_materialize.py. The App files stay deliveries with unchanged contracts.
 
 architecture:
-  decisionBasis: [ADR-036, ADR-037, ADR-054, ADR-055, ADR-071, ADR-073, ADR-074, ADR-075]
+  decisionBasis: [ADR-036, ADR-037, ADR-054, ADR-055, ADR-071, ADR-073, ADR-074, ADR-075, ADR-089]
   logicalLayer: Shared Derived Data (product semantics, computed)
-  persistence: none (no product file, no writer, no write prefix; the App deliveries are written by a consumer generator)
+  persistence: >-
+    ADR-089 (Issue #1571): data-derived/matchup-context/<CanonicalLeagueID>/<Season>/ holds matchups.json (season Matchups model),
+    fantasy-game-context.json (finished weeks, from 2022; the running season too) and, for the running season only, current.json
+    (FantasyGameContext of the lineup week and MatchupProjections incl. WinProbability and HybridExpected). Documents are written only on a byte
+    difference, without AsOfUtc inside. Identity: CanonicalLeagueID + Season + selected model IDs (data-meta). Invalidation: canonical sources,
+    the products standings, player-week-fantasy and season-statistics, nfl-games, model versions. The running season's documents depend on the clock
+    through the Decision Windows and are a current snapshot, excluded from the clean-root equality check of the restore probe; completed seasons are
+    fully reproducible and covered. Writers: league-live.yml (current) and update-history.yml (history), the existing writers, new prefix only.
+    The App files are rendered from these documents by tools/matchup_context_app_publish.py (products before consumers).
   owner:
     function: tools/derived_data_lib/matchup_context.py
     cli: tools/matchup_context.py
     cliCommand: python3 tools/matchup_context.py resolve --league <CanonicalLeagueID> --season <Season> [--at <AtUtc>]
     consumerGenerator: tools/matchup_context_app_publish.py write
+    materializer: tools/matchup_context_materialize.py
     projectionModel: tools/derived_data_lib/models/team_range/v1.py
-    tests: tools/tests/test_matchup_context.py
+    tests: [tools/tests/test_matchup_context.py, tools/tests/test_matchup_context_materialize.py]
   rules:
     - The result is a pure function of explicit inputs. The clock is an input (AtUtc), never read inside the function or the model; the result echoes it as AsOfUtc.
     - Facts come only from data-source, the products nfl-games, league-standings and player-week-fantasy, the lifecycle, Decision Windows and week-finality functions and data-meta. public/data is never an input; it is a consumer output.
     - No new matchup, relevance, preview or projection rule is introduced by v1. It reproduces the PowerShell and matchup_projection.py behaviour 1:1; the only intended value change is M2.
-    - The file contracts of Matchups.json, FantasyGameContext.json (SchemaVersion 6) and MatchupProjections.json are unchanged, except the documented M2 semantics.
+    - The file contracts of Matchups.json, FantasyGameContext.json and MatchupProjections.json preserve existing semantics, except M2 and documented additive metadata.
     - Weekly Recaps reading Matchups.json and Schedule.json is section 4 of Issue #1199, not part of this contract.
 
 decisions:
-  M1: Computed, not persisted. resolve(CanonicalLeagueID, Season, AtUtc) returns the season Matchups model, the FantasyGameContext of the matchup week and the team projections; completed seasons return the history. No product directory.
+  M1: Computed, not persisted. resolve(CanonicalLeagueID, Season, AtUtc) returns the season Matchups model, the FantasyGameContext of the matchup week and the team projections; completed seasons return the history. Amended by ADR-089 (persisted as a product, see architecture.persistence).
   M2: >-
     The FantasyGameContext counterfactual ("would the matchup have ended differently without this game") uses WeekIsFinal = week <= LeagueScoredWeek (ADR-071,
     week-finality.yaml) instead of Sleeper last_scored_leg. It is the only allowed value difference in the shadow. Normally both agree because Sleeper scores
@@ -74,12 +83,12 @@ function:
     - missing optional evidence (no PlayerWeekFantasy partition, no market row) never synthesizes values; the field stays null or unavailable
 
 inputs:
-  leagueSource: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, members.json, rosters.json, matchups/week-<n>.json)
-  nflSchedule: data-source/nfl/schedules/<season>.json plus data-source/nfl/game-finality/<season>.json (App game IDs through tools/schedule_archive.build_schedule, as in decision-windows.yaml)
-  weeklyRosters: data-source/nfl/weekly-rosters/<season>/<week>.json (history only; week-specific NFL team and position)
+  leagueSource: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (league.json, members.json, rosters.json, matchups/week-<n>.json)
+  nflSchedule: data-canonical/nfl/schedules/<season>.json plus data-canonical/nfl/game-finality/<season>.json (App game IDs through derived_data_lib/nfl_schedule_canonical.build_schedule, as in decision-windows.yaml)
+  weeklyRosters: data-canonical/nfl/weekly-rosters/<season>/<week>.json (history only; week-specific NFL team and position)
   markets: data-derived/nfl-games/<season>.json (market-implied points; nullable)
   neutralTeamOrder: data-derived/league-standings/<CanonicalLeagueID>/<season>.json (All-Time Overall order, domain.yaml neutralOrdering)
-  projections: data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<week>.json; the Sleeper player ID join goes through data-source/nfl/identities (IDs.Sleeper), as in tools/player_week_fantasy_app_publish.py
+  projections: data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<week>.json; the Sleeper player ID join goes through data-canonical/nfl/identities (IDs.Sleeper), as in tools/player_week_fantasy_app_publish.py
   functions: lifecycle (LineupWeek, LastLeagueWeek), Decision Windows (windows, slot states, availability, repairability, scoring path) and week_finality (LeagueScoredWeek)
   leagueMetadata: data-meta/<CanonicalLeagueID>/metadata.json (Seasons.<season>.Models.TeamRange)
 
@@ -90,6 +99,14 @@ outputs:
   currentSeasonHistory: 'Finished weeks of the running season (weeks up to LeagueScoredWeek) are published as public/data/FantasyGameContextHistory.json (same document shape as the history of a completed season, ScoringState partial, weekly rosters instead of Decision Windows). It is deliberately not under past_seasons, which is cached long-term and excluded from build cache busting. Written by tools/matchup_context_app_publish.py write --scope current in League Live, only on a semantic difference; an incomplete week keeps the last file.'
   history: For a completed season the same Matchups and FantasyGameContext objects as the history files past_seasons/Matchups_<season>.json and past_seasons/FantasyGameContext_<season>.json (weekly rosters instead of Decision Windows).
   asOfUtc: Additive; the App delivery drops it so that unchanged inputs keep a semantic no-op.
+
+projectionLeagueIdentity:
+  issue: 1717
+  scope: Active FantasyGameContext only; historical context files and their legacy LeagueID meaning remain unchanged.
+  fields: [CanonicalLeagueID, ProviderLeagueID]
+  source: 'Same-season canonical league.json (unique Sleeper ProviderMappings) and the existing Decision Windows provider LeagueID witness. CanonicalLeagueID and Season must match the requested source partition; the provider ID must be an exact nonempty string and equal the Decision Windows LeagueID.'
+  rule: 'PlayerWeekFantasy and MatchupProjections already carry CanonicalLeagueID. Join active snapshots by that canonical league, Season and Week; the explicit ProviderLeagueID of FantasyGameContext witnesses provider-facing league selection. Do not copy provider identity into the provider-neutral PlayerWeekFantasy Shared Derived product or depend on the salary/cap product.'
+  compatibility: 'Producer-first migration verified by normal League Live publication 46487118411, deployment 46487564569 and no-op 46488914208. Angular requires the active header with exact legacy/provider agreement and matching canonical league/season/week, rejects ambiguous joins independently, and makes no TeamCapOutlook request for projection enrichment. Unavailable published projections remain unknown (explicit unavailable note below the score plate on otherwise ready open Overview matchups; compact score plate remains unchanged). Historical cache, model and writer remain unchanged; revert consumer before producer if needed.'
 
 playoffMatchupMetadata:
   issue: 1537
@@ -129,6 +146,30 @@ winProbability:
     metadata: 'DisplayWinProbability, DisplayWinProbabilityRaw, DisplayWinProbabilityIsDeterministic, DisplayWinProbabilityBasis (lineup | season-bestball-efficiency-estimate | null); independent original WinProbability stays null for incomplete lineups.'
     display: 'Angular displays the published chance and shows EST. only for season-bestball-efficiency-estimate; Matchup detail explains historical volatility and that the estimate is not calibrated.'
 
+playoffSeries:
+  scope: 'Playoff series state and the series chance ("Chance to advance"); package P1 of the playoff presentation work (Robert 2026-12-10, F1 to F6).'
+  implementation: tools/derived_data_lib/playoff_series.py::build_playoff_series, loaded by tools/derived_data_lib/matchup_context.py::resolve_playoffs, persisted as data-derived/matchup-context/<CanonicalLeagueID>/<Season>/playoffs.json by tools/matchup_context_materialize.py (existing writers league-live.yml and update-history.yml, no new writer, no new write prefix).
+  inputs: 'Canonical winners-bracket.json / losers-bracket.json, league.json (WeekStructure, Settings.playoff_seed_type), the computed Matchups model of the same season, the league-standings product (regular-season Place for Seeds) and, for the running season only, the MatchupProjections of the current document.'
+  block:
+    Format: 'RoundCount, StartWeek, Rounds[{Round, Weeks, Title}], WinnersBracketTeamCount; null (with empty Series) when the week structure has no round window.'
+    Byes: '[{TeamID, Seed, EntersRound, EntersRoundTitle, Bracket}] - direct entries into a later round, derived from bracket facts (a direct roster id without a source in round > 1).'
+    Series: 'One entry per bracket game: BracketSide, Match, Round, RoundCount, RoundWeeks, Category (championship, placement, consolation), Placement, OverallPlaces, Participants[{Slot, TeamID, CanonicalLeagueRosterID, Seed, Source, Bye}], Legs[{Week, FantasyMatchupID, CompletionState, Points[2]}], Totals[2], LeaderTeamID, Margin, State (not-started, in-progress, final, unknown), WinnerTeamID, LoserTeamID, SeriesWinProbability (whole percents), SeriesWinProbabilityRaw, SeriesWinProbabilityIsDeterministic, SeriesWinProbabilityModel, SeriesWinProbabilityBasis, ProjectionWeek, ProjectedTotals[2], ProjectedLegs[{Week, Basis, Points[2]}]. Display titles (Title, ShortTitle, RoundTitle) are described in the rule on titles.'
+  rules:
+    - 'Display titles (Robert 2026-12-11, additive): every series carries Title ("Final", "Semifinal", "Quarterfinal", "Round N", "3rd place", "Consolation"), ShortTitle ("SF 1"; abbreviation of the round name, numbered inside the group of one bracket side, round and category when several share it) and RoundTitle (heading of its round, plural when several championship games share a round: "Semifinals"; "Consolation" for the losers bracket); Format.Rounds[].Title is the winners-bracket round heading and each bye carries EntersRoundTitle; ResultLabels {Winner, Loser} gives the chip text of the decided overall places ("Champion", "3rd place"; null while undecided). The round name counts back from RoundCount (Final, Semifinal, Quarterfinal, then Round N), placement and consolation titles come from OverallPlaces (else Placement). Nothing is hard-coded to a team or round count. Frontend (playoff-bracket-view.util.ts, weeks-view.util.ts) reads these fields and keeps only display text (Leg 1/2, Live, Waiting for earlier games, Roman ordinals of the schedule list); a file without the fields (published before the next League Live or update-history run) falls back to Round N and shows no schedule label.'
+    - 'Stakes (Robert 2026-12-11, package P4, additive): every series carries Stakes {Winner, Loser}, each {Place, Achievement, Advances, DraftPositions}. Place is the overall place of OverallPlaces (null for a series that decides none). Achievement is the award definition id of that place from the existing placement rule (league_awards.adapters.PLAYOFF_PLACE_ACHIEVEMENTS: 1 champion, 2 runner-up, 3 third-place), otherwise null; no new rule. Advances {BracketSide, Match, Title} names the series of the same bracket side whose participant source points at this match with the outcome (Semifinal winner to Final, loser to 3rd place), only where no place is decided. DraftPositions lists (each entry DraftType, DraftTypeAbbr as initials of the type words like Drafts DisplayAbrDraftKey, Season, Position), for every draft type in data-meta Drafts.Types with OrderSource PreviousPlayoffs, {DraftType, Season (playoff season + 1), Position = OrderMap[Place]}; it is the position in the draft of the following season, never a concrete pick (no pick number, no owner, traded picks are not considered). Missing configuration, a missing OrderMap entry or no known season give no entry, nothing is invented. Both sides are published for every series state. Angular shows them as one line under each series of the full bracket (playoff-bracket-view.util.ts), the Overview mini bracket shows no stakes.'
+    - 'WinnerTeamID and LoserTeamID come only from the Sleeper bracket facts, never from the points; the leader (LeaderTeamID, Margin) is a points fact and may differ from the winner while the series is open.'
+    - 'Round windows of 1 or 2 weeks follow WeekStructure (PlayoffRoundType); Totals are the sum of the leg points of the series, the legs of a later round are listed with unresolved participants (TeamID null) until the bracket resolves them.'
+    - 'Seeds are the final regular-season Place of the league-standings product, only for playoff_seed_type 0 and only once the regular season is scored; otherwise null. Unknown stays null, never guessed.'
+    - 'OverallPlaces: winners bracket {winner: Placement, loser: Placement + 1}; losers bracket places are offset by the number of distinct teams of the winners bracket; null where the bracket gives no placement.'
+    - 'ProjectedTotals is the projected series total of both teams for not-started and in-progress series: final legs count with their actual points (Basis actual), the leg of the projection week with the current team projection (ProjectedFinalScore, Basis projection) and every later open leg with the season estimate of the team (Basis season-estimate: BestBallEfficiencyFallback Points as mean and ScoreStandardDeviation as spread of the same projection document, both computed from data; the same basis as the series chance). The current projection is never carried into a later leg, because a final or running leg would then be repeated with no uncertainty. ProjectedLegs lists the legs used so a consumer can show which are included. Without a projection of the series teams, with a projection week before the first leg or with an earlier leg that is not final, both fields are null (never a guessed zero). No win-prob model is needed. Final series carry null; consumers use Totals.'
+    - 'The series chance exists only for not-started and in-progress series. Actual points of scored legs plus the current team projections (ProjectedFinalScore, StandardDeviation of team-range-v1) of the projection-week leg and the season estimate (mean and standard deviation) of every later open leg are combined: P(A advances) = Phi(D / sqrt(V)), D the total difference (scored legs actual, open legs mean difference), V the sum of the variances of the open legs. Model assumption: a leg after the projection week has no projection of its own and uses the season estimate; the basis is published as SeriesWinProbabilityBasis (current-team-projection, or current-team-projection-and-season-estimate when a later leg is open). Without a season estimate the chance is unknown.'
+    - 'Unknown projections, an earlier non-final leg or a model without series support (win-prob-v1) give null, never 50 percent.'
+    - 'The leg win probability of win-prob-v1 (per week) is unchanged; the series chance is an additional value.'
+  model: win-prob-v2 (tools/derived_data_lib/models/win_prob/v2.py, immutable, selected per season in data-meta Models.WinProb; reuses the unchanged v1 functions and adds series_win_probability). Selected from season 2026; 2024 and 2025 stay on v1 (their series show no chance).
+  delivery: 'Additive top-level block Playoffs of Matchups.json and past_seasons/Matchups/Matchups_<season>.json, rendered by tools/matchup_context_app_publish.py::with_playoffs from the persisted playoffs.json (no computation, product metadata keys removed). A season without a document keeps the plain Matchups file and warns. Angular only displays.'
+  persistence: 'Completed seasons are reproducible from canonical inputs and covered by the restore probe; the running-season document depends on the current projections and is a current snapshot like the current document.'
+  compatibility: 'Additive only: existing Matchups fields, PlayoffRound metadata and win-prob-v1 numbers are unchanged. Rivalry counting of each leg as own duel is out of scope.'
+
 projectionModel:
   kind: team-range
   id: team-range-v1
@@ -155,11 +196,11 @@ migration:
     4: 'History of completed seasons for Matchups and FantasyGameContext with Fast tests.'
     5: 'Shadow compare (tools/matchup_context.py compare) against the published files, current at the Timestamps instants and historical; exact except M2. Observed 2026-10-30: current Matchups and FantasyGameContext and the 2025 FantasyGameContext history identical; the published historical Matchups files still carry the older unknown completion states (computed: final) until the weekly regeneration or the step 7 cutover rewrites them.'
     6: 'Done: team-range-v1 in the registry (tools/derived_data_lib/models/team_range/v1.py, numbers unchanged), tools/matchup_projection.py takes the computed FantasyGameContext and the in-memory PlayerWeekFantasy App adaptation (no public/data read), tools/player_week_fantasy_refresh.py takes its target week from the lifecycle LineupWeek (B1 fixed). League Live order (products before consumers) follows with the step 7 cutover.'
-    7: 'Done: tools/matchup_context_app_publish.py write renders Matchups.json, FantasyGameContext.json and the past_seasons files from the computed context (semantic no-op, Timestamps keys Matchups and FantasyGameContext for the current files only). League Live order is now derived refresh, PlayerWeekFantasy/MatchupProjections refresh, matchup publisher (--fail-on-error, WeeklyRecaps reads Matchups.json), league history publisher, RequestLeaguePublication. update-transactions runs the publisher with --scope history instead of RequestHistoricalAppReadModels.ps1. RequestLeague.ps1 no longer builds or writes Matchups and FantasyGameContext. League Live runtime to be measured after the merge.'
+    7: 'Done: tools/matchup_context_app_publish.py write renders Matchups.json, FantasyGameContext.json and the past_seasons files from the computed context (semantic no-op, Timestamps keys Matchups and FantasyGameContext for the current files only). League Live order is now derived refresh, PlayerWeekFantasy/MatchupProjections refresh, matchup publisher (--fail-on-error, WeeklyRecaps reads Matchups.json), league history publisher, RequestLeaguePublication. update-history runs the publisher with --scope history instead of RequestHistoricalAppReadModels.ps1. RequestLeague.ps1 no longer builds or writes Matchups and FantasyGameContext. League Live runtime to be measured after the merge.'
     8: 'Done: removed RequestHistoricalAppReadModels.ps1, MatchupReadModel*, FantasyGameContext*, FantasyMatchupPreview, FantasyWeeklyWatch, PlayerScoringAvailability, LineupRepairabilityDecision, ParticipantScoringPathDecision, AcquisitionCapability and CanonicalMatchupUtils plus their ten PowerShell tests (cases live in the Python Fast tests); inventory, legacy-uncovered baseline (27 to 17), data-sources.yaml and shortContext updated. Kept because still used: WeeklyRecapMatchupFacts.psm1 (verbatim extract for WeeklyRecapUtils until section 4), DecisionWindowUtils.psm1 with its legacy test until #1238 scope 2 (now removed after Python Fast coverage and an equivalent Save-JsonFile comparison), the TeamWeekPerformance PowerShell bridge modules until #1238 scope 1 (now removed, with NFL-team join evidence in Python Fast tests).'
 
 architectureReview:
-  existingFirst: Reuses the computed-function pattern (week-finality, lifecycle, Decision Windows), the model registry with a per-season choice in data-meta, schedule_archive for App game IDs, the league-standings product for the neutral order and the PlayerWeekFantasy product for projections. No new dataset, writer or workflow.
+  existingFirst: Reuses the computed-function pattern (week-finality, lifecycle, Decision Windows), the model registry with a per-season choice in data-meta, nfl_schedule_games for App game IDs, the league-standings product for the neutral order and the PlayerWeekFantasy product for projections. No new dataset, writer or workflow.
   configuration: The projection method is a versioned model chosen per season; everything else is fixed provider-neutral semantics. A new projection method needs a code change (team-range-v2) plus a data-meta choice from the season it applies.
   identity: CanonicalLeagueID + Season + AtUtc (+ team-range model ID). Matchups are identified by FantasyMatchupID; players by the Sleeper player ID (App contract) with the canonical identity only for joins.
   invalidation: Inputs are the league source, the NFL schedule and finality, weekly rosters, the three products, the three functions and data-meta. The result is recomputed on every call.

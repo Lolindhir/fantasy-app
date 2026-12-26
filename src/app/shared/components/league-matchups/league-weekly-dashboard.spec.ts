@@ -9,6 +9,7 @@ import type { League } from '../../../core/models/league.models';
 import type { MatchupsReadModel } from '../../../core/models/matchup.models';
 import type { NFLTeam, Player } from '../../../core/models/player.models';
 import type { WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
+import { parseAwardCatalog } from '../../../core/models/award-catalog.models';
 import { DataService } from '../../../core/services/data.service';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
@@ -253,10 +254,12 @@ const recap: WeeklyRecapsReadModel = {
     TeamAwards: {
       State: 'available',
       BestCoach: [
-        { CanonicalLeagueRosterID: 'coach-2', FantasyTeamID: 2, EfficiencyPercent: 89.4911, ActualStarterPoints: 179, PotentialPoints: 200.02, MissedPoints: 21.02 }
+        { CanonicalLeagueRosterID: 'coach-2', FantasyTeamID: 2, EfficiencyPercent: 89.4911, ActualStarterPoints: 179, PotentialPoints: 200.02, MissedPoints: 21.02,
+          Presentation: { Value: '89.5%', Unit: null, Detail: '179 / 200.02 possible pts' } }
       ],
       BestManager: [
-        { CanonicalLeagueRosterID: 'manager-1', FantasyTeamID: 1, PotentialPoints: 229.16 }
+        { CanonicalLeagueRosterID: 'manager-1', FantasyTeamID: 1, PotentialPoints: 229.16,
+          Presentation: { Value: '229.16', Unit: ' pts', Detail: null } }
       ]
     },
     KeyPlayers: [
@@ -279,6 +282,7 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
       'getMatchups',
       'getNflTeams',
       'getWeeklyRecaps',
+      'getAwardCatalog',
       'getRivalry'
     ]);
     dataService.getFantasyGameContext.and.returnValue(of(makeFantasyGameContext()));
@@ -288,6 +292,19 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     dataService.getRivalry.and.returnValue(of({ SchemaVersion: 1, Product: 'league-rivalry', CanonicalLeagueID: 'test', Seasons: [], Records: [] }));
     dataService.getNflTeams.and.returnValue(of(makeNflTeams()));
     dataService.getWeeklyRecaps.and.returnValue(of(recap));
+    dataService.getAwardCatalog.and.returnValue(of(parseAwardCatalog({
+      SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
+      Definitions: [
+        { DefinitionID: 'best-coach', Kind: 'award', SubjectKind: 'team', PeriodKind: 'week',
+          Display: { Name: 'Best Coach', Plural: null, Description: 'Highest actual lineup efficiency.',
+            Icon: { Kind: 'unicode', CodePoints: ['1F3AF'] }, Category: { ID: 'weekly-team', Name: 'Team Awards', Order: 1 }, Order: 2 },
+          RulePresentations: [] },
+        { DefinitionID: 'best-manager', Kind: 'award', SubjectKind: 'team', PeriodKind: 'week',
+          Display: { Name: 'Best Manager', Plural: null, Description: 'Highest legal best-ball potential points.',
+            Icon: { Kind: 'unicode', CodePoints: ['1F3C5'] }, Category: { ID: 'weekly-team', Name: 'Team Awards', Order: 1 }, Order: 1 },
+          RulePresentations: [] }
+      ]
+    })));
 
     await TestBed.configureTestingModule({
       imports: [LeagueMatchupsComponent],
@@ -451,6 +468,8 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     expect(awards.length).toBe(2);
     expect(awards[0].textContent).toContain('Best Coach');
     expect(awards[0].textContent).toContain('Long Fantasy Team 2');
+    expect(awards[0].querySelector('.weekly-recap-award-glyph')?.textContent).toBe('🎯');
+    expect(awards[1].querySelector('.weekly-recap-award-glyph')?.textContent).toBe('🏅');
     expect(awards[0].textContent).toContain('179 / 200.02 possible pts');
     expect(awards[1].textContent).toContain('Best Manager');
     expect(awards[1].textContent).toContain('Long Fantasy Team 1');
@@ -480,6 +499,34 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     expect(dialog.open).toHaveBeenCalledWith(1);
   });
 
+  it('retains TWP winner facts with neutral presentation when the catalogue is unavailable', () => {
+    dataService.getAwardCatalog.and.returnValue(of(null));
+    fixture.destroy();
+    fixture = TestBed.createComponent(LeagueMatchupsComponent);
+    fixture.componentInstance.league = makeLeague();
+    fixture.detectChanges();
+    const cards = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.weekly-recap-award'));
+    expect(cards[0].getAttribute('aria-label')).toBe('Award (best-coach) award');
+    expect(cards[0].textContent).toContain('89.5%');
+    expect(cards[1].textContent).toContain('229.16');
+  });
+
+  it('uses published metric text and keeps old numeric-only recaps readable', () => {
+    const changed: WeeklyRecapsReadModel = JSON.parse(JSON.stringify(recap));
+    const awards = changed.Weeks[0].TeamAwards!;
+    awards.BestCoach[0].Presentation = { Value: 'Published value', Unit: null, Detail: 'Published detail' };
+    delete awards.BestManager[0].Presentation;
+    dataService.getWeeklyRecaps.and.returnValue(of(changed));
+    fixture.destroy();
+    fixture = TestBed.createComponent(LeagueMatchupsComponent);
+    fixture.componentInstance.league = makeLeague();
+    fixture.detectChanges();
+    const cards = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.weekly-recap-award'));
+    expect(cards[0].querySelector('.weekly-recap-award-value')?.textContent?.trim()).toBe('Published value');
+    expect(cards[0].querySelector('.weekly-recap-award-extra')?.textContent?.trim()).toBe('Published detail');
+    expect(cards[1].querySelector('.weekly-recap-award-value')?.textContent).toContain('229.16');
+  });
+
   it('does not show award cards when weekly recap awards are unavailable', () => {
     const withoutAwards: WeeklyRecapsReadModel = {
       ...recap,
@@ -493,7 +540,7 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.weekly-recap-awards')).toBeNull();
   });
 
-  it('retains the prior matchup week instead of hiding the surface while standings are stale', () => {
+  it('shows next pairings without interactive details while standings are stale', () => {
     const staleLeague = makeLeague();
     for (const team of staleLeague.Teams) {
       team.Placements.Current.Regular.Wins = 0;
@@ -508,14 +555,21 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     fixture.detectChanges();
 
     const host: HTMLElement = fixture.nativeElement;
-    expect(fixture.componentInstance.week).toBe(1);
+    expect(fixture.componentInstance.week).toBe(2);
     expect(fixture.componentInstance.currentWeekSurfaceReady).toBeTrue();
+    expect(fixture.componentInstance.interactiveWeekReady).toBeFalse();
     expect(host.querySelector('.weekly-context-shell')).not.toBeNull();
     expect(host.querySelector('.matchups-shell')).not.toBeNull();
-    expect(host.querySelector('.matchups-heading')?.textContent).toContain('Week 1 Matchups');
+    expect(host.querySelector('.matchups-heading')?.textContent).toContain('Week 2 Matchups');
+    expect(host.querySelector('.matchup-rollover-note')).not.toBeNull();
+    expect(host.querySelector('.matchup-card')?.getAttribute('role')).toBeNull();
+    expect(host.querySelector('.matchup-card')?.getAttribute('tabindex')).toBeNull();
+    expect(host.querySelector('.matchup-primary-chevron')).toBeNull();
+    expect(host.querySelector('.matchup-progress-row')).toBeNull();
+    expect(host.querySelector('.fantasy-pulse-shell')).toBeNull();
   });
 
-  it('retains the completed context week while Matchups has already advanced', () => {
+  it('shows next pairings without stale lineup details when Matchups has advanced', () => {
     dataService.getFantasyGameContext.and.returnValue(of(makeFantasyGameContext(1)));
     dataService.getDecisionWindows.and.returnValue(of(makeDecisionWindows(1)));
 
@@ -525,14 +579,21 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     fixture.detectChanges();
 
     const host: HTMLElement = fixture.nativeElement;
-    expect(fixture.componentInstance.week).toBe(1);
+    expect(fixture.componentInstance.week).toBe(2);
     expect(fixture.componentInstance.currentWeekSurfaceReady).toBeTrue();
+    expect(fixture.componentInstance.interactiveWeekReady).toBeFalse();
     expect(host.querySelector('.weekly-context-shell')).not.toBeNull();
     expect(host.querySelector('.matchups-shell')).not.toBeNull();
-    expect(host.querySelector('.matchups-heading')?.textContent).toContain('Week 1 Matchups');
+    expect(host.querySelector('.matchups-heading')?.textContent).toContain('Week 2 Matchups');
+    expect(host.querySelector('.matchup-rollover-note')).not.toBeNull();
+    expect(host.querySelector('.matchup-card')?.getAttribute('role')).toBeNull();
+    expect(host.querySelector('.matchup-card')?.getAttribute('tabindex')).toBeNull();
+    expect(host.querySelector('.matchup-primary-chevron')).toBeNull();
+    expect(host.querySelector('.matchup-progress-row')).toBeNull();
+    expect(host.querySelector('.fantasy-pulse-shell')).toBeNull();
   });
 
-  it('shows Week 2, Week-1 history and Week-1 standings while Week 3 context is not coherent', () => {
+  it('shows Week 3 pairings, Week-2 history, standings and recap before Week 3 context is ready', () => {
     const rolloverLeague = makeLeague();
     rolloverLeague.FinalScoredWeek = 2;
     for (const team of rolloverLeague.Teams) {
@@ -541,6 +602,12 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
       team.Placements.Current.Regular.Ties = 0;
       team.Placements.Current.Regular.Record = '2-0';
     }
+
+    const season = rolloverLeague.Standings[0];
+    season.Weeks!.push({ Week: 2, Teams: season.Weeks![0].Teams.map(row => ({
+      ...row, Wins: row.Wins * 2, Losses: row.Losses * 2, Streak: row.Wins ? '2W' : '2L'
+    })) });
+    dataService.getWeeklyRecaps.and.returnValue(of({ ...recap, Weeks: [...recap.Weeks, { ...recap.Weeks[0], Week: 2 }] }));
 
     const rolloverMatchups = makeMatchups();
     rolloverMatchups.Weeks[1] = {
@@ -584,12 +651,20 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     fixture.detectChanges();
 
     const host: HTMLElement = fixture.nativeElement;
-    expect(fixture.componentInstance.week).toBe(2);
-    expect(host.querySelector('.matchups-heading')?.textContent).toContain('Week 2 Matchups');
-    expect(host.querySelector('.weekly-context-half--last .weekly-context-heading')?.textContent).toContain('Last Week · W1');
+    expect(fixture.componentInstance.week).toBe(3);
+    expect(fixture.componentInstance.interactiveWeekReady).toBeFalse();
+    expect(host.querySelector('.matchups-heading')?.textContent).toContain('Week 3 Matchups');
+    expect(host.querySelector('.weekly-context-half--last .weekly-context-heading')?.textContent).toContain('Last Week · W2');
+    expect(host.querySelector('.weekly-recap-heading')?.textContent).toContain('Week 2 Recap');
+    expect(fixture.componentInstance.weeklyRecap?.week).toBe(2);
+    expect(host.querySelector('.weekly-context-asof--full')?.textContent).toContain('Through Week 2');
     const records = Array.from(host.querySelectorAll('.weekly-standing-record')).map(row => row.textContent?.trim());
-    expect(records.filter(record => record === '1-0').length).toBe(4);
-    expect(records.filter(record => record === '0-1').length).toBe(4);
+    expect(records.filter(record => record === '2-0').length).toBe(4);
+    expect(records.filter(record => record === '0-2').length).toBe(4);
+    expect(host.querySelector('.matchup-card')?.getAttribute('role')).toBeNull();
+    const open = spyOn(fixture.componentInstance, 'openMatchupDetail');
+    host.querySelector<HTMLElement>('.matchup-card')!.click();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('releases the current matchup surface when standings and week context are coherent', () => {
@@ -597,6 +672,10 @@ describe('LeagueMatchupsComponent #558 weekly overview polish', () => {
     expect(fixture.componentInstance.currentWeekSurfaceReady).toBeTrue();
     expect(host.querySelector('.matchups-shell')).not.toBeNull();
     expect(host.querySelector('.matchup-card')).not.toBeNull();
+    expect(fixture.componentInstance.interactiveWeekReady).toBeTrue();
+    expect(host.querySelector('.matchup-card')?.getAttribute('role')).toBe('button');
+    expect(host.querySelector('.matchup-rollover-note')).toBeNull();
+    expect(host.querySelector('[data-projection-unavailable]')?.textContent?.trim()).toBe('Projection unavailable');
   });
 
   it('keeps dynamic league size for standings and completed mini-matchups', () => {

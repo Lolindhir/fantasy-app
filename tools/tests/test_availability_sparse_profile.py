@@ -54,7 +54,7 @@ def materialize(base: Path, patterns: list[str]) -> Path:
 
 def digest(tree: Path) -> dict[str, str]:
     out = {}
-    for rel in ("data-source/nfl/player-availability/espn.json", "data-source/providers/espn/player-availability/metadata.json"):
+    for rel in ("data-canonical/nfl/player-availability/espn.json", "data-source/providers/espn/player-availability/metadata.json"):
         path = tree / rel
         out[rel] = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ""
     return out
@@ -70,8 +70,8 @@ class AvailabilitySparseProfileTest(unittest.TestCase):
             [
                 "/.github/scripts/",
                 "/tools/",
-                "/data-source/leagues/*/manifest.json",
-                "/data-source/nfl/player-availability/",
+                "/data-canonical/leagues/*/manifest.json",
+                "/data-canonical/nfl/player-availability/",
                 "/data-source/providers/espn/",
             ],
             profile(),
@@ -80,7 +80,7 @@ class AvailabilitySparseProfileTest(unittest.TestCase):
     def test_publication_scope_is_unchanged(self) -> None:
         run = next(s for s in doc()["jobs"]["sync-availability"]["steps"] if "python3 tools/rebuild_and_publish.py" in str(s.get("run", "")))["run"]
         self.assertIn("--scope nfl-player-availability", run)
-        self.assertIn("--path data-source/nfl/player-availability", run)
+        self.assertIn("--path data-canonical/nfl/player-availability", run)
         self.assertIn("--path data-source/providers/espn", run)
         self.assertEqual(2, run.count("--path "))
 
@@ -91,9 +91,9 @@ class AvailabilitySparseProfileTest(unittest.TestCase):
         observed_at = "2026-01-01T00:00:00Z"
         with tempfile.TemporaryDirectory() as tmp:
             sparse = materialize(Path(tmp) / "sparse", profile())
-            full = materialize(Path(tmp) / "full", ["/tools/", "/data-source/", "/data-meta/"])
-            self.assertFalse((sparse / "data-source" / "nfl" / "player-stats").exists())
-            self.assertTrue((full / "data-source" / "nfl" / "player-stats").exists())
+            full = materialize(Path(tmp) / "full", ["/tools/", "/data-source/", "/data-canonical/", "/data-meta/"])
+            self.assertFalse((sparse / "data-canonical" / "nfl" / "player-stats").exists())
+            self.assertTrue((full / "data-canonical" / "nfl" / "player-stats").exists())
             results = {}
             for name, tree in (("sparse", sparse), ("full", full)):
                 season = availability.current_source_season(tree)

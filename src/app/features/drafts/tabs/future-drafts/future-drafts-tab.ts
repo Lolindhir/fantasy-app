@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { TeamLinkDirective } from '../../../../shared/directives/team-link.directive';
 import { Component, Input } from '@angular/core';
 import { DraftPickTriggerComponent } from '../../components/draft-pick-trigger/draft-pick-trigger';
 import { DraftShellComponent } from '../../components/draft-shell/draft-shell';
@@ -9,6 +10,7 @@ import type { DraftViewModel } from '../../models/drafts-view.models';
   standalone: true,
   imports: [
     CommonModule,
+    TeamLinkDirective,
     DraftPickTriggerComponent,
     DraftShellComponent
   ],

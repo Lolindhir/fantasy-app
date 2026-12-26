@@ -28,6 +28,15 @@ describe('jsonDataCacheBustingInterceptor', () => {
     );
   });
 
+  it('versions the current award catalogue independently of archive result files', () => {
+    expect(intercept('data/AwardCatalog.json').urlWithParams).toBe(
+      `data/AwardCatalog.json?build=${APP_BUILD_INFO.commit}`
+    );
+    expect(intercept('data/past_seasons/WeeklyRecaps/WeeklyRecaps_2025.json').urlWithParams).toBe(
+      'data/past_seasons/WeeklyRecaps/WeeklyRecaps_2025.json'
+    );
+  });
+
   it('adds the build commit to future nested JSON files under data', () => {
     expect(intercept('data/current/Statistics.json').urlWithParams).toBe(
       `data/current/Statistics.json?build=${APP_BUILD_INFO.commit}`

@@ -2,6 +2,8 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const scheduler = require('../run-workflow-scheduler-runtime.cjs');
 
 function target(overrides = {}) {
@@ -110,6 +112,304 @@ test('observation cooldown suppresses dispatches and later allows a fresh curren
   assert.equal(after.result.decision, 'dispatch');
   assert.equal(after.result.dueAt, '2026-09-04T14:50:00.000Z');
   assert.equal(after.result.retryAttempt, 1);
+});
+
+test('daily retry exhaustion survives elapsed cooldown and missing run history without extra dispatch', () => {
+  const daily = target({
+    id: 'fm-daily', workflow: 'fm-daily.yml', eventType: 'scheduler-fm-daily',
+    timezone: 'Europe/Berlin', cron: ['20 5 * * *'],
+    satisfyingEvents: ['repository_dispatch', 'workflow_dispatch'],
+  });
+  const state = {
+    dueAt: '2026-12-07T04:20:00.000Z',
+    attemptsDispatched: 3,
+    lastDispatchAt: null,
+    retryNotBefore: null,
+    circuitOpenUntil: '2026-12-07T05:49:19.000Z',
+    circuitReason: 'retry-exhausted',
+    lastFailureRunId: 47751608599,
+    lastFailureConclusion: 'failure',
+  };
+  const failed = [
+    run(47751608599, '2026-12-07T04:46:27Z', 'completed', 'failure', { updated_at: '2026-12-07T04:49:19Z' }),
+    run(2, '2026-12-07T04:30:00Z', 'completed', 'failure'),
+    run(1, '2026-12-07T04:21:00Z', 'completed', 'failure'),
+  ];
+  const evaluate = (now, runs, current = state) => scheduler.evaluateTargetWithRetry(
+    daily, productive, retryPolicy, 'main', new Date(now), 11520, runs, current,
+  );
+  assert.equal(evaluate('2026-12-07T05:49:18Z', failed).result.decision, 'cooldown');
+  for (const history of [failed, failed.slice(0, 1), []]) {
+    const after = evaluate('2026-12-07T05:49:19Z', history);
+    assert.equal(after.result.decision, 'retry-exhausted');
+    assert.equal(after.result.cooldownExpired, true);
+    assert.equal(after.result.circuitOpenUntil, state.circuitOpenUntil);
+    assert.equal(after.result.attemptsDispatched, 3);
+    assert.deepEqual(after.nextState, state);
+    assert.match(scheduler.reasonForResult(after.result, 'Europe/Berlin'), /no extra automatic attempt/);
+  }
+  const push = run(4, '2026-12-07T06:00:00Z', 'completed', 'success', { event: 'push' });
+  assert.equal(evaluate('2026-12-07T07:15:00Z', [...failed, push]).result.decision, 'retry-exhausted');
+  const manual = run(5, '2026-12-07T06:30:00Z', 'in_progress', null, { event: 'workflow_dispatch' });
+  const running = evaluate('2026-12-07T07:15:00Z', [...failed, manual]);
+  assert.equal(running.result.decision, 'in-flight');
+  assert.deepEqual(running.nextState, state);
+  const recovered = evaluate('2026-12-07T07:15:00Z', [
+    ...failed, { ...manual, status: 'completed', conclusion: 'success' },
+  ]);
+  assert.equal(recovered.result.decision, 'satisfied');
+  assert.equal(recovered.result.satisfyingRunId, manual.id);
+  assert.equal(recovered.nextState, null);
+  const tomorrow = evaluate('2026-12-08T04:20:00Z', failed);
+  assert.equal(tomorrow.result.decision, 'dispatch');
+  assert.equal(tomorrow.result.dueAt, '2026-12-08T04:20:00.000Z');
+  assert.equal(tomorrow.result.retryAttempt, 1);
+});
+
+test('mixed-scope manual success requires actual job evidence before satisfying a slot', async () => {
+  const manual = run(701, '2026-09-04T13:32:00Z', 'completed', 'success', { event: 'workflow_dispatch' });
+  const mixed = target({ manualSuccessJobs: { publish: ['Publish live data'], restore: [] } });
+  const calls = [];
+  let jobs = [
+    { id: 1, name: 'preflight', status: 'completed', conclusion: 'success', run_attempt: 1 },
+    { id: 2, name: 'publish', status: 'completed', conclusion: 'skipped', run_attempt: 1 },
+  ];
+  let runs = [manual];
+  const github = { rest: { actions: {
+    listWorkflowRuns: async (args) => ({ data: { workflow_runs: args.event ? [] : runs } }),
+    listJobsForWorkflowRun: async (args) => {
+      calls.push(args);
+      return { data: { jobs, total_count: jobs.length } };
+    },
+  } } };
+  const args = { github, context: { repo: { owner: 'Lolindhir', repo: 'fantasy-app' } },
+    target: mixed, profile: productive, retryPolicy, ref: 'main', now: new Date('2026-09-04T13:39:00Z'),
+    lookbackMinutes: 180 };
+  const direct = scheduler.evaluateTargetWithRetry(
+    mixed, productive, retryPolicy, 'main', args.now, 180, runs,
+  );
+  assert.equal(direct.result.decision, 'dispatch');
+  const partial = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(partial.result.decision, 'dispatch');
+  assert.deepEqual(partial.result.manualSuccessEvidence.rejectedRunIds, [701]);
+  assert.match(scheduler.reasonForResult(partial.result, 'Europe/Berlin'), /did not execute all required work/);
+  const successful = [
+    { id: 3, name: 'publish', status: 'completed', conclusion: 'success', run_attempt: 1,
+      steps: [{ name: 'Publish live data', status: 'completed', conclusion: 'success' }] },
+    { id: 4, name: 'restore', status: 'completed', conclusion: 'success', run_attempt: 2 },
+  ];
+  jobs = successful;
+  const full = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(full.result.decision, 'satisfied');
+  assert.equal(full.result.satisfyingRunId, 701);
+  assert.equal(full.result.manualSuccessEvidence.verifiedRunId, 701);
+  assert.equal(full.satisfiedSlot.satisfyingEvent, 'workflow_dispatch');
+  assert.equal(calls.at(-1).filter, 'all');
+  const legacy = { dueAt: full.satisfiedSlot.dueAt, runId: 701, recordedAt: args.now.toISOString() };
+  const migrated = await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy });
+  assert.equal(migrated.result.decision, 'satisfied');
+  assert.equal(migrated.satisfiedSlot.scopeProof, full.satisfiedSlot.scopeProof);
+  jobs = [{ id: 8, name: 'preflight', status: 'completed', conclusion: 'success' }];
+  const unknownLegacy = await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy });
+  assert.equal(unknownLegacy.result.decision, 'manual-scope-unknown');
+  assert.deepEqual(unknownLegacy.result.manualSuccessEvidence.rejectedRunIds, []);
+  assert.deepEqual(unknownLegacy.result.manualSuccessEvidence.unknownRunIds, [701]);
+  assert.equal(unknownLegacy.satisfiedSlot, undefined);
+  assert.match(scheduler.reasonForResult(unknownLegacy.result, 'Europe/Berlin'), /unknown scope/);
+  runs = [];
+  github.rest.actions.getWorkflowRun = async () => ({ data: manual });
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy })).result.decision, 'manual-scope-unknown');
+  github.rest.actions.getWorkflowRun = async () => { throw new Error('historical witness unavailable'); };
+  await assert.rejects(scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy }), /historical witness unavailable/);
+  const beforeCached = calls.length;
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: full.satisfiedSlot })).result.satisfiedFromState, true);
+  assert.equal(calls.length, beforeCached);
+  runs = [manual];
+  jobs = [...successful, { id: 5, name: 'publish', status: 'completed', conclusion: 'failure', run_attempt: 2 }];
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.decision, 'dispatch');
+  jobs = successful.map((job) => job.name === 'publish' ? { ...job, steps: [] } : job);
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.decision, 'manual-scope-unknown');
+  runs = [...runs, run(702, '2026-09-04T13:33:00Z', 'completed', 'success')];
+  const before = calls.length;
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.satisfyingRunId, 702);
+  assert.equal(calls.length, before);
+  runs = [manual];
+  github.rest.actions.listJobsForWorkflowRun = async () => ({ data: { jobs: [], total_count: 100 } });
+  await assert.rejects(scheduler.evaluateTargetFromGithub(args), /Truncated manual run job evidence/);
+});
+
+test('weekly history requires the real full rebuild step, not Drafts-only or index-only success', async () => {
+  const root = path.resolve(__dirname, '../..');
+  const config = JSON.parse(fs.readFileSync(path.join(root, '.github/workflow-schedules.json'), 'utf8'));
+  const history = config.targets.find((item) => item.id === 'transactions');
+  const fullStep = 'Rebuild and publish historical League Derived and Transaction data';
+  assert.deepEqual(history.manualSuccessJobs, { update: [fullStep] });
+  const workflow = fs.readFileSync(path.join(root, history.path), 'utf8');
+  assert.ok(workflow.includes('- name: ' + fullStep));
+  assert.ok(workflow.includes("inputs.mode != 'drafts' && inputs.mode != 'index'"));
+
+  const manual = run(801, '2026-12-02T09:10:00Z', 'completed', 'success', { event: 'workflow_dispatch' });
+  let runs = [manual];
+  let steps = [];
+  let reads = 0;
+  const github = { rest: { actions: {
+    listWorkflowRuns: async (args) => ({ data: { workflow_runs: args.event ? [] : runs } }),
+    listJobsForWorkflowRun: async () => {
+      reads += 1;
+      return { data: { total_count: 1, jobs: [{
+        id: 11, name: 'update', status: 'completed', conclusion: 'success', run_attempt: 1, steps,
+      }] } };
+    },
+  } } };
+  const args = { github, context: { repo: { owner: 'Lolindhir', repo: 'fantasy-app' } },
+    target: history, profile: productive, retryPolicy, ref: 'main',
+    now: new Date('2026-12-07T09:32:00Z'), lookbackMinutes: 11520 };
+  const legacy = { dueAt: '2026-12-02T09:05:00.000Z', runId: manual.id, recordedAt: '2026-12-02T09:12:00Z' };
+  for (const name of ['Rebuild and publish Drafts-only data (manual)', 'Rebuild and publish Past Seasons index only (manual)']) {
+    steps = [
+      { name: fullStep, status: 'completed', conclusion: 'skipped' },
+      { name, status: 'completed', conclusion: 'success' },
+    ];
+    const result = await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy });
+    assert.equal(result.result.decision, 'dispatch');
+    assert.deepEqual(result.result.manualSuccessEvidence.rejectedRunIds, [801]);
+  }
+  steps = [{ name: fullStep, status: 'completed', conclusion: 'success' }];
+  const recovered = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(recovered.result.decision, 'satisfied');
+  assert.equal(recovered.result.satisfyingRunId, manual.id);
+  assert.equal(recovered.satisfiedSlot.satisfyingEvent, 'workflow_dispatch');
+  runs = [...runs, run(802, '2026-12-02T09:11:00Z', 'completed', 'success')];
+  const before = reads;
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.satisfyingRunId, 802);
+  assert.equal(reads, before);
+});
+
+test('League Source manual recovery requires full scope witness after existing publisher', async () => {
+  const root = path.resolve(__dirname, '../..');
+  const config = JSON.parse(fs.readFileSync(path.join(root, '.github/workflow-schedules.json'), 'utf8'));
+  const source = config.targets.find((item) => item.id === 'league-source');
+  const witness = 'Witness full League Source scope';
+  const validate = 'Validate League data-source registry and bootstrap';
+  const publish = 'Sync, materialize and publish League source data';
+  assert.deepEqual(source.manualSuccessJobs, { validate: [validate], sync: [publish, witness] });
+  const workflow = fs.readFileSync(path.join(root, source.path), 'utf8');
+  assert.ok(workflow.indexOf('- name: ' + witness) > workflow.indexOf('- name: ' + publish));
+  assert.ok(workflow.includes("success() && (inputs.materialization_scope == 'full' || !inputs.materialization_scope)"));
+  const manual = run(811, '2026-12-07T03:40:00Z', 'completed', 'success', { event: 'workflow_dispatch' });
+  let runs = [manual];
+  let witnessConclusion = 'skipped';
+  let reads = 0;
+  const step = (name, conclusion = 'success') => ({ name, conclusion, status: 'completed' });
+  const github = { rest: { actions: {
+    listWorkflowRuns: async (args) => ({ data: { workflow_runs: args.event ? [] : runs } }),
+    listJobsForWorkflowRun: async () => {
+      reads += 1;
+      return { data: { total_count: 2, jobs: [
+        { id: 21, name: 'validate', status: 'completed', conclusion: 'success', run_attempt: 1, steps: [step(validate)] },
+        { id: 22, name: 'sync', status: 'completed', conclusion: 'success', run_attempt: 1,
+          steps: [step(publish), ...(witnessConclusion === null ? [] : [step(witness, witnessConclusion)])] },
+      ] } };
+    },
+  } } };
+  const args = { github, context: { repo: { owner: 'Lolindhir', repo: 'fantasy-app' } },
+    target: source, profile: productive, retryPolicy, ref: 'main',
+    now: new Date('2026-12-07T04:30:00Z'), lookbackMinutes: 11520 };
+  const partial = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(partial.result.decision, 'dispatch');
+  assert.deepEqual(partial.result.manualSuccessEvidence.rejectedRunIds, [811]);
+  const legacy = { dueAt: partial.result.dueAt, runId: manual.id, recordedAt: args.now.toISOString() };
+  witnessConclusion = null; // a genuine full run from before the witness existed
+  for (let tick = 0; tick < 2; tick++) {
+    const unknown = await scheduler.evaluateTargetFromGithub({ ...args,
+      now: new Date(args.now.getTime() + tick * 60000), satisfiedSlot: legacy });
+    assert.equal(unknown.result.decision, 'manual-scope-unknown');
+    assert.equal(unknown.satisfiedSlot, undefined);
+    assert.deepEqual(unknown.result.manualSuccessEvidence.unknownRunIds, [811]);
+    assert.deepEqual(unknown.result.manualSuccessEvidence.rejectedRunIds, []);
+    assert.deepEqual(unknown.result.blockingManualRunIds, [811]);
+    assert.equal(unknown.nextState, undefined);
+    assert.match(scheduler.reasonForResult(unknown.result, 'Europe/Berlin'), /neither satisfaction nor replacement dispatch/);
+  }
+  witnessConclusion = 'skipped';
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy })).result.decision, 'dispatch');
+  witnessConclusion = null;
+  const fallbackSuccess = run(813, '2026-12-07T03:50:00Z', 'completed', 'success');
+  github.rest.actions.listWorkflowRuns = async (query) => ({ data: { workflow_runs: query.event ? [fallbackSuccess] : runs } });
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: legacy })).result.satisfyingRunId, 813);
+  github.rest.actions.listWorkflowRuns = async (query) => ({ data: { workflow_runs: query.event ? [] : runs } });
+  witnessConclusion = 'success';
+  const full = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(full.result.decision, 'satisfied');
+  assert.equal(full.result.satisfyingRunId, 811);
+  const before = reads;
+  runs = [...runs, run(812, '2026-12-07T03:50:00Z', 'completed', 'success', { event: 'push' })];
+  assert.equal((await scheduler.evaluateTargetFromGithub(args)).result.satisfyingRunId, 812);
+  assert.equal(reads, before);
+});
+
+test('NFL full-scope proof separates daily success and Monday history across all triggers', async () => {
+  const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../.github/workflow-schedules.json'), 'utf8'));
+  const nfl = config.targets.find((item) => item.id === 'nfl-source');
+  scheduler.validateConfig(config);
+  const success = run(901, '2026-12-07T03:01:00Z', 'completed', 'success', { event: 'push' });
+  let runs = [success];
+  let fallback = [];
+  let mode = 'daily';
+  let reads = 0;
+  const jobsFor = (id, scope) => {
+    const maps = nfl.fullSuccessJobs;
+    return Object.entries(maps.daily).map(([name, steps], index) => ({
+      id: id * 10 + index, name, status: 'completed', conclusion: 'success', run_attempt: 1,
+      steps: [...steps.map((step) => ({
+        name: step, status: 'completed',
+        conclusion: scope === 'partial' && step === 'Record completed full daily NFL Source scope' ? 'skipped' : 'success',
+      })), ...(maps.monday[name] || []).map((step) => ({
+        name: step, status: 'completed', conclusion: scope === 'monday' ? 'success' : 'skipped',
+      }))].filter((step) => scope !== 'legacy' || !step.name.startsWith('Record completed')),
+    }));
+  };
+  const github = { rest: { actions: {
+    listWorkflowRuns: async (args) => ({ data: { workflow_runs: args.event ? fallback : runs } }),
+    listJobsForWorkflowRun: async (args) => {
+      reads += 1;
+      const jobs = jobsFor(args.run_id, args.run_id === 902 ? 'monday' : mode);
+      return { data: { jobs, total_count: jobs.length } };
+    },
+  } } };
+  const args = { github, context: { repo: { owner: 'Lolindhir', repo: 'fantasy-app' } },
+    target: nfl, profile: productive, retryPolicy, ref: 'main', now: new Date('2026-12-07T04:30:00Z'),
+    lookbackMinutes: 11520 };
+  const monday = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(monday.result.decision, 'dispatch');
+  assert.equal(monday.result.scopeObligation, 'monday');
+  runs = [{ ...success, event: 'repository_dispatch' }];
+  const scheduledPartial = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(scheduledPartial.result.decision, 'scope-unproven');
+  assert.equal(scheduledPartial.nextState.attemptsDispatched, 1);
+  // No extra Monday retry for a successful but incomplete scheduled attempt.
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, targetState: scheduledPartial.nextState })).result.decision, 'scope-unproven');
+  fallback = [run(902, '2026-12-07T03:02:00Z', 'completed', 'success')];
+  const repaired = await scheduler.evaluateTargetFromGithub(args);
+  assert.equal(repaired.result.decision, 'satisfied');
+  assert.equal(repaired.result.satisfyingRunId, 902);
+  assert.equal(repaired.satisfiedSlot.scopeObligation, 'monday');
+  fallback = [];
+  runs = [];
+  const before = reads;
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...args, satisfiedSlot: repaired.satisfiedSlot })).result.satisfiedFromState, true);
+  assert.equal(reads, before);
+  const tuesday = { ...args, now: new Date('2026-12-08T04:30:00Z') };
+  runs = [{ ...success, created_at: '2026-12-08T03:01:00Z', event: 'workflow_dispatch' }];
+  assert.equal((await scheduler.evaluateTargetFromGithub(tuesday)).result.decision, 'satisfied');
+  mode = 'partial';
+  assert.equal((await scheduler.evaluateTargetFromGithub(tuesday)).result.decision, 'dispatch');
+  mode = 'legacy';
+  assert.equal((await scheduler.evaluateTargetFromGithub(tuesday)).result.decision, 'scope-unproven');
+  // New due slot does not inherit the incompletely executed prior Monday.
+  mode = 'daily';
+  runs = [{ ...success, event: 'repository_dispatch' }];
+  assert.equal((await scheduler.evaluateTargetFromGithub({ ...tuesday, targetState: scheduledPartial.nextState })).result.decision, 'dispatch');
 });
 
 test('fallback workflow-run query recovers a success omitted by the branch-filtered query', async () => {

@@ -1,7 +1,12 @@
 import { CommonModule } from '@angular/common';
+import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { Component, Input } from '@angular/core';
 
+import { DEFAULT_TEAM_AVATAR_SRC } from '../../utils/championship.util';
+import type { TeamIdentitySubject } from '../team-identity/team-identity';
+
 export interface RegularSeasonStandingListRow {
+  team?: TeamIdentitySubject;
   place: number;
   owner: string;
   record: string | null;
@@ -14,7 +19,7 @@ export interface RegularSeasonStandingListRow {
 @Component({
   selector: 'app-regular-season-standings-list',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TeamIdentityComponent],
   templateUrl: './regular-season-standings-list.html',
   styleUrl: './regular-season-standings-list.scss'
 })
@@ -22,6 +27,9 @@ export class RegularSeasonStandingsListComponent {
   @Input({ required: true }) standings: RegularSeasonStandingListRow[] | null | undefined;
   @Input() title = 'Regular Season Standings';
   @Input() showTitle = true;
+  /** Season of the rows; leave empty for all-time rows (current identity). */
+  @Input() season: string | number | null = null;
+  readonly defaultTeamAvatar = DEFAULT_TEAM_AVATAR_SRC;
 
   recordWithQuote(row: RegularSeasonStandingListRow): string {
     const quote = row.winPercentageDisplay

@@ -104,3 +104,23 @@ decisions:
       - Purple remains the app brand/lineup-role color (e.g. starter chips), not a lifecycle color.
       - Draft-status pills in overview/drafts are a separate draft lifecycle and were not migrated here.
     references: ["#436", "#497", "#592"]
+  - id: FD-006
+    status: accepted
+    title: Derive the displayed NFL game status from kickoff and canonical finality
+    decision: >-
+      NFL Schedule, Must Watch and the NFL-game/Matchup dialog use a shared frontend
+      presentation resolver with canonical Final taking precedence, then an absolute
+      kickoff compared with the current client clock: Upcoming before kickoff, Live
+      at or after kickoff, Unknown when the kickoff is unavailable. The shared
+      frontend clock refreshes independently of data publication.
+    rationale: >-
+      The static app has no reliable real-time score or game-status feed. A time-based
+      Live label is intentionally an estimate and can remain visible after the actual
+      game has ended until the canonical final result arrives. Robert approved this
+      tradeoff on 2026-12-07.
+    consequences:
+      - No live scores, provider requests or backend changes; no new persisted status.
+      - Fantasy starter locks, relevance, scoring windows, matchup finality and scores remain generated facts.
+      - Use FDS-005 and FD-005 tokens for neutral Upcoming, blue Live, green Final and amber Unknown.
+      - Keep the resolver as the single presentation boundary for a future verified live feed.
+    references: ["#1760", "#1827"]

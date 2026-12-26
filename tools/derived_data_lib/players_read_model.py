@@ -12,6 +12,8 @@ inputs are enough to test it). ``resolve`` chains both.
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import PlayersReadModelError  # noqa: F401 (re-export, read-free module)
+
 import json
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -28,10 +30,6 @@ MIN_VALUATION_CONTRACT_VERSION = 2
 PROJECTION_MET = "met"
 PROJECTION_MISSED = "missed"
 DAYS_PER_YEAR = 365.2425
-
-
-class PlayersReadModelError(RuntimeError):
-    """Inputs are missing or inconsistent (fail closed)."""
 
 
 @dataclass(frozen=True)
@@ -523,7 +521,9 @@ def load_inputs(repo_root: Path, league_id: str, season: int, derived_root: Path
     projections = load_projections(repo_root, league_id, season)
     salary_seasons = load_salary_seasons(derived_root or data_derived_dir(repo_root), league_id, season)
 
-    sleeper_path = repo_root / DATA_SOURCE_ROOT / "nfl" / "platform" / "sleeper" / "players.json"
+    import canonical_routing
+
+    sleeper_path = canonical_routing.sleeper_players_path(repo_root)
     if not sleeper_path.is_file():
         raise PlayersReadModelError(f"Canonical Sleeper players snapshot is required for depth charts: {sleeper_path}")
     sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))

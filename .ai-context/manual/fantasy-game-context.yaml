@@ -32,6 +32,7 @@ identity:
   decision_window: generator-owned DecisionWindowID
   player_current: Sleeper PlayerID, matching current Players.json and DecisionWindows.json
   player_historical: canonical identity when persisted for the week; otherwise exact historical Player.Games evidence
+  active_league: 'CanonicalLeagueID and ProviderLeagueID validated against the same-season canonical league and Decision Windows; existing LeagueID remains the provider ID for active context. Historical LeagueID stays canonical for compatibility. See matchup-context.yaml projectionLeagueIdentity (#1717).'
   fantasy_team_current: current League.json TeamID / Sleeper roster ID
   fantasy_matchup: >-
     Opaque deterministic app-owned ID derived from season, week and the actual two-team pairing.

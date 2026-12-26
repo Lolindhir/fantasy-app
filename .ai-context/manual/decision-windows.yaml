@@ -61,23 +61,23 @@ function:
 
 inputs:
   leagueSource:
-    path: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/league.json
+    path: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/league.json
     fields: Settings.leg through the lifecycle (LineupWeek), RosterPositions (starting slots), Status
   rosters:
-    path: data-source/leagues/<CanonicalLeagueID>/seasons/<season>/rosters.json (Players, Starters, Reserve, Taxi with Sleeper provider mappings) and members/roster mapping for the FantasyTeamID (ProviderRosterID)
-    note: The same canonical rosters RequestLeague.ps1 uses for League.json Teams[] (Get-CanonicalCurrentTeamsForLeague).
+    path: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/rosters.json (Players, Starters, Reserve, Taxi with Sleeper provider mappings) and members/roster mapping for the FantasyTeamID (ProviderRosterID)
+    note: The same canonical rosters RequestLeague.ps1 uses for League.json Teams[] (now the league-rosters and league-core products, tools/league_core.py).
   nflSchedule:
-    path: data-source/nfl/schedules/<season>.json plus data-source/nfl/game-finality/<season>.json (the inputs of the data-derived/nfl-games product)
-    use: Kickoff, game week, teams and Final status per regular-season game, with the App game ID (tools/schedule_archive.py build_schedule, proven equal to Schedule.json).
-    note: The nfl-games product itself carries the canonical GameID only; the App GameID of the output contract needs the ESPN-based conversion of schedule_archive, so the function reads the same two canonical inputs the product reads.
+    path: data-canonical/nfl/schedules/<season>.json plus data-canonical/nfl/game-finality/<season>.json (the inputs of the data-derived/nfl-games product)
+    use: Kickoff, game week, teams and Final status per regular-season game, with the App game ID (tools/derived_data_lib/nfl_schedule_canonical.py build_schedule, proven equal to Schedule.json).
+    note: The nfl-games product itself carries the canonical GameID only; the App GameID of the output contract needs the ESPN-based conversion of nfl_schedule_games (canonical input via nfl_schedule_canonical), so the function reads the same two canonical inputs the product reads.
   players:
-    path: data-source/nfl/platform/sleeper/players.json plus the NFL team registry (ADR-042)
+    path: data-canonical/nfl/platform/sleeper/players.json plus the NFL team registry (ADR-042)
     use: NFL team and app fantasy position per Sleeper player, with the population rule of tools/players_population.py. Replaces Players.json.
     boundary: >-
       The team is the player's current Sleeper team, correct for the current lineup week only (ADR-036 historical rule is unchanged: a historical
       evaluation needs the week-specific weekly roster team). v1 does not evaluate past weeks; the function is for the current week and its lookahead.
   availability:
-    path: data-source/nfl/player-availability/espn.json (ProviderStatus, StatusSinceUtc) joined through the canonical identity IDs.Sleeper -> IDs.ESPN (data-source/nfl/identities/players.json)
+    path: data-canonical/nfl/player-availability/espn.json (ProviderStatus, StatusSinceUtc) joined through the canonical identity IDs.Sleeper -> IDs.ESPN (data-canonical/nfl/identities/players.json)
   lifecycle:
     function: tools/derived_data_lib/league_lifecycle.py
     use: LineupWeek (Settings.leg), LastLeagueWeek, WaiversOpen, NextWaiverRun at AtUtc
@@ -124,7 +124,7 @@ knownLimits:
 
 consumers:
   app: public/requests/RequestLeague.ps1 calls the CLI, writes DecisionWindows.json and hands the facts to FantasyGameContext and Matchups (their migration is section 3 of Issue #1199).
-  matchupProjection: tools/matchup_projection.py calls the function instead of reading DecisionWindows.json (step 7).
+  matchupProjection: tools/derived_data_lib/matchup_projection.py (since Issue #1645; formerly tools/matchup_projection.py) calls the function instead of reading DecisionWindows.json (step 7).
   angular: Reads DecisionWindows.json only; unchanged.
 
 migration:
@@ -140,7 +140,7 @@ migration:
     8: 'Documentation and register (data-sources.yaml, domain.yaml, consumer-read register).'
 
 architectureReview:
-  existingFirst: Reuses the computed-function pattern (week-finality, lifecycle), the model registry with a per-season choice in data-meta, schedule_archive for the App game IDs, players_population for the player population rule and the canonical ESPN snapshot. No new dataset, writer or workflow.
+  existingFirst: Reuses the computed-function pattern (week-finality, lifecycle), the model registry with a per-season choice in data-meta, nfl_schedule_games for the App game IDs, players_population for the player population rule and the canonical ESPN snapshot. No new dataset, writer or workflow.
   configuration: >-
     Slots come from the league RosterPositions, the acquisition policy from the chosen repairability model. Window, lock and relevance rules are fixed provider-neutral semantics.
     A new acquisition policy needs a code change (repairability-v2) plus a data-meta choice from the season it applies.

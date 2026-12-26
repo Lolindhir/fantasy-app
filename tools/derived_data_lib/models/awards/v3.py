@@ -27,6 +27,8 @@ from typing import Any, Sequence
 from . import v1, v2
 
 MODEL_ID = "awards-v3"
+#: Capability marker: carries the awards-v3 evidence metrics (league-adjusted delta, surplus withstood).
+HAS_V3_METRICS = True
 KIND = "awards"
 #: The pure assembly passes the season statistics of the season to ``compute`` for models with this marker.
 NEEDS_SEASON_STATISTICS = True

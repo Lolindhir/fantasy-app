@@ -1,9 +1,10 @@
 import type { DecisionWindowPlayerLockFact } from '../../core/models/decision-window.models';
 import type { Player } from '../../core/models/player.models';
+import { lastWeekPointsValue, thisWeekPointsValue, type WeekPointsContext } from './player-week-points.util';
 import { comparePlayersByDepthChart, getPlayerFantasyPointsPerGame } from './player-sort.util';
 
 export type RosterGroupMode = 'rosterStatus' | 'position' | 'rankingStatus' | 'lockStatus' | 'none';
-export type RosterSortMode = 'salary' | 'projected' | 'ranking' | 'ppgDesc' | 'depth' | 'ageAsc' | 'ageDesc' | 'name' | 'nextLock';
+export type RosterSortMode = 'salary' | 'projected' | 'ranking' | 'ppgDesc' | 'depth' | 'ageAsc' | 'ageDesc' | 'name' | 'nextLock' | 'weekPoints' | 'lastWeekPoints';
 
 export interface RosterPlayerGroup {
   key: string;
@@ -60,15 +61,16 @@ export function buildRosterPlayerGroups(
   groupMode: RosterGroupMode,
   sortMode: RosterSortMode,
   rosterStatusGroups?: RosterStatusPlayerGroups,
-  nextLockContext?: RosterNextLockContext
+  nextLockContext?: RosterNextLockContext,
+  weekPointsContext?: WeekPointsContext | null
 ): RosterPlayerGroup[] {
   switch (groupMode) {
     case 'rosterStatus': {
       const statusGroups = rosterStatusGroups ?? { activeRoster: players, taxi: [], ir: [] };
       return [
-        buildGroup('roster', 'Active Roster', statusGroups.activeRoster, sortMode, nextLockContext),
-        buildGroup('taxi', 'Taxi', statusGroups.taxi, sortMode, nextLockContext),
-        buildGroup('ir', 'IR', statusGroups.ir, sortMode, nextLockContext)
+        buildGroup('roster', 'Active Roster', statusGroups.activeRoster, sortMode, nextLockContext, weekPointsContext),
+        buildGroup('taxi', 'Taxi', statusGroups.taxi, sortMode, nextLockContext, weekPointsContext),
+        buildGroup('ir', 'IR', statusGroups.ir, sortMode, nextLockContext, weekPointsContext)
       ];
     }
 
@@ -81,7 +83,8 @@ export function buildRosterPlayerGroups(
         POSITION_LABELS[position] ?? position,
         players.filter(player => player.Position === position),
         sortMode,
-        nextLockContext
+        nextLockContext,
+        weekPointsContext
       ));
     }
 
@@ -92,14 +95,16 @@ export function buildRosterPlayerGroups(
           'Ranked',
           players.filter(player => getCombinedRanking(player) !== undefined),
           sortMode,
-          nextLockContext
+          nextLockContext,
+          weekPointsContext
         ),
         buildGroup(
           'unranked',
           'Unranked',
           players.filter(player => getCombinedRanking(player) === undefined),
           sortMode,
-          nextLockContext
+          nextLockContext,
+          weekPointsContext
         )
       ];
 
@@ -132,7 +137,8 @@ export function buildRosterPlayerGroups(
             `Next Lock · ${formatRosterLockDateTime(startsAt)}`,
             groupedPlayers,
             sortMode,
-            nextLockContext
+            nextLockContext,
+            weekPointsContext
           );
         });
 
@@ -142,7 +148,8 @@ export function buildRosterPlayerGroups(
           group.label,
           fallbackPlayersByGroup.get(group.key) ?? [],
           sortMode,
-          nextLockContext
+          nextLockContext,
+          weekPointsContext
         ))
         .filter(group => group.players.length > 0);
 
@@ -151,14 +158,15 @@ export function buildRosterPlayerGroups(
 
     case 'none':
     default:
-      return [buildGroup('all', 'All Players', players, sortMode, nextLockContext)];
+      return [buildGroup('all', 'All Players', players, sortMode, nextLockContext, weekPointsContext)];
   }
 }
 
 export function sortRosterPlayers(
   players: Player[],
   sortMode: RosterSortMode,
-  nextLockContext?: RosterNextLockContext
+  nextLockContext?: RosterNextLockContext,
+  weekPointsContext?: WeekPointsContext | null
 ): Player[] {
   const lockFactByPlayer = sortMode === 'nextLock'
     ? buildTeamLockFactMap(nextLockContext)
@@ -180,6 +188,15 @@ export function sortRosterPlayers(
         if (averageA === undefined) return averageB === undefined ? nameCompare : 1;
         if (averageB === undefined) return -1;
         return averageB - averageA || nameCompare;
+      }
+      case 'weekPoints':
+      case 'lastWeekPoints': {
+        const valueOf = sortMode === 'weekPoints' ? thisWeekPointsValue : lastWeekPointsValue;
+        const valueA = weekPointsContext ? valueOf(a, weekPointsContext) : null;
+        const valueB = weekPointsContext ? valueOf(b, weekPointsContext) : null;
+        if (valueA === null) return valueB === null ? nameCompare : 1;
+        if (valueB === null) return -1;
+        return valueB - valueA || nameCompare;
       }
       case 'depth':
         return comparePlayersByDepthChart(a, b);
@@ -235,12 +252,13 @@ function buildGroup(
   label: string,
   players: Player[],
   sortMode: RosterSortMode,
-  nextLockContext?: RosterNextLockContext
+  nextLockContext?: RosterNextLockContext,
+  weekPointsContext?: WeekPointsContext | null
 ): RosterPlayerGroup {
   return {
     key,
     label,
-    players: sortRosterPlayers(players, sortMode, nextLockContext)
+    players: sortRosterPlayers(players, sortMode, nextLockContext, weekPointsContext)
   };
 }
 

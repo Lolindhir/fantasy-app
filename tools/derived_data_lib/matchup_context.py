@@ -11,6 +11,8 @@ Later steps add the FantasyGameContext, the history, the projections and the res
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import MatchupContextError  # noqa: F401 (re-export, read-free module)
+
 import hashlib
 import json
 import re
@@ -18,19 +20,20 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import DATA_DERIVED_ROOT, league_source_dir
+from league_matchup_roster_sources import (
+    MatchupPartitionEmpty, MatchupPartitionMissing, MatchupRosterSourceError, partition_dir, partition_path, read_partition,
+    season_dir as league_season_dir,
+)
 
+from .nfl_games import kickoff_utc as shared_kickoff_utc
 from .playoff_brackets import load_season_brackets
+from .playoff_series import build_playoff_series, real_seeds_from_standings
 
 UTC = timezone.utc
-EASTERN = ZoneInfo("America/New_York")
 NON_STARTER_POSITIONS = ("BN", "IR", "TAXI", "RESERVE")
-
-
-class MatchupContextError(ValueError):
-    """Missing or contradicting matchup input (fail closed)."""
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -75,6 +78,18 @@ def to_int(value: Any) -> int:
         raise MatchupContextError(f"Cannot convert '{value}' to an integer.") from exc
 
 
+def _read_matchup_partition(path: Path, what: str) -> Any:
+    """Partition read through the single matchup owner; the error texts equal :func:`_read`."""
+    try:
+        return read_partition(path)
+    except MatchupPartitionMissing as exc:
+        raise MatchupContextError(f"{what} not found at {path}.") from exc
+    except MatchupPartitionEmpty as exc:
+        raise MatchupContextError(f"{what} is empty at {path}.") from exc
+    except MatchupRosterSourceError as exc:
+        raise MatchupContextError(f"{what} at {path} is not valid JSON: {exc.__cause__}") from exc
+
+
 def _read(path: Path, what: str) -> Any:
     try:
         text = path.read_text(encoding="utf-8-sig")
@@ -83,7 +98,9 @@ def _read(path: Path, what: str) -> Any:
     if not text.strip():
         raise MatchupContextError(f"{what} is empty at {path}.")
     try:
-        return json.loads(text)
+        from nfl_source_data_lib.identity_redirect import resolve_loaded
+
+        return resolve_loaded(path, json.loads(text))
     except json.JSONDecodeError as exc:
         raise MatchupContextError(f"{what} at {path} is not valid JSON: {exc}") from exc
 
@@ -276,8 +293,8 @@ def current_matchup_rows(repo_root: Path, league_id: str, season: int, week: int
     """Strictly validated current-week rows in the legacy Sleeper shape (Get-CanonicalCurrentMatchupRows); raises on any defect."""
     if season < 1 or week < 1:
         raise MatchupContextError("Canonical current matchup Season and Week must be positive.")
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "matchups" / f"week-{week}.json"
-    payload = _read(path, f"Canonical current matchup source for {league_id}/{season} Week {week}")
+    path = partition_path(league_season_dir(repo_root, league_id, season), week)
+    payload = _read_matchup_partition(path, f"Canonical current matchup source for {league_id}/{season} Week {week}")
     rows = payload if isinstance(payload, list) else [payload]
     seen: set[str] = set()
     result: list[dict[str, Any]] = []
@@ -378,20 +395,19 @@ def _legacy_row(row: Any, week: int) -> dict[str, Any]:
 
 
 def kickoff_utc(game: Any) -> str | None:
-    """Eastern wall-clock GameDay/GameTime of a canonical schedule game as ``yyyy-MM-ddTHH:mm:ssZ``."""
+    """Kickoff of a canonical schedule game as ``yyyy-MM-ddTHH:mm:ssZ``; the conversion is owned by the nfl-games product module (Issue #1572)."""
     day = _text(value_of(game, "GameDay"))
     time = _text(value_of(game, "GameTime"))
     if day.strip() == "" or time.strip() == "":
         return None
     try:
-        parsed = datetime.strptime(f"{day} {time}", "%Y-%m-%d %H:%M")
+        return shared_kickoff_utc(_text(value_of(game, "GameID")), day, time)
     except ValueError:
         return None
-    return parsed.replace(tzinfo=EASTERN).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def schedule_games(repo_root: Path, season: int) -> list[dict[str, Any]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     if not path.is_file():
         raise MatchupContextError(f"Canonical NFL schedule not found for Matchups {season} at {path}.")
     document = _read(path, "Canonical NFL schedule")
@@ -399,7 +415,7 @@ def schedule_games(repo_root: Path, season: int) -> list[dict[str, Any]]:
 
 
 def finality_map(repo_root: Path, season: int) -> dict[str, Any] | None:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "game-finality" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)
     if not path.is_file():
         return None
     result: dict[str, Any] = {}
@@ -432,7 +448,7 @@ def _row_team_abbr(team_ref: Any, direct: Any) -> Any:
 
 def weekly_assignment_map(repo_root: Path, season: int, week: int) -> dict[str, list[str]] | None:
     """CanonicalPlayerID to the sorted NFL team abbreviations of the player in that week (None when the roster is missing)."""
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, season, week)
     if not path.is_file():
         return None
     document = _read(path, "Canonical weekly roster")
@@ -667,10 +683,9 @@ def build_matchups_model(
     if at_utc.tzinfo is None:
         raise MatchupContextError("AtUtc must be timezone-aware")
     live_rows = live_rows or []
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league_file = season_dir / "league.json"
-    matchup_dir = season_dir / "matchups"
-    if not league_file.is_file() or not matchup_dir.is_dir():
+    if not league_file.is_file() or not partition_dir(season_dir).is_dir():
         raise MatchupContextError(f"Canonical league matchup source is incomplete for {league_id} season {season}.")
     league_source = _read(league_file, "Canonical league source")
     games = schedule_games(repo_root, season)
@@ -701,9 +716,9 @@ def build_matchups_model(
         week_games = [g for g in games if to_int(value_of(g, "Week")) == week]
         kickoffs = sorted(k for k in (kickoff_utc(g) for g in week_games) if k)
         first_kickoff = kickoffs[0] if kickoffs else None
-        matchup_file = matchup_dir / f"week-{week}.json"
+        matchup_file = partition_path(season_dir, week)
         if matchup_file.is_file():
-            payload = _read(matchup_file, f"Canonical matchups week {week}")
+            payload = _read_matchup_partition(matchup_file, f"Canonical matchups week {week}")
             rows = payload if isinstance(payload, list) else [payload]
         else:
             rows = []
@@ -833,7 +848,7 @@ def resolve_matchups(repo_root: Path, league_id: str, season: int, at_utc: datet
         lifecycle = resolve_lifecycle(repo_root, league_id, season, at_utc)
     except (DecisionWindowsError, LifecycleError) as exc:
         raise MatchupContextError(str(exc)) from exc
-    league = _read(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
+    league = _read(league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
     week = matchup_load_week(decision_facts, int(lifecycle["LastLeagueWeek"]), _text(value_of(league, "Status")) == "complete")
     rows: list[Any] = []
     evidence = week <= 0
@@ -846,8 +861,51 @@ def resolve_matchups(repo_root: Path, league_id: str, season: int, at_utc: datet
     return build_matchups_model(repo_root, league_id, season, order, at_utc, decision_facts, rows, week, evidence)
 
 
+def resolve_playoffs(
+    repo_root: Path, league_id: str, season: int, matchups_model: dict[str, Any], projections: Any = None,
+) -> dict[str, Any]:
+    """The playoff block (series, legs, totals, seeds, overall places, chance to advance) of one season; computed, never reads public/data.
+
+    ``matchups_model`` is the season Matchups model of the same instant and ``projections`` the optional MatchupProjections of the
+    current lineup week (only the running season has them). The series chance is computed only when the win-prob model chosen for the
+    season in data-meta (Models.WinProb) offers it (win-prob-v2); otherwise it stays null (playoffs.yaml: unknown is never 50 percent).
+    See ``playoff_series.py`` and ``matchup-context.yaml`` (playoffSeries).
+    """
+    from league_metadata import data_meta_root, load_league_metadata, model_for
+
+    from .models.registry import get_model
+
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
+    league_source = _read(season_dir / "league.json", "Canonical league source")
+    structure = value_of(league_source, "WeekStructure")
+    settings = value_of(league_source, "Settings")
+
+    def optional(name: str) -> Any:
+        path = season_dir / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+    product = standings_product(repo_root, league_id, season)
+    roster_team = {
+        _text(value_of(team, "CanonicalLeagueRosterID")): value_of(team, "TeamID")
+        for team in collection(value_of(product, "Teams")) if not _blank(value_of(team, "CanonicalLeagueRosterID"))
+    }
+    # Seed = regular-season final place of the standings product (shared helper; unknown, never guessed).
+    seeds = {_text(team): place for team, place in real_seeds_from_standings(product, structure, settings).items()}
+    metadata = load_league_metadata(league_id, data_meta_root(repo_root))
+    win_model = get_model(model_for(metadata, season, "WinProb"), "win-prob")
+    block = build_playoff_series(
+        structure=structure, winners=optional("winners-bracket.json"), losers=optional("losers-bracket.json"),
+        roster_team=roster_team, seeds=seeds, matchups_model=matchups_model, projections=projections, win_model=win_model,
+        draft_types=(metadata.get("Drafts") or {}).get("Types"), season=season,
+    )
+    return {
+        "SchemaVersion": 1, "Product": "matchup-context-playoffs", "CanonicalLeagueID": league_id, "Season": season,
+        "WinProbModel": win_model.MODEL_ID, **block,
+    }
+
+
 __all__ = [
-    "matchup_load_week", "resolve_matchups", "standings_product",
+    "matchup_load_week", "resolve_matchups", "resolve_playoffs", "standings_product",
     "MatchupContextError", "active_completion_state", "build_matchups_model", "canonical_pairings", "current_matchup_rows",
     "effective_score", "expected_starter_count", "fantasy_matchup_id", "finality_map", "kickoff_utc", "known_last_week",
     "neutral_order_index", "non_active_completion_state", "participant_order_from_standings", "schedule_games",

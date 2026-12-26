@@ -24,7 +24,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import audit_player_signal_population_relevance as population_audit  # noqa: E402
 import build_fantasy_operations_inputs as ops  # noqa: E402
-import canonical_nfl_membership as nfl_membership  # noqa: E402
+import canonical_nfl_membership_audit as nfl_membership  # noqa: E402
 import identity_gap_classification as gap_classification  # noqa: E402
 
 SCHEMA_VERSION = 1

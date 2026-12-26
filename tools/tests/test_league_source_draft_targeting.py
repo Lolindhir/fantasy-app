@@ -41,7 +41,7 @@ class LeagueSourceDraftTargetingTests(unittest.TestCase):
         season: int = 2026,
         draft_id: str = "3000000000000000000",
     ) -> None:
-        mappings = root / "data-source" / "nfl" / "identities" / "provider-mappings.json"
+        mappings = root / "data-canonical" / "nfl" / "identities" / "provider-mappings.json"
         mappings.parent.mkdir(parents=True, exist_ok=True)
         mappings.write_text(
             json.dumps(
@@ -63,7 +63,7 @@ class LeagueSourceDraftTargetingTests(unittest.TestCase):
         )
 
         season_id = canonical_league_season_id(canonical_league_id, season)
-        league_root = root / "data-source" / "leagues" / canonical_league_id
+        league_root = root / "data-canonical" / "leagues" / canonical_league_id
         league_root.mkdir(parents=True, exist_ok=True)
         (league_root / "manifest.json").write_text(
             json.dumps(
@@ -249,7 +249,7 @@ class LeagueSourceDraftTargetingTests(unittest.TestCase):
             self.assertEqual(len(outputs), 1)
             self.assertEqual(
                 outputs[0].path.relative_to(root).as_posix(),
-                "data-source/leagues/test-league/seasons/2026/drafts.json",
+                "data-canonical/leagues/test-league/seasons/2026/drafts.json",
             )
             self.assertEqual(
                 DRAFT_SCOPE_DEPENDENCIES,
@@ -305,7 +305,7 @@ class LeagueSourceDraftTargetingTests(unittest.TestCase):
             self._write_fixture(root)
             roster_path = (
                 root
-                / "data-source"
+                / "data-canonical"
                 / "leagues"
                 / "test-league"
                 / "seasons"

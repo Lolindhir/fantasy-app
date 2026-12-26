@@ -42,7 +42,9 @@ from players_league_scoring import (  # noqa: E402,F401
     played_weeks,
     season_view,
 )
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import league_source_dir
+import canonical_routing
 from league_metadata import LeagueMetadataError, data_meta_root, default_league_id  # noqa: E402
 
 HISTORY_SEASONS = ("SeasonMinus1", "SeasonMinus2", "SeasonMinus3")
@@ -703,7 +705,7 @@ def classify_audited_provider_residual(
 def sleeper_gate(repo_root: Path, league_id: str | None = None) -> dict[str, Any]:
     if league_id is None:
         league_id = default_league_id(data_meta_root(repo_root))
-    seasons_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons"
+    seasons_dir = league_source_dir(repo_root) / league_id / "seasons"
     exact = 0
     compared = 0
     residuals: list[dict[str, Any]] = []
@@ -727,13 +729,14 @@ def sleeper_gate(repo_root: Path, league_id: str | None = None) -> dict[str, Any
                 else:
                     skipped[f"{season}:week-not-final"] += 1
                 continue
-            stats_path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+            stats_path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
             if not stats_path.exists():
                 raise FileNotFoundError(f"Final week without canonical player-stats partition: {stats_path}")
             records = {r["CanonicalPlayerID"]: r for r in read_json(stats_path)["Records"]
                        if r.get("SeasonType", "REG") == "REG" and r.get("CanonicalPlayerID")}
             events: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            events_path = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season) / f"{week:02d}.json"
+            events_path = canonical_routing.week_partition_read_path(
+                repo_root, canonical_routing.FUMBLE_DATASET, season, week)
             if events_path.exists():
                 for event in read_json(events_path)["Records"]:
                     events[event.get("CanonicalPlayerID")].append(event)

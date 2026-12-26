@@ -21,6 +21,8 @@ if str(ROOT) not in sys.path:
 if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
+from tools.data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from tools import league_source_refresh_witness as source
 
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
@@ -120,13 +122,16 @@ def audit_full_witness(
         if witness["InputsFingerprint"] != computed:
             raise ValueError("Witness fingerprint does not match canonical inputs")
         source_paths = [item["path"] for item in inputs]
+        # Persisted labels keep the historical data-source/leagues text (#1618 M4b-4).
+        physical_paths = [source._physical(root, Path(p)).relative_to(root).as_posix()
+                          for p in source_paths]
         if (len(source_paths) != len(set(source_paths))
                 or any(not (root / p).is_file() or (root / p).is_symlink()
-                       for p in source_paths)):
+                       for p in physical_paths)):
             raise ValueError("Untracked, duplicated, or unsafe evidence path")
         _git(root, "ls-files", "--error-unmatch", "--",
-             witness_path.as_posix(), *source_paths,
-             "data-source/nfl/game-finality/" + str(season) + ".json")
+             witness_path.as_posix(), *physical_paths,
+             canonical_routing.season_relative_path(canonical_routing.FINALITY_DATASET, season))
         succeeded = _timestamp(witness["SucceededAtUtc"])
         age = (at - succeeded).total_seconds()
         if age < 0:

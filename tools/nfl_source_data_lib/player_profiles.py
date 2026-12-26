@@ -10,12 +10,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
 from .canonical_identity import identity_lookup
 from .common import CANONICAL_SCHEMA_VERSION, Dataset, as_int, clean, iter_csv
 
 PLAYER_PROFILES_DATASET_ID = "nflverse.players"
-PLAYER_PROFILES_RELATIVE_PATH = f"{DATA_SOURCE_ROOT}/nfl/player-profiles/nflverse.json"
+PLAYER_PROFILES_RELATIVE_PATH = canonical_routing.player_profiles_relative_path()
 
 # Output field -> (raw nflverse column, coercion). Single contract-driven table; consumers decide what to read.
 _PROFILE_FIELDS: tuple[tuple[str, str, Any], ...] = (
@@ -84,4 +84,4 @@ def build_player_profiles(
         "recordCount": len(records),
         "unresolvedIdentityCount": unresolved,
     }
-    return [(repo_root / PLAYER_PROFILES_RELATIVE_PATH, payload)], audit, 0
+    return [(canonical_routing.player_profiles_path(repo_root), payload)], audit, 0

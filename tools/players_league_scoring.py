@@ -35,7 +35,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from historical_fantasy_scoring import number, read_json, score_record  # noqa: E402
 from player_week_fantasy import build_scoring_profile_identity  # noqa: E402
 from players_game_history import GAME_HISTORY_SEASON_TYPES, build_game_histories  # noqa: E402
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
+from data_roots import league_source_dir
+from provider_mapping_store import load_provider_mappings  # noqa: E402
+from nfl_source_data_lib.identity_redirect import load_redirect_map  # noqa: E402
 from league_metadata import LeagueMetadataError, data_meta_root, default_league_id  # noqa: E402
 from derived_data_lib.week_finality import games_final_weeks, resolve_week_finality, stats_complete_weeks  # noqa: E402
 from derived_data_lib.fantasy_participation import is_fantasy_game  # noqa: E402
@@ -76,7 +79,7 @@ def resolve_league_week_bounds(repo_root: Path, league_id: str, season: int) -> 
 
 
 def league_scoring_settings(repo_root: Path, league_id: str, season: int) -> dict[str, Any]:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json"
+    path = league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json"
     settings = read_json(path).get("ScoringSettings")
     if not isinstance(settings, dict) or not settings:
         raise ValueError(f"No ScoringSettings in {path}")
@@ -84,7 +87,7 @@ def league_scoring_settings(repo_root: Path, league_id: str, season: int) -> dic
 
 
 def league_owned_sleeper_ids(repo_root: Path, league_id: str, season: int) -> set[str]:
-    rosters = read_json(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "rosters.json")
+    rosters = read_json(league_source_dir(repo_root) / league_id / "seasons" / str(season) / "rosters.json")
     return {
         str(mapping["ProviderPlayerID"])
         for team in rosters
@@ -94,78 +97,7 @@ def league_owned_sleeper_ids(repo_root: Path, league_id: str, season: int) -> se
     }
 
 
-class SleeperIdentityResolver:
-    """Season-aware Sleeper player_id -> CanonicalPlayerID.
-
-    Candidates for a season are the persisted Sleeper mappings and the parties of
-    persisted mapping conflicts that cover the season. A candidate record without any
-    provider ID (a provisional app record) cannot own NFL stats, because stats attach
-    through provider IDs; it is dropped as a candidate. Exactly one remaining
-    candidate resolves the ID, anything else is ambiguous (fail closed).
-    """
-
-    RESOLVED = "resolved"
-    AMBIGUOUS = "ambiguous"
-    UNMAPPED = "unmapped"
-
-    def __init__(self, mappings_payload: dict[str, Any], identities_payload: dict[str, Any]) -> None:
-        self._mappings: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
-        self._conflicts: dict[str, list[tuple[int, int, tuple[str, ...]]]] = defaultdict(list)
-        self._empty: set[str] = {
-            str(record["CanonicalPlayerID"])
-            for record in identities_payload.get("Players") or []
-            if not (record.get("IDs") or {})
-        }
-        for mapping in mappings_payload.get("Mappings") or []:
-            if mapping.get("Provider") != "Sleeper":
-                continue
-            first = int(mapping.get("FirstObservedSeason") or 0)
-            last = int(mapping.get("LastObservedSeason") or first)
-            cid = mapping.get("CanonicalPlayerID")
-            if cid:
-                self._mappings[str(mapping["ExternalID"])].append((first, last, str(cid)))
-        for conflict in mappings_payload.get("Conflicts") or []:
-            if conflict.get("Provider") != "Sleeper":
-                continue
-            first = int(conflict.get("FirstObservedSeason") or 0)
-            last = int(conflict.get("LastObservedSeason") or first)
-            parties = tuple(str(cid) for cid in conflict.get("CanonicalPlayerIDs") or [])
-            self._conflicts[str(conflict["ExternalID"])].append((first, last, parties))
-
-    @classmethod
-    def from_repo(cls, repo_root: Path) -> "SleeperIdentityResolver":
-        return cls(
-            read_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/provider-mappings.json"),
-            read_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json"),
-        )
-
-    def _candidates(self, sleeper_id: str, season: int) -> set[str]:
-        candidates = {cid for first, last, cid in self._mappings.get(sleeper_id, ()) if first <= season <= last}
-        for first, last, parties in self._conflicts.get(sleeper_id, ()):
-            if first <= season <= last:
-                candidates.update(parties)
-        return candidates
-
-    def resolve(self, sleeper_id: str, season: int) -> tuple[str | None, str]:
-        """Resolve for one season.
-
-        Mappings only start with the first persisted observation, so a season before the
-        earliest observation is resolved through the earliest observation (Sleeper IDs are
-        stable per person); a season in a gap between observations stays unmapped.
-        """
-        sleeper_id = str(sleeper_id)
-        candidates = self._candidates(sleeper_id, season)
-        if not candidates:
-            seasons = [first for first, _, _ in self._mappings.get(sleeper_id, ())]
-            seasons += [first for first, _, _ in self._conflicts.get(sleeper_id, ())]
-            if seasons and season < min(seasons):
-                candidates = self._candidates(sleeper_id, min(seasons))
-        owners = {cid for cid in candidates if cid not in self._empty}
-        if len(owners) == 1:
-            return next(iter(owners)), self.RESOLVED
-        if owners:
-            return None, self.AMBIGUOUS
-        return None, self.UNMAPPED
+from sleeper_identity_resolver import SleeperIdentityResolver  # noqa: E402,F401
 
 
 EVIDENCE_HOLD_STATUS = "ambiguous-evidence"
@@ -173,10 +105,11 @@ AMBIGUOUS_FUMBLE_MESSAGE = "ambiguous fumble-team relation"
 
 
 def _partition_files(repo_root: Path, dataset: str, season: int) -> list[Path]:
-    directory = repo_root / DATA_SOURCE_ROOT / "nfl" / dataset / str(season)
-    if not directory.is_dir():
-        raise FileNotFoundError(f"Canonical partition directory missing: {directory}")
-    return sorted(directory.glob("*.json"))
+    # #1618 M4a: week families resolve through the family owner (route-checked, fail closed).
+    directory = canonical_routing.week_partition_dir(repo_root, f"nfl/{dataset}", season)
+    if directory is None:
+        raise FileNotFoundError(f"Canonical partition directory missing: {dataset}/{season}")
+    return canonical_routing.week_partition_files(repo_root, f"nfl/{dataset}", season)
 
 
 def build_weekly_scores(
@@ -210,13 +143,15 @@ def build_weekly_scores(
             elif payload.get("Finalized") is not True:
                 raise ValueError(f"Historical player-stats partition is not finalized: {stats_file}")
             snaps: dict[str, int] = defaultdict(int)
-            snap_path = repo_root / DATA_SOURCE_ROOT / "nfl/snap-counts" / str(season) / stats_file.name
+            snap_path = canonical_routing.week_partition_read_path(
+                repo_root, canonical_routing.SNAP_DATASET, season, int(stats_file.stem))
             if snap_path.exists():
                 for record in read_json(snap_path)["Records"]:
                     if record.get("CanonicalPlayerID") in wanted:
                         snaps[record["CanonicalPlayerID"]] += int(record.get("OffenseSnaps") or 0)
             events: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            events_path = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season) / stats_file.name
+            events_path = canonical_routing.week_partition_read_path(
+                repo_root, canonical_routing.FUMBLE_DATASET, season, int(stats_file.stem))
             events_ok = False
             if events_path.exists():
                 events_payload = read_json(events_path)

@@ -12,7 +12,7 @@ sys.path.insert(0, str(TOOLS))
 from derived_data_lib import playoff_brackets as pb  # noqa: E402
 from derived_data_lib import rivalry  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
-from derived_data_lib.models.rivalry import v1, v2  # noqa: E402
+from derived_data_lib.models.rivalry import v1, v2, v3  # noqa: E402
 
 REPO = TOOLS.parent
 PRODUCT = REPO / "data-derived" / "league-rivalry" / "nfl-reise.json"
@@ -207,6 +207,106 @@ class SeasonGamesTests(unittest.TestCase):
         self.assertNotIn((1, 3, "all"), records)
 
 
+def series(legs, a, b, totals, winner, category="championship", state="final"):
+    return {"Category": category, "State": state, "WinnerTeamID": winner, "Totals": totals,
+            "Participants": [{"TeamID": a}, {"TeamID": b}],
+            "Legs": [{"Week": week, "FantasyMatchupID": mid} for week, mid in legs]}
+
+
+class SeriesAsOneDuelTests(unittest.TestCase):
+    """rivalry-v3: a multi-leg playoff round is one duel, counted when its series is final, with the bracket winner."""
+
+    def season(self):
+        return {"Season": "2025", "Weeks": [
+            {"Week": 1, "Stage": "regular-season", "Matchups": [matchup("r1", 1, 100.0, 2, 90.0)]},
+            {"Week": 14, "Stage": "playoffs", "Matchups": [matchup("a1", 1, 100.0, 2, 150.0, "championship"), matchup("c1", 5, 1.0, 6, 2.0, "unclassified")]},
+            {"Week": 15, "Stage": "playoffs", "Matchups": [matchup("a2", 1, 120.0, 2, 60.0, "championship")]},
+        ]}
+
+    def test_registered(self):
+        self.assertIs(v3, registry.get_model("rivalry-v3", "rivalry"))
+        self.assertTrue(v3.COLLAPSE_SERIES)
+
+    def test_final_series_counts_once_with_totals_and_bracket_winner(self):
+        playoffs = {"Series": [series([(14, "a1"), (15, "a2")], 1, 2, [220.0, 210.0], 1)]}
+        rows, stats = rivalry.season_games(self.season(), v3, True, playoffs)
+        games = [r["Game"] for r in rows if r["TeamID"] == 1 and r["Game"]["Stage"] == "playoffs" and r["OpponentID"] == 2]
+        self.assertEqual(1, len(games))
+        self.assertEqual(("win", 220.0, 210.0, 2, 15, "a2"),
+                         (games[0]["Outcome"], games[0]["TeamPoints"], games[0]["OpponentPoints"], games[0]["Legs"], games[0]["Week"], games[0]["FantasyMatchupID"]))
+        self.assertEqual(1, stats["CountedPlayoffs"] - 1)  # the unattributed final matchup counts individually, like in v2
+
+    def test_winner_comes_from_the_bracket_not_from_the_points(self):
+        playoffs = {"Series": [series([(14, "a1"), (15, "a2")], 1, 2, [220.0, 210.0], 2)]}
+        rows, _ = rivalry.season_games(self.season(), v3, True, playoffs)
+        outcome = {r["TeamID"]: r["Game"]["Outcome"] for r in rows if r["Game"]["FantasyMatchupID"] == "a2"}
+        self.assertEqual({1: "loss", 2: "win"}, outcome)
+
+    def test_open_series_counts_nothing_and_its_final_legs_are_not_counted_alone(self):
+        playoffs = {"Series": [series([(14, "a1"), (15, "a2")], 1, 2, [220.0, 210.0], None, state="in-progress")]}
+        rows, _ = rivalry.season_games(self.season(), v3, False, playoffs)
+        self.assertEqual(set(), {r["Game"]["FantasyMatchupID"] for r in rows if r["Game"]["Stage"] == "playoffs"} & {"a1", "a2"})
+
+    def test_series_without_bracket_winner_is_not_guessed(self):
+        playoffs = {"Series": [series([(14, "a1"), (15, "a2")], 1, 2, [220.0, 210.0], None)]}
+        rows, _ = rivalry.season_games(self.season(), v3, True, playoffs)
+        self.assertEqual([], [r for r in rows if r["Game"]["FantasyMatchupID"] == "a2"])
+
+    def test_playoff_block_is_required(self):
+        with self.assertRaises(rivalry.RivalryError):
+            rivalry.season_games(self.season(), v3, True)
+
+    def test_regular_season_and_older_models_are_unchanged(self):
+        playoffs = {"Series": []}
+        rows3, _ = rivalry.season_games(self.season(), v3, True, playoffs)
+        rows2, _ = rivalry.season_games(self.season(), v2, True)
+        stripped = [{**r, "Game": {k: v for k, v in r["Game"].items() if k != "Legs"}} for r in rows3]
+        self.assertEqual(rows2, stripped)  # no series: identical to v2 apart from the added Legs field
+        self.assertFalse(getattr(v2, "COLLAPSE_SERIES", False))
+
+
+class SeasonRecordsTests(unittest.TestCase):
+    def rows(self):
+        def season(label, a_points):
+            return {"Season": label, "Weeks": [
+                {"Week": 1, "Stage": "regular-season", "Matchups": [matchup(f"{label}r1", 1, a_points, 2, 90.0)]},
+                {"Week": 15, "Stage": "playoffs", "Matchups": [matchup(f"{label}p1", 1, 80.0, 2, 95.0, "championship")]},
+            ]}
+        rows = []
+        for label, points in (("2024", 100.0), ("2025", 85.0)):
+            part, _ = rivalry.season_games(season(label, points), v2, True)
+            rows.extend(part)
+        return rows
+
+    def test_season_records_add_up_to_the_all_season_record(self):
+        rows = self.rows()
+        totals = {(r["TeamID"], r["OpponentID"], r["Filter"]): r for r in rivalry.build_records(rows, v2)}
+        sums: dict[tuple, list[float]] = {}
+        for r in rivalry.build_season_records(rows, v2):
+            acc = sums.setdefault((r["TeamID"], r["OpponentID"], r["Filter"]), [0, 0, 0, 0.0, 0.0])
+            for i, key in enumerate(("Wins", "Losses", "Ties", "PointsFor", "PointsAgainst")):
+                acc[i] += r[key]
+        self.assertEqual(set(totals), set(sums))
+        for key, acc in sums.items():
+            t = totals[key]
+            self.assertEqual([t["Wins"], t["Losses"], t["Ties"]], acc[:3])
+            self.assertAlmostEqual(t["PointsFor"], acc[3], places=2)
+            self.assertAlmostEqual(t["PointsAgainst"], acc[4], places=2)
+
+    def test_season_records_are_per_season_and_carry_no_games(self):
+        records = rivalry.build_season_records(self.rows(), v2)
+        self.assertEqual({"2024", "2025"}, {r["Season"] for r in records})
+        self.assertTrue(all("Games" not in r for r in records))
+        only = {(r["Season"], r["TeamID"], r["OpponentID"], r["Filter"]): r for r in records}
+        def wl(season, flt):
+            r = only[(season, 1, 2, flt)]
+            return (r["Wins"], r["Losses"])
+        self.assertEqual((1, 1), wl("2024", "all"))
+        self.assertEqual((1, 0), wl("2024", "regular"))
+        self.assertEqual((0, 1), wl("2024", "playoffs"))
+        self.assertEqual((0, 2), wl("2025", "all"))
+
+
 class PersistedProductTests(unittest.TestCase):
     """Invariants of the committed product: symmetric records, points mirrored, every referenced game present."""
 
@@ -221,12 +321,12 @@ class PersistedProductTests(unittest.TestCase):
         # A committed v1 baseline may coexist temporarily with the v2 model selection
         # until the existing productive rivalry writer publishes the regenerated snapshot.
         selected = {m["Rivalry"] for m in self.doc["Models"].values()}
-        self.assertIn(selected, ({"rivalry-v1"}, {"rivalry-v2"}))
+        self.assertIn(selected, ({"rivalry-v1"}, {"rivalry-v2"}, {"rivalry-v3"}))
         timestamps = json.loads((REPO / "public" / "data" / "Timestamps.json").read_text(encoding="utf-8"))
         # Once the real v2 writer has made its first semantic publication it also
         # initializes Timestamps.Rivalry. From then on a stale v1 product must fail CI.
         if "Rivalry" in timestamps:
-            self.assertEqual({"rivalry-v2"}, selected)
+            self.assertIn(selected, ({"rivalry-v2"}, {"rivalry-v3"}))
 
     def test_records_are_symmetric(self):
         for (team, opponent, flt), record in self.records.items():
@@ -257,6 +357,19 @@ class PersistedProductTests(unittest.TestCase):
             self.assertTrue(any(game["Bracket"] == "consolation"
                                 for record in self.records.values() for game in record["Games"]),
                             "The v2 historical snapshot should include the known 2025 losers-bracket game")
+
+    def test_season_records_add_up_to_records_when_present(self):
+        season_records = self.doc.get("SeasonRecords")
+        if season_records is None:  # snapshot predates contract version 2; the existing writer republishes it
+            self.skipTest("persisted product has no SeasonRecords yet")
+        sums: dict[tuple, list[int]] = {}
+        for r in season_records:
+            acc = sums.setdefault((r["TeamID"], r["OpponentID"], r["Filter"]), [0, 0, 0])
+            acc[0] += r["Wins"]; acc[1] += r["Losses"]; acc[2] += r["Ties"]
+        self.assertEqual(set(self.records), set(sums))
+        for key, acc in sums.items():
+            rec = self.records[key]
+            self.assertEqual([rec["Wins"], rec["Losses"], rec["Ties"]], acc)
 
     def test_references_exist(self):
         for record in self.records.values():

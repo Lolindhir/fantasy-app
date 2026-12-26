@@ -22,6 +22,11 @@ import re
 import sys
 from urllib.request import Request, urlopen
 
+if __package__:
+    from .data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_CANONICAL_ROOT
+else:
+    from data_roots import DATA_SOURCE_ROOT, DATA_DERIVED_ROOT, DATA_META_ROOT, DATA_CANONICAL_ROOT
+
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = ROOT / ".github/ci-test-inventory.json"
 GROUPS = ("nfl-identity-replay", "league-pwf-twp", "market-restore", "consumer-restore")
@@ -33,7 +38,9 @@ VALID_STATES = {"added", "modified", "changed", "renamed", "removed", "deleted",
 # Frozen 2026-10-20; retired #1199 Matchup/FGC/WeeklyRecaps PowerShell tests and #1238 DecisionWindowRegressionLegacyTest on 2026-10-31. Remaining debt: #1113.
 # This is a drift detector, not a security hash. To retire legacy debt or replace
 # it with actual PR coverage, review the inventory change and update this anchor.
-LEGACY_UNCOVERED_FNV32 = "4a038e26"
+# #1618 M2a: root parity/literal tests are now executed by Core.
+# #2058: six uncovered PowerShell regression tests retired together with the modules they covered (schedule, finality, bye weeks, team registry; the delivery is Python now).
+LEGACY_UNCOVERED_FNV32 = "90ffe550"
 
 
 def uncovered_baseline_fingerprint(paths: list[str]) -> str:
@@ -117,6 +124,7 @@ def baseline_coverage(root: Path, paths: set[str], inventory: dict | None = None
         "./deploy_action.ps1",
         "./public/requests/ProviderJoinInvariantRegressionTest.ps1",
         "python -m unittest tools.tests.test_ci_test_impact",
+        "python tools/tests/app_consumer_contract_check.py",
     ) + tuple(f"ci_suite_runner.py {lane} {group}"
               for lane in ("fast", "deep") for group in GROUPS)
     if not all(command in workflow for command in commands):
@@ -139,6 +147,8 @@ def baseline_coverage(root: Path, paths: set[str], inventory: dict | None = None
         elif path.startswith("src/") and path.endswith(".spec.ts"):
             coverage[path] = "build"
         elif path.endswith(".test.cjs") and path.startswith("tools/tests/run-workflow-scheduler"):
+            coverage[path] = "build"
+        elif path == "tools/tests/app-consumer-contract.test.cjs" and "python tools/tests/app_consumer_contract_check.py" in workflow:
             coverage[path] = "build"
         elif path == "tools/tests/test_ci_test_impact.py":
             coverage[path] = "shadow"  # direct mandatory Core harness; historical class retained
@@ -223,6 +233,106 @@ def validate(root: Path, inventory: dict) -> dict[str, int]:
     }
 
 
+# Issue #1880 K5a: documentation contracts under .ai-context/manual are routed per
+# file by the tests that really read them (evidence: grep of tools/tests, src,
+# Node tests and the tools those tests execute; the guard test
+# test_contract_routes_cover_every_reader keeps this table honest). Core always
+# runs, so a file whose only readers are Core tests (or that no test reads) maps to
+# no additional Fast family and no additional block. A file that is not listed
+# here stays fail-closed (every Fast family), so a new contract can never be
+# routed silently. Keys are relative to .ai-context/manual/; a trailing slash is a
+# directory prefix.
+CONTRACT_ROUTES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    # Tests that read the file (family via fastGroups, block via runner):
+    "workflow-monitoring.yaml": (  # hist PWF batch (league), odds activation (market), scheduler cjs test
+        frozenset({"league-pwf-twp", "market-restore"}), frozenset({"scheduler"})),
+    "workflow-publication.yaml": (  # hist PWF batch, odds activation, nfl games publisher contract
+        frozenset({"league-pwf-twp", "market-restore", "consumer-restore"}), frozenset()),
+    "team-week-performance.yaml": (frozenset({"league-pwf-twp"}), frozenset()),  # hist PWF batch
+    "nfl-games.yaml": (frozenset({"consumer-restore"}), frozenset()),  # nfl games publisher contract
+    "nfl-games-pbp-metrics.yaml": (frozenset({"consumer-restore"}), frozenset()),  # nfl games derived
+    # Read only by Core tests (health snapshot, publication contracts, work tracking,
+    # consumer read classification, CI impact) or by no test at all:
+    "ai-guidance.yaml": (frozenset(), frozenset()),
+    "architecture-review.yaml": (frozenset(), frozenset()),  # read by test_ci_test_impact (Core)
+    "architecture.yaml": (frozenset(), frozenset()),
+    "ci-diagnostics.yaml": (frozenset(), frozenset()),
+    "data-sources.yaml": (frozenset(), frozenset()),
+    "decision-windows.yaml": (frozenset(), frozenset()),
+    "decisions.yaml": (frozenset(), frozenset()),  # path fixture in test_ci_test_impact (Core)
+    "derived-clean-root-restore.md": (frozenset(), frozenset()),
+    "derived-models.yaml": (frozenset(), frozenset()),
+    "domain.yaml": (frozenset(), frozenset()),  # path fixture in the health sparse-profile test (Core)
+    "draft-identity.yaml": (frozenset(), frozenset()),
+    "external-source-data.yaml": (frozenset(), frozenset()),
+    "fantasy-game-context.yaml": (frozenset(), frozenset()),
+    "file-header-docs.yaml": (frozenset(), frozenset()),
+    "frontend-design/": (frozenset(), frozenset()),
+    "handbook.yaml": (frozenset(), frozenset()),
+    "historical-fantasy-scoring.yaml": (frozenset(), frozenset()),
+    "league-awards.yaml": (frozenset(), frozenset()),
+    "league-history.yaml": (frozenset(), frozenset()),
+    "league-lifecycle.yaml": (frozenset(), frozenset()),
+    "league-draft-review.yaml": (frozenset(), frozenset()),
+    "league-metadata.yaml": (frozenset(), frozenset()),
+    "league-records.yaml": (frozenset(), frozenset()),
+    "league-rivalry.yaml": (frozenset(), frozenset()),
+    "league-schedule-outlook.yaml": (frozenset(), frozenset()),
+    "league-source-data.yaml": (frozenset(), frozenset()),
+    "league-standings.yaml": (frozenset(), frozenset()),
+    "league-teams.yaml": (frozenset(), frozenset()),
+    "league-player-refs.yaml": (frozenset(), frozenset()),
+    "player-id-bridge.yaml": (frozenset(), frozenset()),
+    "league-lifecycle-facts.yaml": (frozenset(), frozenset()),
+    "league-rosters.yaml": (frozenset(), frozenset()),
+    "league-core.yaml": (frozenset(), frozenset()),
+    "league-player-population.yaml": (frozenset(), frozenset()),
+    "league-trade-review.yaml": (frozenset(), frozenset()),
+    "matchup-context.yaml": (frozenset(), frozenset()),
+    "nfl-injuries.yaml": (frozenset(), frozenset()),
+    "nfl-player-availability.yaml": (frozenset(), frozenset()),
+    "nfl-roster-membership.yaml": (frozenset(), frozenset()),
+    "nfl-source-data.yaml": (frozenset(), frozenset()),
+    "player-identity.yaml": (frozenset(), frozenset()),  # path fixture in test_nfl_source_publication_legacy (Core)
+    "player-scoring-reconciliation.yaml": (frozenset(), frozenset()),
+    "player-season-points.yaml": (frozenset(), frozenset()),
+    "best-teams.yaml": (frozenset(), frozenset()),
+    "player-valuation.yaml": (frozenset(), frozenset()),
+    "player-week-fantasy.yaml": (frozenset(), frozenset()),
+    "players-read-model.yaml": (frozenset(), frozenset()),
+    "provider-join-invariants.yaml": (frozenset(), frozenset()),
+    "routing.yaml": (frozenset(), frozenset()),
+    "season-statistics.yaml": (frozenset(), frozenset()),
+    "source-of-truth-matrix.yaml": (frozenset(), frozenset()),  # test_consumer_read_classification, test_consumer_role_gate (Core)
+    "team-injury-impact.yaml": (frozenset(), frozenset()),
+    "week-finality.yaml": (frozenset(), frozenset()),
+    "weekly-recaps.yaml": (frozenset(), frozenset()),
+    "work-tracking.yaml": (frozenset(), frozenset()),  # tests use temporary copies (Core)
+}
+CONTRACT_PREFIX = ".ai-context/manual/"
+# ai-context.yaml (reading order / short context) is read by no test or tool.
+CONTRACT_INDEX = ".ai-context/ai-context.yaml"
+
+
+HEALTH_SNAPSHOT_PATHS = ("tools/build_workflow_health_snapshot.py",
+                         "tools/tests/fixtures/liveness-parity.json")
+
+
+def contract_route(path: str) -> tuple[frozenset[str], frozenset[str]] | None:
+    """Documented route of one contract file, or None for an unlisted file (fail-closed)."""
+    if path == CONTRACT_INDEX:
+        return frozenset(), frozenset()
+    if not path.startswith(CONTRACT_PREFIX):
+        return None
+    name = path[len(CONTRACT_PREFIX):]
+    if name in CONTRACT_ROUTES and not name.endswith("/"):
+        return CONTRACT_ROUTES[name]
+    for key, route in CONTRACT_ROUTES.items():
+        if key.endswith("/") and name.startswith(key):
+            return route
+    return None
+
+
 def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
     """Return conservative transitive group closure and matching rule."""
     if path in tests:
@@ -230,31 +340,105 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return set(entry["deepGroups"]) | set(entry["fastGroups"]), "registered-test:" + entry["tier"]
     if is_test(path):
         return ALL.copy(), "unclassified-test:fail-closed"
+    if path == "tools/tests/app_consumer_contract_check.py":
+        return set(), "App-consumer-contract-harness"
     if path.startswith(SCHEDULER_PATHS[:3]) and path != ".github/workflow-schedules.json":
         return set(), "Scheduler-implementation"
+    # Issue #1880 K5c: the Health snapshot builder and the liveness parity fixture are
+    # read only by Core tests (test_build_workflow_health_snapshot, sparse profile)
+    # and the scheduler liveness Node test (evidence: import/file-reference scan).
+    if path in HEALTH_SNAPSHOT_PATHS:
+        return set(), "Health-snapshot-builder"
+    # Participation source: one NFL identity-family test imports it; its runtime
+    # consumer is the availability product (consumer family).
+    if path == "tools/nfl_participation_source.py":
+        return {"nfl-identity-replay", "consumer-restore"}, "NFL-participation-source"
     if path.startswith((".github/workflows/", ".github/ci-test-", "tools/ci_",
                         ".github/workflow-schedules.json", "AGENTS.md", "CHAT_START.md")):
         return ALL.copy(), "CI-or-policy:fail-closed"
     if path.startswith((".ai-context/manual/", ".ai-context/ai-context.yaml")):
+        route = contract_route(path)
+        if route is not None:
+            return set(route[0]), "canonical-contract:routed"
         return ALL.copy(), "canonical-contract:fail-closed"
+    if path in {"tools/forecast_dependency_trace.py", "tools/tests/fixtures/forecast_dependency_manifest.json",
+                "tools/tests/fixtures/forecast_metadata_reader_trace.ps1"}:
+        return ALL.copy(), "forecast-dependency-audit"
     if path == "tools/derived_data_lib/league_schedule_outlook.py":
         return {"league-pwf-twp", "consumer-restore"}, "Schedule-outlook-document"
+    if path in {"tools/awards_materialize.py", "tools/award_catalog_app_publish.py"} or path.startswith(("tools/derived_data_lib/league_awards/", "tools/derived_data_lib/models/fixed_awards/")):
+        return {"league-pwf-twp", "consumer-restore"}, "Awards-records-foundation"
+    if path == "tools/derived_data_lib/league_records.py" or path.startswith("tools/league_records"):
+        return {"league-pwf-twp", "consumer-restore"}, "League-records-product"
+    if path in {"tools/derived_data_lib/best_teams.py", "tools/best_teams_sources.py"} or path.startswith("tools/derived_data_lib/models/best_team/"):
+        return {"league-pwf-twp", "consumer-restore"}, "Best-teams-product"
+    if path in {"tools/derived_data_lib/player_season_points.py", "tools/player_season_points_sources.py"} or path.startswith("tools/derived_data_lib/models/player_contribution/"):
+        return {"league-pwf-twp", "consumer-restore"}, "Player-season-points-product"
+    if path in {"tools/derived_data_lib/league_player_refs.py", "tools/derived_data_lib/league_player_refs_product.py", "tools/derived_data_lib/player_id_bridge.py", "tools/derived_data_lib/league_lifecycle_facts.py", "tools/league_lifecycle_facts_materialize.py", "tools/derived_data_lib/league_rosters.py", "tools/league_rosters_materialize.py", "tools/derived_data_lib/league_core.py", "tools/league_core_materialize.py", "tools/league_core.py", "tools/derived_data_lib/league_player_population.py", "tools/league_player_population_materialize.py", "tools/derived_data_lib/nfl_roster_membership.py", "tools/nfl_roster_membership_materialize.py"}:
+        return {"league-pwf-twp", "consumer-restore"}, "League-player-refs-and-id-bridge-product"
+    if path == "tools/derived_data_lib/league_teams.py":
+        return {"league-pwf-twp", "consumer-restore"}, "League-teams-identity-product"
     if path.startswith("tools/derived_data_lib/models/schedule_outlook/"):
         return {"league-pwf-twp", "consumer-restore"}, "Schedule-outlook-derivation"
-    if path.startswith(("data-meta/", "tools/data_roots.py", "tools/derived_data_lib/")):
+    if path.startswith("tools/derived_data_lib/models/playoff_odds/"):
+        return {"league-pwf-twp", "consumer-restore"}, "Playoff-odds-derivation"
+    if path.startswith("tools/derived_data_lib/models/league_formats/"):
+        return {"league-pwf-twp", "consumer-restore"}, "League-formats-derivation"
+    if path.startswith("tools/derived_data_lib/models/playoff_replay/"):
+        return {"league-pwf-twp", "consumer-restore"}, "Playoff-replay-derivation"
+    if path.startswith((f"{DATA_META_ROOT}/", "tools/data_roots.py", "tools/derived_data_lib/")):
         return ALL.copy(), "shared-state-or-model"
-    if path.startswith(("data-source/nfl/identities/", "data-source/nfl/providers/",
-                        "data-source/providers/")):
+    if path in {"tools/nfl_identity_preflight.py", "tools/nfl_identity_conflict_shadow.py"}:
+        return {"nfl-identity-replay"}, "read-only-identity-preflight"
+    if path == "tools/sleeper_slot_eligibility.py":
+        return ALL.copy(), "shared-sleeper-slot-semantics"
+    if path == "tools/provider_mapping_store.py":
+        return ALL.copy(), "cross-provider-identity-store"
+    if path.startswith((f"{DATA_SOURCE_ROOT}/nfl/identities/", f"{DATA_CANONICAL_ROOT}/nfl/identities/",
+                        f"{DATA_SOURCE_ROOT}/historical-identity-backfill.json", f"{DATA_SOURCE_ROOT}/nfl/providers/",
+                        f"{DATA_SOURCE_ROOT}/providers/")):
         return ALL.copy(), "cross-provider-identity"
-    if path.startswith("data-source/nfl/"):
+    # #1618 H4: explicit Combine family route, intentionally no narrowing until the
+    # cutover/consumer DAG has been independently validated.
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/combine/"):
+        return ALL.copy(), "Canonical-Combine-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/draft/"):
+        return ALL.copy(), "Canonical-Draft-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/snap-counts/"):
+        return ALL.copy(), "Canonical-Snaps-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/player-stats/"):
+        return ALL.copy(), "Canonical-Stats-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/weekly-rosters/"):
+        return ALL.copy(), "Canonical-Rosters-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/special-teams-fumble-events/"):
+        return ALL.copy(), "Canonical-Fumbles-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/rosters/"):
+        return ALL.copy(), "Canonical-SeasonRosters-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/qbr-week/"):
+        return ALL.copy(), "Canonical-Qbr-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/nfl/player-game-long-gains/"):
+        return ALL.copy(), "Canonical-LongGains-family:fail-closed"
+    if path.startswith((f"{DATA_CANONICAL_ROOT}/nfl/schedules/", f"{DATA_CANONICAL_ROOT}/nfl/game-finality/",
+                        f"{DATA_CANONICAL_ROOT}/nfl/schedule-odds/")):
+        return ALL.copy(), "Canonical-Schedule-family:fail-closed"
+    if path == f"{DATA_CANONICAL_ROOT}/nfl/teams.json" or path.startswith((
+            f"{DATA_CANONICAL_ROOT}/nfl/participation/", f"{DATA_CANONICAL_ROOT}/nfl/injuries/",
+            f"{DATA_CANONICAL_ROOT}/nfl/player-availability/", f"{DATA_CANONICAL_ROOT}/nfl/platform/",
+            f"{DATA_CANONICAL_ROOT}/nfl/player-profiles/")):
+        return ALL.copy(), "Canonical-TeamsParticipationInjuries-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/leagues/"):
+        return {"league-pwf-twp", "consumer-restore", "nfl-identity-replay"}, "Canonical-League-family:fail-closed"
+    if path.startswith(f"{DATA_CANONICAL_ROOT}/"):
+        return ALL.copy(), "Canonical-unknown-partition:fail-closed"
+    if path.startswith(f"{DATA_SOURCE_ROOT}/nfl/"):
         return {"nfl-identity-replay", "league-pwf-twp", "consumer-restore"}, "NFL-canonical-source"
-    if path.startswith("data-source/leagues/"):
+    if path.startswith((f"{DATA_SOURCE_ROOT}/leagues/", f"{DATA_CANONICAL_ROOT}/leagues/")):
         return {"league-pwf-twp", "consumer-restore"}, "League-canonical-source"
-    if path.startswith(("data-source/market/", "data-source/external-registry.json")):
+    if path.startswith((f"{DATA_SOURCE_ROOT}/market/", f"{DATA_SOURCE_ROOT}/external-registry.json")):
         return {"market-restore", "consumer-restore"}, "Market-source"
-    if path.startswith("data-source/"):
+    if path.startswith(f"{DATA_SOURCE_ROOT}/"):
         return ALL.copy(), "shared-source:unknown-subtype"
-    if path.startswith("data-derived/"):
+    if path.startswith(f"{DATA_DERIVED_ROOT}/"):
         return {"league-pwf-twp", "consumer-restore"}, "Shared-Derived"
     if path.startswith(("tools/nfl_source_data_lib/", "tools/nfl_source_data.py")):
         return ALL.copy(), "NFL-source-implementation"
@@ -272,7 +456,7 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Derived-consumer-implementation"
     if path.startswith(("tools/nfl_games", "tools/nfl_game_details", "tools/nfl_game_detail_preview", "tools/derived_data", "tools/derived_clean_root_audit", "tools/player_valuation",
                         "tools/decision_windows", "tools/matchup_context", "tools/league_history", "tools/league_lifecycle", "tools/league_standings", "tools/league_live_derived", "tools/league_live_shadow_gate", "tools/league_live_output_revision_audit", "tools/league_live_run_receipt_audit",
-                        "tools/schedule_archive", "tools/weekly_recaps", "tools/season_statistics", "tools/league_schedule_outlook", "tools/rivalry", "tools/players_read_model", "tools/players_app_publish", "tools/team_cap_outlook_app_publish")):
+                        "tools/app_delivery", "tools/schedule_archive", "tools/nfl_schedule_app_publish", "tools/nfl_schedule_parity", "tools/espn_schedule_snapshot", "tools/weekly_recaps", "tools/season_statistics", "tools/league_schedule_outlook", "tools/rivalry", "tools/league_matchup_roster_sources", "tools/trade_review", "tools/draft_review", "tools/player_season_points", "tools/best_teams", "tools/players_read_model", "tools/players_app_publish", "tools/team_cap_outlook_app_publish", "tools/team_injury_impact", "tools/team_seasons_app_publish", "tools/league_teams", "tools/injury_impact_app_publish", "tools/nfl_player_availability", "tools/player_injury_history")):
         return {"league-pwf-twp", "consumer-restore"}, "Derived-consumer-implementation"
     if path.startswith("public/requests/") and path.endswith((".ps1", ".psm1")):
         return ALL.copy(), "PowerShell-generator-shared"
@@ -295,7 +479,7 @@ ANGULAR_PATHS = ("src/", "public/assets/", "public/images/", "angular.json", "ts
                  "package.json", "package-lock.json", "deploy_action.ps1", ".prettierrc")
 SCHEDULER_PATHS = ("tools/run-workflow-scheduler", "tools/run-project-field-sync-scheduler",
                    "tools/nfl-game-window.cjs", "tools/tests/run-workflow-scheduler",
-                   ".github/workflow-schedules.json")
+                   ".github/workflow-schedules.json", *HEALTH_SNAPSHOT_PATHS)
 
 
 def blocks_for(path: str, groups: set[str], rule: str) -> set[str]:
@@ -305,13 +489,16 @@ def blocks_for(path: str, groups: set[str], rule: str) -> set[str]:
     path families select fewer. Core always runs and is not a block.
     """
     if rule.startswith("registered-test"):
-        if path.startswith("src/"):
+        if path.startswith("src/") or path == "tools/tests/app-consumer-contract.test.cjs":
             return {"angular"}
         if path.startswith("tools/tests/run-workflow-scheduler"):
             return {"scheduler"}
         if path.startswith("public/requests/"):
             return {"powershell"}
         return set()
+    if rule == "canonical-contract:routed":
+        route = contract_route(path)
+        return set(route[1]) if route else set(BLOCKS)
     if rule.startswith("canonical-contract"):
         return set()
     if path == ".github/workflow-schedules.json":
@@ -320,11 +507,20 @@ def blocks_for(path: str, groups: set[str], rule: str) -> set[str]:
         return set(BLOCKS)
     if path.startswith(SCHEDULER_PATHS):
         return {"scheduler"}
-    if path.startswith(ANGULAR_PATHS):
+    if path.startswith(ANGULAR_PATHS) or path == "tools/tests/app_consumer_contract_check.py":
         return {"angular"}
+    # Upstream producers and their shared models can change an App contract
+    # before either the persisted product or public/data is refreshed. Keep
+    # existing family selection; add the existing Angular contract-check lane.
+    # Shared Derived modules/materializers are deliberately conservative because
+    # their dependencies can feed more than one App-delivered product.
+    if (path.startswith("tools/derived_data_lib/")
+            or (path.startswith("tools/") and path.endswith(("_app_publish.py", "_materialize.py")))
+            or path == "tools/app_delivery.py"):
+        return {"angular", "powershell"}
     if path.startswith("public/data/"):
         return {"angular", "powershell"}
-    if path.startswith(("public/requests/", "data-meta/")) or groups:
+    if path.startswith(("public/requests/", f"{DATA_META_ROOT}/")) or groups:
         return {"powershell"}
     return set()
 
@@ -441,6 +637,83 @@ def timeout_only_yaml(before: str, after: str) -> bool:
     return changes > 0 and old_copy == new_copy
 
 
+# Issue #1880 K5b / #1146: workflow-YAML change classes. A workflow edit is "benign"
+# only if the semantic YAML tree is identical after removing exactly the allowed
+# classes: top-level name/run-name, checkout fetch-depth and the version ref of a
+# `uses:` reference (same action path). Comments and formatting never reach the tree.
+# Triggers, permissions, concurrency, env/secrets, the job set, job/step names, commands
+# and publish guards are all compared, so any change there is not benign (fail-closed).
+# CI-owning workflows stay out (Merge Gate lives in build.yml; scheduler/monitoring
+# workflows change only together in K8).
+BENIGN_EXCLUDED = {
+    ".github/workflows/build.yml",
+    ".github/workflows/scheduler.yml",
+    ".github/workflows/workflow-health-snapshot.yml",
+}
+
+
+def benign_workflow_yaml(before: str, after: str) -> bool:
+    import yaml
+
+    def normalize(text: str):
+        data = yaml.safe_load(text)
+        if not isinstance(data, dict) or not isinstance(data.get("jobs"), dict):
+            raise ValueError("not a workflow")
+        data = json.loads(json.dumps(data))
+        data.pop("name", None)
+        data.pop("run-name", None)
+        for job in data["jobs"].values():
+            if not isinstance(job, dict):
+                raise ValueError("unexpected job shape")
+            uses = job.get("uses")
+            if isinstance(uses, str) and "@" in uses:
+                job["uses"] = uses.split("@", 1)[0]
+            steps = job.get("steps")
+            if steps is None:
+                continue
+            if not isinstance(steps, list):
+                raise ValueError("unexpected steps shape")
+            for step in steps:
+                if not isinstance(step, dict):
+                    raise ValueError("unexpected step shape")
+                ref = step.get("uses")
+                if isinstance(ref, str) and "@" in ref:
+                    action = ref.split("@", 1)[0]
+                    step["uses"] = action
+                    if action.startswith("actions/checkout") and isinstance(step.get("with"), dict):
+                        step["with"].pop("fetch-depth", None)
+        return data
+
+    try:
+        return normalize(before) == normalize(after)
+    except (ValueError, TypeError, AttributeError, yaml.YAMLError):
+        return False
+
+
+def workflow_reader_route(path: str, inventory: dict) -> tuple[set[str], set[str]]:
+    """Families/blocks of every non-Core test that references this workflow file."""
+    families: set[str] = set()
+    blocks: set[str] = set()
+    name = Path(path).name
+    root = Path(__file__).resolve().parent.parent
+    for entry in inventory.get("tests", []):
+        test_path = entry["path"]
+        try:
+            text = (root / test_path).read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            return set(GROUPS), set(BLOCKS)
+        if name not in text and path not in text:
+            continue
+        families.update(entry.get("fastGroups", []))
+        if test_path.endswith(".cjs"):
+            blocks.add("scheduler")
+        elif test_path.endswith(".ps1"):
+            blocks.add("powershell")
+        elif test_path.endswith((".spec.ts", ".test.ts")):
+            blocks.add("angular")
+    return families, blocks
+
+
 DISPATCH_SCOPES = ("full", *GROUPS)
 
 
@@ -465,25 +738,47 @@ def select_from_event(event: dict, inventory: dict) -> dict:
                     {"path": f"(manual Deep: {scope})", "rule": "manual-deep",
                      "groups": [scope], "blocks": []}]}
     changes = pr_changes(event)
-    result = select(changes, inventory)
-    result.update(mode="pr", deep=[])
-    if (len(changes) == 1 and changes[0].get("status") == "modified"
-            and changes[0]["filename"] in TIMEOUT_ALLOWLIST):
-        path = changes[0]["filename"]
-        pr = event["pull_request"]
-        repo = event["repository"]["full_name"]
-        try:
-            before = _repo_file_at(repo, path, pr["base"]["sha"], os.environ["GITHUB_TOKEN"])
-            after = _repo_file_at(repo, path, pr["head"]["sha"], os.environ["GITHUB_TOKEN"])
-            if timeout_only_yaml(before, after):
-                return {"mode": "pr", "selected": [], "blocks": [], "deep": [],
-                        "uncertain": False, "reasons": [
-                            {"path": path, "rule": "verified-job-timeout-only",
-                             "groups": [], "blocks": []}]}
-        except (OSError, ValueError, KeyError, TypeError, UnicodeError):
-            # Never accept an unverified timeout exception.
-            pass
-    return result
+    pr = event["pull_request"]
+    repo = event["repository"]["full_name"]
+    token = os.environ.get("GITHUB_TOKEN", "")
+    verified: list[dict] = []
+    rest: list[dict] = []
+    for item in changes:
+        path = item.get("filename")
+        if (item.get("status") == "modified" and isinstance(path, str)
+                and path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))
+                and path not in BENIGN_EXCLUDED):
+            try:
+                before = _repo_file_at(repo, path, pr["base"]["sha"], token)
+                after = _repo_file_at(repo, path, pr["head"]["sha"], token)
+                if path in TIMEOUT_ALLOWLIST and timeout_only_yaml(before, after):
+                    verified.append({"path": path, "rule": "verified-job-timeout-only",
+                                     "groups": [], "blocks": []})
+                    continue
+                if benign_workflow_yaml(before, after):
+                    families, blocks = workflow_reader_route(path, inventory)
+                    verified.append({"path": path, "rule": "verified-workflow-benign",
+                                     "groups": sorted(families), "blocks": sorted(blocks)})
+                    continue
+            except (OSError, ValueError, KeyError, TypeError, UnicodeError):
+                pass  # never accept an unverified exception
+        rest.append(item)
+    if not verified:
+        result = select(changes, inventory)
+        result.update(mode="pr", deep=[])
+        return result
+    selected = {g for v in verified for g in v["groups"]}
+    blocks = {b for v in verified for b in v["blocks"]}
+    reasons = list(verified)
+    uncertain = False
+    if rest:
+        other = select(rest, inventory)
+        selected.update(other["selected"])
+        blocks.update(other["blocks"])
+        reasons.extend(other["reasons"])
+        uncertain = other["uncertain"]
+    return {"mode": "pr", "selected": sorted(selected), "blocks": sorted(blocks), "deep": [],
+            "uncertain": uncertain, "reasons": reasons}
 
 
 def emit_route_outputs(result: dict) -> None:

@@ -31,6 +31,7 @@ TOOLS_DIR = Path(__file__).resolve().parents[1]
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
+import canonical_routing  # noqa: E402
 from data_roots import data_source_dir  # noqa: E402
 from external_source.http import HttpFetchError, fetch_text_with_retry  # noqa: E402
 
@@ -44,12 +45,15 @@ NUM_QBS = 2
 PPR = 1
 MIN_NORMALIZED_ROWS = 100
 POSITIONS = frozenset({"QB", "RB", "WR", "TE", "PICK"})
+# Safety policy: a provider row outside the position contract may be quarantined
+# (excluded and reported, never relabelled) only while such rows stay a tiny
+# share of the payload; a systematic change still fails closed.
+MAX_QUARANTINED_ROW_FRACTION = 0.02
 PLAYER_POSITIONS = frozenset({"QB", "RB", "WR", "TE"})
 DIRECT_FETCHER = "tools/external_source/fantasycalc.py"
 # Relative to the data-source root (tools/data_roots.py).
 MARKET_RELATIVE_DIR = Path("market/market-value/fantasycalc")
 PROVIDER_RELATIVE_DIR = Path("providers/fantasycalc")
-CANONICAL_SLEEPER_PLAYERS_RELATIVE = Path("nfl/platform/sleeper/players.json")
 ANALYSIS_METADATA_RELATIVE = PROVIDER_RELATIVE_DIR / "analysis-metadata.json"
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -196,7 +200,7 @@ def parse_optional_number(
 def load_canonical_player_positions(repo_root: Path) -> dict[str, str]:
     """Load supported canonical offense positions keyed by Sleeper player ID."""
 
-    players_path = data_source_dir(repo_root) / CANONICAL_SLEEPER_PLAYERS_RELATIVE
+    players_path = canonical_routing.sleeper_players_path(repo_root)
     try:
         payload = json.loads(players_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -283,7 +287,10 @@ def parse_assets(
     *,
     canonical_player_positions: dict[str, str] | None = None,
     repo_root: Path | None = None,
+    quarantined: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
+    """Parse assets. With a ``quarantined`` list, rows whose position is outside
+    the contract are excluded and reported there instead of failing the batch."""
     has_unknown = any(
         isinstance(entry, dict)
         and isinstance(entry.get("player"), dict)
@@ -310,7 +317,16 @@ def parse_assets(
         if not name or not source_asset_id:
             raise FantasyCalcFetchError("FantasyCalc asset is missing name or source ID")
         if position not in POSITIONS:
-            raise FantasyCalcFetchError(f"Unexpected FantasyCalc position for {name}: {position!r}")
+            if quarantined is None:
+                raise FantasyCalcFetchError(f"Unexpected FantasyCalc position for {name}: {position!r}")
+            quarantined.append({
+                "source_asset_id": source_asset_id, "name": name, "position": position,
+                "reason": "position outside the provider contract",
+            })
+            if len(quarantined) > max(1, int(len(payload) * MAX_QUARANTINED_ROW_FRACTION)):
+                raise FantasyCalcFetchError(
+                    f"Too many quarantined FantasyCalc rows: {len(quarantined)} of {len(payload)}")
+            continue
         if source_asset_id in seen_ids:
             raise FantasyCalcFetchError(f"Duplicate FantasyCalc source ID: {source_asset_id}")
         seen_ids.add(source_asset_id)
@@ -819,7 +835,11 @@ def main(argv: list[str] | None = None) -> int:
                 payload, response_headers, source_url = fetch_payload(
                     config, base_url=args.url, timeout=args.timeout
                 )
-            rows = parse_assets(payload, config, repo_root=repo_root)
+            quarantined_rows: list[dict[str, Any]] = []
+            rows = parse_assets(payload, config, repo_root=repo_root, quarantined=quarantined_rows)
+            for item in quarantined_rows:
+                print("::warning::FantasyCalc quarantined row", json.dumps(item, sort_keys=True),
+                      file=sys.stderr)
             diagnostics = source_rank_diagnostics(rows)
             if diagnostics["duplicate_source_rank_group_count"]:
                 print(

@@ -1,10 +1,13 @@
-import type { DraftPick, FantasyTeam, League, Player, RawDraft } from '../../../core/models/fantasy.models';
+import type { DraftPick, RawDraft } from '../../../core/models/fantasy.models';
+import type { FantasyTeamSummary, LeagueSummary } from '../../../core/models/league.models';
+import type { PlayerIdentitySummary } from '../../../core/models/player.models';
 import {
   compareDraftPickCollectionsByStrength,
   compareDraftPicksByDraftOrder,
   getDraftPickRoundCounts
 } from '../../../shared/utils/draft-capital.util';
 import { getDraftRoundColor, getDraftStatusClass } from '../../../shared/utils/draft-ui.util';
+import { sizedPlayerPicture } from '../../../shared/utils/player-picture.util';
 import type {
   CompactOwnerPickGroupViewModel,
   CurrentOwnerPickGroupViewModel,
@@ -16,10 +19,10 @@ import type {
 } from '../models/drafts-view.models';
 
 export function createDraftsViewModel(
-  league: League,
+  league: Pick<LeagueSummary, 'Season'>,
   drafts: RawDraft[],
-  teams: FantasyTeam[],
-  players: Player[] = []
+  teams: FantasyTeamSummary[],
+  players: PlayerIdentitySummary[] = []
 ): DraftsViewModel {
   const draftViewModels = createDraftViewModels(drafts, teams, players);
 
@@ -36,8 +39,8 @@ export function createDraftsViewModel(
 
 export function createDraftViewModels(
   drafts: RawDraft[],
-  teams: FantasyTeam[],
-  players: Player[] = []
+  teams: FantasyTeamSummary[],
+  players: PlayerIdentitySummary[] = []
 ): DraftViewModel[] {
   const teamByRosterId = createTeamDisplayMap(teams);
   const playerById = createPlayerMap(players);
@@ -48,7 +51,7 @@ export function createDraftViewModels(
     .map(draft => createDraftViewModel(draft, teamByRosterId, playerById, maxRound));
 }
 
-function createTeamDisplayMap(teams: FantasyTeam[]): Map<number, TeamDisplayViewModel> {
+function createTeamDisplayMap(teams: FantasyTeamSummary[]): Map<number, TeamDisplayViewModel> {
   const teamByRosterId = new Map<number, TeamDisplayViewModel>();
 
   teams.forEach(team => {
@@ -68,12 +71,15 @@ function createTeamDisplayMap(teams: FantasyTeam[]): Map<number, TeamDisplayView
   return teamByRosterId;
 }
 
-function createPlayerMap(players: Player[]): Map<string, Player> {
-  const playerById = new Map<string, Player>();
+function createPlayerMap(players: PlayerIdentitySummary[]): Map<string, PlayerIdentitySummary> {
+  const playerById = new Map<string, PlayerIdentitySummary>();
 
+  const duplicateIds = new Set<string>();
   players.forEach(player => {
+    if (playerById.has(player.ID)) duplicateIds.add(player.ID);
     playerById.set(player.ID, player);
   });
+  duplicateIds.forEach(id => playerById.delete(id));
 
   return playerById;
 }
@@ -87,7 +93,7 @@ function compareDraftsBySeasonAndNumber(a: RawDraft, b: RawDraft): number {
 function createDraftViewModel(
   draft: RawDraft,
   teamByRosterId: Map<number, TeamDisplayViewModel>,
-  playerById: Map<string, Player>,
+  playerById: Map<string, PlayerIdentitySummary>,
   maxRound: number
 ): DraftViewModel {
   const orderedPicks = [...(draft.Picks ?? [])]
@@ -118,13 +124,17 @@ function comparePickViewModelsByDraftOrder(a: DraftPickViewModel, b: DraftPickVi
 function createPickViewModel(
   pick: DraftPick,
   teamByRosterId: Map<number, TeamDisplayViewModel>,
-  playerById: Map<string, Player>,
+  playerById: Map<string, PlayerIdentitySummary>,
   maxRound: number
 ): DraftPickViewModel {
   // A present historical ref takes precedence over the current roster snapshot.
   // A Sleeper player ID may have been reused for another person.
   const historical = pick.PlayerRef;
-  const selectedPlayer = !historical && pick.PlayerID ? playerById.get(pick.PlayerID) : undefined;
+  const candidate = !historical && pick.PlayerID ? playerById.get(pick.PlayerID) : undefined;
+  const publishedName = pick.PlayerName?.trim().toLowerCase();
+  // Legacy IDs alone are not sufficient when the published pick name contradicts today's identity.
+  const selectedPlayer = candidate && (!publishedName || [candidate.Name, candidate.NameShort]
+    .some(name => name?.trim().toLowerCase() === publishedName)) ? candidate : undefined;
   const selectedPlayerName = historical
     ? historical.Name || pick.PlayerName || undefined
     : pick.PlayerName || selectedPlayer?.NameShort || selectedPlayer?.Name || undefined;
@@ -140,7 +150,10 @@ function createPickViewModel(
     isPicked: pick.Status === 'Picked' || !!pick.PlayerName || !!historical?.Name || !!selectedPlayer,
     selectedPlayerName,
     selectedPlayerPosition: historical ? historical.Position ?? undefined : selectedPlayer?.Position,
-    selectedPlayer
+    selectedPlayer,
+    selectedPlayerReference: historical && pick.PlayerID && selectedPlayerName
+      ? { ID: pick.PlayerID, Name: selectedPlayerName, Position: historical.Position, Picture: sizedPlayerPicture(historical.Picture), ...(historical.CurrentPlayerID !== undefined ? { CurrentPlayerID: historical.CurrentPlayerID } : {}) }
+      : undefined
   };
 }
 

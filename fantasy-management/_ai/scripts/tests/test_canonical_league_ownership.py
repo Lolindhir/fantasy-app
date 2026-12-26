@@ -11,6 +11,7 @@ SCRIPT_DIRECTORY = Path(__file__).resolve().parents[1]
 if str(SCRIPT_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIRECTORY))
 
+from league_teams_fixture import write_league_teams_product, write_season_index  # noqa: E402
 import canonical_league_ownership as ownership  # noqa: E402
 from canonical_league_ownership import (  # noqa: E402
     CanonicalOwnershipError,
@@ -35,10 +36,11 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
                 ),
             )
 
-            manifest_path = root / "data-source/leagues/test-league/manifest.json"
+            manifest_path = root / "data-canonical/leagues/test-league/manifest.json"
             manifest = self._read_json(manifest_path)
             manifest["CurrentCanonicalLeagueSeasonID"] = "missing-season"
             self._write_json(manifest_path, manifest)
+            write_season_index(root, "test-league", 2026)
 
             with self.assertRaisesRegex(
                 CanonicalOwnershipError,
@@ -53,11 +55,12 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._write_fixture(root)
-            league_path = root / "data-source/leagues/test-league/seasons/2026/league.json"
+            league_path = root / "data-canonical/leagues/test-league/seasons/2026/league.json"
             league = self._read_json(league_path)
 
             league["ScoringSettings"] = {"pass_td": 4.0}
             self._write_json(league_path, league)
+            write_season_index(root, "test-league", 2026)
             self.assertEqual(
                 {"pass_td": 4.0},
                 load_canonical_league_scoring_settings(root, canonical_league_id="test-league"),
@@ -65,13 +68,19 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
 
             del league["ScoringSettings"]
             self._write_json(league_path, league)
+            write_season_index(root, "test-league", 2026)
             with self.assertRaisesRegex(CanonicalOwnershipError, "ScoringSettings"):
                 load_canonical_league_scoring_settings(root, canonical_league_id="test-league")
 
             league["ScoringSettings"] = {"pass_td": 4.0}
-            league["Season"] = 2025
             self._write_json(league_path, league)
-            with self.assertRaisesRegex(CanonicalOwnershipError, "season mismatch"):
+            write_season_index(root, "test-league", 2026)
+            index_path = root / "data-derived/league-teams/test-league.json"
+            document = self._read_json(index_path)
+            document["SeasonIndex"]["Seasons"][0]["Season"] = 2025
+            document["SeasonIndex"]["Seasons"][0]["LeagueSettings"] = None
+            self._write_json(index_path, document)
+            with self.assertRaisesRegex(CanonicalOwnershipError, "LeagueSettings"):
                 load_canonical_league_scoring_settings(root, canonical_league_id="test-league")
 
     def test_team_id_is_bridged_by_canonical_member_not_provider_roster_id(self) -> None:
@@ -95,10 +104,11 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._write_fixture(root)
-            members_path = root / "data-source/leagues/test-league/seasons/2026/members.json"
+            members_path = root / "data-canonical/leagues/test-league/seasons/2026/members.json"
             members = self._read_json(members_path)
             members[0]["Metadata"] = {"team_name": "Mighty Giants"}
             self._write_json(members_path, members)
+            write_league_teams_product(root, "test-league", 2026)
             snapshot = build_canonical_ownership_snapshot(
                 root, canonical_league_id="test-league", season=2026
             )
@@ -151,12 +161,13 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             self._write_fixture(root, include_second_team=True)
             rosters_path = (
                 root
-                / "data-source/leagues/test-league/seasons/2026/rosters.json"
+                / "data-canonical/leagues/test-league/seasons/2026/rosters.json"
             )
             rosters = self._read_json(rosters_path)
             rosters[1]["Players"] = list(rosters[0]["Players"])
             rosters[1]["Starters"] = list(rosters[0]["Starters"])
             self._write_json(rosters_path, rosters)
+            self._sync_rosters_product(root)
 
             with self.assertRaisesRegex(
                 CanonicalOwnershipError,
@@ -174,11 +185,12 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             self._write_fixture(root)
             rosters_path = (
                 root
-                / "data-source/leagues/test-league/seasons/2026/rosters.json"
+                / "data-canonical/leagues/test-league/seasons/2026/rosters.json"
             )
             rosters = self._read_json(rosters_path)
             rosters[0]["ProviderOwnerUserID"] = "wrong-owner"
             self._write_json(rosters_path, rosters)
+            self._sync_rosters_product(root)
 
             with self.assertRaisesRegex(
                 CanonicalOwnershipError,
@@ -230,7 +242,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
 
     def test_repository_current_ownership_is_strictly_equal(self) -> None:
         root = Path(__file__).resolve().parents[4]
-        manifest = self._read_json(root / "data-source/leagues/nfl-reise/manifest.json")
+        manifest = self._read_json(root / "data-canonical/leagues/nfl-reise/manifest.json")
         snapshot = build_canonical_ownership_snapshot(
             root,
             canonical_league_id="nfl-reise",
@@ -251,7 +263,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
     ) -> None:
         for path in (
             "fantasy-management/league-context",
-            "data-source/leagues/test-league/seasons/2026",
+            "data-canonical/leagues/test-league/seasons/2026",
             "public/data",
         ):
             (root / path).mkdir(parents=True, exist_ok=True)
@@ -340,7 +352,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/manifest.json",
+            root / "data-canonical/leagues/test-league/manifest.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "CurrentCanonicalLeagueSeasonID": "test-league-2026",
@@ -353,7 +365,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/league.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "Season": 2026,
@@ -361,14 +373,28 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/members.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/members.json",
             members,
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/rosters.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/rosters.json",
             rosters,
         )
         self._write_json(root / "public/data/League.json", {"Teams": app_teams})
+        write_season_index(root, "test-league", 2026)
+        self._sync_rosters_product(root)
+
+    def _sync_rosters_product(self, root: Path) -> None:
+        """Rebuild the league-rosters product from the fixture's canonical members and rosters (as the materializer does)."""
+        from derived_data_lib import league_rosters
+
+        season_dir = root / "data-canonical/leagues/test-league/seasons/2026"
+        document = league_rosters.build_document(
+            "test-league", 2026, self._read_json(season_dir / "members.json"), self._read_json(season_dir / "rosters.json")
+        )
+        target = league_rosters.product_path(root, "test-league", 2026)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(league_rosters.serialize(document), encoding="utf-8")
 
     @staticmethod
     def _roster(
@@ -448,3 +474,22 @@ class CanonicalLeagueOwnershipCliDefaultsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LeagueRulesProductEquivalenceTests(unittest.TestCase):
+    def test_rules_from_product_equal_canonical_league_json_for_all_seasons(self) -> None:
+        import json as _json
+
+        from canonical_league_ownership import load_league_rules
+
+        root = Path(__file__).resolve().parents[4]
+        for league_dir in sorted((root / "data-canonical" / "leagues").iterdir()):
+            seasons_dir = league_dir / "seasons"
+            if not seasons_dir.is_dir() or not (root / "data-derived" / "league-teams" / f"{league_dir.name}.json").is_file():
+                continue
+            for season_dir in sorted(seasons_dir.iterdir()):
+                league = _json.loads((season_dir / "league.json").read_text(encoding="utf-8-sig"))
+                with self.subTest(league=league_dir.name, season=season_dir.name):
+                    rules = load_league_rules(root, canonical_league_id=league_dir.name, season=int(season_dir.name))
+                    self.assertEqual(league["RosterPositions"], rules["RosterPositions"])
+                    self.assertEqual(league["Settings"], rules["Settings"])

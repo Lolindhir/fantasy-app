@@ -1,14 +1,17 @@
+import { formatSalaryDollars } from '../../utils/salary-format.util';
 import { ChangeDetectionStrategy, Component, Input, ViewEncapsulation } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 
 import type { FantasyTeam, Player } from '../../../core/models/fantasy.models';
 import { SharedMaterialImports } from '../../shared-material-imports';
+import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import { formatPlayerFantasyPointsPerGame, getPlayerDepthChartLabel } from '../../utils/player-sort.util';
 import { formatCompactRosterSalary, mobileRosterColumnTrackWidth, mobileRosterFlexibleMetricCount, mobileRosterMinimumTableWidth } from '../../utils/roster-columns.util';
 import { getCombinedRanking, getPreviousCombinedRanking } from '../../utils/team-roster-view.util';
 import { weekProjectionText, type PlayerWeekProjectionView } from '../../utils/player-week-projection.util';
+import { lastWeekPointsText, thisWeekPointsCell, totalPointsText, type WeekPointsContext } from '../../utils/player-week-points.util';
 import { PlayerDetailDialogComponent } from '../player-detail-dialog/player-detail-dialog';
 
 export type PlayerListColumn =
@@ -20,6 +23,9 @@ export type PlayerListColumn =
   | 'depth'
   | 'ppg'
   | 'weekProjection'
+  | 'weekPoints'
+  | 'lastWeek'
+  | 'total'
   | 'ranking'
   | 'age'
   | 'salary'
@@ -37,7 +43,8 @@ export type PlayerListTeamColumnDisplay = 'logo' | 'abbr';
   imports: [
     CommonModule,
     SharedMaterialImports,
-    PositionStylePipe
+    PositionStylePipe,
+    TeamIdentityComponent
   ],
   templateUrl: './player-list.html',
   styleUrls: ['./player-list.scss'],
@@ -74,6 +81,9 @@ export class PlayerListComponent {
   @Input() compactRosterSalary = false;
   /** Published projection of the current week per Sleeper player ID, for the "weekProjection" column. */
   @Input() weekProjections: ReadonlyMap<string, PlayerWeekProjectionView> | null = null;
+
+  /** Real points of the current and previous week for the "weekPoints" / "lastWeek" columns. */
+  @Input() weekPointsContext: WeekPointsContext | null = null;
 
   // Optional für TeamList-Exclude-Use-Case
   @Input() isExcludedFn?: (teamId: string, playerId: string) => boolean;
@@ -178,6 +188,18 @@ export class PlayerListComponent {
     return `Week ${view.week} projection, ${view.levelLabel} range ${view.rangeText}`;
   }
 
+  getThisWeek(player: Player) {
+    return thisWeekPointsCell(player, this.weekPointsContext);
+  }
+
+  getLastWeekLabel(player: Player): string {
+    return lastWeekPointsText(player, this.weekPointsContext);
+  }
+
+  getTotalLabel(player: Player): string {
+    return totalPointsText(player);
+  }
+
   getRankingLabel(player: Player): string {
     const current = getCombinedRanking(player);
     if (current !== undefined) return `#${current}`;
@@ -215,13 +237,7 @@ export class PlayerListComponent {
     return formatCompactRosterSalary(amount, withPositiveSign);
   }
 
-  formatSalaryDollars(amount: number, plus: boolean, afterPoint: number): string {
-    if (amount >= 0) {
-      return (plus ? '+ ' : '') + '$' + (amount / 1_000_000).toFixed(afterPoint) + ' Mio.';
-    }
-
-    return '- $' + (-amount / 1_000_000).toFixed(afterPoint) + ' Mio.';
-  }
+  readonly formatSalaryDollars = formatSalaryDollars;
 
   getDynamicColumnValue(player: Player): string {
     if (!this.dynamicColumnValueFn) {

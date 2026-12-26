@@ -38,7 +38,7 @@ class EspnPlayerAvailabilityTest(unittest.TestCase):
             self.sync(root, many({"1001": "QUESTIONABLE"}), "2030-09-01T10:00:00Z")
             self.sync(root, many({"1001": "QUESTIONABLE", "1002": "OUT"}), "2030-09-01T10:10:00Z")
             self.sync(root, many({"1001": "OUT", "1002": "OUT"}), "2030-09-01T10:20:00Z")
-            rows = {r["ESPNPlayerID"]: r for r in eap.load_json(root / eap.SNAPSHOT_PATH)["Players"]}
+            rows = {r["ESPNPlayerID"]: r for r in eap.load_json(eap.canonical_routing.availability_snapshot_path(root))["Players"]}
             self.assertEqual("2030-09-01T10:20:00Z", rows["1001"]["StatusSinceUtc"])
             self.assertEqual("2030-09-01T10:10:00Z", rows["1002"]["StatusSinceUtc"])
             self.assertEqual("2030-09-01T10:00:00Z", rows["1003"]["StatusSinceUtc"])
@@ -52,17 +52,17 @@ class EspnPlayerAvailabilityTest(unittest.TestCase):
             root = Path(tmp)
             self.sync(root, many(), "2030-09-01T10:00:00Z", season=2030)
             self.sync(root, many(), "2031-09-01T10:00:00Z", season=2031)
-            rows = eap.load_json(root / eap.SNAPSHOT_PATH)["Players"]
+            rows = eap.load_json(eap.canonical_routing.availability_snapshot_path(root))["Players"]
             self.assertTrue(all(r["StatusSinceUtc"] == "2031-09-01T10:00:00Z" for r in rows))
 
     def test_implausibly_small_response_keeps_last_known_good(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.sync(root, many(), "2030-09-01T10:00:00Z")
-            before = (root / eap.SNAPSHOT_PATH).read_text(encoding="utf-8")
+            before = (eap.canonical_routing.availability_snapshot_path(root)).read_text(encoding="utf-8")
             with self.assertRaises(ValueError):
                 self.sync(root, payload({"1": "OUT"}), "2030-09-01T10:10:00Z")
-            self.assertEqual(before, (root / eap.SNAPSHOT_PATH).read_text(encoding="utf-8"))
+            self.assertEqual(before, (eap.canonical_routing.availability_snapshot_path(root)).read_text(encoding="utf-8"))
 
     def test_malformed_and_conflicting_responses_fail_closed(self) -> None:
         with self.assertRaises(ValueError):

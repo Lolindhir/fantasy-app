@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Recurring NFL Injury source admission and historical reconciliation (#1421).
 
-No year lists, Git commits, pushes, permissions or schedules. Bounded initial
-Raw admission downloads ONLY official SHA-verified missing originals; accepted
+No year lists, Git commits, pushes, permissions or schedules. Historical
+batch Raw admission preflights all missing official originals before staging; accepted
 historical originals remain frozen. Canonical consumes persisted Raw; Derived
 consumes persisted Canonical. --write only stages files in the existing writer.
 """
@@ -16,6 +16,8 @@ import re
 import sys
 from typing import Any, Callable
 
+from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_injuries_materialize import _assert_bounded_path
 from nfl_injuries_phase import run_injury_phase
 from nfl_injuries_refresh import discover_injury_history, release_api, source_asset
@@ -49,7 +51,7 @@ def _verified_cancelled_game_unlinked_reports(
     if any(game.get("GameID") == _CANCELLED_2022_GAME_ID
            for game in schedule.get("Games", [])):
         return 0
-    week_path = "data-source/nfl/injuries/2022/17.json"
+    week_path = f"{canonical_routing.injuries_relative_root()}/2022/17.json"
     if week_path not in artifacts:
         return 0
     partition = json.loads(artifacts[week_path])
@@ -85,7 +87,7 @@ def accepted_historical_injury_seasons(
     if not repo_root.is_dir():
         raise ValueError("Injury repository root does not exist")
     current = current_source_season(repo_root)
-    root = repo_root / "data-source/providers/nflverse/injuries"
+    root = repo_root / f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries"
     if not root.exists():
         return [], current
     if not root.is_dir() or root.is_symlink():
@@ -110,7 +112,7 @@ def accepted_historical_injury_seasons(
                          f"rawOnly={sorted(raw_years - meta_years)}")
     historical = []
     for season in sorted(meta_years & raw_years):
-        prefix = "data-source/providers/nflverse/injuries/"
+        prefix = f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries/"
         metadata = _json(repo_root, f"{prefix}metadata-{season}.json")
         csv_path = _assert_bounded_path(repo_root, f"{prefix}raw-{season}.csv")
         source = csv_path.read_bytes()
@@ -144,7 +146,7 @@ def stage_next_verified_missing_injury_source(
     accepted, current = accepted_historical_injury_seasons(
         repo_root, allow_incomplete=True)
     source_dir = _assert_bounded_path(
-        repo_root, "data-source/providers/nflverse/injuries")
+        repo_root, f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries")
     incomplete: set[int] = set()
     if source_dir.exists():
         if not source_dir.is_dir() or source_dir.is_symlink():
@@ -210,8 +212,8 @@ def stage_next_verified_missing_injury_source(
               max(incomplete) if incomplete else max(candidates))
     if season >= current or season in accepted:
         raise ValueError("Historical Injury admission selected accepted/current Source")
-    raw_name = f"data-source/providers/nflverse/injuries/raw-{season}.csv"
-    meta_name = f"data-source/providers/nflverse/injuries/metadata-{season}.json"
+    raw_name = f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries/raw-{season}.csv"
+    meta_name = f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries/metadata-{season}.json"
     raw_path = _assert_bounded_path(repo_root, raw_name)
     meta_path = _assert_bounded_path(repo_root, meta_name)
     if raw_path.is_symlink() or meta_path.is_symlink():
@@ -243,22 +245,22 @@ def stage_next_verified_missing_injury_source(
                 or prior.get("AssetByteSize") != len(original)):
             raise ValueError("Missing historical CSV does not match frozen metadata")
     canonical_path = _assert_bounded_path(
-        repo_root, f"data-source/nfl/injuries/{season}/manifest.json")
+        repo_root, f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json")
     if canonical_path.is_file():
         manifest = _json(
-            repo_root, f"data-source/nfl/injuries/{season}/manifest.json")
+            repo_root, f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json")
         if (manifest.get("Season") != season
                 or manifest.get("SourceDataset") != "nflverse.injuries"
                 or manifest.get("SourceAssetSha256") != computed_digest):
             raise ValueError("Historical source recovery conflicts with frozen Canonical provenance")
 
-    players = _json(repo_root, "data-source/nfl/identities/players.json")
-    schedule = _json(repo_root, f"data-source/nfl/schedules/{season}.json")
+    players = _json(repo_root, canonical_routing.identities_relative_path("players.json"))
+    schedule = _json(repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
     plan = build_injury_artifacts(
         season=season, source_csv=original, players=players,
         schedule=schedule, expected_source_sha256=computed_digest,
         release_asset=upstream)
-    manifest = json.loads(plan[f"data-source/nfl/injuries/{season}/manifest.json"])
+    manifest = json.loads(plan[f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json"])
     quality = manifest["CanonicalQuality"]
     count = manifest["SourceRowCount"]
     identities = quality["IdentityResolutionCounts"]
@@ -308,13 +310,95 @@ def stage_next_verified_missing_injury_source(
 
 
 
+
+def stage_all_verified_missing_injury_sources(
+    repo_root: Path, *, write: bool = False,
+    fetch_release: Callable[[], dict[str, Any]] = release_api,
+    fetch_asset: Callable[[str], bytes] = source_asset,
+    pinned_seasons: list[int] | None = None,
+) -> dict[str, Any]:
+    """Preflight ALL missing originals before staging any Raw files.
+
+    The exact selection is pinned across the Source workflow's publication
+    retries. An accepted pinned season becomes a no-op, never a reason to
+    discover and import a different year during the same invocation.
+    """
+    accepted, current = accepted_historical_injury_seasons(
+        repo_root, allow_incomplete=True)
+    release = fetch_release()
+    inventory = discover_injury_history(
+        repo_root=repo_root, fetch_release=lambda: release,
+        allow_incomplete=True)
+    if inventory["CurrentSeason"] != current:
+        raise ValueError("Historical Injury current season changed during batch discovery")
+    candidates = set(inventory["CandidateSeasons"])
+    if pinned_seasons is None:
+        selected = sorted(candidates, reverse=True)
+    else:
+        selected = list(pinned_seasons)
+        if (len(selected) != len(set(selected))
+                or any(not valid_injury_season(year) or year >= current
+                       for year in selected)):
+            raise ValueError("Invalid pinned historical Injury batch")
+        if any(year not in candidates and year not in accepted for year in selected):
+            raise ValueError("Pinned historical Injury batch includes ineligible Source")
+    # This remains an all-or-nothing Source admission: a bad original, a
+    # mismatched frozen half-pair, or a failed player/game join prevents every
+    # new Raw file in the batch from being staged/published.
+    cache: dict[str, bytes] = {}
+
+    def cached_asset(url: str) -> bytes:
+        if url not in cache:
+            cache[url] = fetch_asset(url)
+        return cache[url]
+
+    pending = [year for year in selected if year not in accepted]
+    common = {"fetch_release": lambda: release, "fetch_asset": cached_asset}
+    previews = {}
+    for year in pending:
+        previews[year] = stage_next_verified_missing_injury_source(
+            repo_root, pinned_season=year, write=False, **common)
+    new_paths = sorted(
+        path for year in pending for path in previews[year]["NewRawPaths"])
+    per_season = []
+    for year in selected:
+        if year in accepted:
+            per_season.append({"Season": year, "Status": "pinned-original-already-accepted",
+                               "Staged": False})
+            continue
+        result = (stage_next_verified_missing_injury_source(
+            repo_root, pinned_season=year, write=True, **common)
+            if write else previews[year])
+        per_season.append({"Season": year, "Status": result["Status"],
+                           "Staged": result["Staged"],
+                           "SourceAssetSha256": result["SourceAssetSha256"],
+                           "SourceRowCount": result["SourceRowCount"]})
+    staged = [entry["Season"] for entry in per_season if entry["Staged"]]
+    return {
+        "Phase": "intake", "Status": (
+            "staged-validated-history-batch" if staged else
+            "validated-missing-history-batch-dry-run" if pending else
+            "no-eligible-missing-original"),
+        "Seasons": selected, "CurrentSeason": current,
+        "AcceptedHistoricalSeasons": accepted,
+        "StagedSeasons": staged,
+        "NoOpSeasons": [year for year in selected if year in accepted],
+        "NewRawPaths": new_paths if write else [],
+        "BlockedSeasons": inventory["BlockedSeasons"],
+        "PersistedMissingUpstream": inventory["PersistedMissingUpstream"],
+        "PerSeason": per_season,
+        "Staged": bool(staged), "PublicationPerformed": False,
+    }
+
+
 def accepted_canonical_injury_seasons(repo_root: Path) -> list[int]:
     """Discover Derived partitions only from published Canonical manifests.
 
     No Raw, release metadata, identity graph, schedule or League manifest
     participates even in season discovery for this Derived owner.
     """
-    root = _assert_bounded_path(repo_root, "data-source/nfl/injuries")
+    canonical_routing.injuries_family_dir(repo_root, require=False)  # wrong or double route raises
+    root = _assert_bounded_path(repo_root, canonical_routing.injuries_relative_root())
     if not root.exists():
         return []
     if not root.is_dir() or root.is_symlink():
@@ -330,7 +414,7 @@ def accepted_canonical_injury_seasons(repo_root: Path) -> list[int]:
         season = int(child.name)
         if not valid_injury_season(season):
             raise ValueError("Invalid Canonical Injury season identifier")
-        manifest = _json(repo_root, f"data-source/nfl/injuries/{season}/manifest.json")
+        manifest = _json(repo_root, f"{canonical_routing.injuries_relative_root()}/{season}/manifest.json")
         if (manifest.get("Season") != season
                 or manifest.get("SchemaVersion") != 1
                 or manifest.get("SourceDataset") != "nflverse.injuries"):
@@ -353,7 +437,7 @@ def reconcile_accepted_injury_history(
         raise ValueError("Cannot require no-op while writing")
     if phase == "canonical":
         seasons, current = accepted_historical_injury_seasons(repo_root)
-        players = (_json(repo_root, "data-source/nfl/identities/players.json")
+        players = (_json(repo_root, canonical_routing.identities_relative_path("players.json"))
                    if seasons else None)
     else:
         seasons = accepted_canonical_injury_seasons(repo_root)
@@ -361,7 +445,7 @@ def reconcile_accepted_injury_history(
         players = None
     planned: dict[int, dict[str, Any]] = {}
     for season in seasons:
-        schedule = (_json(repo_root, f"data-source/nfl/schedules/{season}.json")
+        schedule = (_json(repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
                     if phase == "canonical" else None)
         planned[season] = run_injury_phase(
             repo_root, season, phase, write=False,
@@ -375,7 +459,7 @@ def reconcile_accepted_injury_history(
     results = {}
     for season in seasons:
         if write:
-            schedule = (_json(repo_root, f"data-source/nfl/schedules/{season}.json")
+            schedule = (_json(repo_root, canonical_routing.season_relative_path(canonical_routing.SCHEDULE_DATASET, season))
                         if phase == "canonical" else None)
             results[season] = run_injury_phase(
                 repo_root, season, phase, write=True,
@@ -410,7 +494,7 @@ def audit_frozen_injury_revisions(
     """Report upstream revisions but never fetch or replace frozen originals."""
     seasons, current = accepted_historical_injury_seasons(repo_root)
     release = fetch_release()
-    schedule_root = repo_root / "data-source/nfl/schedules"
+    schedule_root = canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET)
     schedules = [
         int(p.stem) for p in schedule_root.glob("*.json")
         if p.is_file() and not p.is_symlink()
@@ -426,7 +510,7 @@ def audit_frozen_injury_revisions(
     for season in seasons:
         metadata = _json(
             repo_root,
-            f"data-source/providers/nflverse/injuries/metadata-{season}.json")
+            f"{DATA_SOURCE_ROOT}/providers/nflverse/injuries/metadata-{season}.json")
         decision = plan_release_refresh(
             release, season=season, stored_metadata=metadata)
         if decision["Action"] == "retry-later":
@@ -465,7 +549,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--phase", choices=("intake", "canonical", "derived", "revisions"), required=True)
     parser.add_argument("--season", type=int,
-                        help="Pin the single selected historical intake season across Git retries")
+                        help="Pin one historical intake season (legacy single-source mode)")
+    parser.add_argument("--all-missing", action="store_true",
+                        help="Preflight and stage every eligible missing original in one batch")
+    parser.add_argument("--seasons", type=str,
+                        help="Comma-separated pinned batch; never discover extra seasons on retry")
     parser.add_argument("--write", action="store_true",
                         help="Stage eligible missing Raw or accepted canonical/derived locally only")
     parser.add_argument("--require-noop", action="store_true",
@@ -475,6 +563,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.season is not None and args.phase != "intake":
         parser.error("--season is only valid for historical intake")
+    if (args.all_missing or args.seasons is not None) and args.phase != "intake":
+        parser.error("--all-missing/--seasons require historical intake")
+    if args.season is not None and (args.all_missing or args.seasons is not None):
+        parser.error("--season cannot be combined with batch intake")
+    if args.seasons is not None and not re.fullmatch(r"[0-9]{4}(,[0-9]{4})*", args.seasons):
+        parser.error("--seasons requires comma-separated four-digit seasons")
     try:
         if args.phase == "revisions":
             if args.write or args.require_noop:
@@ -483,8 +577,14 @@ def main(argv: list[str] | None = None) -> int:
         elif args.phase == "intake":
             if args.fail_on_review or args.require_noop:
                 parser.error("Intake has no revision-failure or replay-no-op mode")
-            result = stage_next_verified_missing_injury_source(
-                args.repo_root, write=args.write, pinned_season=args.season)
+            if args.all_missing or args.seasons is not None:
+                selected = ([int(value) for value in args.seasons.split(",")]
+                            if args.seasons is not None else None)
+                result = stage_all_verified_missing_injury_sources(
+                    args.repo_root, write=args.write, pinned_seasons=selected)
+            else:
+                result = stage_next_verified_missing_injury_source(
+                    args.repo_root, write=args.write, pinned_season=args.season)
         else:
             if args.fail_on_review:
                 parser.error("--fail-on-review requires --phase revisions")

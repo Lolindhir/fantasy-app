@@ -54,7 +54,9 @@ SCAN_GLOBS = (
 
 
 def read_model_names(repo_root: Path) -> list[str]:
-    return sorted((p.stem for p in (repo_root / "public/data").glob("*.json")), key=len, reverse=True)
+    # ADR-100: classify the approved new App name even before its first real publication.
+    # This adds a scanned name; no consumer-read exception is granted.
+    return sorted({p.stem for p in (repo_root / "public/data").glob("*.json")} | {"LeagueRecords", "AwardCatalog", "DraftReview"}, key=len, reverse=True)
 
 
 def sleeper_functions(repo_root: Path) -> list[str]:
@@ -157,6 +159,8 @@ def compare(found: dict[str, set[str]], registry: dict) -> list[str]:
 BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 LINE_COMMENT_RE = re.compile(r"(?<![:\"'])//[^\n]*")
 HTTP_LOADER_RE = re.compile(r"\bHttpClient\b|\bhttp\.(?:get|post|put|delete)\b")
+NATIVE_FETCH_RE = re.compile(r"\bfetch\s*\(")
+NATIVE_FETCH_ASSET_RE = re.compile(r"\s*`([A-Za-z0-9.-]+)\?t=\$\{cacheBuster\}`\s*,")
 ARCHIVE_PATH_RE = re.compile(r"past_seasons")
 DATA_URL_RE = re.compile(r"[\"'`]data/[^\"'`]*[\"'`]")
 CAP_LIMIT_INPUT_RE = re.compile(r"SalaryRelevantTeamSize", re.IGNORECASE)
@@ -194,12 +198,17 @@ def angular_sources(repo_root: Path) -> dict[str, str]:
 
 def check_angular_guards(sources: dict[str, str], guard: dict) -> list[str]:
     loaders = set(guard["httpLoaderFiles"])
+    native_assets = guard["nativeFetchAssets"]
     archives = set(guard["archivePathFiles"])
     cap_inputs = {row["path"] for row in guard["capLimitInputFiles"]}
     problems: list[str] = []
     for path, code in sorted(sources.items()):
         if HTTP_LOADER_RE.search(code) and path not in loaders:
             problems.append(f"new HTTP loader outside DataApiService: {path}")
+        for call in NATIVE_FETCH_RE.finditer(code):
+            asset = NATIVE_FETCH_ASSET_RE.match(code, call.end())
+            if asset is None or asset.group(1) not in native_assets.get(path, []):
+                problems.append(f"native fetch outside documented build-refresh assets: {path}")
         if ARCHIVE_PATH_RE.search(code) and path not in archives:
             problems.append(f"past_seasons archive path outside DataApiService: {path}")
         if DATA_URL_RE.search(code) and path not in loaders:
@@ -208,7 +217,7 @@ def check_angular_guards(sources: dict[str, str], guard: dict) -> list[str]:
             problems.append(f"cap limit input (SalaryRelevantTeamSize) outside documented exceptions: {path}")
         if CENTRAL_MODEL_ID_RE.search(code):
             problems.append(f"central model ID in executable frontend code: {path}")
-    for path in sorted((loaders | archives | cap_inputs) - set(sources)):
+    for path in sorted((loaders | set(native_assets) | archives | cap_inputs) - set(sources)):
         problems.append(f"stale angularDomainGuard entry: {path}")
     return problems
 
@@ -613,8 +622,8 @@ class ConsumerReadClassificationTest(unittest.TestCase):
         witnesses = {
             "nfl-games": ("nfl-games-canonical-materialization", "tools/nfl_games_materialize.py", "build_nfl_games(*inputs)"),
             "team-week-performance": ("team-week-performance-canonical-materialization", "tools/team_week_performance_materialize.py", "load_verified_week_inputs("),
-            "fantasy-game-context-and-matchups": ("matchup-context-canonical-app-delivery", "tools/matchup_context_app_publish.py", "resolve_matchups("),
-            "matchup-projections": ("matchup-projections-central-model-delivery", "tools/player_week_fantasy_refresh.py", "publish_matchup_projections("),
+            "fantasy-game-context-and-matchups": ("matchup-context-canonical-app-delivery", "tools/matchup_context_app_publish.py", "_product(repo_root, league_id, season, MATCHUPS)"),
+            "matchup-projections": ("matchup-projections-central-model-delivery", "tools/matchup_context_materialize.py", "compute_matchup_projections("),
         }
         for name, (edge, path, code_witness) in witnesses.items():
             with self.subTest(name=name):
@@ -657,9 +666,9 @@ class ConsumerReadClassificationTest(unittest.TestCase):
         reader = (REPO_ROOT / "tools/derived_data_lib/players_read_model.py").read_text(encoding="utf-8")
         self.assertEqual("canonical-schedule-derived-active", bye["migrationState"])
         self.assertEqual("tools/player_valuation_sources.py::team_bye_weeks", bye["derivedOwner"])
-        self.assertIn("data-source/nfl/schedules/<season>.json", bye["durableCanonicalPrimary"])
+        self.assertIn("data-canonical/nfl/schedules/<season>.json", bye["durableCanonicalPrimary"])
         self.assertNotIn("Tank01", bye["fallback"])
-        self.assertIn('DATA_SOURCE_ROOT / "nfl/schedules"', source)
+        self.assertIn("canonical_routing.SCHEDULE_DATASET", source)
         self.assertIn('schedule.get("SourceDataset") != "nflverse.schedules"', source)
         self.assertIn('bye_weeks=sources.team_bye_weeks(repo_root, season)', reader)
         self.assertNotIn("Tank01", reader)
@@ -950,7 +959,7 @@ class ConsumerReadClassificationTest(unittest.TestCase):
         fns = sleeper_functions(REPO_ROOT)
         registry = load_registry()
         found = scan_repository(REPO_ROOT)
-        path = "public/requests/RequestTeams.ps1"
+        path = "tools/teams_app_publish.py"
         self.assertIn(path, found)
         extra = scan_text(path, "Get-Content https://api.sleeper.app/v1/players/nfl", names, fns)
         found[path] = found[path] | extra
@@ -1032,11 +1041,15 @@ class ConsumerReadClassificationTest(unittest.TestCase):
 
     def test_g6_angular_guard_negative_fixtures_fail_closed(self) -> None:
         guard = load_guard_registry()
-        base = {p: "" for p in (set(guard["httpLoaderFiles"]) | set(guard["archivePathFiles"])
+        base = {p: "" for p in (set(guard["httpLoaderFiles"]) | set(guard["nativeFetchAssets"])
+                                | set(guard["archivePathFiles"])
                                 | {r["path"] for r in guard["capLimitInputFiles"]})}
         self.assertEqual([], check_angular_guards(base, guard))
         fixtures = {
             "HTTP loader": 'constructor(private http: HttpClient) {} load() { return this.http.get("data/X.json"); }',
+            "native fetch with dynamic URL": "fetch(url);",
+            "qualified native fetch": "window.fetch(url);",
+            "native provider fetch": "fetch('https://api.sleeper.app/v1/players/nfl');",
             "archive path": "const url = `data/past_seasons/Drafts/Drafts_${season}.json`;",
             "data URL": "const url = 'data/Extra.json';",
             "cap limit": "const n = Math.min(league.SalaryRelevantTeamSize, roster.length);",
@@ -1045,6 +1058,13 @@ class ConsumerReadClassificationTest(unittest.TestCase):
         for label, code in fixtures.items():
             problems = check_angular_guards({**base, "src/app/features/new/new.ts": code}, guard)
             self.assertTrue(problems, label)
+        app = "src/app/app.ts"
+        allowed = 'fetch(`index.html?t=${cacheBuster}`, {}); fetch(`build-info.json?t=${cacheBuster}`, {});'
+        self.assertEqual([], check_angular_guards({**base, app: allowed}, guard))
+        for code in ("fetch(url);", 'fetch(`other.json?t=${cacheBuster}`, {});'):
+            self.assertTrue(any("native fetch" in p for p in check_angular_guards({**base, app: code}, guard)), code)
+        self.assertTrue(any("native fetch" in p for p in check_angular_guards(
+            {**base, "src/app/features/new/new.ts": allowed}, guard)))
         # Comments and documentation strings do not trip the guard.
         commented = "// loads past_seasons via HttpClient, win-prob-v1\n/* SalaryRelevantTeamSize */\nconst a = 1;"
         self.assertEqual([], check_angular_guards({**base, "src/app/features/new/new.ts": strip_ts_comments(commented)}, guard))

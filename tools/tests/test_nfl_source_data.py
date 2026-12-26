@@ -1,4 +1,6 @@
 import csv
+import gzip
+import hashlib
 import json
 import sys
 import tempfile
@@ -12,7 +14,10 @@ sys.path.insert(0, str(TOOLS))
 from nfl_source_data_lib import common as common_mod
 import nfl_pbp_source_archive as pbp_archive
 import nfl_pbp_source_auto as pbp_auto
+import nfl_pbp_source_history as pbp_history
+from nfl_source_data_lib.pbp_original import audit_original_pbp
 import nfl_pbp_2025_quality_report as pbp_quality
+import nfl_pbp_revision_readonly as pbp_revision
 from nfl_source_data_lib.draft import classify_draft_status
 from nfl_source_data_lib.materialize import materialize
 
@@ -26,6 +31,78 @@ def write_csv(path: Path, rows, fieldnames):
 
 
 class NflSourceDataTests(unittest.TestCase):
+    def test_pbp_2025_revision_readonly_detects_compression_only_change(self):
+        original_csv = b"game_id,play_id\n2025_01_ARI_NO,1\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            accepted = Path(tmp) / "accepted.csv.gz"
+            revised = Path(tmp) / "revised.csv.gz"
+            accepted.write_bytes(gzip.compress(original_csv, compresslevel=1, mtime=0))
+            revised.write_bytes(gzip.compress(original_csv, compresslevel=9, mtime=0))
+            pinned = {
+                "ARCHIVED_SHA": hashlib.sha256(accepted.read_bytes()).hexdigest(),
+                "ARCHIVED_BYTES": accepted.stat().st_size,
+                "PROVIDER_SHA": hashlib.sha256(revised.read_bytes()).hexdigest(),
+                "PROVIDER_BYTES": revised.stat().st_size,
+            }
+            with patch.multiple(pbp_revision, **pinned):
+                result = pbp_revision.compare_files(accepted, revised)
+            self.assertTrue(result["DecompressedCSVBytesIdentical"])
+            self.assertEqual(1, result["Accepted"]["SourceRows"])
+            self.assertEqual(2, result["OfficialRevision"]["CSVColumns"])
+            self.assertFalse(result["SemanticRowOrMetricDiffCertified"])
+            self.assertFalse(result["ProductionSourceChanged"])
+
+    def test_pbp_2025_revision_readonly_rejects_bad_gzip_crc_and_csv_width(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corrupted = Path(tmp) / "crc.csv.gz"
+            raw = bytearray(gzip.compress(b"a,b\n1,2\n", mtime=0))
+            raw[-8] ^= 1
+            corrupted.write_bytes(raw)
+            with self.assertRaises(OSError):
+                pbp_revision.inspect_gzip(
+                    corrupted, expected_sha=hashlib.sha256(raw).hexdigest(),
+                    expected_bytes=len(raw),
+                )
+            invalid_csv = Path(tmp) / "invalid.csv.gz"
+            raw_csv = gzip.compress(b"a,b\n1\n", mtime=0)
+            invalid_csv.write_bytes(raw_csv)
+            with self.assertRaisesRegex(ValueError, "invalid width"):
+                pbp_revision.inspect_gzip(
+                    invalid_csv, expected_sha=hashlib.sha256(raw_csv).hexdigest(),
+                    expected_bytes=len(raw_csv),
+                )
+
+    def test_pbp_2025_revision_readonly_rejects_source_or_asset_drift(self):
+        manifest = {
+            "SchemaVersion": 1, "Status": "accepted-original-byte-identity",
+            "Season": 2025, "UpstreamSHA256": pbp_revision.ARCHIVED_SHA,
+            "CompressedBytes": pbp_revision.ARCHIVED_BYTES,
+            "ArchiveAssetID": pbp_revision.ARCHIVED_ASSET_ID,
+            "ArchiveURL": pbp_revision.ARCHIVED_URL,
+            "SourceCompletenessCertified": False,
+        }
+        pbp_revision.validate_manifest(manifest)
+        with self.assertRaises(ValueError):
+            pbp_revision.validate_manifest({**manifest, "ArchiveURL": "https://example.invalid"})
+        asset = {
+            "id": pbp_revision.PROVIDER_ASSET_ID, "name": pbp_revision.BASENAME,
+            "size": pbp_revision.PROVIDER_BYTES,
+            "digest": "sha256:" + pbp_revision.PROVIDER_SHA,
+            "state": "uploaded", "browser_download_url": pbp_revision.PROVIDER_URL,
+        }
+        pbp_revision.validate_release_asset(
+            asset, asset_id=pbp_revision.PROVIDER_ASSET_ID,
+            size=pbp_revision.PROVIDER_BYTES,
+            digest=pbp_revision.PROVIDER_SHA, url=pbp_revision.PROVIDER_URL,
+        )
+        with self.assertRaises(ValueError):
+            pbp_revision.validate_release_asset(
+                {**asset, "digest": "sha256:" + "0" * 64},
+                asset_id=pbp_revision.PROVIDER_ASSET_ID,
+                size=pbp_revision.PROVIDER_BYTES,
+                digest=pbp_revision.PROVIDER_SHA, url=pbp_revision.PROVIDER_URL,
+            )
+
     def test_stable_internal_id_is_deterministic(self):
         self.assertEqual(
             common_mod.stable_internal_id("GSIS:00-123"),
@@ -141,7 +218,7 @@ class NflSourceDataTests(unittest.TestCase):
             self.assertEqual("birthdate_conflict_with_nflverse_players", conflict["Reason"])
             self.assertIn("Sleeper", conflict["SuppressedIDs"])
 
-            canonical = json.loads((root / "data-source/nfl/identities/players.json").read_text())
+            canonical = json.loads((root / "data-canonical/nfl/identities/players.json").read_text())
             self.assertEqual(common_mod.CANONICAL_SCHEMA_VERSION, canonical["SchemaVersion"])
             self.assertEqual("CanonicalPlayerID", canonical["IdentityPolicy"]["InternalKey"])
             self.assertEqual("fantasy-app", canonical["IdentityPolicy"]["CanonicalPlayerIDNamespace"])
@@ -160,7 +237,7 @@ class NflSourceDataTests(unittest.TestCase):
             self.assertTrue(all("CanonicalPlayerID" in row for row in canonical["Players"]))
             self.assertTrue(all("NFLPlayerID" not in row for row in canonical["Players"]))
 
-            draft = json.loads((root / "data-source/nfl/draft/2025.json").read_text())
+            draft = json.loads((root / "data-canonical/nfl/draft/2025.json").read_text())
             self.assertEqual(by_sleeper["S1"]["CanonicalPlayerID"], draft["Picks"][0]["CanonicalPlayerID"])
             self.assertNotIn("NFLPlayerID", draft["Picks"][0])
             self.assertEqual(1, draft["Picks"][0]["PositionInRound"])
@@ -347,6 +424,76 @@ class NflPbpArchiveSourcePilotTests(unittest.TestCase):
 
 
 
+class NflPbpHistoricalFranchiseSourceAuditTests(unittest.TestCase):
+    """Original PBP may use modern franchise tokens against era-specific GameIDs."""
+
+    def test_source_aliases_are_symmetric_only_within_historical_windows(self):
+        from nfl_source_data_lib.pbp_original import _team_matches
+
+        for season in (2017, 2018, 2019):
+            with self.subTest(season=season, franchise="OAK/LV"):
+                self.assertTrue(_team_matches("LV", "OAK", season))
+                self.assertTrue(_team_matches("OAK", "LV", season))
+        self.assertTrue(_team_matches("LAC", "SD", 2016))
+        self.assertTrue(_team_matches("SD", "LAC", 2016))
+        self.assertTrue(_team_matches("LA", "STL", 2015))
+        self.assertTrue(_team_matches("STL", "LA", 2015))
+        for observed, canonical, season in (
+            ("LV", "OAK", 2020), ("OAK", "LV", 2020),
+            ("LAC", "SD", 2017), ("SD", "LAC", 2017),
+            ("LA", "STL", 2016), ("STL", "LA", 2016),
+            ("LV", "SD", 2016), ("LAC", "OAK", 2019),
+            ("UNKNOWN", "OAK", 2018),
+        ):
+            with self.subTest(observed=observed, canonical=canonical, season=season):
+                self.assertFalse(_team_matches(observed, canonical, season))
+
+    def test_historical_game_id_with_modern_pbp_team_tokens_passes_full_source_audit(self):
+        from io import BytesIO
+
+        for season, game_id, away, home, pbp_away, pbp_home in (
+            (2019, "2019_01_DEN_OAK", "DEN", "OAK", "DEN", "LV"),
+            (2018, "2018_01_LA_OAK", "LA", "OAK", "LA", "LV"),
+            (2017, "2017_01_OAK_TEN", "OAK", "TEN", "LV", "TEN"),
+            (2016, "2016_01_SD_KC", "SD", "KC", "LAC", "KC"),
+            (2015, "2015_01_STL_SEA", "STL", "SEA", "LA", "SEA"),
+        ):
+            with self.subTest(season=season), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                schedule = root / f"data-canonical/nfl/schedules/{season}.json"
+                schedule.parent.mkdir(parents=True)
+                schedule.write_text(json.dumps({
+                    "SchemaVersion": 2,
+                    "SourceDataset": "nflverse.schedules",
+                    "Season": season,
+                    "Games": [{
+                        "GameID": game_id, "Week": 1, "GameType": "REG",
+                        "AwayTeam": away, "HomeTeam": home,
+                    }],
+                }))
+                compressed = BytesIO()
+                with gzip.open(compressed, "wt", encoding="utf-8", newline="") as out:
+                    writer = csv.DictWriter(out, fieldnames=[
+                        "game_id", "play_id", "season", "week", "season_type",
+                        "away_team", "home_team", "posteam", "defteam", "play_type",
+                    ])
+                    writer.writeheader()
+                    writer.writerow({
+                        "game_id": game_id, "play_id": "1", "season": str(season),
+                        "week": "1", "season_type": "REG",
+                        "away_team": pbp_away, "home_team": pbp_home,
+                        "posteam": pbp_away, "defteam": pbp_home, "play_type": "run",
+                    })
+                path = root / "original.csv.gz"
+                payload = compressed.getvalue()
+                path.write_bytes(payload)
+                audit = audit_original_pbp(
+                    root, season, path, hashlib.sha256(payload).hexdigest(),
+                )
+                self.assertEqual(audit["SourceRowCount"], 1)
+                self.assertEqual(audit["ObservedGameIDs"], 1)
+                self.assertEqual(audit["UnmatchedCanonicalGameRows"], 0)
+
 class NflPbpCurrentSourceTests(unittest.TestCase):
     """Mocked regression of real Source boundaries; no network or binary commits."""
 
@@ -417,6 +564,114 @@ class NflPbpCurrentSourceTests(unittest.TestCase):
                 third = pbp_auto.run(root, "Lolindhir/fantasy-app", "token")
                 self.assertEqual(third["Status"], "original-current-noop")
                 self.assertEqual(metadata.read_bytes(), stable)
+
+    @staticmethod
+    def _identity_schedule(root):
+        path = root / "data-canonical/nfl/schedules/2026.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "SchemaVersion": 2, "Season": 2026,
+            "SourceDataset": "nflverse.schedules",
+            "Games": [
+                {"GameID": "2026_01_ARI_LAC", "GameType": "REG",
+                 "Week": 1, "AwayTeam": "ARI", "HomeTeam": "LAC"},
+                {"GameID": "2026_18_ARI_LAC", "GameType": "REG",
+                 "Week": 18, "AwayTeam": "ARI", "HomeTeam": "LAC"},
+            ],
+        }), encoding="utf-8")
+
+    @staticmethod
+    def _identity_original(rows):
+        import io
+        stream = io.BytesIO()
+        with gzip.open(stream, "wt", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=[
+                "game_id", "play_id", "season", "week", "season_type",
+                "away_team", "home_team", "posteam", "defteam", "play_type",
+                "epa", "pass_attempt",
+            ])
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({
+                    "game_id": "2026_01_ARI_LAC", "play_id": "1",
+                    "season": "2026", "week": "1", "season_type": "REG",
+                    "away_team": "ARI", "home_team": "LAC",
+                    "posteam": "ARI", "defteam": "LAC",
+                    "play_type": "pass", "epa": "0.25", "pass_attempt": "1",
+                    **row,
+                })
+        return stream.getvalue()
+
+    def test_real_source_intake_accepts_active_partial_season_without_derived_or_future_stats(self):
+        """A W18 schedule must not require W18 PlayerStats or Derived games."""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._identity_schedule(root)
+            data = self._identity_original([{}, {"play_id": "2"}])
+            official = self._official(2026, data)
+            def download(_url, target):
+                target.write_bytes(data)
+            def upload(_token, _release, _file, season, _sha, _size):
+                return self._archived(season, data)
+            with patch.object(pbp_auto, "current_source_season", return_value=2026), \
+                 patch.object(pbp_auto, "upstream_asset", return_value=official), \
+                 patch.object(pbp_auto, "download", side_effect=download), \
+                 patch.object(pbp_auto, "_get_release", return_value=None), \
+                 patch.object(pbp_auto, "_create_release", return_value={
+                     "upload_url": "https://uploads.github.com/repos/Lolindhir/fantasy-app/releases/111/assets{?name,label}"
+                 }), \
+                 patch.object(pbp_auto, "_upload", side_effect=upload):
+                result = pbp_auto.run(root, "Lolindhir/fantasy-app", "token")
+            self.assertEqual(result["Status"], "original-current-accepted")
+            manifest = json.loads((root / (
+                "data-source/providers/nflverse/play-by-play-original/metadata-2026.json"
+            )).read_text())
+            self.assertEqual(manifest["Audit"]["SourceRowCount"], 2)
+            self.assertEqual(manifest["Audit"]["ObservedGameIDs"], 1)
+            self.assertEqual(manifest["Audit"]["UnmatchedCanonicalGameRows"], 0)
+            self.assertEqual(
+                manifest["Audit"]["SourceValidationStatus"],
+                "original-byte-and-source-game-identity-accepted",
+            )
+            self.assertFalse(manifest["SourceCompletenessCertified"])
+            self.assertNotIn("PBPMetricMVPCount", manifest["Audit"])
+            self.assertFalse((root / "data-derived").exists())
+            self.assertFalse((root / "data-canonical/nfl/player-stats").exists())
+
+    def test_original_source_identity_rejects_unknown_game_context_and_duplicate_play(self):
+        cases = (
+            ([{"game_id": "2026_02_ARI_LAC"}], "unknown Source GameID"),
+            ([{"week": "18"}], "mismatched Source week"),
+            ([{"season": "2025"}], "wrong season"),
+            ([{"home_team": "SEA"}], "mismatched Source teams"),
+            ([{"play_id": "1"}, {"play_id": "1"}], "Duplicate original PBP GameID/PlayID"),
+        )
+        for rows, error in cases:
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                self._identity_schedule(root)
+                path = root / "original.csv.gz"
+                data = self._identity_original(rows)
+                path.write_bytes(data)
+                with self.assertRaisesRegex(ValueError, error):
+                    audit_original_pbp(
+                        root, 2026, path, hashlib.sha256(data).hexdigest(),
+                    )
+
+    def test_original_source_identity_rejects_malformed_bytes_before_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._identity_schedule(root)
+            path = root / "original.csv.gz"
+            path.write_bytes(b"not gzip")
+            with self.assertRaises(OSError):
+                audit_original_pbp(
+                    root, 2026, path, hashlib.sha256(b"not gzip").hexdigest(),
+                )
+            valid = self._identity_original([{}])
+            path.write_bytes(valid)
+            with self.assertRaisesRegex(ValueError, "pinned SHA256"):
+                audit_original_pbp(root, 2026, path, "0" * 64)
 
     def test_source_digest_mismatch_fails_before_any_release_or_manifest(self):
         with tempfile.TemporaryDirectory() as temp, \
@@ -553,6 +808,311 @@ class NflPbpOriginalResearchReportTests(unittest.TestCase):
                     }
                 )
 
+
+
+class NflPbpHistoricalReconciliationTests(unittest.TestCase):
+    """Source-only dynamic discovery, pinned batches and frozen history."""
+
+    @staticmethod
+    def _asset(year, payload=b"original", *, official_digest=True):
+        sha = hashlib.sha256(payload).hexdigest()
+        return {
+            "id": year, "name": f"play_by_play_{year}.csv.gz",
+            "size": len(payload),
+            "digest": "sha256:" + sha if official_digest else None,
+            "state": "uploaded", "updated_at": "2026-11-20T00:00:00Z",
+            "browser_download_url": (
+                f"https://github.com/nflverse/nflverse-data/releases/download/"
+                f"pbp/play_by_play_{year}.csv.gz"
+            ),
+        }
+
+    @staticmethod
+    def _root(root, years):
+        base = root / "data-canonical/nfl/schedules"
+        base.mkdir(parents=True)
+        for year in years:
+            (base / f"{year}.json").write_text("{}")
+
+    def test_current_original_manifest_does_not_block_historical_discovery(self):
+        """Real main has metadata-2026 beside the accepted historical manifests."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._root(root, [2024, 2026])
+            live = (root /
+                "data-source/providers/nflverse/play-by-play-original/metadata-2026.json"
+            )
+            live.parent.mkdir(parents=True)
+            live.write_text(json.dumps({"Season": 2026, "ManagedBy": "current importer"}))
+            with patch.object(pbp_history, "current_source_season", return_value=2026), \
+                 patch.object(pbp_history, "official_inventory", return_value={
+                     2024: self._asset(2024),
+                 }):
+                report, _ = pbp_history.plan(root, "token")
+            self.assertEqual(report["Seasons"], [2024])
+            self.assertEqual(report["AcceptedSeasons"], [])
+
+    def test_dynamic_inventory_accepts_digestless_1999_but_rejects_bad_metadata(self):
+        first = self._asset(1999, b"legacy", official_digest=False)
+        second = self._asset(2000)
+        with patch.object(pbp_history, "api_json",
+                          side_effect=[{"id": 123}, [first, second]]) as api:
+            result = pbp_history.official_inventory("token")
+        self.assertEqual(sorted(result), [1999, 2000])
+        self.assertIsNone(result[1999]["digest"])
+        self.assertEqual(api.call_count, 2)
+        with patch.object(pbp_history, "api_json",
+                          side_effect=[{"id": 123}, [first, first]]):
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                pbp_history.official_inventory("token")
+        with patch.object(pbp_history, "api_json",
+                          side_effect=[{"id": 123}, [dict(first, size=0)]]):
+            with self.assertRaisesRegex(ValueError, "Invalid"):
+                pbp_history.official_inventory("token")
+
+    def test_bounded_pinned_ingestion_is_idempotent_and_stages_only_source(self):
+        years = (2000, 2001, 2002, 2003)
+        bytes_by_year = {year: (f"source-{year}".encode()) for year in years}
+        official = {year: self._asset(year, data)
+                    for year, data in bytes_by_year.items()}
+        archived = {}
+        def release(_token, year, sha):
+            return {"assets": [archived[(year, sha)]]} if (year, sha) in archived else None
+        def upload(_token, _release, source, year, sha, size):
+            self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), sha)
+            asset = {
+                "id": year * 2, "name": f"play_by_play_{year}.csv.gz",
+                "size": size, "digest": f"sha256:{sha}", "state": "uploaded",
+                "browser_download_url": pbp_auto._archive_url(year, sha),
+            }
+            archived[(year, sha)] = asset
+            return asset
+        def download(url, target):
+            year = int(url.rsplit("_", 1)[-1].split(".")[0])
+            target.write_bytes(bytes_by_year[year])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._root(root, years)
+            pin = root / "selection.json"
+            with patch.object(pbp_history, "current_source_season", return_value=2026), \
+                 patch.object(pbp_history, "official_inventory", return_value=official), \
+                 patch.object(pbp_history, "_get_release", side_effect=release), \
+                 patch.object(pbp_history, "_create_release", return_value={"id": 30}), \
+                 patch.object(pbp_history, "_upload", side_effect=upload), \
+                 patch.object(pbp_history, "download", side_effect=download), \
+                 patch.object(pbp_history, "_audit", return_value={
+                     "SourceRowCount": 2, "ObservedGameIDs": 1,
+                 }):
+                result = pbp_history.run(root, "Lolindhir/fantasy-app", "token",
+                                         pin_path=pin, write=True)
+                self.assertEqual(result["NewlyAccepted"], [2003, 2002, 2001])
+                self.assertEqual(json.loads(pin.read_text())["Seasons"],
+                                 [2003, 2002, 2001])
+                again = pbp_history.run(root, "Lolindhir/fantasy-app", "token",
+                                        pin_path=pin, write=True)
+                self.assertFalse(again["Changed"])
+                self.assertEqual(again["NewlyAccepted"], [])
+                next_batch = pbp_history.run(root, "Lolindhir/fantasy-app",
+                                             "token", write=True)
+                self.assertEqual(next_batch["NewlyAccepted"], [2000])
+                manifests = sorted(root.glob(
+                    "data-source/providers/nflverse/play-by-play-original/*.json"
+                ))
+                self.assertEqual(len(manifests), 4)
+                self.assertFalse(list(root.rglob("*.gz")))
+                self.assertEqual(len(archived), 4)
+
+    def test_batch_digest_failure_blocks_release_and_partial_manifest(self):
+        years = (2000, 2001)
+        official = {year: self._asset(year, b"expected") for year in years}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._root(root, years)
+            with patch.object(pbp_history, "current_source_season", return_value=2026), \
+                 patch.object(pbp_history, "official_inventory", return_value=official), \
+                 patch.object(pbp_history, "download",
+                              side_effect=lambda _url, path: path.write_bytes(b"forged!!")), \
+                 patch.object(pbp_history, "_create_release") as release, \
+                 patch.object(pbp_history, "_upload") as upload:
+                report = pbp_history.run(root, "Lolindhir/fantasy-app", "token", write=True)
+                self.assertEqual(report["Status"], "historical-pbp-blocked")
+                self.assertEqual([x["Season"] for x in report["BlockedSeasons"]], [2001, 2000])
+                release.assert_not_called()
+                upload.assert_not_called()
+                self.assertFalse(list(root.rglob("metadata-*.json")))
+
+    def test_invalid_legacy_season_does_not_block_other_verified_sources(self):
+        payloads = {2000: b"original-2000", 2001: b"original-2001",
+                    2002: b"original-2002"}
+        official = {year: self._asset(year, data)
+                    for year, data in payloads.items()}
+        uploaded = {}
+        def upload(_token, _release, path, year, sha, size):
+            result = {
+                "id": year, "size": size, "digest": f"sha256:{sha}",
+                "name": f"play_by_play_{year}.csv.gz", "state": "uploaded",
+                "browser_download_url": pbp_auto._archive_url(year, sha),
+            }
+            uploaded[year] = result
+            return result
+        def download(url, path):
+            year = int(url.rsplit("_", 1)[-1].split(".")[0])
+            path.write_bytes(b"malformed----" if year == 2001 else payloads[year])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._root(root, payloads)
+            with patch.object(pbp_history, "current_source_season", return_value=2026), \
+                 patch.object(pbp_history, "official_inventory", return_value=official), \
+                 patch.object(pbp_history, "download", side_effect=download), \
+                 patch.object(pbp_history, "_audit", return_value={"SourceRowCount": 1}), \
+                 patch.object(pbp_history, "_get_release", return_value=None), \
+                 patch.object(pbp_history, "_create_release", return_value={"id": 4}), \
+                 patch.object(pbp_history, "_upload", side_effect=upload):
+                result = pbp_history.run(root, "Lolindhir/fantasy-app", "token", write=True)
+            self.assertEqual(result["Status"], "historical-pbp-partial")
+            self.assertEqual(result["NewlyAccepted"], [2002, 2000])
+            self.assertEqual([x["Season"] for x in result["BlockedSeasons"]], [2001])
+            self.assertEqual(sorted(uploaded), [2000, 2002])
+            self.assertFalse((root /
+                "data-source/providers/nflverse/play-by-play-original/metadata-2001.json"
+            ).exists())
+
+    def test_digestless_original_keeps_source_and_hash_provenance_distinct(self):
+        year, data = 1999, b"1999-source-bytes"
+        official = {year: self._asset(year, data, official_digest=False)}
+        sha = hashlib.sha256(data).hexdigest()
+        archived = {
+            "id": 11, "name": "play_by_play_1999.csv.gz", "size": len(data),
+            "digest": f"sha256:{sha}", "state": "uploaded",
+            "browser_download_url": pbp_auto._archive_url(year, sha),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._root(root, [year])
+            with patch.object(pbp_history, "current_source_season", return_value=2026), \
+                 patch.object(pbp_history, "official_inventory", return_value=official), \
+                 patch.object(pbp_history, "download",
+                              side_effect=lambda _url, path: path.write_bytes(data)), \
+                 patch.object(pbp_history, "_audit", return_value={"SourceRowCount": 1}), \
+                 patch.object(pbp_history, "_get_release", return_value={
+                     "assets": [archived],
+                 }):
+                result = pbp_history.run(root, "Lolindhir/fantasy-app", "token", write=True)
+                self.assertEqual(result["NewlyAccepted"], [year])
+                meta = json.loads((root /
+                    "data-source/providers/nflverse/play-by-play-original/metadata-1999.json"
+                ).read_text())
+                self.assertIsNone(meta["UpstreamSHA256"])
+                self.assertEqual(meta["OriginalSHA256"], sha)
+                self.assertEqual(meta["SourceDigestAuthority"],
+                                 "self-sha256-official-asset-no-digest")
+
+    def test_pinned_provider_asset_drift_blocks_before_source_admission(self):
+        year = 2024
+        original = self._asset(year, b"2024-original")
+        revised = self._asset(year, b"2024-revised")
+        pinned = {
+            "Seasons": [year],
+            "Assets": {str(year): {
+                key: original.get(key) for key in (
+                    "id", "size", "digest", "updated_at", "browser_download_url"
+                )
+            }},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._root(root, [year])
+            path = root / "pin.json"
+            path.write_text(json.dumps(pinned))
+            with patch.object(pbp_history, "current_source_season", return_value=2026), \
+                 patch.object(pbp_history, "official_inventory", return_value={
+                     year: revised,
+                 }), \
+                 patch.object(pbp_history, "download") as download:
+                with self.assertRaisesRegex(ValueError, "Pinned historical PBP official asset identity changed"):
+                    pbp_history.run(root, "Lolindhir/fantasy-app", "token",
+                                    write=True, pin_path=path)
+                download.assert_not_called()
+                self.assertFalse(list(root.rglob("metadata-*.json")))
+
+    def test_frozen_2025_upstream_revision_is_review_not_overwrite(self):
+        year = 2025
+        old = hashlib.sha256(b"accepted").hexdigest()
+        official = {year: self._asset(year, b"provider-revision")}
+        archived = {
+            "id": 42, "name": "play_by_play_2025.csv.gz",
+            "size": len(b"accepted"), "digest": f"sha256:{old}",
+            "state": "uploaded",
+            "browser_download_url": pbp_auto._archive_url(year, old),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._root(root, [year])
+            path = (root /
+                "data-source/providers/nflverse/play-by-play-original/metadata-2025.json"
+            )
+            path.parent.mkdir(parents=True)
+            data = {
+                "SchemaVersion": 1, "Status": "accepted-original-byte-identity",
+                "Season": year, "UpstreamSHA256": old,
+                "SourceAssetID": year, "CompressedBytes": len(b"accepted"),
+                "ReleaseTag": pbp_auto._archive_tag(year, old),
+                "ArchiveURL": pbp_auto._archive_url(year, old),
+            }
+            path.write_text(json.dumps(data))
+            saved = path.read_bytes()
+            with patch.object(pbp_history, "current_source_season", return_value=2026), \
+                 patch.object(pbp_history, "official_inventory", return_value=official), \
+                 patch.object(pbp_history, "_get_release", return_value={
+                     "assets": [archived],
+                 }), \
+                 patch.object(pbp_history, "download") as download, \
+                 patch.object(pbp_history, "_upload") as upload:
+                report = pbp_history.run(root, "Lolindhir/fantasy-app", "token",
+                                         write=True)
+                self.assertEqual(report["NewlyAccepted"], [])
+                self.assertEqual(report["FrozenRevisionReview"], [{
+                    "Season": 2025, "Reason": "official-provider-digest-changed",
+                }])
+                self.assertEqual(saved, path.read_bytes())
+                download.assert_not_called()
+                upload.assert_not_called()
+
+    def test_history_and_weekly_derived_use_existing_workflow_only(self):
+        workflow = (TOOLS.parent / ".github/workflows/sync-nfl-source-data.yml").read_text()
+        self.assertIn("tools/nfl_pbp_source_history.py", workflow)
+        self.assertIn("--pin-path", workflow)
+        self.assertIn("--limit 3", workflow)
+        self.assertIn("historical_pbp_due", workflow)
+        self.assertIn("original-PBP archive cache", workflow.lower().replace("original-pbp", "original-PBP"))
+        self.assertIn("python3 tools/nfl_game_details_materialize.py --historical-seasons --write", workflow)
+
+
+class NflPbpDerivedCacheTests(unittest.TestCase):
+    def test_verified_file_cache_survives_eviction_without_second_download(self):
+        import os
+        from derived_data_lib import nfl_pbp_accepted_season as reader
+        def manifest(_root, year):
+            sha = hashlib.sha256(f"{year}".encode()).hexdigest()
+            return {"Season": year, "UpstreamSHA256": sha,
+                    "CompressedBytes": 4,
+                    "ArchiveURL": "https://example.invalid/original"}
+        calls = []
+        def download(_url, path):
+            calls.append(path)
+            path.write_bytes(b"dummy")
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.dict(os.environ, {"NFL_PBP_ARCHIVE_CACHE_DIR": tmp}), \
+             patch.object(reader, "_manifest", side_effect=manifest), \
+             patch.object(reader, "download", side_effect=download), \
+             patch.object(reader, "_verified_rows", return_value={}):
+            store = reader.AcceptedPBPSeasons(Path(tmp))
+            store.get(1999, {})
+            store.get(2000, {})
+            self.assertEqual(len(store._cache), 1)
+            store.get(1999, {})
+            self.assertEqual(len(calls), 2)
+            self.assertIn(1999, store._cache)
 
 if __name__ == "__main__":
     unittest.main()

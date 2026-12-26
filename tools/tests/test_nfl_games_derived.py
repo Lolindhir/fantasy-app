@@ -15,10 +15,12 @@ TOOLS = Path(__file__).resolve().parents[1]
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+from data_roots import DATA_CANONICAL_ROOT, DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from derived_data_lib.nfl_games import build_nfl_games, kickoff_utc
 from derived_data_lib.matchup_context import kickoff_utc as matchup_kickoff_utc
-from schedule_archive import kickoff_epoch as archive_kickoff_epoch
+from derived_data_lib.nfl_games import kickoff_epoch
+import schedule_archive
+import nfl_kickoff_times
 from derived_data_lib.nfl_team_snap_usage import infer_team_snap_volumes
 from derived_data_lib.nfl_franchise_aliases import reconcile_game_team
 from nfl_games_materialize import materialize, discover_seasons
@@ -151,7 +153,7 @@ class GlobalNflGamesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root_text:
             root = Path(root_text)
             for subdir, doc in zip(("schedules", "game-finality", "schedule-odds"), inputs()):
-                target = root / DATA_SOURCE_ROOT / "nfl" / subdir / "2026.json"
+                target = root / "data-canonical" / "nfl" / subdir / "2026.json"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(json.dumps(doc), encoding="utf-8")
             self.assertEqual(discover_seasons(root), [2026])
@@ -169,7 +171,7 @@ class GlobalNflGamesTests(unittest.TestCase):
             materialize(root, 2026, out_root=other, write=True)
             self.assertEqual(target.read_bytes(), (other / "nfl-games" / "2026.json").read_bytes())
             # Price-only changes neither rewrite nor invalidate global NFL Game.
-            input_path = root / DATA_SOURCE_ROOT / "nfl" / "schedule-odds" / "2026.json"
+            input_path = root / "data-canonical" / "nfl" / "schedule-odds" / "2026.json"
             payload = json.loads(input_path.read_text(encoding="utf-8"))
             payload["Games"][0]["AwayMoneyline"] += 50
             input_path.write_text(json.dumps(payload), encoding="utf-8")
@@ -254,8 +256,10 @@ class NflGameDetailReadOnlyPreviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             index_path = root / "data-derived" / "nfl-games" / "2026.json"
-            source_path = root / DATA_SOURCE_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
+            source_path = root / DATA_CANONICAL_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
             index_path.parent.mkdir(parents=True)
+            (root / "data-canonical" / "nfl" / "snap-counts").mkdir(parents=True)
+            (root / DATA_CANONICAL_ROOT / "nfl" / "player-stats").mkdir(parents=True)
             source_path.parent.mkdir(parents=True)
             index_path.write_text(json.dumps(build_nfl_games(*inputs())), encoding="utf-8")
             source_path.write_text(json.dumps(_preview_gains()), encoding="utf-8")
@@ -266,7 +270,7 @@ class NflGameDetailReadOnlyPreviewTests(unittest.TestCase):
 
     def test_canonical_2026_existing_source_preview(self):
         root = TOOLS.parent
-        source = root / DATA_SOURCE_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
+        source = root / DATA_CANONICAL_ROOT / "nfl" / "player-game-long-gains" / "2026.json"
         if not source.exists():
             self.skipTest("Canonical 2026 long-gains not in this checkout")
         game_id = json.loads(source.read_text(encoding="utf-8"))["Games"][0]["GameID"]
@@ -451,7 +455,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
     def test_real_2025_week_one_team_snap_totals_are_unique(self):
         root = TOOLS.parent
         index_file = root / DATA_DERIVED_ROOT / "nfl-games" / "2025.json"
-        snaps_file = root / DATA_SOURCE_ROOT / "nfl" / "snap-counts" / "2025" / "01.json"
+        snaps_file = root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2025" / "01.json"
         if not index_file.is_file() or not snaps_file.is_file():
             self.skipTest("2025 Week 1 canonical game index / snap source unavailable")
         index = json.loads(index_file.read_text(encoding="utf-8"))
@@ -612,7 +616,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             (15, "2021_15_SEA_LA", "LA", 1),
         ):
             with self.subTest(game_id=game_id):
-                source_file = (root / DATA_SOURCE_ROOT / "nfl" / "snap-counts"
+                source_file = (root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts"
                                / "2021" / f"{week:02d}.json")
                 self.assertTrue(source_file.is_file())
                 raw = source_file.read_bytes()
@@ -630,7 +634,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
     def test_core_v1_readonly_cli_real_2025_unresolved_identity(self):
         root = TOOLS.parent
         index_path = root / DATA_DERIVED_ROOT / "nfl-games" / "2025.json"
-        snap_path = root / DATA_SOURCE_ROOT / "nfl" / "snap-counts" / "2025" / "01.json"
+        snap_path = root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2025" / "01.json"
         if not index_path.is_file() or not snap_path.is_file():
             self.skipTest("Canonical 2025 week-one NFL Games and snap source unavailable")
         game_id = "2025_01_BAL_BUF"
@@ -649,8 +653,8 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             root = Path(tmp)
             docs = {
                 root / DATA_DERIVED_ROOT / "nfl-games" / "2026.json": build_nfl_games(*inputs()),
-                root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
-                root / DATA_SOURCE_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
             }
             for path, doc in docs.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -674,8 +678,8 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             root = Path(temp)
             docs = {
                 root / DATA_DERIVED_ROOT / "nfl-games" / "2026.json": build_nfl_games(*inputs()),
-                root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
-                root / DATA_SOURCE_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
             }
             for path, doc in docs.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -695,7 +699,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             self.assertEqual(plan_game_details(root, 2026, write=True)["ChangedOrNew"], 0)
             first_bytes = target.read_bytes()
             # Source partition metadata outside the actual game evidence is irrelevant.
-            stats_path = root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "06.json"
+            stats_path = root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json"
             stats = json.loads(stats_path.read_text(encoding="utf-8"))
             stats["UnrelatedSourceMetadata"] = "no-change"
             stats_path.write_text(json.dumps(stats), encoding="utf-8")
@@ -714,7 +718,7 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             self.assertNotEqual(target.read_bytes(), first_bytes)
             # No data means unknown and must not overwrite a prior accepted output.
             stats_path.unlink()
-            snap_path = root / DATA_SOURCE_ROOT / "nfl" / "snap-counts" / "2026" / "06.json"
+            snap_path = root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "06.json"
             snap_path.unlink()
             with self.assertRaisesRegex(ValueError, "not supported"):
                 plan_game_details(root, 2026, write=True)
@@ -784,9 +788,10 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
             root = Path(temp)
             docs = {
                 root / "data-derived" / "nfl-games" / "2026.json": build_nfl_games(*inputs()),
-                root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
-                root / DATA_SOURCE_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "06.json": _week_stats(),
+                root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "06.json": _week_snaps(),
             }
+            (root / DATA_CANONICAL_ROOT / "nfl" / "player-game-long-gains").mkdir(parents=True)
             for path, doc in docs.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(doc), encoding="utf-8")
@@ -799,8 +804,8 @@ class NflGameDetailCanonicalWeekGroupsTests(unittest.TestCase):
 
     def test_real_canonical_2026_week_10_complete_game_join(self):
         root = TOOLS.parent
-        stats = root / DATA_SOURCE_ROOT / "nfl" / "player-stats" / "2026" / "10.json"
-        snaps = root / DATA_SOURCE_ROOT / "nfl" / "snap-counts" / "2026" / "10.json"
+        stats = root / DATA_CANONICAL_ROOT / "nfl" / "player-stats" / "2026" / "10.json"
+        snaps = root / DATA_CANONICAL_ROOT / "nfl" / "snap-counts" / "2026" / "10.json"
         if not stats.is_file() or not snaps.is_file():
             self.skipTest("2026 week 10 canonical source partitions not available")
         detail = preview(root, 2026, "2026_10_WAS_NYG")
@@ -850,6 +855,75 @@ def _write_original_pbp_gzip(path: Path, rows: list[dict], fields=None) -> None:
 
 
 class NflOriginalPbpGamePreviewTests(unittest.TestCase):
+    def test_historical_franchise_aliases_canonicalize_metrics_not_raw_rows(self):
+        # Accepted Source PBP can use the modern franchise spelling while
+        # canonical historical GameIDs must remain unchanged (Issue #1077).
+        examples = (
+            (2014, "MIN", "STL", "MIN", "LA"),
+            (2016, "SD", "KC", "LAC", "KC"),
+            (2018, "KC", "OAK", "KC", "LV"),
+        )
+        for season, away, home, source_away, source_home in examples:
+            with self.subTest(season=season):
+                game_id = f"{season}_01_{away}_{home}"
+                index = {
+                    "SchemaVersion": 1, "Season": season, "Games": [{
+                        "GameID": game_id, "Week": 1, "GameType": "REG",
+                        "AwayTeam": away, "HomeTeam": home, "Final": True,
+                    }],
+                }
+                source_row = _pbp_row(
+                    game_id=game_id, season=str(season), week="1",
+                    play_id="1", away_team=source_away, home_team=source_home,
+                    posteam=source_home, defteam=source_away,
+                )
+                doc = build_nfl_game_detail(index, game_id, pbp_rows=[source_row])
+                original = doc["PlayByPlay"]["OriginalPlays"]
+                play = original["Plays"][0]
+                self.assertEqual((play["PossessionTeam"], play["DefenseTeam"]), (home, away))
+                self.assertEqual(
+                    (play["SourceRow"]["posteam"], play["SourceRow"]["home_team"]),
+                    (source_home, source_home),
+                )
+                offensive = original["Analytics"]["ByOffenseTeam"]
+                self.assertEqual(offensive[1]["Team"], home)
+                self.assertEqual(offensive[1]["All"]["PlayCount"], 1)
+                self.assertEqual(offensive[0]["All"]["PlayCount"], 0)
+
+    def test_historical_franchise_aliases_fail_closed_on_invalid_teams(self):
+        game_id = "2014_01_MIN_STL"
+        index = {"SchemaVersion": 1, "Season": 2014, "Games": [{
+            "GameID": game_id, "Week": 1, "GameType": "REG",
+            "AwayTeam": "MIN", "HomeTeam": "STL", "Final": True,
+        }]}
+        valid = _pbp_row(
+            game_id=game_id, season="2014", week="1", play_id="1",
+            away_team="MIN", home_team="LA", posteam="LA", defteam="MIN",
+        )
+        cases = (
+            ({"home_team": "NE"}, "game/season/week/type/team mismatch"),
+            ({"posteam": "DEN"}, "invalid possession/defense team"),
+            ({"defteam": "STL"}, "same possession/defense team"),
+            ({"game_id": "2014_02_MIN_STL"}, "game/season/week/type/team mismatch"),
+        )
+        for changed, message in cases:
+            with self.subTest(changed=changed):
+                with self.assertRaisesRegex(ValueError, message):
+                    build_nfl_game_detail(index, game_id, pbp_rows=[{**valid, **changed}])
+
+        # 2015 is the last STL/LA alias season; never use this as a
+        # global modern-franchise substitution for a later year.
+        later_game = "2017_01_MIN_STL"
+        later_index = {"SchemaVersion": 1, "Season": 2017, "Games": [{
+            "GameID": later_game, "Week": 1, "GameType": "REG",
+            "AwayTeam": "MIN", "HomeTeam": "STL", "Final": True,
+        }]}
+        with self.assertRaisesRegex(ValueError, "game/season/week/type/team mismatch"):
+            build_nfl_game_detail(
+                later_index, later_game,
+                pbp_rows=[{**valid, "game_id": later_game, "season": "2017"}],
+            )
+
     def test_original_game_plays_selected_sorted_and_all_source_columns_retained(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -1851,8 +1925,8 @@ class NflGameDetailV2AcceptedSeasonPublisherTests(unittest.TestCase):
             root = Path(tmp)
             docs = {
                 root / DATA_DERIVED_ROOT / "nfl-games/2026.json": build_nfl_games(*inputs()),
-                root / DATA_SOURCE_ROOT / "nfl/player-stats/2026/06.json": _week_stats(),
-                root / DATA_SOURCE_ROOT / "nfl/snap-counts/2026/06.json": _week_snaps(),
+                root / DATA_CANONICAL_ROOT / "nfl/player-stats/2026/06.json": _week_stats(),
+                root / DATA_CANONICAL_ROOT / "nfl/snap-counts/2026/06.json": _week_snaps(),
             }
             for path, payload in docs.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -2016,7 +2090,7 @@ class NflPbpOriginalSeasonReconciliationTests(unittest.TestCase):
                 "AwayTeam": "ARI", "HomeTeam": "NO", "Final": True,
             }],
         }), encoding="utf-8")
-        stats = root / "data-source/nfl/player-stats/2025/01.json"
+        stats = root / "data-canonical/nfl/player-stats/2025/01.json"
         stats.parent.mkdir(parents=True, exist_ok=True)
         stats.write_text(json.dumps({
             "SchemaVersion": 2, "Season": 2025, "Week": 1,
@@ -2198,32 +2272,38 @@ class KickoffUtcTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not yyyy-MM-dd"):
             kickoff_utc("g", "2030-03-10", "25:00")
 
-    def test_parity_with_existing_conversions_for_all_canonical_seasons(self):
-        base = TOOLS.parent / DATA_SOURCE_ROOT / "nfl" / "schedules"
+    def test_independent_reference_parity_and_consumers_share_the_conversion(self):
+        # Independent reference: aware-datetime conversion without the fold/roundtrip logic of the product module.
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+
+        def reference(day, time):
+            if not time:
+                return None
+            local = datetime.strptime(f"{day} {time}", "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("America/New_York"))
+            return local.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        base = TOOLS.parent / "data-canonical" / "nfl" / "schedules"
         seasons = sorted(int(p.stem) for p in base.glob("*.json") if p.stem.isdigit())
         self.assertTrue(seasons)
         compared = 0
         for season in seasons:
-            for game in json.loads((base / f"{season}.json").read_text(encoding="utf-8"))["Games"]:
+            games = json.loads((base / f"{season}.json").read_text(encoding="utf-8"))["Games"]
+            cli = nfl_kickoff_times.season_map(TOOLS.parent, season)
+            for game in games:
                 gid, day, time = game["GameID"], game["GameDay"], game.get("GameTime")
-                try:
-                    new = kickoff_utc(gid, day, time)
-                except ValueError:
-                    # Fail-closed here must also be fail-closed in the schedule archive conversion.
-                    with self.assertRaises(Exception):
-                        archive_kickoff_epoch(day, time)
-                    continue
-                epoch = archive_kickoff_epoch(day, time)
-                if time is None or not str(time).strip():
-                    self.assertIsNone(new, gid)
-                    self.assertIsNone(epoch, gid)
-                    continue
-                from datetime import datetime, timezone
-                self.assertEqual(
-                    datetime.fromtimestamp(int(float(epoch)), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), new, gid)
-                self.assertEqual(matchup_kickoff_utc(game), new, gid)
+                new = kickoff_utc(gid, day, time)
+                self.assertEqual(reference(day, time), new, gid)
+                self.assertEqual(new, matchup_kickoff_utc(game), gid)
+                self.assertEqual(kickoff_epoch(gid, day, time), cli[gid], gid)
+                self.assertEqual(kickoff_epoch(gid, day, time), schedule_archive.kickoff_epoch(day, time or ""), gid)
                 compared += 1
         self.assertGreater(compared, 0)
+
+    def test_epoch_text_matches_the_app_contract(self):
+        self.assertEqual("1915488900.0", kickoff_epoch("g", "2030-09-12", "20:15"))
+        self.assertIsNone(kickoff_epoch("g", "2030-09-12", None))
+        self.assertEqual(1, nfl_kickoff_times.main(["epoch", "--game-day", "2030-11-03", "--game-time", "01:30"]))
 
 
 if __name__ == "__main__":

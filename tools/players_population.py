@@ -42,6 +42,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import canonical_routing  # noqa: E402
+from derived_data_lib.headshots import HEADSHOT_WIDTH, NFL_IMAGE_URL, sized_headshot  # noqa: F401 (re-export)
 from historical_fantasy_scoring import read_json  # noqa: E402
 from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError  # noqa: E402
 from players_league_scoring import (  # noqa: E402
@@ -53,12 +55,11 @@ from league_metadata import LeagueMetadataError, data_meta_root, default_league_
 
 SCHEMA_VERSION = 1
 APP_FANTASY_POSITIONS = ("TE", "QB", "RB", "WR", "K")
-SNAPSHOT_PATH = f"{DATA_SOURCE_ROOT}/nfl/platform/sleeper/players.json"
-PROFILES_PATH = f"{DATA_SOURCE_ROOT}/nfl/player-profiles/nflverse.json"
+SNAPSHOT_PATH = canonical_routing.sleeper_players_relative_path()
+PROFILES_PATH = canonical_routing.player_profiles_relative_path()
 FANTASYPROS_URL = "https://www.fantasypros.com/nfl/players/{slug}.php"
 ESPN_PLAYER_URL = "https://www.espn.com/nfl/player/_/id/{espn_id}/{slug}"
 # The NFL image CDN serves the original (3400x2450 px, 1 to 5 MB); the app shows 34 to 60 px, so request 160 px (about 6 KB).
-HEADSHOT_WIDTH = 160
 HEADSHOT_LARGE_WIDTH = 480  # detail and desktop portraits (about 20 to 30 KB)
 ESPN_HEADSHOT_URL = "https://a.espncdn.com/i/headshots/nfl/players/full/{espn_id}.png"
 REQUIRED_SNAPSHOT_FIELDS = (
@@ -106,20 +107,18 @@ def _canonical_ids(document: Any, source: str) -> set[str]:
 
 def roster_basis(repo_root: Path, season: int) -> tuple[set[str], dict[str, Any]]:
     """Canonical roster membership of the season; previous season while the current one is unpublished."""
-    rosters = repo_root / DATA_SOURCE_ROOT / "nfl/rosters"
-    current = rosters / f"{season}.json"
+    owner, dataset = canonical_routing, canonical_routing.SEASON_ROSTER_DATASET
     used_season = season
     previous = False
-    if not current.is_file():
+    if owner.existing_season_partition(repo_root, dataset, season) is None:
         used_season = season - 1
         previous = True
-        if not (rosters / f"{used_season}.json").is_file():
+        if owner.existing_season_partition(repo_root, dataset, used_season) is None:
             raise PopulationError(
                 f"No canonical NFL roster for {season} or {used_season}; refusing to publish an empty population"
             )
-    ids = _canonical_ids(read_json(rosters / f"{used_season}.json"), f"rosters/{used_season}.json")
-    weekly_dir = repo_root / DATA_SOURCE_ROOT / "nfl/weekly-rosters" / str(used_season)
-    weekly_files = sorted(weekly_dir.glob("*.json")) if weekly_dir.is_dir() else []
+    ids = _canonical_ids(read_json(owner.existing_season_partition(repo_root, dataset, used_season)), f"rosters/{used_season}.json")
+    weekly_files = canonical_routing.week_partition_files(repo_root, canonical_routing.ROSTER_DATASET, used_season)
     for path in weekly_files:
         ids |= _canonical_ids(read_json(path), f"weekly-rosters/{used_season}/{path.name}")
     return ids, {
@@ -131,8 +130,9 @@ def roster_basis(repo_root: Path, season: int) -> tuple[set[str], dict[str, Any]
 
 
 def draft_basis(repo_root: Path, season: int) -> set[str]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/draft" / f"{season}.json"
-    if not path.is_file():
+    # #1618 M4: the Draft route has one owner; absence is empty only on the correct route.
+    path = canonical_routing.existing_draft_partition(repo_root, season)
+    if path is None:
         return set()
     picks = read_json(path).get("Picks")
     if not isinstance(picks, list):
@@ -141,7 +141,7 @@ def draft_basis(repo_root: Path, season: int) -> set[str]:
 
 
 def load_snapshot(repo_root: Path) -> list[dict[str, Any]]:
-    path = repo_root / SNAPSHOT_PATH
+    path = canonical_routing.sleeper_players_path(repo_root)
     if not path.is_file():
         raise PopulationError(f"Canonical Sleeper snapshot is required: {SNAPSHOT_PATH}")
     payload = read_json(path)
@@ -163,7 +163,7 @@ def provider_ids_by_canonical(repo_root: Path) -> dict[str, dict[str, str]]:
 
     ESPN is the athlete ID for the ESPN profile link and the headshot fallback (H2).
     """
-    payload = read_json(repo_root / DATA_SOURCE_ROOT / "nfl/identities/players.json")
+    payload = read_json(canonical_routing.identities_path(repo_root, "players.json"))
     out: dict[str, dict[str, str]] = {}
     for record in payload.get("Players") or []:
         ids = record.get("IDs") or {}
@@ -175,7 +175,7 @@ def provider_ids_by_canonical(repo_root: Path) -> dict[str, dict[str, str]]:
 
 def load_profiles(repo_root: Path) -> dict[str, dict[str, Any]]:
     """nflverse player profiles (F2) by CanonicalPlayerID."""
-    path = repo_root / PROFILES_PATH
+    path = canonical_routing.player_profiles_path(repo_root)
     if not path.is_file():
         raise PopulationError(f"Canonical nflverse player profiles are required: {PROFILES_PATH}")
     payload = read_json(path)
@@ -200,18 +200,6 @@ def short_name(display_name: str) -> str | None:
 
 
 # Public (`upload`) and private (`private`) delivery types both serve the 1 to 5 MB original without a width.
-NFL_IMAGE_URL = re.compile(r"^(?P<head>https://static\.www\.nfl\.com/image/(?:upload|private)/)(?P<transform>[^/]+)/(?P<rest>.+)$")
-
-
-def sized_headshot(url: str | None, width: int = HEADSHOT_WIDTH) -> str | None:
-    """Add a width transformation to an NFL image CDN link; other links and already sized links stay unchanged."""
-    match = NFL_IMAGE_URL.match(url or "")
-    if not match:
-        return url
-    transform = match["transform"]
-    if any(part.startswith("w_") for part in transform.split(",")):
-        return url
-    return f"{match['head']}{transform},w_{width}/{match['rest']}"
 
 
 def derive_profile(display_name: str | None, headshot: str | None, espn_id: str | None) -> dict[str, Any]:

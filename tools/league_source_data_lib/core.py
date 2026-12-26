@@ -7,7 +7,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
-from data_roots import DATA_SOURCE_ROOT, data_meta_dir
+from data_roots import DATA_SOURCE_ROOT, data_meta_dir, league_source_dir
 from league_metadata import METADATA_FILE_NAME, list_league_ids, load_league_metadata
 
 CANONICAL_LEAGUE_ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -72,7 +72,7 @@ def write_json_if_changed(path: Path, value: object) -> bool:
 def load_bootstraps(repo_root: Path) -> list[LeagueBootstrap]:
     """Read the leagues to sync from the hand-maintained league metadata (ADR-054, Issue #986).
 
-    The function name is kept for its callers; the former data-source/leagues/_bootstrap files
+    The function name is kept for its callers; the former data-canonical/leagues/_bootstrap files
     are replaced by data-meta/<CanonicalLeagueID>/metadata.json, validated fail-closed.
     """
     meta_root = data_meta_dir(repo_root)
@@ -180,7 +180,7 @@ def discover_sleeper_lineage(
 
 
 def _load_existing_manifests(repo_root: Path) -> dict[str, dict]:
-    league_root = repo_root / DATA_SOURCE_ROOT / "leagues"
+    league_root = league_source_dir(repo_root)
     result: dict[str, dict] = {}
     if not league_root.exists():
         return result
@@ -389,7 +389,7 @@ def sync_bootstrap(
         raw_outputs.append((base / "league.metadata.json", _raw_metadata(instance)))
 
     raw_changed = sum(write_json_if_changed(path, value) for path, value in raw_outputs)
-    manifest_path = repo_root / DATA_SOURCE_ROOT / "leagues" / bootstrap.canonical_league_id / "manifest.json"
+    manifest_path = league_source_dir(repo_root) / bootstrap.canonical_league_id / "manifest.json"
     manifest_changed = write_json_if_changed(manifest_path, manifest)
     return {
         "CanonicalLeagueID": bootstrap.canonical_league_id,

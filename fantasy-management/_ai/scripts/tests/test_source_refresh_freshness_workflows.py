@@ -37,6 +37,8 @@ class SourceRefreshFreshnessWorkflowTests(unittest.TestCase):
         providers_job = workflow.split("  providers:\n", 1)[1].split("\n  materialize:\n", 1)[0]
 
         self.assertIn("write_source_refresh_heartbeat.py", providers_job)
+        self.assertIn('--run-id "${{ github.run_id }}"', providers_job)
+        self.assertIn('--run-attempt "${{ github.run_attempt }}"', providers_job)
         self.assertLess(
             providers_job.index("write_source_refresh_heartbeat.py"),
             providers_job.index("Commit and push updates"),
@@ -50,6 +52,14 @@ class SourceRefreshFreshnessWorkflowTests(unittest.TestCase):
                     else "fantasy-management/sources/refresh-status"
                 )
                 self.assertIn(f"{heartbeat_dir}/{heartbeat_file}", providers_job)
+
+    def test_ffc_heartbeat_witness_is_in_existing_provider_publication_scope(self) -> None:
+        workflow = self._read(self.FM_DAILY)
+        ffc = workflow.split("          - id: ffc-adp\n", 1)[1].split("          - id: fftoday\n", 1)[0]
+        self.assertIn("quality_observation: data-source/providers/fantasy-football-calculator/observation.json", ffc)
+        self.assertIn('--quality-observation "${{ matrix.quality_observation }}"', workflow)
+        self.assertIn("data-source/providers/fantasy-football-calculator\n", ffc)
+        self.assertIn("data-source/market/_status/fantasy-football-calculator.json", ffc)
 
     def test_source_workflows_use_shared_race_safe_publisher(self) -> None:
         workflow = self._read(self.FM_DAILY)
@@ -70,6 +80,9 @@ class SourceRefreshFreshnessWorkflowTests(unittest.TestCase):
         self.assertEqual(target["eventType"], "scheduler-fm-daily")
         self.assertEqual(target["timezone"], "Europe/Berlin")
         self.assertEqual(target["cron"], ["20 5 * * *"])
+        gate = json.loads(self._read("fantasy-management/automation/source-freshness-gate.json"))
+        self.assertEqual("05:20", gate["morning_cycle"]["refresh_target_time"])
+        self.assertIsNone(gate["morning_cycle"]["catch_up_time"])
         self.assertEqual(target["satisfyingEvents"], ["repository_dispatch", "workflow_dispatch"])
         self.assertIn("- scheduler-fm-daily", workflow)
         self.assertNotIn("\n  schedule:\n", workflow)
@@ -115,9 +128,12 @@ class SourceRefreshFreshnessWorkflowTests(unittest.TestCase):
         self.assertIn("if: ${{ github.event_name != 'push' }}", workflow)
         self.assertGreaterEqual(workflow.count("github.event_name != 'pull_request'"), 4)
         self.assertIn(
-            'run-name: "FM • Pipeline • Daily • ${{ github.event.head_commit.message || github.event.pull_request.title || github.event_name }}"',
+            "name: Pipeline • FM Daily",
             workflow,
         )
+        self.assertIn("run-name: \"${{ format('Pipeline • FM Daily · {0}'", workflow)
+        # Owner decision 2026-12-22: push runs show the commit message after the name.
+        self.assertIn("github.event.head_commit.message", workflow.split("\njobs:")[0])
 
     def test_league_app_workflow_has_no_fantasy_management_dependency(self) -> None:
         # This is a cross-context invariant: FM may consume League app data, not own its producer.

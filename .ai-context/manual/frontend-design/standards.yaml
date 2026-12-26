@@ -149,3 +149,25 @@ standards:
       method: Inspect player image usage in templates.
       evidence: Only the listed large-portrait surfaces use PictureLarge with a Picture fallback; all other surfaces bind Picture; no template builds or rewrites image URLs.
     references: ["#436", "#913", "#917"]
+  - id: FDS-012
+    level: MUST
+    scope: season-bound fantasy-team references that open Team Detail
+    rule: Show the team identity of that season (name, abbreviation, logo) from the shared season lookup and make the reference interactive through the central season rule only. The current season always opens Team Detail; an earlier season opens it only when the same TeamID was held by the same manager then and now. A rename alone never blocks the link. Do not implement this rule locally.
+    rationale: Historical roster IDs are not franchise IDs, so a reused ID could open an unrelated team; the central rule keeps every surface consistent and a renamed team linkable.
+    review:
+      method: Inspect season-bound team references (journeys, archives, standings, drafts).
+      evidence: They use app-team-identity or the team-link directive with a season, or call canOpenTeamForSeason; no surface shows today's name for an earlier season.
+    exceptions:
+      - Cross-season views (Rivalry, All-Time, Team Detail) use the current identity.
+    references: ["#593", "#774", "#777"]
+  - id: FDS-013
+    level: SHOULD
+    scope: surfaces rendering a player identity
+    rule: Use the shared app-player-identity component. A player missing from Players.json but known by reference opens the reduced Player Detail (identity fields and Moves timeline) instead of being non-interactive.
+    rationale: One component keeps drilldown and fallbacks predictable and avoids inline variants.
+    review:
+      method: Inspect player identity renderings.
+      evidence: Player identities use app-player-identity; unresolved players open the reduced detail.
+    exceptions:
+      - Dense summary surfaces may use one explicit parent target (see FDS-007).
+    references: ["#593"]

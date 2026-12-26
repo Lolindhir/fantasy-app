@@ -4,6 +4,9 @@ import type { DecisionWindowGame } from '../../../core/models/decision-window.mo
 import type { NFLTeam } from '../../../core/models/player.models';
 import { findNflTeam } from '../../utils/nfl-team-key.util';
 
+/** Structural subset so decision-window games and fantasy game-context games both render. */
+export type NflMatchupTeams = Pick<DecisionWindowGame, 'AwayTeamID' | 'AwayTeamAbbr' | 'HomeTeamID' | 'HomeTeamAbbr'>;
+
 @Component({
   selector: 'app-team-lineup-matchup',
   standalone: true,
@@ -11,7 +14,7 @@ import { findNflTeam } from '../../utils/nfl-team-key.util';
   styleUrl: './team-lineup-matchup.scss'
 })
 export class TeamLineupMatchupComponent {
-  @Input({ required: true }) game!: DecisionWindowGame;
+  @Input({ required: true }) game!: NflMatchupTeams;
   @Input() nflTeams: NFLTeam[] = [];
 
   get awayAbbr(): string {

@@ -1,7 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-Import-Module "$PSScriptRoot\utils\league\CanonicalLeagueCoreUtils.psm1" -Force
-Import-Module "$PSScriptRoot\utils\league\CanonicalPlayoffUtils.psm1" -Force
+Import-Module "$PSScriptRoot\utils\league\LeagueCoreProductUtils.psm1" -Force
 Import-Module "$PSScriptRoot\utils\league\StandingUtils.psm1" -Force
 Import-Module "$PSScriptRoot\utils\league\TeamDraftPickUtils.psm1" -Force
 Import-Module "$PSScriptRoot\utils\general\AvatarUtils.psm1" -Force
@@ -56,16 +55,15 @@ Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Matchups
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "ConvertTo-LeagueMatchupSnapshot") -Expected 0 -Message "RequestLeague still builds the legacy League.Matchups snapshot."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Update-MatchupHistoryReadModels") -Expected 0 -Message "RequestLeague regenerates the Matchups history; the weekly RequestHistoricalAppReadModels owns it (Issue 1189)."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "FantasyGameContextHistory") -Expected 0 -Message "RequestLeague still carries the FantasyGameContext history writer (Issue 1189)."
-Assert-True -Condition $requestLeague.Contains("CanonicalLeagueCoreUtils.psm1") -Message "RequestLeague does not import the canonical League Core consumer."
-Assert-True -Condition $requestLeague.Contains("CanonicalPlayoffUtils.psm1") -Message "RequestLeague does not import the canonical Playoff consumer."
+Assert-True -Condition $requestLeague.Contains("LeagueCoreProductUtils.psm1") -Message "RequestLeague does not import the league-core product consumer."
+Assert-True -Condition (-not $requestLeague.Contains("CanonicalLeagueCoreUtils.psm1")) -Message "RequestLeague still imports the retired canonical League Core reader (ADR-121)."
+Assert-True -Condition (-not $requestLeague.Contains("CanonicalPlayoffUtils.psm1")) -Message "RequestLeague still imports the retired canonical Playoff reader (ADR-121)."
 Assert-True -Condition (-not $requestLeague.Contains("CanonicalMatchupUtils.psm1")) -Message "RequestLeague still imports the canonical current Matchup consumer; Matchups and FantasyGameContext come from tools/matchup_context_app_publish.py (ADR-075)."
 Assert-True -Condition (-not $requestLeague.Contains("\utils\league\PlayoffUtils.psm1")) -Message "RequestLeague still imports the legacy live Playoff adapter."
-Assert-True -Condition $requestLeague.Contains("Get-CanonicalCurrentLeagueRaw -CanonicalLeagueID `$CanonicalLeagueID") -Message "RequestLeague does not use canonical current League metadata/settings."
-Assert-True -Condition $requestLeague.Contains("Get-CanonicalCurrentTeamsForLeague -CanonicalLeagueID `$CanonicalLeagueID") -Message "RequestLeague does not use canonical current Members/Rosters team data."
+Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-LeagueCoreProduct") -Expected 1 -Message "RequestLeague must read League, Teams and Playoffs through exactly one league-core product call."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-LeagueRaw") -Expected 0 -Message "RequestLeague still performs a direct current League provider read."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-TeamsForLeague") -Expected 0 -Message "RequestLeague still performs the legacy current Teams provider read."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-Playoffs") -Expected 0 -Message "RequestLeague still performs the legacy live Playoffs read."
-Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-CanonicalCurrentPlayoffs") -Expected 1 -Message "RequestLeague must use exactly one canonical current Playoffs read."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-FgcCurrentMatchupLoad") -Expected 0 -Message "RequestLeague still performs the legacy live current-matchup provider read after the 6O cutover."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-CanonicalCurrentMatchupLoad") -Expected 0 -Message "RequestLeague still reads the current matchups; the matchup context function owns them (ADR-075)."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "New-MatchupSeasonReadModel") -Expected 0 -Message "RequestLeague still builds the Matchups read model (ADR-075)."
@@ -92,73 +90,41 @@ foreach ($consumerName in @("RequestLeague.ps1")) {
     Assert-True -Condition (-not $consumerText.Contains("StandingsFile")) -Message "$consumerName still reads the rendered Standings.json."
 }
 
-$avatarCompareOld = [PSCustomObject]@{
-    Place = 1; TeamID = 3; Owner = "FloDHL99"; OwnerAvatar = "owner.png"; TeamName = "Just Bill"; TeamAvatar = "historical.png";
-    PlaceType = "Winner"; PlaceOrdinal = "1st"; PlaceCumulative = $null; PlaceAverage = $null; Championships = $null; RunnerUps = $null; Thirds = $null
-}
-$avatarCompareNew = $avatarCompareOld.PSObject.Copy()
-$avatarCompareNew.TeamAvatar = "changed.png"
-Assert-True -Condition (Compare-PlayoffStandings -oldPlayoffs @($avatarCompareOld) -newPlayoffs @($avatarCompareNew)) -Message "Playoff change detection ignores historical TeamAvatar changes."
-Assert-True -Condition $requestLeague.Contains("'LeagueIDPrevious'") -Message "RequestLeague change detection does not track LeagueIDPrevious."
-Assert-True -Condition $requestLeague.Contains("@('Settings','ScoringType','Playoffs')") -Message "RequestLeague change detection does not track canonical Settings, ScoringType and Playoffs structurally."
-Assert-True -Condition $requestLeague.Contains("ConvertTo-Json -Depth 10 -Compress") -Message "RequestLeague canonical structured comparison is not structural."
-Assert-True -Condition $requestLeague.Contains('Compare-CurrentStandingWeeks') -Message "League change detection must use the tested central Weeks comparator."
-Assert-True -Condition $requestLeague.Contains('Compare-AllTimeStandingExtensions') -Message "League change detection must compare centrally generated AllTime extensions."
+# League.json change detection covers the complete published content (Issue #1572, L7): no hand-maintained field list.
+Import-Module "$PSScriptRoot\utils\general\FileUtils.psm1" -Force
+Assert-True -Condition $requestLeague.Contains('Test-JsonContentChanged') -Message "RequestLeague must detect changes with the whole-content comparator."
+Assert-True -Condition (-not $requestLeague.Contains('function Get-Compare')) -Message "RequestLeague must not carry a fixed-field comparator."
+Assert-True -Condition (-not $requestLeague.Contains("'LeagueIDPrevious'")) -Message "RequestLeague must not carry a fixed field list."
+Assert-True -Condition (-not $requestLeague.Contains('Resolve-LeagueWeekState')) -Message "RequestLeague must take week boundaries from the lifecycle result."
+Assert-True -Condition (-not $requestLeague.Contains('playoff_week_start')) -Message "RequestLeague must not re-derive PlayoffStartWeek from provider settings."
 
-# Runtime coverage: a second identical publication must stay a no-op, while
-# the initial Weeks[] exposure, a revised streak and an additional completed
-# week must all trigger League.json's semantic update.
-$week1 = [PSCustomObject]@{ Week = 1; Teams = @([PSCustomObject]@{
-    TeamID = 1; Place = 1; Wins = 1; Losses = 0; Ties = 0; Points = 120.5; PointsAgainst = 91.1; Streak = '1W'
-}) }
-$oldStandings = [PSCustomObject]@{
-    Season = '2026'
-    Standings = @([PSCustomObject]@{ Season = '2026'; RegularSeason = @() })
+$publishedLike = [PSCustomObject]@{
+    Season = '2026'; Status = 'In-Season'
+    Teams = @([PSCustomObject]@{ TeamID = 1; Roster = @('a', 'b'); Placements = [PSCustomObject]@{ Current = [PSCustomObject]@{ Place = 1; Points = 120.5 } } })
+    Standings = @([PSCustomObject]@{ Season = '2026'; Weeks = @([PSCustomObject]@{ Week = 1; Teams = @([PSCustomObject]@{ TeamID = 1; Streak = '1W' }) }) })
 }
-$newStandings = [PSCustomObject]@{
-    Season = '2026'
-    Standings = @([PSCustomObject]@{ Season = '2026'; RegularSeason = @(); Weeks = @($week1) })
+$oldFileData = $publishedLike | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+
+# Identical content, and a different key order in memory (hashtables enumerate in process-dependent order), is a no-op.
+$sameInMemory = @{
+    Standings = @(@{ Weeks = @(@{ Teams = @(@{ Streak = '1W'; TeamID = 1 }); Week = 1 }); Season = '2026' })
+    Teams = @(@{ Placements = @{ Current = @{ Points = 120.5; Place = 1 } }; Roster = @('a', 'b'); TeamID = 1 })
+    Status = 'In-Season'; Season = '2026'
 }
-Assert-True -Condition (Compare-CurrentStandingWeeks -OldLeague $oldStandings -NewLeague $newStandings) -Message "Missing old Weeks must force publication."
-$unchangedStandings = $newStandings | ConvertTo-Json -Depth 12 | ConvertFrom-Json
-Assert-True -Condition (-not (Compare-CurrentStandingWeeks -OldLeague $newStandings -NewLeague $unchangedStandings)) -Message "Semantically identical Weeks must be a no-op."
-$unchangedStandings.Standings[0].Weeks[0].Teams[0].Streak = '2W'
-Assert-True -Condition (Compare-CurrentStandingWeeks -OldLeague $newStandings -NewLeague $unchangedStandings) -Message "Updated weekly streak must force publication."
-$unchangedStandings = $newStandings | ConvertTo-Json -Depth 12 | ConvertFrom-Json
-$unchangedStandings.Standings[0].Weeks = @($week1, [PSCustomObject]@{ Week = 2; Teams = @() })
-Assert-True -Condition (Compare-CurrentStandingWeeks -OldLeague $newStandings -NewLeague $unchangedStandings) -Message "New completed week must force publication."
+Assert-True -Condition (-not (Test-JsonContentChanged -OldData $oldFileData -NewData $sameInMemory)) -Message "Identical content must be a semantic no-op regardless of key order."
+Assert-True -Condition (-not (Test-JsonContentChanged -OldData $oldFileData -NewData $publishedLike)) -Message "Parsed copy of the same content must be a no-op."
 
-
-
-# AllTime-only generated consumer extensions must be compared separately: a
-# new AwardLegend alone must publish League.json; same inputs remain a no-op.
-$extensionOld = [PSCustomObject]@{
-    Season = "2026"
-    Standings = @([PSCustomObject]@{
-        Season = "AllTime"
-        LegacyHighlights = @([PSCustomObject]@{ Key = "PodiumMachine"; TeamID = 3; Count = 2 })
-    })
-}
-$extensionCopy = $extensionOld | ConvertTo-Json -Depth 10 | ConvertFrom-Json
-Assert-True -Condition (-not (Compare-AllTimeStandingExtensions -OldLeague $extensionOld -NewLeague $extensionCopy)) -Message "Identical AllTime extensions must be a semantic no-op."
-$extensionCopy.Standings[0] | Add-Member -NotePropertyName "AwardLegend" -NotePropertyValue @(
-    [PSCustomObject]@{ Key = "RegularSeason"; Occurrences = 14 }
-)
-Assert-True -Condition (Compare-AllTimeStandingExtensions -OldLeague $extensionOld -NewLeague $extensionCopy) -Message "New AllTime AwardLegend must force League publication."
-$extensionOld = $extensionCopy | ConvertTo-Json -Depth 10 | ConvertFrom-Json
-$extensionCopy = $extensionOld | ConvertTo-Json -Depth 10 | ConvertFrom-Json
-Assert-True -Condition (-not (Compare-AllTimeStandingExtensions -OldLeague $extensionOld -NewLeague $extensionCopy)) -Message "Unchanged AllTime AwardLegend must not republish League."
-$extensionCopy.Standings[0].AwardLegend[0].Occurrences = 15
-Assert-True -Condition (Compare-AllTimeStandingExtensions -OldLeague $extensionOld -NewLeague $extensionCopy) -Message "Changed historical award occurrence must republish League."
-$extensionCopy = $extensionOld | ConvertTo-Json -Depth 10 | ConvertFrom-Json
-$extensionCopy.Standings[0].LegacyHighlights[0].Count = 3
-Assert-True -Condition (Compare-AllTimeStandingExtensions -OldLeague $extensionOld -NewLeague $extensionCopy) -Message "Changed podium count must republish League."
-$extensionCopy = $extensionOld | ConvertTo-Json -Depth 10 | ConvertFrom-Json
-$extensionCopy.Standings[0].LegacyHighlights = @()
-Assert-True -Condition (Compare-AllTimeStandingExtensions -OldLeague $extensionOld -NewLeague $extensionCopy) -Message "Removing AllTime highlight must republish League."
-$extensionCopy = $extensionOld | ConvertTo-Json -Depth 10 | ConvertFrom-Json
-$extensionCopy.Standings[0].AwardLegend = @()
-Assert-True -Condition (Compare-AllTimeStandingExtensions -OldLeague $extensionOld -NewLeague $extensionCopy) -Message "Removing AllTime award legend must republish League."
+# Any content change, including a field no list ever named, must publish.
+$changed = $publishedLike | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+$changed.Standings[0].Weeks[0].Teams[0].Streak = '2W'
+Assert-True -Condition (Test-JsonContentChanged -OldData $oldFileData -NewData $changed) -Message "Nested value change must publish."
+$withNewField = $publishedLike | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+$withNewField | Add-Member -NotePropertyName 'BrandNewField' -NotePropertyValue 7
+Assert-True -Condition (Test-JsonContentChanged -OldData $oldFileData -NewData $withNewField) -Message "A newly added field must publish."
+$reordered = $publishedLike | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+$reordered.Teams[0].Roster = @('b', 'a')
+Assert-True -Condition (Test-JsonContentChanged -OldData $oldFileData -NewData $reordered) -Message "Array order is content and must publish."
+Assert-True -Condition (Test-JsonContentChanged -OldData $null -NewData $publishedLike) -Message "Missing old file must publish."
 
 function ConvertTo-StandingsComparableValue {
     param([AllowNull()]$Value)
@@ -208,13 +174,6 @@ function Assert-StandingsJsonEqual {
 
 # Current League Core must reconstruct the source-owned League/Team inputs
 # from canonical data without performing direct provider reads.
-$canonicalLeagueCoreUtils = Get-Content "$PSScriptRoot\utils\league\CanonicalLeagueCoreUtils.psm1" -Raw
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Get-LeagueRaw")) -Message "Canonical League Core shadow performs a legacy league read."
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Get-Teams")) -Message "Canonical League Core shadow performs a legacy team read."
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Get-SleeperMembers")) -Message "Canonical League Core shadow performs a direct Sleeper member read."
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Get-SleeperRosters")) -Message "Canonical League Core shadow performs a direct Sleeper roster read."
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Invoke-RestMethod")) -Message "Canonical League Core shadow performs a direct HTTP read."
-
 $publishedLeague = Get-Content (Get-Config).LeagueFile -Raw | ConvertFrom-Json
 $canonicalLeagueId = [string](Get-Config).CanonicalLeagueID
 
@@ -281,21 +240,11 @@ try {
 finally {
     Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
 }
-$canonicalLeagueCoreShadow = Get-CanonicalCurrentLeagueCoreShadow -CanonicalLeagueID $canonicalLeagueId
-# Implicit metadata default must reproduce every explicit canonical League Core input.
-Assert-StandingsJsonEqual -Actual (Get-CanonicalCurrentLeagueCoreShadow) -Expected $canonicalLeagueCoreShadow -Message "Default League Core shadow mismatch."
-Assert-StandingsJsonEqual -Actual (Get-CanonicalCurrentLeagueRaw) -Expected $canonicalLeagueCoreShadow.League -Message "Default current League raw mismatch."
-Assert-StandingsJsonEqual -Actual (Get-CanonicalCurrentTeamsForLeague) -Expected $canonicalLeagueCoreShadow.Teams -Message "Default current teams mismatch."
-Assert-StandingsJsonEqual -Actual (Get-CanonicalLeagueSeasonLeagues) -Expected (Get-CanonicalLeagueSeasonLeagues -CanonicalLeagueID $canonicalLeagueId) -Message "Default historical League seasons mismatch."
+# The persisted league-core family (joined with league-rosters and league-teams) must reproduce the published League read model.
+$repoRootForCore = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$canonicalLeagueCoreShadow = Get-LeagueCoreProduct -CanonicalLeagueID $canonicalLeagueId -Season ([int](Get-Config).LeagueYear) -RepoRoot $repoRootForCore
+$canonicalPlayoffs = $canonicalLeagueCoreShadow.Playoffs
 
-$canonicalPlayoffUtils = Get-Content "$PSScriptRoot\utils\league\CanonicalPlayoffUtils.psm1" -Raw
-Assert-True -Condition (-not $canonicalPlayoffUtils.Contains("Get-SleeperWinnersBracket")) -Message "Canonical Playoff shadow performs a live Sleeper winners-bracket read."
-Assert-True -Condition (-not $canonicalPlayoffUtils.Contains("Get-SleeperLosersBracket")) -Message "Canonical Playoff shadow performs a live Sleeper losers-bracket read."
-Assert-True -Condition (-not $canonicalPlayoffUtils.Contains("Get-Playoffs")) -Message "Canonical Playoff shadow delegates to the legacy live Playoff adapter."
-Assert-True -Condition (-not $canonicalPlayoffUtils.Contains("Invoke-RestMethod")) -Message "Canonical Playoff shadow performs a direct HTTP read."
-
-$canonicalPlayoffs = Get-CanonicalCurrentPlayoffs -CanonicalLeagueID $canonicalLeagueId
-Assert-StandingsJsonEqual -Actual (Get-CanonicalCurrentPlayoffs) -Expected $canonicalPlayoffs -Message "Default current Playoff mismatch."
 Assert-StandingsJsonEqual -Actual $canonicalPlayoffs -Expected $publishedLeague.Playoffs -Message "Canonical current Playoff shadow differs from published League.json::Playoffs."
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -306,6 +255,8 @@ $rawWinners = @((Get-Content $rawWinnersPath -Raw | ConvertFrom-Json))
 $rawLosers = @((Get-Content $rawLosersPath -Raw | ConvertFrom-Json))
 $shadowWinners = @($canonicalPlayoffs.WinnersBracket)
 $shadowLosers = @($canonicalPlayoffs.LosersBracket)
+# A one-element bracket must stay a JSON array (ConvertFrom-Json unrolls it, League.json needs the array shape).
+Assert-True -Condition (($canonicalPlayoffs.WinnersBracket -is [array]) -and ($canonicalPlayoffs.LosersBracket -is [array])) -Message "League core brackets must be arrays, also with a single game."
 Assert-StandingsJsonEqual -Actual $shadowWinners -Expected $rawWinners -Message "Canonical current winners bracket does not reconstruct raw Sleeper routing."
 Assert-StandingsJsonEqual -Actual $shadowLosers -Expected $rawLosers -Message "Canonical current losers bracket does not reconstruct raw Sleeper routing."
 
@@ -365,9 +316,9 @@ $publishedCoreTeams = @(
 Assert-Equal -Actual $canonicalCoreTeams.Count -Expected $publishedCoreTeams.Count -Message "Canonical League Core team count differs from published League.json."
 Assert-StandingsJsonEqual -Actual $canonicalCoreTeams -Expected $publishedCoreTeams -Message "Canonical League Core team-source parity failed."
 
-$weeklyWorkflow = Get-Content "$PSScriptRoot\..\..\.github\workflows\update-transactions.yml" -Raw
-Assert-True -Condition ($weeklyWorkflow.Contains('tools/matchup_context_app_publish.py write --scope history')) -Message "The weekly update-transactions run does not regenerate the historical App read models (Issue 1189, ADR-075)."
-Assert-True -Condition ($weeklyWorkflow.Contains('tools/weekly_recaps_app_publish.py write --scope history')) -Message "The weekly update-transactions run does not regenerate the historical WeeklyRecaps (Issue 1199 section 4)."
+$weeklyWorkflow = Get-Content "$PSScriptRoot\..\..\.github\workflows\update-history.yml" -Raw
+Assert-True -Condition ($weeklyWorkflow.Contains('tools/matchup_context_app_publish.py write --scope history')) -Message "The weekly update-history run does not regenerate the historical App read models (Issue 1189, ADR-075)."
+Assert-True -Condition ($weeklyWorkflow.Contains('tools/weekly_recaps_app_publish.py write --scope history')) -Message "The weekly update-history run does not regenerate the historical WeeklyRecaps (Issue 1199 section 4)."
 Assert-True -Condition $leagueLiveWorkflow.Contains('tools/weekly_recaps_app_publish.py write') -Message "League Live does not publish WeeklyRecaps from the computed recap function (Issue 1199 section 4)."
 $requestLeaguePublicationText = Get-Content (Join-Path $PSScriptRoot "RequestLeaguePublication.ps1") -Raw
 Assert-True -Condition (-not $requestLeaguePublicationText.Contains("RequestWeeklyRecaps.ps1")) -Message "RequestLeaguePublication still calls the PowerShell WeeklyRecaps generator (Issue 1199 section 4)."

@@ -1,0 +1,27 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 2021
+architectureDecision: ADR-116
+implementationState: 'Issue #2021: product, materializer, contract and Fast tests. The PlayerWeekFantasy App publisher and the matchup-context materializer read the persisted bridge instead of the canonical identities and the Sleeper platform snapshot.'
+
+purpose: >
+  Define the Shared Derived Data product PlayerIdBridge: the active mapping from CanonicalPlayerID to the Sleeper player_id (the App player key) for
+  every person that has an active Sleeper ID, including players who appear in no league matchup (free agents). Consumers resolved the bridge themselves
+  from canonical identities and the Sleeper platform snapshot, which kept them on the consumer-role-gate exception list.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-114, ADR-116]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/player-id-bridge/<CanonicalLeagueID>.json
+  owner:
+    builder: tools/derived_data_lib/player_week_fantasy_view.py build_identity_bridge (unchanged, pure)
+    reader: tools/derived_data_lib/player_id_bridge.py load_bridge (read-free, reads only the product)
+    materializer: tools/derived_data.py materialize --product player-id-bridge
+    tests: tools/tests/test_player_id_bridge_product.py
+  rules:
+    - The identity is league independent; the file exists once per league only to follow the uniform per-league product wiring and is identical for every league.
+    - Bridge is CanonicalPlayerID to Sleeper player_id, sorted; Inputs carries the SHA-256 of the canonical identities and of the Sleeper platform snapshot that were read.
+    - The builder keeps its fail-closed checks (duplicate canonical ID, duplicate active Sleeper link, identity versus platform disagreement); a violation writes nothing.
+    - A reader fails closed when the product is missing or has another schema; an unmapped person stays unmapped (PlayerID null), never guessed.
+    - The document is deterministic from persisted inputs, has no clock and is written only on a byte difference.
+    - Freshness - the existing writers league-live.yml and update-history.yml materialize it before every consumer, so a changed identity or platform snapshot reaches the consumers with the next run.

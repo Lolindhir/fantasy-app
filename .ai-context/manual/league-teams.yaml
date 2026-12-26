@@ -1,0 +1,65 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 774
+architectureDecision: ADR-098
+implementationState: 'Issue #774 steps 1 and 2: product, materializer, contract and Fast tests (parity with League.json for the current season); App file public/data/TeamSeasons.json (the product document unchanged, written by tools/team_seasons_app_publish.py in league-live.yml and update-history.yml) and the frontend lookup TeamSeasonLookup (src/app/shared/services/team-season.service.ts, lookup by Season and TeamID, neutral default logo for a missing season logo, no derivation). Step 3 (frontend consumers show the identity of their season) is merged. Step 4: League.json (tools/league_core.py joins the league-core, league-rosters and league-teams products; formerly CanonicalLeagueCoreUtils.psm1) and the standings loader (tools/league_standings_sources.py) take name, abbreviation and logos from the single implementation (tools/league_teams.py season, league_teams.team_name); the duplicate PowerShell/Python copies are removed.'
+
+purpose: >
+  Define the Shared Derived Data product LeagueTeams: the identity of every fantasy team in every season of a league, with the manager fields and the
+  fantasy-team fields strictly separated. Before this product no data product owned the team identity per season; weekly recaps, matchups, awards,
+  drafts and transactions resolved their TeamIDs against the current League.json teams, so older seasons showed today's name and logo.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-089, ADR-098]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/league-teams/<CanonicalLeagueID>.json
+  owner:
+    function: tools/derived_data_lib/league_teams.py resolve(repo_root, CanonicalLeagueID)
+    rules: tools/derived_data_lib/league_teams.py (team_name, team_abbreviation, sleeper_avatar_url) is the only implementation of the name and abbreviation rule
+    materializer: tools/derived_data.py materialize --product league-teams
+    tests: tools/tests/test_league_teams.py
+  rules:
+    - SeasonIndex.LeagueSettings (ScoringSettings, RosterPositions, Settings with taxi_slots and reserve_slots) is the single owner of the league lineup structure and slot counts for consumers (Fantasy Management reads them through canonical_league_ownership.load_league_rules, Issue #2021); league-lifecycle-facts carries only the lifecycle inputs and no second copy of these fields for consumers.
+    - The product is consumer-neutral and has one file per league with every manifest season (a season is a snapshot, not a model run).
+    - Inputs are only data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/members.json and rosters.json plus the league manifest. No public/data file is an input.
+    - A season row is a snapshot of that season's canonical Sleeper members and rosters. A later name, logo or manager is never projected into an older season; a missing season logo stays null and is never replaced by the current logo.
+    - Manager fields (OwnerID, Owner, OwnerAvatar) and fantasy-team fields (TeamName, TeamNameSource, TeamAbbr, TeamAvatar) are separate. There is no mixed Avatar field; the manager avatar is never a fallback for the team logo.
+    - The name rule and the abbreviation rule keep their previous content (formerly CanonicalLeagueCoreUtils.psm1, TeamUtils.psm1 and the standings loader); only their implementation is unified and the duplicates are removed (Issue #774 step 4).
+    - Presentation defaults (neutral default team logo, display fallbacks) belong to the consumer; the product keeps null for missing values.
+    - Stats > Weekly resolves historical matchup participants through TeamSeasonLookup for the selected season. Missing identity shows only a neutral team ID, not today's name or logo. Historical detail navigation requires a matching canonical member for the current team ID; it does not assert franchise continuity (#777).
+    - TeamID is the provider roster ID like in standings and rivalry. Franchise continuity and ownership history across seasons stay with Issue #777.
+
+identity:
+  fileTuple: [CanonicalLeagueID]
+  teamKey: Season + TeamID (provider roster ID); CanonicalLeagueRosterID and CanonicalLeagueMemberID are carried for canonical joins.
+  invalidation: any change of the season's canonical members.json or rosters.json, or of the name or abbreviation rule (a rule change is a code change plus a full rematerialization).
+
+contract:
+  version: 1
+  rootShape: |
+    {
+      "SchemaVersion": 1, "Product": "league-teams", "CanonicalLeagueID": "<id>", "CurrentSeason": "<season>",
+      "Seasons": [ { "Season": "<season>", "Teams": [ {
+        "TeamID": <provider roster id>, "CanonicalLeagueRosterID": "...", "CanonicalLeagueMemberID": "...",
+        "OwnerID": "<provider user id>", "Owner": "<display name>", "OwnerAvatar": "<url>"|null,
+        "TeamName": "<name>", "TeamNameSource": "provider"|"owner-fallback", "TeamAbbr": "<abbr>", "TeamAvatar": "<url>"|null } ] } ]
+    }
+  order: Seasons ascending, Teams by TeamID.
+  nflTeamsOwnership: NflTeams is an unchanged delivery copy of the canonical team registry (owner stays data-canonical/nfl/teams.json); it is not part of the fantasy-team identity, has no derivation or own rules. Dependency - league-teams materialization (league-live, fail-closed, first in the command) now also needs teams.json; a missing file blocks the tick. A teams.json change reaches the product with the next league-live tick (up to about ten minutes). A missing WeekStructure is an error, not an empty value. If more consumers need the registry, a small product of its own is cleaner.
+  leagueSettings: additive per season row LeagueSettings (ScoringSettings, RosterPositions, Settings - unchanged copy of the canonical league.json facts, nullable when the season file is missing; Issue #2021). Read through tools/league_season_index.py league_settings and, for Fantasy Management scripts, from the same product document. Owner stays data-canonical league.json; no derivation. Same lag as the rest of the index.
+  seasonIndex: additive top-level SeasonIndex (CanonicalLeagueID, Provider, CurrentCanonicalLeagueSeasonID, CurrentProviderLeagueID, Seasons with manifest entries and provider Status per season; Issue #2021). Per season row additionally WeekStructure (canonical league-season week structure, nullable) and top-level NflTeams (NFL team registry rows with aliases, read through tools/league_season_index.py week_structure and team_registry; NFL schedule App publisher, Issue #2021). Single reader tools/league_season_index.py, fail-closed when missing or stale. Lag note - at a season change the index follows the league-live tick, up to about ten minutes.
+  nameRule: the provider team name (trimmed); without one "Team <Owner>" with TeamNameSource owner-fallback.
+  abbreviationRule: one word the first three letters, two words the first two letters plus the second initial, more words up to three initials; the words "team" and "the" are ignored; without a name T<TeamID> (two digits) or TBD.
+  failClosed: a roster referencing an unknown member, an owner mapping that differs from the member, duplicate member or roster IDs, a missing Sleeper mapping or a missing display name stop the build.
+
+writers:
+  - workflow: .github/workflows/league-live.yml
+    scope: fail-closed and first in the publication command (Issue #2021, publishers read its SeasonIndex), prefix data-derived/league-teams added to the existing rebuild-and-retry publication
+  - workflow: .github/workflows/update-history.yml
+    scope: weekly, prefix data-derived/league-teams added to the existing rebuild-and-retry publication
+rollback: remove the prefix and the materializer call from both workflows and delete data-derived/league-teams.
+
+validation:
+  tests: tools/tests/test_league_teams.py
+  parity: the current season equals the name, abbreviation, logos and manager of League.json (test_current_season_equals_league_json_identity).
+  restoreProbe: tools/derived_clean_root_audit.py (product league-teams; the product is fully reproducible from data-source)

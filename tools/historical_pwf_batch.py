@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any, Sequence
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT, data_meta_dir
+from data_roots import DATA_DERIVED_ROOT, data_meta_dir, league_source_dir
 from league_metadata import list_league_ids, load_league_metadata, validate_against_manifest
 from player_week_fantasy_materialize import (
     _week_finality,
@@ -41,7 +41,7 @@ def discover_scored_weeks(
     for current_id in sorted(ids):
         if not isinstance(current_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", current_id):
             raise ValueError(f"Invalid CanonicalLeagueID: {current_id!r}")
-        manifest_path = repo_root / DATA_SOURCE_ROOT / "leagues" / current_id / "manifest.json"
+        manifest_path = league_source_dir(repo_root) / current_id / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict) or not isinstance(manifest.get("Seasons"), list):
             raise ValueError(f"Invalid league manifest: {manifest_path}")
@@ -56,7 +56,7 @@ def discover_scored_weeks(
             if selected_seasons and year not in selected_seasons:
                 continue
             found_seasons.add(year)
-            league_path = (repo_root / DATA_SOURCE_ROOT / "leagues" / current_id
+            league_path = (league_source_dir(repo_root) / current_id
                            / "seasons" / str(year) / "league.json")
             league = json.loads(league_path.read_text(encoding="utf-8"))
             bounds = league.get("WeekStructure") if isinstance(league, dict) else None

@@ -22,7 +22,10 @@ param(
         "team-week-performance",
         "nfl-games",
         "nfl-injuries",
-        "nfl-player-availability"
+        "nfl-player-availability",
+        "nfl-availability-derived",
+        "nfl-roster-membership",
+        "nfl-espn-schedule"
     )]
     [string]$Scope
 )
@@ -52,7 +55,13 @@ function Get-GeneratedDataLabel {
         "^data-derived/team-week-performance/" { return "TeamWeekPerformance derived" }
         "^data-derived/nfl-games/" { return "NFL Games derived" }
         "^data-derived/nfl-injuries/" { return "NFL Injuries derived" }
+        "^data-source/providers/espn/schedule/" { return "ESPN kickoff observations" }
+        "^data-derived/nfl-player-availability/" { return "NFL Player Availability derived" }
+        "/PlayerInjuryHistory\.json$" { return "Player injury history" }
         "^data-derived/league-standings/" { return "Standings derived" }
+        "^data-derived/season-awards/" { return "SeasonAwards derived" }
+        "^data-derived/weekly-awards/" { return "WeeklyAwards derived" }
+        "/AwardCatalog\.json$" { return "AwardCatalog" }
         "/PlayerWeekFantasy\.json$" { return "PlayerWeekFantasy" }
         "/MatchupProjections\.json$" { return "MatchupProjections" }
         "/PastSeasonsIndex\.json$" { return "Past seasons index" }

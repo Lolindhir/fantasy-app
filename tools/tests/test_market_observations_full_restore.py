@@ -36,14 +36,17 @@ def _source_only_clone(root: Path) -> Path:
 
     files = [
         Path("external-registry.json"),
-        Path("nfl/identities/provider-mappings.json"),
         Path("market/roster-activity/sleeper/latest.json"),
     ]
     for relative in files:
         destination = replica / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(original / relative, destination)
-    shutil.copytree(original / "nfl" / "schedules", replica / "nfl" / "schedules")
+    canonical_src = original.parent / "data-canonical" / "nfl" / "identities" / "provider-mappings"
+    canonical_dst = replica.parent / "data-canonical" / "nfl" / "identities" / "provider-mappings"
+    canonical_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(canonical_src, canonical_dst)
+    shutil.copytree(original.parent / "data-canonical" / "nfl" / "schedules", replica.parent / "data-canonical" / "nfl" / "schedules")
 
     datasets = load_registry(REPO_ROOT)["datasets"]
     for dataset in datasets:

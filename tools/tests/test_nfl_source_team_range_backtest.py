@@ -18,7 +18,7 @@ from historical_team_range_backtest import (  # noqa: E402
     coverage,
     last_fantasy_week,
 )
-from matchup_projection import z_for_level  # noqa: E402
+from derived_data_lib.models.team_range.v1 import z_for_level  # noqa: E402
 
 Z90 = z_for_level(0.9)
 
@@ -115,7 +115,7 @@ class CalibrationTests(unittest.TestCase):
 class LastFantasyWeekTests(unittest.TestCase):
     def _league(self, structure: dict) -> Path:
         root = Path(tempfile.mkdtemp())
-        path = root / "data-source/leagues/league-a/seasons/2025/league.json"
+        path = root / "data-canonical/leagues/league-a/seasons/2025/league.json"
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps({"WeekStructure": structure}), encoding="utf-8")
         return root

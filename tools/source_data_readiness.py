@@ -15,7 +15,8 @@ from nfl_source_data_lib.history import (
     known_unavailable_reason,
     known_unavailable_week_reason,
 )
-from data_roots import DATA_SOURCE_ROOT, data_meta_dir
+import canonical_routing
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT, data_meta_dir, league_source_dir
 from league_metadata import list_league_ids
 
 LARGE_FILE_BYTES = 5 * 1024 * 1024
@@ -53,7 +54,7 @@ def git_last_change(repo_root: Path, relative_path: str) -> str | None:
 
 
 def current_season(repo_root: Path) -> int:
-    schedules = repo_root / DATA_SOURCE_ROOT / "nfl/schedules"
+    schedules = canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET)
     values = [int(path.stem) for path in schedules.glob("*.json") if path.stem.isdigit()]
     if not values:
         raise ValueError("Cannot determine source season: no canonical schedule seasons exist")
@@ -73,7 +74,7 @@ def render_path(template: str, season: int) -> str:
 
 
 def canonical_partition_count(repo_root: Path, canonical: str, season: int) -> int:
-    root = repo_root / DATA_SOURCE_ROOT / "nfl" / canonical
+    root = repo_root / canonical_routing.family_relative_root(canonical)
     file_path = root / f"{season}.json"
     if file_path.exists():
         return 1
@@ -86,7 +87,7 @@ def canonical_partition_count(repo_root: Path, canonical: str, season: int) -> i
 
 
 def build_special_teams_fumble_historical_coverage(repo_root: Path, season: int) -> dict[str, Any]:
-    finality_path = repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json"
+    finality_path = canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)
     finality = read_json(finality_path)
     contract_errors: list[str] = []
     week_finality: dict[int, bool] = {}
@@ -141,10 +142,9 @@ def build_special_teams_fumble_historical_coverage(repo_root: Path, season: int)
     blocking_incomplete_weeks = [
         week for week in incomplete_weeks if week not in known_unavailable_week_numbers
     ]
-    season_dir = repo_root / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events" / str(season)
     partition_paths = {
         int(path.stem): path
-        for path in season_dir.glob("*.json")
+        for path in canonical_routing.week_partition_files(repo_root, canonical_routing.FUMBLE_DATASET, season)
         if path.stem.isdigit()
     }
     missing_weeks = [week for week in expected_weeks if week not in partition_paths]
@@ -319,7 +319,7 @@ def build_nfl_readiness(repo_root: Path) -> dict[str, Any]:
             "CurrentSeasonMayBeUnavailable": dataset.get("availabilityPolicy") == "current-season-may-be-unavailable",
             "Seasons": rows,
             "RawLastChange": git_last_change(repo_root, str(Path(DATA_SOURCE_ROOT) / dataset["rawPath"].replace("{season}", "*"))),
-            "CanonicalLastChange": git_last_change(repo_root, f"{DATA_SOURCE_ROOT}/nfl/{policy['canonical']}"),
+            "CanonicalLastChange": git_last_change(repo_root, canonical_routing.family_relative_root(str(policy['canonical']))),
         }
 
         if dataset_id == SPECIAL_TEAMS_FUMBLE_EVENTS_DATASET_ID:
@@ -394,8 +394,8 @@ def build_nfl_readiness(repo_root: Path) -> dict[str, Any]:
             f"{player_identity_coverage['GSISCanonicalConflictCount']} GSIS IDs map to multiple CanonicalPlayerIDs"
         )
 
-    schedule_files = sorted((repo_root / DATA_SOURCE_ROOT / "nfl/schedules").glob("*.json"))
-    finality_files = sorted((repo_root / DATA_SOURCE_ROOT / "nfl/game-finality").glob("*.json"))
+    schedule_files = sorted(canonical_routing.season_family_dir(repo_root, canonical_routing.SCHEDULE_DATASET).glob("*.json"))
+    finality_files = sorted(canonical_routing.season_family_dir(repo_root, canonical_routing.FINALITY_DATASET).glob("*.json"))
     return {
         "schemaVersion": 1,
         "CurrentSourceSeason": season_now,
@@ -430,7 +430,7 @@ def build_nfl_readiness(repo_root: Path) -> dict[str, Any]:
 
 
 def build_league_readiness(repo_root: Path) -> dict[str, Any]:
-    root = repo_root / DATA_SOURCE_ROOT / "leagues"
+    root = league_source_dir(repo_root)
     leagues = []
     failures = []
     meta_root = data_meta_dir(repo_root)
@@ -494,26 +494,33 @@ def build_league_readiness(repo_root: Path) -> dict[str, Any]:
 
 
 def build_storage_audit(repo_root: Path) -> dict[str, Any]:
-    source_root = repo_root / DATA_SOURCE_ROOT
     files = []
     total = 0
-    for path in source_root.rglob("*"):
-        if not path.is_file():
-            continue
-        size = path.stat().st_size
-        total += size
-        if size >= LARGE_FILE_BYTES:
-            files.append(
-                {
-                    "Path": str(path.relative_to(repo_root)),
-                    "Bytes": size,
-                    "LastChange": git_last_change(repo_root, str(path.relative_to(repo_root))),
-                }
-            )
+    canonical_total = 0
+    # #1618 M3b: moved partitions stay observable; data-canonical is counted separately so the
+    # established TotalSourceDataBytes keeps its meaning (data-source only).
+    for root_name in (DATA_SOURCE_ROOT, DATA_CANONICAL_ROOT):
+        for path in (repo_root / root_name).rglob("*"):
+            if not path.is_file():
+                continue
+            size = path.stat().st_size
+            if root_name == DATA_SOURCE_ROOT:
+                total += size
+            else:
+                canonical_total += size
+            if size >= LARGE_FILE_BYTES:
+                files.append(
+                    {
+                        "Path": str(path.relative_to(repo_root)),
+                        "Bytes": size,
+                        "LastChange": git_last_change(repo_root, str(path.relative_to(repo_root))),
+                    }
+                )
     files.sort(key=lambda item: (-item["Bytes"], item["Path"]))
     return {
         "schemaVersion": 1,
         "TotalSourceDataBytes": total,
+        "TotalCanonicalDataBytes": canonical_total,
         "LargeFileThresholdBytes": LARGE_FILE_BYTES,
         "LargeFiles": files,
         "LargeFileCount": len(files),

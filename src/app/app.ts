@@ -65,6 +65,14 @@ export class App implements OnInit {
             this.currentPage = 'Teams';
             break;
 
+          case '/stats':
+            this.currentPage = 'Stats';
+            break;
+
+          case '/hall-of-fame':
+            this.currentPage = 'Hall of Fame';
+            break;
+
           case '/standings':
             this.currentPage = 'Standings';
             break;

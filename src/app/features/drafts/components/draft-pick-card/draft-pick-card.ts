@@ -26,7 +26,7 @@ export class DraftPickCardComponent {
       label: this.item.pick.DisplayPick,
       currentOwner: this.item.currentOwner,
       originalOwner: this.item.originalOwner,
-      selectedPlayer: this.item.selectedPlayer,
+      selectedPlayerIdentity: this.item.selectedPlayer,
       selectedPlayerName: this.item.selectedPlayerName ?? this.item.pick.PlayerName ?? undefined,
       isTradedPick: this.item.isCurrentlyTraded,
       roundColor: this.item.roundColor
@@ -54,6 +54,6 @@ export class DraftPickCardComponent {
         || '';
     }
 
-    return this.item.currentOwner.abbr;
+    return this.item.selectedPlayerName || this.item.currentOwner.abbr;
   }
 }

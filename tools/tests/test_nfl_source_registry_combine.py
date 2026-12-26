@@ -1,14 +1,19 @@
 import csv
+import hashlib
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 REPO_ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
 
+from canonical_routing import FamilyRouting, RouteMode
+from data_roots import DATA_CANONICAL_ROOT, DATA_SOURCE_ROOT
 from nfl_source_data_lib.combine import build_combine_files
 from nfl_source_data_lib.common import (
     CANONICAL_SCHEMA_VERSION,
@@ -19,6 +24,7 @@ from nfl_source_data_lib.common import (
     planned_dataset_ids,
 )
 from nfl_source_data_lib.lifecycle import effective_partition_payload
+from nfl_source_data_lib.materialize import materialize
 
 
 COMBINE_FIELDS = [
@@ -28,10 +34,10 @@ COMBINE_FIELDS = [
 ]
 
 
-def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
+def write_csv(path: Path, rows: list[dict[str, str]], fields: list[str] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=COMBINE_FIELDS)
+        writer = csv.DictWriter(handle, fieldnames=COMBINE_FIELDS if fields is None else fields)
         writer.writeheader()
         writer.writerows(rows)
 
@@ -56,6 +62,147 @@ def combine_dataset(raw_path: Path) -> Dataset:
         "freeze-prior-seasons",
         "explicit-force",
     )
+
+
+class CombineProductionRouteTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.git("init", "-q")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
+        source = self.root / DATA_SOURCE_ROOT
+        registry = load_registry_manifest(REPO_ROOT)
+        entry = next(item for item in registry["datasets"] if item["id"] == "nflverse.combine")
+        entry = dict(entry, minimumRows=1)
+        self.raw = source / entry["rawPath"]
+        self.meta = source / entry["metadataPath"]
+        self.rows = [
+            {"season": "2024", "pfr_id": "OldPfr", "player_name": "Old"},
+            {"season": "2027", "pfr_id": "NewPfr", "player_name": "New"},
+        ]
+        self.metadata = {
+            key: entry[key] for key in ("provider", "upstream", "sourceUrl", "sourceFormat",
+                                       "kind", "refreshPolicy", "retentionPolicy", "lifecycle")
+        }
+        self.metadata.update(dataset=entry["id"], retrievedAtUtc="2027-03-01T00:00:00Z")
+        self.write_source()
+        (source / "registry.json").write_text(json.dumps({
+            "schemaVersion": REGISTRY_SCHEMA_VERSION, "datasets": [entry],
+        }))
+        self.old = self.root / DATA_CANONICAL_ROOT / "nfl/combine/2024.json"
+        self.old.parent.mkdir(parents=True)
+        self.old.write_text(json.dumps({"Season": 2024, "Finalized": True, "Records": []}))
+        self.base = self.commit()
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.root), *args]).decode().strip()
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def write_source(self):
+        write_csv(self.raw, self.rows)
+        self.metadata.update(contentHashSha256=hashlib.sha256(self.raw.read_bytes()).hexdigest(),
+                             rowCount=len(self.rows), columns=COMBINE_FIELDS)
+        self.meta.write_text(json.dumps(self.metadata))
+
+    def seed_full_shadow(self):
+        # Exercise the actual full materializer, not mocked identities or Draft.
+        source = self.root / DATA_SOURCE_ROOT
+        registry = load_registry_manifest(REPO_ROOT)
+        ids = {"nflverse.players", "nflverse.ff-player-ids",
+               "nflverse.draft-picks", "nflverse.combine"}
+        entries = [dict(item, minimumRows=1) for item in registry["datasets"]
+                   if item["id"] in ids]
+        (source / "registry.json").write_text(json.dumps({
+            "schemaVersion": REGISTRY_SCHEMA_VERSION, "datasets": entries,
+        }))
+        datasets = {item.id: item for item in load_registry(self.root)}
+
+        write_csv(datasets["nflverse.players"].raw_path, [
+            {"gsis_id": "00-1", "display_name": "Old", "pfr_id": "OldPfr",
+             "position": "WR"},
+            {"gsis_id": "00-2", "display_name": "New", "pfr_id": "NewPfr",
+             "position": "RB"},
+        ], list(datasets["nflverse.players"].required_columns))
+        write_csv(datasets["nflverse.ff-player-ids"].raw_path, [
+            {"mfl_id": "1", "gsis_id": "00-1", "sleeper_id": "S1",
+             "pfr_id": "OldPfr", "name": "Old", "draft_year": "2024",
+             "draft_round": "1", "draft_pick": "1", "draft_ovr": "1"},
+            {"mfl_id": "2", "gsis_id": "00-2", "sleeper_id": "S2",
+             "pfr_id": "NewPfr", "name": "New", "draft_year": "2027",
+             "draft_round": "1", "draft_pick": "1", "draft_ovr": "1"},
+        ], list(datasets["nflverse.ff-player-ids"].required_columns))
+        write_csv(datasets["nflverse.draft-picks"].raw_path, [
+            {"season": "2024", "round": "1", "pick": "1", "team": "ABC",
+             "gsis_id": "00-1", "pfr_player_id": "OldPfr",
+             "pfr_player_name": "Old", "position": "WR"},
+            {"season": "2027", "round": "1", "pick": "1", "team": "ABC",
+             "gsis_id": "00-2", "pfr_player_id": "NewPfr",
+             "pfr_player_name": "New", "position": "RB"},
+        ], list(datasets["nflverse.draft-picks"].required_columns))
+        players = self.root / "public/data/Players.json"
+        players.parent.mkdir(parents=True)
+        players.write_text(json.dumps([
+            {"ID": "S1", "Name": "Old", "Position": "WR"},
+            {"ID": "S2", "Name": "New", "Position": "RB"},
+        ]))
+        self.old.unlink()
+        # Baseline is the legacy (pre-M3a) layout; the shadow rehearses the move to canonical.
+        with mock.patch("nfl_source_data_lib.materialize._observation_season",
+                        return_value=2027), \
+                mock.patch("canonical_routing.COMBINE_ROUTING", FamilyRouting()):
+            materialize(self.root, datasets)
+            baseline = materialize(self.root, datasets)
+        self.assert_noop(baseline)
+        self.base = self.commit()
+        legacy = source / "nfl/combine/2024.json"
+        original = legacy.read_bytes()
+        legacy.rename(self.old)
+        self.base = self.commit()
+        self.assertEqual(original, self.old.read_bytes())
+        return datasets, FamilyRouting(RouteMode.TRANSITION, frozenset({2027})), legacy
+
+    def assert_noop(self, result):
+        for key in ("identityChanged", "providerMappingsChanged", "auditChanged"):
+            self.assertIs(result[key], False, key)
+        for key in ("draftFilesChanged", "combineFilesChanged", "phase1FilesChanged"):
+            self.assertEqual(0, result[key], key)
+
+    def test_production_route_is_canonical_and_tolerates_dirty_passes(self):
+        """#1618 M3a: the real writer reads and writes the pilot at data-canonical only.
+
+        There is no HEAD-blob pin on this path, so convergence passes and the workflow's
+        second pass may run on a tree where an earlier pass changed the accepted partition.
+        """
+        datasets, _, legacy = self.seed_full_shadow()
+        canonical_pilot = self.root / DATA_CANONICAL_ROOT / "nfl/combine/2024.json"
+        canonical_pilot.parent.mkdir(parents=True, exist_ok=True)
+        self.old.rename(canonical_pilot)
+        routing = FamilyRouting(RouteMode.TRANSITION, frozenset({2027}))
+        with mock.patch("nfl_source_data_lib.materialize._observation_season", return_value=2027), \
+                mock.patch("canonical_routing.COMBINE_ROUTING", routing):
+            # Pass 1 legitimately changes the accepted partition (dirty tree), pass 2 must still run.
+            payload = json.loads(canonical_pilot.read_text(encoding="utf-8"))
+            payload["Finalized"] = False
+            canonical_pilot.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            first = materialize(self.root, datasets)
+            second = materialize(self.root, datasets)
+            self.assertTrue(first["converged"])
+            self.assert_noop(second)
+            self.assertFalse(legacy.exists(), "production writer must not recreate the legacy route")
+            self.assertTrue(canonical_pilot.exists())
+            # A recreated legacy copy is a second route and fails closed.
+            legacy.parent.mkdir(parents=True, exist_ok=True)
+            legacy.write_bytes(canonical_pilot.read_bytes())
+            with self.assertRaisesRegex(ValueError, "both routes"):
+                materialize(self.root, datasets)
+            legacy.unlink()
 
 
 class RegistryCombineTests(unittest.TestCase):

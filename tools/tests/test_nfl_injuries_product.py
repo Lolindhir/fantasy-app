@@ -189,8 +189,8 @@ class NflInjuriesProductTests(unittest.TestCase):
         self.assertEqual({
             "data-source/providers/nflverse/injuries/raw-2025.csv",
             "data-source/providers/nflverse/injuries/metadata-2025.json",
-            "data-source/nfl/injuries/2025/05.json",
-            "data-source/nfl/injuries/2025/manifest.json",
+            "data-canonical/nfl/injuries/2025/05.json",
+            "data-canonical/nfl/injuries/2025/manifest.json",
             "data-derived/nfl-injuries/2025.json",
         }, set(plan))
         self.assertEqual(original, plan["data-source/providers/nflverse/injuries/raw-2025.csv"])
@@ -232,7 +232,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             players=identities(),
         )
         planned = classify_injury_artifacts(revised, dict(original), season=2025)
-        self.assertEqual(["data-source/nfl/injuries/2025/07.json"], planned["ObsoleteRequiresReview"])
+        self.assertEqual(["data-canonical/nfl/injuries/2025/07.json"], planned["ObsoleteRequiresReview"])
         self.assertFalse(planned["CanAutoApply"])
 
     def test_bad_expected_digest_or_empty_report_fails_before_plan(self):
@@ -252,7 +252,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Outside"):
             classify_injury_artifacts({
                 **plan,
-                "data-source/nfl/injuries/2025/../../data-meta/secret.json": b"bad",
+                "data-canonical/nfl/injuries/2025/../../data-meta/secret.json": b"bad",
             }, {}, season=2025)
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             classify_injury_artifacts({
@@ -310,14 +310,14 @@ class NflInjuriesProductTests(unittest.TestCase):
         second = build_injury_artifacts(
             season=2025, source_csv=raw, players=identities(), schedule=b
         )
-        manifest_path = "data-source/nfl/injuries/2025/manifest.json"
+        manifest_path = "data-canonical/nfl/injuries/2025/manifest.json"
         self.assertNotEqual(
             json.loads(first[manifest_path])["ScheduleGraphFingerprint"],
             json.loads(second[manifest_path])["ScheduleGraphFingerprint"],
         )
         delta = classify_injury_artifacts(second, first, season=2025)
         self.assertIn(manifest_path, delta["Changed"])
-        self.assertIn("data-source/nfl/injuries/2025/05.json", delta["Changed"])
+        self.assertIn("data-canonical/nfl/injuries/2025/05.json", delta["Changed"])
         self.assertIn("data-derived/nfl-injuries/2025.json", delta["Changed"])
 
 
@@ -347,7 +347,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         )
         self.assertEqual(first, same)
         self.assertFalse(classify_injury_artifacts(same, first, season=2025)["RequiresWrites"])
-        manifest = json.loads(first["data-source/nfl/injuries/2025/manifest.json"])
+        manifest = json.loads(first["data-canonical/nfl/injuries/2025/manifest.json"])
         self.assertIsInstance(manifest["ScheduleGraphFingerprint"], str)
         # Adding an extra candidate for a reported team-week is not harmless:
         # the previously linked GameID becomes ambiguous and must be reattested.
@@ -360,10 +360,10 @@ class NflInjuriesProductTests(unittest.TestCase):
             season=2025, source_csv=raw, players=identities(), schedule=conflicting,
         )
         delta = classify_injury_artifacts(changed, first, season=2025)
-        self.assertIn("data-source/nfl/injuries/2025/manifest.json", delta["Changed"])
-        self.assertIn("data-source/nfl/injuries/2025/05.json", delta["Changed"])
+        self.assertIn("data-canonical/nfl/injuries/2025/manifest.json", delta["Changed"])
+        self.assertIn("data-canonical/nfl/injuries/2025/05.json", delta["Changed"])
         self.assertIn("data-derived/nfl-injuries/2025.json", delta["Changed"])
-        observation = json.loads(changed["data-source/nfl/injuries/2025/05.json"])[
+        observation = json.loads(changed["data-canonical/nfl/injuries/2025/05.json"])[
             "Observations"][0]
         self.assertEqual("ambiguous", observation["GameLinkState"])
         self.assertIsNone(observation["GameID"])
@@ -391,16 +391,16 @@ class NflInjuriesProductTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}],
             }), encoding="utf-8")
-            identity = root / "data-source/nfl/identities/players.json"
+            identity = root / "data-canonical/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities()), encoding="utf-8")
-            schedule = root / "data-source/nfl/schedules/2022.json"
+            schedule = root / "data-canonical/nfl/schedules/2022.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text(json.dumps({"Season": 2022, "Games": [
                 {"Week": 17, "GameType": "REG", "GameID": "2022_17_DAL_TEN",
@@ -459,7 +459,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 root, phase="canonical", write=True)
             self.assertEqual([2022], replay["ChangedSeasons"])
             observations = json.loads(
-                (root / "data-source/nfl/injuries/2022/17.json").read_text()
+                (root / "data-canonical/nfl/injuries/2022/17.json").read_text()
             )["Observations"]
             self.assertEqual(["BUF", "CIN"], [r["SourceTeam"] for r in observations])
             self.assertEqual([None, None], [r["GameID"] for r in observations])
@@ -476,17 +476,17 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}],
             }), encoding="utf-8")
-            identity = root / "data-source/nfl/identities/players.json"
+            identity = root / "data-canonical/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities()), encoding="utf-8")
             for season in (2010, 2024, 2025):
-                schedule = root / f"data-source/nfl/schedules/{season}.json"
+                schedule = root / f"data-canonical/nfl/schedules/{season}.json"
                 schedule.parent.mkdir(parents=True, exist_ok=True)
                 schedule.write_text(json.dumps({"Season": season, "Games": [{
                     "Week": 5, "GameType": "REG",
@@ -547,7 +547,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 "data-source/providers/nflverse/injuries/raw-2024.csv").read_bytes())
             self.assertEqual(originals[2025], (root /
                 "data-source/providers/nflverse/injuries/raw-2025.csv").read_bytes())
-            self.assertFalse((root / "data-source/nfl/injuries/2024").exists())
+            self.assertFalse((root / "data-canonical/nfl/injuries/2024").exists())
             self.assertFalse((root / "data-derived/nfl-injuries/2024.json").exists())
             next_week = stage_next_verified_missing_injury_source(root, write=True, **kwargs)
             self.assertEqual(2010, next_week["Season"])
@@ -577,6 +577,113 @@ class NflInjuriesProductTests(unittest.TestCase):
             self.assertTrue(any("injuries_2024.csv" in u for u in fetched))
             self.assertTrue(any("injuries_2010.csv" in u for u in fetched))
 
+    def test_full_history_batch_preflights_all_seasons_and_pins_retries(self):
+        from nfl_injuries_history_reconcile import (
+            stage_all_verified_missing_injury_sources,
+            reconcile_accepted_injury_history,
+        )
+        from nfl_source_data_lib.injury_product_plan import build_injury_raw_artifacts
+        import hashlib
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            league = root / "data-canonical/leagues/test/manifest.json"
+            league.parent.mkdir(parents=True)
+            league.write_text(json.dumps({
+                "CurrentCanonicalLeagueSeasonID": "now",
+                "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}],
+            }), encoding="utf-8")
+            identity = root / "data-canonical/nfl/identities/players.json"
+            identity.parent.mkdir(parents=True)
+            identity.write_text(json.dumps(identities()), encoding="utf-8")
+            originals = {
+                year: asset(year, [report(year)]) for year in (2010, 2024, 2025)
+            }
+            for year in originals:
+                schedule = root / f"data-canonical/nfl/schedules/{year}.json"
+                schedule.parent.mkdir(parents=True, exist_ok=True)
+                schedule.write_text(json.dumps({"Season": year, "Games": [{
+                    "Week": 5, "GameType": "REG",
+                    "GameID": f"{year}_05_X_HOU",
+                    "HomeTeam": "HOU", "AwayTeam": "X",
+                }]}), encoding="utf-8")
+            prior = build_injury_raw_artifacts(
+                season=2025, source_csv=originals[2025],
+                expected_source_sha256=hashlib.sha256(originals[2025]).hexdigest())
+            for name, contents in prior.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(contents)
+
+            def make_release(*, corrupt_2010=False):
+                return {"assets": [{
+                    "name": f"injuries_{year}.csv", "id": year,
+                    "updated_at": "2026-11-19T00:00:00Z",
+                    "size": len(original), "digest": (
+                        "sha256:" + ("f" * 64) if corrupt_2010 and year == 2010
+                        else "sha256:" + hashlib.sha256(original).hexdigest()
+                        if year != 2010 else None),
+                    "browser_download_url": (
+                        "https://github.com/nflverse/nflverse-data/releases/"
+                        f"download/injuries/injuries_{year}.csv"),
+                } for year, original in originals.items()]}
+
+            def download(url):
+                year = int(url.rsplit("_", 1)[-1].removesuffix(".csv"))
+                return originals[year]
+
+            def run(release, *, write=True, pin=None):
+                return stage_all_verified_missing_injury_sources(
+                    root, write=write, pinned_seasons=pin,
+                    fetch_release=lambda: release, fetch_asset=download)
+
+            # The newest candidate validates first; an older bad original
+            # must still prevent publication of every file from the batch.
+            with self.assertRaisesRegex(ValueError, "official SHA-256/size"):
+                run(make_release(corrupt_2010=True))
+            self.assertFalse((root /
+                "data-source/providers/nflverse/injuries/raw-2024.csv").exists())
+            self.assertFalse((root /
+                "data-source/providers/nflverse/injuries/raw-2010.csv").exists())
+
+            release = make_release()
+            preview = run(release, write=False)
+            self.assertEqual([2024, 2010], preview["Seasons"])
+            self.assertEqual([], preview["StagedSeasons"])
+            self.assertFalse((root /
+                "data-source/providers/nflverse/injuries/raw-2024.csv").exists())
+            first = run(release)
+            self.assertEqual([2024, 2010], first["Seasons"])
+            self.assertEqual([2024, 2010], first["StagedSeasons"])
+            self.assertEqual(4, len(first["NewRawPaths"]))
+            self.assertEqual(
+                [2010, 2024, 2025],
+                reconcile_accepted_injury_history(
+                    root, phase="canonical", write=True)["ChangedSeasons"],
+            )
+            self.assertEqual([], reconcile_accepted_injury_history(
+                root, phase="canonical", require_noop=True)["ChangedSeasons"])
+            # Raw was published; the retry may not discover another season.
+            originals[2011] = asset(2011, [report(2011)])
+            schedule = root / "data-canonical/nfl/schedules/2011.json"
+            schedule.write_text(json.dumps({"Season": 2011, "Games": [{
+                "Week": 5, "GameType": "REG", "GameID": "2011_05_X_HOU",
+                "HomeTeam": "HOU", "AwayTeam": "X",
+            }]}), encoding="utf-8")
+            release = make_release()
+            pinned = run(release, pin=[2024, 2010])
+            self.assertEqual([], pinned["StagedSeasons"])
+            self.assertEqual([2024, 2010], pinned["NoOpSeasons"])
+            self.assertFalse((root /
+                "data-source/providers/nflverse/injuries/raw-2011.csv").exists())
+            next_pass = run(release)
+            self.assertEqual([2011], next_pass["StagedSeasons"])
+            self.assertEqual("no-eligible-missing-original", run(release)["Status"])
+            with self.assertRaisesRegex(ValueError, "Invalid pinned"):
+                run(release, pin=[2024, 2024])
+
     def test_recurring_missing_original_intake_fails_closed_before_raw_write(self):
         from nfl_injuries_history_reconcile import stage_next_verified_missing_injury_source
         import hashlib
@@ -584,16 +691,16 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}],
             }), encoding="utf-8")
-            identity = root / "data-source/nfl/identities/players.json"
+            identity = root / "data-canonical/nfl/identities/players.json"
             identity.parent.mkdir(parents=True)
             identity.write_text(json.dumps(identities(ambiguous=True)), encoding="utf-8")
-            schedule = root / "data-source/nfl/schedules/2024.json"
+            schedule = root / "data-canonical/nfl/schedules/2024.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text(json.dumps({"Season": 2024, "Games": [{
                 "Week": 5, "GameType": "REG",
@@ -647,16 +754,16 @@ class NflInjuriesProductTests(unittest.TestCase):
         }]}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/sample/manifest.json"
+            league = root / "data-canonical/leagues/sample/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "cur",
                 "Seasons": [{"Season": 2026, "CanonicalLeagueSeasonID": "cur"}],
             }), encoding="utf-8")
-            players = root / "data-source/nfl/identities/players.json"
+            players = root / "data-canonical/nfl/identities/players.json"
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps(identities()), encoding="utf-8")
-            schedule = root / "data-source/nfl/schedules/2024.json"
+            schedule = root / "data-canonical/nfl/schedules/2024.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text(json.dumps({"Season": 2024, "Games": [{
                 "Week": 5, "GameType": "REG",
@@ -674,7 +781,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             self.assertEqual([2024], accepted_historical_injury_seasons(root)[0])
             first_metadata = meta_path.read_bytes()
             reconcile_accepted_injury_history(root, phase="canonical", write=True)
-            canonical = (root / "data-source/nfl/injuries/2024/manifest.json").read_bytes()
+            canonical = (root / "data-canonical/nfl/injuries/2024/manifest.json").read_bytes()
             self.assertIn(original_sha.encode(), canonical)
 
             # Simulate losing ONLY the provider CSV: frozen metadata remains.
@@ -701,7 +808,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             full_restore = run()
             self.assertEqual(2, len(full_restore["NewRawPaths"]))
             self.assertEqual(canonical,
-                (root / "data-source/nfl/injuries/2024/manifest.json").read_bytes())
+                (root / "data-canonical/nfl/injuries/2024/manifest.json").read_bytes())
             self.assertEqual([], reconcile_accepted_injury_history(
                 root, phase="canonical", require_noop=True)["ChangedSeasons"])
             self.assertEqual("no-eligible-missing-original", run()["Status"])
@@ -740,13 +847,13 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/x/manifest.json"
+            league = root / "data-canonical/leagues/x/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
                 "Seasons": [{"CanonicalLeagueSeasonID": "now", "Season": 2026}]
             }), encoding="utf-8")
-            ident = root / "data-source/nfl/identities/players.json"
+            ident = root / "data-canonical/nfl/identities/players.json"
             ident.parent.mkdir(parents=True)
             ident.write_text(json.dumps(identities()), encoding="utf-8")
             originals = {}
@@ -760,7 +867,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                     dest = root / name
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.write_bytes(data)
-                game = root / f"data-source/nfl/schedules/{season}.json"
+                game = root / f"data-canonical/nfl/schedules/{season}.json"
                 game.parent.mkdir(parents=True, exist_ok=True)
                 game.write_text(json.dumps({"Season": season, "Games": [{
                     "Week": 5, "GameType": "REG",
@@ -799,7 +906,7 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/x/manifest.json"
+            league = root / "data-canonical/leagues/x/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "now",
@@ -812,7 +919,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                 dest = root / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(data)
-            schedule = root / "data-source/nfl/schedules/2025.json"
+            schedule = root / "data-canonical/nfl/schedules/2025.json"
             schedule.parent.mkdir(parents=True)
             schedule.write_text("{}", encoding="utf-8")
             def release(contents):
@@ -852,7 +959,7 @@ class NflInjuriesProductTests(unittest.TestCase):
                     source_csv=asset(season, [report(season)]),
                     players=identities())
                 for name, contents in generated.items():
-                    if not name.startswith(f"data-source/nfl/injuries/{season}/"):
+                    if not name.startswith(f"data-canonical/nfl/injuries/{season}/"):
                         continue
                     dest = root / name
                     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -871,9 +978,9 @@ class NflInjuriesProductTests(unittest.TestCase):
                 self.assertEqual(season, json.loads(
                     derived.read_text(encoding="utf-8"))["Season"])
             self.assertFalse((root / "data-source/providers").exists())
-            self.assertFalse((root / "data-source/leagues").exists())
-            self.assertFalse((root / "data-source/nfl/identities").exists())
-            self.assertFalse((root / "data-source/nfl/schedules").exists())
+            self.assertFalse((root / "data-canonical/leagues").exists())
+            self.assertFalse((root / "data-canonical/nfl/identities").exists())
+            self.assertFalse((root / "data-canonical/nfl/schedules").exists())
 
     def test_weekly_injury_reconcile_uses_existing_publisher_contract(self):
         import yaml
@@ -882,7 +989,8 @@ class NflInjuriesProductTests(unittest.TestCase):
         jobs = source["jobs"]
         self.assertIn("injury_history_due", jobs["sync"]["outputs"])
         step = next(s["run"] for s in jobs["sync"]["steps"] if s.get("id") == "injury_history_due")
-        self.assertIn("TZ=Europe/Berlin date +%u", step)
+        self.assertIn('timestamp("due_at")', step)
+        self.assertIn('timestamp("requested_at")', step)
         self.assertIn('GITHUB_EVENT_NAME" == "repository_dispatch"', step)
         script = next(s["run"] for s in jobs["sync"]["steps"] if s.get("name") == "Sync, validate and publish NFL source data")
         self.assertIn("--phase intake --write", script)
@@ -890,10 +998,13 @@ class NflInjuriesProductTests(unittest.TestCase):
         # The selection survives the entire 3-attempt loop, including a
         # successful Raw push followed by an unsuccessful Canonical push.
         self.assertLess(
-            script.index('historical_intake_selected_season=""'),
+            script.index('historical_intake_selected_seasons=""'),
             script.index('for attempt in $(seq 1 "$max_attempts"); do'))
-        self.assertIn('intake_args+=(--season "$historical_intake_selected_season")', script)
-        self.assertIn('historical_intake_selected_season" == "none"', script)
+        self.assertIn('intake_args=(--phase intake --write --all-missing)', script)
+        self.assertIn('intake_args+=(--seasons "$historical_intake_selected_seasons")', script)
+        self.assertIn('historical_intake_selected_seasons" == "none"', script)
+        self.assertIn('["Seasons"]', script)
+        self.assertNotIn('intake_args+=(--season ', script)
         self.assertIn("INJURY_HISTORY_DUE", script)
         self.assertIn("--phase canonical --write", script)
         self.assertIn("--phase canonical --require-noop", script)
@@ -906,6 +1017,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             for s in jobs["nfl_injuries_derived"]["steps"]))
 
     def test_manual_historical_injury_dispatch_opt_in_and_scope_guards(self):
+        import json
         import os
         import subprocess
         import tempfile
@@ -924,23 +1036,37 @@ class NflInjuriesProductTests(unittest.TestCase):
         self.assertIn("inputs.reconcile_injury_history", history["env"]["MANUAL_INJURY_HISTORY"])
         script = history["run"]
         self.assertIn('GITHUB_EVENT_NAME" == "repository_dispatch"', script)
-        self.assertIn("TZ=Europe/Berlin date +%u", script)
+        self.assertIn('timestamp("due_at")', script)
+        self.assertIn('timestamp("requested_at")', script)
         self.assertIn('GITHUB_EVENT_NAME" == "workflow_dispatch"', script)
 
         def select(event="workflow_dispatch", *, enabled=True,
-                   scope="full", dataset="", season="", force=False):
+                   scope="full", dataset="", season="", force=False, backfill="",
+                   due_at="2026-12-07T03:00:00Z", requested_at="2026-12-07T03:01:00Z",
+                   action="scheduler-sync-nfl-source-data"):
             with tempfile.TemporaryDirectory() as tmp:
                 output = Path(tmp) / "output"
                 summary = Path(tmp) / "summary"
+                event_path = Path(tmp) / "event.json"
+                event_path.write_text(json.dumps({
+                    "action": action,
+                    "client_payload": {
+                        "scheduler_id": "nfl-source", "workflow": "sync-nfl-source-data.yml",
+                        "ref": "main", "due_at": due_at, "requested_at": requested_at,
+                    },
+                }), encoding="utf-8")
                 env = {
                     **os.environ,
                     "GITHUB_EVENT_NAME": event,
+                    "GITHUB_EVENT_PATH": str(event_path),
                     "GITHUB_OUTPUT": str(output),
                     "GITHUB_STEP_SUMMARY": str(summary),
                     "MANUAL_INJURY_HISTORY": "true" if enabled else "false",
                     "MATERIALIZATION_SCOPE": scope,
                     "DATASET": dataset, "SEASON": season,
                     "FORCE": "true" if force else "false",
+                    "HISTORICAL_BACKFILL_LIMIT": backfill,
+                    "EXPECTED_INJURY_SHA256": "",
                 }
                 result = subprocess.run(["bash", "-e", "-c", script], env=env,
                                         capture_output=True, text=True)
@@ -952,6 +1078,36 @@ class NflInjuriesProductTests(unittest.TestCase):
         default, values = select(enabled=False)
         self.assertEqual(0, default.returncode, default.stderr)
         self.assertIn("due=false", values)
+        self.assertIn("daily_full=true", values)
+        # Scope proof cannot be established by filtered or reduced-backfill
+        # manual runs. The existing history opt-in stays independently gated.
+        for filters in ({"dataset": "nflverse.injuries"}, {"season": "2025"},
+                        {"scope": "injuries"}, {"force": True}, {"backfill": "0"}):
+            result, values = select(enabled=False, **filters)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("daily_full=false", values)
+        # These historical slot fixtures intentionally do not consult the
+        # actual worker date (including delayed jobs across midnight).
+        result, values = select(event="repository_dispatch", enabled=False)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("due=true", values)
+        result, values = select(event="repository_dispatch", enabled=False,
+                                due_at="2026-12-06T03:00:00Z",
+                                requested_at="2026-12-06T22:59:00Z")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("due=false", values)
+        result, values = select(event="repository_dispatch", enabled=False,
+                                requested_at="2026-12-08T03:01:00Z")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("due=false", values)
+        result, values = select(event="repository_dispatch", enabled=False,
+                                action="scheduler-nfl-live")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("due=false", values)
+        result, values = select(event="repository_dispatch", enabled=False,
+                                due_at="2026-12-07T02:00:00Z")
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual("", values)
         # A push or workflow_call must not inherit the explicit manual flag.
         for event in ("push", "workflow_call"):
             result, values = select(event=event)
@@ -972,17 +1128,17 @@ class NflInjuriesProductTests(unittest.TestCase):
         import json
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "current",
                 "Seasons": [{"CanonicalLeagueSeasonID": "current", "Season": 2026}],
             }), encoding="utf-8")
-            players = root / "data-source/nfl/identities/players.json"
+            players = root / "data-canonical/nfl/identities/players.json"
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps(identities()), encoding="utf-8")
             for season in (2010, 2025):
-                schedule = root / f"data-source/nfl/schedules/{season}.json"
+                schedule = root / f"data-canonical/nfl/schedules/{season}.json"
                 schedule.parent.mkdir(parents=True, exist_ok=True)
                 schedule.write_text(json.dumps({"Season": season, "Games": [{
                     "Week": 5, "GameType": "REG", "GameID": f"{season}_05_X_HOU",
@@ -1027,19 +1183,19 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            league = root / "data-source/leagues/test/manifest.json"
+            league = root / "data-canonical/leagues/test/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "current",
                 "Seasons": [{"CanonicalLeagueSeasonID": "current", "Season": 2026}],
             }), encoding="utf-8")
-            sched = root / "data-source/nfl/schedules/2025.json"
+            sched = root / "data-canonical/nfl/schedules/2025.json"
             sched.parent.mkdir(parents=True)
             sched.write_text(json.dumps({"Season": 2025, "Games": [{
                 "Week": 5, "GameType": "REG", "GameID": "2025_05_X_HOU",
                 "HomeTeam": "HOU", "AwayTeam": "X",
             }]}), encoding="utf-8")
-            players = root / "data-source/nfl/identities/players.json"
+            players = root / "data-canonical/nfl/identities/players.json"
             players.parent.mkdir(parents=True)
             players.write_text(json.dumps({"Players": []}), encoding="utf-8")
             original = asset(2025, [report(2025)])
@@ -1116,14 +1272,14 @@ class NflInjuriesProductTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            league = root / "data-source/leagues/sample/manifest.json"
+            league = root / "data-canonical/leagues/sample/manifest.json"
             league.parent.mkdir(parents=True)
             league.write_text(json.dumps({
                 "CurrentCanonicalLeagueSeasonID": "sample-current",
                 "Seasons": [{"CanonicalLeagueSeasonID": "sample-current",
                              "Season": 2026}],
             }), encoding="utf-8")
-            sched = root / "data-source/nfl/schedules/2025.json"
+            sched = root / "data-canonical/nfl/schedules/2025.json"
             sched.parent.mkdir(parents=True)
             sched.write_text("{}", encoding="utf-8")
             source = asset(2025, [report(2025)])
@@ -1299,8 +1455,8 @@ class NflInjuriesProductTests(unittest.TestCase):
                 expected_source_sha256=hashlib.sha256(after).hexdigest(), write=True)
             self.assertTrue(changed["WritePerformed"])
             self.assertEqual([], changed["ChangeSet"]["ObsoleteRequiresReview"])
-            self.assertIn("data-source/nfl/injuries/2025/05.json", changed["ChangeSet"]["Changed"])
-            # SourceAssetSha256 and ObservationKey attest the entire upstream file,\n            # so a revised asset intentionally re-attests even unchanged weeks.\n            self.assertIn("data-source/nfl/injuries/2025/07.json", changed["ChangeSet"]["Changed"])
+            self.assertIn("data-canonical/nfl/injuries/2025/05.json", changed["ChangeSet"]["Changed"])
+            # SourceAssetSha256 and ObservationKey attest the entire upstream file,\n            # so a revised asset intentionally re-attests even unchanged weeks.\n            self.assertIn("data-canonical/nfl/injuries/2025/07.json", changed["ChangeSet"]["Changed"])
 
     def test_offline_materializer_obsolete_week_blocks_all_writes(self):
         from nfl_injuries_materialize import stage_injury_season
@@ -1537,7 +1693,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             run_injury_phase(root, 2025, "raw", write=True,
                 source_csv=raw, expected_source_sha256=hashlib.sha256(raw).hexdigest())
             run_injury_phase(root, 2025, "canonical", write=True, players=identities())
-            damaged = root / "data-source/nfl/injuries/2025/07.json"
+            damaged = root / "data-canonical/nfl/injuries/2025/07.json"
             damaged.unlink()
             with self.assertRaisesRegex(ValueError, "week inventory differs"):
                 run_injury_phase(root, 2025, "derived", write=True)
@@ -1561,7 +1717,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             meta_path.write_text(json.dumps(meta), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not coherent"):
                 run_injury_phase(root, 2025, "canonical", players=identities(), write=True)
-            self.assertFalse((root / "data-source/nfl/injuries/2025").exists())
+            self.assertFalse((root / "data-canonical/nfl/injuries/2025").exists())
 
     def test_phase_recalculation_after_identity_change_preserves_raw(self):
         from nfl_injuries_phase import run_injury_phase
@@ -1580,7 +1736,7 @@ class NflInjuriesProductTests(unittest.TestCase):
             changed_ids["Players"][0]["CanonicalPlayerID"] = "NFLP-CHANGED"
             rewritten = run_injury_phase(root, 2025, "canonical", write=True,
                                          players=changed_ids)
-            self.assertIn("data-source/nfl/injuries/2025/05.json", rewritten["Changed"])
+            self.assertIn("data-canonical/nfl/injuries/2025/05.json", rewritten["Changed"])
             new_derived = run_injury_phase(root, 2025, "derived", write=True)
             self.assertIn("data-derived/nfl-injuries/2025.json", new_derived["Changed"])
             self.assertEqual(original_bytes, original_path.read_bytes())
@@ -1615,13 +1771,13 @@ class NflInjuriesProductTests(unittest.TestCase):
             run_injury_phase(root, 2025, "raw", write=True,
                 source_csv=older, expected_source_sha256=hashlib.sha256(older).hexdigest())
             run_injury_phase(root, 2025, "canonical", write=True, players=identities())
-            canonical_path = root / "data-source/nfl/injuries/2025/"
+            canonical_path = root / "data-canonical/nfl/injuries/2025/"
             old_canonical = {p.name: p.read_bytes()
                              for p in canonical_path.iterdir() if p.is_file()}
             run_injury_phase(root, 2025, "raw", write=True,
                 source_csv=newer, expected_source_sha256=hashlib.sha256(newer).hexdigest())
             delta = run_injury_phase(root, 2025, "canonical", players=identities())
-            self.assertEqual(["data-source/nfl/injuries/2025/07.json"],
+            self.assertEqual(["data-canonical/nfl/injuries/2025/07.json"],
                              delta["ObsoleteRequiresReview"])
             with self.assertRaisesRegex(ValueError, "manual review required"):
                 run_injury_phase(root, 2025, "canonical", players=identities(), write=True)
@@ -1695,10 +1851,12 @@ class NflInjuriesProductTests(unittest.TestCase):
                 source_csv=raw, expected_source_sha256=hashlib.sha256(raw).hexdigest())
             run_injury_phase(root, 2025, "canonical", write=True,
                 players=identities())
-            manifest = json.loads((root / "data-source/nfl/injuries/2025/manifest.json"
+            manifest = json.loads((root / "data-canonical/nfl/injuries/2025/manifest.json"
                 ).read_text(encoding="utf-8"))
             proof = manifest["ObservedWeekArtifacts"][0]
-            week_file = root / proof["Path"]
+            # The manifest Path is a byte-stable logical label (data-source spelling); the bytes live under data-canonical.
+            self.assertEqual("data-source/nfl/injuries/2025/05.json", proof["Path"])
+            week_file = root / "data-canonical/nfl/injuries/2025/05.json"
             self.assertEqual(proof["Sha256"],
                 hashlib.sha256(week_file.read_bytes()).hexdigest())
             partition = json.loads(week_file.read_text(encoding="utf-8"))
@@ -1874,8 +2032,9 @@ class NflInjuriesProductTests(unittest.TestCase):
         source = (root / ".github/workflows/sync-nfl-source-data.yml").read_text(encoding="utf-8")
         self.assertIn("nfl_injuries_derived:", source)
         self.assertIn("--path data-derived/nfl-injuries", source)
-        self.assertIn("elif scope == \"injuries\"", source)
-        self.assertIn('data-source/nfl/injuries/"$injury_year"/*', source)
+        publication = (root / "tools/nfl_source_data_lib/publication_legacy.sh").read_text(encoding="utf-8")
+        self.assertIn("elif scope == \"injuries\"", publication)
+        self.assertIn('"${BASH_REMATCH[1]}" == "$injury_year"', publication)
         self.assertIn("assert_scoped_raw_write_set", source)
         self.assertIn('materialize_args+=(--scope injuries --season "$injury_year")', source)
 

@@ -15,12 +15,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import DATA_DERIVED_ROOT, league_source_dir
+from league_matchup_roster_sources import partition_dir, partition_path
 
 from .matchup_context import (
     MatchupContextError,
     _blank,
     _read,
+    _read_matchup_partition,
+    _sleeper_mapping_strict,
     _text,
     current_matchup_rows,
     fantasy_matchup_id,
@@ -1000,15 +1004,14 @@ def resolve_historical_season(
     Raises MatchupContextError when the canonical evidence (league source, matchups, schedule, weekly rosters) is incomplete.
     """
     from nfl_source_data_lib.teams import NflTeamRegistry
-    from schedule_archive import ScheduleArchiveError, build_schedule
+    from derived_data_lib.nfl_schedule_canonical import ScheduleArchiveError, build_schedule
 
     from .decision_windows import make_team_key
 
-    season_dir = repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season)
+    season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     league_file = season_dir / "league.json"
-    matchup_dir = season_dir / "matchups"
-    roster_dir = repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season)
-    if not league_file.is_file() or not matchup_dir.is_dir() or not roster_dir.is_dir():
+    roster_dir = canonical_routing.week_partition_dir(repo_root, canonical_routing.ROSTER_DATASET, season) or Path("/nonexistent-weekly-rosters")
+    if not league_file.is_file() or not partition_dir(season_dir).is_dir() or not roster_dir.is_dir():
         raise MatchupContextError(f"Historical FantasyGameContext {season} requires canonical league matchups, the canonical NFL schedule and canonical weekly NFL roster evidence.")
     league = _read(league_file, "Canonical league source")
     last_week = to_int(value_of(value_of(league, "WeekStructure"), "FinalLeagueWeek"))
@@ -1025,10 +1028,10 @@ def resolve_historical_season(
     team_key = make_team_key(NflTeamRegistry.load(repo_root))
     weeks: list[dict[str, Any]] = []
     for week in range(1, last_week + 1):
-        matchup_file = matchup_dir / f"week-{week}.json"
+        matchup_file = partition_path(season_dir, week)
         if not matchup_file.is_file():
             continue
-        payload = _read(matchup_file, f"Canonical matchups week {week}")
+        payload = _read_matchup_partition(matchup_file, f"Canonical matchups week {week}")
         facts = canonical_matchup_facts(str(season), week, payload if isinstance(payload, list) else [payload])
         if not facts:
             continue
@@ -1053,13 +1056,26 @@ def resolve_current_season_history(repo_root: Path, league_id: str, season: int,
     return resolve_historical_season(repo_root, league_id, season, max_week=scored, scoring_state="partial")
 
 
+def _active_league_identity(league: dict[str, Any], league_id: str, season: int, provider_id: Any) -> dict[str, str]:
+    """The active context's canonical/provider identity is witnessed by its own canonical league season."""
+    if (league.get("CanonicalLeagueID") != league_id or league.get("Season") != season
+            or not isinstance(league_id, str) or not league_id or league_id != league_id.strip()):
+        raise MatchupContextError("FantasyGameContext canonical league/season mismatch")
+    mapping = _sleeper_mapping_strict(league.get("ProviderMappings"), f"Canonical league {league_id}/{season}")
+    mapped = mapping.get("ProviderLeagueID")
+    if (not isinstance(mapped, str) or not mapped or mapped != mapped.strip()
+            or not isinstance(provider_id, str) or provider_id != mapped):
+        raise MatchupContextError("FantasyGameContext provider league mismatch")
+    return {"CanonicalLeagueID": league_id, "ProviderLeagueID": mapped}
+
+
 def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc: Any) -> dict[str, Any] | None:
     """The FantasyGameContext of the current lineup week at ``at_utc`` or None when no current matchup week is loadable.
 
     None keeps the previously published file (PowerShell kept it on a failed matchup load or a lineup/matchup week mismatch).
     """
     from nfl_source_data_lib.teams import NflTeamRegistry
-    from schedule_archive import build_schedule
+    from derived_data_lib.nfl_schedule_canonical import build_schedule
 
     from .decision_windows import DecisionWindowsError, make_team_key, resolve as resolve_decision_windows
     from .league_lifecycle import LifecycleError, resolve_lifecycle
@@ -1071,7 +1087,7 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
         lifecycle = resolve_lifecycle(repo_root, league_id, season, at_utc)
     except (DecisionWindowsError, LifecycleError) as exc:
         raise MatchupContextError(str(exc)) from exc
-    league = _read(repo_root / DATA_SOURCE_ROOT / "leagues" / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
+    league = _read(league_source_dir(repo_root) / league_id / "seasons" / str(season) / "league.json", "Canonical league source")
     week = matchup_load_week(decision_facts, int(lifecycle["LastLeagueWeek"]), _text(value_of(league, "Status")) == "complete")
     if week <= 0 or to_int(value_of(decision_facts, "LineupWeek")) != week:
         return None
@@ -1084,8 +1100,10 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
     derived_path = repo_root / DATA_DERIVED_ROOT / "nfl-games" / f"{season}.json"
     derived = _read(derived_path, "NFL Game Derived") if derived_path.is_file() else None
     schedule = build_schedule(repo_root, season, {"REG"})
-    return build_fantasy_game_context(
-        value_of(decision_facts, "LeagueID"),
+    provider_id = value_of(decision_facts, "LeagueID")
+    identity = _active_league_identity(league, league_id, season, provider_id)
+    context = build_fantasy_game_context(
+        provider_id,
         str(season),
         week,
         decision_facts,
@@ -1096,6 +1114,7 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
         parse_instant_text,
         derived,
     )
+    return {**context, **identity}
 
 
 __all__ = [

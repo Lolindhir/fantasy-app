@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
-  "generated_at": "2026-11-19T04:21:36.726562Z",
-  "input_fingerprint": "d96fd6d2aa68f06cbf4a89058ffe370d588adf6fa6d05d8e838f1035106d9b88",
+  "generated_at": "2026-12-26T04:21:59.892099Z",
+  "input_fingerprint": "5c58cc6c103ec3be100643290e96c59203d7eca7aa3b82a5e03e1b5e22da2665",
   "sources": [
     {
-      "id": "canonical_league_settings",
-      "path": "data-source/leagues/nfl-reise/seasons/2026/league.json",
-      "content_sha256": "446aaabb267f9b94d4d3958acb1fbb3c8ca58753fb6a96cbc42145f7857fbb0c"
+      "id": "league_teams_product",
+      "path": "data-derived/league-teams/nfl-reise.json",
+      "content_sha256": "3e46c0f3fea8e2561426843da7870a2dfd941b4ea18c0943d9a20e4ec942c153"
     },
     {
-      "id": "canonical_league_members",
-      "path": "data-source/leagues/nfl-reise/seasons/2026/members.json",
-      "content_sha256": "c701fb2ba9a8ca9f7943e29fb3874821897104e5921d55506f3afd1f3e4f75fd"
+      "id": "league_rosters_product",
+      "path": "data-derived/league-rosters/nfl-reise/2026.json",
+      "content_sha256": "be9ab679639f50b125da5fde25eab0c9b439d6787dc7e30ef75915b9c50a5137"
     },
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "695079a5727c4f574d6ad3025dc621758153678966acf6de4acd6ca7a7e91c8a"
+      "content_sha256": "69abe5f80bf1937ea60febb784940df30ef6be3f2556990fa3fa04e2ef571c43"
     },
     {
       "id": "roster_evaluation_state",
@@ -28,7 +28,7 @@
   "evaluation": {
     "mode": "hybrid_manual_v1",
     "seed_as_of": "2026-11-14",
-    "classification_age_days": 5,
+    "classification_age_days": 42,
     "automatic_fields": [
       "roster_membership",
       "roster_area",
@@ -47,24 +47,24 @@
       "boundary_priority"
     ],
     "user_override_count": 0,
-    "unclassified_count": 2,
+    "unclassified_count": 3,
     "target_state": "fully_automated_with_explainable_criteria_and_user_overrides"
   },
   "team": {
     "team_id": 1,
     "name": "Mighty Giants",
     "abbreviation": "MiG",
-    "held_player_count": 37
+    "held_player_count": 36
   },
   "structure": {
     "capacity": {
       "regular_active_capacity": 30,
-      "current_active_count": 30,
+      "current_active_count": 29,
       "taxi_slots": 2,
       "current_taxi_count": 2,
       "reserve_slots": 5,
       "current_reserve_count": 5,
-      "hard_active_delta": 0
+      "hard_active_delta": 1
     },
     "lineup": {
       "fixed_starters": {
@@ -107,10 +107,10 @@
       },
       "QB": {
         "fixed_starter_requirement": 2,
-        "held_count": 4,
+        "held_count": 5,
         "current_active_count": 3,
         "effective_prelock_or_locked_count": 3,
-        "startable_count": 3,
+        "startable_count": 2,
         "backup_count": 0,
         "coverage_floor": 3,
         "preferred_coverage": 4,
@@ -118,11 +118,11 @@
       },
       "RB": {
         "fixed_starter_requirement": 2,
-        "held_count": 11,
-        "current_active_count": 10,
-        "effective_prelock_or_locked_count": 10,
-        "startable_count": 7,
-        "backup_count": 3,
+        "held_count": 9,
+        "current_active_count": 9,
+        "effective_prelock_or_locked_count": 9,
+        "startable_count": 6,
+        "backup_count": 2,
         "coverage_floor": null,
         "preferred_coverage": null,
         "status": "pool_managed"
@@ -144,7 +144,7 @@
         "current_active_count": 12,
         "effective_prelock_or_locked_count": 12,
         "startable_count": 7,
-        "backup_count": 0,
+        "backup_count": 1,
         "coverage_floor": null,
         "preferred_coverage": null,
         "status": "pool_managed"
@@ -157,17 +157,12 @@
         "TE"
       ],
       "required_skill_lineup_slots": 10,
-      "startable_skill_pool": 18,
-      "skill_pool_margin": 8,
+      "startable_skill_pool": 17,
+      "skill_pool_margin": 7,
       "startable_players": [
         {
           "player_id": "4866",
           "name": "Saquon Barkley",
-          "position": "RB"
-        },
-        {
-          "player_id": "6790",
-          "name": "D'Andre Swift",
           "position": "RB"
         },
         {
@@ -256,19 +251,19 @@
       "target_general_slots": 2,
       "assignment_status": "current_locked_roster",
       "decision_readiness": "review_required",
-      "active_unclassified_count": 2,
-      "current_active_candidate_count": 3,
+      "active_unclassified_count": 3,
+      "current_active_candidate_count": 4,
       "current_active_general_churn_count": 0,
-      "candidate_pool_count": 3,
+      "candidate_pool_count": 4,
       "guardrail_status": "review_required",
       "candidate_pool": [
         {
-          "player_id": "12530",
-          "name": "Travis Hunter",
+          "player_id": "5947",
+          "name": "Jakobi Meyers",
           "position": "WR",
-          "security": "hold",
+          "security": "conditional",
           "current_area": "active",
-          "boundary_priority": 20,
+          "boundary_priority": 10,
           "counts_as_general_churn": false
         },
         {
@@ -287,6 +282,15 @@
           "security": "hold",
           "current_area": "active",
           "boundary_priority": 50,
+          "counts_as_general_churn": false
+        },
+        {
+          "player_id": "11583",
+          "name": "Jonathon Brooks",
+          "position": "RB",
+          "security": "conditional",
+          "current_area": "active",
+          "boundary_priority": null,
           "counts_as_general_churn": false
         }
       ],
@@ -325,10 +329,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 32.8,
+        "age": 32.9,
         "years_experience": 11,
         "salary": 12041778,
-        "salary_projected": 14503600,
+        "salary_projected": 13996459,
         "is_free_agent": false
       },
       "injury": {
@@ -389,10 +393,10 @@
       },
       "app_data": {
         "status": "Inactive",
-        "age": 23.5,
+        "age": 23.6,
         "years_experience": 2,
         "salary": 13816272,
-        "salary_projected": 11959392,
+        "salary_projected": 11523280,
         "is_free_agent": false
       },
       "injury": {
@@ -409,10 +413,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 38,
-        "fantasypros_position_rank": "QB15",
-        "fantasycalc_overall_rank": 48,
-        "fantasycalc_value": 3649
+        "fantasypros_overall_rank": 44,
+        "fantasypros_position_rank": "QB16",
+        "fantasycalc_overall_rank": 55,
+        "fantasycalc_value": 3715
       },
       "coverage_role": "positional_coverage",
       "coverage_protected": true,
@@ -452,10 +456,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25.9,
+        "age": 26,
         "years_experience": 3,
         "salary": 24521238,
-        "salary_projected": 37700139,
+        "salary_projected": 34148225,
         "is_free_agent": false
       },
       "injury": {
@@ -472,10 +476,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 8,
-        "fantasypros_position_rank": "QB5",
-        "fantasycalc_overall_rank": 18,
-        "fantasycalc_value": 5588
+        "fantasypros_overall_rank": 16,
+        "fantasypros_position_rank": "QB8",
+        "fantasycalc_overall_rank": 33,
+        "fantasycalc_value": 4564
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": true,
@@ -515,10 +519,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 31.2,
+        "age": 31.3,
         "years_experience": 10,
         "salary": 44548934,
-        "salary_projected": 47377000,
+        "salary_projected": 43843809,
         "is_free_agent": false
       },
       "injury": {
@@ -535,12 +539,73 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 17,
-        "fantasypros_position_rank": "QB9",
-        "fantasycalc_overall_rank": 21,
-        "fantasycalc_value": 5339
+        "fantasypros_overall_rank": 19,
+        "fantasypros_position_rank": "QB10",
+        "fantasycalc_overall_rank": 28,
+        "fantasycalc_value": 4867
       },
       "coverage_role": "fixed_starter_pool",
+      "coverage_protected": true,
+      "comparison_boundary_eligible": false,
+      "potential_comparison_boundary_after_taxi_reassignment": false,
+      "churn_eligible": false,
+      "potential_churn_after_taxi_reassignment": false
+    },
+    {
+      "player_id": "12524",
+      "name": "Shedeur Sanders",
+      "position": "QB",
+      "nfl_team": "CLE",
+      "roster_area": "active",
+      "roster_sections": [
+        "roster"
+      ],
+      "is_current_active": true,
+      "is_current_taxi": false,
+      "is_current_reserve": false,
+      "roster_role": null,
+      "roster_security": null,
+      "structural_function": "unclassified",
+      "classification": {
+        "roster_role": null,
+        "roster_security": null,
+        "boundary_priority": null,
+        "confidence": "unknown",
+        "source": "unclassified",
+        "source_as_of": null,
+        "user_override": false,
+        "notes": [],
+        "evidence": [],
+        "review_status": "needs_classification"
+      },
+      "app_data": {
+        "status": "Active",
+        "age": 24.9,
+        "years_experience": 2,
+        "salary": 4732939,
+        "salary_projected": 5246586,
+        "is_free_agent": false
+      },
+      "injury": {
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
+        "reported_date": null,
+        "return_date": null,
+        "external_verification_priority": "routine",
+        "limitations": [
+          "A missing structured signal is not proof of full health.",
+          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
+        ]
+      },
+      "market": {
+        "fantasypros_overall_rank": 143,
+        "fantasypros_position_rank": "QB29",
+        "fantasycalc_overall_rank": 99,
+        "fantasycalc_value": 2190
+      },
+      "coverage_role": "unclassified",
       "coverage_protected": true,
       "comparison_boundary_eligible": false,
       "potential_comparison_boundary_after_taxi_reassignment": false,
@@ -552,13 +617,14 @@
       "name": "Tyler Shough",
       "position": "QB",
       "nfl_team": "NO",
-      "roster_area": "active",
+      "roster_area": "reserve",
       "roster_sections": [
+        "reserve",
         "roster"
       ],
-      "is_current_active": true,
+      "is_current_active": false,
       "is_current_taxi": false,
-      "is_current_reserve": false,
+      "is_current_reserve": true,
       "roster_role": "starter_rotation",
       "roster_security": "strong_hold",
       "structural_function": "starter_core",
@@ -578,30 +644,30 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 27.1,
+        "age": 27.2,
         "years_experience": 2,
         "salary": 7308939,
-        "salary_projected": 20667092,
+        "salary_projected": 16880471,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Shoulder - AC Joint",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 49,
-        "fantasypros_position_rank": "QB18",
-        "fantasycalc_overall_rank": 55,
-        "fantasycalc_value": 3382
+        "fantasypros_overall_rank": 55,
+        "fantasypros_position_rank": "QB19",
+        "fantasycalc_overall_rank": 87,
+        "fantasycalc_value": 2353
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": true,
@@ -641,10 +707,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25.5,
+        "age": 25.6,
         "years_experience": 5,
         "salary": 26529542,
-        "salary_projected": 19755850,
+        "salary_projected": 18942013,
         "is_free_agent": false
       },
       "injury": {
@@ -661,10 +727,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 43,
-        "fantasypros_position_rank": "RB9",
-        "fantasycalc_overall_rank": 57,
-        "fantasycalc_value": 3294
+        "fantasypros_overall_rank": 67,
+        "fantasypros_position_rank": "RB14",
+        "fantasycalc_overall_rank": 74,
+        "fantasycalc_value": 2857
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -704,10 +770,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 24.8,
+        "age": 24.9,
         "years_experience": 2,
         "salary": 7960050,
-        "salary_projected": 10457765,
+        "salary_projected": 9716775,
         "is_free_agent": false
       },
       "injury": {
@@ -724,10 +790,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 88,
-        "fantasypros_position_rank": "RB22",
-        "fantasycalc_overall_rank": 68,
-        "fantasycalc_value": 2902
+        "fantasypros_overall_rank": 91,
+        "fantasypros_position_rank": "RB23",
+        "fantasycalc_overall_rank": 86,
+        "fantasycalc_value": 2404
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -767,93 +833,30 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26.7,
+        "age": 26.8,
         "years_experience": 4,
         "salary": 22961606,
-        "salary_projected": 30459012,
+        "salary_projected": 28892668,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Ankle",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 60,
-        "fantasypros_position_rank": "RB11",
-        "fantasycalc_overall_rank": 63,
-        "fantasycalc_value": 3112
-      },
-      "coverage_role": "fixed_starter_pool",
-      "coverage_protected": false,
-      "comparison_boundary_eligible": false,
-      "potential_comparison_boundary_after_taxi_reassignment": false,
-      "churn_eligible": false,
-      "potential_churn_after_taxi_reassignment": false
-    },
-    {
-      "player_id": "6790",
-      "name": "D'Andre Swift",
-      "position": "RB",
-      "nfl_team": "CHI",
-      "roster_area": "active",
-      "roster_sections": [
-        "roster"
-      ],
-      "is_current_active": true,
-      "is_current_taxi": false,
-      "is_current_reserve": false,
-      "roster_role": "starter_rotation",
-      "roster_security": "strong_hold",
-      "structural_function": "starter_core",
-      "classification": {
-        "roster_role": "starter_rotation",
-        "roster_security": "strong_hold",
-        "boundary_priority": null,
-        "confidence": "high",
-        "source": "fantasy-management/analyses/2026/roster/2026-11-14-roster-role-security-recheck.md",
-        "source_as_of": "2026-11-14",
-        "user_override": false,
-        "notes": [
-          "Etablierter Bears-Lead-Back mit verbleibender Starterproduktion und mittelfristigem Trade-Wert. Nachhaltige NFL-Rolle und Alters-/Konkurrenzrisiko begründen Strong Hold unabhängig von Bye Weeks."
-        ],
-        "evidence": [],
-        "review_status": "seeded_manual"
-      },
-      "app_data": {
-        "status": "Active",
-        "age": 27.8,
-        "years_experience": 7,
-        "salary": 21631753,
-        "salary_projected": 27005125,
-        "is_free_agent": false
-      },
-      "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
-        "reported_date": null,
-        "return_date": null,
-        "external_verification_priority": "routine",
-        "limitations": [
-          "A missing structured signal is not proof of full health.",
-          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
-        ]
-      },
-      "market": {
-        "fantasypros_overall_rank": 81,
-        "fantasypros_position_rank": "RB19",
-        "fantasycalc_overall_rank": 61,
-        "fantasycalc_value": 3171
+        "fantasypros_overall_rank": 73,
+        "fantasypros_position_rank": "RB17",
+        "fantasycalc_overall_rank": 78,
+        "fantasycalc_value": 2712
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -893,10 +896,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 22.2,
+        "age": 22.3,
         "years_experience": 2,
         "salary": 1644089,
-        "salary_projected": 3423472,
+        "salary_projected": 4094568,
         "is_free_agent": false
       },
       "injury": {
@@ -913,10 +916,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 168,
-        "fantasypros_position_rank": "RB47",
-        "fantasycalc_overall_rank": 181,
-        "fantasycalc_value": 1232
+        "fantasypros_overall_rank": 153,
+        "fantasypros_position_rank": "RB45",
+        "fantasycalc_overall_rank": 156,
+        "fantasycalc_value": 1386
       },
       "coverage_role": "positional_coverage",
       "coverage_protected": false,
@@ -955,31 +958,31 @@
         "review_status": "seeded_manual"
       },
       "app_data": {
-        "status": "Inactive",
-        "age": 21.5,
+        "status": "Active",
+        "age": 21.6,
         "years_experience": 1,
         "salary": 0,
-        "salary_projected": 2816356,
+        "salary_projected": 2243668,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "IR",
-        "description": "Sprain",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 22,
-        "fantasypros_position_rank": "RB4",
-        "fantasycalc_overall_rank": 26,
-        "fantasycalc_value": 4864
+        "fantasypros_overall_rank": 28,
+        "fantasypros_position_rank": "RB6",
+        "fantasycalc_overall_rank": 25,
+        "fantasycalc_value": 4997
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -993,14 +996,13 @@
       "name": "Jonathon Brooks",
       "position": "RB",
       "nfl_team": "CAR",
-      "roster_area": "reserve",
+      "roster_area": "active",
       "roster_sections": [
-        "reserve",
         "roster"
       ],
-      "is_current_active": false,
+      "is_current_active": true,
       "is_current_taxi": false,
-      "is_current_reserve": true,
+      "is_current_reserve": false,
       "roster_role": "prospect",
       "roster_security": "conditional",
       "structural_function": "development",
@@ -1019,35 +1021,35 @@
         "review_status": "seeded_manual"
       },
       "app_data": {
-        "status": "Inactive",
-        "age": 23.3,
+        "status": "Active",
+        "age": 23.4,
         "years_experience": 3,
         "salary": 84399,
-        "salary_projected": 458403,
+        "salary_projected": 1015313,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "IR",
-        "description": "Surgery",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 154,
-        "fantasypros_position_rank": "RB39",
-        "fantasycalc_overall_rank": 157,
-        "fantasycalc_value": 1342
+        "fantasypros_overall_rank": 181,
+        "fantasypros_position_rank": "RB53",
+        "fantasycalc_overall_rank": 171,
+        "fantasycalc_value": 1271
       },
       "coverage_role": "development",
       "coverage_protected": false,
-      "comparison_boundary_eligible": false,
+      "comparison_boundary_eligible": true,
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
       "potential_churn_after_taxi_reassignment": false
@@ -1083,30 +1085,30 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26.1,
+        "age": 26.2,
         "years_experience": 5,
         "salary": 19578153,
-        "salary_projected": 32902948,
+        "salary_projected": 28319084,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Groin",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 21,
+        "fantasypros_overall_rank": 14,
         "fantasypros_position_rank": "RB3",
-        "fantasycalc_overall_rank": 12,
-        "fantasycalc_value": 6527
+        "fantasycalc_overall_rank": 15,
+        "fantasycalc_value": 6264
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1146,30 +1148,30 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 24.5,
+        "age": 24.6,
         "years_experience": 2,
         "salary": 4302222,
-        "salary_projected": 8581879,
+        "salary_projected": 8268889,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Knee",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 125,
-        "fantasypros_position_rank": "RB30",
-        "fantasycalc_overall_rank": 119,
-        "fantasycalc_value": 1777
+        "fantasypros_overall_rank": 114,
+        "fantasypros_position_rank": "RB32",
+        "fantasycalc_overall_rank": 105,
+        "fantasycalc_value": 2068
       },
       "coverage_role": "positional_coverage",
       "coverage_protected": false,
@@ -1208,96 +1210,33 @@
         "review_status": "seeded_manual"
       },
       "app_data": {
-        "status": "Active",
-        "age": 29.8,
+        "status": "Inactive",
+        "age": 29.9,
         "years_experience": 9,
         "salary": 35616800,
-        "salary_projected": 27115475,
+        "salary_projected": 28469800,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "IR",
+        "description": "Stinger",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 79,
-        "fantasypros_position_rank": "RB18",
-        "fantasycalc_overall_rank": 81,
-        "fantasycalc_value": 2569
+        "fantasypros_overall_rank": 95,
+        "fantasypros_position_rank": "RB24",
+        "fantasycalc_overall_rank": 96,
+        "fantasycalc_value": 2232
       },
       "coverage_role": "fixed_starter_pool",
-      "coverage_protected": false,
-      "comparison_boundary_eligible": false,
-      "potential_comparison_boundary_after_taxi_reassignment": false,
-      "churn_eligible": false,
-      "potential_churn_after_taxi_reassignment": false
-    },
-    {
-      "player_id": "13424",
-      "name": "Seth McGowan",
-      "position": "RB",
-      "nfl_team": "IND",
-      "roster_area": "active",
-      "roster_sections": [
-        "roster"
-      ],
-      "is_current_active": true,
-      "is_current_taxi": false,
-      "is_current_reserve": false,
-      "roster_role": "backup",
-      "roster_security": "hold",
-      "structural_function": "coverage_reserve",
-      "classification": {
-        "roster_role": "backup",
-        "roster_security": "hold",
-        "boundary_priority": null,
-        "confidence": "high",
-        "source": "fantasy-management/analyses/2026/roster/2026-11-14-roster-role-security-recheck.md",
-        "source_as_of": "2026-11-14",
-        "user_override": false,
-        "notes": [
-          "Produktive Colts-RB2-Rolle hinter Jonathan Taylor, stärkeres Usage-/Contingency-Profil als hypothetischer reiner Stash."
-        ],
-        "evidence": [],
-        "review_status": "seeded_manual"
-      },
-      "app_data": {
-        "status": "Active",
-        "age": 25.1,
-        "years_experience": 1,
-        "salary": 0,
-        "salary_projected": 1196089,
-        "is_free_agent": false
-      },
-      "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
-        "reported_date": null,
-        "return_date": null,
-        "external_verification_priority": "routine",
-        "limitations": [
-          "A missing structured signal is not proof of full health.",
-          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
-        ]
-      },
-      "market": {
-        "fantasypros_overall_rank": 221,
-        "fantasypros_position_rank": "RB64",
-        "fantasycalc_overall_rank": 190,
-        "fantasycalc_value": 1175
-      },
-      "coverage_role": "positional_coverage",
       "coverage_protected": false,
       "comparison_boundary_eligible": false,
       "potential_comparison_boundary_after_taxi_reassignment": false,
@@ -1335,10 +1274,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 22.6,
+        "age": 22.7,
         "years_experience": 2,
         "salary": 4540089,
-        "salary_projected": 7302568,
+        "salary_projected": 5394627,
         "is_free_agent": false
       },
       "injury": {
@@ -1355,10 +1294,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 46,
+        "fantasypros_overall_rank": 57,
         "fantasypros_position_rank": "TE3",
-        "fantasycalc_overall_rank": 35,
-        "fantasycalc_value": 4235
+        "fantasycalc_overall_rank": 48,
+        "fantasycalc_value": 3817
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1398,10 +1337,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 22.3,
+        "age": 22.4,
         "years_experience": 2,
         "salary": 7540139,
-        "salary_projected": 12013168,
+        "salary_projected": 12860901,
         "is_free_agent": false
       },
       "injury": {
@@ -1418,10 +1357,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 69,
-        "fantasypros_position_rank": "TE6",
-        "fantasycalc_overall_rank": 54,
-        "fantasycalc_value": 3426
+        "fantasypros_overall_rank": 60,
+        "fantasypros_position_rank": "TE5",
+        "fantasycalc_overall_rank": 42,
+        "fantasycalc_value": 4160
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1461,10 +1400,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 27,
+        "age": 27.1,
         "years_experience": 5,
         "salary": 27306050,
-        "salary_projected": 36011756,
+        "salary_projected": 35154112,
         "is_free_agent": false
       },
       "injury": {
@@ -1481,10 +1420,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 28,
+        "fantasypros_overall_rank": 35,
         "fantasypros_position_rank": "TE2",
-        "fantasycalc_overall_rank": 13,
-        "fantasycalc_value": 6479
+        "fantasycalc_overall_rank": 10,
+        "fantasycalc_value": 6793
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1524,10 +1463,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 24.5,
+        "age": 24.6,
         "years_experience": 2,
         "salary": 7106450,
-        "salary_projected": 8523151,
+        "salary_projected": 8270448,
         "is_free_agent": false
       },
       "injury": {
@@ -1544,10 +1483,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 56,
+        "fantasypros_overall_rank": 59,
         "fantasypros_position_rank": "TE4",
-        "fantasycalc_overall_rank": 56,
-        "fantasycalc_value": 3326
+        "fantasycalc_overall_rank": 62,
+        "fantasycalc_value": 3318
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1585,10 +1524,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 24.1,
+        "age": 24.2,
         "years_experience": 3,
         "salary": 1957726,
-        "salary_projected": 4088608,
+        "salary_projected": 4247398,
         "is_free_agent": false
       },
       "injury": {
@@ -1605,10 +1544,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 131,
-        "fantasypros_position_rank": "WR58",
-        "fantasycalc_overall_rank": 163,
-        "fantasycalc_value": 1311
+        "fantasypros_overall_rank": 148,
+        "fantasypros_position_rank": "WR59",
+        "fantasycalc_overall_rank": 181,
+        "fantasycalc_value": 1231
       },
       "coverage_role": "unclassified",
       "coverage_protected": false,
@@ -1649,10 +1588,10 @@
       },
       "app_data": {
         "status": "Inactive",
-        "age": 26.5,
+        "age": 26.7,
         "years_experience": 5,
         "salary": 9259339,
-        "salary_projected": 7683200,
+        "salary_projected": 7569292,
         "is_free_agent": false
       },
       "injury": {
@@ -1669,10 +1608,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 105,
-        "fantasypros_position_rank": "WR40",
-        "fantasycalc_overall_rank": 127,
-        "fantasycalc_value": 1683
+        "fantasypros_overall_rank": 106,
+        "fantasypros_position_rank": "WR44",
+        "fantasycalc_overall_rank": 144,
+        "fantasycalc_value": 1573
       },
       "coverage_role": "positional_coverage",
       "coverage_protected": false,
@@ -1713,10 +1652,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 22.3,
+        "age": 22.5,
         "years_experience": 1,
         "salary": 0,
-        "salary_projected": 3618050,
+        "salary_projected": 4445168,
         "is_free_agent": false
       },
       "injury": {
@@ -1733,10 +1672,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 113,
-        "fantasypros_position_rank": "WR44",
-        "fantasycalc_overall_rank": 137,
-        "fantasycalc_value": 1567
+        "fantasypros_overall_rank": 93,
+        "fantasypros_position_rank": "WR38",
+        "fantasycalc_overall_rank": 123,
+        "fantasycalc_value": 1874
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -1776,10 +1715,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 24.1,
+        "age": 24.2,
         "years_experience": 3,
         "salary": 13603415,
-        "salary_projected": 12663028,
+        "salary_projected": 12099100,
         "is_free_agent": false
       },
       "injury": {
@@ -1796,10 +1735,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 91,
-        "fantasypros_position_rank": "WR34",
-        "fantasycalc_overall_rank": 126,
-        "fantasycalc_value": 1694
+        "fantasypros_overall_rank": 107,
+        "fantasypros_position_rank": "WR45",
+        "fantasycalc_overall_rank": 136,
+        "fantasycalc_value": 1655
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -1840,30 +1779,30 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 22.5,
+        "age": 22.6,
         "years_experience": 1,
         "salary": 0,
-        "salary_projected": 659335,
+        "salary_projected": 1003472,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Knee",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 127,
-        "fantasypros_position_rank": "WR54",
-        "fantasycalc_overall_rank": 184,
-        "fantasycalc_value": 1195
+        "fantasypros_overall_rank": 121,
+        "fantasypros_position_rank": "WR52",
+        "fantasycalc_overall_rank": 178,
+        "fantasycalc_value": 1238
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -1904,10 +1843,10 @@
       },
       "app_data": {
         "status": "Inactive",
-        "age": 33.9,
+        "age": 34,
         "years_experience": 13,
         "salary": 29267625,
-        "salary_projected": 26760709,
+        "salary_projected": 25016022,
         "is_free_agent": false
       },
       "injury": {
@@ -1924,10 +1863,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 118,
-        "fantasypros_position_rank": "WR49",
-        "fantasycalc_overall_rank": 110,
-        "fantasycalc_value": 1969
+        "fantasypros_overall_rank": 98,
+        "fantasypros_position_rank": "WR40",
+        "fantasycalc_overall_rank": 130,
+        "fantasycalc_value": 1709
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -1968,7 +1907,7 @@
       },
       "app_data": {
         "status": "Inactive",
-        "age": 23.9,
+        "age": 24,
         "years_experience": 1,
         "salary": 0,
         "salary_projected": 0,
@@ -1988,10 +1927,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 116,
-        "fantasypros_position_rank": "WR47",
-        "fantasycalc_overall_rank": 134,
-        "fantasycalc_value": 1595
+        "fantasypros_overall_rank": 110,
+        "fantasypros_position_rank": "WR48",
+        "fantasycalc_overall_rank": 131,
+        "fantasycalc_value": 1695
       },
       "coverage_role": "development",
       "coverage_protected": false,
@@ -2031,10 +1970,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25.7,
+        "age": 25.8,
         "years_experience": 5,
         "salary": 25134050,
-        "salary_projected": 28262668,
+        "salary_projected": 27546753,
         "is_free_agent": false
       },
       "injury": {
@@ -2051,10 +1990,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 32,
-        "fantasypros_position_rank": "WR12",
-        "fantasycalc_overall_rank": 40,
-        "fantasycalc_value": 4031
+        "fantasypros_overall_rank": 33,
+        "fantasypros_position_rank": "WR11",
+        "fantasycalc_overall_rank": 45,
+        "fantasycalc_value": 3972
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2094,10 +2033,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 23,
+        "age": 23.1,
         "years_experience": 1,
         "salary": 0,
-        "salary_projected": 3150050,
+        "salary_projected": 2952450,
         "is_free_agent": false
       },
       "injury": {
@@ -2114,12 +2053,75 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 121,
-        "fantasypros_position_rank": "WR52",
-        "fantasycalc_overall_rank": 136,
-        "fantasycalc_value": 1568
+        "fantasypros_overall_rank": 137,
+        "fantasypros_position_rank": "WR57",
+        "fantasycalc_overall_rank": 148,
+        "fantasycalc_value": 1516
       },
       "coverage_role": "development",
+      "coverage_protected": false,
+      "comparison_boundary_eligible": true,
+      "potential_comparison_boundary_after_taxi_reassignment": false,
+      "churn_eligible": false,
+      "potential_churn_after_taxi_reassignment": false
+    },
+    {
+      "player_id": "5947",
+      "name": "Jakobi Meyers",
+      "position": "WR",
+      "nfl_team": "JAX",
+      "roster_area": "active",
+      "roster_sections": [
+        "roster"
+      ],
+      "is_current_active": true,
+      "is_current_taxi": false,
+      "is_current_reserve": false,
+      "roster_role": "backup",
+      "roster_security": "conditional",
+      "structural_function": "coverage_reserve",
+      "classification": {
+        "roster_role": "backup",
+        "roster_security": "conditional",
+        "boundary_priority": 10,
+        "confidence": "high",
+        "source": "fantasy-management/analyses/2026/roster/2026-11-14-roster-role-security-recheck.md",
+        "source_as_of": "2026-11-14",
+        "user_override": false,
+        "notes": [
+          "30-jähriger Receiver mit brauchbarem Floor, aber geringerem mehrjährigem Elite-Upside und Trade-Wert als unsere Kernassets. Im sechs-Team-Format erster Opportunity-Cost-Vergleich, keine automatische Cut-Empfehlung."
+        ],
+        "evidence": [],
+        "review_status": "seeded_manual"
+      },
+      "app_data": {
+        "status": "Active",
+        "age": 30.1,
+        "years_experience": 8,
+        "salary": 18235767,
+        "salary_projected": 16107542,
+        "is_free_agent": false
+      },
+      "injury": {
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
+        "reported_date": null,
+        "return_date": null,
+        "external_verification_priority": "routine",
+        "limitations": [
+          "A missing structured signal is not proof of full health.",
+          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
+        ]
+      },
+      "market": {
+        "fantasypros_overall_rank": 126,
+        "fantasypros_position_rank": "WR53",
+        "fantasycalc_overall_rank": 153,
+        "fantasycalc_value": 1447
+      },
+      "coverage_role": "positional_coverage",
       "coverage_protected": false,
       "comparison_boundary_eligible": true,
       "potential_comparison_boundary_after_taxi_reassignment": false,
@@ -2157,30 +2159,30 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 28,
+        "age": 28.1,
         "years_experience": 6,
         "salary": 16863528,
-        "salary_projected": 13051792,
+        "salary_projected": 13334309,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Concussion",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 77,
-        "fantasypros_position_rank": "WR32",
-        "fantasycalc_overall_rank": 116,
-        "fantasycalc_value": 1906
+        "fantasypros_overall_rank": 89,
+        "fantasypros_position_rank": "WR36",
+        "fantasycalc_overall_rank": 132,
+        "fantasycalc_value": 1693
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2220,30 +2222,30 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25,
+        "age": 25.1,
         "years_experience": 3,
         "salary": 12989450,
-        "salary_projected": 15092934,
+        "salary_projected": 17350959,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Spasms",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 59,
+        "fantasypros_overall_rank": 61,
         "fantasypros_position_rank": "WR25",
-        "fantasycalc_overall_rank": 87,
-        "fantasycalc_value": 2436
+        "fantasycalc_overall_rank": 69,
+        "fantasycalc_value": 2957
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2283,10 +2285,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 23.3,
+        "age": 23.4,
         "years_experience": 3,
         "salary": 13993064,
-        "salary_projected": 23713089,
+        "salary_projected": 23199401,
         "is_free_agent": false
       },
       "injury": {
@@ -2303,10 +2305,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 15,
+        "fantasypros_overall_rank": 17,
         "fantasypros_position_rank": "WR6",
-        "fantasycalc_overall_rank": 14,
-        "fantasycalc_value": 6311
+        "fantasycalc_overall_rank": 13,
+        "fantasycalc_value": 6453
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2346,30 +2348,30 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 24.3,
+        "age": 24.4,
         "years_experience": 3,
         "salary": 8144648,
-        "salary_projected": 8879600,
+        "salary_projected": 10580000,
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Out",
-        "description": "Hamstring",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 100,
-        "fantasypros_position_rank": "WR38",
-        "fantasycalc_overall_rank": 121,
-        "fantasycalc_value": 1749
+        "fantasypros_overall_rank": 96,
+        "fantasypros_position_rank": "WR39",
+        "fantasycalc_overall_rank": 110,
+        "fantasycalc_value": 2031
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2407,10 +2409,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 23.9,
+        "age": 24,
         "years_experience": 2,
         "salary": 1142568,
-        "salary_projected": 3388672,
+        "salary_projected": 7188368,
         "is_free_agent": false
       },
       "injury": {
@@ -2427,10 +2429,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 153,
-        "fantasypros_position_rank": "WR64",
-        "fantasycalc_overall_rank": 158,
-        "fantasycalc_value": 1328
+        "fantasypros_overall_rank": 100,
+        "fantasypros_position_rank": "WR42",
+        "fantasycalc_overall_rank": 90,
+        "fantasycalc_value": 2318
       },
       "coverage_role": "unclassified",
       "coverage_protected": false,
@@ -2470,10 +2472,10 @@
       },
       "app_data": {
         "status": "Inactive",
-        "age": 25.5,
+        "age": 25.6,
         "years_experience": 4,
         "salary": 43797000,
-        "salary_projected": 49112309,
+        "salary_projected": 45101253,
         "is_free_agent": false
       },
       "injury": {
@@ -2490,10 +2492,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 7,
+        "fantasypros_overall_rank": 11,
         "fantasypros_position_rank": "WR3",
-        "fantasycalc_overall_rank": 9,
-        "fantasycalc_value": 7141
+        "fantasycalc_overall_rank": 16,
+        "fantasycalc_value": 6164
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2533,10 +2535,10 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 23.6,
+        "age": 23.7,
         "years_experience": 2,
         "salary": 8764089,
-        "salary_projected": 16435556,
+        "salary_projected": 20166542,
         "is_free_agent": false
       },
       "injury": {
@@ -2553,10 +2555,10 @@
         ]
       },
       "market": {
-        "fantasypros_overall_rank": 27,
-        "fantasypros_position_rank": "WR9",
-        "fantasycalc_overall_rank": 42,
-        "fantasycalc_value": 3973
+        "fantasypros_overall_rank": 29,
+        "fantasypros_position_rank": "WR10",
+        "fantasycalc_overall_rank": 26,
+        "fantasycalc_value": 4937
       },
       "coverage_role": "fixed_starter_pool",
       "coverage_protected": false,
@@ -2564,74 +2566,11 @@
       "potential_comparison_boundary_after_taxi_reassignment": false,
       "churn_eligible": false,
       "potential_churn_after_taxi_reassignment": false
-    },
-    {
-      "player_id": "12530",
-      "name": "Travis Hunter",
-      "position": "WR",
-      "nfl_team": "JAX",
-      "roster_area": "active",
-      "roster_sections": [
-        "roster"
-      ],
-      "is_current_active": true,
-      "is_current_taxi": false,
-      "is_current_reserve": false,
-      "roster_role": "prospect",
-      "roster_security": "hold",
-      "structural_function": "development",
-      "classification": {
-        "roster_role": "prospect",
-        "roster_security": "hold",
-        "boundary_priority": 20,
-        "confidence": "medium",
-        "source": "fantasy-management/analyses/2026/roster/2026-11-14-roster-role-security-recheck.md",
-        "source_as_of": "2026-11-14",
-        "user_override": false,
-        "notes": [
-          "23-jähriger Top-Draft-Prospect mit außergewöhnlichem Ceiling; die über viele Wochen dominante CB-Nutzung reduziert aber den nachhaltig erwartbaren WR-Target-Pfad. Prospect/Hold ist eine mehrjährige Upside-Wette, keine Reaktion auf ein schwaches Einzelspiel."
-        ],
-        "evidence": [],
-        "review_status": "seeded_manual"
-      },
-      "app_data": {
-        "status": "Active",
-        "age": 23.5,
-        "years_experience": 2,
-        "salary": 2383472,
-        "salary_projected": 2052507,
-        "is_free_agent": false
-      },
-      "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
-        "reported_date": null,
-        "return_date": null,
-        "external_verification_priority": "routine",
-        "limitations": [
-          "A missing structured signal is not proof of full health.",
-          "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
-        ]
-      },
-      "market": {
-        "fantasypros_overall_rank": 163,
-        "fantasypros_position_rank": "WR67",
-        "fantasycalc_overall_rank": 249,
-        "fantasycalc_value": 720
-      },
-      "coverage_role": "development",
-      "coverage_protected": false,
-      "comparison_boundary_eligible": true,
-      "potential_comparison_boundary_after_taxi_reassignment": false,
-      "churn_eligible": false,
-      "potential_churn_after_taxi_reassignment": false
     }
   ],
   "quality": {
     "status": "warning",
-    "issue_count": 4,
+    "issue_count": 6,
     "issues": [
       {
         "severity": "warning",
@@ -2656,6 +2595,18 @@
         "kind": "active_unclassified_boundary_review_required",
         "player_id": "12492",
         "name": "Pat Bryant"
+      },
+      {
+        "severity": "warning",
+        "kind": "unclassified_managed_player",
+        "player_id": "12524",
+        "name": "Shedeur Sanders"
+      },
+      {
+        "severity": "warning",
+        "kind": "active_unclassified_boundary_review_required",
+        "player_id": "12524",
+        "name": "Shedeur Sanders"
       }
     ],
     "limitations": [

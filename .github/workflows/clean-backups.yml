@@ -1,4 +1,5 @@
-name: APP • Maintenance • Backups
+name: Ops • Backup Cleanup
+run-name: "${{ format('Ops • Backup Cleanup · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:
@@ -11,10 +12,11 @@ permissions:
 
 jobs:
   cleanup:
+    name: Backup Cleanup
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}

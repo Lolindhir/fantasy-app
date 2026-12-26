@@ -1,4 +1,5 @@
-name: APP • Data • Players
+name: App • Players
+run-name: "${{ format('App • Players · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:
@@ -11,10 +12,11 @@ permissions:
 
 jobs:
   update:
+    name: Publish Players
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
@@ -26,4 +28,7 @@ jobs:
           --path public/data
           --path data-derived/player-valuation
           --
-          python3 tools/players_app_publish.py write
+          bash -euo pipefail -c
+          'python3 tools/derived_data.py materialize --product player-valuation > /dev/null &&
+          python3 tools/players_app_publish.py write &&
+          python3 tools/player_injury_history_app_publish.py write'

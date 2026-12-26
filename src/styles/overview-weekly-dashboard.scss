@@ -24,6 +24,8 @@ app-league-matchups {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
+.weekly-context-shell--playoffs { grid-template-columns: minmax(0, 1fr); }
+
 .weekly-context-half {
   min-width: 0;
   color: inherit;
@@ -594,7 +596,7 @@ app-league-matchups {
   font-weight: 900;
 }
 
-.weekly-recap-award-title mat-icon {
+.weekly-recap-award-title .weekly-recap-award-glyph {
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
@@ -750,7 +752,7 @@ app-league-matchups {
 .weekly-recap-shell--prominent .weekly-recap-awards { gap: 6px; }
 .weekly-recap-shell--prominent .weekly-recap-award { padding: 7px; }
 .weekly-recap-shell--prominent .weekly-recap-award-title { gap: 4px; font-size: 0.7rem; }
-.weekly-recap-shell--prominent .weekly-recap-award-title mat-icon {
+.weekly-recap-shell--prominent .weekly-recap-award-title .weekly-recap-award-glyph {
   width: 14px;
   height: 14px;
   flex-basis: 14px;
@@ -785,7 +787,7 @@ app-league-matchups {
 .weekly-recap-shell--compact .weekly-recap-awards { gap: 6px; }
 .weekly-recap-shell--compact .weekly-recap-award { padding: 5px; }
 .weekly-recap-shell--compact .weekly-recap-award-title { gap: 3px; font-size: 0.65rem; }
-.weekly-recap-shell--compact .weekly-recap-award-title mat-icon {
+.weekly-recap-shell--compact .weekly-recap-award-title .weekly-recap-award-glyph {
   width: 14px;
   height: 14px;
   flex-basis: 14px;
@@ -833,7 +835,7 @@ app-league-matchups {
 .fantasy-pulse-grid { grid-template-columns: minmax(0, 1fr) !important; }
 
 @container (max-width: 370px) {
-  .weekly-context-shell { grid-template-columns: minmax(0, 0.47fr) minmax(0, 0.53fr); }
+  .weekly-context-shell:not(.weekly-context-shell--playoffs) { grid-template-columns: minmax(0, 0.47fr) minmax(0, 0.53fr); }
   .weekly-context-heading { padding-inline: 6px; font-size: 0.61rem; }
   .weekly-context-row { padding-inline: 5px; }
   .weekly-standing-row { grid-template-columns: 14px 22px minmax(0, 1fr) 27px 3.6ch; column-gap: 3px; }
@@ -965,10 +967,167 @@ app-league-matchups {
   font-weight: 700;
   line-height: 1.3;
 }
-.weekly-recap-mvp-badge { width: 12px; height: 12px; margin-left: 3px; vertical-align: middle; color: #b45309; font-size: 12px; line-height: 12px; }
+.weekly-recap-mvp-badge { display: inline-block; width: auto; height: 12px; margin-left: 3px; vertical-align: middle; color: #b45309; font-size: 12px; line-height: 12px; }
 @media (max-width: 640px) {
   .weekly-recap-player-awards { gap: 6px; }
   .weekly-recap-player-award:last-child:nth-child(odd) { width: calc((100% - 6px) / 2); }
   .weekly-recap-player-award { padding: 8px; }
   .weekly-recap-list--players .weekly-recap-player-owner-logo { display: none; }
+}
+
+/* #1588: compact playoff status flags next to the team name; no percentages on the Overview. */
+.weekly-standing-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  margin-left: 4px;
+  padding: 0 0.25em 0.06em;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 1px solid var(--lifecycle-final-border);
+  background: var(--lifecycle-final-bg);
+  color: var(--lifecycle-final-fg);
+  font-size: 0.95em;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: 0.2em;
+}
+.weekly-standing-row--eliminated .weekly-standing-flag {
+  background: #f1f5f9; border-color: rgba(148, 163, 184, 0.34); color: #475569;
+}
+.weekly-standing-legend {
+  display: flex; gap: 10px; margin: 0; padding: 4px 8px 5px;
+  color: #94a3b8; font-size: 0.58rem; font-weight: 650;
+}
+.weekly-standing-legend b { color: #64748b; font-weight: 900; }
+
+/* Playoffs tile and series cards (playoff weeks). Display only; values come from the generated Playoffs block. */
+.weekly-context-half--playoffs {
+  display: flex;
+  flex-direction: column;
+}
+
+.weekly-playoffs-body { flex: 1 1 auto; padding: 8px 10px; }
+
+.matchup-playoff-subtitle {
+  margin: 2px 0 0;
+  color: var(--weekly-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.matchup-series-chip {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-size: 0.66rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.matchup-series-seed {
+  color: var(--weekly-muted);
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.matchup-series-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+
+  .matchup-series-chip { margin: 0; }
+}
+
+.matchup-series-lead {
+  color: var(--weekly-text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Earlier playoff legs: quiet extra rows of the score plate (Value - Label - Value). */
+.matchup-leg-value,
+.matchup-leg-label {
+  color: #94a3b8;
+  font-size: 0.62rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.matchup-leg-value--left { text-align: right; }
+.matchup-leg-label { padding: 0 1px; font-size: 0.5rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
+
+.matchup-series-chance-label {
+  margin: 8px 0 2px;
+  text-align: center;
+  color: var(--weekly-muted);
+  font-size: 0.62rem;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Playoff status chip in the detailed standings row (display of the generated bracket state; never dims a team). */
+.standing-detailed-chip {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.standing-detailed-chip--final {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.standings-playoffs-card {
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+
+  h2 { margin: 0 0 10px; color: #172033; font-size: 1.08rem; font-weight: 850; }
+}
+
+.standings-playoffs-champion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #15803d;
+  font-size: 0.8rem;
+  font-weight: 850;
+}
+
+.standings-regular-title {
+  margin: 0 0 10px;
+  color: #172033;
+  font-size: 1.08rem;
+  font-weight: 850;
+}
+
+/* Phones: the playoff status chip sits on the team name line (like the playoff odds pill) so the owner never shrinks. */
+@media (max-width: 599px) {
+  .standing-detailed-team--chip .standing-detailed-identity { padding-right: 68px; box-sizing: border-box; }
+  .standing-detailed-team .standing-detailed-form-line.standing-detailed-form-line--chip { overflow: visible; }
+  .standing-detailed-team .standing-detailed-form-line--chip .standing-detailed-chip { position: absolute; top: -19px; right: 0; margin-left: 0; padding: 1px 6px; font-size: 0.6rem; letter-spacing: 0; }
 }

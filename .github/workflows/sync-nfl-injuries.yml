@@ -1,4 +1,5 @@
-name: Data • NFL Injuries Daily
+name: Source • NFL Injuries
+run-name: "${{ format('Source • NFL Injuries · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name == 'push' && github.event.head_commit.message || github.event_name) }}"
 
 # Permanent, scheduler-owned wrapper. Delegates all writes and concurrency
 # safety to the pre-existing NFL Source Sync reusable workflow (#1421).
@@ -38,12 +39,12 @@ jobs:
       source_sha256: ${{ steps.candidate.outputs.source_sha256 }}
     steps:
       - name: Checkout latest accepted main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Verify official original, identity and schedule without publishing

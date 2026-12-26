@@ -15,6 +15,7 @@ physicalOwner:
     calculation: tools/team_week_performance.py::build_team_week_performance
     persistence: tools/team_week_performance.py::save_team_week_performance
     explicitMaterializer: tools/team_week_performance_materialize.py
+    readOnlySnapshotAudit: tools/team_week_performance.py::audit_snapshot_provenance
     optimizer: tools/weekly_lineup_optimizer.py::maximize_lineup
     canonicalInputAdapter: tools/team_week_performance_sources.py::load_verified_week_inputs
     lineupEligibilityRules: tools/derived_data_lib/decision_windows.py::slot_definitions/slot_eligible
@@ -33,6 +34,11 @@ physicalOwner:
     weekly all-finalized recalculation (not a direct source-revision watcher);
     the following League Live App publication reprojects WeeklyRecaps.
     The strictly accepted 2025/W06 scoring divergence remains governed by #698.
+    Awards shadow reads owner-side scoring/slot identities and observable official
+    point comparisons without rerunning the optimizer. v1 has no complete input
+    fingerprint; matching observed facts does not prove complete freshness.
+    Official corrections can lag until the existing TWP recovery; the shadow
+    retains legacy results with explicit stale/unverified provenance.
 
 identity:
   root:
@@ -52,7 +58,7 @@ identity:
 
 inputs:
   sourceRosterAndScores:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-<Week>.json
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-<Week>.json
     fields:
       - CanonicalLeagueRosterID
       - Week
@@ -72,13 +78,13 @@ inputs:
       minute-by-minute acquisition eligibility. Historical ownership is
       not inferred from a current roster snapshot.
   expectedTeamPopulation:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json::Settings.num_teams
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json::Settings.num_teams
     requirement: >
       A final week must contain exactly the historical season's configured
       number of fantasy team matchup rows, with unique CanonicalLeagueRosterIDs.
       Partial team-week populations fail closed before leaderboard calculation.
   lineupDefinition:
-    owner: data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json::RosterPositions
+    owner: data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json::RosterPositions
     constraint: >
       The input adapter derives slot IDs and natural-position eligibility from
       shared Python decision_windows.slot_definitions/slot_eligible, preserving
@@ -89,7 +95,7 @@ inputs:
     requirement: >
       For ALL candidate CanonicalPlayerIDs, caller must provide a verified
       week-appropriate fantasy position. The source adapter first checks
-      data-source/nfl/weekly-rosters/<season>/<week:02d>.json::Records.
+      data-canonical/nfl/weekly-rosters/<season>/<week:02d>.json::Records.
       Missing target-week positions can use canonical NFL weekly roster
       partitions strictly earlier in the same season (consistent position
       required), then the same-season NFL roster only when Finalized=true.
@@ -254,3 +260,8 @@ historicalOrchestrationPreflight:
     and a missed/blocked weekly job can delay it beyond one week.
     No automatic source-diff scheduler feed is activated. Never use a
     one-off migration workflow.
+
+awardShadowC2b:
+  contract: .ai-context/manual/league-awards.yaml
+  note: >-
+    C2b weekly-awards projects official team winners from TWP, independently of recap inclusion. No TWP rule, preflight or writer change; see league-awards.yaml.

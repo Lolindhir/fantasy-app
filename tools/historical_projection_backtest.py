@@ -16,6 +16,7 @@ from historical_fantasy_scoring import (
     read_json,
     score_record,
 )
+import canonical_routing
 from data_roots import DATA_SOURCE_ROOT
 
 FANTASY_POSITIONS = {"QB", "RB", "WR", "TE", "FB", "K"}
@@ -47,7 +48,7 @@ def _snap_totals_by_player(
     season: int,
     week: int,
 ) -> dict[str, dict[str, float]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/snap-counts" / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.SNAP_DATASET, season, week)
     payload = _require_finalized_partition(path, season, week)
     rows = payload.get("Records")
     if not isinstance(rows, list):
@@ -72,12 +73,7 @@ def _events_by_player(
     season: int,
     week: int,
 ) -> dict[str, list[dict[str, Any]]]:
-    path = (
-        repo_root
-        / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events"
-        / str(season)
-        / f"{week:02d}.json"
-    )
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.FUMBLE_DATASET, season, week)
     payload = _require_finalized_partition(path, season, week)
     rows = payload.get("Records")
     if not isinstance(rows, list):
@@ -117,7 +113,7 @@ def build_scored_played_games(
     relevant_stat_records = 0
 
     for week in range(first_week, last_week + 1):
-        stats_path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+        stats_path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
         stats_payload = _require_finalized_partition(stats_path, season, week)
         stat_rows = stats_payload.get("Records")
         if not isinstance(stat_rows, list):

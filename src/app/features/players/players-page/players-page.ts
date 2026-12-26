@@ -1,10 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { catchError, of } from 'rxjs';
 
 import { DataService } from '../../../core/services/data.service';
 import type { Player } from '../../../core/models/fantasy.models';
 import { SharedMaterialImports } from '../../../shared/shared-material-imports';
+import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-game-context.models';
+import {
+  lastWeekPointsValue,
+  resolveWeekPointsContext,
+  thisWeekPointsValue,
+  type WeekPointsContext
+} from '../../../shared/utils/player-week-points.util';
 import type { PlayerWeekProjectionView } from '../../../shared/utils/player-week-projection.util';
 import { PlayerListColumn, PlayerListComponent } from '../../../shared/components/player-list/player-list';
 import { comparePlayersByDepthChart } from '../../../shared/utils/player-sort.util';
@@ -22,6 +30,8 @@ type PlayerHealthFilter = 'all' | 'injured';
 type PlayerSortOption =
   | 'salaryDesc'
   | 'salaryProjectedDesc'
+  | 'weekPointsDesc'
+  | 'lastWeekPointsDesc'
   | 'pointsDesc'
   | 'lastYearPointsDesc'
   | 'avgPointsDesc'
@@ -67,6 +77,8 @@ export class PlayersPageComponent implements OnInit {
   sortOption: PlayerSortOption = 'salaryDesc';
 
   weekProjections: ReadonlyMap<string, PlayerWeekProjectionView> | null = null;
+  weekPointsContext: WeekPointsContext | null = null;
+  private gameContext: FantasyGameContextReadModel | null = null;
   showProjectedSalary = false;
   showProjectedMarket = false;
 
@@ -82,8 +94,6 @@ export class PlayersPageComponent implements OnInit {
     'position',
     'team',
     'salary',
-    'salaryProjected',
-    'weekProjection',
     'dynamicStat',
     'fantasyTeam'
   ];
@@ -107,6 +117,12 @@ export class PlayersPageComponent implements OnInit {
 
     this.dataService.getPlayerWeekProjections().subscribe(projections => {
       this.weekProjections = projections;
+      this.weekPointsContext = resolveWeekPointsContext(projections, this.gameContext);
+    });
+
+    this.dataService.getFantasyGameContextBase().pipe(catchError(() => of(null))).subscribe(context => {
+      this.gameContext = context;
+      this.weekPointsContext = resolveWeekPointsContext(this.weekProjections, context);
     });
 
     this.dataService.getLatestTimestamp().subscribe(ts => {
@@ -139,7 +155,6 @@ export class PlayersPageComponent implements OnInit {
         'team',
         'salaryProjected',
         'salary',
-        'weekProjection',
         'dynamicStat',
         'fantasyTeam'
       ];
@@ -194,6 +209,12 @@ export class PlayersPageComponent implements OnInit {
       case 'salaryProjectedDesc':
         return 'Proj.';
 
+      case 'weekPointsDesc':
+        return 'This Wk';
+
+      case 'lastWeekPointsDesc':
+        return 'Last Wk';
+
       case 'pointsDesc':
         return 'Pts';
 
@@ -220,6 +241,12 @@ export class PlayersPageComponent implements OnInit {
       
       case 'salaryProjectedDesc':
         return player.SalaryProjectedDisplay;
+
+      case 'weekPointsDesc':
+        return this.formatWeekValue(thisWeekPointsValue(player, this.weekPointsContext), player, true);
+
+      case 'lastWeekPointsDesc':
+        return this.formatWeekValue(lastWeekPointsValue(player, this.weekPointsContext), player, false);
 
       case 'pointsDesc':
         return `${player.Stats.FantasyPointsTotal.toFixed(1)} pts`;
@@ -317,6 +344,18 @@ export class PlayersPageComponent implements OnInit {
         case 'salaryProjectedDesc':
           return (b.SalaryProjected ?? 0) - (a.SalaryProjected ?? 0);
 
+        case 'weekPointsDesc':
+          return this.compareNullableDesc(
+            thisWeekPointsValue(a, this.weekPointsContext),
+            thisWeekPointsValue(b, this.weekPointsContext)
+          ) || this.compareName(a, b);
+
+        case 'lastWeekPointsDesc':
+          return this.compareNullableDesc(
+            lastWeekPointsValue(a, this.weekPointsContext),
+            lastWeekPointsValue(b, this.weekPointsContext)
+          ) || this.compareName(a, b);
+
         case 'pointsDesc':
           return this.getPoints(b) - this.getPoints(a);
 
@@ -349,6 +388,19 @@ export class PlayersPageComponent implements OnInit {
           return (b.Salary ?? 0) - (a.Salary ?? 0);
       }
     });
+  }
+
+  /** Descending; players without a value (bye, not played yet) always sort last. */
+  private compareNullableDesc(a: number | null, b: number | null): number {
+    if (a === null && b === null) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return b - a;
+  }
+
+  private formatWeekValue(value: number | null, player: Player, thisWeek: boolean): string {
+    if (value !== null) return `${value.toFixed(2).replace(/\.?0+$/, '')} pts`;
+    return thisWeek && player.ByeWeek === this.weekPointsContext?.week ? 'Bye' : '—';
   }
 
   private compareName(a: Player, b: Player): number {

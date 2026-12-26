@@ -53,7 +53,10 @@ class CleanRootProbeTests(unittest.TestCase):
         return hook(root, existing, extra) if hook else "stable"
 
     def check_isolation(self, root: Path):
-        self.assertTrue((root / "data-source").is_symlink())
+        # Real route directories (strict family owner), never a symlinked root.
+        self.assertTrue((root / "data-source").is_dir() and not (root / "data-source").is_symlink())
+        self.assertTrue((root / "data-source" / "nfl").is_dir())
+        self.assertFalse((root / "data-source" / "nfl").is_symlink())
         self.assertTrue((root / "data-meta").is_symlink())
         self.assertNotEqual(root.resolve(), self.root.resolve())
 
@@ -97,6 +100,102 @@ class CleanRootProbeTests(unittest.TestCase):
         written = emit(target, self.body("league-rivalry", root, existing))
         return {"Seasons": [{"Written": written}]}
 
+    def fake_league_records(self, root, out_root, league, *, write):
+        self.check_isolation(root)
+        self.assertTrue(write)
+        self.assertTrue((out_root / "season-statistics" / league / "2024.json").is_file())
+        self.calls.append(("league-records", league))
+        target = out_root / "league-records" / f"{league}.json"
+        existing = target.read_text() if target.is_file() else None
+        return {"Written": emit(target, self.body("league-records", root, existing))}
+
+    def fake_league_player_refs(self, root, out_root, league, seasons, check_only):
+        self.calls.append(("league-player-refs", league))
+        target = out_root / "league-player-refs" / f"{league}.json"
+        existing = target.read_text(encoding="utf-8") if target.exists() else None
+        written = emit(target, self.body("league-player-refs", root, existing))
+        return {"Seasons": [{"Written": int(written), "Unchanged": int(not written)}]}
+
+    def fake_player_id_bridge(self, root, out_root, league, seasons, check_only):
+        self.calls.append(("player-id-bridge", league))
+        target = out_root / "player-id-bridge" / f"{league}.json"
+        existing = target.read_text(encoding="utf-8") if target.exists() else None
+        written = emit(target, self.body("player-id-bridge", root, existing))
+        return {"Seasons": [{"Written": int(written), "Unchanged": int(not written)}]}
+
+    def fake_league_lifecycle_facts(self, root, out_root, league, seasons, check_only):
+        self.calls.append(("league-lifecycle-facts", league))
+        target = out_root / "league-lifecycle-facts" / league / "2024.json"
+        existing = target.read_text(encoding="utf-8") if target.exists() else None
+        written = emit(target, self.body("league-lifecycle-facts", root, existing))
+        return {"Seasons": [{"Written": int(written), "Unchanged": int(not written)}]}
+
+    def fake_league_rosters(self, root, out_root, league, seasons, check_only):
+        self.calls.append(("league-rosters", league))
+        target = out_root / "league-rosters" / league / "2024.json"
+        existing = target.read_text(encoding="utf-8") if target.exists() else None
+        written = emit(target, self.body("league-rosters", root, existing))
+        return {"Seasons": [{"Written": int(written), "Unchanged": int(not written)}]}
+
+    def fake_league_core(self, root, out_root, league, seasons, check_only):
+        self.calls.append(("league-core", league))
+        target = out_root / "league-core" / league / "2024.json"
+        existing = target.read_text(encoding="utf-8") if target.exists() else None
+        written = emit(target, self.body("league-core", root, existing))
+        return {"Seasons": [{"Written": int(written), "Unchanged": int(not written)}]}
+
+    def fake_league_teams(self, root, out_root, league, seasons, check_only):
+        self.check_isolation(root)
+        self.calls.append(("league-teams", league))
+        target = out_root / "league-teams" / f"{league}.json"
+        existing = target.read_text() if target.is_file() else None
+        written = emit(target, self.body("league-teams", root, existing))
+        return {"Seasons": [{"Written": written}]}
+
+    def fake_player_season_points(self, root, out_root, league, seasons, check_only):
+        self.check_isolation(root)
+        self.assertEqual([2024], seasons)  # completed seasons only, the running season is never probed
+        self.calls.append(("player-season-points", league))
+        target = out_root / "player-season-points" / league / "2024.json"
+        existing = target.read_text() if target.is_file() else None
+        written = emit(target, self.body("player-season-points", root, existing))
+        return {"Seasons": [{"Written": written}]}
+
+    def fake_best_teams(self, root, out_root, league, seasons, check_only):
+        self.check_isolation(root)
+        self.assertEqual([2024], seasons)  # completed seasons only
+        self.assertTrue((out_root / "player-season-points" / league / "2024.json").is_file())  # upstream before downstream
+        self.calls.append(("best-teams", league))
+        target = out_root / "best-teams" / league / "2024.json"
+        existing = target.read_text() if target.is_file() else None
+        written = emit(target, self.body("best-teams", root, existing))
+        return {"Seasons": [{"Written": written}]}
+
+    def fake_matchup_context(self, root, out_root, league, scope, at_utc):
+        self.check_isolation(root)
+        self.assertEqual("history", scope)  # the running season is a clock-dependent snapshot, never probed
+        self.calls.append(("matchup-context", league))
+        target = out_root / "matchup-context" / league / "2024" / "matchups.json"
+        existing = target.read_text() if target.is_file() else None
+        written = emit(target, self.body("matchup-context", root, existing))
+        return [{"Season": 2024, "Written": written}]
+
+    def fake_awards(self, root, product, scope, *, league, check_only, source_weekly=False):
+        self.check_isolation(root)
+        self.assertEqual("all", scope)
+        self.assertFalse(check_only)
+        self.assertEqual(product == "weekly-awards", source_weekly)
+        self.assertTrue((root / "data-derived" / "league-standings" / league / "2024.json").is_file())
+        changed = []
+        for output in (("weekly-awards", "weekly-recaps") if source_weekly else (product,)):
+            self.calls.append((output, league))
+            relative = f"{output}/{league}/2024.json"
+            target = root / "data-derived" / relative
+            existing = target.read_text() if target.is_file() else None
+            if emit(target, self.body(output, root, existing)):
+                changed.append(relative)
+        return {"Written": len(changed), "ChangedPaths": changed}
+
     def fake_pwf(self, root, *, league_id, write):
         self.calls.append(("player-week-fantasy", league_id))
         target = root / "data-derived/player-week-fantasy" / league_id / "2024/01.json"
@@ -120,6 +219,12 @@ class CleanRootProbeTests(unittest.TestCase):
         existing = target.read_text() if target.is_file() else None
         return {"Written": bool(emit(target, self.body("nfl-games", root, existing)))}
 
+    def fake_availability(self, root, season, *, out_root, write):
+        self.calls.append(("nfl-player-availability", None))
+        target = out_root / "nfl-player-availability" / f"{season}.json"
+        existing = target.read_text() if target.is_file() else None
+        return {"Written": bool(emit(target, self.body("nfl-player-availability", root, existing)))}
+
     def fake_injuries(self, source_root, season, phase):
         # The canonical producer is called against the real Source root, not
         # against a shadow symlink or a previously published Derived product.
@@ -139,31 +244,52 @@ class CleanRootProbeTests(unittest.TestCase):
                 ("materialize_league_standings", self.fake_standings),
                 ("materialize_season_statistics", self.fake_season_statistics),
                 ("materialize_league_rivalry", self.fake_league_rivalry),
+                ("materialize_league_teams", self.fake_league_teams),
+                ("materialize_league_player_refs", self.fake_league_player_refs),
+                ("materialize_player_id_bridge", self.fake_player_id_bridge),
+                ("materialize_league_lifecycle_facts", self.fake_league_lifecycle_facts),
+                ("materialize_league_rosters", self.fake_league_rosters),
+                ("materialize_league_core", self.fake_league_core),
+                ("materialize_player_season_points", self.fake_player_season_points),
+                ("materialize_best_teams", self.fake_best_teams),
+                ("materialize_league_records", self.fake_league_records),
+                ("materialize_matchup_context", self.fake_matchup_context),
+                ("materialize_awards", self.fake_awards),
                 ("materialize_historical", self.fake_pwf),
                 ("materialize_all_finalized", self.fake_twp),
                 ("materialize_nfl_games", self.fake_nfl_games),
                 ("plan_injury_phase", self.fake_injuries),
+                ("materialize_nfl_availability", self.fake_availability),
             ):
                 stack.enter_context(patch.object(probe, name, side_effect=fake))
             stack.enter_context(patch.object(probe, "discover_seasons", return_value=[2024]))
+            stack.enter_context(patch.object(probe, "seasons_for_scope", return_value=[2024]))
             stack.enter_context(patch.object(probe, "discover_injury_seasons", return_value=[2024]))
+            stack.enter_context(patch.object(probe, "discover_availability_seasons", return_value=[2024]))
+            stack.enter_context(patch.object(probe, "manifest", return_value={}))
+            stack.enter_context(patch.object(probe, "current_season", return_value=2026))
             return probe.audit(self.root, **kwargs)
 
     def publish_all_stable(self):
         for relative in (
             f"player-valuation/{LEAGUE}/2024/week-00.json", f"league-transactions/{LEAGUE}/2024.json",
-            f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
-            f"team-week-performance/{LEAGUE}/2024/01.json", "nfl-games/2024.json", "nfl-injuries/2024.json",
+            f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"league-teams/{LEAGUE}.json", f"league-player-refs/{LEAGUE}.json", f"player-id-bridge/{LEAGUE}.json", f"league-lifecycle-facts/{LEAGUE}/2024.json", f"league-rosters/{LEAGUE}/2024.json", f"league-core/{LEAGUE}/2024.json", f"league-records/{LEAGUE}.json", f"matchup-context/{LEAGUE}/2024/matchups.json", f"player-season-points/{LEAGUE}/2024.json", f"best-teams/{LEAGUE}/2024.json", f"weekly-recaps/{LEAGUE}/2024.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
+            f"team-week-performance/{LEAGUE}/2024/01.json", f"season-awards/{LEAGUE}/2024.json", f"weekly-awards/{LEAGUE}/2024.json", "nfl-games/2024.json", "nfl-injuries/2024.json", "nfl-player-availability/2024.json",
         ):
             self.publish(relative, "stable")
 
     # --- tests ---------------------------------------------------------------
     def test_build_order_puts_upstream_products_before_their_readers(self):
         order = list(probe.PRODUCTS)
-        # awards-v2/v3 of league-standings read the persisted season-statistics product,
-        # which reads PlayerWeekFantasy; a clean root must build them in that order.
+        # awards-v2/v3 now run only in season-awards, which reads statistics
+        # and standings facts. Standings itself has no statistics dependency.
         self.assertLess(order.index(probe.PLAYER_WEEK_FANTASY), order.index(probe.SEASON_STATISTICS))
-        self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_STANDINGS))
+        # The playoff replay reads the real seeds from the persisted standings product.
+        self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_STATISTICS))
+        self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.SEASON_AWARDS))
+        self.assertLess(order.index(probe.SEASON_STATISTICS), order.index(probe.LEAGUE_RECORDS))
+        self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_AWARDS))
+        self.assertLess(order.index(probe.WEEKLY_AWARDS), order.index(probe.WEEKLY_RECAPS))
 
     def test_all_products_ready_and_repository_untouched(self):
         self.publish_all_stable()
@@ -174,7 +300,7 @@ class CleanRootProbeTests(unittest.TestCase):
         self.assertEqual([], result["FailedProducts"])
         self.assertEqual({}, result["HintProducts"])
         self.assertEqual(
-            {f"{p}/{LEAGUE}" for p in probe.PRODUCTS if p not in probe.GLOBAL_PRODUCTS} | {"nfl-games", "nfl-injuries"},
+            {f"{p}/{LEAGUE}" for p in probe.PRODUCTS if p not in probe.GLOBAL_PRODUCTS} | {"nfl-games", "nfl-injuries", "nfl-player-availability"},
             set(result["Products"]),
         )
         for entry in result["Products"].values():
@@ -243,6 +369,34 @@ class CleanRootProbeTests(unittest.TestCase):
         self.assertIn("missing Week 6", candidate["Reason"])
         self.assertFalse(candidate["ReadyForPublication"])
 
+    def test_awards_candidate_reuses_existing_restore_roots_and_is_advisory(self):
+        self.publish_all_stable()
+        witness = {"RepositoryCommit": "a" * 40, "SourceTree": "b" * 40, "MetadataTree": "c" * 40}
+        with patch.object(probe, "_schedule_outlook_source_witness", return_value=witness), \
+             patch.object(probe, "_awards_candidate_digests",
+                          return_value={"weekly-awards/league/2024.json": "digest"}) as digests:
+            result = self.run_audit(include_awards_candidate=True)
+        candidate = result["AdvisoryAwardsCandidate"][LEAGUE]
+        self.assertTrue(result["ReadyForFullRestore"])
+        self.assertTrue(candidate["VerifiedCandidatePass"])
+        self.assertTrue(candidate["SecondPassByteIdentical"])
+        self.assertFalse(candidate["ReadyForPublication"])
+        self.assertEqual(3, digests.call_count)
+        self.assertEqual(3, self.calls.count(("player-week-fantasy", LEAGUE)))
+        self.assertIn("Awards & Records", probe.render_summary(result))
+        self.assertEqual("stable", (self.root / f"data-derived/weekly-awards/{LEAGUE}/2024.json").read_text())
+
+    def test_awards_candidate_detects_empty_normal_difference_without_live_gate_change(self):
+        self.publish_all_stable()
+        with patch.object(probe, "_schedule_outlook_source_witness", return_value={"RepositoryCommit": "a" * 40}), \
+             patch.object(probe, "_awards_candidate_digests",
+                          side_effect=[{"x": "fresh"}, {"x": "fresh"}, {"x": "poison"}]):
+            result = self.run_audit(include_awards_candidate=True)
+        self.assertTrue(result["ReadyForFullRestore"])
+        candidate = result["AdvisoryAwardsCandidate"][LEAGUE]
+        self.assertEqual("restore-defect", candidate["Status"])
+        self.assertFalse(candidate["VerifiedCandidatePass"])
+
     def test_published_behind_is_a_hint_not_a_failure(self):
         self.publish_all_stable()
         self.publish(f"player-valuation/{LEAGUE}/2024/week-00.json", "old")
@@ -263,6 +417,14 @@ class CleanRootProbeTests(unittest.TestCase):
         self.assertEqual(1, result["Products"]["nfl-games"]["MissingInPublishedCount"])
         self.assertEqual(1, result["Products"][f"league-transactions/{LEAGUE}"]["OrphanedPublishedCount"])
         self.assertEqual("old", (self.root / f"data-derived/player-valuation/{LEAGUE}/2024/week-00.json").read_text())
+
+    def test_running_season_matchup_context_is_not_compared(self):
+        """ADR-089: the running season's snapshot is clock-dependent; published files there are neither orphans nor drift."""
+        self.publish_all_stable()
+        self.publish(f"matchup-context/{LEAGUE}/2026/current.json", "live snapshot")
+        result = self.run_audit()
+        self.assertTrue(result["ReadyForFullRestore"])
+        self.assertNotIn(f"matchup-context/{LEAGUE}", result["HintProducts"])
 
     def test_hidden_dependency_on_existing_output_is_a_restore_defect(self):
         self.publish_all_stable()
@@ -331,6 +493,52 @@ class CleanRootProbeTests(unittest.TestCase):
         result = self.run_audit()
         self.assertEqual("nondeterministic", result["Products"]["nfl-injuries"]["Status"])
         self.assertIn("nfl-injuries", result["FailedProducts"])
+
+    def _parallel_pwf(self, targets, report):
+        import concurrent.futures
+        scored = [(0, y, w) for y, w in targets]
+        with patch.object(probe, "discover_scored_weeks", return_value=scored), \
+                patch.object(probe, "materialize_historical", side_effect=report), \
+                patch.object(probe.concurrent.futures, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor):
+            return probe._build_pwf_parallel(Path("."), LEAGUE, 3)
+
+    def test_parallel_pwf_covers_every_week_exactly_once_and_sums_changes(self):
+        targets = [(2025, w) for w in range(1, 8)]
+        seen = []
+
+        def ok(root, league_id=None, seasons=None, weeks=None, write=True):
+            seen.append((seasons[0], weeks[0]))
+            return {"BlockedCount": 0, "ChangedCount": 1}
+
+        self.assertEqual(7, self._parallel_pwf(targets, ok))
+        self.assertEqual(sorted(targets), sorted(seen))
+
+    def test_parallel_pwf_blocked_week_or_crashed_worker_fails_closed(self):
+        targets = [(2025, w) for w in range(1, 5)]
+
+        def blocked(root, league_id=None, seasons=None, weeks=None, write=True):
+            return {"BlockedCount": 1, "ChangedCount": 0, "Blocked": [{"Reason": "week not final"}]}
+
+        def crash(root, league_id=None, seasons=None, weeks=None, write=True):
+            raise RuntimeError("worker died")
+
+        with self.assertRaises(ValueError):
+            self._parallel_pwf(targets, blocked)
+        with self.assertRaises(RuntimeError):
+            self._parallel_pwf(targets, crash)
+
+    def test_parallel_pwf_missing_shard_result_is_not_success(self):
+        import concurrent.futures
+        targets = [(2025, w) for w in range(1, 5)]
+
+        def short(root, league, items):
+            return [{"Season": s, "Week": w, "Blocked": 0, "Changed": 0, "Reason": ""} for s, w in items[:-1]]
+
+        with patch.object(probe, "_pwf_week_chunk", side_effect=short), \
+                patch.object(probe, "discover_scored_weeks", return_value=[(0, y, w) for y, w in targets]), \
+                patch.object(probe.concurrent.futures, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor):
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                probe._build_pwf_parallel(Path("."), LEAGUE, 2)
 
     def test_failed_pwf_build_does_not_block_official_sleeper_award_restore(self):
         self.publish_all_stable()
@@ -415,6 +623,16 @@ class CleanRootProbeTests(unittest.TestCase):
         result.update(FailedProducts=[], HintProducts={})
         self.assertIn("**PASS**", probe.render_summary(result))
 
+    def test_summary_renders_diagnostic_timing_without_changing_verdict(self):
+        result = {
+            "Leagues": [LEAGUE], "FailedProducts": [], "HintProducts": {},
+            "Products": {"a/league-a": {"Status": "ready"}},
+            "TimingSeconds": {"a/league-a": {"Empty": [1.5, 0.5], "Normal": [2.0]}},
+        }
+        text = probe.render_summary(result)
+        self.assertIn("**PASS**", text)
+        self.assertIn("| a/league-a | 1.5 | 0.5 | 2.0 |", text)
+
     def test_missing_canonical_root_denies_execution(self):
         (self.root / "data-meta" / LEAGUE / "metadata.json").unlink()
         (self.root / "data-meta" / LEAGUE).rmdir()
@@ -459,7 +677,7 @@ class ScheduleOutlookCandidateRestoreTests(unittest.TestCase):
         def preview(shadow, league, year):
             self.assertEqual(LEAGUE, league)
             self.assertEqual(2024, year)
-            self.assertTrue((shadow / "data-source").is_symlink())
+            self.assertTrue((shadow / "data-source").is_dir() and not (shadow / "data-source").is_symlink())
             self.assertTrue((shadow / "data-meta").is_symlink())
             self.assertFalse((shadow / "public/data/Players.json").exists())
             self.assertEqual(

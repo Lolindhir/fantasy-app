@@ -1,8 +1,9 @@
 import type {
   FreeAgentMarketInfo,
-  GameHistory,
+  GameHistoryRow,
   NFLTeam,
   Player,
+  PlayerIdentitySummary,
   PlayerStats,
   PointHistory,
   PointHistorySeason,
@@ -10,6 +11,7 @@ import type {
   RawPlayer
 } from '../models/player.models';
 import { findNflTeam } from '../../shared/utils/nfl-team-key.util';
+import { formatSalaryDollars } from '../../shared/utils/salary-format.util';
 
 export interface PlayerMappingContext {
   nflTeams: RawNFLTeam[];
@@ -36,10 +38,28 @@ const FREE_AGENT_TEAM: NFLTeam = {
   Logo: 'assets/logo_nfl.png'
 };
 
+/** Shared NFL identity resolution for both lightweight and complete player contexts. */
+export function mapRawPlayerIdentity(
+  raw: Pick<RawPlayer, 'ID' | 'Name' | 'Position' | 'Picture' | 'IsFreeAgent' | 'TeamID'>
+    & Partial<Pick<RawPlayer, 'NameFirst' | 'NameShort' | 'NameLast'>>,
+  nflTeams: readonly RawNFLTeam[]
+): PlayerIdentitySummary {
+  return {
+    ID: raw.ID,
+    Name: raw.Name,
+    ...(raw.NameLast ? { NameLast: raw.NameLast } : {}),
+    ...(raw.NameShort ? { NameShort: raw.NameShort }
+      : raw.NameFirst && raw.NameLast ? { NameShort: `${raw.NameFirst[0]}. ${raw.NameLast}` } : {}),
+    Position: raw.Position,
+    Picture: raw.Picture,
+    TeamNFL: raw.IsFreeAgent
+      ? FREE_AGENT_TEAM
+      : findNflTeam(nflTeams, raw.TeamID) ?? createUnknownNflTeam(String(raw.TeamID ?? '').trim())
+  };
+}
+
 export function mapRawPlayerToPlayer(raw: RawPlayer, context: PlayerMappingContext): Player {
-  const teamNfl = raw.IsFreeAgent
-    ? FREE_AGENT_TEAM
-    : findNflTeam(context.nflTeams, raw.TeamID) ?? createUnknownNflTeam(String(raw.TeamID ?? '').trim());
+  const { TeamNFL: teamNfl } = mapRawPlayerIdentity(raw, context.nflTeams);
 
   const stats = mapPlayerStats(raw, context.seasonYear);
   const injuryDetails = normalizeInjuryDetails(raw);
@@ -70,18 +90,6 @@ export function mapRawPlayerToPlayer(raw: RawPlayer, context: PlayerMappingConte
       context.lastWeek
     )
   };
-}
-
-export function formatSalaryDollars(amount: number): string {
-  if (amount >= 1_000_000) {
-    return `$${(amount / 1_000_000).toFixed(1)} Mio.`;
-  }
-
-  if (amount >= 1_000) {
-    return `$${(amount / 1_000_000).toFixed(2)} Mio.`;
-  }
-
-  return `$0.0 Mio.`;
 }
 
 function mapPlayerStats(raw: RawPlayer, seasonYear: number): PlayerStats {
@@ -153,39 +161,17 @@ function prepareGameHistory(
   currentWeek: number,
   playoffStartWeek: number,
   lastWeek: number
-): GameHistory[] {
+): GameHistoryRow[] {
   const existingGames = player.GameHistory ?? [];
   const weeks = Array.from({ length: currentWeek }, (_, i) => i + 1);
 
   return weeks.map(week => {
-    const existing = existingGames.find(game => game.GameDetails.Week === week);
-    if (existing) return existing;
-
+    const game = existingGames.find(entry => entry.GameDetails.Week === week) ?? null;
     return {
-      GameID: '',
-      TeamID: '',
-      TeamAbv: '',
-      GameDetails: {
-        Week: week,
-        WeekFinal: false,
-        WeekPlayoff: week >= playoffStartWeek && week <= lastWeek,
-        WeekScored: week <= lastWeek,
-        Date: '',
-        Home: '-',
-        HomeID: '',
-        Away: '-',
-        AwayID: '',
-        HomePoints: 0,
-        AwayPoints: 0
-      },
-      FantasyPoints: 0,
-      SnapCount: 0,
-      SnapPercentage: 0,
-      Attempts: 0,
-      Passing: undefined,
-      Rushing: undefined,
-      Receiving: undefined,
-      Kicking: undefined
+      Week: week,
+      WeekScored: game?.GameDetails.WeekScored ?? week <= lastWeek,
+      WeekPlayoff: game?.GameDetails.WeekPlayoff ?? (week >= playoffStartWeek && week <= lastWeek),
+      Game: game
     };
   });
 }

@@ -90,10 +90,12 @@ export function buildLeagueTimelineView(input: LeagueTimelineBuildInput): League
   const nextWaiverRun = parseDate(league.NextWaiverRun);
   const playoffStart = parseDate((league as LeagueWithPlayoffStart).PlayoffStart);
   const currentWeek = getCurrentWeek(league);
+  const reachedWeek = currentWeek === 0 && Number.isSafeInteger(league.FinalScoredWeek) && league.FinalScoredWeek > 0
+    ? league.FinalScoredWeek : currentWeek === 0 ? null : currentWeek;
   const playoffItem = buildPlayoffMilestone(league, playoffStart, currentWeek, now);
   const tradeDeadlineItem = league.TradeDeadlineWeek !== null
     && league.TradeDeadlineWeek <= league.LastLeagueWeek
-    && league.TradeDeadlineWeek > currentWeek
+    && reachedWeek !== null && league.TradeDeadlineWeek > reachedWeek
     ? buildWeekItem('Trade deadline', league.TradeDeadlineWeek, '🤝')
     : null;
   const waiverItem = nextWaiverRun && nextWaiverRun.getTime() > now.getTime()
@@ -259,19 +261,21 @@ function buildOperationalDateItem(
 function buildPlayoffMilestone(
   league: League,
   playoffStart: Date | null,
-  currentWeek: number,
+  currentWeek: number | null,
   now: Date
 ): LeagueTimelineItem | null {
   const validWeek = league.PlayoffStartWeek > 0 && league.PlayoffStartWeek <= league.LastLeagueWeek;
   if (!validWeek) return null;
 
-  // CurrentWeek is the first unfinished regular-season game week. When the
-  // schedule has no open games (CurrentWeek = 0), use the scored-week milestone.
-  const remainingFromWeek = currentWeek > 0
-    ? currentWeek
-    : Math.min(Math.max(league.FinalScoredWeek + 1, 1), league.LastLeagueWeek);
-  const remainingGameweeks = Math.max(0, league.PlayoffStartWeek - remainingFromWeek);
-  const gameweeksDetail = `${remainingGameweeks} gameweek${remainingGameweeks === 1 ? '' : 's'} left`;
+  // CurrentWeek=0 is an explicit lifecycle sentinel, not a missing value.
+  // A scored-week milestone may still count remaining regular-season games for display.
+  const remainingGameweeks = currentWeek !== null && currentWeek > 0
+    ? Math.max(0, league.PlayoffStartWeek - currentWeek)
+    : currentWeek === 0 && Number.isSafeInteger(league.FinalScoredWeek) && league.FinalScoredWeek > 0
+      ? Math.max(0, league.PlayoffStartWeek - 1 - league.FinalScoredWeek)
+      : null;
+  const gameweeksDetail = remainingGameweeks === null ? undefined
+    : `${remainingGameweeks} gameweek${remainingGameweeks === 1 ? '' : 's'} left`;
 
   if (playoffStart && playoffStart.getTime() > now.getTime()) {
     return {
@@ -283,7 +287,9 @@ function buildPlayoffMilestone(
     };
   }
 
-  return league.PlayoffStartWeek > currentWeek
+  const reachedWeek = currentWeek === 0 && Number.isSafeInteger(league.FinalScoredWeek) && league.FinalScoredWeek > 0
+    ? league.FinalScoredWeek : currentWeek === 0 ? null : currentWeek;
+  return reachedWeek !== null && league.PlayoffStartWeek > reachedWeek
     ? { ...buildWeekItem('Playoffs', league.PlayoffStartWeek, '🏆'), gameweeksDetail }
     : null;
 }
@@ -317,9 +323,9 @@ function resolveNflTeamBrand(
   };
 }
 
-function getCurrentWeek(league: League): number {
-  return league.CurrentWeek
-    ?? Math.min(Math.max(league.FinalScoredWeek + 1, 1), league.LastLeagueWeek);
+function getCurrentWeek(league: League): number | null {
+  const week = league.CurrentWeek;
+  return typeof week === 'number' && Number.isSafeInteger(week) && week >= 0 ? week : null;
 }
 
 function getLiveDraftItem(drafts: LeagueTimelineDraft[]): LeagueTimelineItem | null {

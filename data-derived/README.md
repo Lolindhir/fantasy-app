@@ -21,15 +21,35 @@ the read-only restore probe `tools/derived_clean_root_audit.py`.
 |---|---|---|---|
 | `nfl-games` | `.ai-context/manual/nfl-games.yaml` | `tools/nfl_games_materialize.py` | `sync-nfl-source-data.yml` |
 | `nfl-injuries` | `.ai-context/manual/nfl-injuries.yaml` | `tools/nfl_injuries_phase.py` | `sync-nfl-source-data.yml` |
+| `nfl-player-availability` | `.ai-context/manual/nfl-player-availability.yaml` | `tools/nfl_player_availability_materialize.py` | `sync-nfl-source-data.yml` |
 | `player-week-fantasy` | `.ai-context/manual/player-week-fantasy.yaml` | `tools/player_week_fantasy_materialize.py` | `league-live.yml`, `update-standings.yml` |
 | `team-week-performance` | `.ai-context/manual/team-week-performance.yaml` | `tools/team_week_performance_materialize.py` | `league-live.yml`, `update-standings.yml` |
 | `player-valuation` | `.ai-context/manual/player-valuation.yaml` | `tools/derived_data.py` | `update-players.yml` |
-| `league-transactions` | `.ai-context/manual/league-history.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-transactions.yml` |
-| `league-drafts` | `.ai-context/manual/league-history.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-transactions.yml` |
+| `league-transactions` | `.ai-context/manual/league-history.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-drafts` | `.ai-context/manual/league-history.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `league-standings` | `.ai-context/manual/league-standings.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-standings.yml` |
-| `season-statistics` | `.ai-context/manual/season-statistics.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-transactions.yml` |
-| `league-rivalry` | `.ai-context/manual/league-rivalry.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-transactions.yml` |
-| `league-schedule-outlook` | `.ai-context/manual/league-schedule-outlook.yaml` | `tools/league_schedule_outlook_materialize.py` | `league-live.yml`, `update-transactions.yml` |
+| `season-statistics` | `.ai-context/manual/season-statistics.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-records` | `.ai-context/manual/league-records.yaml` | `tools/league_records_materialize.py` | `league-live.yml`, `update-history.yml` |
+| `league-rivalry` | `.ai-context/manual/league-rivalry.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-teams` | `.ai-context/manual/league-teams.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `player-id-bridge` | `.ai-context/manual/player-id-bridge.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-lifecycle-facts` | `.ai-context/manual/league-lifecycle-facts.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-rosters` | `.ai-context/manual/league-rosters.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-core` | `.ai-context/manual/league-core.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-player-population` | `.ai-context/manual/league-player-population.yaml` | `tools/derived_data.py` | `league-live.yml` |
+| `nfl-roster-membership` | `.ai-context/manual/nfl-roster-membership.yaml` | `tools/nfl_roster_membership_materialize.py` | `sync-nfl-source-data.yml` |
+| `league-player-refs` | `.ai-context/manual/league-player-refs.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-trade-review` | `.ai-context/manual/league-trade-review.yaml` | `tools/derived_data.py` | `update-history.yml` |
+| `league-draft-review` | `.ai-context/manual/league-draft-review.yaml` | `tools/derived_data.py` | `update-history.yml` |
+| `league-schedule-outlook` | `.ai-context/manual/league-schedule-outlook.yaml` | `tools/league_schedule_outlook_materialize.py` | `league-live.yml`, `update-history.yml` |
+| `matchup-context` | `.ai-context/manual/matchup-context.yaml` | `tools/matchup_context_materialize.py` | `league-live.yml`, `update-history.yml` |
+| `season-awards` | `.ai-context/manual/league-awards.yaml` | `tools/awards_materialize.py` | `league-live.yml`, `update-standings.yml` |
+| `weekly-awards` | `.ai-context/manual/league-awards.yaml` | `tools/awards_materialize.py` | `league-live.yml`, `update-history.yml` |
+| `weekly-recaps` | `.ai-context/manual/weekly-recaps.yaml` | `tools/awards_materialize.py` | `league-live.yml`, `update-history.yml` |
+| `team-cap-outlook` | `.ai-context/manual/derived-models.yaml` | `tools/team_cap_outlook_materialize.py` | `league-live.yml` |
+| `team-injury-impact` | `.ai-context/manual/team-injury-impact.yaml` | `tools/team_injury_impact_materialize.py` | `league-live.yml`, `update-history.yml` |
+| `player-season-points` | `.ai-context/manual/player-season-points.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `best-teams` | `.ai-context/manual/best-teams.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 <!-- derived-products:end -->
 
 ## NFL Injury report trajectories
@@ -45,6 +65,15 @@ current-season importer is active; supported historical backfill and weekly
 reconciliation remain tracked in #1421. The read-only clean-root audit restores
 this product from accepted canonical input and verifies semantic no-op behavior.
 
+## NFL Player Availability
+
+`data-derived/nfl-player-availability/<season>.json` is the global, league-independent
+`nfl-player-availability-v1` product (Issue #1590). Per player-week it keeps separate evidence
+fields (observed report from `nfl-injuries-v1`, NFL roster status and code, participation from
+snap counts or player stats, game/bye/final) and a documented `State`. It is the availability
+layer for the player-detail injury history (`public/data/PlayerInjuryHistory.json`) and for
+Fantasy Injury Impact (#1584). Contract: `.ai-context/manual/nfl-player-availability.yaml`.
+
 ## Global NFL Game
 
 Consumer-neutral product (Issue #1077; daily Derived publication activated after the #1082 acceptance gate):
@@ -53,7 +82,7 @@ Consumer-neutral product (Issue #1077; daily Derived publication activated after
 
 Contract: `.ai-context/manual/nfl-games.yaml`.
 
-The product joins `data-source/nfl/schedules`, `game-finality`, and
+The product joins `data-canonical/nfl/schedules`, `game-finality`, and
 `schedule-odds` by canonical GameID. It exposes football scores/finality and
 market-implied expected team points from **only SpreadLine and TotalLine**.
 Each game also carries the additive `KickoffUtc` (canonical GameDay plus Eastern GameTime as a UTC instant, null when GameTime is unknown); it is the one central kickoff conversion for consumers.
@@ -108,6 +137,28 @@ remains available to check unchanged v1 groups. After the first production
 write, actual output/No-op verification is still required; tests do not
 replace published readback.
 
+## Historical original PBP delivery and weekly replay
+
+Original nflverse PBP bytes are retained as immutable, SHA-addressed GitHub
+Release assets, never as generated App data or compact Derived play lists.
+The existing daily NFL Source Sync discovers missing historical years dynamically
+from official release assets and canonical Source schedules and admits up to
+three verified missing seasons per scheduled/manual full run. Current-season
+acquisition remains independent and automatic; frozen original revisions are
+reported for review, not silently overwritten.
+
+The existing NFL Games Derived publisher performs an immediate GameDetail-v2
+history replay when newly accepted historical PBP appears and a complete
+recomputation every Monday from the accepted Source originals. GameDetail
+algorithms/model versions can therefore change without re-downloading
+unmodified originals from the provider. A verified local Actions archive cache
+reduces repeated Release fetches and bounds decompressed memory to one season;
+a cache restore still transfers its compressed contents. No other product may
+read GameDetail as its Source. Additional shared Derived products require a
+versioned contract, dependency declaration and an authorized existing writer
+before becoming eligible for historical replay. Source acceptance and Derived
+publication use distinct classified writers and preserve exact no-op semantics.
+
 ## PlayerWeekFantasy
 
 The first product is:
@@ -135,7 +186,7 @@ Consumer-specific publication and identity adaptation happen downstream. The
 shared layer remains keyed by `CanonicalPlayerID`; App/Sleeper identity joins
 belong to the later App publisher.
 
-The existing weekly `APP • Data • Standings` scheduler target runs a separate
+The existing weekly `App • Standings` scheduler target runs a separate
 `historical_pwf` job. It re-generates every registered league's **finalized**
 PlayerWeekFantasy week from canonical NFL and League inputs using
 `tools/historical_pwf_batch.py --write`. The original Standings and current-week
@@ -205,7 +256,7 @@ read-only audits (including the narrowly governed 2025/W06 divergence).
 A blocked canonical candidate prevents the entire batch write;
 unchanged output is a semantic no-op.
 
-The existing weekly `APP • Data • Standings` target schedules **three
+The existing weekly `App • Standings` target schedules **three
 independent jobs**: Standings, historical PlayerWeekFantasy and historical
 TeamWeekPerformance. The TWP publisher uses
 `tools/rebuild_and_publish.py` with **only**

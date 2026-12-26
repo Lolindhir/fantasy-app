@@ -8,6 +8,8 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import league_standings_app_publish as app  # noqa: E402
+from derived_data_lib.league_drafts import configured_order_roster_ids  # noqa: E402
+from derived_data_lib.league_standings import draft_order_placements  # noqa: E402
 
 
 def regular(team_id, place, moves=True):
@@ -41,6 +43,33 @@ def document(season, with_movement):
             "RegularSeason": [regular(1, 1, False), regular(2, 2, False)],
         },
     }
+
+
+class DraftOrderPlacementTests(unittest.TestCase):
+    """Issue #1263 CP2 (F3): the draft order reads a neutral placement view, never the App renderer, with identical rules."""
+
+    def setUp(self):
+        self.documents = {2024: document(2024, True), 2025: document(2025, True)}
+
+    def test_placements_match_the_app_playoff_rows_for_order_and_identity(self):
+        rendered = app.render_standings(self.documents, 2025)
+        neutral = draft_order_placements(self.documents)
+        key = lambda entries: [(e["Season"], [(r["TeamID"], r["Place"]) for r in e["Playoffs"]]) for e in entries]
+        self.assertEqual(key(rendered), key(neutral))
+        self.assertEqual(["AllTime", "2025", "2024"], [e["Season"] for e in neutral])
+
+    def test_configured_orders_are_identical_for_both_sources(self):
+        rendered = app.render_standings(self.documents, 2025)
+        neutral = draft_order_placements(self.documents)
+        for config in ({"OrderSource": "PreviousPlayoffs"}, {"OrderSource": "AllTime"}, {"OrderSource": "AllTime", "Order": "Descending"}):
+            self.assertEqual(configured_order_roster_ids(config, "2026", rendered), configured_order_roster_ids(config, "2026", neutral))
+
+    def test_placements_are_copies_and_empty_input_fails_closed(self):
+        neutral = draft_order_placements(self.documents)
+        neutral[1]["Playoffs"][0]["Place"] = 99
+        self.assertEqual(1, self.documents[2025]["Playoffs"][0]["Place"])
+        with self.assertRaises(ValueError):
+            draft_order_placements({})
 
 
 class RenderTests(unittest.TestCase):
@@ -208,7 +237,7 @@ class DifferenceTests(unittest.TestCase):
 
 
 class WriteTests(unittest.TestCase):
-    """write: product first, Standings.json only on a semantic difference, Timestamps stamped then."""
+    """write: renders from the persisted product (materialized beforehand), Standings.json only on a semantic difference, Timestamps stamped then."""
 
     def setUp(self):
         import tempfile
@@ -224,9 +253,7 @@ class WriteTests(unittest.TestCase):
         self.now = datetime(2026, 10, 29, 12, 0, 0, tzinfo=timezone.utc)
         patcher = patch.multiple(
             app,
-            build_league_standings=lambda root, league: self.documents,
-            materialize_league_standings=lambda root, out, league, seasons, check: {
-                "Seasons": [{"Season": 2025, "Written": 1}, {"Season": 2024, "Written": 0}]},
+            load_product_documents=lambda root, league: self.documents,
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -241,7 +268,7 @@ class WriteTests(unittest.TestCase):
     def test_write_does_not_require_published_league(self):
         import json
         (self.root / "public/data/League.json").unlink()
-        app.write_standings(self.root, "league-a", self.now)
+        app.write_standings(self.root, "league-a", self.now, facts_only=False)
         delivered = json.loads((self.root / "public/data/Standings.json").read_text())
         self.assertIn("PreviousWeekPlace", delivered[1]["RegularSeason"][0])
         self.assertNotIn("PreviousWeekPlace", delivered[2]["RegularSeason"][0])
@@ -249,7 +276,7 @@ class WriteTests(unittest.TestCase):
     def test_stale_published_league_season_does_not_change_output(self):
         import json
         (self.root / "public/data/League.json").write_text('{"Season": "2024"}')
-        app.write_standings(self.root, "league-a", self.now)
+        app.write_standings(self.root, "league-a", self.now, facts_only=False)
         delivered = json.loads((self.root / "public/data/Standings.json").read_text())
         self.assertEqual("2025", delivered[1]["Season"])
         self.assertIn("PreviousWeekPlace", delivered[1]["RegularSeason"][0])
@@ -258,36 +285,35 @@ class WriteTests(unittest.TestCase):
     def test_missing_manifest_fails_before_any_publication(self):
         from unittest.mock import patch
         with patch.object(app.standings_sources, "manifest", side_effect=FileNotFoundError("manifest missing")):
-            with patch.object(app, "materialize_league_standings", side_effect=AssertionError("must not materialize")):
+            with patch.object(app, "load_product_documents", side_effect=AssertionError("must not render")):
                 with self.assertRaises(FileNotFoundError):
-                    app.write_standings(self.root, "league-a", self.now)
+                    app.write_standings(self.root, "league-a", self.now, facts_only=False)
         self.assertFalse((self.root / "public/data/Standings.json").exists())
 
     def test_inconsistent_current_season_fails_before_any_publication(self):
         from unittest.mock import patch
         with patch.object(app.standings_sources, "current_season", return_value=2026):
-            with patch.object(app, "materialize_league_standings", side_effect=AssertionError("must not materialize")):
-                with self.assertRaisesRegex(ValueError, "2026 missing"):
-                    app.write_standings(self.root, "league-a", self.now)
+            with self.assertRaisesRegex(ValueError, "2026 missing"):
+                app.write_standings(self.root, "league-a", self.now, facts_only=False)
         self.assertFalse((self.root / "public/data/Standings.json").exists())
 
     def test_first_write_creates_file_and_timestamp_second_is_noop(self):
-        changed = app.write_standings(self.root, "league-a", self.now)
-        self.assertEqual(["data-derived/league-standings/league-a/2025.json", "public/data/Standings.json", "public/data/Timestamps.json"], changed)
+        changed = app.write_standings(self.root, "league-a", self.now, facts_only=False)
+        self.assertEqual(["public/data/Standings.json", "public/data/Timestamps.json"], changed)
         import json
         stamps = json.loads((self.root / "public/data/Timestamps.json").read_text())
         self.assertEqual("2026-10-29T12:00:00Z", stamps["Standings"])
         text = (self.root / "public/data/Standings.json").read_text()
         self.assertTrue(text.endswith("}\n]\n"))
-        self.assertEqual(["data-derived/league-standings/league-a/2025.json"], app.write_standings(self.root, "league-a", self.now))
+        self.assertEqual([], app.write_standings(self.root, "league-a", self.now, facts_only=False))
         self.assertEqual(text, (self.root / "public/data/Standings.json").read_text())
 
     def test_change_rewrites_and_keeps_other_timestamps(self):
         import json
         (self.root / "public/data/Timestamps.json").write_text('{"League": "x"}')
-        app.write_standings(self.root, "league-a", self.now)
+        app.write_standings(self.root, "league-a", self.now, facts_only=False)
         self.documents[2025]["RegularSeason"][0]["Wins"] = 9
-        self.assertIn("public/data/Standings.json", app.write_standings(self.root, "league-a", self.now))
+        self.assertIn("public/data/Standings.json", app.write_standings(self.root, "league-a", self.now, facts_only=False))
         stamps = json.loads((self.root / "public/data/Timestamps.json").read_text())
         self.assertEqual({"League": "x", "Standings": "2026-10-29T12:00:00Z"}, stamps)
 
@@ -320,12 +346,12 @@ class RenderFromProductTests(unittest.TestCase):
         documents = {2024: document(2024, False), 2025: document(2025, True)}
         for season, doc in documents.items():
             self._write(season, doc)
-        self.assertEqual(app.render_standings(documents, 2025), app.render_from_product(self.root, "league-a"))
+        self.assertEqual(app.render_standings(documents, 2025), app.render_from_product(self.root, "league-a", facts_only=False))
 
     def test_missing_season_file_fails_closed(self):
         self._write(2025, document(2025, True))
         with self.assertRaises(FileNotFoundError):
-            app.render_from_product(self.root, "league-a")
+            app.render_from_product(self.root, "league-a", facts_only=False)
 
 
 class RepositoryParityTests(unittest.TestCase):
@@ -340,8 +366,17 @@ class RepositoryParityTests(unittest.TestCase):
         year = int(league["Season"])
         published = {s["Season"]: s for s in json.loads((root / "public/data/Standings.json").read_text(encoding="utf-8"))}
         for league_id in list_league_ids():
-            documents = build_league_standings(root, league_id)
-            rendered = {s["Season"]: s for s in app.render_standings(documents, year)}
+            persisted = app.load_product_documents(root, league_id)
+            schemas = {doc["SchemaVersion"] for doc in persisted.values()}
+            self.assertIn(schemas, ({1}, {2}), "Mixed/unknown persisted standings schema")
+            if schemas == {1}:
+                # The PR checkout carries the last V1 publication until the
+                # normal writer performs its first V2 materialization.
+                documents = build_league_standings(root, league_id, facts_only=False)
+                rows = app.render_standings(documents, year)
+            else:
+                rows = app.render_from_product(root, league_id)
+            rendered = {s["Season"]: s for s in rows}
             completed = [k for k in rendered if k.isdigit() and int(k) < year]
             self.assertTrue(completed)
             for season in completed:

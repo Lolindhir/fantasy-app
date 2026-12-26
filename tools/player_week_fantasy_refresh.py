@@ -2,8 +2,8 @@
 """Refresh current App PlayerWeekFantasy and safely catch up its preceding scored week.
 
 The current week is the lifecycle LineupWeek (ADR-073/075; it no longer follows the App file
-FantasyGameContext.json) and feeds the App PWF delivery model and MatchupProjections, which take their
-FantasyGameContext from the computed matchup-context function instead of a file. Once the preceding week is *both* canonically league
+FantasyGameContext.json) and feeds the App PWF delivery model. MatchupProjections are no longer written here: they are a section of the
+matchup-context product (Issue #1571, #1645). Once the preceding week is *both* canonically league
 scored and NFL finalized, rebuild its source-owned Shared-Derived snapshot as
 well. This prevents late-arriving final NFL statistics from being frozen as
 zero when the App advances to a new week. The preceding-week repair never
@@ -27,10 +27,8 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 from derived_data_lib.week_finality import stats_complete_weeks  # noqa: E402
-from derived_data_lib.fantasy_game_context import resolve_current_context  # noqa: E402
 from derived_data_lib.league_lifecycle import resolve_lifecycle  # noqa: E402
 from league_metadata import data_meta_root, list_league_ids  # noqa: E402
-from matchup_projection import publish_matchup_projections  # noqa: E402
 from player_valuation_sources import current_season, league_manifest  # noqa: E402
 from player_week_fantasy_app_publish import materialize_app_player_week_fantasy  # noqa: E402
 from player_week_fantasy_materialize import (  # noqa: E402
@@ -40,7 +38,8 @@ from player_week_fantasy_materialize import (  # noqa: E402
     output_path,
     write_dataset,
 )
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import league_source_dir
 
 
 
@@ -77,7 +76,7 @@ def resolve_target(repo_root: Path, at_utc: datetime) -> tuple[str, int, int]:
 
 
 def weekly_roster_path(repo_root: Path, season: int, week: int) -> Path:
-    return repo_root / DATA_SOURCE_ROOT / "nfl" / "weekly-rosters" / str(season) / f"{week:02d}.json"
+    return canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, season, week)
 
 
 def refresh_previous_scored_week(
@@ -93,7 +92,7 @@ def refresh_previous_scored_week(
     if current_week <= 1:
         return None
     league = _read_object(
-        repo_root / DATA_SOURCE_ROOT / "leagues" / league_id
+        league_source_dir(repo_root) / league_id
         / "seasons" / str(season) / "league.json"
     )
     bounds = league.get("WeekStructure")
@@ -164,13 +163,6 @@ def _refresh(repo_root: Path, at_utc: datetime | None = None) -> dict[str, Any]:
         output_path(root, league_id=league_id, season=season, week=week), payload
     )
     published, app_changed = materialize_app_player_week_fantasy(root, league_id, season, week)
-    context = resolve_current_context(root, league_id, season, at_utc)
-    if context is None:
-        matchup_projections = {"Status": "skipped-no-matchup-context"}
-    else:
-        matchup_projections = publish_matchup_projections(
-            root, context, published, league_id=league_id, at_utc=at_utc
-        )
     previous_scored = refresh_previous_scored_week(
         root, league_id=league_id, season=season, current_week=week,
     )
@@ -182,7 +174,6 @@ def _refresh(repo_root: Path, at_utc: datetime | None = None) -> dict[str, Any]:
         "DerivedChanged": derived_changed,
         "AppChanged": app_changed,
         "RecordCount": len(published["Records"]),
-        "MatchupProjections": matchup_projections,
         "FinalizedPreviousWeek": previous_scored,
     }
 

@@ -1,12 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { forkJoin, Observable, of } from 'rxjs';
+import { forkJoin, Observable, of, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import type { DecisionWindowsReadModel } from '../models/decision-window.models';
 import type { RawDraft } from '../models/draft.models';
 import type { FantasyGameContextReadModel, HistoricalFantasyGameContextSeason } from '../models/fantasy-game-context.models';
 import type { DataTimestamps, RawLeague } from '../models/league.models';
+import type { NflScheduleReadModel } from '../models/nfl-schedule.models';
 import type { MatchupsReadModel } from '../models/matchup.models';
 import type { MatchupProjectionsReadModel } from '../models/matchup-projections.models';
 import type { PlayerWeekFantasyReadModel } from '../models/player-week-fantasy.models';
@@ -14,9 +15,18 @@ import type { RawNFLTeam, RawPlayer } from '../models/player.models';
 import type { TeamCapOutlookReadModel } from '../models/team-cap-outlook.models';
 import type { RawTransaction } from '../models/transaction.models';
 import type { RivalryReadModel } from '../models/rivalry.models';
+import type { TeamSeasonsReadModel } from '../models/team-season.models';
 import type { WeeklyRecapsReadModel } from '../models/weekly-recap.models';
 import type { PlayerAwardHistoryReadModel } from '../models/player-award-history.models';
+import type { InjuryImpactReadModel } from '../models/injury-impact.models';
+import type { PlayerInjuryHistoryReadModel } from '../models/player-injury-history.models';
+import type { BestTeamsReadModel } from '../models/best-teams.models';
+import type { BestTeamsHistoryReadModel } from '../models/best-teams-history.models';
 import type { SeasonStatisticsReadModel } from '../models/season-statistics.models';
+import type { DraftReviewReadModel } from '../models/draft-review.models';
+import type { TradeReviewReadModel } from '../models/trade-review.models';
+import type { LeagueRecordsReadModel } from '../models/league-records.models';
+import type { ScheduleOutlookReadModel } from '../models/schedule-outlook.models';
 
 export interface LeagueDataLoadResult {
   leagueRaw: RawLeague;
@@ -43,8 +53,6 @@ export interface PastSeasonIndexEntry {
     [resourceKey: string]: PastSeasonResourceIndex | undefined;
     Drafts?: PastSeasonResourceIndex;
     Transactions?: PastSeasonResourceIndex;
-    Players?: PastSeasonResourceIndex;
-    Games?: PastSeasonResourceIndex;
     Schedule?: PastSeasonResourceIndex;
     Standings?: PastSeasonResourceIndex;
     Teams?: PastSeasonResourceIndex;
@@ -52,6 +60,8 @@ export interface PastSeasonIndexEntry {
     FantasyGameContext?: PastSeasonResourceIndex;
     WeeklyRecaps?: PastSeasonResourceIndex;
     SeasonStatistics?: PastSeasonResourceIndex;
+    BestTeams?: PastSeasonResourceIndex;
+    NflSchedule?: PastSeasonResourceIndex;
   };
 }
 
@@ -118,20 +128,65 @@ export class DataApiService {
     return this.http.get<RivalryReadModel>('data/Rivalry.json');
   }
 
+  getTradeReviewRaw(): Observable<TradeReviewReadModel> {
+    return this.http.get<TradeReviewReadModel>('data/TradeReview.json');
+  }
+
+  getDraftReviewRaw(): Observable<DraftReviewReadModel> {
+    return this.http.get<DraftReviewReadModel>('data/DraftReview.json');
+  }
+
+  getTeamSeasonsRaw(): Observable<TeamSeasonsReadModel> {
+    return this.http.get<TeamSeasonsReadModel>('data/TeamSeasons.json');
+  }
+
   getWeeklyRecapsRaw(): Observable<WeeklyRecapsReadModel> {
     return this.http.get<WeeklyRecapsReadModel>('data/WeeklyRecaps.json');
+  }
+
+  /** Current catalogue; uses the existing JSON cache-busting interceptor. */
+  getAwardCatalogRaw(): Observable<unknown> {
+    return this.http.get<unknown>('data/AwardCatalog.json');
   }
 
   getPlayerAwardHistoryRaw(): Observable<PlayerAwardHistoryReadModel> {
     return this.http.get<PlayerAwardHistoryReadModel>('data/PlayerAwardHistory.json');
   }
 
+  getPlayerInjuryHistoryRaw(): Observable<PlayerInjuryHistoryReadModel> {
+    return this.http.get<PlayerInjuryHistoryReadModel>('data/PlayerInjuryHistory.json');
+  }
+
+  getInjuryImpactRaw(): Observable<InjuryImpactReadModel> {
+    return this.http.get<InjuryImpactReadModel>('data/InjuryImpact.json');
+  }
+
+  getLeagueRecordsRaw(): Observable<LeagueRecordsReadModel> {
+    return this.http.get<LeagueRecordsReadModel>('data/LeagueRecords.json');
+  }
+
   getSeasonStatisticsRaw(): Observable<SeasonStatisticsReadModel> {
     return this.http.get<SeasonStatisticsReadModel>('data/SeasonStatistics.json');
   }
 
+  getBestTeamsRaw(): Observable<BestTeamsReadModel> {
+    return this.http.get<BestTeamsReadModel>('data/BestTeams.json');
+  }
+
+  getBestTeamsHistoryRaw(): Observable<BestTeamsHistoryReadModel> {
+    return this.http.get<BestTeamsHistoryReadModel>('data/BestTeamsHistory.json');
+  }
+
+  getPastBestTeamsRaw(path: string): Observable<BestTeamsReadModel> {
+    return this.getPastResource<BestTeamsReadModel>(path, 'BestTeams');
+  }
+
+  getScheduleOutlookRaw(): Observable<ScheduleOutlookReadModel> {
+    return this.http.get<ScheduleOutlookReadModel>('data/ScheduleOutlook.json');
+  }
+
   getPastSeasonStatisticsRaw(path: string): Observable<SeasonStatisticsReadModel> {
-    return this.http.get<SeasonStatisticsReadModel>(this.normalizeDataPath(path));
+    return this.getPastResource<SeasonStatisticsReadModel>(path, 'SeasonStatistics');
   }
 
   getPastSeasonsIndex(): Observable<PastSeasonsIndex> {
@@ -139,32 +194,40 @@ export class DataApiService {
   }
 
   getPastDraftsRaw(path: string): Observable<RawDraft[]> {
-    return this.http.get<RawDraft[] | RawDraft>(this.normalizeDataPath(path)).pipe(
+    return this.getPastResource<RawDraft[] | RawDraft>(path, 'Drafts').pipe(
       map(drafts => Array.isArray(drafts) ? drafts : [drafts])
     );
   }
 
   getPastTransactionsRaw(path: string): Observable<RawTransaction[]> {
-    return this.http.get<RawTransaction[] | RawTransaction>(this.normalizeDataPath(path)).pipe(
+    return this.getPastResource<RawTransaction[] | RawTransaction>(path, 'Transactions').pipe(
       map(transactions => Array.isArray(transactions) ? transactions : [transactions])
     );
   }
 
   getPastMatchupsRaw(path: string): Observable<MatchupsReadModel> {
-    return this.http.get<MatchupsReadModel>(this.normalizeDataPath(path));
+    return this.getPastResource<MatchupsReadModel>(path, 'Matchups');
   }
 
   getPastWeeklyRecapsRaw(path: string): Observable<WeeklyRecapsReadModel> {
-    return this.http.get<WeeklyRecapsReadModel>(this.normalizeDataPath(path));
+    return this.getPastResource<WeeklyRecapsReadModel>(path, 'WeeklyRecaps');
   }
 
   /** Context of all finished weeks of the running season (League Live); the file may not exist yet. */
+  getNflScheduleRaw(): Observable<NflScheduleReadModel> {
+    return this.http.get<NflScheduleReadModel>('data/NflSchedule.json');
+  }
+
+  getPastNflScheduleRaw(path: string): Observable<NflScheduleReadModel> {
+    return this.getPastResource<NflScheduleReadModel>(path, 'NflSchedule');
+  }
+
   getFantasyGameContextHistoryRaw(): Observable<HistoricalFantasyGameContextSeason> {
     return this.http.get<HistoricalFantasyGameContextSeason>('data/FantasyGameContextHistory.json');
   }
 
   getPastFantasyGameContextRaw(path: string): Observable<HistoricalFantasyGameContextSeason> {
-    return this.http.get<HistoricalFantasyGameContextSeason>(this.normalizeDataPath(path));
+    return this.getPastResource<HistoricalFantasyGameContextSeason>(path, 'FantasyGameContext');
   }
 
   getLeagueData(): Observable<LeagueDataLoadResult> {
@@ -189,26 +252,13 @@ export class DataApiService {
     );
   }
 
-  private normalizeDataPath(path: string): string {
-    const normalizedPath = path.replace(/\\/g, '/');
-    const publicDataMarker = '/public/data/';
-    const publicDataIndex = normalizedPath.indexOf(publicDataMarker);
-
-    if (publicDataIndex >= 0) {
-      return `data/${normalizedPath.slice(publicDataIndex + publicDataMarker.length)}`;
-    }
-
-    const dataMarker = '/data/';
-    const dataIndex = normalizedPath.lastIndexOf(dataMarker);
-
-    if (dataIndex >= 0) {
-      return `data/${normalizedPath.slice(dataIndex + dataMarker.length)}`;
-    }
-
-    if (normalizedPath.startsWith('public/data/')) {
-      return normalizedPath.slice('public/'.length);
-    }
-
-    return normalizedPath.startsWith('/') ? normalizedPath.slice(1) : normalizedPath;
+  /** Accept the generated resource path (including legacy absolute filesystem prefixes), never an arbitrary URL. */
+  private getPastResource<T>(path: string, resource: string): Observable<T> {
+    const normalized = typeof path === 'string' ? path.replace(/\\/g, '/') : '';
+    const pattern = new RegExp('(?:^|/)data/(past_seasons/' + resource + '/' + resource + '_[0-9]{4}\\.json)$');
+    const match = pattern.exec(normalized);
+    return match && !normalized.includes('://') && !normalized.startsWith('//')
+      ? this.http.get<T>('data/' + match[1])
+      : throwError(() => new Error('Invalid historical resource path'));
   }
 }

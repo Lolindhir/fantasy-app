@@ -9,6 +9,8 @@ Pure functions: no file access and no clock. Dates are derived from provider tim
 """
 from __future__ import annotations
 
+from derived_data_lib.product_errors import DraftBuildError  # noqa: F401 (re-export, read-free module)
+
 import math
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -27,10 +29,6 @@ from .league_draft_identity import (
     sorted_configs,
     configured_rounds_from_provider_draft,
 )
-
-
-class DraftBuildError(ValueError):
-    """Raised when a draft cannot be built consistently (fail closed)."""
 
 
 GUARD_LIMIT = 30

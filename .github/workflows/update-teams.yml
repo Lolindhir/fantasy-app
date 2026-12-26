@@ -1,4 +1,5 @@
-name: APP • Data • Teams
+name: App • Teams
+run-name: "${{ format('App • Teams · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:
@@ -11,10 +12,11 @@ permissions:
 
 jobs:
   update:
+    name: Publish Teams
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
@@ -25,4 +27,4 @@ jobs:
           --scope teams
           --path public/data
           --
-          pwsh ./public/requests/RequestTeams.ps1
+          python3 tools/teams_app_publish.py write

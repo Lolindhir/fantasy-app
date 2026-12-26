@@ -214,14 +214,15 @@ def sample_quality(total: int) -> str:
     return "insufficient_sample"
 
 
-def validate_payload(
+def inspect_payload(
     payload: dict[str, Any],
     config: dict[str, Any],
     *,
     season: int,
     fetched_at: datetime,
-    max_stale_days: int = DEFAULT_MAX_STALE_DAYS,
 ) -> dict[str, Any]:
+    """Validate response identity/structure and observe sample metadata, not usability."""
+
     if token(payload.get("status")) != "success":
         raise FantasyFootballCalculatorFetchError(
             f"Unexpected FFC status for {config['ranking_id']}: "
@@ -267,10 +268,6 @@ def validate_payload(
             f"Invalid FFC sample dates for {config['ranking_id']}: {start}..{end}"
         )
     age_days = (fetched_at.date() - end).days
-    if age_days > max_stale_days:
-        raise FantasyFootballCalculatorFetchError(
-            f"stale FFC sample for {config['ranking_id']}: {age_days} days old"
-        )
     return {
         "type": str(meta.get("type") or ""),
         "teams": teams,
@@ -281,6 +278,29 @@ def validate_payload(
         "age_days": age_days,
         "quality": sample_quality(total),
     }
+
+
+def sample_age_status(sample: dict[str, Any], max_stale_days: int = DEFAULT_MAX_STALE_DAYS) -> str:
+    if max_stale_days < 0:
+        raise ValueError("Invalid FFC max-stale-days")
+    return "stale" if sample["age_days"] > max_stale_days else "current"
+
+
+def validate_payload(
+    payload: dict[str, Any],
+    config: dict[str, Any],
+    *,
+    season: int,
+    fetched_at: datetime,
+    max_stale_days: int = DEFAULT_MAX_STALE_DAYS,
+) -> dict[str, Any]:
+    """Existing publication gate: stale samples remain ineligible."""
+    sample = inspect_payload(payload, config, season=season, fetched_at=fetched_at)
+    if sample_age_status(sample, max_stale_days) == "stale":
+        raise FantasyFootballCalculatorFetchError(
+            f"stale FFC sample for {config['ranking_id']}: {sample['age_days']} days old"
+        )
+    return sample
 
 
 def parse_players(

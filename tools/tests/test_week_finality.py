@@ -29,21 +29,21 @@ def write(path: Path, payload) -> None:
 def build(root: Path, *, scored: int, final_weeks, stats: dict[int, tuple[str, ...]], last=17, extra=None) -> None:
     structure = {"StartWeek": 1, "ExpectedLastLeagueWeek": last, "LastScoredLeg": scored, "PlayoffStartWeek": 14}
     structure.update(extra or {})
-    write(root / f"data-source/leagues/{LEAGUE}/seasons/{SEASON}/league.json", {"WeekStructure": structure})
+    write(root / f"data-canonical/leagues/{LEAGUE}/seasons/{SEASON}/league.json", {"WeekStructure": structure})
     weeks = [
         {"GameType": "REG", "Week": w, "ApplicableGameCount": 2, "FinalGameCount": 2 if w in final_weeks else 0,
          "WeekFinal": w in final_weeks}
         for w in range(1, last + 1)
     ]
-    write(root / f"data-source/nfl/game-finality/{SEASON}.json", {"Finalized": False, "Weeks": weeks})
+    write(root / f"data-canonical/nfl/game-finality/{SEASON}.json", {"Finalized": False, "Weeks": weeks})
     games = [
         {"GameType": "REG", "Week": w, "HomeTeam": TEAMS[0], "AwayTeam": TEAMS[1]} for w in range(1, last + 1)
     ] + [
         {"GameType": "REG", "Week": w, "HomeTeam": TEAMS[2], "AwayTeam": TEAMS[3]} for w in range(1, last + 1)
     ]
-    write(root / f"data-source/nfl/schedules/{SEASON}.json", {"Games": games})
+    write(root / f"data-canonical/nfl/schedules/{SEASON}.json", {"Games": games})
     for week, teams in stats.items():
-        write(root / f"data-source/nfl/player-stats/{SEASON}/{week:02d}.json",
+        write(root / f"data-canonical/nfl/player-stats/{SEASON}/{week:02d}.json",
               {"Records": [{"Team": team, "SeasonType": "REG"} for team in teams]})
 
 
@@ -67,6 +67,24 @@ class SyntheticTimelineTest(unittest.TestCase):
         step = self.resolve(scored=7, final_weeks=set(range(1, 8)), stats={**done, 7: TEAMS})
         self.assertEqual((7, 7), (step["LeagueScoredWeek"], step["StatsFinalWeek"]))
         self.assertEqual([], step["Weeks"][6]["Pending"])
+
+    def test_sparse_checkout_without_stats_family_means_no_stats_evidence(self):
+        # #1618 M4a-2: the League Live Standings job checks out no player-stats family.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, scored=3, final_weeks=set(range(1, 4)), stats={})
+            self.assertFalse((root / "data-canonical/nfl/player-stats").exists())
+            step = resolve_week_finality(root, LEAGUE, SEASON)
+            self.assertEqual((3, 0), (step["LeagueScoredWeek"], step["StatsFinalWeek"]))
+
+    def test_wrong_or_double_stats_route_still_fails_closed(self):
+        from canonical_routing import CombineRoutingError
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build(root, scored=3, final_weeks=set(range(1, 4)), stats={1: TEAMS})
+            write(root / f"data-source/nfl/player-stats/{SEASON}/01.json", {"Records": []})
+            with self.assertRaises(CombineRoutingError):
+                resolve_week_finality(root, LEAGUE, SEASON)
 
     def test_stats_before_league_scoring(self):
         step = self.resolve(scored=0, final_weeks={1}, stats={1: TEAMS})
@@ -94,7 +112,7 @@ class SyntheticTimelineTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             build(root, scored=1, final_weeks={1}, stats={})
-            path = root / f"data-source/nfl/game-finality/{SEASON}.json"
+            path = root / f"data-canonical/nfl/game-finality/{SEASON}.json"
             payload = json.loads(path.read_text())
             payload["Weeks"][0]["FinalGameCount"] = 1
             write(path, payload)
@@ -112,7 +130,7 @@ class SyntheticTimelineTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             build(root, scored=17, final_weeks=set(range(1, 18)), stats={})
-            (root / f"data-source/nfl/game-finality/{SEASON}.json").unlink()
+            (root / f"data-canonical/nfl/game-finality/{SEASON}.json").unlink()
             with self.assertRaises(WeekFinalityError):
                 resolve_week_finality(root, LEAGUE, SEASON)
 
@@ -134,7 +152,7 @@ class LegacyParityTest(unittest.TestCase):
         self.league_id = default_league_id(data_meta_root(REPO_ROOT))
 
     def seasons(self):
-        base = REPO_ROOT / "data-source/leagues" / self.league_id / "seasons"
+        base = REPO_ROOT / "data-canonical/leagues" / self.league_id / "seasons"
         return sorted(int(p.name) for p in base.iterdir() if (p / "league.json").is_file())
 
     def test_stats_final_week_equals_players_rule(self):

@@ -1,3 +1,4 @@
+import { formatSalaryDollars } from '../../../shared/utils/salary-format.util';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DataService } from '../../../core/services/data.service';
@@ -313,19 +314,6 @@ export class TradeSimulatorComponent implements OnInit {
     }
   }
 
-  formatSalaryDollars(amount: number | undefined, plus: boolean, afterPoint: number): string {
-
-    if (amount === null || amount === undefined) return "N/A";
-
-    if(amount >= 0){
-      if (plus) {
-        return `+ $${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      } else {
-        return `$${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      }
-    } else {
-      return `- $${(-amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-    }
-  }
+  readonly formatSalaryDollars = formatSalaryDollars;
 
 }

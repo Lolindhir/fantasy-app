@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch, Mock
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -64,11 +65,12 @@ def fixture():
     return matchup_ids, team_values, facts, schedule, canonical, wr.roster_identity_map(rows), order
 
 
-def build(facts=None, schedule=None, canonical=None):
+def build(facts=None, schedule=None, canonical=None, *, eligibility=None):
     matchup_ids, team_values, base_facts, base_schedule, base_canonical, identity, order = fixture()
     return wr.build_week_recap(
         4, matchup_ids, team_values, base_facts if facts is None else facts, base_schedule if schedule is None else schedule,
         base_canonical if canonical is None else canonical, identity, order, team_key,
+        eligibility=eligibility,
     )
 
 
@@ -137,12 +139,159 @@ class WeekRecapTests(unittest.TestCase):
         with self.assertRaises(wr.WeeklyRecapsError):
             build(facts)
 
+    def test_eligibility_trace_preserves_recap_and_records_actual_checks(self):
+        evidence = {}
+        self.assertEqual(build(), build(eligibility=evidence))
+        self.assertEqual("eligible", evidence["State"])
+        self.assertEqual(7, len(evidence["Starters"]))
+        self.assertEqual(3, len(evidence["Games"]))
+        self.assertNotIn("bench", [row["PlayerID"] for row in evidence["Starters"]])
+        self.assertTrue(all(g["HasAwayScore"] and g["HasHomeScore"] and g["HasKickoff"]
+                            for g in evidence["Games"]))
+        facts = fixture()[2]
+        facts[0]["Teams"][0]["Players"][1]["Points"] = 123
+        unchanged = {}
+        build(facts, eligibility=unchanged)
+        self.assertEqual(evidence, unchanged, "eligibility does not consume bench points")
+
+        facts[0]["Teams"][0]["Players"][0]["HasPoints"] = False
+        missing = {}
+        with self.assertRaises(wr.EvidenceGap):
+            build(facts, eligibility=missing)
+        self.assertEqual("starter-points-unavailable", missing["State"])
+        self.assertFalse(missing["Starters"][-1]["HasPoints"])
+        canonical = fixture()[4]
+        canonical[0]["AwayScore"] = None
+        missing_game = {}
+        with self.assertRaises(wr.EvidenceGap):
+            build(canonical=canonical, eligibility=missing_game)
+        self.assertEqual("canonical-score-unavailable", missing_game["State"])
+        self.assertFalse(missing_game["Games"][-1]["HasAwayScore"])
+
+    def test_eligibility_trace_covers_missing_and_malformed_pairings(self):
+        evidence = {}
+        with patch.object(wr, "resolve_week_finality", return_value={"StartWeek": 1, "LeagueScoredWeek": 3}), \
+                patch.object(wr, "standings_product", return_value={}), \
+                patch.object(wr, "participant_order_from_standings", return_value={}), \
+                patch.object(wr, "_load_matchup_rows", side_effect=[None, [], [{}]]), \
+                patch.object(wr, "canonical_pairings", return_value=([], True)):
+            core, skipped, inputs = wr.resolve_core_with_skips(
+                Path("."), "test-league", 2024, eligibility_evidence=evidence)
+        self.assertEqual([], core["Weeks"])
+        self.assertEqual([], skipped)
+        self.assertEqual({}, inputs)
+        self.assertEqual(["matchups-missing", "matchups-empty", "pairings-excluded"],
+                         [evidence[w]["State"] for w in (1, 2, 3)])
+        self.assertTrue(evidence[3]["MalformedPairings"])
+        self.assertEqual([], evidence[3]["Pairings"])
+        self.assertTrue(all(row["CanonicalLeagueID"] == "test-league" and row["Season"] == 2024
+                            for row in evidence.values()))
+
     def test_contradicting_matchup_is_not_an_evidence_gap(self):
         facts = fixture()[2]
         facts[0]["FantasyMatchupID"] = "fgm-unknown"
         with self.assertRaises(wr.WeeklyRecapsError) as caught:
             build(facts)
         self.assertNotIsInstance(caught.exception, wr.EvidenceGap)
+
+
+class PlayerAwardExtractionTests(unittest.TestCase):
+    def test_legacy_resolver_joins_only_eligible_player_award_inputs(self):
+        # The core remains usable without the award kernel. v1/no evidence
+        # deliberately lacks an entry, and the old output key order is retained.
+        core = {"Weeks": [{"Week": 1, "TeamAwards": {}, "TeamPerformance": None,
+                           "WinProbabilities": []},
+                          {"Week": 2, "TeamAwards": {}, "TeamPerformance": None,
+                           "WinProbabilities": []}]}
+        evidence = Mock(spec=wr.PlayerAwardInputs)
+        evidence.select.return_value = {"State": "available", "MVP": []}
+        skipped = [(3, "missing starter evidence")]
+        with patch.object(wr, "resolve_core_with_skips", return_value=(core, skipped, {1: evidence})):
+            result, actual_skips = wr.resolve_with_skips(Path("."), "test-league", 2024)
+        evidence.select.assert_called_once_with(Path("."), 2024, 1)
+        self.assertEqual(skipped, actual_skips)
+        self.assertEqual(evidence.select.return_value, result["Weeks"][0]["PlayerAwards"])
+        self.assertEqual("PlayerAwards", list(result["Weeks"][0])[-1])
+        self.assertNotIn("PlayerAwards", result["Weeks"][1])
+
+    def test_selection_reuses_original_kernel_and_preserves_missing_points(self):
+        _, team_values, facts, _, _, identities, _ = fixture()
+        facts = copy.deepcopy(facts)
+        for matchup in facts:
+            for team in matchup["Teams"]:
+                team["FinalScore"] = 20
+        facts[0]["Teams"][0]["Players"][1]["HasPoints"] = False
+        from weekly_lineup_optimizer import StartingSlot
+        model = Mock(MODEL_ID="weekly-recap-v2")
+        model.player_awards.return_value = {"State": "available"}
+        model.unavailable.return_value = {"State": "unavailable"}
+        evidence = wr.PlayerAwardInputs([], facts, team_values, identities, ["QB"], model)
+        slot = StartingSlot("slot", frozenset({"WR", "QB"}))
+        with patch("team_week_performance_sources.resolve_week_positions", return_value={"c1": "QB"}), \
+                patch("team_week_performance_sources.resolve_slots_from_league", return_value=[slot]):
+            result, consumed = evidence.select_with_evidence(Path("."), 2024, 4)
+        self.assertEqual({"State": "available"}, result)
+        model.player_awards.assert_called_once()
+        matchups, slots = model.player_awards.call_args.args
+        self.assertEqual([slot], slots)
+        self.assertEqual({"Model": "weekly-recap-v2", "Season": 2024, "Week": 4,
+                          "State": "resolved", "Matchups": matchups,
+                          "Slots": [{"SlotID": "slot", "EligiblePositions": ["QB", "WR"]}]}, consumed)
+        self.assertIsNone(matchups[0]["Teams"][0]["Players"][1]["Points"])
+        self.assertEqual("WR", matchups[0]["Teams"][0]["Players"][1]["Position"])
+        self.assertEqual(1, matchups[0]["Teams"][0]["FantasyTeamID"])
+        model.player_awards.reset_mock()
+        with patch("team_week_performance_sources.resolve_week_positions", side_effect=ValueError("missing")):
+            result, missing = evidence.select_with_evidence(Path("."), 2024, 4)
+        self.assertEqual({"State": "unavailable"}, result)
+        self.assertEqual({"Model": "weekly-recap-v2", "Season": 2024, "Week": 4,
+                          "State": "position-or-slot-evidence-unavailable"}, missing)
+        model.player_awards.assert_not_called()
+
+
+    def test_selection_evidence_digest_tracks_consumed_facts_not_winner_output(self):
+        from derived_data_lib.league_awards.contracts import semantic_digest
+        from weekly_lineup_optimizer import StartingSlot
+
+        _, team_values, facts, _, _, identities, _ = fixture()
+        for matchup in facts:
+            for team in matchup["Teams"]:
+                team["FinalScore"] = 20
+        model = Mock(MODEL_ID="weekly-recap-v2")
+        # A constant selection outcome isolates invalidation from winner changes.
+        model.player_awards.return_value = {"State": "available"}
+        model.unavailable.return_value = {"State": "unavailable"}
+        slot = StartingSlot("slot", frozenset({"QB", "WR"}))
+
+        def select(*, positions=None, slots=None):
+            inputs = wr.PlayerAwardInputs([], facts, team_values, identities, ["QB"], model)
+            with patch("team_week_performance_sources.resolve_week_positions",
+                       return_value={"c1": "QB"} if positions is None else positions), \
+                    patch("team_week_performance_sources.resolve_slots_from_league",
+                          return_value=[slot] if slots is None else slots):
+                result, evidence = inputs.select_with_evidence(Path("."), 2024, 4)
+            self.assertEqual({"State": "available"}, result)
+            return semantic_digest(evidence)
+
+        baseline = select()
+        self.assertEqual(baseline, select())
+        bench = facts[0]["Teams"][0]["Players"][1]
+        bench["UnconsumedDisplayName"] = "Changed display"
+        self.assertEqual(baseline, select())
+        bench["Points"] += 1
+        self.assertNotEqual(baseline, select())
+        bench["Points"] -= 1
+        self.assertEqual(baseline, select())
+        bench["HasPoints"] = False
+        missing_points = select()
+        self.assertNotEqual(baseline, missing_points)
+        bench["Points"] += 100
+        self.assertEqual(missing_points, select(), "an unavailable point value is not consumed")
+        bench["Points"] -= 100
+        bench["HasPoints"] = True
+        self.assertNotEqual(baseline, select(positions={"c1": "WR"}))
+        self.assertNotEqual(baseline, select(slots=[StartingSlot("slot", frozenset({"QB"}))]))
+        self.assertEqual(baseline, select())
 
 
 class TeamAwardsTests(unittest.TestCase):

@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import json
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
 from .core import canonical_league_season_id, normalize_sleeper_player_id, write_json_if_changed
 from .registry import LeagueDataset
 from .week_structure import derive_season_week_structures, resolve_nfl_regular_season_week_ceiling
-from data_roots import DATA_SOURCE_ROOT
+import canonical_routing
+from data_roots import DATA_SOURCE_ROOT, league_source_dir
+from provider_mapping_store import load_provider_mappings
+from nfl_source_data_lib.identity_redirect import load_redirect_map
+from sleeper_identity_resolver import SleeperIdentityResolver, read_json
 
 SCHEMA_VERSION = 1
 REQUIRED_DATASET_IDS = {
@@ -92,13 +96,26 @@ class CanonicalOutput:
 class PlayerMappingResolver:
     mappings: dict[tuple[str, str], list[dict[str, Any]]]
     conflicts: dict[tuple[str, str], list[dict[str, Any]]]
+    redirect: dict[str, str] = field(default_factory=dict)
+    # Quarantine (Issue #1768): provider IDs without a unique identity in a season. They resolve to
+    # None (unresolved) for that player only instead of aborting the whole run; see `quarantined`.
+    quarantine: dict[tuple[str, str, int], str] = field(default_factory=dict)
+    sleeper: Any = None  # shared SleeperIdentityResolver, the single rule for Sleeper IDs
+
+    @property
+    def quarantined(self) -> list[dict[str, Any]]:
+        return [
+            {"Provider": provider, "ExternalID": external_id, "Season": season, "Reason": reason}
+            for (provider, external_id, season), reason in sorted(self.quarantine.items())
+        ]
 
     @classmethod
     def load(cls, repo_root: Path) -> "PlayerMappingResolver":
-        path = repo_root / DATA_SOURCE_ROOT / "nfl/identities/provider-mappings.json"
-        raw = _read_json(path)
+        raw = load_provider_mappings(repo_root)
+        if raw is None:
+            raise FileNotFoundError("Required canonical player provider mappings are missing")
         if not isinstance(raw, dict):
-            raise ValueError(f"Player provider mappings must be an object: {path}")
+            raise ValueError("Player provider mappings must be an object")
         mappings: dict[tuple[str, str], list[dict[str, Any]]] = {}
         for item in raw.get("Mappings", []):
             if not isinstance(item, dict):
@@ -111,7 +128,16 @@ class PlayerMappingResolver:
                 raise ValueError("Player provider conflict entries must be objects")
             key = (str(item.get("Provider") or ""), str(item.get("ExternalID") or ""))
             conflicts.setdefault(key, []).append(item)
-        return cls(mappings, conflicts)
+        identities_path = canonical_routing.identities_path(repo_root, "players.json")
+        return cls(
+            mappings,
+            conflicts,
+            load_redirect_map(repo_root, DATA_SOURCE_ROOT),
+            sleeper=SleeperIdentityResolver(
+                raw, read_json(identities_path) if identities_path.exists() else {},
+                load_redirect_map(repo_root, DATA_SOURCE_ROOT),
+            ),
+        )
 
     @staticmethod
     def _active(item: dict[str, Any], season: int) -> bool:
@@ -122,22 +148,25 @@ class PlayerMappingResolver:
         return first <= season <= last
 
     def resolve(self, provider: str, external_id: str, season: int) -> str | None:
+        if provider == "Sleeper" and self.sleeper is not None:
+            cid, state = self.sleeper.resolve(external_id, season)
+            if state == SleeperIdentityResolver.AMBIGUOUS:
+                self.quarantine[(provider, external_id, season)] = "multiple-active-candidates"
+            return cid
         key = (provider, external_id)
         active_conflicts = [item for item in self.conflicts.get(key, []) if self._active(item, season)]
         if active_conflicts:
-            raise ValueError(
-                f"Ambiguous player provider mapping for {provider}/{external_id} in season {season}"
-            )
+            self.quarantine[(provider, external_id, season)] = "active-provider-conflict"
+            return None
         candidates = {
             str(item.get("CanonicalPlayerID") or "")
             for item in self.mappings.get(key, [])
             if self._active(item, season) and str(item.get("CanonicalPlayerID") or "")
         }
+        candidates = {self.redirect.get(cid, cid) for cid in candidates}
         if len(candidates) > 1:
-            raise ValueError(
-                f"Multiple active player provider mappings for {provider}/{external_id} "
-                f"in season {season}: {sorted(candidates)}"
-            )
+            self.quarantine[(provider, external_id, season)] = "multiple-active-mappings"
+            return None
         return next(iter(candidates), None)
 
 
@@ -664,7 +693,7 @@ def _canonicalize_drafts(
 
 
 def _manifest(repo_root: Path, canonical_league_id: str) -> dict:
-    path = repo_root / DATA_SOURCE_ROOT / "leagues" / canonical_league_id / "manifest.json"
+    path = league_source_dir(repo_root) / canonical_league_id / "manifest.json"
     raw = _read_json(path)
     if not isinstance(raw, dict):
         raise ValueError(f"League manifest must be an object: {path}")
@@ -772,7 +801,7 @@ def plan_canonical_materialization(
         season_entry = context["SeasonEntry"]
         provider_mapping = context["ProviderMapping"]
         league_raw = context["LeagueRaw"]
-        season_root = repo_root / DATA_SOURCE_ROOT / "leagues" / canonical_league_id / "seasons" / str(season)
+        season_root = league_source_dir(repo_root) / canonical_league_id / "seasons" / str(season)
 
         members, rosters, member_by_provider, roster_by_provider = _members_and_rosters(
             canonical_league_id, season_id, context["MembersRaw"], context["RostersRaw"], resolver, season

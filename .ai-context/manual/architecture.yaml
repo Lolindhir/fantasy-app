@@ -29,7 +29,7 @@ layers:
     responsibility: >
       ADR-054 (Issue #986): hand-maintained metadata per league, one metadata.json per
       CanonicalLeagueID. It replaced public/data/Metadata.json, public/requests/config.ps1,
-      the league defaults in ConfigUtils.psm1 and data-source/leagues/_bootstrap (removed in
+      the league defaults in ConfigUtils.psm1 and data-canonical/leagues/_bootstrap (removed in
       Issue #986 step 4); all consumers read it. Contract: .ai-context/manual/league-metadata.yaml.
     owns:
       - Provider league ID, owners, draft configuration and draft IDs
@@ -60,7 +60,7 @@ layers:
     responsibility: >
       Persists validated provider raw inputs under data-source/providers,
       provider-independent NFL facts under data-source/nfl and canonical
-      fantasy-league facts under data-source/leagues. Phase 1B is productively
+      fantasy-league facts under data-canonical/leagues. Phase 1B is productively
       accepted; this shared facts substrate is now available independently to the
       App generators and Fantasy Management without making either consumer depend
       on the other's derived read models.
@@ -172,7 +172,7 @@ sourceDataTarget:
   targetFlow: |
     nflverse / Sleeper NFL ------> data-source/providers/** ----> data-source/nfl/**
                                                                     |
-    Sleeper league APIs --------> data-source/providers/** ----> data-source/leagues/**
+    Sleeper league APIs --------> data-source/providers/** ----> data-canonical/leagues/**
                                                                     |
                                                        +------------+------------+
                                                        |                         |
@@ -206,6 +206,31 @@ sourceDataTarget:
 dataPlatformTarget:
   architectureDecision: ADR-037
   status: logical-target-current-paths-transitional
+  canonicalRootPreparation:
+    issue: 1618
+    checkpoint: M4-draft-family
+    root: data-canonical
+    status: active-combine-and-draft-families
+    locator: tools/canonical_routing.py
+    rules:
+      - M4 (#1618): the NFL Draft family (data-canonical/nfl/draft/<season>.json, 47 seasons) moved the same way; writer and every reader (players_population, review_population_evidence, FM canonical_player_inputs) go through tools/canonical_routing.py (production_draft_paths, existing_draft_partition), which fails closed on wrong or double route. The FM salary-simulation analysis snapshot is not rebuilt.
+      - M4a-1 (#1618): the NFL snap-counts family (data-canonical/nfl/snap-counts/<season>/<week>.json, 293 files) moved the same way; the generic week-family owner in tools/canonical_routing.py (week_partition_path for the writer, week_partition_read_path/week_partition_files for readers) fails closed on a wrong or double route and on an absent family directory. player-stats is pre-registered as LEGACY and follows in M4a-2.
+      - M4a-2 (#1618): the NFL player-stats family (data-canonical/nfl/player-stats/<season>/<week>.json, 587 files) moved the same way through the generic week-family owner (STATS_ROUTING is CANONICAL). The League Live Standings job checks out a sparse tree without the stats family, so tools/derived_data_lib/week_finality.py reads it deliberately optionally (an absent family means no stats evidence, NflStatsComplete false), while a wrong or double route still fails closed; tools/tests/test_week_finality.py pins both cases. Scratch roots use tools/canonical_routing.py mirror_data_roots.
+      - M4b-1 (#1618): the NFL weekly-rosters (525 files) and special-teams-fumble-events (587 files) families moved the same way (data-canonical/nfl/<family>/<season>/<week>.json) through the week-family owner (ROSTER_ROUTING, FUMBLE_ROUTING CANONICAL); writer, production readers and the Fantasy Management readers resolve the route only through tools/canonical_routing.py. Workflow path filters and guards that named data-source/nfl/weekly-rosters now name data-canonical (pinned by tools/tests/test_canonical_workflow_paths.py).
+      - M4b-2 (#1618): the NFL season rosters (28 files), qbr-week and player-game-long-gains moved the same way (data-canonical/nfl/<family>/<season>.json) through the season-file owner in tools/canonical_routing.py (existing_season_partition strict reader, season_partition_path writer, season_family_dir; SEASON_ROSTER_ROUTING, QBR_ROUTING, LONG_GAINS_ROUTING CANONICAL). A wrong route, a double route or an absent family directory fail closed; the Fantasy Management readers use the same owner (the dead hand-path fallback in canonical_nfl_membership.py was removed). The writer guard regex admits the three families in the full scope only (pinned by tools/tests/test_canonical_workflow_paths.py).
+      - M4b-3 (#1618): the NFL schedules, game-finality and schedule-odds families (28 files each, data-canonical/nfl/<family>/<season>.json) moved the same way through the season-file owner (SCHEDULE_ROUTING, FINALITY_ROUTING, ODDS_ROUTING CANONICAL). The scheduler game window (tools/nfl-game-window.cjs scheduleDir), the PowerShell schedule modules (Get-DataCanonicalRoot) and the Python owner name one route; a missing family resolves to schedule-unavailable (dense cron), never idle. The scoped write guards admit schedules and game-finality in the game-finality scope, only schedule-odds in the odds scope, all three in the full scope; live-path diff detection and path filters are pinned positively in tools/tests/test_canonical_workflow_paths.py. Frozen provenance labels inside data-derived documents keep the old path text on purpose.
+      - M4b-4 (#1618): the canonical League facts (127 files, data-canonical/leagues/<CanonicalLeagueID>/...) moved the same way; the path owner is league_source_dir in tools/data_roots.py (fails closed with LeagueRoutingError if data-source/leagues still exists). Raw Sleeper evidence stays under data-source/providers/sleeper/leagues. Persisted labels stay byte-stable on the historical text data-source/leagues/... (award receipts, matchup partition label LEAGUES_LABEL_ROOT, refresh-witness input paths with physical mapping); the League writer admits data-canonical/leagues plus data-source/_sync only, the NFL writer never admits league facts (tools/tests/test_canonical_workflow_paths.py). Rollback is a reverse-move PR.
+      - M4c-1 (#1618): the NFL team registry (data-canonical/nfl/teams.json), participation (10 files) and injuries (392 files, data-canonical/nfl/injuries/<season>/<week>.json plus manifest.json) moved the same way; the owner is tools/canonical_routing.py (teams_registry_path, PARTICIPATION_ROUTING, injuries_family_dir fail closed on a wrong or double route). The injury manifest week artifact Path stays the byte-stable label data-source/nfl/injuries/<season>/<week>.json (injury_week_label), because the Derived readers hash it; the physical route is resolved only in the owner. The Source writer admits teams.json as one exact file (full scope), participation by year pattern and injuries per scope (the injuries scope only its own season). Rollback is a reverse-move PR.
+      - M4c-2 (#1618): the ESPN player-availability snapshot (data-canonical/nfl/player-availability/espn.json, one file written every ten minutes by sync-nfl-player-availability.yml) moved the same way; the owner is availability_snapshot_path in tools/canonical_routing.py (fails closed on a copy on the other route). Provenance metadata stays under data-source/providers/espn. The NFL Source writer never admits this file. Rollback is a reverse-move PR.
+      - M4c-3 (#1618): the Sleeper platform snapshot (data-canonical/nfl/platform/sleeper/players.json) and the nflverse player profiles (data-canonical/nfl/player-profiles/nflverse.json) moved unchanged; the owners are sleeper_players_path and player_profiles_path in tools/canonical_routing.py (fail closed on a copy on the other route). The Source writer admits exactly these two files in the full scope; identities, adjudications and provider mappings moved in M4c-4. Rollback is a reverse-move PR.
+      - M4c-4 (#1618): the identities family (players.json, redirects.json, the 21 provider-mapping shards plus _index, the hand-maintained current-/historical-identity-adjudications and the historical-identity-backfill.json) moved to data-canonical/nfl/identities; the owner is identities_path / identity_backfill_path in tools/canonical_routing.py (fail closed on a copy on the other route), every Python reader and tools/provider_mapping_store.py go through it. The full Source writer admits only players.json, redirects.json and provider-mappings/*.json (anchored pattern); the adjudications and the backfill are hand-maintained and never admitted. Persisted labels (market dependency string, receipts, provenance) stay byte-stable. Rollback by a reverse-move PR, see player-identity.yaml.
+      - M5 (#1618): four Fast gates enforce the canonical layout (tools/tests/test_canonical_family_owner_gate.py, test_consumer_role_gate.py with consumerRoleGate in source-of-truth-matrix.yaml, test_canonical_multi_writer_gate.py, test_canonical_legacy_retirement_gate.py); consumers read data-derived and data-meta through loaders, direct reads of data-canonical or data-source are documented exceptions that may only shrink; see ADR-113. New families must be added to the owner, the gates and test_canonical_workflow_paths.py in the same change.
+      - Only the Combine family was modeled before M4. Since M3b (coordinator approval within Robert's delegation of 2026-12-23, after the M3a pilot of Combine 2024) COMBINE_ROUTING is CANONICAL: every Combine season lives at data-canonical/nfl/combine/<season>.json, no legacy exception remains, and a new season (expected with the 2027 data) is created directly under data-canonical.
+      - The production writer (tools/nfl_source_data_lib/materialize.py) reads and writes every Combine partition through tools/canonical_routing.py production_combine_paths; there is no existence fallback. A season on both routes or on the wrong route (any Combine file left under data-source) fails closed with a diagnostic; in CANONICAL mode a new season takes the single route of the family, only a partial TRANSITION rejects an unlisted season.
+      - The M3a pilot shadow machinery (pinned-tree admission plan, pilot write-set validator, legacy/transition Deep arms and their Merge Gate comparison) was removed in M3b PR 2 (Robert 2026-12-23); only the strict no-op helpers shadow_snapshot and assert_shadow_noop remain for #1768. The production path takes no HEAD pin, so convergence passes and the workflow second pass may enrich an accepted partition; the workflow guards (anchored regex ^data-canonical/nfl/combine/[0-9]{4}\.json$ instead of a glob, NUL-safe write-set and staged-diff check, combineFilesChanged=0 in the strict second pass) bound the write set.
+      - The identity collision gate (scan_partition_collisions) and the redirect reader scan both data-source/nfl and data-canonical/nfl.
+      - Rollback after the merge is a reverse-move PR using the latest accepted bytes from data-canonical, never a hand edit or force-push.
+      - The canonical league matchup partitions have one path and read owner, tools/league_matchup_roster_sources.py (Issue #1959 C6, guard tools/tests/test_matchup_partition_owner.py); a later routing of that family changes this module and the Source writers only.
 
   principle: >
     Repository location does not define domain ownership. Data that can serve
@@ -353,9 +378,24 @@ frontendStructure:
       responsibility: >
         Low-level HTTP loader for generated JSON files. It loads the common league
         data bundle, Transactions.json for the Moves feature and historical resources.
-        For Past Drafts it reads PastSeasonsIndex.json, normalizes legacy absolute
-        index paths into app-relative data/... URLs and accepts historical Drafts
-        resources stored either as one RawDraft object or as an array of RawDrafts.
+        Historical resource paths from PastSeasonsIndex.json must match the generated
+        data/past_seasons/<resource>/<resource>_<season>.json layout for the requested
+        resource. Legacy absolute filesystem prefixes are normalized to the same
+        local URL; invalid paths fail without an HTTP request. Historical Drafts
+        accept one RawDraft object or an array. Schedule, Team Schedule and Stats
+        Weekly share SeasonScheduleDataService's season/unique-week validation of
+        Matchups and WeeklyRecaps; Stats Weekly uses only those two resources, no
+        FantasyGameContext. Duplicate archive season entries are not selectable.
+        Fast Angular CI runs the same pure TypeScript projection, season-statistics,
+        schedule and cap guards against committed App files and representative
+        outputs of the current Python App publishers (tools/tests/app_consumer_contract_check.py).
+        This read-only test stages producer outputs in an isolated temporary root,
+        never publishes or rewrites checked-in data, and permits independently stale
+        snapshots only through existing fail-soft validation. App publishers, shared
+        Derived modules and materializers select Angular before generated data
+        changes, retaining existing Fast family coverage. The scratch check uses
+        persisted product inputs, not fresh upstream materialization; producer
+        regressions and restore tests remain responsible for validating those inputs.
 
     - path: src/app/core/services/data.service.ts
       responsibility: >
@@ -379,11 +419,13 @@ frontendStructure:
 
     - path: src/app/features/standings/standings-page.ts
       responsibility: >
-        Routed Standings page for Hall of Fame / League Legacy, all-time overall
-        and regular-season standings, current standings and season archive. It
-        loads league/team data through DataService, builds frontend standing and
-        legacy view models with league-standings-view.util.ts and delegates
-        rendering to shared components.
+        Routed Standings page for current standings (with a "More stats" link to
+        /stats), the playoff picture and the season archive (results, podium, awards
+        and a non-expandable regular-season table of the league-standings product).
+        Hall of Fame content and all-time standings live on /hall-of-fame, statistics
+        on /stats. It loads league/team data through DataService, builds frontend
+        standing view models with league-standings-view.util.ts and delegates
+        rendering to shared components; it computes no statistics.
 
     - path: src/app/features/drafts/drafts-page.ts
       responsibility: >
@@ -453,8 +495,7 @@ frontendStructure:
         feature page. DraftPickPillComponent owns the generic draft-pick token shape;
         DraftPickContextTriggerComponent and DraftPickContextPopoverComponent own the
         app-wide clickable draft-pick context interaction used by Drafts and Team
-        Detail without depending on Drafts feature ViewModels. LeagueLegacySummaryComponent
-        renders Hall-of-Fame highlight cards; CurrentStandingsComponent renders current
+        Detail without depending on Drafts feature ViewModels. CurrentStandingsComponent renders current
         standing rows; AllTimeStandingsComponent renders all-time overall placement
         rows; AllTimeRegularSeasonStandingsComponent wraps the shared compact
         RegularSeasonStandingsListComponent for all-time regular-season rows;
@@ -469,7 +510,6 @@ frontendStructure:
         - src/app/shared/components/team-detail-dialog/team-detail-dialog.ts
         - src/app/shared/components/player-list/player-list.ts
         - src/app/shared/components/player-detail-dialog/player-detail-dialog.ts
-        - src/app/shared/components/league-legacy-summary/league-legacy-summary.ts
         - src/app/shared/components/current-standings/current-standings.ts
         - src/app/shared/components/all-time-standings/all-time-standings.ts
         - src/app/shared/components/all-time-regular-season-standings/all-time-regular-season-standings.ts
@@ -540,7 +580,7 @@ sharedDomainContext:
     owner: shared-data-platform-product-semantics
     resolver: tools/nfl_season_context.py
     canonicalInputs:
-      - data-source/nfl/schedules/<season>.json
+      - data-canonical/nfl/schedules/<season>.json
     phases:
       - pre_regular_season
       - regular_season
@@ -616,6 +656,9 @@ nflGamesSharedDerivation:
       existingJob: nfl_games_derived
       activeScope: season index from schedules, game finality and schedule odds
       detailRefresh: current-season after full Source or scoped schedule-odds
+      historicalOriginalIntake: existing-full-nfl-source-writer-bounded-three-per-scheduled-or-manual-run
+      acceptedOriginalArchiveCache: verified-sha-addressed-local-actions-cache
+      historicalReplayTrigger: newly-accepted-original-immediate-or-Monday-full-replay
       historicalRefresh: Monday full-Source run (Europe/Berlin), all accepted
         indexed historical seasons recomputed with semantic per-GameID no-op;
         one-time non-Monday v1-to-v2 schema upgrade on full Source if needed
@@ -653,6 +696,7 @@ sharedDerivedPhysicalLayer:
     - Writers must be deterministic and preserve semantic no-op behavior.
     - Shared outputs remain consumer-neutral; consumer-specific joins happen downstream.
     - Existing transitional derivations are not automatically migrated by introducing this root.
+    - Layer gate (Issue #1263 CP5): tools/tests/test_derived_layer_import_gate.py (Core lane, every PR) scans tools/derived_data_lib/**, the *_materialize.py entry points and derived_data.py transitively, including function-local and literal dynamic imports, the tools. package prefix and literal consumer script names in subprocess/runpy calls; any path to a consumer generator (*_app_publish, schedule_archive, player_week_fantasy_refresh, league_live_derived_refresh) fails. Non-literal dynamic imports fail and runtime string literals naming public/data in the Derived roots fail (docstrings excluded). Limits - consumer detection is a name rule plus the explicit list (a consumer without that naming is not detected), path building from parts is not detected, Python only; PowerShell, Node and Angular layers and file reads are only classified by test_consumer_read_classification (a registry entry, not a layer-direction rule) and their own tests.
 
 
 playerValuationSharedDerived:
@@ -687,7 +731,7 @@ leagueHistorySharedDerived:
     drafts: data-derived/league-drafts/<CanonicalLeagueID>/<season>.json
   identity: CanonicalLeagueID + Season (+ TransactionID, DraftKey, PickKey as entry identities)
   inputs:
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (transactions, drafts, picks, traded picks, rosters, league)
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (transactions, drafts, picks, traded picks, rosters, league)
     - data-meta/<CanonicalLeagueID>/metadata.json (Owners, Drafts configuration)
     - manual transaction overlay (data-meta/<CanonicalLeagueID>/transactions-manual.json since Issue #999 step 5c)
     - transitional - Standings placement for configured draft orders until Issue #987
@@ -707,21 +751,55 @@ leagueStandingsSharedDerived:
   trackingIssue: 987
   logicalLayer: Shared Derived Data
   physicalPath: data-derived/league-standings/<CanonicalLeagueID>/<season>.json
-  identity: CanonicalLeagueID + Season + selected model IDs (Standings, Awards) + AsOf.LeagueScoredWeek
+  identity: CanonicalLeagueID + Season + selected Standings model ID + AsOf.LeagueScoredWeek (schema 2)
   models:
     implementation: tools/derived_data_lib/models/<kind>/v<N>.py
     ids:
       - standings-v1
-      - awards-v1
   inputs:
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups)
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/ (league, members, rosters, brackets, matchups)
     - data-meta/<CanonicalLeagueID>/metadata.json (model choice per season)
     - week finality (tools/derived_data_lib/week_finality.py, LeagueScoredWeek)
-    - the product of the previous season (Most Improved, all-time chain)
+    - earlier completed standings facts (all-time chain; Most Improved belongs to season-awards)
   consumers:
-    - public/data/Standings.json and the League.json Standings and Placements (consumer generators, after the cutover)
+    - public/data/Standings.json and the League.json Standings and Placements (validated facts plus season-awards/history)
+    - season-awards (sole season award selection and history owner)
     - tools/derived_data_lib/weekly_recaps.py neutral team order (formerly RequestWeeklyRecaps.ps1) and tools/league_history_sources.py draft order (after the cutover)
     - Fantasy Operations and Fantasy Management later
   rules:
     - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054).
-    - public/data keeps its contract (ADR-020, ADR-040); until the cutover (#987 step 4) the PowerShell generators stay productive.
+    - Table and placement values remain unchanged; C4 (ADR-101) delivers neutral award occurrences and persisted history through the shared renderer.
+
+leagueAwardsSharedDerived:
+  contract: .ai-context/manual/league-awards.yaml
+  architectureDecision: ADR-101
+  trackingIssue: 1672
+  logicalLayer: Shared Derived Data
+  phase: C3 weekly and C4 season cutover (activation subject to merge and successful publication)
+  rules:
+    - Season and weekly award partitions and league-wide histories are reproducible, consumer-neutral projections of canonical inputs and existing award rules.
+    - Historical attribution uses season-specific canonical identifiers; presentation definitions come from the code-owned catalogue.
+    - Team-week-performance remains the independent official weekly team-award owner; weekly awards own player award selection and history, and recaps are their compatibility projection. Season-awards owns season selection, achievements and history; standings owns facts only. Record owner remains unchanged.
+    - No App read-model feedback; no new model selection or award eligibility rules.
+  publication: Existing scoped rebuild-and-retry writers only; see workflow-publication.yaml.
+
+playerSeasonPointsSharedDerived:
+  contract: .ai-context/manual/player-season-points.yaml
+  architectureDecision: ADR-110
+  trackingIssue: 1959
+  logicalLayer: Shared Derived Data
+  state: 'published by the existing league-live and update-history writers since package C2 (fail-soft, compact documents with Rows)'
+  physicalPath: data-derived/player-season-points/<CanonicalLeagueID>/<Season>.json
+  rules:
+    - Sleeper-basis points (started, benched, idle) and PlayerWeekFantasy-basis points stay apart and the rest is reported, never absorbed.
+    - The write prefix data-derived/player-season-points for the existing league-live and update-history writers was approved by Robert on 2026-12-22 (package C2).
+
+bestTeamsSharedDerived:
+  contract: .ai-context/manual/best-teams.yaml
+  architectureDecision: ADR-111
+  trackingIssue: 1959
+  logicalLayer: Shared Derived Data
+  physicalPath: data-derived/best-teams/<CanonicalLeagueID>/<Season>.json
+  rules:
+    - Sole owner of the best-team selection; reads only the persisted player-season-points product and the central slot resolver.
+    - Written by the existing league-live and update-history writers after approval of the elevated write prefix; no new workflow, credential or permission.

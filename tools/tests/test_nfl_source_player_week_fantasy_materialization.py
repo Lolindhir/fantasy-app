@@ -34,7 +34,7 @@ class PlayerWeekFantasyMaterializationTests(unittest.TestCase):
         repo_root = self.repo_root
         payload = self.current_payload
 
-        league_path = repo_root / "data-source/leagues/nfl-reise/seasons/2026/league.json"
+        league_path = repo_root / "data-canonical/leagues/nfl-reise/seasons/2026/league.json"
         league = json.loads(league_path.read_text(encoding="utf-8"))
         expected_hash = scoring_settings_fingerprint(league["ScoringSettings"])
 

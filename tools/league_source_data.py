@@ -463,6 +463,9 @@ def execute(args: argparse.Namespace) -> dict:
                 item["CurrentDraftScope"] = current_draft_scope
             if current_matchup_scope is not None:
                 item["CurrentMatchupScope"] = current_matchup_scope
+            if resolver.quarantined:
+                item["QuarantinedPlayers"] = resolver.quarantined
+                resolver.quarantine.clear()
             results.append(item)
         return {"Leagues": results}
 

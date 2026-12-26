@@ -6,7 +6,7 @@ architectureDecision: ADR-076
 implementationState: >-
   Issue #1226 step 5: the function tools/derived_data_lib/players_read_model.py, the CLI tools/players_read_model.py and the
   consumer generator tools/players_app_publish.py (compare = shadow, write = productive) exist. Since the cutover
-  update-players.yml runs players_app_publish.py write (materializes the player-valuation product, then writes the file on
+  update-players.yml runs `derived_data.py materialize --product player-valuation` and then players_app_publish.py write (renders from the persisted product, writes the file on
   a content change with backup and the Players timestamp); the PV hold seed is no longer passed. RequestPlayers.ps1 and the
   PowerShell Players modules are removed (step 6, done); the point-path guard is tools/tests/test_players_point_paths_parity.py.
 
@@ -63,10 +63,10 @@ inputs:
   valuation: data-derived/player-valuation/<CanonicalLeagueID>/<season>/week-<NN>.json, snapshot of StatsFinalWeek (Salary, SalaryProjected, Ranking, Grading, Inputs, season values, PointHistory, Form basis, Hold)
   weekBounds: tools/derived_data_lib/week_finality.py (StatsFinalWeek, LeagueScoredWeek) and the league WeekStructure
   gameHistory: tools/players_game_history.py (inside the players_league_scoring.py export, ADR-044)
-  schedule: data-source/nfl/schedules/<season>.json (Bye weeks)
+  schedule: data-canonical/nfl/schedules/<season>.json (Bye weeks)
   salaryWeeks: data-derived/player-valuation/<CanonicalLeagueID>/<season>/week-<NN>.json, the final snapshot of every season up to the current one (read only, Issue #1410; Salary history)
   projections: data-derived/player-week-fantasy/<CanonicalLeagueID>/<season>/<WW>.json (read only, Issue #1409; Projection.Points and the 80-percent PredictionRange per CanonicalPlayerID and week)
-  depthChart: data-source/nfl/platform/sleeper/players.json
+  depthChart: data-canonical/nfl/platform/sleeper/players.json
   leagueMetadata: data-meta/<CanonicalLeagueID>/metadata.json (LeagueTimeZone, model choice)
 
 projectionJoin:
@@ -87,6 +87,11 @@ projectionJoin:
     Result is "met" when the game FantasyPoints reach the projection (equal counts) and "missed" below it. It is classified
     only when the week is final (GameDetails.WeekFinal) and the product Actual state is final; otherwise null. The
     classification exists once, in the generator; the frontend only shows it (green met, red missed).
+  gameLogDisplay: >-
+    Angular GameHistoryFull is a display-only list of week rows with a nullable Game reference. A missing published
+    GameHistory entry is not a game, a zero score, a bye or a diagnosis; render an unavailable dash. Preserve recorded
+    FantasyPoints verbatim, including zero and negative values. Projection consumers continue to read the unmodified
+    GameHistory. Opponent display uses the recorded game's team identity, not the player's present affiliation.
   unchanged: >-
     The Form grading keeps its published game objects without Projection (copies are taken before the join); all other fields
     and the semantic no-op comparison are unchanged.

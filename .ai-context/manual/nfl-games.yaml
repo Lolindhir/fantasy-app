@@ -1,6 +1,6 @@
 schemaVersion: 1
 domain: nfl-games
-status: active-upon-first-published-full-sync
+status: productive-index-v1-and-game-details-v2
 issue: 1077
 architecture: ADR-037/ADR-038
 ownership:
@@ -11,9 +11,9 @@ ownership:
   format: deterministic-json-season-partition
   authority: canonical-Source-plus-versioned-derivation
 inputSources:
-  schedule: data-source/nfl/schedules/<season>.json
-  finality: data-source/nfl/game-finality/<season>.json
-  odds: data-source/nfl/schedule-odds/<season>.json
+  schedule: data-canonical/nfl/schedules/<season>.json
+  finality: data-canonical/nfl/game-finality/<season>.json
+  odds: data-canonical/nfl/schedule-odds/<season>.json
 identity:
   season: Season
   game: GameID
@@ -60,13 +60,20 @@ temporal:
     (1999 schedules have unknown times) and is preserved as null; no invented
     kickoff instant/timezone or observation timestamp.
   gameTime: nullable-canonical-source-string
+  scheduleIdentity: >
+    Location, Overtime and ESPNGameID (Issue #2021, additive, SchemaVersion stays 1) copy the canonical schedule row values
+    (Location, Overtime, ProviderGameIDs.ESPN) so the Schedule archive generator renders the past-season App schedule from this
+    product without a canonical read (derived_data_lib/nfl_schedule_games.py::build_schedule_from_product). Null stays null.
   kickoffUtc: >
     KickoffUtc (Issue #1572, additive, SchemaVersion stays 1) is the single central conversion of
     canonical GameDay plus Eastern GameTime (America/New_York) to an absolute UTC instant in the form
     yyyy-MM-ddTHH:mm:ssZ (derived_data_lib/nfl_games.py::kickoff_utc). GameTime null gives KickoffUtc null,
     never an invented instant; a malformed, nonexistent or ambiguous Eastern wall-clock time fails the build
-    closed. Consumers (Schedule archive, matchup context, Fantasy Management) read this field instead of
-    converting themselves. Exceptions that keep their own conversion because they run before or independent
+    closed. Consumers do not convert themselves: the Python consumers (Schedule archive, matchup context,
+    Fantasy Management kicker plan) call the same module function (kickoff_utc/kickoff_epoch) and
+    PowerShell (CanonicalScheduleUtils.psm1) reaches it through tools/nfl_kickoff_times.py. They deliberately do
+    not read the persisted product file: the finality run refreshes the canonical schedule snapshot but not
+    this product, so a file read could lag a flexed kickoff. Exceptions that keep their own conversion because they run before or independent
     of this product: the scheduler game window (tools/nfl-game-window.cjs, source schedule, fail-closed
     scheduling must not wait for a derived refresh) and the odds observation buffer
     (tools/odds_observation_buffer.py, source-side input of the product itself, circular otherwise).
@@ -92,17 +99,18 @@ operation:
   check: python3 tools/nfl_games_materialize.py --season 2026 --check
   full: python3 tools/nfl_games_materialize.py --all-seasons
   publication: >
-    After a successful normal full NFL Source sync or a successful targeted
-    nflverse.schedule-odds Source refresh, sync-nfl-source-data.yml runs a
+    After a successful normal full NFL Source sync, a successful targeted
+    nflverse.schedule-odds Source refresh or a successful NFL Live game-finality run
+    (index step only, so final scores follow finality; no GameDetails, no historical replay), sync-nfl-source-data.yml runs a
     dependent nfl_games_derived job that verifies
     real-source clean-root restore, then executes the existing rebuild-and-retry
     publisher from current main with scope nfl-games and only
     data-derived/nfl-games as allowed write destination.
-  activation: gated-by-PR1082-green-CI-and-first-production-publish
+  activation: productive-after-verified-main-publication
   workflow: .github/workflows/sync-nfl-source-data.yml
-  sourceTrigger: full-source-or-scoped-schedule-odds
+  sourceTrigger: full-source-or-scoped-schedule-odds-or-nfl-live-game-finality-index-only
   excludedTriggers:
-    - nfl-live-game-finality
+    - nfl-live-game-finality-gamedetails-and-historical-replay
     - unrelated-targeted-NFL-source-dataset-refresh
     - league-live
   outputScope: data-derived/nfl-games/**
@@ -119,10 +127,31 @@ guards:
   - stable-sort-game-id-week-type
   - no-op-on-identical-content
   - clean-root-restorable-from-three-canonical-inputs
-  - no-UI-or-fantasy-projection-consumer-in-this-issue
+  - no-UI-or-fantasy-projection-consumer-in-this-issue-1077-app-consumer-is-issue-1760
+appConsumer:
+  issue: 1760
+  generator: tools/nfl_schedule_app_publish.py
+  outputs:
+    - public/data/NflSchedule.json
+    - public/data/past_seasons/NflSchedule/NflSchedule_<season>.json
+  rules:
+    - Pure reshaping of the persisted index per NFL week; seasons come from the league manifest, no season or week is hard-coded.
+    - Adds the FantasyGameContext game key (AppGameID), the bye teams (teams of the season that do not play in a regular-season week) and the fantasy-week flags from the canonical league week structure.
+    - Scores only for final games; no live score exists in any source. Overtime is not part of the product, so the App shows Final without an overtime marker.
+    - Written only on a semantic difference by the existing League Live (current season, fail-soft) and update-history (earlier seasons) writers; public/data is an already declared prefix.
 futureGameDetailDirection:
   confirmedAt: 2026-11-14
-  status: v2-dynamic-derived-writer-implementation-under-release-review
+  status: v2-dynamic-derived-writer-productive
+  productionAcceptance:
+    verifiedAt: 2026-11-23
+    sourceSyncRun: https://github.com/Lolindhir/fantasy-app/actions/runs/45103501097
+    historicalOriginalSeasons: 26
+    historicalEligibleGameDetails: 6988
+    historicalGameDetailsWithOriginalRows: 6988
+    historicalGameDetailsWithoutOriginalRows: 0
+    changedOrNewOnMondayReplay: 0
+    sourceCompletenessCertified: false
+    frozen2025ProviderRevision: review-only-not-automatically-replaced
   ownership: extend-existing-nfl-games-product-not-a-second-game-product
   summary: >
     Keep the existing compact season/game index and evolve the same consumer-neutral
@@ -136,13 +165,14 @@ futureGameDetailDirection:
     - advanced-play-derived-metrics
     - data-coverage-and-provenance
   metricDerivationOwnership:
-    status: versioned-game-detail-v2-production-publisher-wiring-in-review
+    status: versioned-game-detail-v2-productive
     source: >-
       Raw/provider evidence and canonical NFL facts live under data-source/nfl.
       Existing canonical schedule, player-stats and snap-counts remain independent.
-      The 2025 original PBP has accepted immutable Source-byte identity and
-      is available as explicitly unverified-upstream-completeness evidence.
-      Future accepted original seasons are discovered from Source manifests,
+      Immutable, accepted historical original PBP assets for 1999-2025 and
+      the separately revisioned active-season 2026 original are available
+      through per-season Source manifests. None certifies upstream full-play
+      completeness. Future accepted seasons remain manifest-discovered,
       never a derived hard-coded season list.
     implementation: >-
       Consumer-neutral, versioned formulas belong under tools/derived_data_lib,
@@ -170,8 +200,8 @@ futureGameDetailDirection:
       Shared Derived; Angular, Operations, Management and V4-C may consume or
       interpret but must not independently reimplement the shared formula.
   teamSnapUsagePreview:
-    status: read-only-candidate-not-published
-    input: data-source/nfl/snap-counts/<season>/<week>.json
+    status: historical-read-only-preview;team-snap-core-published
+    input: data-canonical/nfl/snap-counts/<season>/<week>.json
     identity: GameID + Team + Offense/Defense/SpecialTeams
     calculation: >-
       Infer an integer team play count for each of the three units only if
@@ -318,10 +348,10 @@ futureGameDetailDirection:
         Specifically authorized 2026-11-16 for the existing nfl_games_derived
         publisher to write details across current and all supported historical
         indexed seasons. Scoped, deterministic GameDetails only; rights/coverage
-        for full original PBP and metric-candidate activation remain separately
-        gated. First real productive publication and historical CI audit must
-        confirm live output health, no-op and race handling before claiming a
-        completed cutover.
+        for full original PBP and further metric-candidate activation remain separately
+        gated. Productive v2 publication, accepted-source SHA readback and the
+        full-history deterministic no-op were verified on 2026-11-23 in
+        Source Sync #45103501097; historical GameDetails remained unchanged.
       rollbackPlan: >-
         Revert new detail generator invocation and new scoped write allowance,
         preserve existing season index and historical detail files pending
@@ -346,7 +376,7 @@ futureGameDetailDirection:
   gameDetailV2DynamicPublication:
     issue: 1077
     targetScope: all-canonical-indexed-seasons-no-hardcoded-years
-    status: writer-implementation-awaiting-ci-and-first-productive-run
+    status: productive-v2-historical-backfill-and-noop-validated
     owner: existing-nfl-games
     definitionVersion: 2
     pureBuilder: tools/derived_data_lib/nfl_game_detail_core.py::build_nfl_game_detail_v2
@@ -371,6 +401,18 @@ futureGameDetailDirection:
       tools/nfl_pbp_source_auto.py in the established full Source publisher owns
       dynamically discovered active-season intake and revisions, while the
       pre-existing 2025 original remains frozen with its own contract.
+    historicalOriginalTeamIdentity: >-
+      For accepted historical original PBP the canonical GameID, season, week
+      and type remain strict. Source home_team, away_team, posteam and defteam
+      may differ from the canonical game only through the existing
+      season-bounded tools/derived_data_lib/nfl_franchise_aliases.py
+      SD/LAC (through 2016), OAK/LV (through 2019), STL/LA (through 2015).
+      Resolve each possession/defense team uniquely against that game's
+      canonical away/home teams before team aggregations; two observed teams
+      resolving to the same franchise, unknown or out-of-era pairings fail
+      closed. Keep the original provider strings intact as SourceRow evidence
+      and in the immutable Source archive; do not globally rewrite teams,
+      GameIDs, Source manifests, fingerprints or change completeness claims.
     outputContract: >-
       Existing compact NFL Games season index remains SchemaVersion=1.
       The same per-GameID details path contains the full pre-existing
@@ -399,8 +441,10 @@ futureGameDetailDirection:
       Full historical preflight before any write; tests for v1 group parity,
       unknown and missing data, per-GameID deterministic fingerprint,
       accepted source identity, publisher no-op, and existing consumers.
-      After productive merge require actual published v2 readback and a
-      second unchanged-source no-op. CI alone is not production readback.
+      Production acceptance is evidenced by persisted v2 readback and a
+      complete unchanged-source Monday replay on 2026-11-23 (run #45103501097):
+      6,988 eligible games with original PBP, zero without, zero writes.
+      This is not independent certification of upstream play completeness.
     rollback: >-
       Revert v2 builder invocation and the historical schema upgrade check
       in the same existing producer; regenerate v1 details from canonical
@@ -411,21 +455,52 @@ futureGameDetailDirection:
       --game-id <canonical-GameID> --v2
       --pbp-csv-gz /local/play_by_play_<season>.csv.gz
       --expected-sha256 <accepted-manifest-sha256>
+  historicalOriginalPbpDelivery:
+    issue: 1077
+    status: productive-all-26-historical-original-seasons-accepted
+    sourceContract: .ai-context/manual/nfl-source-data.yaml::fullPlayByPlayTarget
+    sourceBoundary: >-
+      An original PBP Source manifest represents accepted immutable history;
+      a derived product never searches or downloads unaccepted provider archives.
+      Legacy UpstreamSHA256 and new OriginalSHA256/self-hash provenance both
+      identify the actual accepted compressed bytes.
+    recurrentDerived: >-
+      Rebuild all supported historical GameDetail v2 seasons every Monday
+      within the already classified nfl_games_derived job. Rebuild immediately
+      after the first accepted original of a historical year even on another
+      weekday. Derive from accepted Source and current versioned model code,
+      not a previous Derived/Consumer file as an algorithm input.
+    memoryAndCache: >-
+      Keep no more than one decompressed season of PBP in memory at once.
+      Reuse a verified content-addressed local Actions archive cache across
+      rebuild attempts and recurring runs where available. Every cached
+      gzip must still match the accepted Source manifest SHA256/size and
+      full-stream Source evidence before use; cache miss redownloads from
+      its immutable Release. Actions cache restoration transfers bytes and
+      must not be mistaken for zero bandwidth.
+    rollout: >-
+      Bounded source intake adds up to three missing historical seasons
+      per normal full scheduled/manual run; no hard-coded season list.
+      When a new Product/Metric is explicitly registered with its writer,
+      model version and dependencies, its own supported historical targets
+      may be rebuilt in the appropriate existing weekly publisher. New
+      output roots/writers are not auto-authorized by file discovery.
+
   pbpDerivedMetricCatalog:
     path: .ai-context/manual/nfl-games-pbp-metrics.yaml
     catalogVersion: 1
-    status: ten-mvp-metrics-in-versioned-derived-v2-candidate-publisher
+    status: ten-mvp-metrics-published-v2-provisional
     issue: 1077
     producer: existing-versioned-derived-nfl-games-not-a-new-product
     sourceEvidence: immutable-accepted-original-nflverse-pbp-seasons-only
     productRule: >-
-      Future detailed nfl-games views publish only compact team, situation,
-      usage and optional position-specific aggregates with coverage and versioned
-      denominators, NOT all raw source plays. The PBP-only reader/analytics
-      currently remain experimental read-only checkpoints. Fantasy player
-      predictions, the externally discussed Stone Luck Score and ROS rankings are
-      independent downstream research until separately validated.
-    requiredBeforeActivation: original-source-and-field-audit;game-team-play-identity-and-coverage;metric-eligibility-tests;season-valid-player-position-join-only-for-position-metrics;versioned-output-and-risk-approved-publication
+      Productive GameDetail v2 publishes ten compact, versioned provisional
+      PBP-based metrics with observed denominators and source-quality metadata,
+      NOT raw source plays. The standalone read-only research checkpoint and
+      remaining 13 metric candidates are separate from this live ten-metric
+      contract. Fantasy predictions, the externally discussed Stone Luck Score
+      and ROS rankings remain downstream research until separately validated.
+    gatesForAdditionalMetricActivation: per-metric-original-field-coverage-and-eligibility-audit;season-valid-player-position-join-only-for-position-metrics;versioned-accuracy-and-risk-approved-publication
   inputPrinciple: >
     Use canonical NFL facts including retained full play-by-play evidence, player
     stats, snap counts, schedules, game finality and market odds as applicable.
@@ -433,11 +508,14 @@ futureGameDetailDirection:
     game-detail derived view. Derived metrics require explicit ownership and
     versioned definitions. Missing or incomplete is not zero.
   storagePrinciple: >
-    Retain a lean season index and load detailed games on demand; per-game
-    partition layout, schemas, compatibility, invalidation, and publishing
-    require a separate approved implementation decision.
+    Retain the published lean SchemaVersion 1 season index and load the
+    published per-GameID SchemaVersion 2 details on demand. Current output
+    partitioning, invalidation, provenance and publication are implemented
+    under the existing classified NFL Games Derived writer; additional
+    consumer-facing delivery or contract versions require separate review.
 
   fullPbpReadOnlyVerticalSlice:
+    historicalCheckpoint: true
     checkpoint: CP3
     status: code-implemented-original-game-asset-replay-not-yet-verified
     intent: >-
@@ -583,12 +661,15 @@ futureGameDetailDirection:
     existingNflGamesSeasonIndexVersion: 1
     rollback: revert-additive-GameDetail-builder-and-CLI-flags-and-tests-docs
   sourcePrerequisite: >
-    Complete play-by-play evidence must become durably and reproducibly
-    accessible through the Source layer; the current transient upstream download
-    and reduced projections do not yet meet this target.
+    The durable original-PBP Source evidence goal is fulfilled for all 26
+    historical seasons 1999-2024, plus accepted 2025 and active 2026 assets,
+    via immutable content-addressed GitHub Release gzip assets and manifests.
+    This ensures reproducible access to the accepted original bytes but does
+    not certify that an upstream release contains every actual NFL play.
   preservesExistingV1Contract: true
   enablesNewWritersOrConsumerChanges: false
   readOnlyPreviewCheckpoint:
+    historicalCheckpoint: true
     status: implementation-preview-only-not-published
     pureBuilder: tools/derived_data_lib/nfl_game_detail.py
     cli: python3 tools/nfl_game_detail_preview.py --season 2026 --game-id 2026_01_ARI_LAC
@@ -609,8 +690,8 @@ futureGameDetailDirection:
       status: implemented-read-only-not-published
       detailSchemaVersion: 2
       readInputs:
-        - data-source/nfl/player-stats/<season>/<week>.json
-        - data-source/nfl/snap-counts/<season>/<week>.json
+        - data-canonical/nfl/player-stats/<season>/<week>.json
+        - data-canonical/nfl/snap-counts/<season>/<week>.json
       gameWeekSelection: >-
         The canonical nfl-games season index supplies the Week for the requested
         GameID. Only that single weekly player-stats and snap-counts partition

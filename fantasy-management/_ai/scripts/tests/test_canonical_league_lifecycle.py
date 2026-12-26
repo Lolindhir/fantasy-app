@@ -21,7 +21,7 @@ class CanonicalLeagueLifecycleTests(unittest.TestCase):
     def test_delegates_to_shared_function_with_utc_instant(self) -> None:
         root = Path(__file__).resolve().parents[4]
         sentinel = {"Status": "In-Season"}
-        with mock.patch("derived_data_lib.league_lifecycle.resolve_lifecycle", return_value=sentinel) as resolve:
+        with mock.patch("derived_data_lib.league_lifecycle_facts.resolve_lifecycle_from_product", return_value=sentinel) as resolve:
             result = module.resolve_lifecycle_state(root, "league-x", 2026, "2026-09-03T08:00:00Z")
         self.assertIs(sentinel, result)
         args = resolve.call_args.args
@@ -30,9 +30,9 @@ class CanonicalLeagueLifecycleTests(unittest.TestCase):
 
     def test_lifecycle_error_becomes_unavailable(self) -> None:
         root = Path(__file__).resolve().parents[4]
-        from derived_data_lib.league_lifecycle import LifecycleError
+        from derived_data_lib.league_lifecycle_facts import LifecycleError
 
-        with mock.patch("derived_data_lib.league_lifecycle.resolve_lifecycle", side_effect=LifecycleError("x")):
+        with mock.patch("derived_data_lib.league_lifecycle_facts.resolve_lifecycle_from_product", side_effect=LifecycleError("x")):
             with self.assertRaises(module.LeagueLifecycleUnavailable):
                 module.resolve_lifecycle_state(root, "league-x", 2026, "2026-09-03T08:00:00Z")
 

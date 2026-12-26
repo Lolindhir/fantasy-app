@@ -1,31 +1,25 @@
 from pathlib import Path
-import os
-import re
-import subprocess
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-REQUEST_GAMES = ROOT / "public" / "requests" / "RequestSchedule.ps1"
+PUBLISHER = ROOT / "tools" / "schedule_archive.py"
 
 
-class RequestScheduleScoreRecoveryTests(unittest.TestCase):
+class ScheduleDeliveryTests(unittest.TestCase):
+    """Issue #2058: Schedule.json is rendered by the Python publisher from the persisted nfl-games product."""
+
     @classmethod
     def setUpClass(cls):
-        cls.source = REQUEST_GAMES.read_text(encoding="utf-8")
+        cls.source = PUBLISHER.read_text(encoding="utf-8")
 
-    def test_scores_come_from_canonical_schedule_not_tank01(self):
-        # #347 G2: the Tank01 score endpoint and its post-game retry loop are retired.
-        self.assertIn("Get-CanonicalAppSchedule", self.source)
-        self.assertNotIn("getNFLScoresOnly", self.source)
-        self.assertNotIn("getNFLGamesForWeek", self.source)
-        self.assertNotIn("$scoreRetryDelaysSeconds", self.source)
-        self.assertNotIn("Merge-GameScoresIntoSchedule", self.source)
+    def test_scores_come_from_the_nfl_games_product_not_tank01(self):
+        self.assertIn("build_schedule", self.source)
+        for retired in ("getNFLScoresOnly", "getNFLGamesForWeek", "Tank01", "RapidAPI"):
+            self.assertNotIn(retired, self.source)
 
     def test_no_provider_call_key_or_games_artifact_remains(self):
         # #347 G4: Tank01 pipeline, keys and Games.json are retired.
-        self.assertNotIn("Tank01", self.source)
-        self.assertNotIn("RapidAPI", self.source)
         for base in ("public/requests", "public/data/examples", ".github"):
             for path in (ROOT / base).rglob("*"):
                 if path.is_file() and path.suffix in {".ps1", ".psm1", ".yml", ".json"} and "RegressionTest" not in path.name:
@@ -33,6 +27,8 @@ class RequestScheduleScoreRecoveryTests(unittest.TestCase):
                     self.assertNotIn("rapidapi", text, str(path))
         for retired in (
             "public/requests/RequestGames.ps1",
+            "public/requests/RequestSchedule.ps1",
+            "public/requests/RequestTeams.ps1",
             "public/requests/RequestGamesSeason.ps1",
             "public/requests/RequestPlayersSeason.ps1",
             "public/requests/utils/general/GameScoreUtils.psm1",
@@ -41,42 +37,16 @@ class RequestScheduleScoreRecoveryTests(unittest.TestCase):
             self.assertFalse((ROOT / retired).exists(), retired)
         self.assertEqual(list((ROOT / "public" / "data" / "past_seasons").glob("Games_*.json")), [])
 
-    def test_workflow_calls_request_schedule(self):
-        workflow = (ROOT / ".github" / "workflows" / "update-games.yml").read_text(encoding="utf-8")
-        self.assertIn("pwsh ./public/requests/RequestSchedule.ps1", workflow)
-        self.assertNotIn("RequestGames.ps1", workflow)
+    def test_workflows_call_the_python_publishers(self):
+        games = (ROOT / ".github" / "workflows" / "update-games.yml").read_text(encoding="utf-8")
+        self.assertIn("python3 tools/schedule_archive.py write-current", games)
+        self.assertNotIn("pwsh", games)
+        teams = (ROOT / ".github" / "workflows" / "update-teams.yml").read_text(encoding="utf-8")
+        self.assertIn("python3 tools/teams_app_publish.py write", teams)
+        self.assertNotIn("pwsh", teams)
 
-    def test_missing_canonical_score_stays_unknown(self):
-        self.assertIn("score stays unknown", self.source)
-        self.assertNotRegex(self.source, re.compile(r"awayPts\s*=\s*0"))
-
-    def test_schedule_failure_aborts_before_publication(self):
-        build = self.source.split("Get-CanonicalAppSchedule", 1)[1].split("Schedule built", 1)[0]
-        self.assertIn("exit 1", build)
-
-    def test_request_games_has_valid_powershell_syntax(self):
-        env = dict(os.environ)
-        env["REQUEST_GAMES_PATH"] = str(REQUEST_GAMES)
-        command = (
-            "$tokens = $null; $errors = $null; "
-            "[System.Management.Automation.Language.Parser]::ParseFile("
-            "$env:REQUEST_GAMES_PATH, [ref]$tokens, [ref]$errors) | Out-Null; "
-            "if ($errors.Count -gt 0) { "
-            "$errors | ForEach-Object { Write-Error $_.Message }; exit 1 }"
-        )
-        completed = subprocess.run(
-            ["pwsh", "-NoProfile", "-Command", command],
-            cwd=ROOT,
-            env=env,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-        self.assertEqual(
-            completed.returncode,
-            0,
-            msg=f"PowerShell parser errors:\n{completed.stdout}\n{completed.stderr}",
-        )
+    def test_missing_score_stays_unknown(self):
+        self.assertNotRegex(self.source, r"awayPts\s*=\s*0")
 
 
 if __name__ == "__main__":

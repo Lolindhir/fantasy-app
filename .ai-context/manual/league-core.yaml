@@ -1,0 +1,28 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 2058
+architectureDecision: ADR-121
+implementationState: 'Issue #2058: product, materializer, CLI reader (tools/league_core.py), contract and Fast tests. RequestLeague.ps1 reads League, Teams and Playoffs through LeagueCoreProductUtils.psm1 instead of the retired CanonicalLeagueCoreUtils.psm1 and CanonicalPlayoffUtils.psm1.'
+
+purpose: >
+  Define the Shared Derived Data product LeagueCore: league metadata and settings, the team base (matchup slot, waiver fields, commissioner flag) and the current playoff brackets of one league season,
+  extracted fail-closed from canonical league.json, members.json, rosters.json and the two bracket files. Team identity stays in league-teams, rosters stay in league-rosters; the read-time join happens in tools/league_core.py.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-121]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/league-core/<CanonicalLeagueID>/<Season>.json
+  owner:
+    function: tools/derived_data_lib/league_core.py
+    materializer: tools/derived_data.py materialize --product league-core (tools/league_core_materialize.py)
+    reader: tools/league_core.py current (CLI, joins league-core, league-rosters and league-teams; no canonical read)
+    consumerAdapter: public/requests/utils/league/LeagueCoreProductUtils.psm1 (Get-LeagueCoreProduct)
+    tests: tools/tests/test_league_core.py
+  document: Product, SchemaVersion, CanonicalLeagueID, Season, League (provider league fields and settings), Teams (TeamID, MatchupID, WaiverPosition, WaiverAdjusted, IsCommissioner), Playoffs (WinnersBracket and LosersBracket in the legacy provider shape, or null)
+  rules:
+    - Identity is CanonicalLeagueID plus Season; there is no clock inside the file and it is written only on a byte difference.
+    - Extraction is fail-closed - exactly one Sleeper league mapping, team count equals roster count, unique member and roster IDs, every roster has its member, valid bracket rounds and sources.
+    - The reader fails closed when a product is missing or when the team sets of league-core, league-rosters and league-teams disagree.
+    - Equivalence - the committed product equals the rebuild from canonical sources for every season (Fast test).
+    - Freshness - league-live.yml writes the running season every tick, update-history.yml all seasons; it can lag canonical sources by up to one League Live run. The clean-root audit skips the running season.
+    - No new league rule is introduced; the published League.json contract stays unchanged.

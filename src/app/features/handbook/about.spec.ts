@@ -4,8 +4,15 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 
 import { AboutComponent } from './about';
+import { routes } from '../../app.routes';
 
 describe('Handbook navigation', () => {
+  it('resolves the existing Handbook route through its lazy component loader', async () => {
+    const route = routes.find(candidate => candidate.path === 'handbook');
+    expect(route?.component).toBeUndefined();
+    expect(route?.loadComponent).toBeDefined();
+    expect(await route!.loadComponent!()).toBe(AboutComponent);
+  });
   it('keeps one ordered page registry for mobile and desktop', () => {
     TestBed.configureTestingModule({});
     const component = TestBed.runInInjectionContext(() => new AboutComponent(
@@ -21,7 +28,10 @@ describe('Handbook navigation', () => {
       'Offseason_Flow',
       'Offseason_Schedule',
       'Draft_Waiver_Order',
-      'Projections_Explanation'
+      'Playoff_Odds_Schedule',
+      'Projections_Explanation',
+      'Injury_Impact',
+      'Alternative_Formats'
     ]);
     expect(new Set(component.tabs.map(tab => tab.id)).size).toBe(component.tabs.length);
     expect(component.mobileSelectionLabel).toBe('Themen wählen');

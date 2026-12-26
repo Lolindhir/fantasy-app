@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import type {
@@ -177,6 +178,7 @@ describe('LeagueMatchupsComponent scoring overview', () => {
     await TestBed.configureTestingModule({
       imports: [LeagueMatchupsComponent],
       providers: [
+        provideRouter([]),
         { provide: DataService, useValue: dataService },
         { provide: MatDialog, useValue: jasmine.createSpyObj<MatDialog>('MatDialog', ['open']) },
         { provide: TeamDetailDialogService, useValue: jasmine.createSpyObj<TeamDetailDialogService>('TeamDetailDialogService', ['open']) }
@@ -267,6 +269,15 @@ describe('LeagueMatchupsComponent scoring overview', () => {
       deterministic: false, live: false, estimated: true
     });
     expect(component.winChance(component.matchups[0], context)).toBeNull();
+  });
+
+  it('shows unavailable projections explicitly while the actual matchup remains usable', () => {
+    const element: HTMLElement = fixture.nativeElement;
+    const plate = element.querySelector<HTMLElement>('.matchup-score-plate');
+    expect(element.querySelector('[data-projection-unavailable]')?.textContent?.trim()).toBe('Projection unavailable');
+    expect(plate?.querySelector('[data-projection-unavailable]')).toBeNull();
+    expect(plate?.querySelectorAll('.matchup-projection-value').length).toBe(0);
+    expect(element.querySelector('.matchup-card')?.getAttribute('role')).toBe('button');
   });
 
   it('renders non-zero scores in one neutral shared score plate without inferring Final', () => {

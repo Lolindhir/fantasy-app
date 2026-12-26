@@ -85,6 +85,31 @@ def history_matchups():
     ]
 
 
+class ActiveLeagueIdentityTests(unittest.TestCase):
+    def test_identity_is_exact_and_preserves_provider_string(self):
+        league = {"CanonicalLeagueID": "league-a", "Season": 2026,
+                  "ProviderMappings": [{"Provider": "Sleeper", "ProviderLeagueID": "1354177383984267264"}]}
+        self.assertEqual(
+            {"CanonicalLeagueID": "league-a", "ProviderLeagueID": "1354177383984267264"},
+            fgc._active_league_identity(league, "league-a", 2026, "1354177383984267264"),
+        )
+
+    def test_conflicting_missing_and_duplicate_identity_fail_closed(self):
+        mapping = {"Provider": "Sleeper", "ProviderLeagueID": "123"}
+        league = {"CanonicalLeagueID": "league-a", "Season": 2026, "ProviderMappings": [mapping]}
+        for candidate, provider in [
+            ({**league, "CanonicalLeagueID": "other"}, "123"),
+            ({**league, "Season": 2025}, "123"),
+            ({**league, "ProviderMappings": []}, "123"),
+            ({**league, "ProviderMappings": [mapping, mapping]}, "123"),
+            ({**league, "ProviderMappings": [{"Provider": "Sleeper", "ProviderLeagueID": " "}]}, " "),
+            (league, "other"),
+            (league, 123),
+        ]:
+            with self.subTest(candidate=candidate, provider=provider), self.assertRaises(MatchupContextError):
+                fgc._active_league_identity(candidate, "league-a", 2026, provider)
+
+
 class HistoryTests(unittest.TestCase):
     def schedule(self, *games):
         return [{"gameID": g, "gameWeek": "Week 1", "gameTime_epoch": e, "teamIDAway": a, "teamIDHome": h} for g, e, a, h in games]
@@ -310,10 +335,10 @@ class ScoreAndMarketTests(unittest.TestCase):
                                "SpreadLine": -3, "TotalLine": 44.5}]}
             for folder, document in (("schedules", schedule),
                                      ("game-finality", finality), ("schedule-odds", odds)):
-                path = nfl / folder / "2026.json"
+                path = root / "data-canonical/nfl" / folder / "2026.json"
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(document), encoding="utf-8")
-            odds_path = nfl / "schedule-odds/2026.json"
+            odds_path = root / "data-canonical/nfl/schedule-odds/2026.json"
             derived_path = root / "data-derived/nfl-games/2026.json"
 
             def market():

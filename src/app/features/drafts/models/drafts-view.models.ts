@@ -1,4 +1,7 @@
-import type { DraftPick, Player, RawDraft } from '../../../core/models/fantasy.models';
+import type { ReducedPlayerIdentity } from '../../../shared/services/player-detail-dialog.service';
+import type { DraftPick, RawDraft } from '../../../core/models/fantasy.models';
+
+import type { PlayerIdentitySummary } from '../../../core/models/player.models';
 
 export type TeamDisplayViewModel = {
   id: number;
@@ -16,7 +19,9 @@ export interface DraftPickViewModel {
   isPicked: boolean;
   selectedPlayerName?: string;
   selectedPlayerPosition?: string;
-  selectedPlayer?: Player;
+  selectedPlayer?: PlayerIdentitySummary;
+  /** Historical display reference (name, position, portrait) when the pick carries a PlayerRef; may not be a current player. */
+  selectedPlayerReference?: ReducedPlayerIdentity;
 }
 
 export interface DraftRoundViewModel {

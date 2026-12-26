@@ -1,7 +1,7 @@
 """Identity index per external dataset (contract: external-source-data.yaml, ADR-060).
 
 Maps (Season, ProviderPlayerID) of the normalized provider snapshots to a CanonicalPlayerID through
-data-source/nfl/identities/provider-mappings.json with season validity. Fail-closed and without any
+data-canonical/nfl/identities/provider-mappings.json with season validity. Fail-closed and without any
 name fallback: an unknown ID is unresolved, a contradicting mapping is ambiguous and carries no ID.
 The index is a regenerable product; it is written only when its content differs.
 """
@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from data_roots import data_source_dir
+from provider_mapping_store import load_provider_mappings
+from nfl_source_data_lib.identity_redirect import load_redirect_map
 from nfl_season_context import resolve_season_for_date
 
 from .registry import dataset_dir
@@ -20,6 +22,9 @@ from .snapshot_discovery import discover_snapshots
 
 IDENTITY_FILE_NAME = "identity.json"
 SCHEMA_VERSION = 1
+# Logical name of the canonical provider mappings. Stable on purpose: market-observations
+# products record it as a dependency string. The bytes are stored sharded per provider
+# (provider_mapping_store); the name is not a file path that has to exist.
 PROVIDER_MAPPINGS_RELATIVE = Path("nfl") / "identities" / "provider-mappings.json"
 SNAPSHOTS_DIR = "snapshots"
 RANKING_FILE = "ranking.csv"
@@ -30,19 +35,38 @@ PLAYER_ASSET_TYPE = "player"
 class MappingIndex:
     """Provider mappings indexed by (Provider, ExternalID) for season-valid lookups."""
 
-    def __init__(self, mappings: Iterable[dict[str, Any]]) -> None:
+    def __init__(
+        self,
+        mappings: Iterable[dict[str, Any]],
+        redirect: dict[str, str] | None = None,
+        conflicts: Iterable[dict[str, Any]] = (),
+    ) -> None:
+        # Same rule as the other resolvers (Issue #1768): reviewed duplicate merges are followed
+        # through the redirect ledger and an active provider conflict is never resolved.
+        self._redirect = redirect or {}
+        self._conflicts: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        for item in conflicts:
+            self._conflicts.setdefault((item["Provider"], str(item["ExternalID"])), []).append(item)
         self._by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
         for mapping in mappings:
             self._by_key.setdefault((mapping["Provider"], str(mapping["ExternalID"])), []).append(mapping)
 
     @classmethod
     def load(cls, repo_root: Path) -> "MappingIndex":
-        path = data_source_dir(repo_root) / PROVIDER_MAPPINGS_RELATIVE
-        return cls(json.loads(path.read_text(encoding="utf-8"))["Mappings"])
+        payload = load_provider_mappings(repo_root)
+        if payload is None:
+            raise FileNotFoundError("Canonical provider mappings are missing")
+        return cls(payload["Mappings"], load_redirect_map(repo_root), payload.get("Conflicts", []))
+
+    def has_active_conflict(self, provider_key: str, external_id: str, season: int) -> bool:
+        return any(
+            c.get("FirstObservedSeason", season) <= season <= c.get("LastObservedSeason", season)
+            for c in self._conflicts.get((provider_key, str(external_id)), [])
+        )
 
     def candidates(self, provider_key: str, external_id: str, season: int) -> list[str]:
         found = {
-            m["CanonicalPlayerID"]
+            self._redirect.get(m["CanonicalPlayerID"], m["CanonicalPlayerID"])
             for m in self._by_key.get((provider_key, str(external_id)), [])
             if m["FirstObservedSeason"] <= season <= m["LastObservedSeason"]
         }
@@ -64,7 +88,9 @@ def resolve_entry(provider_key: str | None, provider_player_id: str, asset_type:
         entry["Status"] = "no-provider-key"
     else:
         candidates = index.candidates(provider_key, provider_player_id, season)
-        if len(candidates) == 1:
+        if index.has_active_conflict(provider_key, provider_player_id, season):
+            entry["Status"] = "ambiguous"
+        elif len(candidates) == 1:
             entry.update(CanonicalPlayerID=candidates[0], Status="resolved", Method="provider-mapping")
         elif candidates:
             entry["Status"] = "ambiguous"

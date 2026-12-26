@@ -1,4 +1,4 @@
-import type { FantasyTeam } from '../../core/models/league.models';
+import type { FantasyTeam, FantasyTeamSummary } from '../../core/models/league.models';
 import type {
   FantasyMatchupReadModel,
   MatchupCompletionState,
@@ -10,6 +10,7 @@ import type { WeeklyRecapsReadModel, WeeklyRecapWinProbability } from '../../cor
 import type { PastSeasonsIndex } from '../../core/services/data-api.service';
 import type { WeekRecapContent, WeekRecapUpset } from '../components/week-recap-content/week-recap-content';
 import { buildNeutralFantasyTeamOrderIndex } from './fantasy-team-order.util';
+import { buildPlayoffBracketView, type PlayoffSideView } from './playoff-bracket-view.util';
 
 /**
  * Pure presentation helpers of the Weeks page. They only select and arrange values that the generated
@@ -24,6 +25,10 @@ export interface WeeksSeasonOption {
   recapsPath: string | null;
   /** Historical FantasyGameContext used to open a matchup's detail; null when the season has none. */
   contextPath?: string | null;
+  /** NFL schedule archive of the season (Issue #1760); null for the current season (NflSchedule.json) or when absent. */
+  nflSchedulePath?: string | null;
+  /** Archived SeasonStatistics of the season (league formats, Issue #1948); null/absent for the current season or when missing. */
+  statisticsPath?: string | null;
 }
 
 export interface WeekTab {
@@ -35,7 +40,7 @@ export interface WeekTab {
 
 export interface WeekScoreboardParticipant {
   teamID: number;
-  team: FantasyTeam | null;
+  team: FantasyTeamSummary | null;
   points: number | null;
   isWinner: boolean;
 }
@@ -55,6 +60,15 @@ export interface ScheduleOverviewWeek {
   isPlayoff: boolean;
   state: MatchupCompletionState;
   matchups: WeekScoreboardMatchup[];
+  /** Playoff games of a week Sleeper has not published yet, taken from the generated Playoffs block (placeholders until confirmed). */
+  plannedGames: PlannedPlayoffGame[];
+}
+
+export interface PlannedPlayoffGame {
+  title: string;
+  /** "Leg 1/2" for a multi-leg series, otherwise empty. */
+  legLabel: string;
+  sides: [string, string];
 }
 
 export interface ScheduleOverview {
@@ -72,17 +86,17 @@ export interface SeasonGridCell {
   isWeekHigh: boolean;
 }
 
-export interface SeasonGridRow {
+export interface SeasonGridRow<T extends FantasyTeamSummary = FantasyTeam> {
   teamID: number;
-  team: FantasyTeam | null;
+  team: T | null;
   cells: SeasonGridCell[];
 }
 
-export interface SeasonGrid {
+export interface SeasonGrid<T extends FantasyTeamSummary = FantasyTeam> {
   weeks: WeekTab[];
   regularWeekCount: number;
   playoffWeekCount: number;
-  rows: SeasonGridRow[];
+  rows: SeasonGridRow<T>[];
 }
 
 export type WeekRecapStatus = 'available' | 'pending-final' | 'missing';
@@ -98,8 +112,9 @@ export function buildWeeksSeasonOptions(
   currentSeason: string
 ): WeeksSeasonOption[] {
   const past = (index?.Seasons ?? [])
-    .filter(entry =>
-      entry.Resources?.Matchups?.Exists === true
+    .filter((entry, _, entries) =>
+      entries.filter(candidate => candidate.Season === entry.Season).length === 1
+      && entry.Resources?.Matchups?.Exists === true
       && !!entry.Resources.Matchups.Path
       && Number(entry.Season) < Number(currentSeason))
     .sort((left, right) => Number(right.Season) - Number(left.Season))
@@ -112,6 +127,12 @@ export function buildWeeksSeasonOptions(
         : null,
       contextPath: entry.Resources.FantasyGameContext?.Exists === true
         ? entry.Resources.FantasyGameContext.Path || null
+        : null,
+      nflSchedulePath: entry.Resources.NflSchedule?.Exists === true
+        ? entry.Resources.NflSchedule.Path || null
+        : null,
+      statisticsPath: entry.Resources.SeasonStatistics?.Exists === true
+        ? entry.Resources.SeasonStatistics.Path || null
         : null
     }));
 
@@ -177,7 +198,7 @@ export function parseWeekParam(value: string | null | undefined): number | null 
   return Number(value.trim());
 }
 
-function indexTeams(teams: readonly FantasyTeam[]): Map<number, FantasyTeam> {
+function indexTeams<T extends FantasyTeamSummary>(teams: readonly T[]): Map<number, T> {
   return new Map(teams.map(team => [Number(team.TeamID), team]));
 }
 
@@ -185,102 +206,45 @@ function isWinner(matchup: FantasyMatchupReadModel, teamID: number): boolean {
   return matchup.Result?.Type === 'win' && Number(matchup.Result.WinnerTeamID) === teamID;
 }
 
-/** Labels use published bracket provenance only; never infer playoff position from points or standings. */
-export function playoffMatchupLabel(matchup: FantasyMatchupReadModel): string | null {
-  const round = matchup.PlayoffRound;
-  const total = matchup.PlayoffRoundCount;
-  const place = matchup.PlayoffPlacement;
-  let label: string | null = null;
-
-  if (matchup.Bracket === 'consolation') {
-    label = 'Consolation';
-  } else if (matchup.Bracket === 'placement') {
-    if (place != null && Number.isInteger(place) && place > 1) {
-      const suffix = place % 100 >= 11 && place % 100 <= 13 ? 'th'
-        : place % 10 === 1 ? 'st' : place % 10 === 2 ? 'nd' : place % 10 === 3 ? 'rd' : 'th';
-      label = `${place}${suffix} place`;
-    }
-  } else if (matchup.Bracket === 'championship') {
-    if (round != null && total != null && Number.isInteger(round) && Number.isInteger(total)
-        && round >= 1 && total >= round) {
-      const remaining = total - round;
-      label = remaining === 0 ? 'Final'
-        : remaining === 1 ? 'Semifinal'
-        : remaining === 2 ? 'Quarterfinal'
-        : `Playoff round ${round}`;
+function toRoman(number: number): string {
+  const parts: string[] = [];
+  for (const [value, numeral] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']] as const) {
+    while (number >= value) {
+      parts.push(numeral);
+      number -= value;
     }
   }
-
-  // A round's leg is shown only when the canonical format proves it spans multiple weeks.
-  const leg = matchup.PlayoffRoundWeek;
-  const legs = matchup.PlayoffRoundWeeks;
-  if (label && leg != null && legs != null && Number.isInteger(leg) && Number.isInteger(legs)
-      && legs > 1 && leg >= 1 && leg <= legs) {
-    return `${label} · ${leg}/${legs}`;
-  }
-  return label;
+  return parts.join('');
 }
 
-/** Assign display-only Roman ordinals to repeated playoff fixtures, not bracket seeds.
- * First observed fixture order is stable across legs because identity uses the unordered team pair.
- * Missing/ambiguous team pairs are never numbered.
+/**
+ * Display labels of playoff matchups, keyed `${week}:${FantasyMatchupID}`. The series title ("Semifinal", "3rd place")
+ * is published by the matchup-context product (`Playoffs.Series[].Title`); only the display-only parts are added here:
+ * a Roman ordinal when several series of one round share a title and the leg ("1/2") of a multi-week series.
+ * A matchup without a published series title gets no label; nothing is guessed from points or standings.
  */
 export function buildPlayoffDisplayLabels(model: MatchupsReadModel | null | undefined): ReadonlyMap<string, string> {
-  const groups = new Map<string, Map<string, number>>();
-  const entries: Array<{ key: string; group: string; pair: string | null; label: string }> = [];
-
-  for (const week of [...(model?.Weeks ?? [])].sort((a, b) => a.Week - b.Week)) {
-    if (week.Stage !== 'playoffs') continue;
-    for (const matchup of week.Matchups) {
-      const label = playoffMatchupLabel(matchup);
-      if (!label) continue;
-
-      const baseLabel = label.split(' · ')[0];
-      const group = `${matchup.Bracket}:${matchup.PlayoffRound ?? 'unknown'}:${matchup.PlayoffRoundCount ?? 'unknown'}:${matchup.PlayoffPlacement ?? 'none'}:${baseLabel}`;
-      const ids = matchup.Participants.map(participant => Number(participant.TeamID));
-      const pair = ids.length === 2 && ids.every(id => Number.isSafeInteger(id) && id > 0) && ids[0] !== ids[1]
-        ? [...ids].sort((a, b) => a - b).join(':')
-        : null;
-      // No ordinal without an authoritative round; unknowns still keep their base label.
-      if (pair !== null && Number.isSafeInteger(matchup.PlayoffRound) && (matchup.PlayoffRound ?? 0) > 0) {
-        const known = groups.get(group) ?? new Map<string, number>();
-        if (!known.has(pair)) known.set(pair, known.size + 1);
-        groups.set(group, known);
-      }
-      entries.push({ key: `${week.Week}:${matchup.FantasyMatchupID}`, group, pair, label });
-    }
-  }
-
-  const toRoman = (number: number): string => {
-    const parts: string[] = [];
-    for (const [value, numeral] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']] as const) {
-      while (number >= value) {
-        parts.push(numeral);
-        number -= value;
-      }
-    }
-    return parts.join('');
-  };
-
   const result = new Map<string, string>();
-  for (const entry of entries) {
-    const group = groups.get(entry.group);
-    const ordinal = entry.pair === null ? null : group?.get(entry.pair);
-    if (ordinal !== undefined && ordinal !== null && group && group.size > 1) {
-      const separator = entry.label.indexOf(' · ');
-      const base = separator < 0 ? entry.label : entry.label.slice(0, separator);
-      const leg = separator < 0 ? '' : entry.label.slice(separator);
-      result.set(entry.key, `${base} ${toRoman(ordinal)}${leg}`);
-    } else {
-      result.set(entry.key, entry.label);
-    }
+  const series = [...(model?.Playoffs?.Series ?? [])].sort((a, b) => a.Match - b.Match);
+  const groupOf = (item: (typeof series)[number]) => `${item.BracketSide}:${item.Round}:${item.Title ?? ''}`;
+  const groups = new Map<string, Array<(typeof series)[number]>>();
+  for (const item of series) groups.set(groupOf(item), [...(groups.get(groupOf(item)) ?? []), item]);
+
+  for (const item of series) {
+    if (!item.Title) continue;
+    const group = groups.get(groupOf(item)) ?? [];
+    const base = group.length > 1 ? `${item.Title} ${toRoman(group.indexOf(item) + 1)}` : item.Title;
+    item.Legs.forEach((leg, index) => {
+      if (!leg.FantasyMatchupID) return;
+      result.set(`${leg.Week}:${leg.FantasyMatchupID}`, item.Legs.length > 1 ? `${base} · ${index + 1}/${item.Legs.length}` : base);
+    });
   }
   return result;
 }
 
 export function buildWeekScoreboard(
   week: MatchupWeekReadModel | null | undefined,
-  teams: readonly FantasyTeam[],
+  teams: readonly FantasyTeamSummary[],
   displayLabels?: ReadonlyMap<string, string>
 ): WeekScoreboardMatchup[] {
   if (!week) return [];
@@ -290,7 +254,7 @@ export function buildWeekScoreboard(
     matchupID: matchup.FantasyMatchupID,
     state: matchup.CompletionState,
     isTie: matchup.Result?.Type === 'tie',
-    playoffLabel: displayLabels?.get(`${week.Week}:${matchup.FantasyMatchupID}`) ?? playoffMatchupLabel(matchup),
+    playoffLabel: displayLabels?.get(`${week.Week}:${matchup.FantasyMatchupID}`) ?? null,
     participants: matchup.Participants.map(participant => ({
       teamID: Number(participant.TeamID),
       team: teamByID.get(Number(participant.TeamID)) ?? null,
@@ -307,7 +271,7 @@ export function buildWeekScoreboard(
  */
 export function buildScheduleOverview(
   model: MatchupsReadModel | null | undefined,
-  teams: readonly FantasyTeam[],
+  teams: readonly FantasyTeamSummary[],
   isCurrentSeason: boolean,
   displayLabels: ReadonlyMap<string, string> = buildPlayoffDisplayLabels(model)
 ): ScheduleOverview {
@@ -319,9 +283,32 @@ export function buildScheduleOverview(
       week: week.Week,
       isPlayoff: week.Stage === 'playoffs',
       state: week.CompletionState,
-      matchups: buildWeekScoreboard(week, teams, displayLabels)
+      matchups: buildWeekScoreboard(week, teams, displayLabels),
+      plannedGames: []
     };
     (isCurrentSeason && !weekIsSettled(week) ? upcoming : played).push(row);
+  }
+  if (isCurrentSeason) {
+    const known = new Set((model?.Weeks ?? []).map(week => week.Week));
+    const planned = new Map<number, PlannedPlayoffGame[]>();
+    const view = buildPlayoffBracketView(model, teams);
+    for (const series of view ? [...view.rounds, ...view.consolation].flatMap(round => round.series) : []) {
+      if (series.state === 'final') continue;
+      for (const leg of series.legs) {
+        if (known.has(leg.week) || leg.state === 'final') continue;
+        const games = planned.get(leg.week) ?? [];
+        games.push({
+          title: series.title,
+          legLabel: series.legCount > 1 ? `Leg ${leg.index + 1}/${series.legCount}` : '',
+          sides: [plannedSideText(series.sides[0]), plannedSideText(series.sides[1])]
+        });
+        planned.set(leg.week, games);
+      }
+    }
+    for (const [week, plannedGames] of planned) {
+      upcoming.push({ week, isPlayoff: true, state: 'open', matchups: [], plannedGames });
+    }
+    upcoming.sort((a, b) => a.week - b.week);
   }
   return { upcoming, played: played.reverse() };
 }
@@ -346,10 +333,40 @@ export function selectRecapUpsets(winProbabilities: readonly WeeklyRecapWinProba
     (left.level === right.level ? 0 : left.level === 'upset' ? -1 : 1) || (left.winnerChance ?? 100) - (right.winnerChance ?? 100));
 }
 
-/** True when the generator knows the pregame chances of the week and marked no underdog win (never guessed from missing data). */
-export function allFavoritesWon(winProbabilities: readonly WeeklyRecapWinProbability[] | null | undefined): boolean {
-  const known = (winProbabilities ?? []).filter(matchup => matchup.Teams.every(team => team.PregameWinProbability !== null));
-  return known.length > 0 && known.every(matchup => !matchup.UpsetLevel);
+/** An absolute display claim requires complete, unambiguous published evidence. */
+export function allFavoritesWon(
+  winProbabilities: readonly WeeklyRecapWinProbability[] | null | undefined,
+  week: MatchupWeekReadModel
+): boolean {
+  if (week.CompletionState !== 'final' || !week.Matchups.length ||
+      !winProbabilities || winProbabilities.length !== week.Matchups.length) return false;
+
+  const byID = new Map(winProbabilities.map(row => [row.FantasyMatchupID, row]));
+  if (byID.size !== winProbabilities.length ||
+      new Set(week.Matchups.map(row => row.FantasyMatchupID)).size !== week.Matchups.length) return false;
+
+  return week.Matchups.every(matchup => {
+    const recap = byID.get(matchup.FantasyMatchupID);
+    if (!recap || !matchup.FantasyMatchupID?.trim() || matchup.CompletionState !== 'final' ||
+        matchup.Result?.Type !== 'win' || matchup.Result.WinnerTeamID === null ||
+        recap.Upset !== false || recap.UpsetLevel !== null ||
+        recap.UnderdogWinnerFantasyTeamID !== null ||
+        matchup.Participants.length !== 2 || recap.Teams.length !== 2) return false;
+
+    const participants = new Set(matchup.Participants.map(team => String(team.TeamID)));
+    const recapTeams = new Set(recap.Teams.map(team => String(team.FantasyTeamID)));
+    if (participants.size !== 2 || recapTeams.size !== 2 ||
+        !recap.Teams.every(team => participants.has(String(team.FantasyTeamID)))) return false;
+
+    const winner = recap.Teams.find(team => String(team.FantasyTeamID) === String(matchup.Result?.WinnerTeamID));
+    const loser = recap.Teams.find(team => String(team.FantasyTeamID) !== String(matchup.Result?.WinnerTeamID));
+    const winnerChance = winner?.PregameWinProbability;
+    const loserChance = loser?.PregameWinProbability;
+    // Do not infer a favorite from equal rounded chances or an absent probability.
+    return typeof winnerChance === 'number' && Number.isFinite(winnerChance) &&
+      typeof loserChance === 'number' && Number.isFinite(loserChance) &&
+      loserChance >= 0 && winnerChance <= 100 && winnerChance > loserChance;
+  });
 }
 
 /** Recap of one week; a missing recap is a visible state, never an error or an invented value. */
@@ -373,7 +390,7 @@ export function selectWeekRecap(
         awards: recap.TeamAwards?.State === 'available' ? recap.TeamAwards : null,
         playerAwards: recap.PlayerAwards?.State === 'available' ? recap.PlayerAwards : null,
         underdog: selectRecapUpsets(recap.WinProbabilities)[0] ?? null,
-        allFavoritesWon: allFavoritesWon(recap.WinProbabilities)
+        allFavoritesWon: allFavoritesWon(recap.WinProbabilities, week)
       }
     };
   }
@@ -383,7 +400,7 @@ export function selectWeekRecap(
 
 function orderedTeamIDs(
   model: MatchupsReadModel,
-  teams: readonly FantasyTeam[]
+  teams: readonly FantasyTeamSummary[]
 ): number[] {
   const known = [...teams];
   try {
@@ -409,17 +426,17 @@ function orderedTeamIDs(
 }
 
 /** Team x week table of the values already present in the Matchups file. */
-export function buildSeasonGrid(
+export function buildSeasonGrid<T extends FantasyTeamSummary>(
   model: MatchupsReadModel | null | undefined,
-  teams: readonly FantasyTeam[]
-): SeasonGrid | null {
+  teams: readonly T[]
+): SeasonGrid<T> | null {
   if (!model || model.Weeks.length === 0) return null;
 
   const weeks = buildWeekTabs(model);
   const teamByID = indexTeams(teams);
   const sortedWeeks = [...model.Weeks].sort((left, right) => left.Week - right.Week);
 
-  const rows = orderedTeamIDs(model, teams).map((teamID): SeasonGridRow => ({
+  const rows = orderedTeamIDs(model, teams).map((teamID): SeasonGridRow<T> => ({
     teamID,
     team: teamByID.get(teamID) ?? null,
     cells: sortedWeeks.map((week): SeasonGridCell => {
@@ -458,4 +475,9 @@ export function buildSeasonGrid(
 
   const playoffWeekCount = weeks.filter(week => week.isPlayoff).length;
   return { weeks, regularWeekCount: weeks.length - playoffWeekCount, playoffWeekCount, rows };
+}
+
+function plannedSideText(side: PlayoffSideView): string {
+  if (side.team) return side.team.TeamAbbr?.trim() || side.team.Team?.trim() || side.placeholder || 'TBD';
+  return side.placeholder ?? 'TBD';
 }

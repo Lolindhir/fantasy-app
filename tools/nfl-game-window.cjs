@@ -2,10 +2,10 @@
 
 // Game-window evaluation for scheduler targets with mode "game-window" (Issue #946, step S3b of #471).
 //
-// A game window is derived from the canonical NFL schedule (data-source/nfl/schedules/<season>.json) and,
-// when available, canonical game finality (data-source/nfl/game-finality/<season>.json). It decides whether
+// A game window is derived from the canonical NFL schedule (data-canonical/nfl/schedules/<season>.json) and,
+// when available, canonical game finality (data-canonical/nfl/game-finality/<season>.json). It decides whether
 // the target runs on its normal (dense) cron or on its idle cron. Same inputs and Eastern-time kickoff rule
-// as tools/nfl_season_context.py and CanonicalScheduleUtils.psm1.
+// as tools/nfl_season_context.py and the former CanonicalScheduleUtils.psm1 (retired in Issue #2058).
 //
 // Rules:
 //  * A block is a group of games whose assumed durations overlap (kickoff + assumedGameDurationMinutes).
@@ -26,7 +26,7 @@ const MINUTE_MS = 60000;
 const DEFAULTS = Object.freeze({
   assumedGameDurationMinutes: 210,
   maxOverrunMinutes: 180,
-  scheduleDir: 'data-source/nfl',
+  scheduleDir: 'data-canonical/nfl',
 });
 
 function zoneOffsetMs(utcMs, timeZone) {

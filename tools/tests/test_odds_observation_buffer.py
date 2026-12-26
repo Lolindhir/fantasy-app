@@ -149,7 +149,7 @@ class OddsObservationBufferTests(unittest.TestCase):
             root = Path(tmp) / "main-repo"
             source = root / "data-source" / "nfl"
             for folder, document in (("schedules", schedule), ("schedule-odds", canonical)):
-                target = source / folder / "2026.json"
+                target = root / "data-canonical" / "nfl" / folder / "2026.json"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(json.dumps(document), encoding="utf-8")
             csvpath = Path(tmp) / "upstream.csv"
@@ -192,8 +192,8 @@ class OddsObservationBufferTests(unittest.TestCase):
     def test_real_2026_canonical_source_projection_is_semantic_noop(self):
         root = TOOLS.parent
         source = root / "data-source" / "nfl"
-        schedule = json.loads((source / "schedules" / "2026.json").read_text(encoding="utf-8"))
-        canonical = json.loads((source / "schedule-odds" / "2026.json").read_text(encoding="utf-8"))
+        schedule = json.loads((root / "data-canonical" / "nfl" / "schedules" / "2026.json").read_text(encoding="utf-8"))
+        canonical = json.loads((root / "data-canonical" / "nfl" / "schedule-odds" / "2026.json").read_text(encoding="utf-8"))
         ids = {game["GameID"] for game in schedule["Games"]}
         observed = read_upstream_lines(
             root / "data-source" / "providers" / "nflverse" / "schedule-odds" / "raw-latest.csv",

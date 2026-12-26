@@ -17,11 +17,13 @@ import re
 import sys
 from typing import Any
 
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from derived_data_lib.nfl_game_detail import _season_index
 from derived_data_lib.nfl_game_detail_core import build_nfl_game_detail_v2
-from derived_data_lib.nfl_pbp_accepted_season import AcceptedPBPSeasons
+from derived_data_lib.nfl_pbp_accepted_season import AcceptedPBPSeasons, _manifest
 from nfl_source_data_lib.common import current_source_season
+from nfl_source_data_lib.identity_redirect import resolve_loaded
 
 
 EXIT_DIFFERENT = 3
@@ -31,19 +33,20 @@ _VALID_GAME_ID = re.compile(r"^[0-9]{4}_[0-9]{2}_[A-Z0-9]+_[A-Z0-9]+$")
 def _json(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
-    document = json.loads(path.read_text(encoding="utf-8"))
+    document = resolve_loaded(path, json.loads(path.read_text(encoding="utf-8")))
     if not isinstance(document, dict):
         raise ValueError(f"Canonical partition is not an object: {path}")
     return document
 
 
 def _week_partition(
-    source: Path, dataset: str, season: int, week: int,
+    repo_root: Path, dataset: str, season: int, week: int,
     cache: dict[tuple[str, int], dict[str, Any] | None],
 ) -> dict[str, Any] | None:
     key = (dataset, week)
     if key not in cache:
-        payload = _json(source / dataset / str(season) / f"{week:02d}.json")
+        payload = _json(canonical_routing.week_partition_read_path(
+            repo_root, f"nfl/{dataset}", season, week))
         if payload is not None and (
             payload.get("SchemaVersion") != 2
             or payload.get("Season") != season
@@ -94,7 +97,6 @@ def plan_season(
     # hard-coded year. Absent evidence produces v2 with unavailable PBP.
     pbp = (pbp_store or AcceptedPBPSeasons(repo_root)).get(season, games)
     source_plays, source_sha = pbp if pbp is not None else ({}, None)
-    src = repo_root / DATA_SOURCE_ROOT / "nfl"
     target = derived / "nfl-games" / "details" / str(season)
     by_week = defaultdict(list)
     for game_id, game in games.items():
@@ -115,8 +117,8 @@ def plan_season(
     skipped = 0
     pbp_observed = 0
     for week in sorted(by_week):
-        stats = _week_partition(src, "player-stats", season, week, cache)
-        snaps = _week_partition(src, "snap-counts", season, week, cache)
+        stats = _week_partition(repo_root, "player-stats", season, week, cache)
+        snaps = _week_partition(repo_root, "snap-counts", season, week, cache)
         evidence = _game_evidence_ids(stats, "player-stats") | _game_evidence_ids(snaps, "snap-counts")
         unknown = evidence.difference(by_week[week])
         if unknown:
@@ -198,6 +200,8 @@ def main() -> int:
     group.add_argument("--historical-seasons", action="store_true")
     group.add_argument("--historical-v2-upgrade-needed", action="store_true",
                        help="Read-only fast check for older stored GameDetail schemas")
+    group.add_argument("--historical-rebuild-needed", action="store_true",
+                       help="Read-only check for historical schema or newly accepted original PBP")
     parser.add_argument("--write", action="store_true", help="Opt-in to per-GameID Derived writes")
     parser.add_argument("--check", action="store_true", help="Read-only; exit 3 when output differs")
     args = parser.parse_args()
@@ -205,21 +209,38 @@ def main() -> int:
         parser.error("--write and --check are mutually exclusive")
     try:
         root = args.repo_root.resolve()
-        if args.historical_v2_upgrade_needed:
+        if args.historical_v2_upgrade_needed or args.historical_rebuild_needed:
             if args.write or args.check or args.out_root is not None:
-                raise ValueError("Historical schema preflight is read-only and takes no output options")
+                raise ValueError("Historical preflight is read-only and takes no output options")
             current = current_source_season(root)
             historical = [s for s in discover_seasons(root) if s < current]
             base = root / DATA_DERIVED_ROOT / "nfl-games" / "details"
-            upgrade_needed = False
+            refresh_needed = False
+            reason = "schema"
             for season in historical:
                 files = sorted((base / str(season)).glob("*.json"))
                 if not files or any(
                     _json(path).get("SchemaVersion") != 2 for path in files
                 ):
-                    upgrade_needed = True
+                    refresh_needed = True
                     break
-            print("upgrade-needed" if upgrade_needed else "schema-current")
+                if not args.historical_rebuild_needed:
+                    continue
+                accepted = _manifest(root, season)
+                if accepted is None:
+                    continue
+                original_sha = accepted.get("OriginalSHA256") or accepted["UpstreamSHA256"]
+                if not any(
+                    (_json(path).get("PlayByPlayMetrics") or {}).get("OriginalAssetSHA256")
+                    == original_sha for path in files
+                ):
+                    refresh_needed = True
+                    reason = "newly-accepted-original-pbp"
+                    break
+            if args.historical_v2_upgrade_needed:
+                print("upgrade-needed" if refresh_needed else "schema-current")
+            else:
+                print(reason + "-rebuild-needed" if refresh_needed else "history-current")
             return 0
         if args.season:
             seasons = sorted(set(args.season))

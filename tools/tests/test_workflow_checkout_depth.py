@@ -80,8 +80,10 @@ class LeagueJobHasNoNodeDependencyTest(unittest.TestCase):
         "tools/player_week_fantasy_refresh.py",
         "tools/matchup_context_app_publish.py",
         "tools/league_history_app_publish.py",
+        "tools/weekly_recaps_materialize.py",
         "tools/weekly_recaps_app_publish.py",
         "tools/team_cap_outlook_app_publish.py",
+        "tools/team_cap_outlook_materialize.py",
         ".github/scripts/Invoke-GeneratedDataCommit.ps1",
     )
 
@@ -102,7 +104,7 @@ class LeagueJobHasNoNodeDependencyTest(unittest.TestCase):
 class AppDataWorkflowsHaveNoNodeSetupTest(unittest.TestCase):
     """G5 (Issue #1263): the App data workflows run only Python and pwsh; Node.js setup cost 10-15 s per run."""
 
-    WORKFLOWS = ("update-players.yml", "update-games.yml", "update-standings.yml", "update-teams.yml", "update-transactions.yml")
+    WORKFLOWS = ("update-players.yml", "update-games.yml", "update-standings.yml", "update-teams.yml", "update-history.yml")
 
     def test_no_setup_node_in_any_job(self) -> None:
         for name in self.WORKFLOWS:
@@ -151,8 +153,8 @@ class SchedulerSparseCheckoutTest(unittest.TestCase):
             [
                 "/.github/workflow-schedules.json",
                 "/tools/*.cjs",
-                "/data-source/nfl/schedules/",
-                "/data-source/nfl/game-finality/",
+                "/data-canonical/nfl/schedules/",
+                "/data-canonical/nfl/game-finality/",
             ],
             patterns,
         )
@@ -171,7 +173,7 @@ class SchedulerSparseCheckoutTest(unittest.TestCase):
             for forbidden in ("data-meta", "data-derived", "public/data", "fantasy-management"):
                 self.assertNotIn(forbidden, source, f"{name} reads {forbidden}, not in the sparse profile")
         window = (ROOT / "tools" / "nfl-game-window.cjs").read_text(encoding="utf-8")
-        self.assertIn("scheduleDir: 'data-source/nfl'", window)
+        self.assertIn("scheduleDir: 'data-canonical/nfl'", window)
         self.assertIn("'schedules'", window)
         self.assertIn("'game-finality'", window)
         # no other scheduler module may read data-source

@@ -122,6 +122,14 @@ class ShadowDecisionTests(unittest.TestCase):
             self.assertEqual([], current["missingOutputs"])
             self.assertEqual("would-run", shadow.decide(current, None)["decision"])
 
+    def test_award_shadow_surfaces_are_stage_specific(self):
+        for stage, required in (("standings", {"public/data/AwardCatalog.json", "data-derived/season-awards"}),
+                                ("league", {"data-derived/weekly-awards"})):
+            self.assertTrue(required <= set(shadow.STAGE_OUTPUTS[stage]))
+            self.assertTrue(required <= set(shadow.OFFLINE_REQUIRED_SURFACES[stage]))
+        self.assertNotIn("data-derived/weekly-awards", shadow.STAGE_OUTPUTS["standings"])
+        self.assertNotIn("data-derived/season-awards", shadow.STAGE_OUTPUTS["league"])
+
     def test_decision_logs_annotate_no_enforcement(self):
         current, prior = self.evidence()
         result = {**shadow.decide(current, prior), "inputFingerprint": shadow.fingerprint(current["inputTrees"])}
@@ -476,7 +484,7 @@ class ImmutableOutputRevisionAuditTests(unittest.TestCase):
                                "UpcomingDraftCountMode": "PerDraftType",
                                "Types": [{"DraftType": "Rookie"}]},
                 })
-                self.put_json(f"data-source/leagues/{league}/manifest.json", {
+                self.put_json(f"data-canonical/leagues/{league}/manifest.json", {
                     "CanonicalLeagueID": league,
                     "CurrentCanonicalLeagueSeasonID": f"{league}-{season}",
                     "CurrentProviderLeagueID": "1354177383984267264",
@@ -650,11 +658,11 @@ class ImmutableOutputRevisionAuditTests(unittest.TestCase):
 
     def test_missing_manifest_and_identity_drift_fail_closed(self):
         f = self.Fixture()
-        f.files.pop("data-source/leagues/nfl-reise/manifest.json")
+        f.files.pop("data-canonical/leagues/nfl-reise/manifest.json")
         f.compile()
         self.assert_blocked(f, "required-git-entry-missing")
         f = self.Fixture()
-        f.put_json("data-source/leagues/nfl-reise/manifest.json", {
+        f.put_json("data-canonical/leagues/nfl-reise/manifest.json", {
             "CanonicalLeagueID": "nfl-reise",
             "CurrentCanonicalLeagueSeasonID": "nfl-reise-2025",
             "CurrentProviderLeagueID": "other",
@@ -1062,11 +1070,11 @@ class DraftContentAuditTests(unittest.TestCase):
             data.mkdir(parents=True)
             (data / "Drafts.json").write_text(json.dumps(drafts), encoding="utf-8")
             (data / "League.json").write_text(json.dumps({"Teams": teams}), encoding="utf-8")
-            with patch("tools.league_history_app_publish.load_inputs",
+            with patch("tools.league_history_witness.load_inputs",
                        return_value=SimpleNamespace(league_year=2026)), patch(
-                       "tools.league_history_app_publish.build_history",
+                       "tools.league_history_witness.build_history",
                        return_value=SimpleNamespace(unresolved=[])), patch(
-                       "tools.league_history_app_publish.verified_product_history",
+                       "tools.league_history_witness.verified_product_history",
                        return_value=(object(), None)), patch(
                        "tools.league_history_app_publish.render",
                        return_value={"Drafts": {"current": drafts}}):
@@ -1084,11 +1092,11 @@ class DraftContentAuditTests(unittest.TestCase):
 
     def test_offline_audit_missing_future_derived_partition_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("tools.league_history_app_publish.load_inputs",
+            with patch("tools.league_history_witness.load_inputs",
                        return_value=SimpleNamespace(league_year=2026)), patch(
-                       "tools.league_history_app_publish.build_history",
+                       "tools.league_history_witness.build_history",
                        return_value=SimpleNamespace(unresolved=[])), patch(
-                       "tools.league_history_app_publish.verified_product_history",
+                       "tools.league_history_witness.verified_product_history",
                        side_effect=ValueError("Stale Shared Derived league-drafts/2031")):
                 result = shadow.audit_draft_content(Path(tmp), "nfl-reise")
                 self.assertEqual("blocked", result["status"])

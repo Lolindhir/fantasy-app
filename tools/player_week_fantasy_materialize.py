@@ -66,6 +66,7 @@ from player_week_fantasy import (
     build_scoring_profile_identity,
     derive_actual_points,
 )
+import canonical_routing
 from data_roots import DATA_DERIVED_ROOT, DATA_SOURCE_ROOT
 from league_metadata import data_meta_root, default_league_id
 
@@ -121,11 +122,11 @@ def _target_roster(
     Historical/backtest calls remain strict by default. A previous-week roster
     supplies last-known NFL team membership, never target-week results.
     """
-    directory = repo_root / DATA_SOURCE_ROOT / "nfl/weekly-rosters" / str(season)
     source_week = week
-    path = directory / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, season, week)
     if not path.is_file() and allow_provisional_roster and week > 1:
-        previous_path = directory / f"{week - 1:02d}.json"
+        previous_path = canonical_routing.week_partition_read_path(
+            repo_root, canonical_routing.ROSTER_DATASET, season, week - 1)
         if previous_path.is_file():
             path = previous_path
             source_week = week - 1
@@ -167,7 +168,7 @@ def _target_roster(
 
 
 def _scheduled_teams(repo_root: Path, season: int, week: int) -> set[str]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/schedules" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     payload = _require_object(path)
     if payload.get("Season") != season:
         raise ValueError(f"Schedule season mismatch: {path}")
@@ -202,7 +203,7 @@ def _week_finality(
     season becomes historical. WeekFinal is therefore the temporal authority for
     whether a completed current-season week may enter pregame projection history.
     """
-    path = repo_root / DATA_SOURCE_ROOT / "nfl/game-finality" / f"{season}.json"
+    path = canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season)
     payload = _require_object(path)
     if payload.get("Season") != season:
         raise ValueError(f"Game-finality season mismatch: {path}")
@@ -255,7 +256,7 @@ def _current_partition_records(
     season: int,
     week: int,
 ) -> list[dict[str, Any]]:
-    path = repo_root / DATA_SOURCE_ROOT / "nfl" / relative_path / str(season) / f"{week:02d}.json"
+    path = canonical_routing.week_partition_read_path(repo_root, f"nfl/{relative_path}", season, week)
     payload = _require_object(path)
     if payload.get("Season") != season or payload.get("Week") != week:
         raise ValueError(f"Current-season canonical partition season/week mismatch: {path}")
@@ -296,12 +297,7 @@ def _current_event_rows_by_player(
     required: bool,
     final_game_ids: set[str],
 ) -> dict[str, list[dict[str, Any]]]:
-    path = (
-        repo_root
-        / DATA_SOURCE_ROOT / "nfl/special-teams-fumble-events"
-        / str(season)
-        / f"{week:02d}.json"
-    )
+    path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.FUMBLE_DATASET, season, week)
     if not path.exists():
         if required:
             raise ValueError(
@@ -988,7 +984,7 @@ def _final_actual_inputs(
     if not week_final:
         return False, {}, {}
 
-    stats_path = repo_root / DATA_SOURCE_ROOT / "nfl/player-stats" / str(season) / f"{week:02d}.json"
+    stats_path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.STATS_DATASET, season, week)
     if not stats_path.exists():
         return False, {}, {}
     # Shared week-final definition (ADR-071, #897): an incomplete stats partition (teams missing)

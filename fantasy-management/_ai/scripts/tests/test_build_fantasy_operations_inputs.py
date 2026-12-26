@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 SCRIPT_DIRECTORY = Path(__file__).resolve().parents[1]
@@ -16,6 +16,9 @@ TEST_DIRECTORY = Path(__file__).resolve().parent
 if str(TEST_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(TEST_DIRECTORY))
 
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_league_teams_product  # noqa: E402
 from build_fantasy_operations_inputs import (  # noqa: E402
     MaterializationError,
     build,
@@ -53,6 +56,8 @@ class FantasyOperationsInputsTests(unittest.TestCase):
                         "checked_at": "2026-09-21T04:14:44Z",
                         "datasets": {
                             "redraft-ppr-8-team": {
+                                "dataset_id": "redraft-ppr-8-team", "technical_status": "valid",
+                                "sample": {"start_date": "2026-09-15", "end_date": "2026-09-20", "age_days": 1},
                                 "coverage_status": "insufficient_coverage",
                                 "observed_rows": 43,
                                 "minimum_usable_rows": 50,
@@ -65,6 +70,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             )
             definition = {
                 "source_id": "ffc-redraft-ppr-8-team",
+                "provider": "fantasy-football-calculator",
                 "access": {
                     "observation": {
                         "path": "sources/ffc/observation.json",
@@ -73,16 +79,55 @@ class FantasyOperationsInputsTests(unittest.TestCase):
                     }
                 },
             }
-            usable, source, issue = evaluate_catalog_source_observation(root, definition)
+            usable, source, issue = evaluate_catalog_source_observation(
+                root, definition, as_of=datetime.fromisoformat("2026-09-21T12:00:00+00:00"),
+            )
             self.assertFalse(usable)
             self.assertIsNotNone(source)
             self.assertEqual("current_source_observation_unusable", issue["kind"])
             self.assertEqual(43, issue["details"]["observed_rows"])
 
-    def test_missing_observation_uses_transitional_legacy_fallback(self) -> None:
+    def test_current_observation_rejects_stale_sample_even_with_usable_coverage(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "observation.json"
+            dataset = {"dataset_id": "test", "technical_status": "valid",
+                       "coverage_status": "usable", "observed_rows": 50,
+                       "minimum_usable_rows": 50, "expected_minimum_rows": 50,
+                       "sample_age_status": "stale", "max_sample_age_days": 45,
+                       "sample": {"start_date": "2026-09-08", "end_date": "2026-10-08", "age_days": 59},
+                       "publishable": False}
+            observation = {"schema_version": 1, "source_id": "test",
+                           "technical_status": "success", "checked_at": "2026-12-06T04:22:00Z",
+                           "datasets": {"test": dataset}}
+            as_of = datetime.fromisoformat("2026-12-06T12:00:00+00:00")
+            definition = {"source_id": "test", "provider": "test", "access": {"observation": {
+                "path": "observation.json", "dataset_id": "test",
+                "usable_statuses": ["usable", "reduced_coverage"],
+            }}}
+            path.write_text(json.dumps(observation), encoding="utf-8")
+            usable, source, issue = evaluate_catalog_source_observation(root, definition, as_of=as_of)
+            self.assertFalse(usable)
+            self.assertIsNotNone(source)
+            self.assertEqual("stale", issue["details"]["sample_age_status"])
+            self.assertEqual(59, issue["details"]["sample_age_days"])
+            dataset["publishable"] = True
+            path.write_text(json.dumps(observation), encoding="utf-8")
+            with self.assertRaisesRegex(MaterializationError, "invalid sample usability"):
+                evaluate_catalog_source_observation(root, definition, as_of=as_of)
+            dataset.update({"sample_age_status": "current",
+                            "sample": {"start_date": "2026-09-08", "end_date": "2026-10-22", "age_days": 45}})
+            path.write_text(json.dumps(observation), encoding="utf-8")
+            self.assertTrue(evaluate_catalog_source_observation(root, definition, as_of=as_of)[0])
+            next_day = datetime.fromisoformat("2026-12-07T12:00:00+00:00")
+            self.assertFalse(evaluate_catalog_source_observation(root, definition, as_of=next_day)[0])
+            self.assertTrue(evaluate_catalog_source_observation(root, definition, as_of=as_of)[0])
+
+    def test_missing_observation_cannot_make_last_good_current(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             definition = {
                 "source_id": "ffc-redraft-ppr-8-team",
+                "provider": "fantasy-football-calculator",
                 "access": {
                     "observation": {
                         "path": "sources/ffc/observation.json",
@@ -95,9 +140,9 @@ class FantasyOperationsInputsTests(unittest.TestCase):
                 Path(directory),
                 definition,
             )
-            self.assertTrue(usable)
+            self.assertFalse(usable)
             self.assertIsNone(source)
-            self.assertIsNone(issue)
+            self.assertEqual("observation_missing", issue["details"]["reason"])
 
     def test_name_normalization_removes_suffix_and_punctuation(self) -> None:
         self.assertEqual("marvinharrison", normalize_name("Marvin Harrison Jr."))
@@ -188,8 +233,8 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             self.assertTrue(receiver["is_starter"])
             source_ids = {source["id"] for source in data["sources"]}
             self.assertNotIn("league_display", source_ids)
-            self.assertIn("canonical_league_manifest", source_ids)
-            self.assertIn("canonical_league_rosters", source_ids)
+            self.assertIn("league_teams_product", source_ids)
+            self.assertIn("league_rosters_product", source_ids)
             self.assertIn("canonical_player_identities", source_ids)
             self.assertIn("canonical_sleeper_players", source_ids)
 
@@ -199,22 +244,19 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             self._write_fixture(root)
             (root / "public/data/League.json").unlink()
             config_path = root / "fantasy-management/automation/input-materialization.json"
-            path = root / "data-source/leagues/test-league/seasons/2026/members.json"
+            path = root / "data-canonical/leagues/test-league/seasons/2026/members.json"
             members = json.loads(path.read_text(encoding="utf-8"))
             members[0]["Metadata"].pop("team_name")
             path.write_text(json.dumps(members), encoding="utf-8")
+            write_league_teams_product(root, "test-league", 2026)
             data, _ = build(root, config_path)
             self.assertEqual("Team owner-one", data["managed_team"]["name"])
             self.assertEqual("OwO", data["managed_team"]["abbreviation"])
 
-            members[0]["Metadata"]["team_name"] = 7
-            path.write_text(json.dumps(members), encoding="utf-8")
-            with self.assertRaisesRegex(MaterializationError, "team_name"):
-                build(root, config_path)
-
-            members[0]["Metadata"]["team_name"] = "Test Team"
-            members[0]["CanonicalLeagueMemberID"] = "unknown-member"
-            path.write_text(json.dumps(members), encoding="utf-8")
+            product = root / "data-derived" / "league-teams" / "test-league.json"
+            document = json.loads(product.read_text(encoding="utf-8"))
+            document["Seasons"][0]["Teams"][0]["CanonicalLeagueMemberID"] = "unknown-member"
+            product.write_text(json.dumps(document), encoding="utf-8")
             with self.assertRaisesRegex(MaterializationError, "member"):
                 build(root, config_path)
 
@@ -323,7 +365,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             )
             players_path.write_text(json.dumps(players), encoding="utf-8")
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             receiver = next(
                 row for row in sleeper["Records"] if row["SleeperPlayerID"] == "2"
@@ -379,7 +421,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             root = Path(directory)
             self._write_fixture(root)
 
-            identities_path = root / "data-source/nfl/identities/players.json"
+            identities_path = root / "data-canonical/nfl/identities/players.json"
             identities = json.loads(identities_path.read_text(encoding="utf-8"))
             identities["Players"].append(
                 {
@@ -402,7 +444,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             root = Path(directory)
             self._write_fixture(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["CanonicalPlayerID"] = "canonical-other"
             sleeper_path.write_text(json.dumps(sleeper), encoding="utf-8")
@@ -419,7 +461,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             root = Path(directory)
             self._write_fixture(root)
 
-            sleeper_path = root / "data-source/nfl/platform/sleeper/players.json"
+            sleeper_path = root / "data-canonical/nfl/platform/sleeper/players.json"
             sleeper = json.loads(sleeper_path.read_text(encoding="utf-8"))
             sleeper["Records"][0]["FantasyPositions"] = "QB"
             sleeper_path.write_text(json.dumps(sleeper), encoding="utf-8")
@@ -449,9 +491,9 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             "fantasy-management/automation",
             "fantasy-management/_ai",
             "fantasy-management/league-context",
-            "data-source/leagues/test-league/seasons/2026",
-            "data-source/nfl/identities",
-            "data-source/nfl/platform/sleeper",
+            "data-canonical/leagues/test-league/seasons/2026",
+            "data-canonical/nfl/identities",
+            "data-canonical/nfl/platform/sleeper",
             "sources/fp",
             "sources/fc",
             "sources/ppr",
@@ -467,8 +509,8 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             "canonical_league": {"canonical_league_id": "test-league"},
             "sources": {
                 "players": "public/data/Players.json",
-                "canonical_player_identities": "data-source/nfl/identities/players.json",
-                "canonical_sleeper_players": "data-source/nfl/platform/sleeper/players.json",
+                "canonical_player_identities": "data-canonical/nfl/identities/players.json",
+                "canonical_sleeper_players": "data-canonical/nfl/platform/sleeper/players.json",
             },
             "source_catalog": "fantasy-management/_ai/operations-source-catalog.json",
             "outputs": {
@@ -508,7 +550,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/manifest.json",
+            root / "data-canonical/leagues/test-league/manifest.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "CurrentCanonicalLeagueSeasonID": "test-league-2026",
@@ -521,7 +563,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/league.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/league.json",
             {
                 "CanonicalLeagueID": "test-league",
                 "Season": 2026,
@@ -529,7 +571,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/members.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/members.json",
             [
                 {
                     "CanonicalLeagueMemberID": "member-1",
@@ -542,7 +584,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             ],
         )
         self._write_json(
-            root / "data-source/leagues/test-league/seasons/2026/rosters.json",
+            root / "data-canonical/leagues/test-league/seasons/2026/rosters.json",
             [
                 {
                     "CanonicalLeagueMemberID": "member-1",
@@ -566,8 +608,9 @@ class FantasyOperationsInputsTests(unittest.TestCase):
                 }
             ],
         )
+        write_league_teams_product(root, "test-league", 2026)
         self._write_json(
-            root / "data-source/nfl/identities/players.json",
+            root / "data-canonical/nfl/identities/players.json",
             {
                 "Players": [
                     {
@@ -589,7 +632,7 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             },
         )
         self._write_json(
-            root / "data-source/nfl/platform/sleeper/players.json",
+            root / "data-canonical/nfl/platform/sleeper/players.json",
             {
                 "Records": [
                     {

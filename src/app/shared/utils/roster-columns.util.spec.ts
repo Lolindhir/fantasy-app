@@ -6,8 +6,8 @@ import {
 
 describe('roster column preferences', () => {
   it('uses complete desktop and performance mobile defaults', () => {
-    expect(defaultColumns('desktop')).toEqual(['ppg', 'weekProjection', 'ranking', 'depth', 'age', 'salary', 'salaryProjected']);
-    expect(defaultColumns('mobile')).toEqual(['ppg', 'ranking', 'depth', 'age']);
+    expect(defaultColumns('desktop')).toEqual(['weekPoints', 'lastWeek', 'total', 'ppg', 'weekProjection', 'ranking', 'depth', 'age', 'salary', 'salaryProjected']);
+    expect(defaultColumns('mobile')).toEqual(['weekPoints', 'ppg', 'ranking', 'depth', 'age']);
     expect(selectedPreset(defaultColumns('desktop'))).toBe('all');
     expect(selectedPreset(defaultColumns('mobile'))).toBe('performance');
   });
@@ -16,8 +16,15 @@ describe('roster column preferences', () => {
     expect(defaultColumns('desktop')).toContain('weekProjection');
     expect(defaultColumns('mobile')).not.toContain('weekProjection');
     expect(toggleMetric(defaultColumns('mobile'), 'weekProjection', true))
-      .toEqual(['ppg', 'weekProjection', 'ranking', 'depth', 'age']);
+      .toEqual(['weekPoints', 'ppg', 'weekProjection', 'ranking', 'depth', 'age']);
     expect(normalizeColumns(['salary', 'weekProjection'], 'mobile')).toEqual(['weekProjection', 'salary']);
+  });
+
+  it('shows this week on mobile by default while last week and total stay opt-in', () => {
+    expect(defaultColumns('mobile')).toContain('weekPoints');
+    expect(defaultColumns('mobile')).not.toContain('lastWeek');
+    expect(defaultColumns('mobile')).not.toContain('total');
+    expect(toggleMetric(defaultColumns('mobile'), 'total', true)).toContain('total');
   });
 
   it('canonicalizes selection order, rejects unknown fields and avoids an empty metric list', () => {

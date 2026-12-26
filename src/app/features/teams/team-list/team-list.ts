@@ -1,9 +1,11 @@
+import { formatSalaryDollars } from '../../../shared/utils/salary-format.util';
 import { Component, OnInit } from '@angular/core';
 import { DataService } from '../../../core/services/data.service';
 import type { Player } from '../../../core/models/fantasy.models';
 import { CommonModule } from '@angular/common';
 import { ViewEncapsulation } from '@angular/core';
 import { SharedMaterialImports } from '../../../shared/shared-material-imports';
+import { TeamIdentityComponent } from '../../../shared/components/team-identity/team-identity';
 import { forkJoin } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -16,7 +18,8 @@ import { PlayerDetailDialogComponent } from '../../../shared/components/player-d
   imports: [
     CommonModule,
     FormsModule,
-    SharedMaterialImports
+    SharedMaterialImports,
+    TeamIdentityComponent
   ],
   standalone: true,
   templateUrl: './team-list.html',
@@ -45,11 +48,9 @@ export class TeamListComponent implements OnInit {
   ngOnInit(): void {
     
     forkJoin({
-      players: this.dataService.getAllPlayers(['Salary']),
-      teams: this.dataService.getFantasyTeams(['Salary']),
-      league: this.dataService.getLeague(['Salary']),
+      data: this.dataService.getLeagueWithPlayers(['Salary']),
       ts: this.dataService.getLatestTimestamp()
-    }).subscribe(({ players, teams, league, ts }) => {
+    }).subscribe(({ data: { players, teams, league }, ts }) => {
       // TopPlayers pro Team aus League-Daten
       this.salaryRelevantTeamSize = league.SalaryRelevantTeamSize || 20;
 
@@ -160,18 +161,7 @@ export class TeamListComponent implements OnInit {
   }
 
 
-  formatSalaryDollars(amount: number, plus: boolean, afterPoint: number): string {
-
-    if(amount >= 0){
-      if (plus) {
-        return `+ $${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      } else {
-        return `$${(amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-      }
-    } else {
-      return `- $${(-amount / 1_000_000).toFixed(afterPoint)} Mio.`;
-    }
-  }
+  readonly formatSalaryDollars = formatSalaryDollars;
 
   getPositionColor(position: string): string {
     switch (position) {

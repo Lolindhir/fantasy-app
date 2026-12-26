@@ -124,7 +124,7 @@ class PreviewAdapterTests(unittest.TestCase):
 
     def test_replay_fails_closed_for_any_bad_cutoff_without_skipping(self):
         with mock.patch.object(preview, "resolve_week_finality", return_value={"LeagueScoredWeek": 3}):
-            with mock.patch.object(preview, "preview", side_effect=lambda root, league, season, week:
+            with mock.patch.object(preview, "preview", side_effect=lambda root, league, season, week, *rest:
                                    {"AsOf": {"AfterWeek": week}} if week != 2 else
                                    (_ for _ in ()).throw(preview.ScheduleOutlookSourceError("missing Week 2"))) as build:
                 with self.assertRaisesRegex(preview.ScheduleOutlookSourceError, "Week 2"):
@@ -152,8 +152,14 @@ class PreviewAdapterTests(unittest.TestCase):
         self.assertEqual(9, len(result["RegularSeason"]["UpcomingMatchups"]))
         self.assertTrue(all(t["RemainingGames"] == 3 for t in result["RegularSeason"]["Teams"]))
         self.assertEqual("schedule-outlook-v1", result["Models"]["ScheduleOutlook"])
-        with self.assertRaisesRegex(preview.ScheduleOutlookSourceError, "not LeagueScored final"):
-            preview.preview(TOOLS.parent, "nfl-reise", 2026, 11)
+
+    def test_preview_rejects_asof_after_controlled_league_scored_week(self):
+        # The historical smoke test above remains valid as the season advances.
+        # Explicitly control finality here rather than assuming a live week is open.
+        with mock.patch.object(preview, "resolve_week_finality", return_value={"LeagueScoredWeek": 10}) as finality:
+            with self.assertRaisesRegex(preview.ScheduleOutlookSourceError, r"As-of Week 11 is not LeagueScored final \(10\)"):
+                preview.preview(TOOLS.parent, "nfl-reise", 2026, 11)
+            finality.assert_called_once_with(TOOLS.parent, "nfl-reise", 2026)
 
     def test_repository_2025_week_0_does_not_need_a_stats_snapshot(self):
         result = preview.preview(TOOLS.parent, "nfl-reise", 2025, 0)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -170,11 +171,79 @@ def _dedupe_claims(claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [merged[key] for key in sorted(merged)]
 
 
+def _reviewed_transfer_history_overlays(
+    mapping_payload: dict[str, Any],
+    decisions: list[dict[str, Any]],
+) -> dict[int, dict[tuple[str, str], str]]:
+    """Preserve proven pre-transfer owners when replaying the reviewed current batch.
+
+    A current reassignment is season-local. Only a confirmed exact-source
+    decision and its actual persisted reconciliation may protect a past token;
+    neither a name nor the current owner is evidence for an earlier season.
+    No mapping intervals are rewritten by this lookup construction.
+    """
+    reviewed = {d["Provenance"]: d for d in decisions if d.get("ReviewedSourceBridge")}
+    transfers = defaultdict(list)
+    for row in mapping_payload.get("HistoricalMappingReconciliations", []):
+        if row.get("Reason") != "current_identity_adjudication_transfers_current_claim":
+            continue
+        token = (str(row["Provider"]), str(row["ExternalID"]))
+        retired = set(row.get("RetiredCanonicalPlayerIDs") or [])
+        for source in row.get("Sources", []):
+            decision = reviewed.get(source)
+            if not decision:
+                continue
+            declared = {(a["Provider"], a["ExternalID"]) for a in decision["ProviderAssignments"]}
+            if (token in declared and int(row["ObservedSeason"]) == decision["Season"]
+                    and row["CanonicalPlayerID"] == decision["TargetCanonicalPlayerID"]
+                    and retired and retired <= set(decision["SourceCanonicalPlayerIDs"])):
+                transfers[token].append((decision["Season"], retired))
+
+    owners = defaultdict(set)
+    blocked = set()
+    for row in mapping_payload.get("Mappings", []):
+        token = (str(row["Provider"]), str(row["ExternalID"]))
+        if token not in transfers:
+            continue
+        first, last = int(row["FirstObservedSeason"]), int(row["LastObservedSeason"])
+        for year in range(first, last + 1):
+            if any(year < transfer_year for transfer_year, _ in transfers[token]):
+                owners[(year, token)].add(row["CanonicalPlayerID"])
+    for row in mapping_payload.get("Conflicts", []):
+        token = (str(row["Provider"]), str(row["ExternalID"]))
+        if token not in transfers:
+            continue
+        first, last = int(row["FirstObservedSeason"]), int(row["LastObservedSeason"])
+        for year in range(first, last + 1):
+            blocked.add((year, token))
+
+    overlays = defaultdict(dict)
+    for (year, token), candidates in owners.items():
+        if len(candidates) != 1 or (year, token) in blocked:
+            continue
+        owner = next(iter(candidates))
+        if any(year < transfer_year and owner in retired
+               for transfer_year, retired in transfers[token]):
+            overlays[year][token] = owner
+    return dict(overlays)
+
+
 def build_historical_app_mapping_claims(
     repo_root: Path,
     canonical: list[dict[str, Any]],
+    *,
+    reviewed_mapping_payload: dict[str, Any] | None = None,
+    reviewed_decisions: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, int]]:
     lookup = identity_lookup(canonical)
+    overlays = _reviewed_transfer_history_overlays(
+        reviewed_mapping_payload or {}, reviewed_decisions or [],
+    )
+    known = {row["CanonicalPlayerID"] for row in canonical}
+    historical_lookups = {
+        year: {**lookup, **{token: owner for token, owner in overlay.items() if owner in known}}
+        for year, overlay in overlays.items()
+    }
     claims: list[dict[str, Any]] = []
     conflicts: list[dict[str, Any]] = []
     stats = {
@@ -210,7 +279,7 @@ def build_historical_app_mapping_claims(
             row_claims, conflict, status = _resolve_snapshot_row(
                 row,
                 season=season,
-                lookup=lookup,
+                lookup=historical_lookups.get(season, lookup),
                 source=f"app.PastPlayers.{season}",
             )
             if status == "resolved":
@@ -240,7 +309,7 @@ def build_historical_app_mapping_claims(
             row_claims, conflict, status = _resolve_historical_crosswalk_row(
                 row,
                 season=season,
-                lookup=lookup,
+                lookup=historical_lookups.get(season, lookup),
                 source=source,
             )
             if status == "resolved":

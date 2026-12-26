@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from data_roots import DATA_SOURCE_ROOT
+import canonical_routing  # noqa: E402
 from nfl_source_data_lib.common import load_json, load_registry
 from nfl_source_data_lib.phase1 import _build_schedule_odds
 from nfl_source_data_lib.source_projection import project_schedule_odds
@@ -33,7 +34,7 @@ def source_candidate(
     dataset = next((d for d in load_registry(root) if d.id == DATASET_ID), None)
     if dataset is None:
         raise ValueError("Canonical odds source registry dataset is unavailable")
-    schedules = root / DATA_SOURCE_ROOT / "nfl" / "schedules"
+    schedules = canonical_routing.season_family_dir(root, canonical_routing.SCHEDULE_DATASET)
     schedule_index: dict[str, dict[str, Any]] = {}
     for path in sorted(schedules.glob("*.json")):
         document = load_json(path)

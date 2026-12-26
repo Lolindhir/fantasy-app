@@ -1,5 +1,5 @@
 schemaVersion: 1
-status: active-derived-product-no-app-consumer-yet
+status: active-derived-product-app-file-generator
 trackingIssue: 1519
 architectureDecision: ADR-088
 implementationState: >
@@ -8,9 +8,154 @@ implementationState: >
   I6 added the bounded, fingerprinted, recoverable materializer tools/league_schedule_outlook_materialize.py.
   Activated by Robert's approval of 2026-11-19 (ADR-088): data-meta Models.ScheduleOutlook selects
   schedule-outlook-v1 for every season, and the existing writers league-live.yml (current season, incremental,
-  fail-soft) and update-transactions.yml (all seasons, full) publish data-derived/league-schedule-outlook.
-  The initial fill comes from a normal update-transactions run. No App file and no Angular consumer exist yet;
-  they need a separate approved step (tools/league_schedule_outlook_app_publish.py, public/data/ScheduleOutlook.json).
+  fail-soft) and update-history.yml (all seasons, full) publish data-derived/league-schedule-outlook.
+  The initial fill came from a normal update-history run (2026-11-19, 47 snapshots 2024-2026).
+  App delivery (Robert 2026-11-20, "Freigabe für alles"): tools/league_schedule_outlook_app_publish.py renders
+  public/data/ScheduleOutlook.json = the newest snapshot of the current season, unchanged, read through the completeness
+  index and verified against the recorded SHA-256 (missing/inconsistent product = unavailable, the last App file stays).
+  It runs in league-live (after the incremental materializer) and update-history (after the full materializer) inside
+  the existing public/data publication scope; Timestamps.json[ScheduleOutlook] is stamped only on a semantic change.
+  The Angular view is a separate change.
+
+strengthOfSchedule:
+  issue: 1589
+  architectureDecision: ADR-091
+  modelV3: >
+    schedule-outlook-v3 (Issue #1607, ADR-094, tools/derived_data_lib/models/schedule_outlook/v3.py, selected for all seasons) changes only the
+    weight: the current season counts with min(1, g / (R / 2)), R = regular-season weeks from the canonical week structure
+    (PARAMS.FadeFraction 0.5), so the previous season counts 100 percent before game 1, fades evenly and is gone from half of the
+    regular season on (12 weeks: after week 6; 14 weeks: after week 7). Everything else equals v2 (points-based strength, remaining
+    schedule, bands); StrengthParams carries FadeFraction instead of CurrentSeasonWeightK. v2 stays immutable.
+  model: schedule-outlook-v2 (tools/derived_data_lib/models/schedule_outlook/v2.py), chosen per season in data-meta Models.ScheduleOutlook; v1 stays immutable
+  principle: >
+    Strength is a pure statement about points scored, never a projection: the RelativeScoringStrength of the season-statistics
+    product (team points per game / league points per team-game at the cutoff) is blended with the same team's value at the end
+    of its previous regular season (matched by TeamID = provider roster identity, as in the all-time standings). With g games
+    played the current season counts with g / (g + K), K = 3 (PARAMS.CurrentSeasonWeightK, a model parameter); before game 1
+    only the previous season counts. Without a previous season the value is null before game 1 and the current season counts
+    alone from game 1; a team without a previous value behaves the same. Missing facts give null, never league average.
+  remainingSchedule: >
+    RemainingSoS = mean strength of the remaining opponents / mean strength of the other teams (the team's own strength is
+    excluded from the baseline, otherwise a strong team's schedule looks easier in small leagues). 1.0 = average schedule.
+    Null when any opponent strength is unknown or no game remains. There is no displayed rank.
+  classification: >
+    Thresholds live in the model (PARAMS.OpponentBand 0.05, ScheduleBand 0.03; provisional, a change is a new model
+    version): per opponent weaker (< 0.95) / similar / stronger (> 1.05) relative to league average 1.0; for the rest of the
+    schedule easier (< 0.97) / average / harder (> 1.03). The frontend only displays these classes.
+  documentShape: |
+    RegularSeason.StrengthParams { CurrentSeasonWeightK, OpponentBand, ScheduleBand };
+    RegularSeason.Teams[] { TeamID, CanonicalLeagueRosterID, RemainingGames,
+      Strength { Value, CurrentRelative, PreviousRelative, CurrentWeight, GamesPlayed },
+      KnownOpponentStrengthGames, RemainingSoS, RemainingSoSClass,
+      Upcoming[] { Week, CanonicalLeagueMatchupID, OpponentCanonicalLeagueRosterID, OpponentTeamID, OpponentStrength, OpponentClass } }.
+    Playoff paths and the PlayoffOdds block are unchanged (v1 semantics, reused).
+  inputs: season-statistics product of the season (Weeks[].Teams[].RelativeScoringStrength) and of the previous season (final regular-season week); canonical pairings and week structure. ProjectedBestBallStrength is no input of v2 and does not invalidate its fingerprint.
+  invalidation: input fingerprint of v2 additionally covers the previous-season strengths per TeamID and the model parameters; changing K or a band is a new model version.
+
+playoffOdds:
+  supersededBy: playoffOddsV2 (all seasons originally selected playoff-odds-v2 in Issue #1607; v1 stays immutable and selectable; nfl-reise 2026 now selects v4 in #1693)
+  issue: 1588
+  architectureDecision: ADR-090
+  model: playoff-odds-v1 (tools/derived_data_lib/models/playoff_odds/v1.py), chosen per season in data-meta Models.PlayoffOdds (no default)
+  principle: >
+    Purely statistical and exact: every open regular-season game is an independent 50/50 win/loss, all outcome
+    combinations are counted exactly (dynamic program over team scores, no Monte Carlo), no team strength and no
+    projection. The 50/50 basis is the combinatorial scenario view; calibrated, strength-based probabilities stay with
+    Issue #1536 and may reuse the output shape. Team count, playoff size (WeekStructure.PlayoffTeams), the regular-season
+    end and the open pairings come from canonical league facts; nothing is hard-wired to 6 teams / 4 playoff places.
+  documentShape: |
+    Root "Models.PlayoffOdds": "playoff-odds-v1" and root block "PlayoffOdds":
+    { "Model", "Available", "Reason": null | "unknown-playoff-teams" | "state-limit-exceeded",
+      "Provenance": { "OpenGames", "OutcomeCount" (string, 2^OpenGames), "PlayoffTeams", "RegularSeasonComplete",
+                      "TieRule": "equal-record-teams-share-places", "Method": "exact-enumeration-50-50" },
+      "Teams": [ { "TeamID", "CanonicalLeagueRosterID", "Record": { "Wins", "Losses", "Ties" },
+                   "PlaceProbabilities": [ ... length = team count, index 0 = place 1 ... ],
+                   "PlayoffProbability", "EliminationProbability", "Status": "clinched" | "eliminated" | "alive" } ] }
+    Probabilities are rounded to 10 digits in the product (rounding for display belongs to the consumer);
+    each team's places sum to 1 and each place sums to 1 across teams (within rounding).
+  rules:
+    - Played results (wins, losses, ties; ties count 0.5) come from the scored regular-season weeks up to the cutoff. Points are used only once the regular season is complete.
+    - Equal-record teams share the affected places evenly because future points are unknown; no extrapolation of current points.
+    - Status is strict. clinched = a playoff place in every outcome even if every tiebreak is lost; eliminated = no playoff place in any outcome even if every tiebreak is won; otherwise alive.
+    - After the regular-season end the official table (standings-v1 tiebreak, with points) decides and all probabilities are 0 or 1.
+    - Unknown playoff size or an exceeded state limit (MAX_STATES) yields Available false with null values, never an approximation or an invented 50 percent.
+    - A missing PlayoffOdds block (documents before this change) is unavailable to consumers.
+  invalidation: >
+    The input fingerprint (FINGERPRINT_VERSION 2) additionally covers the played records (points only after the regular
+    season is complete) and the playoff-odds model ID; a played result dirties only the cutoffs that count it.
+  performance: Measured 2026-11-20 for nfl-reise (6 teams, 3 games per week) - all 47 cutoffs 2024-2026 in about 20 s; the full 14-week season alone in about 3 s. Larger leagues hit MAX_STATES and report unavailable until a better algorithm is approved.
+  noNewWriter: Runs inside the existing league-live (incremental) and update-history (full) outlook writers; same prefix data-derived/league-schedule-outlook, same App file ScheduleOutlook.json (unchanged transfer).
+
+playoffOddsV2:
+  issue: 1607
+  architectureDecision: ADR-093
+  model: playoff-odds-v2 (tools/derived_data_lib/models/playoff_odds/v2.py), chosen per season in data-meta Models.PlayoffOdds (nfl-reise 2024/2025 remain on v2; 2026 selects v4); v1 stays immutable and is no longer selected
+  principle: >
+    Strength-based and seeded. The team strength is the RegularSeason.Teams[].Strength.Value of the selected schedule-outlook model computed in the SAME run
+    (relative to the league average, 1.0 = average; a test pins this contract); the odds model has no strength formula, so a new outlook version flows in
+    automatically. Nothing is hard-coded: LeagueMeanPoints = points per team-game up to the cutoff (before the first game the previous regular season);
+    PointsStdDev = pooled standard deviation of the team-game scores around their season means (current season up to the cutoff plus the previous regular
+    season). Expected points of a team = LeagueMeanPoints * Strength.Value. Every open game draws both scores from a normal distribution around the expected
+    points with that spread; the higher score wins; the points count for the standings-v1 tiebreak (win percentage, points for, points against). Seed, simulation
+    count and digits are versioned PARAMS (seed 1607, 20000 simulations, 4 digits); the same inputs give byte-identical output.
+  rules:
+    - 'Single-game WinProbability is the exact result Phi((expectedA - expectedB) / (PointsStdDev * sqrt 2)), not simulated; both teams of a game add up to 1.'
+    - 'Unknown strength for any team, or no score at all, treats every team as equally strong and says so (Provenance.StrengthBasis equal-unknown with StrengthReason strength-unknown | no-scored-games | no-positive-mean | no-spread). Nothing is invented.'
+    - 'Status is strictly mathematical as in v1 (exact win/loss enumeration over the open games; clinched = place in every outcome even if every tiebreak is lost, eliminated = no place in any outcome even if every tiebreak is won). If the enumeration exceeds MAX_STATES the status is null (Provenance.StatusAvailable false) while the probabilities stay available.'
+    - 'After the regular season the official table decides (probabilities 0 or 1, Method official-table).'
+    - 'A team that is mathematically alive can have a simulated probability of 0.0; consumers must not show a hard 0 percent for an alive team.'
+  documentShape: |
+    PlayoffOdds { Model, Available, Reason, Provenance { OpenGames, PlayoffTeams, RegularSeasonComplete, TieRule, Method, StrengthBasis, StrengthReason,
+                  StrengthSource, Seed, Simulations, StatusAvailable },
+      Scoring { LeagueMeanPoints, PointsStdDev, MeanSource current-season | previous-season, ScoredTeamGames, PreviousSeasonTeamGames },
+      Teams[] { TeamID, CanonicalLeagueRosterID, Record, PlaceProbabilities[], PlayoffProbability, EliminationProbability, Status, ExpectedPoints,
+                Upcoming[] { Week, CanonicalLeagueMatchupID, OpponentCanonicalLeagueRosterID, OpponentTeamID, WinProbability, OpponentExpectedPoints, ExpectedMargin (own minus opponent expected points) }, RemainingExpectedWins (sum of WinProbability), RemainingWinProbability (mean WinProbability; both null without an upcoming game or with an unknown one) } }
+    The share of the current and previous season in a strength stays in RegularSeason.Teams[].Strength (CurrentWeight, CurrentRelative, PreviousRelative).
+  inputs: >-
+    the outlook strengths of the same run, the scored regular-season points per roster week by week up to the cutoff, every team-game score of the previous regular season (spread, mean before game 1), records, playoff size and open pairings.
+  invalidation: >-
+    FINGERPRINT_VERSION 3 additionally covers the scored points per week and the previous-season scores (points of a scored week dirty exactly the cutoffs that count it; a previous-season change dirties every cutoff).
+  backtest: >-
+    research/playoff-odds/2026 (walk-forward over all cutoffs 2024-2026, 162 team-cutoffs, 222 single games). Playoff-field Brier 0.0379 (v1) -> 0.0129 (v2), log loss 0.1315 -> 0.0517; single games Brier 0.2500 -> 0.2345, log loss 0.6931 -> 0.6682. Small sample (two completed seasons): a tendency, not a calibration; calibrated forecasts for titles and projection-based future weeks stay with Issue #1536.
+  performance: >-
+    Measured 2026-11-22 for nfl-reise (6 teams): a full pass over all 47 cutoffs takes about 37 s (about 1 s per cutoff with open games); League Live recomputes only dirty cutoffs.
+  noNewWriter: >-
+    Same writers, prefix and App file as playoff-odds-v1; ScheduleOutlook.json passes the block unchanged.
+
+
+playoffOddsExact:
+  issue: 1693
+  status: selected-v4-for-nfl-reise-2026-v3-reference
+  models: [playoff-odds-v3, playoff-odds-v4]
+  principle: >
+    A1 counts W/T/L paths with equal weights (1, 1, 1). A2 counts the same paths with integer weights
+    (99, 2, 99), a global 1 percent tie assumption, not a measured Sleeper rate. Every final equal-record
+    block shares its occupied places equally. Exact integer dynamic programming preserves multiplicity and
+    mathematical support; no team strength, form, PF/PA or random sampling affects the open-season odds.
+    At completion use standings-v1; a shared rank crossing the playoff boundary is explicitly unavailable.
+  limits: >
+    At least 2/5 of the regular-season games per team must be completed. Deterministic work bounds
+    750000 states and 8000000 transitions; exceeded bound, unequal final game count or unknown playoff
+    size returns unavailable, never partial odds.
+  exactMass: >
+    PlayoffOdds.Provenance.PlaceMassDenominator and Teams[].PlaceMassNumerators[] are base-10 integer strings.
+    Teams[].PossiblePlaces and Status use exact mass, not rounded floats. PlaceProbabilities,
+    PlayoffProbability and EliminationProbability are convenience floating-point approximations only.
+    The consumer must use exact mass for certainty and display rounding. Compatible future models with exact mass evidence use the same validation;
+    known legacy exact model IDs remain a fail-closed missing-evidence guard, not a basis for display assumptions.
+    App model explanations use published Method, TieRule and OutcomeWeights / OutcomeWeightDenominator; missing provenance is described neutrally.
+  independentScheduleForecast: >
+    For exact candidates, RegularSeason.MatchupForecast (Model schedule-matchup-forecast-v1) carries
+    Scoring, Provenance.StrengthBasis/StrengthReason/RegularSeasonComplete, and Teams rows with the same
+    ExpectedPoints, RemainingExpectedWins, RemainingWinProbability and Upcoming fields as v2.
+    This analytic component reuses the immutable v2 scoring basis and win CDF, without running a playoff
+    simulation; it is available independently of PlayoffOdds.Available. It is not a weight in A1/A2.
+    Legacy v1/v2 snapshot shape is unchanged. Existing publisher transfers the whole document unchanged.
+  invalidation: >
+    Exact model selection and the versioned forecast component ID are explicit fingerprint inputs,
+    in addition to existing records, scored points, strengths, schedule and previous points. No change
+    to legacy fingerprints or writer scope. The 2026 season selects v4; prior seasons keep v2.
+    Revert the metadata selection to v2 and regenerate via the same writers for rollback.
 
 purpose: >
   One reproducible, consumer-neutral shared data product for the remaining
@@ -30,12 +175,12 @@ architecture:
   logicalLayer: Shared Derived Data
   proposedStorage: data-derived/league-schedule-outlook/<CanonicalLeagueID>/<Season>/after-week-<NN>.json
   existingInputs:
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/members.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/rosters.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-N.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/winners-bracket.json
-    - data-source/leagues/<CanonicalLeagueID>/seasons/<Season>/losers-bracket.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/league.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/members.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/rosters.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/matchups/week-N.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/winners-bracket.json
+    - data-canonical/leagues/<CanonicalLeagueID>/seasons/<Season>/losers-bracket.json
     - data-derived/season-statistics/<CanonicalLeagueID>/<Season>.json (rebuildable from accepted Source and upstream products)
     - tools/derived_data_lib/week_finality.py (LeagueScoredWeek)
     - central model registry schedule-outlook-v1
@@ -188,11 +333,11 @@ plannedMaterialization:
     League Live: --scope current --mode incremental after the season-statistics refresh of the same
     publication (fail-soft like season-statistics).
   historicalScope: >
-    update-transactions (weekly): --scope all --mode full after season-statistics --scope all and before
+    update-history (weekly): --scope all --mode full after season-statistics --scope all and before
     the Past Seasons index.
   writerOwners:
     - .github/workflows/league-live.yml (existing rebuild-and-retry, new --path data-derived/league-schedule-outlook)
-    - .github/workflows/update-transactions.yml (existing rebuild-and-retry, same new --path)
+    - .github/workflows/update-history.yml (existing rebuild-and-retry, same new --path)
   activationChangeSet: >
     One reviewed change after approval: (1) data-meta Models.ScheduleOutlook per season together with the
     league_metadata KNOWN_MODEL_IDS entry (Models must name exactly the catalogue, so the catalogue entry

@@ -1,11 +1,14 @@
-export type RosterMetric = 'ppg' | 'weekProjection' | 'ranking' | 'depth' | 'age' | 'salary' | 'salaryProjected';
+export type RosterMetric = 'weekPoints' | 'lastWeek' | 'total' | 'ppg' | 'weekProjection' | 'ranking' | 'depth' | 'age' | 'salary' | 'salaryProjected';
 export type RosterLayout = 'desktop' | 'mobile';
 export type RosterPreset = 'all' | 'performance' | 'financial' | 'custom';
 
 export const METRICS: readonly RosterMetric[] = [
-  'ppg', 'weekProjection', 'ranking', 'depth', 'age', 'salary', 'salaryProjected'
+  'weekPoints', 'lastWeek', 'total', 'ppg', 'weekProjection', 'ranking', 'depth', 'age', 'salary', 'salaryProjected'
 ];
 export const METRIC_LABELS: Readonly<Record<RosterMetric, string>> = {
+  weekPoints: 'Points (this week)',
+  lastWeek: 'Points (last week)',
+  total: 'Points (total)',
   ppg: 'Points per Game',
   weekProjection: 'Projection (this week)',
   ranking: 'Combined Ranking',
@@ -16,7 +19,7 @@ export const METRIC_LABELS: Readonly<Record<RosterMetric, string>> = {
 };
 const PRESETS: Record<Exclude<RosterPreset, 'custom'>, readonly RosterMetric[]> = {
   all: METRICS,
-  performance: ['ppg', 'ranking', 'depth', 'age'],
+  performance: ['weekPoints', 'ppg', 'ranking', 'depth', 'age'],
   financial: ['salary', 'salaryProjected']
 };
 
@@ -47,7 +50,7 @@ export function toggleMetric(columns: readonly RosterMetric[], metric: RosterMet
   return METRICS.filter(v => next.has(v));
 }
 export function storageKey(layout: RosterLayout): string {
-  return 'fantasy-app:team-roster:columns:v1:' + layout;
+  return 'fantasy-app:team-roster:columns:v2:' + layout;
 }
 export function decodeColumns(raw: string | null, layout: RosterLayout): RosterMetric[] {
   if (!raw) return defaultColumns(layout);
@@ -81,6 +84,9 @@ export function formatCompactRosterSalary(amount: number, withPositiveSign = fal
 const MOBILE_ROSTER_MIN_WIDTH_PX: Readonly<Record<string, number>> = {
   rank: 22,
   name: 110,
+  weekPoints: 54,
+  lastWeek: 54,
+  total: 48,
   ppg: 44,
   weekProjection: 58,
   ranking: 58,

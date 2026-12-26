@@ -6,10 +6,13 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import jsonschema
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from league_teams_fixture import write_season_index  # noqa: E402
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "build_free_agent_movement_dataset.py"
 SPEC = importlib.util.spec_from_file_location("build_free_agent_movement_dataset", SCRIPT_PATH)
@@ -109,8 +112,9 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
         self.write_json(root, "generated/free-agent-signals.json", {"schema_version": 1, "dataset_id": "free-agent-signals", "generated_at": "2026-08-16T06:30:00Z", "input_fingerprint": "b" * 64, "players": [wr, kicker], "quality": {"status": "ok", "source_quality_status": "ok", "source_issue_count": 0, "selection_count_matches_source": True}})
         previous = root / "generated/free-agent-signals.previous.json"
         self.write_json(root, "generated/free-agent-signals.previous.json", {"schema_version": 1, "dataset_id": "free-agent-signals", "generated_at": "2026-08-15T06:30:00Z", "input_fingerprint": "c" * 64, "players": [self.player("fa-wr", "WR", "fantasy_free_agent", depth=3), self.player("fa-k", "K", "fantasy_free_agent")], "quality": {"status": "ok"}})
-        self.write_json(root, "data-source/leagues/test/manifest.json", {"CanonicalLeagueID": "test", "CurrentCanonicalLeagueSeasonID": "test-2026", "Seasons": [{"CanonicalLeagueSeasonID": "test-2026", "Season": 2026}]})
-        self.write_json(root, "data-source/leagues/test/seasons/2026/league.json", {"CanonicalLeagueID": "test", "Season": 2026, "ScoringSettings": {}})
+        self.write_json(root, "data-canonical/leagues/test/manifest.json", {"CanonicalLeagueID": "test", "CurrentCanonicalLeagueSeasonID": "test-2026", "Seasons": [{"CanonicalLeagueSeasonID": "test-2026", "Season": 2026}]})
+        self.write_json(root, "data-canonical/leagues/test/seasons/2026/league.json", {"CanonicalLeagueID": "test", "Season": 2026, "ScoringSettings": {}})
+        write_season_index(root, "test", 2026)
 
         definitions = [
             self.source("wr-adp", "adp", "WR", "redraft_adp", ["rank", "percentile", "adp", "times_drafted"], primary=True),
@@ -158,6 +162,74 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
             self.assertIn("depth_chart_order_change", {x["kind"] for x in by_id["fa-wr"]["movement"]["structural_day_over_day"]["changes"]})
             self.assertEqual(set(result["population"]["positions"]), {"QB", "RB", "WR", "TE", "K"})
 
+    def test_unusable_current_adp_cannot_create_movement_or_replacement_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config, previous = self.fixture(root)
+            catalog = json.loads((root / "catalog.json").read_text(encoding="utf-8"))
+            definition = next(source for source in catalog["sources"] if source["source_id"] == "wr-adp")
+            definition["access"]["observation"] = {
+                "path": "sources/wr-adp/observation.json",
+                "dataset_id": "wr-adp",
+                "usable_statuses": ["usable", "reduced_coverage"],
+            }
+            self.write_json(root, "catalog.json", catalog)
+            observation = {
+                "schema_version": 1,
+                "source_id": "wr-adp",
+                "technical_status": "success",
+                "checked_at": "2026-08-16T05:30:00Z",
+                "datasets": {"wr-adp": {
+                    "dataset_id": "wr-adp", "technical_status": "valid",
+                    "sample": {"start_date": "2026-06-01", "end_date": "2026-07-02", "age_days": 45},
+                    "coverage_status": "usable",
+                    "observed_rows": 1,
+                    "minimum_usable_rows": 1,
+                    "expected_minimum_rows": 1,
+                }},
+            }
+            self.write_json(root, "sources/wr-adp/observation.json", observation)
+            as_of = datetime.fromisoformat("2026-08-16T12:00:00+00:00")
+            next_day = datetime.fromisoformat("2026-08-17T12:00:00+00:00")
+            before = MODULE.build(root, config, previous, source_as_of=as_of)
+            before_wr = next(item for item in before["discoveries"] if item["player_id"] == "fa-wr")
+            self.assertIn("redraft_adp", before_wr["materiality"]["material_families"])
+            aged = MODULE.build(root, config, previous, source_as_of=next_day)
+            self.assertFalse(aged["source"]["ranking_observations"]["wr-adp"]["usable"])
+            self.assertNotEqual(before["input_fingerprint"], aged["input_fingerprint"])
+            self.assertEqual(before, MODULE.build(root, config, previous, source_as_of=as_of))
+            observation["datasets"]["wr-adp"].update({
+                "coverage_status": "insufficient_coverage",
+                "observed_rows": 0,
+            })
+            self.write_json(root, "sources/wr-adp/observation.json", observation)
+            after = MODULE.build(root, config, previous, source_as_of=as_of)
+            after_wr = next(item for item in after["discoveries"] if item["player_id"] == "fa-wr")
+            after_k = next(item for item in after["discoveries"] if item["player_id"] == "fa-k")
+            self.assertNotIn("redraft_adp", after_wr["materiality"]["material_families"])
+            self.assertFalse(any(
+                change["family"] == "redraft_adp"
+                for change in after_wr["materiality"]["coverage_changes"]
+            ))
+            self.assertIsNone(after_wr["replacement_relevance"]["family_percentiles"]["redraft_adp"])
+            self.assertIsNone(after_wr["replacement_relevance"]["distance_to_owned_boundary"]["redraft_adp"])
+            self.assertEqual(
+                0, after["replacement_context"]["boundaries"]["WR"]["families"]["redraft_adp"]["owned_player_count"]
+            )
+            self.assertIn("season_projection", after_wr["materiality"]["material_families"])
+            self.assertIn("redraft_adp", after_k["materiality"]["material_families"])
+            self.assertNotIn("wr-adp", after["source"]["ranking_histories"])
+            self.assertFalse(after["source"]["ranking_observations"]["wr-adp"]["usable"])
+            self.assertEqual("warning", after["quality"]["status"])
+            self.assertTrue(any(
+                issue["kind"] == "current_source_observation_unusable"
+                and issue["source"] == "wr-adp"
+                for issue in after["quality"]["issues"]
+            ))
+            self.assertNotEqual(before["input_fingerprint"], after["input_fingerprint"])
+            (root / "sources/wr-adp/snapshots/2026-08-16/ranking.csv").unlink()
+            self.assertEqual(after, MODULE.build(root, config, previous, source_as_of=as_of))
+
     def test_team_change_is_suppressed_only_across_source_contract_migration(self) -> None:
         current = self.player("fa-wr", "WR", "fantasy_free_agent")
         previous = self.player("fa-wr", "WR", "fantasy_free_agent")
@@ -192,15 +264,16 @@ class FreeAgentMovementDatasetTests(unittest.TestCase):
             source = result["source"]["canonical_league_scoring"]
             self.assertEqual(source["canonical_league_id"], "test")
             self.assertEqual(source["season"], 2026)
-            self.assertEqual(source["path"], "data-source/leagues/test/seasons/2026/league.json")
+            self.assertEqual(source["path"], "data-derived/league-teams/test.json")
             self.assertNotIn("league", result["source"])
 
-    def test_canonical_scoring_identity_mismatch_fails_closed(self) -> None:
+    def test_missing_scoring_settings_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config, previous = self.fixture(root)
-            self.write_json(root, "data-source/leagues/test/seasons/2026/league.json", {"CanonicalLeagueID": "wrong", "Season": 2026, "ScoringSettings": {}})
-            with self.assertRaisesRegex(MODULE.FreeAgentMovementMaterializationError, "identity mismatch"):
+            self.write_json(root, "data-canonical/leagues/test/seasons/2026/league.json", {"CanonicalLeagueID": "test", "Season": 2026})
+            write_season_index(root, "test", 2026)
+            with self.assertRaisesRegex(MODULE.FreeAgentMovementMaterializationError, "ScoringSettings"):
                 MODULE.build(root, config, previous)
 
     def test_repository_canonical_scoring_matches_legacy_app_scoring(self) -> None:

@@ -13,7 +13,7 @@ from nfl_source_data_lib.materialize import materialize
 
 def _write_league_manifest(root: Path, season: int) -> None:
     """Canonical League fact that owns the current season of the NFL source layer."""
-    path = root / "data-source/leagues/test-league/manifest.json"
+    path = root / "data-canonical/leagues/test-league/manifest.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
@@ -97,12 +97,12 @@ class NflSourceQuarantineReplayTests(unittest.TestCase):
 
             datasets = {dataset.id: dataset for dataset in common_mod.load_registry(root)}
             first = materialize(root, datasets)
-            canonical = json.loads((root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8"))
+            canonical = json.loads((root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8"))
             legacy = next(row for row in canonical["Players"] if row.get("IDs", {}).get("MFL") == "LEGACY")
             legacy_id = legacy["CanonicalPlayerID"]
 
             second = materialize(root, datasets)
-            canonical_again = json.loads((root / "data-source/nfl/identities/players.json").read_text(encoding="utf-8"))
+            canonical_again = json.loads((root / "data-canonical/nfl/identities/players.json").read_text(encoding="utf-8"))
             replayed = next(row for row in canonical_again["Players"] if row.get("IDs", {}).get("MFL") == "LEGACY")
 
             self.assertTrue(first["identityChanged"])

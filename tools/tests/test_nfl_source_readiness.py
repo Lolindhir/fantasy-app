@@ -13,6 +13,8 @@ class SourceDataReadinessTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
+        for family in ("schedules", "game-finality", "schedule-odds"):  # the strict family reader needs the directory
+            (self.root / "data-canonical" / "nfl" / family).mkdir(parents=True)
 
     def tearDown(self) -> None:
         self.temp.cleanup()
@@ -28,7 +30,7 @@ class SourceDataReadinessTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
 
     def configure_player_stats_registry(self) -> None:
-        self.write_json("data-source/nfl/schedules/2026.json", {})
+        self.write_json("data-canonical/nfl/schedules/2026.json", {})
         self.write_json(
             "data-source/registry.json",
             {
@@ -47,13 +49,13 @@ class SourceDataReadinessTests(unittest.TestCase):
         self.write_text(f"data-source/providers/nflverse/player-stats/raw-{season}.csv")
         self.write_json(f"data-source/providers/nflverse/player-stats/metadata-{season}.json", {"availabilityStatus": "available"})
         self.write_json(
-            f"data-source/nfl/player-stats/{season}/1.json",
+            f"data-canonical/nfl/player-stats/{season}/1.json",
             {"Season": season, "Week": 1, "Records": records or []},
         )
 
 
     def configure_special_teams_fumble_registry(self) -> None:
-        self.write_json("data-source/nfl/schedules/2026.json", {})
+        self.write_json("data-canonical/nfl/schedules/2026.json", {})
         self.write_json(
             "data-source/registry.json",
             {
@@ -87,7 +89,7 @@ class SourceDataReadinessTests(unittest.TestCase):
     ) -> None:
         incomplete_weeks = incomplete_weeks or []
         self.write_json(
-            f"data-source/nfl/game-finality/{season}.json",
+            f"data-canonical/nfl/game-finality/{season}.json",
             {
                 "Season": season,
                 "Finalized": True,
@@ -111,7 +113,7 @@ class SourceDataReadinessTests(unittest.TestCase):
         finalized: bool = True,
     ) -> None:
         self.write_json(
-            f"data-source/nfl/special-teams-fumble-events/{season}/{week:02d}.json",
+            f"data-canonical/nfl/special-teams-fumble-events/{season}/{week:02d}.json",
             {
                 "Season": season,
                 "Week": week,
@@ -479,7 +481,7 @@ class SourceDataReadinessTests(unittest.TestCase):
         )
 
     def test_known_unavailable_historical_partition_is_explicit_but_not_a_hard_failure(self) -> None:
-        self.write_json("data-source/nfl/schedules/2014.json", {})
+        self.write_json("data-canonical/nfl/schedules/2014.json", {})
         self.write_json(
             "data-source/registry.json",
             {
@@ -498,7 +500,7 @@ class SourceDataReadinessTests(unittest.TestCase):
             "data-source/providers/nflverse/snap-counts/metadata-2013.json",
             {"availabilityStatus": "available"},
         )
-        self.write_json("data-source/nfl/snap-counts/2013/1.json", {"Season": 2013, "Week": 1})
+        self.write_json("data-canonical/nfl/snap-counts/2013/1.json", {"Season": 2013, "Week": 1})
 
         with patch.dict(
             HISTORICAL_BANDS,
@@ -543,7 +545,7 @@ class SourceDataReadinessTests(unittest.TestCase):
             },
         )
         self.write_json(
-            "data-source/leagues/nfl-reise/manifest.json",
+            "data-canonical/leagues/nfl-reise/manifest.json",
             {
                 "Seasons": [
                     {
@@ -554,7 +556,7 @@ class SourceDataReadinessTests(unittest.TestCase):
                 ]
             },
         )
-        season_root = "data-source/leagues/nfl-reise/seasons/2025"
+        season_root = "data-canonical/leagues/nfl-reise/seasons/2025"
         self.write_json(
             f"{season_root}/league.json",
             {"WeekStructure": {"ExpectedFinalWeek": 17}, "ScoringSettings": {"pass_td": 4}},

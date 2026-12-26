@@ -3,12 +3,14 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, Temp
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
-import { Subscription, catchError, forkJoin, of, timer } from 'rxjs';
+import { Subscription, catchError, defer, forkJoin, map, of, shareReplay, switchMap, timer } from 'rxjs';
 
 import type { DecisionWindow, DecisionWindowsReadModel } from '../../../core/models/decision-window.models';
 import type { DraftPick, FantasyTeam, League, Player, RawDraft } from '../../../core/models/fantasy.models';
 import type { NFLTeam } from '../../../core/models/player.models';
 import { DataService } from '../../../core/services/data.service';
+import type { AwardCatalogReadModel } from '../../../core/models/award-catalog.models';
+import { seasonAwardLabelsForTeam } from '../../utils/league-standings-view.util';
 import { PositionStylePipe } from '../../pipes/position-style.pipe';
 import {
   METRICS, METRIC_LABELS, decodeColumns, defaultColumns, encodeColumns,
@@ -16,6 +18,8 @@ import {
   type RosterLayout, type RosterMetric, type RosterPreset
 } from '../../utils/roster-columns.util';
 import { PlayerPicturePipe } from '../../pipes/player-picture.pipe';
+import { sizedPlayerPicture } from '../../utils/player-picture.util';
+import type { ReducedPlayerIdentity } from '../../services/player-detail-dialog.service';
 import { SharedMaterialImports } from '../../shared-material-imports';
 import { formatDecisionWindowsUpdatedAt } from '../../utils/decision-window-view.util';
 import { getDraftRoundColor } from '../../utils/draft-ui.util';
@@ -45,12 +49,14 @@ import { DecisionWindowContextPopoverComponent } from '../decision-window-contex
 import { DraftPickContextTriggerComponent } from '../draft-pick-context/draft-pick-context-trigger';
 import type { DraftPickContext, DraftPickOwnerDisplay } from '../draft-pick-context/draft-pick-context.models';
 import type { PlayerWeekProjectionView } from '../../utils/player-week-projection.util';
+import { resolveWeekPointsContext, type WeekPointsContext } from '../../utils/player-week-points.util';
+import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-game-context.models';
 import { PlayerListComponent, type PlayerListColumn } from '../player-list/player-list';
 import { SalaryAssetLeaderboardComponent } from '../salary-asset-leaderboard/salary-asset-leaderboard';
 import { SalaryHealthIndicatorComponent } from '../salary-health-indicator/salary-health-indicator';
 import { SalaryPositionDonutComponent } from '../salary-position-donut/salary-position-donut';
 import { TeamInjuryReportComponent } from '../team-injury-report/team-injury-report';
-import type { WeeklyRecapSeasonEfficiency } from '../../../core/models/weekly-recap.models';
+import type { WeeklyRecapSeasonEfficiency, WeeklyRecapsReadModel } from '../../../core/models/weekly-recap.models';
 import { buildLineupEfficiencyLookup, formatEfficiency } from '../../utils/lineup-efficiency.util';
 import { TeamLineupTabComponent } from '../team-lineup-tab/team-lineup-tab';
 import { TeamRivalsTabComponent } from '../team-rivals-tab/team-rivals-tab';
@@ -62,7 +68,8 @@ export interface TeamDetailDialogData {
   league: League;
   players: Player[];
   drafts: RawDraft[];
-  initialTab?: 'overview' | 'lineup';
+  nflTeams: NFLTeam[];
+  initialTab?: 'overview' | 'lineup' | 'rivals';
 }
 
 interface TeamDraftGroup {
@@ -150,36 +157,64 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
   /** Season lineup efficiency of this team (generator value of WeeklyRecaps.json); null while unknown. */
   lineupEfficiency: WeeklyRecapSeasonEfficiency | null = null;
   weekProjections: ReadonlyMap<string, PlayerWeekProjectionView> | null = null;
-  selectedTabIndex = this.data.initialTab === 'lineup' && this.decisionWindowPhaseActive ? 2 : 0;
+  /** Published fantasy game context of the current week (points per game); null while loading or unavailable. */
+  gameContext: FantasyGameContextReadModel | null = null;
+  weekPointsContext: WeekPointsContext | null = null;
+  /** Rivals is the last tab: seven fixed tabs before it plus the conditional Lineup tab. */
+  selectedTabIndex = this.data.initialTab === 'lineup' && this.decisionWindowPhaseActive
+    ? 2
+    : this.data.initialTab === 'rivals' ? (this.decisionWindowPhaseActive ? 8 : 7) : 0;
   isMobile = window.innerWidth <= 600;
+  private seasonAwardCatalog: AwardCatalogReadModel | null = null;
+  private seasonAwardCatalogRequested = false;
   historicalDraftGroups: HistoricalDraftGroup[] = [];
-  draftHistoryLoading = false;
+  draftHistoryState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
   now = new Date();
   decisionWindows: DecisionWindowsReadModel | null = null;
   decisionWindowsLoading = false;
   decisionWindowsUnavailable = false;
   decisionWindowsUpdatedAt: string | undefined;
-  nflTeams: NFLTeam[] = [];
+  readonly nflTeams = this.data.nflTeams;
+  /** One dialog-scoped read shared by Overview efficiency and the lazy Schedule tab. */
+  readonly currentRecaps$ = defer(() => this.dataService.getWeeklyRecaps()).pipe(
+    catchError(() => of(null as WeeklyRecapsReadModel | null)),
+    shareReplay({ bufferSize: 1, refCount: true })
+  );
   selectedDecisionWindow: DecisionWindow | null = null;
 
   private readonly subscriptions = new Subscription();
 
   ngOnInit(): void {
     this.restoreRosterColumnSettings();
-    this.loadDraftHistory();
-    this.subscriptions.add(this.dataService.getWeeklyRecaps().pipe(catchError(() => of(null))).subscribe(recaps => {
+    this.subscriptions.add(this.currentRecaps$.subscribe(recaps => {
       this.lineupEfficiency = recaps && recaps.Season === this.league.Season
         ? buildLineupEfficiencyLookup(recaps, this.league.Season).season(this.team.TeamID)
         : null;
     }));
     this.subscriptions.add(this.dataService.getPlayerWeekProjections().subscribe(projections => {
       this.weekProjections = projections;
+      this.weekPointsContext = resolveWeekPointsContext(projections, this.gameContext);
+    }));
+    this.subscriptions.add(this.dataService.getFantasyGameContext().pipe(catchError(() => of(null))).subscribe(context => {
+      this.gameContext = context;
+      this.weekPointsContext = resolveWeekPointsContext(this.weekProjections, context);
     }));
     if (!this.decisionWindowPhaseActive) return;
 
     this.startMinuteAlignedClock();
     this.loadDecisionWindowEnrichment();
+  }
+
+  onTabSelected(label: string): void {
+    if (label === 'Drafts') this.loadDraftHistory();
+    if (label === 'History' && !this.seasonAwardCatalogRequested
+        && this.league.Standings.some(standing => standing.Awards?.length)) {
+      this.seasonAwardCatalogRequested = true;
+      this.subscriptions.add(this.dataService.getAwardCatalog().pipe(catchError(() => of(null))).subscribe(catalog => {
+        this.seasonAwardCatalog = catalog;
+      }));
+    }
   }
 
   ngOnDestroy(): void {
@@ -238,7 +273,8 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
       groupMode,
       sortMode,
       this.roster,
-      lockContextRequired ? this.rosterNextLockContext : undefined
+      lockContextRequired ? this.rosterNextLockContext : undefined,
+      this.weekPointsContext
     );
   }
 
@@ -333,9 +369,7 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
         const regular = standing.RegularSeason.find(row => String(row.TeamID) === String(this.team.TeamID));
         if (!regular) return undefined;
         const playoff = standing.Playoffs?.find(row => String(row.TeamID) === String(this.team.TeamID));
-        const awards = (standing.Awards ?? [])
-          .filter(award => String(award.TeamID) === String(this.team.TeamID))
-          .map(award => award.Type.DisplayText || award.Name);
+        const awards = seasonAwardLabelsForTeam(standing, this.team.TeamID, this.seasonAwardCatalog);
         return {
           season: standing.Season,
           record: `${regular.Wins ?? 0}-${regular.Losses ?? 0}${regular.Ties ? `-${regular.Ties}` : ''}`,
@@ -492,6 +526,13 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     return this.data.players.find(candidate => candidate.ID === pick.PlayerID);
   }
 
+  /** Historical display reference; the identity card opens the full detail when the ID and name still match one current player. */
+  historicalReference(pick: DraftPick): ReducedPlayerIdentity | undefined {
+    const name = pick.PlayerRef?.Name || pick.PlayerName;
+    if (!pick.PlayerID || !name) return undefined;
+    return { ID: pick.PlayerID, Name: name, Position: pick.PlayerRef?.Position, Picture: sizedPlayerPicture(pick.PlayerRef?.Picture), ...(pick.PlayerRef?.CurrentPlayerID !== undefined ? { CurrentPlayerID: pick.PlayerRef.CurrentPlayerID } : {}) };
+  }
+
   historicalPlayerName(pick: DraftPick): string {
     return pick.PlayerRef?.Name || pick.PlayerName || this.historicalPlayer(pick)?.Name || 'Unknown player';
   }
@@ -527,16 +568,7 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
       })
     );
 
-    this.subscriptions.add(
-      this.dataService.getNflTeams().subscribe({
-        next: teams => {
-          this.nflTeams = teams;
-        },
-        error: () => {
-          this.nflTeams = [];
-        }
-      })
-    );
+    // NFL teams already belong to the mapped league context supplied to this dialog.
   }
 
   private startMinuteAlignedClock(): void {
@@ -549,8 +581,9 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     );
   }
 
-  private loadDraftHistory(): void {
-    this.draftHistoryLoading = true;
+  loadDraftHistory(): void {
+    if (this.draftHistoryState === 'loading' || this.draftHistoryState === 'ready') return;
+    this.draftHistoryState = 'loading';
     const currentSeasonGroups = this.data.drafts
       .filter(draft => Number(draft.Season) === this.league.SeasonAsNumber)
       .map(draft => this.buildHistoricalDraftGroup(draft))
@@ -567,27 +600,26 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
         || b.draftNo - a.draftNo
         || a.title.localeCompare(b.title)
       );
-      this.draftHistoryLoading = false;
+      this.draftHistoryState = 'ready';
     };
 
-    this.dataService.getPastSeasonsIndex().subscribe(index => {
-      const paths = index.Seasons
-        .filter(season => Number(season.Season) < this.league.SeasonAsNumber)
-        .map(season => season.Resources['Drafts'])
-        .filter((resource): resource is { Path: string; Exists: boolean } =>
-          !!resource && resource.Exists && typeof resource.Path === 'string' && resource.Path.length > 0
-        )
-        .map(resource => resource.Path);
-
-      if (!paths.length) {
-        applyDraftHistory([]);
-        return;
-      }
-
-      forkJoin(paths.map(path => this.dataService.getPastDraftsRaw(path))).subscribe(draftLists => {
-        applyDraftHistory(draftLists.flat());
-      });
-    });
+    this.subscriptions.add(this.dataService.getPastSeasonsIndex().pipe(
+      switchMap(index => {
+        const paths = index.Seasons
+          .filter(season => Number(season.Season) < this.league.SeasonAsNumber)
+          .map(season => season.Resources['Drafts'])
+          .filter((resource): resource is { Path: string; Exists: boolean } =>
+            !!resource && resource.Exists && typeof resource.Path === 'string' && resource.Path.length > 0
+          )
+          .map(resource => resource.Path);
+        return paths.length
+          ? forkJoin(paths.map(path => this.dataService.getPastDraftsRaw(path))).pipe(map(lists => lists.flat()))
+          : of([] as RawDraft[]);
+      })
+    ).subscribe({
+      next: applyDraftHistory,
+      error: () => { this.draftHistoryState = 'error'; }
+    }));
   }
 
   private buildHistoricalDraftGroup(draft: RawDraft): HistoricalDraftGroup | undefined {

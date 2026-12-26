@@ -1,5 +1,6 @@
 import type { DecisionWindowPlayerLockFact } from '../../core/models/decision-window.models';
 import type { Player, RankingEntry } from '../../core/models/player.models';
+import type { WeekPointsContext } from './player-week-points.util';
 import { formatPlayerFantasyPointsPerGame } from './player-sort.util';
 import {
   buildRosterPlayerGroups,
@@ -118,6 +119,35 @@ describe('team roster view utilities', () => {
 
     const groups = buildRosterPlayerGroups([tieB, unplayed, high, tieA], 'position', 'ppgDesc');
     expect(groups[0].players.map(player => player.ID)).toEqual(['high', 'tie-a', 'tie-b', 'unplayed']);
+  });
+
+  it('sorts by This Week and Last Week points, leaving bye and unplayed players last', () => {
+    const week = 7;
+    const ctx: WeekPointsContext = {
+      season: 2030,
+      week,
+      projections: new Map(),
+      matchupPoints: new Map([['low', 3.2], ['high', 18.4], ['zero', 0]])
+    };
+    const withLast = (id: string, last: number | null, extra: Partial<Player> = {}) => ({
+      ...makePlayer(id),
+      ...extra,
+      GameHistory: last === null ? [] : [{ GameDetails: { Week: week - 1 }, FantasyPoints: last }]
+    } as unknown as Player);
+    const low = withLast('low', 20);
+    const high = withLast('high', 5);
+    const zero = withLast('zero', null);
+    const idle = withLast('idle', null);
+    const bye = withLast('bye', null, { ByeWeek: week });
+
+    const thisWeek = sortRosterPlayers([idle, low, bye, zero, high], 'weekPoints', undefined, ctx);
+    expect(thisWeek.map(player => player.ID)).toEqual(['high', 'low', 'zero', 'bye', 'idle']);
+
+    const lastWeek = sortRosterPlayers([idle, high, low], 'lastWeekPoints', undefined, ctx);
+    expect(lastWeek.map(player => player.ID)).toEqual(['low', 'high', 'idle']);
+
+    const unknown = sortRosterPlayers([idle, low], 'weekPoints');
+    expect(unknown.map(player => player.ID)).toEqual(['idle', 'low']);
   });
 
   it('groups future players by exact next lock window and keeps the selected sort inside each group', () => {

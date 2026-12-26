@@ -223,7 +223,36 @@ host {
 .dialog-injury {
   word-wrap: break-word;
   line-height: 1.5;
-  text-align: center;
+  text-align: left;
+}
+
+.injury-heading { margin: 12px 0 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .055em; color: #6b7280; }
+/* Current status on one line: coloured chip (same colours as the team injury report) plus description. */
+.injury-current { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 4px 0 8px; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid rgba(148, 163, 184, .32); box-shadow: 0 1px 4px rgba(15, 23, 42, .04); }
+.injury-current--none { color: #64748b; font-size: 13px; }
+.injury-current-text { font-weight: 600; font-size: 14px; }
+.injury-status-chip { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; border: 1px solid #e5e7eb; font-size: 12px; font-weight: 700; white-space: nowrap; background: #f8fafc; color: #475569; }
+.injury-status-chip--out, .injury-status-chip--ir, .injury-status-chip--pup { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.injury-status-chip--doubtful { background: #fff1f2; border-color: #fda4af; color: #be123c; }
+.injury-status-chip--questionable { background: #fefce8; border-color: #fef08a; color: #a16207; }
+.injury-muted { color: #64748b; font-size: 13px; }
+.injury-note { margin-top: 10px; font-size: 12px; }
+.injury-season { margin: 6px 0; summary { cursor: pointer; font-weight: 700; } }
+.injury-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.injury-row {
+  display: grid; grid-template-columns: 42px minmax(120px, 170px) 1fr; gap: 4px 8px;
+  align-items: center; font-size: 13px; padding: 3px 0; border-bottom: 1px solid #f1f5f9;
+}
+.injury-week { font-weight: 700; color: #475569; }
+.injury-state { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; border: 1px solid #e5e7eb; width: fit-content; }
+.injury-state--played { background: #fefce8; border-color: #fde68a; color: #a16207; }
+.injury-state--out { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.injury-state--bye { background: #f8fafc; color: #64748b; }
+.injury-state--unknown { background: #fffbeb; border: 1px dashed var(--lifecycle-review); color: var(--lifecycle-review-fg); }
+@media (max-width: 600px) {
+  .injury-row { grid-template-columns: auto auto 1fr; gap: 0 8px; padding: 3px 0; }
+  .injury-week { white-space: nowrap; min-width: 30px; }
+  .injury-report { grid-column: 3; grid-row: 1; font-size: 12px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* ---------- Links ---------- */
@@ -635,3 +664,21 @@ host {
   margin-left: auto;
   color: #64748b;
 }
+
+button.journey-team--link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+button.journey-team--link:hover .journey-team__name,
+button.journey-team--link:hover .journey-team__abbr { text-decoration: underline; }
+
+.journey-moves-link { color: #3f51b5; text-decoration: none; }
+.journey-moves-link:hover { text-decoration: underline; }
+.journey-review { padding: 1px 8px; border-radius: 999px; font-weight: 800; background: #e5e7eb; color: #4b5563; }
+.journey-review--steal { background: #dcfce7; color: #166534; }
+.journey-review--bust { background: #fee2e2; color: #991b1b; }

@@ -1135,6 +1135,15 @@ decisions:
       frequency, freshness polling and dependency orchestration are technical
       pipeline concerns and must not be encoded as Domain Rules. A later dependency
       DAG may use these boundaries to trigger only the affected derivations.
+      Issue #1618 M2a reserves data-canonical and a dormant Combine partition
+      locator in the existing root owners; no production route, data ownership,
+      persistence or publisher authorization changes in this checkpoint.
+      Since M2b, the dormant Combine locator lives in tools/canonical_routing.py
+      (family routing and Git-tree preflight); canonical_partition_path was removed
+      from tools/data_roots.py.
+      Issue #1618 M3a moved Combine 2024 and M3b the remaining Combine seasons to
+      data-canonical/nfl/combine/<season>.json (first canonical family; the other
+      families stay under data-source until their own approved steps).
       This ADR fixes logical ownership and boundaries, not the final physical
       repository directory names. Existing source-data/**, public/data/**,
       public/requests/**, Metadata.json and fantasy-management/** paths remain valid
@@ -1629,6 +1638,12 @@ decisions:
       source_inputs_refreshed_by_pipeline), and fetcher code merges no longer refresh immediately; pull requests run
       the fetcher tests only. A queued materialization never cancels a running one. The former seven scheduler
       targets and workflows are removed; monitoring has one entry (important, staleness 1800 minutes).
+      Amendment (Issue #1818): retain the one workflow entry and scheduler target, but evaluate job-specific
+      execution paths from actual completed job/attempt and required-step evidence. Each of the six providers
+      and the materializer has independent freshness and failure history; a materialization-only push cannot
+      recover a provider incident. Gate/report and unattributed parent errors retain separate scopes. Manual
+      verified refresh/materialization success may recover the matching path without paging manual failures.
+      The existing isolated snapshot, deduplication and watcher remain; no writer or schedule changes.
     rationale: >
       A dependency chain belongs in one run (ADR-048): one scheduler decision, one retry cycle, one monitoring signal,
       and no push loop between producers and consumer. The productive profile is kept because the chain is short
@@ -2368,6 +2383,14 @@ decisions:
         - Modules with a deep_only case need the marker kept current; the inventory validation checks Fast family registration but not marker coverage.
         - The Fast budget (about 3 minutes per block) and the question whether Deep parts can be extracted as Fast are working rules in ai-guidance ciMaintenance and the architecture review, not gates.
 
+    amendment20261222: >-
+      Issue #1880 K5/K6 (Robert 2026-12-22, finer routing, standard risk, no gate change): .ai-context/manual files are routed per file by their actual
+      test readers (table CONTRACT_ROUTES, evidence guard test) instead of selecting every Fast family; unlisted files stay fail-closed. Semantically benign
+      workflow-YAML edits (top-level name/run-name, checkout fetch-depth, same-action version ref, comments; #1146) select only the tests reading that workflow,
+      mixed changes take the union, everything else including build.yml, scheduler and health workflows, tools/ci_*, the inventory and workflow-schedules.json
+      stays fail-closed. Health snapshot builder and participation source get their own rules. A single-Deep dispatch runs Core plus the chosen category only
+      (Merge Gate mode deep); no nfl_shard input because the Merge Gate parity check needs all NFL matrix jobs. Full Audit only on real cause.
+
   - id: ADR-068
     title: Separate NFL regression suites from production source validation
     status: accepted
@@ -2665,6 +2688,9 @@ decisions:
       writer, write prefix or permission. The PowerShell modules are removed once their test cases exist as Python Fast tests;
       ConvertTo-FgcCanonicalMatchupFacts, Get-MatchupParticipantOrderMap and their helpers stay until section 4 (Weekly Recaps)
       because WeeklyRecapUtils.psm1 uses them. Contract: .ai-context/manual/matchup-context.yaml.
+      Issue #1717 CP10b: the active FantasyGameContext producer carries additive CanonicalLeagueID and ProviderLeagueID from
+      the same canonical season and Decision Windows evidence. Existing PWF and MatchupProjections canonical IDs suffice for
+      their joins; no projection model values or archive shape change. Producer publication precedes frontend cutover.
     rationale: >
       One central implementation lets App and Python consumers share the same facts, restores the layering (product before
       consumer), keeps the clock explicit, aligns the week-final rule with ADR-071 and puts the projection method under the model
@@ -2806,6 +2832,8 @@ decisions:
       Only explicitly hypothetical Trade Simulator rosters and manual legacy
       Exclude scenarios may calculate top-N salary locally, subject to pinned
       parity tests. No independently scheduled writer or backend RPC is added.
+      Issue #1717 CP10b: TeamCapOutlook is not a projection-identity owner. Its temporary Angular identity-witness read is
+      retired only after the active FantasyGameContext identity header is productively delivered (ADR-075 addendum).
     rationale: >
       A static app needs instant exploratory what-if interactions, while real
       salary rules must have a single canonical owner. Explicit freshness
@@ -3119,3 +3147,845 @@ decisions:
           reliably from observed reports alone.
         - New bounded Source and Derived files and one daily workflow require
           monitoring and a reviewed rollback path.
+
+  - id: ADR-089
+    title: Matchup context, Weekly Recaps and TeamCapOutlook become persisted Shared Derived products
+    status: accepted
+    amends: [ADR-063, ADR-075, ADR-079, ADR-086]
+    context: >-
+      ADR-063/086 (Weekly Recaps incl. PlayerAwards), ADR-075 (matchup context incl. MatchupProjections, win probability and the
+      HybridExpected preview of Issue #1451) and ADR-079 (TeamCapOutlook) chose "computed, not persisted" and deliver only App
+      files. Those files carry display fields and no league dimension, cover only the current week or season, and
+      PlayerAwardHistory.json even reads the published past_seasons archives of its own delivery as input (Issue #1571 L3). Chat
+      analyses, Fantasy Management and future consumers cannot read these values neutrally per league with history, and the
+      materialization of the neighbouring products (player-valuation, league-standings, season-statistics, rivalry) still runs
+      inside the *_app_publish.py consumer generators (L4). Robert's target picture of 2026-11-13 is: provide as much as possible as a
+      data product. ADR-073 (lifecycle) and ADR-074 (Decision Windows) stay computed: they depend on the clock and a history of
+      them has hardly any value.
+    decision: >-
+      Robert decided on 2026-11-19 (Issue #1571, all recommendations including the elevated effects). Three persisted Shared Derived
+      products: data-derived/matchup-context/<CanonicalLeagueID>/<Season>/ (Matchups, FantasyGameContext history, and for the running
+      season the current game context and MatchupProjections incl. WinProbability and HybridExpected),
+      data-derived/weekly-recaps/<CanonicalLeagueID>/<Season>.json (incl. PlayerAwards) and
+      data-derived/team-cap-outlook/<CanonicalLeagueID>/<Season>.json. The computed functions stay the single implementation; a
+      product materializer calls them and writes the documents only on a semantic difference (no AsOfUtc inside the files, no
+      timestamp churn). The App files are rendered from the products by the existing consumer generators with an unchanged App
+      contract; an App generator reads no public/data and no own archive as input for a value. The materialization of
+      player-valuation, league-standings, season-statistics, rivalry and the new products is its own step before the consumer
+      generators in the existing workflow chain (products before consumers). Identity is CanonicalLeagueID + Season (+ Week where a
+      file is week-scoped) + the selected model IDs; the models stay chosen per season in data-meta. A document of the running
+      season depends on the clock through the Decision Windows (kickoffs, locks); it is therefore a current snapshot that changes
+      only when an input or a lock boundary changes and is excluded from the clean-root equality check of the restore probe, while
+      every document of a completed season is fully reproducible and is covered by it. Invalidation: any change of the canonical
+      sources, the upstream products (standings, player-week-fantasy, team-week-performance, season-statistics, player-valuation,
+      nfl-games), data-meta model choices or the model versions; the periodic historical pass is the weekly update-transactions run,
+      the current pass is League Live. New write prefixes (data-derived/matchup-context, data-derived/weekly-recaps,
+      data-derived/team-cap-outlook) are added only to the existing writers league-live.yml (current season; the team-cap-outlook
+      steps are fail-soft: the scripts warn and exit 0 on expected input errors, only unexpected exceptions abort; the other new products fail-soft where noted) and update-transactions.yml (history); no new workflow, scheduler target, credential or
+      permission. Rollback: remove the prefix and the materializer call; the App files fall back to the computed functions.
+    rationale: >-
+      A persisted product gives every consumer the same neutral values per league with history, removes the feedback loop of
+      PlayerAwardHistory on its own archives and makes the pipeline order explicit (materialize products, then render consumers).
+      Keeping one implementation in the pure functions avoids a second derivation.
+    consequences:
+      positive:
+        - Chat analyses and Fantasy Management read matchup, recap and cap values neutrally per league with history.
+        - No App generator reads its own output as an input for a value.
+        - HybridExpected (Issue #1451) is part of the product, not only of an App file.
+      negative:
+        - Three more data-derived prefixes in the League Live commit; runtime is measured and documented in Issue #1571.
+        - The running-season documents are current snapshots and not byte-reproducible from a clean root.
+        - Until each step is merged the computed function and the App generator stay the productive path.
+
+  - id: ADR-090
+    title: Playoff odds are an exact 50/50 combinatorial model inside the schedule outlook product
+    status: accepted
+    amends: [ADR-088]
+    context: >-
+      Standings show records but not who can still reach the playoffs. Robert asked on 2026-11-20 (Issue #1588) for the probability of every
+      regular-season place, the probability to reach or miss the playoffs and a strict clinched/eliminated status, purely statistical and
+      dynamic in team count and playoff size, without strength models. Calibrated model-based probabilities remain Issue #1536.
+    decision: >-
+      Robert decided on 2026-11-20 (Issue #1588): the central, league-independent, versioned model playoff-odds-v1 counts every outcome of the
+      open regular-season games exactly under independent 50/50 results (no simulation, no strength, no projection). Equal-record teams share
+      the affected places evenly because future points are unknown; clinched and eliminated are strict (tiebreaks lost / won). After the
+      regular season the official standings-v1 table decides. The model is chosen per season in data-meta (Models.PlayoffOdds) and its output is an
+      additive PlayoffOdds block (with Models.PlayoffOdds) of the existing league-schedule-outlook documents; schedule-outlook-v1 stays immutable and the
+      fingerprint is bumped to version 2 (records and odds model are inputs). No new writer, prefix, workflow or permission; the App file
+      ScheduleOutlook.json passes the block unchanged. If the playoff size is unknown or the exact count exceeds MAX_STATES the block is explicitly
+      unavailable. Contract: .ai-context/manual/league-schedule-outlook.yaml (playoffOdds).
+    rationale: >-
+      Exact counting is cheap for small leagues, explainable and free of model assumptions; keeping it in the outlook product reuses the existing
+      cutoff, fingerprint and publication machinery and lets later strength-based models reuse the same output shape.
+    consequences:
+      positive:
+        - Every consumer reads the same place probabilities, playoff/elimination chances and strict status per outlook cutoff.
+        - Works for any team count and playoff size within the state limit.
+      negative:
+        - The 50/50 view ignores real strength; its numbers are scenario shares, not forecasts.
+        - Large leagues exceed the exact-count limit and show unavailable until the algorithm is improved.
+        - Documents of all seasons are rewritten once by the next full run (fingerprint bump).
+
+  - id: ADR-091
+    title: Strength of schedule is fact-based (points, previous season early on) in schedule-outlook-v2
+    status: accepted
+    amends: [ADR-088]
+    context: >-
+      schedule-outlook-v1 ranked the remaining schedule by RelativeScoringStrength and the projection-based ProjectedBestBallStrength.
+      The projection measure follows the season average of the pregame projection and is sluggish; both are noisy early in the season
+      and unknown at week 0 (Issue #1589, analysis 2026-11-20).
+    decision: >-
+      Robert decided on 2026-11-20 (Issue #1589, k=3 confirmed): a new immutable model schedule-outlook-v2, chosen per season in data-meta.
+      Strength is points per game relative to the league, blended with the same team's previous regular season with weight g/(g+3) for the
+      current season (before game 1 only the previous season; no previous season = null until game 1). The remaining schedule is the mean
+      strength of the remaining opponents over the mean of the other teams (self-exclusion), with classification thresholds inside the model
+      and no displayed rank. No projection is an input. The previous-season base value is read from the persisted season-statistics product
+      (existing owner of RelativeScoringStrength), so season-statistics needs no new field. Reuses the existing league-live and update-transactions
+      writers; no new writer, prefix or permission. Contract: .ai-context/manual/league-schedule-outlook.yaml (strengthOfSchedule).
+    consequences:
+      positive:
+        - Early-season and week-0 schedules are meaningful and explainable; the frontend only displays classes.
+        - K and the bands are model parameters; a better rule is a new version.
+      negative:
+        - Documents of all seasons are rewritten once by the next full run (model switch); the documented v1 rank fields are gone for v2.
+        - Previous-season matching by TeamID assumes stable provider roster IDs across seasons (same convention as all-time standings).
+
+  - id: ADR-092
+    title: NFL Player Availability is a global Shared Derived product, written by the existing Injury Derived job, with a slim App history file
+    status: accepted
+    amends: [ADR-087]
+    context: >-
+      The player-detail Injury tab showed only the current Sleeper status and only for injured players. The historical report product
+      nfl-injuries-v1 (ADR-087, Issue #1421) had no consumer and misses reserve-list periods (in Issue #1584 CP1, 164 player-weeks of the
+      2026 league rosters had NFL reserve status without a report row). A history based on reports alone would mislead, and
+      Fantasy Injury Impact (Issue #1584) needs the same availability evidence per player and week.
+    decision: >-
+      Robert approved on 2026-11-20 (Issue #1590, following the recommendation of the #1584 thread, including the elevated effect of one new
+      Shared Derived write prefix through an existing writer). One consumer-neutral product data-derived/nfl-player-availability/<season>.json,
+      key Season + Week + CanonicalPlayerID, keeps separate evidence fields (observed report from nfl-injuries-v1, NFL roster status and code,
+      participation from snap counts and player stats, game, bye and finality) plus a documented State taxonomy; missing evidence is unknown,
+      never healthy. The population is a report row or roster status RES or PUP. Current status stays exclusively with Sleeper. The product
+      is written by the existing nfl_injuries_derived rebuild-and-retry job (new prefix data-derived/nfl-player-availability, scope
+      nfl-availability-derived); no new workflow, scheduler target, credential or permission. The App file public/data/PlayerInjuryHistory.json
+      is a pure reshaping by tools/player_injury_history_app_publish.py in the existing update-players.yml run (fail-soft, semantic no-op).
+      Consumers read only the product (or the App file), never data-source for this history. Contract: .ai-context/manual/nfl-player-availability.yaml.
+      Rollback: remove the workflow step and the generator call; the product and App file stay as last published or are deleted by a normal commit.
+    rationale: >-
+      Reports, roster status and participation answer different questions; keeping them as separate evidence fields in one shared product
+      serves the player history, Fantasy Injury Impact and chat analyses without a second derivation.
+    consequences:
+      positive:
+        - One availability layer for App, Fantasy Operations and Fantasy Management, reproducible from persisted inputs.
+        - Reserve periods without a report become visible; unknown stays unknown.
+      negative:
+        - The product adds about 44 MB for 2009 to 2026 and a rewritten season file only on a byte difference.
+        - Roster status code meanings are partly unverified and documented with their confidence; the UI shows no label for unknown codes.
+        - Not-played claims need snap coverage (2013 onward) and identity-complete team snap rows, so some games stay unknown.
+    amendment20261122: >-
+      Issue #1610 (Robert 2026-11-22, following the recommendation): version nfl-player-availability-v2 completes the product with a denominator. Same
+      product, path, writer (nfl_injuries_derived) and permissions; no new workflow, scheduler target or prefix (risk standard). Every roster week
+      (status ACT or INA) of a fantasy-position cut (QB, RB, WR, TE, K) from the first season with a roster status column (2016) becomes a record in
+      addition to the report and reserve weeks of all positions and seasons. New separate fields Available (yes, no, unknown) and Played (true, false, null) and the
+      State healthy-scratch. Size measured about 1.6 times v1 (about 71 MB); all positions would be 2.7 times and was not chosen. The App file
+      PlayerInjuryHistory.json keeps its content (generator still publishes only signal weeks; only its Product string follows the version).
+      Rollback: restore the v1 function and rematerialize. Contract: .ai-context/manual/nfl-player-availability.yaml.
+    amendment20261122b: >-
+      Issue #1616 (Robert 2026-11-22): small addendum inside nfl-player-availability-v2 (same product, path, writer and permissions; risk standard, no new
+      workflow). Bye weeks without a roster row become records (State bye, Available unknown, Played null; team from the last roster week before the bye;
+      only a regular-season week of a player attached to a team) and every other non-null NFL roster status (DEV, CUT, RET, SUS, EXE and so on) of the
+      position cut becomes a record (State not-on-active-roster, Available no). Players without any NFL roster row stay without a record and are documented as
+      their own case. Size about +21 percent (71 to 86 MB, measured). The App file PlayerInjuryHistory.json keeps its content (the generator still filters to
+      report or reserve weeks). Rollback: restore the previous function and rematerialize.
+    amendment20261122c: >-
+      Issue #1616 follow-up (Robert 2026-11-22): every record with State bye carries Available bye (explicit not-applicable value, never null or unknown); Played stays null. Same product, writer and permissions; content change only, same size. Rollback: restore the previous function and rematerialize.
+    amendment20261122d: >-
+      Issue #1612 CP5 (Robert 2026-11-22, following the recommendation, after a read-only state diff): version nfl-player-availability-v3 adds the compact nflverse participation
+      Source (ADR-095) as independent positive evidence. Same product, path, writer (nfl_injuries_derived) and permissions; no new workflow, scheduler target or prefix (risk standard).
+      Participation.Plays is added; unknown with at least 1 play becomes played, a not-played with at least 5 plays becomes unknown (participation-conflict), both thresholds are versioned
+      model parameters recorded in Inputs.ParticipationParameters. Measured replay 2016 to 2025: 48 records change (42 unknown to played, 6 not-played to unknown), the record set and all other fields stay equal.
+      Rollback: restore the v2 function and rematerialize. Contract: .ai-context/manual/nfl-player-availability.yaml.
+
+  - id: ADR-093
+    title: Playoff odds use the outlook strength and the points tiebreak (playoff-odds-v2, seeded simulation)
+    status: accepted
+    amends: [ADR-090]
+    context: >-
+      playoff-odds-v1 (ADR-090) counts every open game 50/50 and shares the places of equal-record teams. Both distort: the points tiebreak of
+      standings-v1 decides ties in the real table, and the strength of schedule (ADR-091) was decoupled from the odds (Issue #1607, analysis
+      2026-11-22: a 4-6 team with the second-best points was 46 percent in v1 and about 59 percent with the tiebreak).
+    decision: >-
+      Robert decided on 2026-11-22 (Issue #1607): the immutable model playoff-odds-v2 replaces v1 for all seasons (data-meta Models.PlayoffOdds); the
+      50/50 view is no longer shown. The team strength is not computed in the odds model: it is the RegularSeason.Teams[].Strength.Value that the selected
+      schedule-outlook model computed in the same run (relative to the league average), so a new outlook version flows in without changing the odds.
+      Nothing is hard-coded: the league mean points per team-game and the pooled scoring spread come from the league's own scores up to the cutoff
+      (plus the previous regular season for the spread and before the first game); method parameters (seed 1607, 20000 simulations, digits) are
+      versioned PARAMS. Open games are simulated deterministically with a fixed seed (normal scores around mean times strength); the points count for
+      the standings-v1 tiebreak (win percentage, points for, points against). Single-game win probabilities are the exact normal result. clinched and
+      eliminated stay strictly mathematical (exact win/loss enumeration, every tiebreak lost respectively won). Unknown strength treats every team as equally
+      strong and is marked (StrengthBasis equal-unknown with a reason). The materializer fingerprint becomes version 3 (scored points per week and the
+      previous-season scores are inputs). No new writer, prefix, workflow or permission. Contract: .ai-context/manual/league-schedule-outlook.yaml (playoffOddsV2).
+    rationale: >-
+      Walk-forward backtest over all cutoffs 2024 to 2026 (research/playoff-odds/2026): the Brier score of the playoff field falls from 0.038 (v1) to 0.013
+      (v2) and the single-game Brier from 0.250 to 0.235; the sample is small (two completed seasons), so the result is a tendency, not a calibration.
+    consequences:
+      positive:
+        - Playoff chances follow the same strength as the remaining schedule and the real tiebreak; a strength change updates them automatically.
+        - No fixed spread or league mean; works for any team count and playoff size (no state limit for the probabilities).
+      negative:
+        - Probabilities are Monte Carlo values with about 0.3 percentage points of simulation error (deterministic, not exact).
+        - A team that is mathematically alive can show 0.0 percent; consumers must not round it to a hard zero.
+        - Documents of all seasons are rewritten once by the next full run (model switch and fingerprint bump).
+
+  - id: ADR-094
+    title: The previous season fades out linearly at half of the regular season (schedule-outlook-v3)
+    status: accepted
+    amends: [ADR-091]
+    context: >-
+      schedule-outlook-v2 blends the previous season with weight 1 - g/(g+3), which never reaches zero, so last season keeps
+      shaping strength (and with it the playoff odds of ADR-093) late in the season (Issue #1607, discussion 2026-11-22).
+    decision: >-
+      Robert decided on 2026-11-22 (Issue #1607): a new immutable model schedule-outlook-v3 weights the current season with
+      min(1, g / (R / 2)), R = number of regular-season weeks read from the canonical week structure. Before game 1 only the
+      previous season counts, then the share falls evenly and from half of the regular season on only the current season counts
+      (12 weeks: after week 6, 14 weeks: after week 7). Chosen for all seasons in data-meta; everything else equals v2. Playoff odds
+      and the schedule view take the new strength automatically (Strength.Value). No new writer, prefix, workflow or permission.
+    rationale: >-
+      A clear point in time after which only this season's data counts is easier to explain than an asymptotic blend. The walk-forward
+      backtest (research/playoff-odds/2026) shows no measurable gain on the small sample (playoff-field Brier 0.0143 against 0.0129,
+      single games 0.2353 against 0.2345; better in weeks 1 to 3, slightly worse in weeks 7 to 9), so the choice rests on explainability.
+    consequences:
+      positive:
+        - Late in the season strength and playoff odds reflect only the current season.
+      negative:
+        - On two completed seasons the backtest is marginally worse than k=3; a later data point may justify another version.
+        - Documents of all seasons are rewritten once by the next full run (model switch).
+
+  - id: ADR-095
+    title: nflverse participation is a compact positive-only Source projection, retained without raw bytes
+    status: accepted
+    amends: [ADR-092]
+    context: >-
+      Issue #1612: PFR snap counts miss identity-gapped players; nflverse pbp_participation (GSIS, 2016 onward) independently shows on-field
+      presence (42 of 64 unknown player-games in 2016 to 2025 confirmed, research/nfl-player-availability/2026). The file is CC BY-SA 4.0 and
+      20-50 MB per season, and its absence says nothing about not playing.
+    decision: >-
+      Robert approved on 2026-11-22 (Issue #1612, variant A). The existing full NFL Source sync projects each released season into
+      data-source/nfl/participation/<season>.json (GameID to CanonicalPlayerID to distinct play count, provenance and attribution inside), keeps no raw
+      CSV or Release asset, publishes nothing to public/data and freezes accepted seasons. Absence is never evidence. Changing the availability
+      product to use it is a separate gated step (state diff first). Contract: nfl-source-data.yaml participationContract.
+    consequences:
+      positive:
+        - Independent positive evidence for the availability product at roughly 1 MB per season.
+      negative:
+        - Source plays include no_play entries (no play type), so the consumer needs a documented threshold.
+        - The ShareAlike question for derived facts stays open (documented, not decided).
+
+  - id: ADR-096
+    title: Fantasy Injury Impact is a Shared Derived product with the central model injury-impact-v1
+    status: accepted
+    amends: [ADR-092]
+    context: >-
+      The availability product (ADR-092) says who was injured or absent, but not what the absences cost a team. Issue #1584 asked for the
+      historical Fantasy Injury Impact per team and week; the analysis (CP1 to CP4) fixed the rules and showed the offline numbers.
+    decision: >-
+      Robert approved on 2026-11-22 (Issue #1584 CP5, including the elevated effect of one new write prefix through existing writers). The central,
+      league-independent, versioned model injury-impact-v1 (tools/derived_data_lib/models/injury_impact/v1.py, chosen per season in data-meta
+      Models.InjuryImpact) computes per team and league-scored week: Impact = best lineup of the full roster minus best lineup of the roster without
+      injured and unknown-evidence players, both with the participation-conditional PlayerWeekFantasy projection and the league lineup slots.
+      IR and Taxi players count like any rostered player. Classification comes from the availability State only: played and healthy-scratch are
+      usable; not-played-reported and not-played-reserve are injured; unknown and not-played-unexplained leave the pool and mark unknown evidence;
+      bye, not-on-active-roster and no record are in neither pool and are only counted; any other State fails closed. An injured player without a
+      projection makes the week a lower bound (never zero-filled). Per injured player the single-return value is shown (not additive). Season totals
+      are the sum of the rounded weekly impacts. The product data-derived/team-injury-impact/<CanonicalLeagueID>/<Season>.json (contract
+      .ai-context/manual/team-injury-impact.yaml) carries input digests per week; a PlayerWeekFantasy partition built under other scoring settings makes the
+      week unavailable. It is written by the existing league-live.yml (current season, fail-soft) and update-transactions.yml (history); the App file
+      public/data/InjuryImpact.json is a pure rendering by tools/injury_impact_app_publish.py. No new workflow, credential or permission; no UI yet.
+      The product is outside the restore probe (it depends on the current PlayerWeekFantasy partition). Rollback: remove the prefix and the generator calls.
+    consequences:
+      positive:
+        - One reproducible injury cost per team and week for App, Fantasy Management and chat analyses.
+      negative:
+        - Weeks with missing injured-player projections are lower bounds only.
+        - The App file is about 600 KB; a trimmed delivery is a later UI-driven decision.
+
+  - id: ADR-097
+    title: ESPN kickoff observation may override unscored kickoff times in the canonical NFL schedule, nflverse stays the fallback
+    status: accepted
+    context: >-
+      On 2026-11-22 two Week-11 kickoff times (JAX@NYG, PIT@PHI) were stale in nflverse games.csv since 2026-11-09 while ESPN
+      was correct (Issue #1624). The pipeline reproduced nflverse faithfully, so Decision Windows, lock timing and consumers
+      showed wrong times. A read-only parity check (Issue #1624, step A) now detects such differences.
+    decision: >-
+      Robert approved on 2026-11-22 (Issue #1627, elevated Source-authority and writer-scope change, one PR for snapshot and overlay). Keep nflverse as the only schedule source and add an overlay in the
+      canonical schedule materializer: an independent ESPN observation (new Source Evidence dataset espn.schedule, one
+      scoreboard request per game day, low cadence in the existing nfl-live writer) replaces only the kickoff of a game that
+      is not scored, with a unique ESPN join, a parsable instant and a shift within the versioned maxShiftDays. The result
+      carries TimeSource and the original nflverse time. All other evidence cases keep nflverse. Consumers read only the
+      canonical schedule. Pure function and tests exist (tools/nfl_source_data_lib/schedule_kickoff_overlay.py); the ESPN snapshot
+      is written by the new job espn-schedule of the existing nfl-live.yml (scoreboard per game day, about twice an hour, merge, no timestamps)
+      and applied inside the nflverse schedule materializer; the override is visible in the schedule diagnostics. No new workflow or credential.
+    consequences:
+      positive:
+        - Flex moves reach every consumer within the ESPN observation cadence instead of waiting for nflverse.
+        - The override disappears by itself when nflverse catches up; unchanged data writes nothing.
+      negative:
+        - ESPN is an unofficial API without a stability promise; its terms of use are not reviewed.
+        - A wrong ESPN time overrides a correct nflverse time until the plausibility rule or the next observation corrects it.
+
+  - id: ADR-098
+    title: Fantasy-team identity per season is a Shared Derived product (league-teams) with strictly separated manager and team fields
+    status: accepted
+    context: >-
+      No data product owned the fantasy-team identity per season. Only league-standings and season-statistics carried a season snapshot (TeamName, TeamAvatar, Owner);
+      weekly recaps, matchups, awards, team schedule, drafts and transactions carried IDs only and the App resolved them against the current League.json teams, so older seasons
+      showed today's name and logo. The name and abbreviation rule existed several times (CanonicalLeagueCoreUtils.psm1, a dead copy in TeamUtils.psm1, tools/team_abbreviation.py,
+      tools/league_standings_sources.py) plus a divergent initials fallback in the Angular team-identity component (Issue #774).
+    decision: >-
+      Robert decided on 2026-11-23 (Issue #774, including the elevated effect of one new write prefix through existing writers): a Shared Derived product
+      data-derived/league-teams/<CanonicalLeagueID>.json, one file per league with every season, built from the canonical members and rosters of each season by the single
+      implementation tools/derived_data_lib/league_teams.py (name rule, abbreviation rule unchanged in content). Manager fields (OwnerID, Owner, OwnerAvatar) and fantasy-team
+      fields (TeamName with TeamNameSource, TeamAbbr, TeamAvatar) are strictly separate; there is no mixed Avatar. Season- or week-bound views show the identity of that season,
+      cross-season views (Rivalry, All-Time, Team Detail) the current one; a missing season logo is a neutral default logo at presentation time, never the current logo. The App
+      delivery public/data/TeamSeasons.json and the frontend lookup, the consumer switch and the removal of the duplicate implementations follow in steps 2 to 4 of the issue.
+      Franchise continuity and ownership history stay with Issue #777. The existing writers league-live.yml and update-history.yml write the new prefix; no new workflow, credential
+      or permission. Contract: .ai-context/manual/league-teams.yaml.
+    rationale: >-
+      One owner of the team identity per season removes the current-team lookup of historical views, keeps manager and team identity apart and leaves one rule for name and abbreviation.
+    consequences:
+      positive:
+        - Historical views can show the name and logo of their own season from one product; Angular only looks up (Season, TeamID).
+        - One implementation of the name and abbreviation rule.
+      negative:
+        - Until steps 2 to 4 land the existing consumers and publishers keep their current paths.
+        - Owner changes of a roster inside a season are not represented (snapshot per season).
+
+  - id: ADR-099
+    title: Exact neutral W/T/L playoff scenarios replace strength-weighted odds from the 2026 selection
+    status: accepted
+    amends: [ADR-090, ADR-093]
+    context: >-
+      Issue #1693 identified false certainty in finite Monte Carlo samples and inconsistent independently rounded place shares.
+    decision: >-
+      Robert authorized A1/A2 through production on 2026-11-26. A1 (playoff-odds-v3) is the equally weighted exact reference;
+      A2 (playoff-odds-v4) is selected in nfl-reise 2026, with a fixed global 1 percent tie assumption (not an empirical rate).
+      Earlier seasons preserve their selected immutable v2 model. Before completion only records and remaining pairings determine
+      exact integer place masses; equal records share occupied places. The official standings model resolves completed seasons.
+      The dynamic progress gate and deterministic state/transition limits fail closed. MatchupForecast separately retains analytic
+      strength-based single-game forecasts. Angular displays authoritative exact support and jointly rounded place labels without
+      computing domain probabilities. Existing league-live and update-history publication paths remain unchanged; rollback is
+      metadata selection to v2 and normal regeneration. Release requires real historical source replay, CI and live/no-op checks.
+    consequences:
+      positive:
+        - Mathematical support and status no longer depend on a finite sample.
+        - Existing schedule forecasts and historical model selections remain reproducible.
+      negative:
+        - A2 is a neutral scenario model, not an empirically calibrated team forecast.
+        - Early or computationally excessive cuts explicitly report unavailable odds.
+
+  - id: ADR-100
+    title: Cross-season league records have a dedicated Shared Derived owner
+    status: accepted
+    context: >-
+      The existing BiggestUpsetAllTime is selected by the season statistics App generator.
+      Issue #1672 requires a reusable owner before more All-Time Bests are added.
+    decision: >-
+      Robert approved the bounded league-records migration on 2026-11-27, including the
+      new data-derived/league-records write prefix in the existing League Live and History
+      rebuild-and-retry writers. One versioned document per league contains season coverage,
+      model provenance and season-specific roster identity. V1 preserves the existing minimum
+      pregame probability and earlier season/week tie rule over regular-season source records.
+      Existing published App fields stay unchanged until the first product publication is
+      verified; then App delivery and the compatibility field read the shared product.
+      No new record definition, source acquisition, workflow, permission or trigger is approved.
+    consequences:
+      positive:
+        - A single reusable record owner for App and other consumers.
+        - No domain selection in Angular or new consumer-specific record logic.
+      negative:
+        - Additional small derived document and two existing writer steps.
+        - Incomplete chance coverage remains visible; no claim of all-game coverage.
+
+  - id: ADR-101
+    title: Separate versioned award shadows and code-owned presentation catalogue
+    status: accepted
+    context: >-
+      Issue #1672 C1 and C2a establish fixed compatibility kernels and prove historical scratch parity without changing productive owners.
+    decision: >-
+      Robert approved C2b on 2026-12-04, including only the scoped existing writer additions in workflow-publication.yaml.
+      Separate season and weekly partitions and league histories use season-specific identities and explicit coverage.
+      Season shadow follows materialized standings; weekly shadow follows recap materialization and retains independent TWP winners even without recap coverage.
+      Catalogue delivery is code-owned and additive. No new rule/model selection, consumer cutover or new workflow is authorized.
+      Production activation requires the full validation and independent delta-review gates in Issue #1672; rollback removes calls and new write prefixes without deleting generated evidence.
+    consequences:
+      positive:
+        - Reproducible shared award results with explicit historical identity and coverage.
+        - Existing App behavior remains the comparison baseline until a separately approved consumer migration.
+      negative:
+        - Additional materialization work and temporary parallel persistence require measured live cost and parity checks.
+
+    amendmentC3: >-
+      Issue #1672 C3 moves weekly award selection and cross-season aggregation to weekly-awards;
+      the shared recap core supplies canonical eligibility and selection evidence, then renders the
+      unchanged weekly-recaps compatibility projection from the neutral results. TeamWeekPerformance
+      remains the sole official team-winner owner. Both existing weekly writer scopes and clean-root
+      restore use one prevalidated paired batch. The App history publisher validates central history
+      and occurrence receipts and does not aggregate recaps. No new rule, model, UI schema, scheduler,
+      permission or write prefix. Season awards and records are unchanged. Revert the writer and
+      reader together to roll back; merge requires independent review and full CI/restore evidence.
+
+    amendmentC4: >-
+      Robert authorized the paired season cutover under Issue #1672 D1-D7. League-standings
+      SchemaVersion 2 carries only selected Standings facts, without Awards or the two award-only
+      annotations. Season-awards selects the unchanged configured Awards model once using facts,
+      predecessor and independently cut-off statistics, and owns season results, placement achievements
+      and cross-season history. Standings.json and RequestLeague use the same validated persisted family;
+      reject V1, mixed or missing siblings before App writes. Existing bounded standings writers and
+      clean-root restore run the same chain, without new paths, schedules or permissions. Legacy helpers
+      are explicit parity controls only. Rollback reverts producer and reader together and regenerates
+      through existing writers; no deletion. Independent review, green CI/Full restore and productive
+      readback remain required.
+
+  - id: ADR-102
+    title: Canonical provider mappings are stored sharded per provider behind one loader
+    status: accepted
+    amends: [ADR-025]
+    context: >-
+      data-source/nfl/identities/provider-mappings.json accumulates season-aware mappings and conflicts and reached 98.6 MiB
+      (211,196 mappings, 103 MB with indentation) on main. GitHub rejects files above 100 MiB, so the full NFL Source Sync
+      could materialize but not publish canonical data on 2026-12-04 (push rejected, fail-closed, canonical data stale).
+    decision: >-
+      Robert decided on 2026-12-04 (Issue #1618 follow-up, Source Sync repair) to split the file by provider instead of only
+      compacting it. The logical payload is unchanged: tools/provider_mapping_store.py (single owner) loads and writes
+      data-source/nfl/identities/provider-mappings/_index.json (SchemaVersion, TemporalResolution, Providers, Conflicts,
+      HistoricalResolutionConflicts, HistoricalMappingReconciliations) plus one <Provider>.json shard with that provider's
+      Mappings, in the original order. All readers (identity builder, population resolver, League source, scoring, market
+      identity) call the loader; the canonical materializer writes shards, removes stale shards and deletes the legacy single
+      file in the same write. Having both layouts, foreign shards or unsafe provider names fails closed. The legacy file is only
+      read until the first sharded publication. The one-time data migration is performed by the regular Source Sync, never by
+      hand. The market-observations dependency string keeps the logical legacy name so published derived products are not
+      invalidated. No new writer, workflow, permission or write prefix (data-source/** is already the writer scope).
+    consequences:
+      positive:
+        - No single identity file approaches the repository file limit; the largest shard is about 17 MB.
+        - Diffs and reviews of identity changes touch only the affected provider shard.
+      negative:
+        - Raw JSON readers outside the loader (ad-hoc scripts) must use tools/provider_mapping_store.py.
+        - The index still holds all conflicts; a very large conflict list would need its own sharding later (#1768 re-derives conflicts every run).
+
+  - id: ADR-103
+    title: lifecycle-v2 reports Playoffs from the provider post season or the scored last regular-season week
+    status: accepted
+    amends: [ADR-073]
+    context: >-
+      Sleeper has reported post_season since 2026-12-09, but lifecycle-v1 knows only the provider status playoffs or a scored playoff start week, so
+      League.json and the App showed In-Season for the whole last regular-season week although the regular season was over (Issue #1199 follow-up).
+    decision: >-
+      Robert approved on 2026-12-10 (playoff display thread, package P0, standard risk). A new immutable model lifecycle-v2 equals v1 except that
+      Playoffs also applies when the provider status is playoffs or post_season, or when the last regular-season week (Settings.playoff_week_start minus 1)
+      is scored (LeagueScoredWeek, ADR-071). Provider complete still wins. v1 stays for older seasons; data-meta selects v2 for nfl-reise 2026 by hand.
+      No new writer, prefix or workflow; the League Live run renders the new status with its next tick. Consumers that read Playoffs were checked
+      (Angular overview, timeline, matchups, decision windows, Fantasy Management taxi phase).
+    consequences:
+      positive:
+        - The lifecycle follows the provider and the real end of the regular season.
+      negative:
+        - Trade and waiver fields stay as in v1; only Status and Phase change.
+
+  - id: ADR-104
+    title: Playoff series state and series chance are part of the matchup-context product with win-prob-v2
+    status: accepted
+    amends: [ADR-075, ADR-081, ADR-089]
+    context: >-
+      Playoff rounds of one or two weeks give every leg its own Matchups result, so no product carried the series total, the leader or a chance to advance;
+      win-prob-v1 is per week and ignores the first-leg score in a second leg. The playoff presentation in Overview and Standings needs one neutral source
+      (analysis 2026-12-10, F1 to F6).
+    decision: >-
+      Robert decided on 2026-12-10 (F1 to F4, package P1): the matchup-context product gains the document playoffs.json per season with PlayoffSeries (format,
+      byes, seeds, legs, totals, leader, bracket-fact winners, overall places) and a series chance. The chance is the new immutable model win-prob-v2 (series
+      normal difference over scored legs and current team projections of open legs), chosen per season in data-meta from 2026. Delivery is an additive top-level
+      Playoffs block of Matchups.json and the past_seasons files, rendered from the persisted document. Winner and loser come only from Sleeper bracket facts.
+      Nothing about team count, rounds, weeks per round or byes is hard-coded. No new writer, write prefix, workflow or permission. The draft consequence of the
+      consolation bracket (F5) and the bracket of past seasons in the UI (F6) follow separately. Contract: .ai-context/manual/matchup-context.yaml (playoffSeries).
+    consequences:
+      positive:
+        - One neutral source for series totals and the chance to advance for App, Fantasy Management and chat analyses.
+        - Frontend only displays; seasons on win-prob-v1 stay reproducible.
+      negative:
+        - Open legs use the current team projection, a documented model assumption; the chance is not calibrated.
+        - The running-season document is a current snapshot, not byte-reproducible from a clean root.
+
+  - id: ADR-105
+    title: rivalry-v3 counts a multi-week playoff round as one duel
+    status: accepted
+    amends: [ADR-083, ADR-085]
+    context: >-
+      rivalry-v2 counted every final fantasy matchup, so a playoff round played over two weeks counted as two duels in the head-to-head statistic
+      (side finding of Issue #1837, 2025: ten playoff games instead of five series).
+    decision: >-
+      Robert decided on 2026-12-11: a series is one duel. The immutable model rivalry-v3 (chosen for all seasons in data-meta, Models.Rivalry) takes the
+      playoff series of the matchup-context playoff block (ADR-104) as the unit: a final series counts once with the bracket winner, the series totals as
+      points and its last leg as date; not-final series count nothing yet; final playoff matchups outside every series count individually like in v2.
+      Regular-season counting is unchanged. No new writer, write prefix, workflow or permission; the existing writers publish the new numbers. Contract:
+      .ai-context/manual/league-rivalry.yaml (rivalryV3Active).
+    consequences:
+      positive:
+        - Head-to-head playoff records follow the series, not the number of legs; format changes need no code change.
+      negative:
+        - Playoff records of seasons with multi-week rounds change (2025: 10 games become 5); published Rivalry.json changes once.
+        - A season whose playoff block cannot be built fails closed for the whole product (fail-soft in League Live).
+
+  - id: ADR-106
+    title: Trade review is a Shared Derived product with the central model trade-review-v1, based only on points
+    status: accepted
+    context: >-
+      The Moves page shows trades but not what each side got out of them. Issue #1910 asks for a neutral balance for the managers. Salary and market values are no
+      real value in this league and would mix opinion into the numbers (Robert, 2026-12-20).
+    decision: >-
+      Robert decided on 2026-12-20 (Issue #1910): a persisted Shared Derived product data-derived/league-trade-review/<CanonicalLeagueID>.json, one file per league with every
+      season, computed by the pure function tools/derived_data_lib/trade_review.py and the central, league-independent, versioned model trade-review-v1 (chosen per season in
+      data-meta, Models.TradeReview; all seasons choose the same model). Only points count: Total points (all points while the asset is on the receiving team's canonical matchup
+      roster of a league-scored week) and Starter points, plus rostered and started weeks. Roster membership comes from the canonical matchup rosters through the single loader
+      tools/league_matchup_roster_sources.py (preparation for #1618), the reusable tenure calculation lives in tools/derived_data_lib/roster_tenure.py (later reused by the draft
+      review). Only league-scored weeks (ADR-071) count, playoffs included; a drop ends the chain and a later return never counts. Trade tree for players and picks: when a received asset is traded on, what the
+      team receives for it is added; a package is split by weights (the Total points each given asset scored for the other team afterwards, an open pick weighs 0, all weights 0
+      give equal shares), the full return and the share are stored apart. A pick is open, traded on or drafted (the drafted player counts from the draft). The weekly progression is part
+      of the product ("through week X"). Missing evidence is null, never 0; the product names no winner and no grade. The only input besides the canonical sources are the persisted league-transactions and league-drafts products. The App file and the existing-writer publication follow in a separate, separately approved step (write prefix only in update-history.yml).
+    consequences:
+      positive:
+        - One neutral, reproducible trade balance for App, Fantasy Management and chat analyses; the model choice per season keeps old numbers stable.
+        - The matchup-roster loader and the tenure library are reusable for the draft review.
+      negative:
+        - The point balance follows the weekly shares of a package, so the series of a traded-on asset can move both ways.
+        - A drafted player dropped before his first week and picked up again by the same team counts, because the draft time is not week based (documented limitation).
+
+    amendment20261221: >-
+      Robert decided on 2026-12-21 (Issue #1910): the trade review is a factual account, not a trade evaluation. The package weighting by the points the given assets scored for the
+      trade partner is removed completely. Every side is computed independently; the full return of every follow-up trade counts (also when further assets were added to the package);
+      within one review every acquisition (roster, asset, acquiring transaction) counts once, however many branches lead to it, while the same return counts in every different original
+      review. Aggregated points are the yield of the connected trade chain, not the causal value of the original decision. The correction is finished inside trade-review-v1 (no v2): a narrow,
+      documented exception to the model immutability, limited to this initial product correction (derived-models.yaml, immutability). The product document is SchemaVersion 2 (ShareBasis, Share,
+      Package weights, ReturnTotals, SharedTotals and Onward removed; FollowUps added); the Angular delivery is the only consumer and ignores other versions. No new writer, prefix or workflow.
+
+  - id: ADR-107
+    title: Stuck non-terminal runs are detected from policy thresholds; recovery reuses the bounded retry cycle and is an explicit switch
+    status: accepted
+    amends: [ADR-033, ADR-034, ADR-052]
+    context: >-
+      On 2026-12-07 two runs stayed queued for a week; the scheduler treated them as in-flight for the retained due slot, never dispatched again,
+      and Health stayed healthy (Issue #1890). Normal cancel failed, force-cancel returned 409; the owner recovered by manual dispatch.
+    decision: >-
+      Robert released Issue #1890 on 2026-12-21. A central livenessPolicy in .github/workflow-schedules.json (queuedAfterMinutes, activeAfterMinutes,
+      per-target overrides, recovery mode) defines when a non-terminal run is stuck. The scheduler reports stuck runs in decisions and the Job Summary,
+      and Workflow Health raises the incident type stuck-run from per-status run reads (independent of the recent-run window). Recovery mode alert-only
+      is the default and changes no scheduling behaviour. Mode retry makes a stuck run stop blocking its slot and count as one failed attempt of the
+      existing bounded retry cycle (maxAttempts, backoff, cooldown circuit); no cancellation, deletion, state reset or new writer or workflow.
+      Switching to retry was a separate owner approval because it is the first automatic action taken while an old run still exists; Robert approved it on 2026-12-21 and livenessPolicy.recovery is retry since then (rollback: config value back to alert-only).
+    consequences:
+      positive:
+        - A run stuck for tens of minutes becomes a paged incident instead of silently blocking a target for days.
+        - Thresholds are data; seasonal and game-window targets need no staleness timer for this failure class.
+      negative:
+        - The policy resolution exists in Node and Python and is held equal by tests.
+        - A legitimately very long concurrency wait above the active threshold is reported as stuck until the threshold is tuned.
+
+  - id: ADR-108
+    title: Week 0 and the league week of a transaction are derived once in LeagueTransactions
+    status: accepted
+    amends: [ADR-057, ADR-066]
+    context: >-
+      The provider leg of a transaction (Week) flips only after Monday night and does not distinguish the preseason from week 1; manual rows without a week carried
+      Week 0 as an unknown marker, and Trade Review turned a missing week into Week 0 of an old season (Issue #1943, Issue #1944).
+    decision: >-
+      Robert approved on 2026-12-22 (decisions 1 to 7). LeagueTransactions ContractVersion 3 adds LeagueWeek, WeekPhase and WeekBasis, derived in
+      tools/derived_data_lib/league_week.py from EffectiveAt, the canonical regular-season schedule and the league WeekStructure (details in league-history.yaml leagueWeek).
+      Week stays the provider leg. Before the first regular kickoff is Week 0 (preseason), after the last kickoff of the last league week is post-final (null),
+      a missing schedule gives null with a basis, never 0. The derived value beats the overlay Week; data-meta is untouched. One ordering key replaces consumer-side
+      week arithmetic. The version change is atomic (producer, verifier, readers) and the League Live refresh self-heals stale seasons through the existing
+      writer prefix. No new writer, workflow or permission.
+    consequences:
+      positive:
+        - One central Week 0 for Trade Review, Moves, draft history and later analyses; historically reproducible and independent of the lifecycle status.
+      negative:
+        - Corrections to old canonical seasons block League Live until the weekly run (already true today).
+        - Older consumers must use the new key; only Trade Review (Issue #1944) is switched in the follow-up PR.
+
+  - id: ADR-109
+    title: Best Ball and Median league formats are the model kind league-formats-v1 inside the season-statistics product
+    status: accepted
+    amends: [ADR-082]
+    context: >-
+      Issue #1948 asks for the league table replayed as Best Ball, Median and Best Ball plus Median. TeamWeekPerformance already owns the Best Ball points
+      and season-statistics already owns the weekly game facts; award receipts embed Models.SeasonStats and check season-stats-v1 strictly.
+    decision: >-
+      Robert released the plan on 2026-12-22 (E1 to E5). A new immutable model kind league-formats-v1 (data-meta Models.LeagueFormats, all seasons) computes
+      four modes (Actual, BestBall, Median, BestBallMedian) for the regular season only. Its result is the additive section Formats of season-statistics
+      SchemaVersion 3; Models.SeasonStats stays season-stats-v1 and the format model ID lives in Formats.Model. Awards accept SchemaVersion 2 and 3 and ignore Formats
+      (package P0 first). Ranking by win percentage, points for, points against. A missing TeamWeekPerformance week gives null Best Ball and a Coverage value, never 0
+      and never an error. No new writer, write prefix, workflow or permission; the existing league-live and update-history writers publish the new section.
+    consequences:
+      positive:
+        - One neutral source for alternative table histories for App, Fantasy Management and chat analyses without touching awards or outlook models.
+      negative:
+        - League Records show a one-time SourceSchemaVersion change; the product grows by the Formats section.
+        - Best Ball weeks of old seasons follow later TeamWeekPerformance corrections only with the next update-history run.
+
+    amendment20261222: >-
+      Issue #1948 P6 (Robert 2026-12-22, standard risk): the season-statistics Formats section gains the additive Formats.PlayoffReplay (SchemaVersion 3 stays) from the new immutable
+      model playoff-replay-v1 (data-meta Models.PlayoffReplay, all seasons). It replays the real bracket per mode with teams re-seeded by mode rank, points from TeamWeekPerformance, sum of legs
+      for multi-week rounds, series tie to the better seed (documented assumption), consolation and placement games included for places and draft positions; only after a complete regular season;
+      missing weeks are null with Coverage. league-formats-v1 and awards are unchanged. The section depends additionally on the persisted league-standings product (real seeds) and the canonical brackets.
+      No new writer, write prefix, workflow or permission; the existing league-live and update-history writers publish it. The document grows about 35 percent. Rollback: remove the data-meta key and the section call.
+
+  - id: ADR-110
+    title: Player season points are a Shared Derived product with the central model player-contribution-v1
+    status: accepted
+    context: >-
+      Best-team analyses (Issue #1959) need what every player scored for the league per season split into started, benched and idle points, plus total fantasy points of
+      rostered and free-agent players. TeamWeekPerformance holds only team sums, season-statistics no per-player view; deriving it in a consumer would create a second owner.
+    decision: >-
+      Robert approved the plan on 2026-12-22 (E0 to E9). A new Shared Derived product player-season-points (path data-derived/player-season-points/<CanonicalLeagueID>/<Season>.json)
+      is computed by the pure function tools/derived_data_lib/player_season_points.py with the central, league-independent, versioned model player-contribution-v1. Sleeper-basis points
+      (Scored, NonStarter, Idle) and PlayerWeekFantasy-basis points (Total, free agents) stay apart and the difference is reported as tolerance, audited-explained or unexplained rest.
+      Starters without a matchup are idle points, not scored points; placement and consolation games count as playoff weeks; CustomPoints are not distributed. Package C1 (standard risk)
+      delivers model, function, read-only loader, contract and Fast tests only; it writes nothing. The model is registered under the new registry selection class pre-publication
+      (not selectable, not in KNOWN_MODEL_IDS). Package C2 (elevated: write prefix data-derived/player-season-points for the existing league-live and update-history writers, data-meta model choice,
+      restore gate) needs its own targeted approval. TeamWeekPerformance, season-statistics, trade review and roster tenure stay unchanged.
+    consequences:
+      positive:
+        - One neutral per-player points basis for App, Fantasy Management and chat analyses, reproducible from canonical inputs.
+      negative:
+        - About 2 MB compact per season document; compaction is decided with C2.
+        - The pre-publication model class must be moved to selectable when C2 adds the data-meta choice.
+
+    amendment20261222: >-
+      Issue #1959 package C2 (Robert 2026-12-22, elevated effect, explicitly approved with impact and rollback): the model player-contribution-v1 becomes selectable
+      (data-meta Models.PlayerContribution, all seasons) and the product is written compact with the weekly Rows by the existing writers league-live.yml (running season, fail-soft) and
+      update-history.yml (completed seasons, fail-soft) through tools/derived_data.py materialize; completed seasons are part of the read-only restore probe. Only the path prefix
+      data-derived/player-season-points is added; no new workflow, credential or permission, and a data-derived-only commit triggers no deploy. Rollback: remove the prefix and the call from both workflows.
+
+  - id: ADR-111
+    title: Best teams are a Shared Derived product with the central model best-team-v1
+    status: accepted
+    context: >-
+      Best-team analyses (Issue #1959 package C3) need the lineup of the best players per season from the persisted player-season-points product. A second selection inside a
+      consumer or inside the later award ideas (Issue #1919) would create two owners.
+    decision: >-
+      A new Shared Derived product data-derived/best-teams/<CanonicalLeagueID>/<Season>.json is the sole owner of the best-team selection; award and record ideas read from it.
+      The central, league-independent, versioned model best-team-v1 (data-meta Models.BestTeam, all seasons) selects per metric (ScoredPoints = starters, NonStarterPoints = bench,
+      RosteredPoints = whole roster time on Sleeper basis), scope (league, team) and period (phase regular, playoffs, season; Period.Kind is open for a later week) one main lineup
+      with equal-point swaps per slot, one position per candidate by majority of weekly rows, every slot with an eligible candidate filled (optimizer opt-in fill_slots, default for all
+      other callers unchanged). Inputs are only the persisted player-season-points document (digest and coverage carried) and the league-season slots through the central resolver.
+      Each lineup entry is a membership row with the stable key Season, Period, Scope, roster, Metric, SlotID, player, so counting a player is an aggregation. No all-time best team,
+      no NFL total or free-agent team in v1. The write prefix data-derived/best-teams for the existing writers league-live.yml and update-history.yml is an elevated effect and
+      was approved by Robert on 2026-12-22 (decision card). Rollback: remove the prefix and the materializer call from both workflows.
+    consequences:
+      positive:
+        - One neutral selection for App, Fantasy Management and chat analyses; per-player counts without a second product.
+      negative:
+        - About 200 KB per season document; a best-team sum is not comparable to team totals (CustomPoints are not attributed to players).
+
+    amendment20261224: >-
+      Issue #1959 package C5 P2 (Robert 2026-12-24, release for all of C5): the immutable model best-team-v2 (data-meta Models.BestTeam, all seasons) reproduces every v1
+      selection byte-identically and adds, in the same document, WeekTeams (Team of the Week per league-scored week, started players with a matchup only), Appearances
+      (regular and playoff weeks counted apart, a tie counts as a shared appearance), TeamOfTheYear (real season slots, ranked by regular-season appearances, season starter
+      points as first tiebreak, then shared; ADR-112) and a league history file data-derived/best-teams/<CanonicalLeagueID>/history.json (a pure function of the validated season
+      documents, all-time rankings per position with competition ranks, places per position derived from the season slots). The prefix data-derived/best-teams already exists
+      (approved 2026-12-22), so no new writer, prefix, workflow or permission; App delivery BestTeamsHistory.json by the existing consumer generator. Rollback: select best-team-v1
+      again in data-meta, regenerate, remove the history file and the App file by a normal commit.
+
+  - id: ADR-112
+    title: Aggregate season and all-time awards count weekly wins, season values only break ties
+    status: accepted
+    context: >-
+      The Hall of Fame redesign (Issue #1959 C5) adds Manager of the Season, Coach of the Season, Team of the Year and an
+      all-time team. A season sum of points favours the deepest roster every year, while weekly results are easier to follow
+      and leave room for surprises. A probe over 2024 to 2026 showed Coach of the Season by season efficiency and by weekly
+      Best Coach wins differ, while both stay comprehensible.
+    decision: >-
+      Robert decided on 2026-12-24 that every aggregate award or selection over a season or all time ranks by how often a
+      subject won or appeared in a weekly result of the regular season. The season value of the same metric is only the first
+      tiebreak, after that the award is shared. Playoff weeks are counted separately. The rule applies to managers, teams and
+      players and to future awards (Issue #1919). Weekly winners stay with their existing owners (team-week-performance,
+      weekly-awards, best-teams week selections). Team of the Year uses the real lineup slots of its season, filled by
+      regular-season appearances in the team of the week; the all-time team uses a fixed display form chosen in the frontend.
+      Existing season awards with their own definitions and statistics views are not affected. Contract:
+      .ai-context/manual/league-awards.yaml (aggregateAwardPrinciple).
+    consequences:
+      positive:
+        - One explainable counting rule across all Hall of Fame sections and future awards.
+      negative:
+        - Weekly counts tie more often than point sums, so the tiebreak and shared results must be shown.
+
+    amendmentC5P4: >-
+      Issue #1959 C5 package P4 (Robert 2026-12-24, release up to UI acceptance): the new immutable model awards-v4 adds Manager of the Season and Coach of the Season
+      by ADR-112 (most regular-season weekly wins, season value only as tiebreak, then shared) from the persisted team-week-performance partitions; chosen for all seasons
+      in data-meta by hand. The fixed model manager-history-v1 adds per-manager (OwnerID) aggregations to the season and weekly histories. Receipts: season sibling
+      projection award-history-occurrences-coverage-v3. No new writer, workflow, permission or write prefix. Rollback: data-meta back to awards-v3 and regenerate.
+
+  - id: ADR-113
+    title: Canonical NFL and League facts live under data-canonical, enforced by three Fast gates
+    status: accepted
+    amends: [ADR-037, ADR-038]
+    context: >-
+      Issue #1618 moved every NFL family, the League facts and the identities from data-source to data-canonical (M3a to M4c-4). Without enforcement a consumer
+      could read provider evidence or a second writer could appear, and a path filter could silently run empty after a move.
+    decision: >-
+      Robert released all steps of #1618 on 2026-12-23. data-canonical is the physical root of canonical facts; data-source keeps provider evidence and sync metadata only.
+      Path owners (tools/canonical_routing.py, tools/provider_mapping_store.py, tools/data_roots.py league_source_dir) are the only place that spells a family route and fail closed on a
+      wrong or double route. Three Fast gates keep this stable: the family-owner gate (literal path baseline), the consumer role gate (consumers read data-derived and data-meta through loaders; direct reads of data-canonical or data-source
+      are documented exceptions in source-of-truth-matrix.yaml consumerRoleGate that may only shrink, follow-up Issue 2021) and the multi-writer heuristic (every writer of a family is listed, undetected writers are named).
+      Limits are documented in each test: function-level co-occurrence, Python only for the writer gate, PowerShell and Node covered by the literal gate. Legacy routes (RouteMode LEGACY/TRANSITION, LEAGUES_ROUTE_LEGACY) stay only for replays of
+      fixed old commits; a fourth Fast gate (M5-4, test_canonical_legacy_retirement_gate.py) pins every production routing to CANONICAL, forbids legacy modes outside canonical_routing and data_roots, requires the legacy provider-mappings file and data-source/leagues to be absent and parses every manual contract. The role gate's exception list may only shrink; ADR-037/038 and the migrationGuardrails of architecture.yaml remain the layering reference. No new workflow, writer, permission or write prefix. Rollback of a family is a reverse-move PR from the latest accepted canonical bytes.
+    consequences:
+      positive:
+        - A new reader, writer or path spelling outside the owners fails in the Fast lane instead of surfacing in a live run.
+      negative:
+        - Exceptions need a documented entry; the writer gate is a heuristic, not a data-flow proof.
+    amendment20261226: >-
+      Issue #2021 (Robert, decision card 2026-12-25, critical gate change): the consumer role gate gets a closed producerRole (source-of-truth-matrix.yaml consumerRoleGate.producerRole)
+      for exactly three Python materializer drivers (tools/players_app_publish.py, tools/player_week_fantasy_refresh.py, tools/league_live_derived_refresh.py). They orchestrate Shared Derived
+      materializers and may read canonical facts through path owners and source loaders, so they are no longer exception entries. PowerShell delivery adapters and Fantasy Management scripts are
+      not part of the role. The list is pinned by test_consumer_role_gate.py; a new member needs a new approval. Rollback: remove the role and restore the three exception entries.
+
+
+  - id: ADR-114
+    title: Player display references are a Shared Derived product (league-player-refs)
+    status: accepted
+    context: >-
+      Consumer generators (best teams, weekly recap award history, league history) resolved player names, pictures and Sleeper IDs themselves from canonical
+      identities, profiles and the Sleeper snapshot, so they stayed exceptions of the consumer role gate (Issue #2021).
+    decision: >-
+      A persisted product data-derived/league-player-refs/<CanonicalLeagueID>.json (one file per league, all seasons) holds the references of every Sleeper player in the
+      canonical matchups plus a person index. It is written by the existing writers league-live.yml and update-history.yml (new write prefix, elevated effect, release by the
+      Opus reviewer under Robert's delegation for #2021), materialized before the consumers. Consumers read it through the read-free PlayerRefsIndex; best_teams_app_publish
+      and the weekly-recaps award history switch in this step, league_history_app_publish follows with its sources. Rollback: remove the prefix and the materializer call from both
+      workflows and restore the direct resolver in the two generators.
+    consequences:
+      positive:
+        - One implementation of the reference resolution; publishers read only data-derived products.
+      negative:
+        - The product depends on identities and profiles and must be rematerialized when they change; the League Live run adds a short step.
+
+  - id: ADR-115
+    title: Draft review is a Shared Derived product with the central model draft-review-v1
+    status: accepted
+    context: >-
+      The Drafts page shows who was picked where but not whether a pick paid off. Issue #2030 asks for a neutral review per pick (Steal or Bust inside the position
+      group of the same draft) as a data product that App, Fantasy Management and chat analyses can read; awards (Issue #1919) may build on it later.
+    decision: >-
+      Robert decided on 2026-12-25 (Issue #2030, twelve decisions): a persisted Shared Derived product data-derived/league-draft-review/<CanonicalLeagueID>.json, one file per
+      league over all seasons, computed by the pure function tools/derived_data_lib/draft_review.py and the central, league-independent, versioned model draft-review-v1
+      (chosen per season in data-meta, Models.DraftReview). Performance is measured like the player ranking (points per potential game and per game played, competition
+      rank of the mean of both ranks) inside the picks of the same draft and position; value and thresholds are model parameters; cumulative since the draft season with a per-season
+      history, early until the draft season is complete; points of the drafting team (basis B) come from the canonical matchup rosters without a trade tree. No grade, no winner. PR 1 (standard risk)
+      delivers model, function, materializer, contract and Fast tests and writes nothing; the write prefix data-derived/league-draft-review for the existing writer update-history.yml and the
+      App file DraftReview.json are an elevated effect and need Robert's targeted approval (PR 2). Contract: .ai-context/manual/league-draft-review.yaml.
+    consequences:
+      positive:
+        - One neutral, reproducible draft review for App, Fantasy Management and chat analyses; a model choice per season keeps old numbers stable.
+      negative:
+        - The mark follows the performance so far; a short evidence window is flagged early and a pick can change its mark later.
+        - Basis B ends with the first trade or drop and does not follow what the trade partner made of the player (see the trade review).
+
+  - id: ADR-116
+    title: The player ID bridge (CanonicalPlayerID to Sleeper ID) is a Shared Derived product
+    status: accepted
+    context: >-
+      The PlayerWeekFantasy App publisher and the matchup-context materializer built the bridge from the canonical identities and the Sleeper platform
+      snapshot themselves, which kept them on the consumer-role-gate exception list (Issue #2021). The league-player-refs product covers only players in
+      matchup rosters, not free agents that PlayerWeekFantasy also contains.
+    decision: >-
+      A persisted product data-derived/player-id-bridge/<CanonicalLeagueID>.json holds the active CanonicalPlayerID to Sleeper player_id mapping (identical for
+      every league, per-league file for uniform wiring) with the SHA-256 of its two canonical inputs. It is written by the existing writers league-live.yml and
+      update-history.yml through tools/derived_data.py materialize before the consumers (new write prefix, elevated effect, release by the Opus reviewer under
+      Robert's delegation for #2021). The builder logic and its fail-closed checks are unchanged. Rollback: remove the prefix and the materializer call from both
+      workflows and restore the direct bridge in player_week_fantasy_view.load_sleeper_keyed_view.
+    consequences:
+      positive:
+        - Publishers read only data-derived products; one implementation of the bridge.
+      negative:
+        - A changed identity reaches the consumers only after the next materialization (at most one League Live tick).
+
+  - id: ADR-117
+    title: The lifecycle inputs are a Shared Derived product (league-lifecycle-facts); the lifecycle stays a pure function
+    status: accepted
+    amends: [ADR-073]
+    context: >-
+      The Fantasy Management wrapper resolved the lifecycle through tools/derived_data_lib/league_lifecycle.py, which reads canonical league source, week finality and the
+      canonical NFL schedule directly. That kept the wrapper on the consumer-role-gate exception list (Issue #2021).
+    decision: >-
+      Issue #2021, release by the Opus reviewer under Robert's delegation (elevated effect: new write prefix). A persisted product
+      data-derived/league-lifecycle-facts/<CanonicalLeagueID>/<Season>.json holds only the time-independent inputs: provider status, league settings, LeagueScoredWeek, LastLeagueWeek and the
+      regular-season games (Week, key, KickoffUtc, Final) with the SHA-256 of the league source. Drafts are read from the league-drafts product; cap deadline, buffer and the lifecycle model
+      choice are read from data-meta at read time, so a data-meta change needs no rematerialization. The model function (ADR-073) is unchanged and takes the clock as input; the new read-free reader
+      tools/derived_data_lib/league_lifecycle_facts.py resolves it from the product. Equivalence with the canonical loader is pinned by tools/tests/test_league_lifecycle_facts.py across many instants
+      (cap deadline, kickoffs, draft start, with one second offsets). The existing writers league-live.yml (all current seasons, every tick) and update-history.yml (all seasons) write the product
+      fail-closed in their rebuild-and-retry commits, byte difference only. RequestLeague and the other producers keep league_lifecycle.load_facts. Rollback: remove the prefix and the materializer call from both
+      workflows and restore resolve_lifecycle in the Fantasy Management wrapper.
+    consequences:
+      positive:
+        - The Fantasy Management wrapper reads only data-derived products and data-meta.
+      negative:
+        - A change of finality or kickoff reaches Fantasy Management with the next League Live tick (at most about ten minutes).
+
+  - id: ADR-118
+    title: Members and rosters per league season are a Shared Derived product (league-rosters)
+    status: accepted
+    context: >-
+      Fantasy Management ownership (canonical_league_ownership.py) read canonical members.json and rosters.json directly, which kept it on the consumer-role-gate exception list (Issue #2021).
+    decision: >-
+      Issue #2021, release by the Opus reviewer under Robert's delegation (elevated effect: new write prefix). A persisted product data-derived/league-rosters/<CanonicalLeagueID>/<Season>.json holds, in a narrow
+      documented field list, the members (CanonicalLeagueMemberID, DisplayName, Sleeper ProviderUserID) and rosters (CanonicalLeagueRosterID, member, ProviderOwnerUserID, ProviderRosterID, Players, Reserve, Taxi, Starters as Sleeper
+      player IDs); extraction is fail-closed (exactly one Sleeper mapping, no duplicate IDs). League settings stay in the league-teams SeasonIndex, team identity in league-teams. The existing writers league-live.yml (current seasons)
+      and update-history.yml (all seasons) write it in their rebuild-and-retry commits, byte difference only. Equivalence is pinned: the ownership snapshot from the product equals the one from canonical members and rosters for every season.
+      Rollback: remove the prefix and the materializer call from both workflows and restore the canonical read.
+    consequences:
+      positive:
+        - The ownership basis of Fantasy Management reads only data-derived products and data-meta.
+      negative:
+        - A roster change reaches Fantasy Management with the next League Live tick (at most about ten minutes).
+
+  - id: ADR-119
+    title: The player population of the running season is a Shared Derived product (league-player-population)
+    status: accepted
+    context: >-
+      Fantasy Management player inputs (canonical_player_inputs.py) built the population itself from the current Sleeper snapshot, canonical season and weekly rosters, the NFL draft,
+      player profiles and league rosters, which kept them on the consumer-role-gate exception list (Issue #2021).
+    decision: >-
+      Issue #2021, release by the Opus reviewer under Robert's delegation (elevated effect: new write prefix). A persisted product data-derived/league-player-population/<CanonicalLeagueID>/<Season>.json
+      stores the unchanged output of tools/players_population.build_population (ADR-043): no second membership rule, no identity resolution. The basis is the CURRENT Sleeper snapshot (field SnapshotBasis),
+      so only the running season is written (league-live.yml, --scope current); update-history.yml never writes it and history/all scopes are rejected. The document carries SHA-256 digests of every input read
+      (snapshot, identities, provider mappings, profiles, league rosters, season and weekly rosters, draft) and no clock, age or timestamp (BirthDate yes, Age no). It is excluded from the clean-root probe
+      (it depends on the current snapshot) and carried by the Fast rebuild-equals-persisted test and the equivalence test against the league-rosters product. Fantasy Management reads it through the read-free
+      reader tools/derived_data_lib/league_player_population.py. Rollback: remove the prefix and the materializer call from league-live.yml and restore build_population in canonical_player_inputs.py.
+    consequences:
+      positive:
+        - The Fantasy Management player inputs read only data-derived products and data-meta.
+      negative:
+        - A snapshot or roster change reaches Fantasy Management with the next League Live tick (at most about ten minutes); the file is about 0.8 MB and changes whenever the snapshot changes.
+
+  - id: ADR-120
+    title: NFL roster membership of the running season is a Shared Derived product (nfl-roster-membership)
+    status: accepted
+    context: >-
+      Fantasy Management population inputs (canonical_nfl_membership.py, build_player_signal_dataset.py) read the canonical NFL season roster and weekly roster families directly, which kept them on the consumer-role-gate exception list (Issue #2021).
+    decision: >-
+      Issue #2021, release by the Opus reviewer under Robert's delegation (elevated effect: new write prefix). A persisted product data-derived/nfl-roster-membership/<Season>.json stores the sorted CanonicalPlayerID sets of the season roster, the latest weekly roster and all weekly rosters of the running season, with SHA-256 input digests; no Sleeper IDs, no identity resolution, no clock. The existing nfl_games_derived job of sync-nfl-source-data.yml writes it after full Source runs only, through tools/rebuild_and_publish.py (scope nfl-roster-membership), byte difference only. The reader has no previous-season fallback. The two population audits keep a documented diagnostic canonical read (canonical_nfl_membership_audit.py). Rollback: remove the prefix and the workflow step and restore the canonical read in canonical_nfl_membership.py.
+    consequences:
+      positive:
+        - The Fantasy Management player signal dataset reads only data-derived products.
+      negative:
+        - Membership follows the daily full Source run, not each canonical write; the product is outside the restore probe.
+
+  - id: ADR-121
+    title: League core (league metadata, team base, playoff brackets) is a Shared Derived product (league-core)
+    status: accepted
+    context: >-
+      RequestLeague.ps1 read canonical league.json, members.json, rosters.json and the bracket files through CanonicalLeagueCoreUtils.psm1 and CanonicalPlayoffUtils.psm1, which kept both on the consumer-role-gate exception list (Issue #2058).
+    decision: >-
+      Issue #2058, elevated effect (new write prefix), approved by Robert on 2026-12-26 by choosing option A on the decision card. A persisted product data-derived/league-core/<CanonicalLeagueID>/<Season>.json holds the league fields and settings, the team base and the current brackets, extracted fail-closed. The existing writers league-live.yml (current seasons, every tick) and update-history.yml (all seasons) write it in their rebuild-and-retry commits, byte difference only, before the consumers. tools/league_core.py joins it with league-rosters and league-teams for RequestLeague (the League.json contract is unchanged); the two PowerShell modules and their exceptions are removed. Rollback: remove the prefix and the materializer call from both workflows and restore the two modules from git history.
+    consequences:
+      positive:
+        - RequestLeague reads only data-derived products; the consumer gate lost its last two ps-delivery-adapter exceptions.
+      negative:
+        - A canonical league change reaches League.json with the next League Live tick after the materialization (at most about ten minutes).

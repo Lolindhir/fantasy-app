@@ -1,4 +1,5 @@
-name: APP • Data • Standings
+name: App • Standings
+run-name: "${{ format('App • Standings · {0}', github.event_name == 'repository_dispatch' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event_name) }}"
 
 on:
   repository_dispatch:
@@ -11,10 +12,11 @@ permissions:
 
 jobs:
   update:
+    name: Publish Standings
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
@@ -25,18 +27,23 @@ jobs:
           --scope standings
           --path public/data
           --path data-derived/league-standings
+          --path data-derived/season-awards
           --
-          python3 tools/league_standings_app_publish.py write
+          bash -euo pipefail -c
+          'python3 tools/derived_data.py materialize --product league-standings > /dev/null &&
+          python3 tools/awards_materialize.py --product season-awards --scope all --write &&
+          python3 tools/league_standings_app_publish.py write &&
+          python3 tools/award_catalog_app_publish.py write'
 
   # Run the same weekly scheduler tick as Standings, but in a separate job
   # so historical PWF failures never suppress the original App Standings build.
   historical_pwf:
-    name: Weekly finalized PlayerWeekFantasy
+    name: Historical PlayerWeekFantasy
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout latest repository inputs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
@@ -61,12 +68,12 @@ jobs:
   # Official Sleeper-scored awards are independent of the NFL/PWF scoring
   # publisher: a missing or divergent NFL stat cannot suppress league awards.
   historical_twp:
-    name: Weekly finalized TeamWeekPerformance
+    name: Historical TeamWeekPerformance
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout latest canonical league inputs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
           token: ${{ secrets.PAT_PUSH }}
