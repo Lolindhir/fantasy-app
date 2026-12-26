@@ -7,6 +7,7 @@ import {
   getDraftPickRoundCounts
 } from '../../../shared/utils/draft-capital.util';
 import { getDraftRoundColor, getDraftStatusClass } from '../../../shared/utils/draft-ui.util';
+import { sizedPlayerPicture } from '../../../shared/utils/player-picture.util';
 import type {
   CompactOwnerPickGroupViewModel,
   CurrentOwnerPickGroupViewModel,
@@ -149,7 +150,10 @@ function createPickViewModel(
     isPicked: pick.Status === 'Picked' || !!pick.PlayerName || !!historical?.Name || !!selectedPlayer,
     selectedPlayerName,
     selectedPlayerPosition: historical ? historical.Position ?? undefined : selectedPlayer?.Position,
-    selectedPlayer
+    selectedPlayer,
+    selectedPlayerReference: historical && pick.PlayerID && selectedPlayerName
+      ? { ID: pick.PlayerID, Name: selectedPlayerName, Position: historical.Position, Picture: sizedPlayerPicture(historical.Picture) }
+      : undefined
   };
 }
 
