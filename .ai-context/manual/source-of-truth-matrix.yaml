@@ -2763,7 +2763,7 @@ consumerRoleGate:
     fantasy-management/_ai/scripts/audit_player_signal_population_relevance.py:
       category: fm-canonical-read
       reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
-      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
+      removal: "Removed together with canonical_nfl_membership_audit.py: when a Shared Derived product carries Name and Position per NFL roster entry and the audit reads it, or when the audit is retired."
     fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py:
       category: fm-canonical-read
       reason: "Diagnostic reader of the two population audits; they need names, positions and the previous season from the canonical roster rows, which the nfl-roster-membership product (CanonicalPlayerID sets only) does not carry."
