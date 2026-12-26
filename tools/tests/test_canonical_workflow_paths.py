@@ -52,7 +52,6 @@ class CanonicalWorkflowPathTests(unittest.TestCase):
             ("scheduler.yml", "-d data-canonical/nfl/schedules && -d data-canonical/nfl/game-finality"),
             ("workflow-health-snapshot.yml", "-d data-canonical/nfl/schedules"),
             ("odds-refresh.yml", "data-canonical/nfl/schedule-odds"),
-            ("update-games.yml", "data-canonical/nfl/game-finality"),
             ("league-live.yml", "/data-canonical/nfl/schedules/"),
         ):
             with self.subTest(workflow=name):
@@ -73,14 +72,10 @@ class CanonicalWorkflowPathTests(unittest.TestCase):
             self.assertIn(f"scheduleDir: 'data-canonical/nfl'", _text("tools/nfl-game-window.cjs"))
             if family != "schedule-odds":  # the scheduler reads only schedules and game-finality
                 self.assertIn(f"'{family}'", _text("tools/nfl-game-window.cjs"))
-        ps = [p for p in (REPO / "public/requests").rglob("*.psm1")
-              if p.stem in ("CanonicalScheduleUtils", "GameFinalityUtils", "NflScheduleUtils")]
-        self.assertEqual(3, len(ps))
-        for path in ps:
+        # Issue #2058: the PowerShell schedule/finality modules are retired; no PowerShell file names the family routes any more.
+        for path in (REPO / "public/requests").rglob("*.ps*1"):
             text = path.read_text(encoding="utf-8")
-            self.assertIn("Get-DataCanonicalRoot", text, path.name)
             self.assertNotRegex(text, r"data-source/nfl/(schedules|game-finality|schedule-odds)", path.name)
-            self.assertNotRegex(text, r"Get-DataSourceRoot[^\n]*(schedules|game-finality|schedule-odds)", path.name)
 
     def test_scoped_schedule_write_sets_are_scope_bound(self):
         guard = _text("tools/nfl_source_data_lib/publication_legacy.sh")
@@ -91,7 +86,7 @@ class CanonicalWorkflowPathTests(unittest.TestCase):
 class LeagueFamilyWorkflowPathTests(unittest.TestCase):
     """#1618 M4b-4: the League facts live under data-canonical/leagues; every workflow names that route."""
 
-    WORKFLOWS = ("sync-league-source-data.yml", "nfl-live.yml", "update-games.yml", "sync-nfl-source-data.yml",
+    WORKFLOWS = ("sync-league-source-data.yml", "nfl-live.yml", "sync-nfl-source-data.yml",
                  "league-live.yml", "sync-nfl-player-availability.yml")
 
     def test_no_workflow_names_the_legacy_league_route(self):
@@ -239,14 +234,13 @@ class M4c1TeamsParticipationInjuriesTests(unittest.TestCase):
     def test_no_active_text_names_the_legacy_teams_file(self):
         targets = list((REPO / ".github" / "workflows").glob("*.yml")) + [
             REPO / "tools" / "nfl_source_data_lib" / "publication_legacy.sh",
-            REPO / "public" / "requests" / "utils" / "general" / "NflTeamRegistryUtils.psm1",
             REPO / "fantasy-management" / "_ai" / "kicker-weekly-research-config.json"]
         for path in targets:
             with self.subTest(path=path.name):
                 self.assertNotIn("data-source/nfl/teams.json", path.read_text(encoding="utf-8"))
 
     def test_sparse_checkouts_that_need_the_team_registry_name_the_canonical_file(self):
-        for name in ("update-games.yml", "sync-league-source-data.yml", "sync-nfl-source-data.yml"):
+        for name in ("sync-league-source-data.yml", "sync-nfl-source-data.yml"):
             with self.subTest(workflow=name):
                 self.assertIn("/data-canonical/nfl/teams.json", _text(f".github/workflows/{name}"))
 

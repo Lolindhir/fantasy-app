@@ -183,7 +183,7 @@ matrix:
       - game identity
       - final scores when published by schedule dataset
     durableCanonicalPrimary: nflverse schedules
-    currentRuntimePrimary: data-canonical/nfl/schedules/<season>.json plus game-finality/<season>.json consumed by CanonicalScheduleUtils.psm1::Get-CanonicalAppSchedule in RequestSchedule.ps1 (#347 G2, renamed in G4); kickoff is Eastern local time converted with the IANA zone America/New_York
+    currentRuntimePrimary: data-canonical/nfl/schedules/<season>.json plus game-finality/<season>.json consumed through the persisted nfl-games product by tools/schedule_archive.py::build_schedule (Issue #2058) (Schedule.json since #347 G2/G4, rendered by Python since Issue #2058); kickoff is Eastern local time converted with the IANA zone America/New_York
     secondary: none-required
     fallback:
       - none; a missing or inconsistent canonical schedule fails closed and the last published Schedule.json stays
@@ -205,7 +205,7 @@ matrix:
       - explicit Final state
       - derived all-games-final week closure
     durableCanonicalPrimary: nflverse released-games evidence normalized by canonical game_id
-    currentRuntimePrimary: data-canonical/nfl/game-finality/<season>.json consumed by CanonicalScheduleUtils.psm1 in RequestSchedule.ps1
+    currentRuntimePrimary: data-canonical/nfl/game-finality/<season>.json consumed (through the persisted nfl-games product) by tools/schedule_archive.py write-current for Schedule.json (Issue #2058)
     secondary:
       - nflverse schedules own canonical game identity, game type and final score fields
     fallback:
@@ -635,9 +635,7 @@ repositoryEvidence:
   - .github/workflows/nfl-live.yml
   - .github/workflows/update-games.yml
   - tools/players_app_publish.py
-  - public/requests/RequestSchedule.ps1
-  - public/requests/utils/general/GameFinalityUtils.psm1
-  - public/requests/utils/general/CanonicalScheduleUtils.psm1
+  - tools/schedule_archive.py
 
 nextArchitectureStep: >
   Phase 1 data-source is accepted, #447 migrated current Final truth plus live
@@ -1091,19 +1089,10 @@ consumerReadClassification:
       note: 'Point-in-time salary analysis; population and season inputs come from tools/players_population.py and the PlayerValuation product (Issue #1226 step 1), League/Transactions remain published read models; not a recurring pipeline consumer.'
     # RequestLeague.ps1 consumes shared LeagueDrafts products through
     # TeamDraftPickUtils.psm1::Get-LeagueDraftsProduct (#1263 C7); no App Drafts read.
-    public/requests/RequestTeams.ps1:
-      reads:
-        legacy:Teams: app-output-owner
-      note: 'Writes Teams.json from the canonical NFL team registry (F3c).'
     public/requests/utils/general/AvatarUtils.psm1:
       reads:
         provider:sleeper: display-link-construction
       note: 'Builds an avatar CDN URL string; performs no fetch.'
-    public/requests/utils/general/CanonicalScheduleUtils.psm1:
-      reads:
-        provider:cbssports: display-link-construction
-        provider:espn: display-link-construction
-      note: 'Builds boxscore link strings from canonical provider game IDs; performs no fetch.'
     public/requests/utils/general/FileUtils.psm1:
       reads:
         legacy:DecisionWindows: app-config-path-owner
@@ -1261,6 +1250,11 @@ consumerReadClassification:
         legacy:LeagueRecords: app-output-owner
         legacy:Timestamps: app-output-owner
       note: 'ADR-100, #1672: renders LeagueRecords.json from persisted Shared Derived league-records only; existing App output and timestamps are used solely for semantic no-op delivery.'
+    tools/teams_app_publish.py:
+      reads:
+        legacy:Teams: app-output-owner
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of Teams.json (Issue #2058, replaces RequestTeams.ps1). write renders the App NFL team list from the NFL team registry carried by the persisted Shared Derived product league-teams (SeasonIndex NflTeams, a delivery copy; the owner stays teams.json), only on a semantic difference. It reads the existing App file only to detect that difference and updates the Teams key of Timestamps.json (app-output-owner).'
     tools/team_seasons_app_publish.py:
       reads:
         legacy:TeamSeasons: app-output-owner
@@ -1293,7 +1287,8 @@ consumerReadClassification:
       reads:
         legacy:past_seasons: app-output-owner
         legacy:Schedule: validation-shadow
-      note: 'Consumer generator of the past-season Schedule archives (ADR-058, Issue #999 step 7b). Facts come from the persisted nfl-games product (carries schedule and finality since Issue #2021) and the league-teams season index (current season, NFL team registry); compare-current compares the generator with the published Schedule.json (validation-shadow, never an input). The boxscore links are built from canonical provider game IDs; no fetch.'
+        legacy:Timestamps: app-output-owner
+      note: 'Consumer generator of the past-season Schedule archives (ADR-058, Issue #999 step 7b). Facts come from the persisted nfl-games product (carries schedule and finality since Issue #2021) and the league-teams season index (current season, NFL team registry); compare-current compares the generator with the published Schedule.json (validation-shadow, never an input); since Issue #2058 write-current also renders Schedule.json itself and stamps its own Timestamps key (app-output-owner). The boxscore links are built from canonical provider game IDs; no fetch.'
     tools/derived_data_lib/nfl_schedule_games.py:
       reads:
         provider:cbssports: display-link-construction
@@ -2091,7 +2086,7 @@ sourceFamilyCoverageAudit: {
         "league-finality-to-standings"
       ],
       "evidenceFiles": [
-        "public/requests/utils/general/CanonicalScheduleUtils.psm1",
+        "tools/schedule_archive.py",
         "tools/player_valuation_sources.py"
       ],
       "supported": "Canonical REG schedule supplies Bye Weeks and league finality inputs.",
@@ -2107,7 +2102,7 @@ sourceFamilyCoverageAudit: {
       "evidenceFiles": [
         "tools/nfl_source_data_lib/finality_materialize.py",
         "tools/derived_data_lib/week_finality.py",
-        "public/requests/RequestSchedule.ps1"
+        "tools/schedule_archive.py"
       ],
       "supported": "Canonical game finality contributes week-scoped finality and league lifecycle.",
       "remaining": "Direct Schedule and nfl-games publication, invalidations and canceled/postponed semantics need full consumer tracing."
@@ -2118,7 +2113,7 @@ sourceFamilyCoverageAudit: {
       "edgeIds": [],
       "evidenceFiles": [
         "tools/players_game_history.py",
-        "public/requests/RequestSchedule.ps1"
+        "tools/schedule_archive.py"
       ],
       "supported": "Legacy Tank01 boxscore Games.json publisher is retired under #347 G4; game history now uses canonical NFL facts.",
       "remaining": "Continue scanning for dormant legacy uses; retirement is not proof that all files in the repository are audited."
@@ -2780,22 +2775,6 @@ consumerRoleGate:
       category: config-path-owner
       reason: "ConfigUtils owns the technical data-root paths (Get-DataSourceRoot, Get-DataCanonicalRoot); it reads no data."
       removal: "Permanent: single PowerShell root owner (ADR-003, #788)."
-    public/requests/utils/general/CanonicalScheduleUtils.psm1:
-      category: ps-delivery-adapter
-      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
-    public/requests/utils/general/GameFinalityUtils.psm1:
-      category: ps-delivery-adapter
-      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
-    public/requests/utils/general/NflScheduleUtils.psm1:
-      category: ps-delivery-adapter
-      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
-    public/requests/utils/general/NflTeamRegistryUtils.psm1:
-      category: ps-delivery-adapter
-      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
     public/requests/utils/league/CanonicalLeagueCoreUtils.psm1:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."

@@ -30,20 +30,17 @@ jobs:
           sparse-checkout: |
             /.github/
             /tools/
-            /public/requests/
             /public/data/
             /data-meta/
-            /data-canonical/leagues/
-            /data-canonical/nfl/teams.json
-            /data-canonical/nfl/schedules/
-            /data-canonical/nfl/game-finality/
+            /data-derived/nfl-games/
+            /data-derived/league-teams/
 
       - name: Verify sparse inputs (fall back to a complete checkout)
         shell: bash
         run: |
           set -euo pipefail
           missing=0
-          for path in tools/rebuild_and_publish.py public/requests/RequestSchedule.ps1 data-meta data-canonical/leagues data-canonical/nfl/schedules data-canonical/nfl/game-finality data-canonical/nfl/teams.json public/data/Schedule.json public/data/Timestamps.json; do
+          for path in tools/rebuild_and_publish.py tools/schedule_archive.py data-meta data-derived/nfl-games data-derived/league-teams public/data/Schedule.json public/data/Timestamps.json; do
             [[ -e "$path" ]] || { echo "::warning::Missing Games sparse input: $path"; missing=1; }
           done
           if (( missing != 0 )); then
@@ -59,4 +56,4 @@ jobs:
           --scope games
           --path public/data
           --
-          pwsh ./public/requests/RequestSchedule.ps1
+          python3 tools/schedule_archive.py write-current

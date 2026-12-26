@@ -959,7 +959,7 @@ class ConsumerReadClassificationTest(unittest.TestCase):
         fns = sleeper_functions(REPO_ROOT)
         registry = load_registry()
         found = scan_repository(REPO_ROOT)
-        path = "public/requests/RequestTeams.ps1"
+        path = "tools/teams_app_publish.py"
         self.assertIn(path, found)
         extra = scan_text(path, "Get-Content https://api.sleeper.app/v1/players/nfl", names, fns)
         found[path] = found[path] | extra
