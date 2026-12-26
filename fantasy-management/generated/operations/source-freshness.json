@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "dataset_id": "source-freshness-gate",
-  "generated_at": "2026-12-26T04:14:53.625253Z",
+  "generated_at": "2026-12-26T04:23:10.418515Z",
   "berlin_date": "2026-12-26",
   "timezone": "Europe/Berlin",
   "domain_context": {
@@ -34,7 +34,7 @@
         "reason": "phase_policy:regular_season",
         "runtime_status": "active_degraded",
         "execution_allowed": true,
-        "no_event_conclusion_allowed": false
+        "no_event_conclusion_allowed": true
       },
       {
         "id": "kicker-daily-monitoring",
@@ -43,7 +43,7 @@
         "reason": "phase_policy:regular_season",
         "runtime_status": "active_degraded",
         "execution_allowed": true,
-        "no_event_conclusion_allowed": false
+        "no_event_conclusion_allowed": true
       }
     ],
     "required_module_ids": [
@@ -61,42 +61,25 @@
   },
   "population": {
     "source_count": 6,
-    "fresh_count": 0,
-    "stale_count": 6,
+    "fresh_count": 5,
+    "stale_count": 0,
     "missing_count": 0,
     "failed_count": 0,
     "invalid_count": 0,
-    "unusable_count": 0
+    "unusable_count": 1
   },
   "overall_status": "degraded",
   "monitoring": {
     "decision": "proceed_degraded",
     "allowed": true,
-    "no_event_conclusion_allowed": false,
+    "no_event_conclusion_allowed": true,
     "unfresh_source_ids": [
-      "fantasypros",
-      "fantasycalc",
-      "fantasy-football-calculator",
-      "fftoday",
-      "cbs-sports",
-      "sleeper-trending"
+      "fantasy-football-calculator"
     ],
     "blocking_source_ids": [],
-    "no_event_blocking_source_ids": [
-      "fantasypros",
-      "fantasycalc",
-      "fftoday",
-      "cbs-sports",
-      "sleeper-trending"
-    ],
+    "no_event_blocking_source_ids": [],
     "affected_signal_families": [
-      "dynasty_market",
-      "dynasty_ranking",
-      "external_activity",
-      "redraft_adp",
-      "redraft_market",
-      "redraft_ranking",
-      "season_projection"
+      "redraft_adp"
     ]
   },
   "sources": [
@@ -111,10 +94,10 @@
         "dynasty_ranking",
         "redraft_ranking"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-25T04:21:58.531886Z",
-      "age_minutes": 1432.92,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2026-12-26T04:22:01.223016Z",
+      "age_minutes": 1.15,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -129,10 +112,10 @@
         "dynasty_market",
         "redraft_market"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-25T04:21:56.145357Z",
-      "age_minutes": 1432.96,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2026-12-26T04:22:00.178332Z",
+      "age_minutes": 1.17,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -146,18 +129,33 @@
       "affected_signal_families": [
         "redraft_adp"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-25T04:22:04.515513Z",
-      "age_minutes": 1432.82,
+      "status": "unusable",
+      "reason": "successful_refresh_unusable_observations",
+      "checked_at": "2026-12-26T04:21:58.621591Z",
+      "age_minutes": 1.2,
       "content_changed": false,
       "trigger": "repository_dispatch",
       "quality_observation": {
-        "sha256": "6dffcd81b650f7727d20260292dc229bce15726d26e19f95b6934e2b647c0183",
-        "checked_at": "2026-12-25T04:22:02.988442Z"
+        "sha256": "90fcc9279bce52c9cac850b252f9b5723f85ed4f592c02dd724c990e849c75fd",
+        "checked_at": "2026-12-26T04:21:56.954534Z"
       },
-      "refresh_status": "stale",
-      "quality_status": "not_evaluated"
+      "refresh_status": "fresh",
+      "quality_status": "unusable",
+      "quality_checked_at": "2026-12-26T04:21:56.954534Z",
+      "quality_datasets": {
+        "redraft-ppr-8-team": {
+          "usable": false,
+          "coverage_status": "usable",
+          "sample_age_status": "stale",
+          "sample_age_days": 102
+        },
+        "redraft-2qb-10-team": {
+          "usable": false,
+          "coverage_status": "usable",
+          "sample_age_status": "stale",
+          "sample_age_days": 82
+        }
+      }
     },
     {
       "id": "fftoday",
@@ -169,10 +167,10 @@
       "affected_signal_families": [
         "season_projection"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-25T04:21:52.421334Z",
-      "age_minutes": 1433.02,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2026-12-26T04:22:02.667380Z",
+      "age_minutes": 1.13,
       "content_changed": false,
       "trigger": "repository_dispatch"
     },
@@ -186,10 +184,10 @@
       "affected_signal_families": [
         "season_projection"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-25T04:22:07.480309Z",
-      "age_minutes": 1432.77,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2026-12-26T04:22:07.533812Z",
+      "age_minutes": 1.05,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -203,10 +201,10 @@
       "affected_signal_families": [
         "external_activity"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-25T04:22:10.110113Z",
-      "age_minutes": 1432.73,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2026-12-26T04:21:58.459557Z",
+      "age_minutes": 1.2,
       "content_changed": true,
       "trigger": "repository_dispatch"
     }
