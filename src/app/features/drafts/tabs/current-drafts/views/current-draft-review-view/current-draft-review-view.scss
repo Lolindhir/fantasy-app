@@ -96,15 +96,53 @@
 .review-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-left: 64px;
+  gap: 10px;
+  padding: 10px 0 2px 64px;
+  border-top: 1px solid #e5e7eb;
   font-size: 0.8rem;
   color: #1f2937;
 }
 
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+
+  strong { font-size: 1.05rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  span { color: #6b7280; font-size: 0.68rem; font-weight: 700; line-height: 1.2; }
+}
+
+.fact-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.fact {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef0f4;
+  color: #4b5563;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.team-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.team-label { color: #6b7280; font-size: 0.72rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.03em; }
+.team-pts { font-weight: 900; font-variant-numeric: tabular-nums; small { color: #6b7280; font-weight: 700; } }
+.trade-link { margin-left: auto; font-weight: 800; }
+.season-label { align-self: center; color: #6b7280; font-size: 0.72rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.03em; }
+
 .muted { color: #6b7280; font-size: 0.76rem; }
 
-.season-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.season-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
 .season-chip {
   padding: 2px 8px;

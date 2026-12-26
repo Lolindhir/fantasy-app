@@ -13,6 +13,8 @@
         <div class="review-player">
           @if (entry.item.selectedPlayer) {
             <app-draft-pick-player-card [playerIdentity]="entry.item.selectedPlayer" />
+          } @else if (entry.item.selectedPlayerReference) {
+            <app-draft-pick-player-card [reference]="entry.item.selectedPlayerReference" />
           } @else if (entry.item.isPicked) {
             <span class="open-pick-cell">{{ entry.item.selectedPlayerName }}</span>
           } @else {
@@ -50,25 +52,36 @@
         @if (isOpen(entry.item.pick.PickKey)) {
           <div class="review-body">
             @if (!row.note) {
-              <span>{{ row.totalPoints ?? '–' }} pts since draft · {{ row.perPotentialGame ?? '–' }} per possible game · {{ row.perGamePlayed ?? '–' }} per game played</span>
-              <span class="muted">
-                @if (row.gamesText) { {{ row.gamesText }} · }
-                @if (row.horizon) { {{ row.horizon }} · }
-                {{ row.overallText }}@if (row.early) { · early }
-              </span>
+              <div class="stat-grid">
+                <div class="stat"><strong>{{ row.totalPoints ?? '–' }}</strong><span>pts since draft</span></div>
+                <div class="stat"><strong>{{ row.perPotentialGame ?? '–' }}</strong><span>per possible game</span></div>
+                <div class="stat"><strong>{{ row.perGamePlayed ?? '–' }}</strong><span>per game played</span></div>
+              </div>
+              <div class="fact-row">
+                @if (row.gamesText) { <span class="fact">{{ row.gamesText }}</span> }
+                @if (row.horizon) { <span class="fact">{{ row.horizon }}</span> }
+                <span class="fact">{{ row.overallText }}</span>
+                @if (row.early) { <span class="fact">early</span> }
+              </div>
             } @else {
-              <span class="muted">{{ row.note }} · {{ row.overallText }}</span>
+              <div class="fact-row">
+                <span class="fact">{{ row.note }}</span>
+                <span class="fact">{{ row.overallText }}</span>
+              </div>
             }
-            <span>
-              For {{ entry.item.currentOwner.abbr }}:
-              @if (row.teamPoints) { {{ row.teamPoints }} pts{{ row.teamStarterPoints ? ' (' + row.teamStarterPoints + ' as starter)' : '' }} · }
+            <div class="team-line">
+              <span class="team-label">For {{ entry.item.currentOwner.abbr }}</span>
+              @if (row.teamPoints) {
+                <span class="team-pts">{{ row.teamPoints }} pts@if (row.teamStarterPoints) { <small>({{ row.teamStarterPoints }} as starter)</small> }</span>
+              }
               <span class="muted">{{ row.fateText }}</span>
               @if (row.tradedTransactionId) {
-                · <a [routerLink]="['/moves']" [queryParams]="tradeLink(row)">Trade review</a>
+                <a class="trade-link" [routerLink]="['/moves']" [queryParams]="tradeLink(row)">Trade review</a>
               }
-            </span>
+            </div>
             @if (row.history.length > 0) {
               <div class="season-chips">
+                <span class="season-label">By season</span>
                 @for (h of row.history; track h.season) {
                   <span class="season-chip" [class.steal]="h.mark === 'steal'" [class.bust]="h.mark === 'bust'">{{ h.season }} {{ h.text }}</span>
                 }
