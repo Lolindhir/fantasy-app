@@ -3976,3 +3976,16 @@ decisions:
         - The Fantasy Management player signal dataset reads only data-derived products.
       negative:
         - Membership follows the daily full Source run, not each canonical write; the product is outside the restore probe.
+
+  - id: ADR-121
+    title: League core (league metadata, team base, playoff brackets) is a Shared Derived product (league-core)
+    status: accepted
+    context: >-
+      RequestLeague.ps1 read canonical league.json, members.json, rosters.json and the bracket files through CanonicalLeagueCoreUtils.psm1 and CanonicalPlayoffUtils.psm1, which kept both on the consumer-role-gate exception list (Issue #2058).
+    decision: >-
+      Issue #2058, elevated effect (new write prefix), approved by Robert on 2026-12-26 by choosing option A on the decision card. A persisted product data-derived/league-core/<CanonicalLeagueID>/<Season>.json holds the league fields and settings, the team base and the current brackets, extracted fail-closed. The existing writers league-live.yml (current seasons, every tick) and update-history.yml (all seasons) write it in their rebuild-and-retry commits, byte difference only, before the consumers. tools/league_core.py joins it with league-rosters and league-teams for RequestLeague (the League.json contract is unchanged); the two PowerShell modules and their exceptions are removed. Rollback: remove the prefix and the materializer call from both workflows and restore the two modules from git history.
+    consequences:
+      positive:
+        - RequestLeague reads only data-derived products; the consumer gate lost its last two ps-delivery-adapter exceptions.
+      negative:
+        - A canonical league change reaches League.json with the next League Live tick after the materialization (at most about ten minutes).

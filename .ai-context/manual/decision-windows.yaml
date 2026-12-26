@@ -65,7 +65,7 @@ inputs:
     fields: Settings.leg through the lifecycle (LineupWeek), RosterPositions (starting slots), Status
   rosters:
     path: data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/rosters.json (Players, Starters, Reserve, Taxi with Sleeper provider mappings) and members/roster mapping for the FantasyTeamID (ProviderRosterID)
-    note: The same canonical rosters RequestLeague.ps1 uses for League.json Teams[] (Get-CanonicalCurrentTeamsForLeague).
+    note: The same canonical rosters RequestLeague.ps1 uses for League.json Teams[] (now the league-rosters and league-core products, tools/league_core.py).
   nflSchedule:
     path: data-canonical/nfl/schedules/<season>.json plus data-canonical/nfl/game-finality/<season>.json (the inputs of the data-derived/nfl-games product)
     use: Kickoff, game week, teams and Final status per regular-season game, with the App game ID (tools/derived_data_lib/nfl_schedule_canonical.py build_schedule, proven equal to Schedule.json).

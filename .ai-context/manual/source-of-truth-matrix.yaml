@@ -2775,14 +2775,6 @@ consumerRoleGate:
       category: config-path-owner
       reason: "ConfigUtils owns the technical data-root paths (Get-DataSourceRoot, Get-DataCanonicalRoot); it reads no data."
       removal: "Permanent: single PowerShell root owner (ADR-003, #788)."
-    public/requests/utils/league/CanonicalLeagueCoreUtils.psm1:
-      category: ps-delivery-adapter
-      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
-    public/requests/utils/league/CanonicalPlayoffUtils.psm1:
-      category: ps-delivery-adapter
-      reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
-      removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, tracked in Issue #2058) and the PowerShell readers are retired."
     fantasy-management/_ai/scripts/resolve_weekly_review_trigger.py:
       category: fm-sync-witness
       reason: "Fantasy Management Weekly Review trigger reads the source-owned full-refresh witness (data-source/_sync/league-refresh-witnesses, state feedback of the full League Source sync, id league-full-refresh-evidence). A witness is sync-process evidence, not a fact of any Shared Derived product, so a product replacement would only copy it."

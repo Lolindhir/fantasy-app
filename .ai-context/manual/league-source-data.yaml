@@ -357,7 +357,7 @@ productiveAcceptance:
     transactionsAndDrafts: canonical-active
     currentLeagueCoreScope: productive-freshness-scheduled
     currentLeagueCoreConsumer: canonical-active / RequestLeague League+Teams core
-    currentPlayoffBracketConsumer: canonical-active / RequestLeague Get-CanonicalCurrentPlayoffs
+    currentPlayoffBracketConsumer: canonical-active / RequestLeague Get-LeagueCoreProduct (league-core product, ADR-121)
     currentMatchupConsumer: canonical-active / RequestLeague Get-CanonicalCurrentMatchupLoad
     consumerReadClassification: >
       Complete per-file classification of every App, Fantasy Management and tooling
@@ -459,7 +459,7 @@ phase2TargetedFreshnessScopes:
       members.json and rosters.json. The canonical winners/losers bracket contract
       preserves unresolved advancement routing through Team1Source/Team2Source, and
       RequestLeague now consumes that canonical bracket source productively through
-      Get-CanonicalCurrentPlayoffs while preserving the public League.json::Playoffs
+      Get-LeagueCoreProduct (league-core product) while preserving the public League.json::Playoffs
       shape. RequestLeague also consumes the active current-matchup score/player
       evidence productively through Get-CanonicalCurrentMatchupLoad while preserving
       the existing Matchups/FantasyGameContext public contracts.
@@ -691,7 +691,7 @@ phase1BInventory:
     currentMechanism: >
       Der Legacy-App-Pfad Get-LeaguesRecursive (Sleeper-Rekursion ueber previous_league_id)
       wurde im #347-K1-Folgeschritt entfernt; die Draft-Historie liest die Saisonliste jetzt
-      aus Get-CanonicalLeagueSeasonLeagues (data-canonical/leagues/<CanonicalLeagueID>/seasons).
+      aus dem Season-Manifest (data-canonical/leagues/<CanonicalLeagueID>/seasons; der frühere PowerShell-Helper Get-CanonicalLeagueSeasonLeagues ist mit ADR-121 entfallen).
       Der akzeptierte Source-
       Layer nutzt dieselbe Provider-Evidenz unabhaengig davon fuer persistente
       Lineage-Discovery und Canonical-Mappings.
