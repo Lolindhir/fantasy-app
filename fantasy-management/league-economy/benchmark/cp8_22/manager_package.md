@@ -12,6 +12,10 @@ Alle Zahlen aus eingefrorener CP8.22-Evidenz, 206 tatsächliche Spieler, 2026/27
 
 Robert bestätigte den Aufbau und beauftragte ausschließlich Hauptpapier und Anlage A: mehr Herleitung im Hauptpapier, 2 % des Vorjahres-Caps mit absoluten Mio.-Beispielen (10,82 bei 540,80; 8,58 bei tatsächlichem 2026-Anker), Top25 als Budgetmaßstab ohne Faktor-/Altvarianten-Exkurs, und Zusammenhang zwischen vollem Kaderpricing und ganzjähriger Disziplin. Heute wirkt die Durchsetzung am jährlichen Stichtag; danach ist erneutes Überziehen ohne neue Schuld möglich. Freier Cap Space wie bei DennisLACards bietet daher nur begrenzten finanziellen Vorteil beim weiteren Zugriff auf Spieler. Die vorgeschlagene marginale Überzugsschuld schafft einen ganzjährigen Unterschied ohne hartes Add-Verbot. Kein neuer Regelparameter, keine neue Simulation. B–E bleiben byte-identisch als Einzel-PDFs; ebenfalls vollständige visuelle und Textgleichheit in der reproduzierten Gesamtdatei.
 
+## Kompakte Einstiegsseite und vereinheitlichte Darstellung (26.12.2026)
+
+Hauptpapier: neues einseitiges textuelles Kurzbriefing vor den vier inhaltlich unveränderten Seiten, mit Regelpaket, Zielsetzung und gemeinsamer Entscheidung. Anlagen B–E: überholte Rookie-Maxima und Cap-Faktoren aus der managerorientierten Darstellung entfernt; historische Evidenz weiterhin als solche dokumentiert und in den ursprünglichen CP-Berichten reproduzierbar. Der Potenzexponent 3,5 ist Teil der weiterhin gültigen Gehaltskurve, keine Prozentangabe. Anlage A bleibt exakt unverändert. Kein neuer Regelparameter; keine neue Simulation.
+
 ## Reproduktion
 
 Im CP8.22-Verzeichnis, Python 3, reportlab, pypdf, DejaVu Sans/Serif (Linux):
@@ -24,14 +28,12 @@ Die PDFs werden erzeugt, nicht als binäre Kopie im Forschungsbranch gespeichert
 
 | Datei | Seiten | Bytes | SHA256 |
 |---|---:|---:|---|
-| 00_Salary-Reform_2027-2028_Gesamtpaket.pdf | 58 | 554646 | 78f8c1936cf56e9abfd20c2bf489f9eb866f4c3aab9fe02efd5a0db3fb112d44 |
-| 01_Hauptpapier_Salary-Reform.pdf | 4 | 77172 | 498ba41444dbe6207db0450b1e07b2f61ecaa563d7fe70a4a4092494176f8303 |
+| 00_Salary-Reform_2027-2028_Gesamtpaket.pdf | 59 | 556521 | c9e651929e2930827f5329a932c58d81a3b88eab77627b4448c826e1beb8f2ab |
+| 01_Hauptpapier_Salary-Reform.pdf | 5 | 79993 | 5a4d1d54f0698e43d29a579990503b62ffce9807b03d0b58ae4840215f3c3333 |
 | 02_Anlage_A_Regelentwurf.pdf | 14 | 102090 | 0fa84d53063b4587e31247feb0d8b1ccb2ad270a0b79a101c79fee5313d6f96e |
-| 03_Anlage_B_Sechs_Kader.pdf | 21 | 135026 | f93bc38b601bd43688b2557847894e3a0ed8a7164ece161d59af1bb2f7f8dedc |
-| 04_Anlage_C_Strategiebeispiele.pdf | 6 | 80484 | 214687006f4356da480684d9217e0f7fa2d86246c4c8bfe9b3c26e4605ec278c |
-| 05_Anlage_D_Forschungsbericht.pdf | 7 | 82587 | 9a4d6146c23bfea539719591c3ab2423dcfe27fd5d5a3126d1b5407991d71cf8 |
-| 06_Anlage_E_Technische_Regelspezifikation.pdf | 6 | 80995 | 188dc4adb33c9c519ad2038a6780d03208667980228669d1693d9eeb2b8c5a2c |
+| 03_Anlage_B_Sechs_Kader.pdf | 21 | 134997 | 3961ed33695b01d89703bb27b4dc8a5acab96f867d5f293b31d7f71235a5b891 |
+| 04_Anlage_C_Strategiebeispiele.pdf | 6 | 80076 | a77ad79218223c2fcef72c341defc5c06c7add51bf8e20c2a966f3619a11e035 |
+| 05_Anlage_D_Forschungsbericht.pdf | 7 | 82473 | 98080ea39dcaac01e5badf4adfce5cee584524309e4ded81b45505d5339034a7 |
+| 06_Anlage_E_Technische_Regelspezifikation.pdf | 6 | 80600 | 607a3bc2925dfddd26c63551a532ddd9095d0164c94f995c3112326b073e24b7 |
 
-Validiert: 58 Gesamtseiten, sechs Einzelmodule; alle 206 Namen in Anlage B extrahiert, visuelle Rasterprüfung sämtlicher Seiten in Einzelmodulen, Tabellenumbrüche korrigiert, Deckblatt-/Footer-Datum einheitlich. Drive-Dateien an bestehenden IDs aktualisiert; keine Freigaben verändert.
-
-Nachschärfung: weiterhin 58 Seiten, nur 00/01/02 ersetzt. Alle Seiten von Hauptpapier und A visuell geprüft; alte 3,5-%-/0,9-Faktor-Verweise dort entfernt; B–E Einzeldateien exakt unverändert, gleiche Datei-IDs in Drive.
+Validiert: 59 Gesamtseiten, sechs Einzelmodule. Anlage A byte-identisch zur vorherigen Fassung, bisherige Hauptpapierseiten inhaltlich unverändert. Unveränderte historische Modelle mit originalen Annahmen bleiben im Forschungsarchiv. Keine Änderung an Ligaregeln oder Freigaben.
