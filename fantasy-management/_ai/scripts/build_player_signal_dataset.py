@@ -30,6 +30,7 @@ from operations_team_display import enrich_from_members  # noqa: E402
 from canonical_league_ownership import (  # noqa: E402
     CanonicalOwnershipError,
     build_canonical_ownership_snapshot,
+    league_product_paths,
     resolve_current_canonical_season,
 )
 
@@ -402,32 +403,18 @@ def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None
     activity_by_player, activity_metadata = activity_index(external_signal_document)
 
     external_signal_timestamp = external_signal_document.get("generated_at") if isinstance(external_signal_document, dict) else None
-    canonical_league_root = (
-        root
-        / "data-canonical"
-        / "leagues"
-        / canonical_league_id
+    product_paths = league_product_paths(
+        root, canonical_league_id=canonical_league_id, season=canonical_season
     )
-    canonical_season_root = canonical_league_root / "seasons" / str(canonical_season)
     input_sources = [
         ops.source_file(
-            "canonical_league_manifest",
-            canonical_league_root / "manifest.json",
+            "league_teams_product",
+            product_paths["league_teams_product"],
             root,
         ),
         ops.source_file(
-            "canonical_league",
-            canonical_season_root / "league.json",
-            root,
-        ),
-        ops.source_file(
-            "canonical_league_members",
-            canonical_season_root / "members.json",
-            root,
-        ),
-        ops.source_file(
-            "canonical_league_rosters",
-            canonical_season_root / "rosters.json",
+            "league_rosters_product",
+            product_paths["league_rosters_product"],
             root,
         ),
         # Do not attribute the App Players publication instant to unrelated

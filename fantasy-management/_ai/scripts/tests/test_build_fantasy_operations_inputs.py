@@ -233,8 +233,8 @@ class FantasyOperationsInputsTests(unittest.TestCase):
             self.assertTrue(receiver["is_starter"])
             source_ids = {source["id"] for source in data["sources"]}
             self.assertNotIn("league_display", source_ids)
-            self.assertIn("canonical_league_manifest", source_ids)
-            self.assertIn("canonical_league_rosters", source_ids)
+            self.assertIn("league_teams_product", source_ids)
+            self.assertIn("league_rosters_product", source_ids)
             self.assertIn("canonical_player_identities", source_ids)
             self.assertIn("canonical_sleeper_players", source_ids)
 

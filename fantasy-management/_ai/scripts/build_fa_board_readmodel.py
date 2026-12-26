@@ -36,6 +36,8 @@ from canonical_league_lifecycle import LeagueLifecycleUnavailable, resolve_lifec
 from canonical_league_ownership import (
     CanonicalOwnershipError,
     build_canonical_ownership_snapshot,
+    league_product_paths,
+    load_league_rules,
     resolve_current_canonical_season,
 )
 from operations_team_display import enrich_from_members  # noqa: E402
@@ -156,27 +158,12 @@ def validate_player_signals(source: Any) -> dict[str, Any]:
     return source
 
 
-def load_canonical_league_rules(path: Path, league_id: str, season: int) -> dict[str, Any]:
-    """Fail closed on missing or mismatched canonical rule/capacity evidence."""
-    league = load_json(path)
-    if not isinstance(league, dict):
-        raise FaBoardMaterializationError("Canonical league rules must be an object")
-    if league.get("CanonicalLeagueID") != league_id or league.get("Season") != season:
-        raise FaBoardMaterializationError("Canonical league rules identity or season mismatch")
-    positions = league.get("RosterPositions")
-    if (not isinstance(positions, list) or not positions
-            or any(not isinstance(pos, str) or not pos.strip() for pos in positions)):
-        raise FaBoardMaterializationError("Canonical league RosterPositions must be a non-empty string array")
-    settings = league.get("Settings")
-    if not isinstance(settings, dict):
-        raise FaBoardMaterializationError("Canonical league Settings must be an object")
-    for key in ("taxi_slots", "reserve_slots"):
-        value = settings.get(key)
-        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-            raise FaBoardMaterializationError(
-                f"Canonical league Settings.{key} must be a non-negative integer"
-            )
-    return league
+def load_canonical_league_rules(root: Path, league_id: str, season: int) -> dict[str, Any]:
+    """Fail closed on missing or mismatched league rule/capacity evidence (league-teams SeasonIndex)."""
+    try:
+        return load_league_rules(root, canonical_league_id=league_id, season=season)
+    except CanonicalOwnershipError as exc:
+        raise FaBoardMaterializationError(str(exc)) from exc
 
 
 def build_league_state(
@@ -676,12 +663,8 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
             root,
             canonical_league_id=canonical_league_id,
         )
-        canonical_league_path = (
-            root / "data-canonical" / "leagues" / canonical_league_id
-            / "seasons" / str(canonical_season) / "league.json"
-        )
         canonical_league = load_canonical_league_rules(
-            canonical_league_path, canonical_league_id, canonical_season
+            root, canonical_league_id, canonical_season
         )
 
         canonical_snapshot = build_canonical_ownership_snapshot(
@@ -892,37 +875,18 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
     effective_controlled = materialized_controlled | set(pending_unique)
 
     current_draft = draft_state.get("draft") if isinstance(draft_state.get("draft"), dict) else None
-    canonical_league_root = (
-        root / "data-canonical" / "leagues" / canonical_league_id
+    product_paths = league_product_paths(
+        root, canonical_league_id=canonical_league_id, season=canonical_season
     )
-    canonical_season_root = canonical_league_root / "seasons" / str(canonical_season)
     source_records = {
-        "canonical_league_manifest": {
-            "path": (
-                canonical_league_root / "manifest.json"
-            ).relative_to(root).as_posix(),
-            "content_sha256": source_hash(canonical_league_root / "manifest.json"),
+        "league_teams_product": {
+            "path": product_paths["league_teams_product"].relative_to(root).as_posix(),
+            "content_sha256": source_hash(product_paths["league_teams_product"]),
             "source_timestamp": None,
         },
-        "canonical_league": {
-            "path": (
-                canonical_season_root / "league.json"
-            ).relative_to(root).as_posix(),
-            "content_sha256": source_hash(canonical_season_root / "league.json"),
-            "source_timestamp": None,
-        },
-        "canonical_league_members": {
-            "path": (
-                canonical_season_root / "members.json"
-            ).relative_to(root).as_posix(),
-            "content_sha256": source_hash(canonical_season_root / "members.json"),
-            "source_timestamp": None,
-        },
-        "canonical_league_rosters": {
-            "path": (
-                canonical_season_root / "rosters.json"
-            ).relative_to(root).as_posix(),
-            "content_sha256": source_hash(canonical_season_root / "rosters.json"),
+        "league_rosters_product": {
+            "path": product_paths["league_rosters_product"].relative_to(root).as_posix(),
+            "content_sha256": source_hash(product_paths["league_rosters_product"]),
             "source_timestamp": None,
             "complete_for_negative_ownership": bool(
                 league_state.get("ownership_complete")
