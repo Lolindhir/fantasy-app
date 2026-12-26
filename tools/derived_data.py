@@ -66,7 +66,7 @@ from best_teams_sources import load_and_compute as compute_best_teams  # noqa: E
 from derived_data_lib.best_teams import BestTeamsError, compute_history  # noqa: E402
 import league_standings_sources as standings_sources  # noqa: E402
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver, provider_draft_names, resolve_document as resolve_league_player_refs  # noqa: E402
-from derived_data_lib import player_id_bridge, league_lifecycle_facts  # noqa: E402
+from derived_data_lib import player_id_bridge, league_lifecycle_facts, league_rosters  # noqa: E402
 from derived_data_lib.league_player_refs_product import PRODUCT as LEAGUE_PLAYER_REFS, product_path as league_player_refs_path, serialize as serialize_player_refs  # noqa: E402,F401
 
 LEAGUE_TRANSACTIONS = "league-transactions"
@@ -80,7 +80,8 @@ PLAYER_SEASON_POINTS = "player-season-points"
 BEST_TEAMS = "best-teams"
 PLAYER_ID_BRIDGE = player_id_bridge.PRODUCT
 LEAGUE_LIFECYCLE_FACTS = league_lifecycle_facts.PRODUCT
-PRODUCTS = (sources.PRODUCT, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS, LEAGUE_STANDINGS, SEASON_STATISTICS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_LIFECYCLE_FACTS, LEAGUE_TRADE_REVIEW, LEAGUE_DRAFT_REVIEW, PLAYER_SEASON_POINTS, BEST_TEAMS)
+LEAGUE_ROSTERS = league_rosters.PRODUCT
+PRODUCTS = (sources.PRODUCT, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS, LEAGUE_STANDINGS, SEASON_STATISTICS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_LIFECYCLE_FACTS, LEAGUE_ROSTERS, LEAGUE_TRADE_REVIEW, LEAGUE_DRAFT_REVIEW, PLAYER_SEASON_POINTS, BEST_TEAMS)
 EXIT_CHANGED = 3  # --check found a snapshot that differs from disk
 
 
@@ -426,6 +427,14 @@ def materialize_league_lifecycle_facts(
     return materialize(repo_root, out_root, league_id, seasons or seasons_for_scope(repo_root, league_id, "all"), check_only)
 
 
+def materialize_league_rosters(
+    repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
+) -> dict[str, Any]:
+    """Members and rosters per league season (Issue #2021, ADR-118); all manifest seasons without ``--season``/``--scope``."""
+    from league_rosters_materialize import materialize
+    return materialize(repo_root, out_root, league_id, seasons or seasons_for_scope(repo_root, league_id, "all"), check_only)
+
+
 def league_teams_path(out_root: Path, league_id: str) -> Path:
     """One file per league (all seasons): data-derived/league-teams/<CanonicalLeagueID>.json."""
     return out_root / LEAGUE_TEAMS / f"{league_id}.json"
@@ -716,6 +725,11 @@ def main() -> int:
         elif args.product == LEAGUE_LIFECYCLE_FACTS:
             results = [
                 materialize_league_lifecycle_facts(args.repo_root, out_root, league, per_league[league], args.check)
+                for league in leagues
+            ]
+        elif args.product == LEAGUE_ROSTERS:
+            results = [
+                materialize_league_rosters(args.repo_root, out_root, league, per_league[league], args.check)
                 for league in leagues
             ]
         elif args.product == LEAGUE_PLAYER_REFS:

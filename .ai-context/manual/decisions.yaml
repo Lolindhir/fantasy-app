@@ -3927,3 +3927,20 @@ decisions:
         - The Fantasy Management wrapper reads only data-derived products and data-meta.
       negative:
         - A change of finality or kickoff reaches Fantasy Management with the next League Live tick (at most about ten minutes).
+
+  - id: ADR-118
+    title: Members and rosters per league season are a Shared Derived product (league-rosters)
+    status: accepted
+    context: >-
+      Fantasy Management ownership (canonical_league_ownership.py) read canonical members.json and rosters.json directly, which kept it on the consumer-role-gate exception list (Issue #2021).
+    decision: >-
+      Issue #2021, release by the Opus reviewer under Robert's delegation (elevated effect: new write prefix). A persisted product data-derived/league-rosters/<CanonicalLeagueID>/<Season>.json holds, in a narrow
+      documented field list, the members (CanonicalLeagueMemberID, DisplayName, Sleeper ProviderUserID) and rosters (CanonicalLeagueRosterID, member, ProviderOwnerUserID, ProviderRosterID, Players, Reserve, Taxi, Starters as Sleeper
+      player IDs); extraction is fail-closed (exactly one Sleeper mapping, no duplicate IDs). League settings stay in the league-teams SeasonIndex, team identity in league-teams. The existing writers league-live.yml (current seasons)
+      and update-history.yml (all seasons) write it in their rebuild-and-retry commits, byte difference only. Equivalence is pinned: the ownership snapshot from the product equals the one from canonical members and rosters for every season.
+      Rollback: remove the prefix and the materializer call from both workflows and restore the canonical read.
+    consequences:
+      positive:
+        - The ownership basis of Fantasy Management reads only data-derived products and data-meta.
+      negative:
+        - A roster change reaches Fantasy Management with the next League Live tick (at most about ten minutes).

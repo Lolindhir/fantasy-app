@@ -90,6 +90,32 @@ def _provider_player_ids(entries: Any, context: str) -> list[str]:
     return result
 
 
+def load_members_and_rosters(repo_root: Path, *, canonical_league_id: str, season: int) -> tuple[list[Any], list[Any]]:
+    """Members and rosters of one season from the Shared Derived league-rosters product (Issue #2021, ADR-118)."""
+
+    tools_dir = str(Path(__file__).resolve().parents[3] / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from derived_data_lib import league_rosters  # noqa: E402
+    from derived_data_lib.product_errors import LeagueRostersError  # noqa: E402
+
+    try:
+        document = league_rosters.load(repo_root.resolve(), canonical_league_id, int(season))
+    except LeagueRostersError as exc:
+        raise CanonicalOwnershipError(str(exc)) from exc
+    return (
+        _require_list(document.get("Members"), "league-rosters.Members"),
+        _require_list(document.get("Rosters"), "league-rosters.Rosters"),
+    )
+
+
+def _player_id_list(entries: Any, context: str) -> list[str]:
+    rows = _require_list(entries, context)
+    if len(set(map(str, rows))) != len(rows):
+        raise CanonicalOwnershipError(f"{context} contains duplicate Sleeper player IDs.")
+    return [str(row) for row in rows]
+
+
 def _season_index(root: Path, canonical_league_id: str) -> dict[str, Any]:
     """SeasonIndex of the Shared Derived league-teams product (Issue #2021); no canonical manifest or league.json is read."""
     path = root / "data-derived" / "league-teams" / f"{canonical_league_id}.json"
@@ -195,17 +221,8 @@ def build_canonical_ownership_snapshot(
             f"expected {canonical_league_id!r}, found {configured_league_id!r}."
         )
 
-    season_root = (
-        root
-        / "data-canonical"
-        / "leagues"
-        / canonical_league_id
-        / "seasons"
-        / str(season)
-    )
     league = load_league_settings(root, canonical_league_id=canonical_league_id, season=season)
-    members = _require_list(_read_json(season_root / "members.json"), "members.json")
-    rosters = _require_list(_read_json(season_root / "rosters.json"), "rosters.json")
+    members, rosters = load_members_and_rosters(root, canonical_league_id=canonical_league_id, season=season)
 
     member_by_id: dict[str, dict[str, Any]] = {}
     for index, raw_member in enumerate(members):
@@ -275,12 +292,9 @@ def build_canonical_ownership_snapshot(
                 f"TeamID {team_id} maps to member {member_id} without a canonical roster."
             )
 
-        provider_owner_id = _unique_provider_value(
-            member.get("ProviderMappings"),
-            provider="Sleeper",
-            field="ProviderUserID",
-            context=f"member {member_id}",
-        )
+        provider_owner_id = str(member.get("ProviderUserID") or "")
+        if not provider_owner_id:
+            raise CanonicalOwnershipError(f"Canonical member {member_id} has no ProviderUserID.")
         roster_owner_id = str(roster.get("ProviderOwnerUserID") or "")
         if roster_owner_id != provider_owner_id:
             raise CanonicalOwnershipError(
@@ -288,10 +302,10 @@ def build_canonical_ownership_snapshot(
                 f"member={provider_owner_id!r}, roster={roster_owner_id!r}."
             )
 
-        roster_ids = _provider_player_ids(roster.get("Players"), f"TeamID {team_id}.Players")
-        reserve_ids = _provider_player_ids(roster.get("Reserve"), f"TeamID {team_id}.Reserve")
-        taxi_ids = _provider_player_ids(roster.get("Taxi"), f"TeamID {team_id}.Taxi")
-        starter_ids = _provider_player_ids(roster.get("Starters"), f"TeamID {team_id}.Starters")
+        roster_ids = _player_id_list(roster.get("Players"), f"TeamID {team_id}.Players")
+        reserve_ids = _player_id_list(roster.get("Reserve"), f"TeamID {team_id}.Reserve")
+        taxi_ids = _player_id_list(roster.get("Taxi"), f"TeamID {team_id}.Taxi")
+        starter_ids = _player_id_list(roster.get("Starters"), f"TeamID {team_id}.Starters")
 
         roster_set = set(roster_ids)
         for bucket_name, bucket_ids in (
@@ -321,6 +335,10 @@ def build_canonical_ownership_snapshot(
                 f"TeamID {team_id} canonical roster has no CanonicalLeagueRosterID."
             )
 
+        provider_roster_id = str(roster.get("ProviderRosterID") or "")
+        if not provider_roster_id:
+            raise CanonicalOwnershipError(f"Canonical roster of member {member_id} has no ProviderRosterID.")
+
         teams.append(
             {
                 "TeamID": team_id,
@@ -328,12 +346,7 @@ def build_canonical_ownership_snapshot(
                 "CanonicalLeagueRosterID": canonical_roster_id,
                 "OwnerDisplayName": member.get("DisplayName"),
                 "ProviderOwnerUserID": provider_owner_id,
-                "ProviderRosterID": _unique_provider_value(
-                    roster.get("ProviderMappings"),
-                    provider="Sleeper",
-                    field="ProviderRosterID",
-                    context=f"roster {canonical_roster_id}",
-                ),
+                "ProviderRosterID": provider_roster_id,
                 "Roster": roster_ids,
                 "Reserve": reserve_ids,
                 "Taxi": taxi_ids,

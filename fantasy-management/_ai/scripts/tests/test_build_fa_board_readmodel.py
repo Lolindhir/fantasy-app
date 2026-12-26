@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator
 
 import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parent))
-from league_teams_fixture import write_league_teams_product  # noqa: E402
+from league_teams_fixture import write_league_teams_product, write_rosters_product  # noqa: E402
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "build_fa_board_readmodel.py"
 SPEC = importlib.util.spec_from_file_location("build_fa_board_readmodel", SCRIPT_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
@@ -479,6 +479,7 @@ class FaBoardReadmodelTests(unittest.TestCase):
                 "data-canonical/leagues/test-league/seasons/2026/rosters.json",
                 rosters,
             )
+            write_rosters_product(root, "test-league", 2026)
 
             with self.assertRaisesRegex(
                 MODULE.FaBoardMaterializationError,

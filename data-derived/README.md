@@ -34,6 +34,7 @@ the read-only restore probe `tools/derived_clean_root_audit.py`.
 | `league-teams` | `.ai-context/manual/league-teams.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `player-id-bridge` | `.ai-context/manual/player-id-bridge.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `league-lifecycle-facts` | `.ai-context/manual/league-lifecycle-facts.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-rosters` | `.ai-context/manual/league-rosters.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `league-player-refs` | `.ai-context/manual/league-player-refs.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `league-trade-review` | `.ai-context/manual/league-trade-review.yaml` | `tools/derived_data.py` | `update-history.yml` |
 | `league-draft-review` | `.ai-context/manual/league-draft-review.yaml` | `tools/derived_data.py` | `update-history.yml` |

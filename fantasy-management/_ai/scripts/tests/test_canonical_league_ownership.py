@@ -167,6 +167,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             rosters[1]["Players"] = list(rosters[0]["Players"])
             rosters[1]["Starters"] = list(rosters[0]["Starters"])
             self._write_json(rosters_path, rosters)
+            self._sync_rosters_product(root)
 
             with self.assertRaisesRegex(
                 CanonicalOwnershipError,
@@ -189,6 +190,7 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
             rosters = self._read_json(rosters_path)
             rosters[0]["ProviderOwnerUserID"] = "wrong-owner"
             self._write_json(rosters_path, rosters)
+            self._sync_rosters_product(root)
 
             with self.assertRaisesRegex(
                 CanonicalOwnershipError,
@@ -380,6 +382,19 @@ class CanonicalLeagueOwnershipTests(unittest.TestCase):
         )
         self._write_json(root / "public/data/League.json", {"Teams": app_teams})
         write_season_index(root, "test-league", 2026)
+        self._sync_rosters_product(root)
+
+    def _sync_rosters_product(self, root: Path) -> None:
+        """Rebuild the league-rosters product from the fixture's canonical members and rosters (as the materializer does)."""
+        from derived_data_lib import league_rosters
+
+        season_dir = root / "data-canonical/leagues/test-league/seasons/2026"
+        document = league_rosters.build_document(
+            "test-league", 2026, self._read_json(season_dir / "members.json"), self._read_json(season_dir / "rosters.json")
+        )
+        target = league_rosters.product_path(root, "test-league", 2026)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(league_rosters.serialize(document), encoding="utf-8")
 
     @staticmethod
     def _roster(

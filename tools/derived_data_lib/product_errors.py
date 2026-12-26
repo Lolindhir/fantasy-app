@@ -68,3 +68,7 @@ class PlayerRefsError(ValueError):
 
 class PlayerIdBridgeError(ValueError):
     """The player-id-bridge product is missing, unreadable or malformed."""
+
+
+class LeagueRostersError(ValueError):
+    """Missing, foreign or contradicting league-rosters evidence (fail closed)."""
