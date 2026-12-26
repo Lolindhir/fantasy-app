@@ -2745,7 +2745,20 @@ consumerRoleGate:
   forbiddenRoots: [data-source/providers, data-source, data-canonical]
   limits: >
     Python files are scanned by AST (string constants outside docstrings, names of the path owners and one level of imports of tools modules that read themselves); PowerShell, shell and Fantasy Management
-    scripts only by literal scan. Paths assembled from parts are not detected. Angular reads only public/data through DataApiService (angularDomainGuard).
+    scripts only by literal scan. Paths assembled from parts are not detected. The producer-role ban on data-source/providers is checked only through the name heuristic provider+mapping in imports. Angular reads only public/data through DataApiService (angularDomainGuard).
+  producerRole:
+    approval: Robert, decision card 2026-12-25 (Issue 2021, critical gate change); scope = exactly these three Python materializer drivers, not the PowerShell adapters and not Fantasy Management scripts
+    meaning: >
+      A producer driver is a materialize-and-publish driver: a thin entry point that orchestrates Shared Derived materializers and renders App files from the resulting products (source loaders live in non-consumer tools modules). The role does not allow writing canonical facts into App files past a product; values for public/data keep coming from the products.
+      It is classified as producer, not as consumer, so it needs no exception. It stays inside the Source-to-Derived direction of ADR-037.
+    members:
+      - tools/players_app_publish.py
+      - tools/player_week_fantasy_refresh.py
+      - tools/league_live_derived_refresh.py
+    rules:
+      - The list is closed and pinned by tools/tests/test_consumer_role_gate.py; a new member needs a new approval.
+      - A member may read canonical facts only through the path owners (canonical_routing, data_roots) or through source loaders; it never spells data-canonical or data-source as a literal and never touches data-source/providers.
+      - A member is never also an exception entry.
   exceptions:
     fantasy-management/_ai/scripts/audit_player_signal_population_relevance.py:
       category: fm-canonical-read
@@ -2823,10 +2836,6 @@ consumerRoleGate:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
       removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
-    tools/player_week_fantasy_refresh.py:
-      category: app-publisher-canonical-input
-      reason: "App generator reads a canonical fact next to its Derived product (identity bridge, profile, league manifest or roster week) that no Derived product carries yet."
-      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
     fantasy-management/_ai/scripts/build_source_freshness_gate.py:
       category: fm-source-helper
       reason: "Fantasy Management script reaches canonical/source facts through a tools helper module (transitive read, one import level)."
@@ -2835,14 +2844,6 @@ consumerRoleGate:
       category: fm-source-helper
       reason: "Fantasy Management script reaches canonical/source facts through a tools helper module (transitive read, one import level)."
       removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (M6 consumer cutover, tracked in Issue 'Shared Data Platform \u2022 Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
-    tools/league_live_derived_refresh.py:
-      category: app-publisher-source-loader
-      reason: "App generator imports a source loader (league_standings_sources, league_history_sources, player_valuation_sources, players_population, team_week_performance_materialize) that reads canonical facts (transitive read, one import level)."
-      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
-    tools/players_app_publish.py:
-      category: app-publisher-source-loader
-      reason: "App generator imports a source loader (league_standings_sources, league_history_sources, player_valuation_sources, players_population, team_week_performance_materialize) that reads canonical facts (transitive read, one import level)."
-      removal: "Removed when the missing fact is part of the consumed Derived product and the generator reads only data-derived (M6 consumer cutover)."
     fantasy-management/_ai/scripts/canonical_league_lifecycle.py:
       category: fm-source-helper
       reason: "Fantasy Management script reaches canonical/source facts through a tools helper module (transitive read, one import level)."

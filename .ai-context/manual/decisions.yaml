@@ -3841,6 +3841,12 @@ decisions:
         - A new reader, writer or path spelling outside the owners fails in the Fast lane instead of surfacing in a live run.
       negative:
         - Exceptions need a documented entry; the writer gate is a heuristic, not a data-flow proof.
+    amendment20261226: >-
+      Issue #2021 (Robert, decision card 2026-12-25, critical gate change): the consumer role gate gets a closed producerRole (source-of-truth-matrix.yaml consumerRoleGate.producerRole)
+      for exactly three Python materializer drivers (tools/players_app_publish.py, tools/player_week_fantasy_refresh.py, tools/league_live_derived_refresh.py). They orchestrate Shared Derived
+      materializers and may read canonical facts through path owners and source loaders, so they are no longer exception entries. PowerShell delivery adapters and Fantasy Management scripts are
+      not part of the role. The list is pinned by test_consumer_role_gate.py; a new member needs a new approval. Rollback: remove the role and restore the three exception entries.
+
 
   - id: ADR-114
     title: Player display references are a Shared Derived product (league-player-refs)
@@ -3899,4 +3905,3 @@ decisions:
         - Publishers read only data-derived products; one implementation of the bridge.
       negative:
         - A changed identity reaches the consumers only after the next materialization (at most one League Live tick).
-
