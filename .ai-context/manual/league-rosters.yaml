@@ -1,0 +1,25 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 2021
+architectureDecision: ADR-118
+implementationState: 'Issue #2021: product, materializer, read-free reader, contract and Fast tests. The Fantasy Management ownership basis reads members and rosters from the product instead of canonical members.json and rosters.json.'
+
+purpose: >
+  Define the Shared Derived Data product LeagueRosters: members and rosters of one league season in a narrow, documented field list (Sleeper-resolved owner, roster and player IDs).
+  League settings stay in the league-teams SeasonIndex; team name, abbreviation and logos stay in league-teams.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-118]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/league-rosters/<CanonicalLeagueID>/<Season>.json
+  owner:
+    materializer: tools/derived_data.py materialize --product league-rosters (tools/league_rosters_materialize.py)
+    reader: tools/derived_data_lib/league_rosters.py (read-free; reads only the product)
+    tests: tools/tests/test_league_rosters.py
+  document: Product, SchemaVersion, CanonicalLeagueID, Season, Members (CanonicalLeagueMemberID, DisplayName, ProviderUserID), Rosters (CanonicalLeagueRosterID, CanonicalLeagueMemberID, ProviderOwnerUserID, ProviderRosterID, Players, Reserve, Taxi, Starters as Sleeper player IDs)
+  rules:
+    - Identity is CanonicalLeagueID plus Season; there is no clock inside the file and it is written only on a byte difference.
+    - Extraction is fail-closed - exactly one Sleeper mapping per member, roster and player, unique member, roster and player IDs.
+    - A reader fails closed when the product is missing, foreign or of another schema.
+    - Equivalence - the ownership snapshot built from the product equals the one built from canonical members and rosters for every season.
+    - Freshness - league-live.yml writes it every tick, update-history.yml for all seasons; it can lag the canonical sources by up to one League Live run (about ten minutes). The clean-root audit skips the running season.

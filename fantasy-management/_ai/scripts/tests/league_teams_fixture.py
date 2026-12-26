@@ -9,7 +9,23 @@ TOOLS = Path(__file__).resolve().parents[4] / "tools"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+from derived_data_lib import league_rosters  # noqa: E402
 from derived_data_lib.league_teams import season_teams, season_teams_for  # noqa: E402
+
+
+def write_rosters_product(root: Path, league_id: str, season: int) -> None:
+    """Persist the league-rosters product of the fixture's canonical members and rosters (skipped for member-only fixtures)."""
+    folder = root / "data-canonical" / "leagues" / league_id / "seasons" / str(season)
+    if not (folder / "rosters.json").is_file() or not (folder / "members.json").is_file():
+        return
+    document = league_rosters.build_document(
+        league_id, season,
+        json.loads((folder / "members.json").read_text(encoding="utf-8-sig")),
+        json.loads((folder / "rosters.json").read_text(encoding="utf-8-sig")),
+    )
+    target = league_rosters.product_path(root, league_id, season)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(league_rosters.serialize(document), encoding="utf-8")
 
 
 def write_league_teams_product(root: Path, league_id: str, season: int) -> None:
@@ -36,6 +52,7 @@ def write_league_teams_product(root: Path, league_id: str, season: int) -> None:
     if index is not None:
         document["SeasonIndex"] = index
     path.write_text(json.dumps(document), encoding="utf-8")
+    write_rosters_product(root, league_id, season)
 
 
 def write_season_index(root: Path, league_id: str, season: int) -> None:
@@ -47,6 +64,7 @@ def write_season_index(root: Path, league_id: str, season: int) -> None:
     if index is not None:
         document["SeasonIndex"] = index
     path.write_text(json.dumps(document), encoding="utf-8")
+    write_rosters_product(root, league_id, season)
 
 
 def _season_index(root: Path, league_id: str, season: int) -> dict | None:
