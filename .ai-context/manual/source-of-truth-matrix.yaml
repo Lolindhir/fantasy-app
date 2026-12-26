@@ -2745,11 +2745,11 @@ consumerRoleGate:
   forbiddenRoots: [data-source/providers, data-source, data-canonical]
   limits: >
     Python files are scanned by AST (string constants outside docstrings, names of the path owners and one level of imports of tools modules that read themselves); PowerShell, shell and Fantasy Management
-    scripts only by literal scan. Paths assembled from parts are not detected. Angular reads only public/data through DataApiService (angularDomainGuard).
+    scripts only by literal scan. Paths assembled from parts are not detected. The producer-role ban on data-source/providers is checked only through the name heuristic provider+mapping in imports. Angular reads only public/data through DataApiService (angularDomainGuard).
   producerRole:
     approval: Robert, decision card 2026-12-25 (Issue 2021, critical gate change); scope = exactly these three Python materializer drivers, not the PowerShell adapters and not Fantasy Management scripts
     meaning: >
-      A producer driver is a thin entry point that orchestrates Shared Derived materializers (source loaders live in non-consumer tools modules).
+      A producer driver is a materialize-and-publish driver: a thin entry point that orchestrates Shared Derived materializers and renders App files from the resulting products (source loaders live in non-consumer tools modules). The role does not allow writing canonical facts into App files past a product; values for public/data keep coming from the products.
       It is classified as producer, not as consumer, so it needs no exception. It stays inside the Source-to-Derived direction of ADR-037.
     members:
       - tools/players_app_publish.py
