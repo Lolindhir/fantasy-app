@@ -1,4 +1,4 @@
-import type { DraftReviewPick } from '../../core/models/draft-review.models';
+import type { DraftReviewDraft, DraftReviewPick } from '../../core/models/draft-review.models';
 import { buildDraftReviewProfile, buildDraftReviewRow } from './draft-review-view.util';
 
 function pick(overrides: Partial<DraftReviewPick['Review']> = {}, team: Partial<DraftReviewPick['ForDraftingTeam']> = {}): DraftReviewPick {
@@ -39,16 +39,45 @@ describe('draft review view util', () => {
     expect(row.tradedTransactionId).toBe('t1');
   });
 
-  it('builds the position profile from the stored profile', () => {
-    const rows = buildDraftReviewProfile({
-      DraftKey: 'd', Season: '2026', DraftType: 'Rookie', DraftStatus: 'Complete', Picks: [],
-      Profile: {
-        Positions: [{ Position: 'QB', Count: 2, EarliestPick: 3, MedianPick: 7.5, LatestPick: 12 }],
-        PositionRounds: [{ Position: 'QB', Round: 2, Count: 1, AvgPerPotentialGame: 8, AvgPerGamePlayed: null }, { Position: 'QB', Round: 1, Count: 1, AvgPerPotentialGame: 12.34, AvgPerGamePlayed: 13 }]
-      }
-    });
-    expect(rows[0].rounds.map(round => round.round)).toEqual([1, 2]);
-    expect(rows[0].rounds[0].perPotentialGame).toBe('12.3');
-    expect(rows[0].rounds[1].perGamePlayed).toBeNull();
+  function draft(picks: DraftReviewPick[]): DraftReviewDraft {
+    return {
+      DraftKey: 'd', Season: '2026', DraftType: 'Rookie', DraftStatus: 'InProgress', Picks: picks,
+      Profile: { Positions: [], PositionRounds: [] }
+    };
+  }
+
+  it('counts all drafted players, including players with no games or unresolved position', () => {
+    const result = buildDraftReviewProfile(draft([
+      { ...pick(), OverallPick: 1, Round: 1, Position: 'WR' },
+      { ...pick({ State: 'no-games-yet', Points: null }), OverallPick: 2, Round: 1, Position: 'QB' },
+      { ...pick(), OverallPick: 3, Round: 2, Position: 'WR' },
+      { ...pick(), OverallPick: 4, Round: 2, Position: 'K' },
+      { ...pick(), OverallPick: 5, Round: 2, Position: null }
+    ]));
+    expect(result.total).toBe(5);
+    expect(result.positions.map(({ position, count }) => [position, count])).toEqual([
+      ['QB', 1], ['WR', 2], ['K', 1], ['Unknown', 1]
+    ]);
+    expect(result.positions[1]).toEqual({ position: 'WR', count: 2, share: 40, earliest: 1, median: 2, latest: 3 });
+    expect(result.rounds.map(round => round.count)).toEqual([2, 3]);
+    expect(result.rounds[0].segments).toEqual([
+      { position: 'QB', count: 1, share: 50 }, { position: 'WR', count: 1, share: 50 }
+    ]);
+    expect(result.rounds[1].segments.reduce((sum, segment) => sum + segment.share, 0)).toBeCloseTo(100);
+  });
+
+  it('supports long and partial drafts without assuming a fixed number of rounds or teams', () => {
+    const result = buildDraftReviewProfile(draft([
+      { ...pick(), OverallPick: 162, Round: 27, Position: 'RB' },
+      { ...pick(), OverallPick: 1, Round: 1, Position: 'RB' }
+    ]));
+    expect(result.rounds.map(round => round.round)).toEqual([1, 27]);
+    expect(result.rounds[1].segments[0].share).toBe(100);
+    expect(result.positions[0].median).toBe(81.5);
+  });
+
+  it('handles an empty draft without producing invalid percentages', () => {
+    expect(buildDraftReviewProfile(draft([]))).toEqual({ total: 0, positions: [], rounds: [] });
+    expect(buildDraftReviewProfile(null)).toEqual({ total: 0, positions: [], rounds: [] });
   });
 });
