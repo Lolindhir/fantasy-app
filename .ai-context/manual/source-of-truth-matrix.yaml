@@ -2836,10 +2836,6 @@ consumerRoleGate:
       category: ps-delivery-adapter
       reason: "PowerShell League/Schedule generator module reads canonical League and NFL schedule facts for the productive ten-minute delivery chain."
       removal: "Removed when RequestLeague/Schedule render from persisted Shared Derived products (ADR-073/074/075 follow-up, #1199) and the PowerShell readers are retired."
-    fantasy-management/_ai/scripts/build_source_freshness_gate.py:
-      category: fm-source-helper
-      reason: "Fantasy Management script reaches canonical/source facts through a tools helper module (transitive read, one import level)."
-      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (M6 consumer cutover, tracked in Issue 'Shared Data Platform \u2022 Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
     fantasy-management/_ai/scripts/resolve_weekly_review_trigger.py:
       category: fm-source-helper
       reason: "Fantasy Management script reaches canonical/source facts through a tools helper module (transitive read, one import level)."
