@@ -1,7 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-Import-Module "$PSScriptRoot\utils\league\CanonicalLeagueCoreUtils.psm1" -Force
-Import-Module "$PSScriptRoot\utils\league\CanonicalPlayoffUtils.psm1" -Force
+Import-Module "$PSScriptRoot\utils\league\LeagueCoreProductUtils.psm1" -Force
 Import-Module "$PSScriptRoot\utils\league\StandingUtils.psm1" -Force
 Import-Module "$PSScriptRoot\utils\league\TeamDraftPickUtils.psm1" -Force
 Import-Module "$PSScriptRoot\utils\general\AvatarUtils.psm1" -Force
@@ -56,16 +55,15 @@ Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Matchups
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "ConvertTo-LeagueMatchupSnapshot") -Expected 0 -Message "RequestLeague still builds the legacy League.Matchups snapshot."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Update-MatchupHistoryReadModels") -Expected 0 -Message "RequestLeague regenerates the Matchups history; the weekly RequestHistoricalAppReadModels owns it (Issue 1189)."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "FantasyGameContextHistory") -Expected 0 -Message "RequestLeague still carries the FantasyGameContext history writer (Issue 1189)."
-Assert-True -Condition $requestLeague.Contains("CanonicalLeagueCoreUtils.psm1") -Message "RequestLeague does not import the canonical League Core consumer."
-Assert-True -Condition $requestLeague.Contains("CanonicalPlayoffUtils.psm1") -Message "RequestLeague does not import the canonical Playoff consumer."
+Assert-True -Condition $requestLeague.Contains("LeagueCoreProductUtils.psm1") -Message "RequestLeague does not import the league-core product consumer."
+Assert-True -Condition (-not $requestLeague.Contains("CanonicalLeagueCoreUtils.psm1")) -Message "RequestLeague still imports the retired canonical League Core reader (ADR-121)."
+Assert-True -Condition (-not $requestLeague.Contains("CanonicalPlayoffUtils.psm1")) -Message "RequestLeague still imports the retired canonical Playoff reader (ADR-121)."
 Assert-True -Condition (-not $requestLeague.Contains("CanonicalMatchupUtils.psm1")) -Message "RequestLeague still imports the canonical current Matchup consumer; Matchups and FantasyGameContext come from tools/matchup_context_app_publish.py (ADR-075)."
 Assert-True -Condition (-not $requestLeague.Contains("\utils\league\PlayoffUtils.psm1")) -Message "RequestLeague still imports the legacy live Playoff adapter."
-Assert-True -Condition $requestLeague.Contains("Get-CanonicalCurrentLeagueRaw -CanonicalLeagueID `$CanonicalLeagueID") -Message "RequestLeague does not use canonical current League metadata/settings."
-Assert-True -Condition $requestLeague.Contains("Get-CanonicalCurrentTeamsForLeague -CanonicalLeagueID `$CanonicalLeagueID") -Message "RequestLeague does not use canonical current Members/Rosters team data."
+Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-LeagueCoreProduct") -Expected 1 -Message "RequestLeague must read League, Teams and Playoffs through exactly one league-core product call."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-LeagueRaw") -Expected 0 -Message "RequestLeague still performs a direct current League provider read."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-TeamsForLeague") -Expected 0 -Message "RequestLeague still performs the legacy current Teams provider read."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-Playoffs") -Expected 0 -Message "RequestLeague still performs the legacy live Playoffs read."
-Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-CanonicalCurrentPlayoffs") -Expected 1 -Message "RequestLeague must use exactly one canonical current Playoffs read."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-FgcCurrentMatchupLoad") -Expected 0 -Message "RequestLeague still performs the legacy live current-matchup provider read after the 6O cutover."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "Get-CanonicalCurrentMatchupLoad") -Expected 0 -Message "RequestLeague still reads the current matchups; the matchup context function owns them (ADR-075)."
 Assert-Equal -Actual (Get-OccurrenceCount -Text $requestLeague -Needle "New-MatchupSeasonReadModel") -Expected 0 -Message "RequestLeague still builds the Matchups read model (ADR-075)."
@@ -176,13 +174,6 @@ function Assert-StandingsJsonEqual {
 
 # Current League Core must reconstruct the source-owned League/Team inputs
 # from canonical data without performing direct provider reads.
-$canonicalLeagueCoreUtils = Get-Content "$PSScriptRoot\utils\league\CanonicalLeagueCoreUtils.psm1" -Raw
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Get-LeagueRaw")) -Message "Canonical League Core shadow performs a legacy league read."
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Get-Teams")) -Message "Canonical League Core shadow performs a legacy team read."
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Get-SleeperMembers")) -Message "Canonical League Core shadow performs a direct Sleeper member read."
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Get-SleeperRosters")) -Message "Canonical League Core shadow performs a direct Sleeper roster read."
-Assert-True -Condition (-not $canonicalLeagueCoreUtils.Contains("Invoke-RestMethod")) -Message "Canonical League Core shadow performs a direct HTTP read."
-
 $publishedLeague = Get-Content (Get-Config).LeagueFile -Raw | ConvertFrom-Json
 $canonicalLeagueId = [string](Get-Config).CanonicalLeagueID
 
@@ -249,21 +240,11 @@ try {
 finally {
     Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
 }
-$canonicalLeagueCoreShadow = Get-CanonicalCurrentLeagueCoreShadow -CanonicalLeagueID $canonicalLeagueId
-# Implicit metadata default must reproduce every explicit canonical League Core input.
-Assert-StandingsJsonEqual -Actual (Get-CanonicalCurrentLeagueCoreShadow) -Expected $canonicalLeagueCoreShadow -Message "Default League Core shadow mismatch."
-Assert-StandingsJsonEqual -Actual (Get-CanonicalCurrentLeagueRaw) -Expected $canonicalLeagueCoreShadow.League -Message "Default current League raw mismatch."
-Assert-StandingsJsonEqual -Actual (Get-CanonicalCurrentTeamsForLeague) -Expected $canonicalLeagueCoreShadow.Teams -Message "Default current teams mismatch."
-Assert-StandingsJsonEqual -Actual (Get-CanonicalLeagueSeasonLeagues) -Expected (Get-CanonicalLeagueSeasonLeagues -CanonicalLeagueID $canonicalLeagueId) -Message "Default historical League seasons mismatch."
+# The persisted league-core family (joined with league-rosters and league-teams) must reproduce the published League read model.
+$repoRootForCore = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$canonicalLeagueCoreShadow = Get-LeagueCoreProduct -CanonicalLeagueID $canonicalLeagueId -Season ([int](Get-Config).LeagueYear) -RepoRoot $repoRootForCore
+$canonicalPlayoffs = $canonicalLeagueCoreShadow.Playoffs
 
-$canonicalPlayoffUtils = Get-Content "$PSScriptRoot\utils\league\CanonicalPlayoffUtils.psm1" -Raw
-Assert-True -Condition (-not $canonicalPlayoffUtils.Contains("Get-SleeperWinnersBracket")) -Message "Canonical Playoff shadow performs a live Sleeper winners-bracket read."
-Assert-True -Condition (-not $canonicalPlayoffUtils.Contains("Get-SleeperLosersBracket")) -Message "Canonical Playoff shadow performs a live Sleeper losers-bracket read."
-Assert-True -Condition (-not $canonicalPlayoffUtils.Contains("Get-Playoffs")) -Message "Canonical Playoff shadow delegates to the legacy live Playoff adapter."
-Assert-True -Condition (-not $canonicalPlayoffUtils.Contains("Invoke-RestMethod")) -Message "Canonical Playoff shadow performs a direct HTTP read."
-
-$canonicalPlayoffs = Get-CanonicalCurrentPlayoffs -CanonicalLeagueID $canonicalLeagueId
-Assert-StandingsJsonEqual -Actual (Get-CanonicalCurrentPlayoffs) -Expected $canonicalPlayoffs -Message "Default current Playoff mismatch."
 Assert-StandingsJsonEqual -Actual $canonicalPlayoffs -Expected $publishedLeague.Playoffs -Message "Canonical current Playoff shadow differs from published League.json::Playoffs."
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path

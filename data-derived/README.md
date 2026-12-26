@@ -35,6 +35,7 @@ the read-only restore probe `tools/derived_clean_root_audit.py`.
 | `player-id-bridge` | `.ai-context/manual/player-id-bridge.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `league-lifecycle-facts` | `.ai-context/manual/league-lifecycle-facts.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `league-rosters` | `.ai-context/manual/league-rosters.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
+| `league-core` | `.ai-context/manual/league-core.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `league-player-population` | `.ai-context/manual/league-player-population.yaml` | `tools/derived_data.py` | `league-live.yml` |
 | `nfl-roster-membership` | `.ai-context/manual/nfl-roster-membership.yaml` | `tools/nfl_roster_membership_materialize.py` | `sync-nfl-source-data.yml` |
 | `league-player-refs` | `.ai-context/manual/league-player-refs.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |

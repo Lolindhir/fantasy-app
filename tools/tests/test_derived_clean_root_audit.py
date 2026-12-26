@@ -137,6 +137,13 @@ class CleanRootProbeTests(unittest.TestCase):
         written = emit(target, self.body("league-rosters", root, existing))
         return {"Seasons": [{"Written": int(written), "Unchanged": int(not written)}]}
 
+    def fake_league_core(self, root, out_root, league, seasons, check_only):
+        self.calls.append(("league-core", league))
+        target = out_root / "league-core" / league / "2024.json"
+        existing = target.read_text(encoding="utf-8") if target.exists() else None
+        written = emit(target, self.body("league-core", root, existing))
+        return {"Seasons": [{"Written": int(written), "Unchanged": int(not written)}]}
+
     def fake_league_teams(self, root, out_root, league, seasons, check_only):
         self.check_isolation(root)
         self.calls.append(("league-teams", league))
@@ -242,6 +249,7 @@ class CleanRootProbeTests(unittest.TestCase):
                 ("materialize_player_id_bridge", self.fake_player_id_bridge),
                 ("materialize_league_lifecycle_facts", self.fake_league_lifecycle_facts),
                 ("materialize_league_rosters", self.fake_league_rosters),
+                ("materialize_league_core", self.fake_league_core),
                 ("materialize_player_season_points", self.fake_player_season_points),
                 ("materialize_best_teams", self.fake_best_teams),
                 ("materialize_league_records", self.fake_league_records),
@@ -265,7 +273,7 @@ class CleanRootProbeTests(unittest.TestCase):
     def publish_all_stable(self):
         for relative in (
             f"player-valuation/{LEAGUE}/2024/week-00.json", f"league-transactions/{LEAGUE}/2024.json",
-            f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"league-teams/{LEAGUE}.json", f"league-player-refs/{LEAGUE}.json", f"player-id-bridge/{LEAGUE}.json", f"league-lifecycle-facts/{LEAGUE}/2024.json", f"league-rosters/{LEAGUE}/2024.json", f"league-records/{LEAGUE}.json", f"matchup-context/{LEAGUE}/2024/matchups.json", f"player-season-points/{LEAGUE}/2024.json", f"best-teams/{LEAGUE}/2024.json", f"weekly-recaps/{LEAGUE}/2024.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
+            f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"league-teams/{LEAGUE}.json", f"league-player-refs/{LEAGUE}.json", f"player-id-bridge/{LEAGUE}.json", f"league-lifecycle-facts/{LEAGUE}/2024.json", f"league-rosters/{LEAGUE}/2024.json", f"league-core/{LEAGUE}/2024.json", f"league-records/{LEAGUE}.json", f"matchup-context/{LEAGUE}/2024/matchups.json", f"player-season-points/{LEAGUE}/2024.json", f"best-teams/{LEAGUE}/2024.json", f"weekly-recaps/{LEAGUE}/2024.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
             f"team-week-performance/{LEAGUE}/2024/01.json", f"season-awards/{LEAGUE}/2024.json", f"weekly-awards/{LEAGUE}/2024.json", "nfl-games/2024.json", "nfl-injuries/2024.json", "nfl-player-availability/2024.json",
         ):
             self.publish(relative, "stable")

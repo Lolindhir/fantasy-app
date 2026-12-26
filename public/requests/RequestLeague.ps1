@@ -9,8 +9,7 @@ try {
     Import-Module "$PSScriptRoot\utils\general\AvatarUtils.psm1" -ErrorAction Stop -Force
     Import-Module "$PSScriptRoot\utils\league\StandingUtils.psm1" -ErrorAction Stop -Force
     Import-Module "$PSScriptRoot\utils\league\TeamUtils.psm1" -ErrorAction Stop -Force
-    Import-Module "$PSScriptRoot\utils\league\CanonicalLeagueCoreUtils.psm1" -ErrorAction Stop -Force
-    Import-Module "$PSScriptRoot\utils\league\CanonicalPlayoffUtils.psm1" -ErrorAction Stop -Force
+    Import-Module "$PSScriptRoot\utils\league\LeagueCoreProductUtils.psm1" -ErrorAction Stop -Force
     Import-Module "$PSScriptRoot\utils\league\TeamDraftPickUtils.psm1" -ErrorAction Stop -Force
     Import-Module "$PSScriptRoot\utils\league\LeagueWeekUtils.psm1" -ErrorAction Stop -Force
     Import-Module "$PSScriptRoot\utils\league\PastSeasonsIndexUtils.psm1" -ErrorAction Stop -Force
@@ -52,12 +51,14 @@ try {
     # Pick ownership comes directly from the product of the league-history owner,
     # not the separate App Drafts.json consumer publication (Issue #1263 C7).
     $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\.."))
-    $league = Get-CanonicalCurrentLeagueRaw -CanonicalLeagueID $CanonicalLeagueID
+    # League raw facts, team provider facts and playoff brackets come from the persisted league-core family (ADR-121, Issue #2058).
+    $leagueCore = Get-LeagueCoreProduct -CanonicalLeagueID $CanonicalLeagueID -Season ([int](Get-Config).LeagueYear) -RepoRoot $repoRoot
+    $league = $leagueCore.League
     $drafts = @(Get-LeagueDraftsProduct -RepoRoot $repoRoot -CanonicalLeagueID $CanonicalLeagueID -LeagueYear ([int]$league.Season))
     Write-Host "Current and future drafts loaded from shared LeagueDrafts ($($drafts.Count))." -ForegroundColor Green
 
-    $teamData = Get-CanonicalCurrentTeamsForLeague -CanonicalLeagueID $CanonicalLeagueID
-    $playoffs = Get-CanonicalCurrentPlayoffs -CanonicalLeagueID $CanonicalLeagueID
+    $teamData = @($leagueCore.Teams)
+    $playoffs = $leagueCore.Playoffs
     $standingsRepoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\.."))
     $standings = Get-LeagueStandingsProduct -CanonicalLeagueID $CanonicalLeagueID -RepoRoot $standingsRepoRoot
 
