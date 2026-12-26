@@ -26,6 +26,8 @@ from league_matchup_roster_sources import load_week_rosters
 from league_metadata import data_meta_root, load_league_metadata, model_for, validate_against_manifest
 
 from .models.registry import get_model
+from .draft_analytics import aggregates, classification, pick_analytics
+from .draft_performance import PerformanceStat as _Stat, points_block as _points_block, rates, season_stat as _season_stat
 from .ranking import RankingInput, _combined, _competition_ranks
 from .roster_tenure import RosterLookup, WeekKey, sum_points, tenure
 from .week_finality import resolve_week_finality
@@ -67,37 +69,9 @@ class Inputs:
     availability: Callable[[int], Mapping[str, list[dict[str, Any]]]]  # season -> CanonicalPlayerID -> availability records
     byes: Callable[[int], Mapping[str, int]]                       # season -> team -> bye week
     scored_weeks: list[WeekKey] = field(default_factory=list)      # ordered scored (season, week) pairs
+    analytics: Mapping[str, Any] | None = None
     lookup: RosterLookup = lambda week: None                       # type: ignore[assignment,misc]
 
-
-@dataclass
-class _Stat:
-    points: Decimal = Decimal(0)
-    played: int = 0
-    potential: int = 0
-    unknown_played: int = 0
-
-    def plus(self, other: "_Stat") -> "_Stat":
-        return _Stat(self.points + other.points, self.played + other.played, self.potential + other.potential,
-                     self.unknown_played + other.unknown_played)
-
-
-def _season_stat(inputs: Inputs, season: int, cid: str) -> _Stat:
-    info = inputs.seasons[season]
-    records = [r for r in inputs.availability(season).get(cid, ()) if 1 <= int(r["Week"]) <= info.window and r.get("GameType", "REG") == "REG"]
-    stat = _Stat()
-    for week in range(1, info.window + 1):
-        value = inputs.points(season, week).get(cid)
-        if value is not None:
-            stat.points += value
-    stat.played = sum(1 for r in records if r.get("Played") is True)
-    stat.unknown_played = sum(1 for r in records if r.get("Played") is None and r.get("State") != "bye")
-    teams = [r["Team"] for r in sorted(records, key=lambda r: int(r["Week"])) if r.get("Team")]
-    if teams:
-        bye = inputs.byes(season).get(teams[-1])
-        stat.potential = info.window - (1 if bye is not None and bye <= info.window else 0)
-    stat.potential = max(stat.potential, stat.played)
-    return stat
 
 
 def _r(value: float | None, model: Any) -> float | None:
@@ -112,8 +86,7 @@ def _rank_group(entries: list[dict[str, Any]], model: Any) -> dict[str, dict[str
         if entry not in members:
             result[entry["key"]] = {"State": STATE_NO_GAMES, "Mark": None, "GroupSize": None, "PickRank": None, "PerformanceRank": None, "Value": None}
     size = len(members)
-    rows = [RankingInput(m["key"], m["position"], _r(float(m["stat"].points) / m["stat"].potential, model),
-                         _r(float(m["stat"].points) / m["stat"].played, model)) for m in members]
+    rows = [RankingInput(m["key"], m["position"], *rates(m["stat"], model)) for m in members]
     pick_ranks = _competition_ranks(
         [RankingInput(m["key"], m["position"], float(m["overall"]), 0.0) for m in members], lambda i: i.avg_potential_game, descending=False)
     by_potential = _competition_ranks(rows, lambda i: i.avg_potential_game, descending=True)
@@ -131,13 +104,6 @@ def _rank_group(entries: list[dict[str, Any]], model: Any) -> dict[str, dict[str
                        "Value": _r(float(value), model)}
     return result
 
-
-def _points_block(stat: _Stat, model: Any) -> dict[str, Any]:
-    has_games = stat.played > 0 and stat.potential > 0
-    return {"Total": _r(float(stat.points), model), "GamesPlayed": stat.played, "PotentialGames": stat.potential,
-            "PlayedUnknownWeeks": stat.unknown_played,
-            "PerPotentialGame": _r(float(stat.points) / stat.potential, model) if has_games else None,
-            "PerGamePlayed": _r(float(stat.points) / stat.played, model) if has_games else None}
 
 
 def _start_ms(draft: Mapping[str, Any]) -> int | None:
@@ -251,12 +217,19 @@ def compute(inputs: Inputs, model: Any) -> list[dict[str, Any]]:
             review.pop("Season", None)
             review["Points"] = _points_block(final_stat.get(e["key"], _Stat()), model)
             review["History"] = [{k: v for k, v in h.items() if k != "Points"} for h in history[e["key"]]]
-            picks_out.append({"PickKey": p["PickKey"], "OverallPick": e["overall"], "Round": int(p["Round"]),
+            row = {"PickKey": p["PickKey"], "OverallPick": e["overall"], "Round": int(p["Round"]),
                               "RosterID": int(p["CurrentOwnerRosterID"]), "PlayerID": str(p["PlayerID"]),
                               "CanonicalPlayerID": e["cid"], "Name": e["name"], "Position": e["position"],
-                              "Review": review, "ForDraftingTeam": _for_team(inputs, draft, p, model)})
-        result.append({"DraftKey": draft["DraftKey"], "Season": str(draft["Season"]), "DraftType": draft.get("DraftType"),
-                       "DraftStatus": draft.get("Status"), "Picks": picks_out, "Profile": _profile(picks_out)})
+                              "Review": review, "ForDraftingTeam": _for_team(inputs, draft, p, model)}
+            if inputs.analytics is not None:
+                row["Analytics"] = pick_analytics(inputs, draft, e, eval_seasons, model)
+            picks_out.append(row)
+        row = {"DraftKey": draft["DraftKey"], "Season": str(draft["Season"]), "DraftType": draft.get("DraftType"),
+               "DraftStatus": draft.get("Status"), "Picks": picks_out, "Profile": _profile(picks_out)}
+        if inputs.analytics is not None:
+            row["Analytics"] = {**classification(draft, inputs.analytics["Metadata"]),
+                                "PreseasonDraft": inputs.analytics["PreseasonDrafts"].get(draft["DraftKey"])}
+        result.append(row)
     return result
 
 
@@ -266,7 +239,7 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None) -> dict[str, Any]:
+def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *, include_analytics: bool = True) -> dict[str, Any]:
     """The league-draft-review document of one league over every manifest season."""
     import league_standings_sources as sources
     from player_week_fantasy import build_scoring_profile_identity
@@ -299,6 +272,8 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None) -
     scored_by_season: dict[str, int | None] = {}
     infos: dict[int, SeasonInfo] = {}
     settings_hash: dict[int, str] = {}
+    scoring_settings: dict[int, dict] = {}
+    last_weeks: dict[int, int] = {}
     for season in seasons:
         finality = resolve_week_finality(repo_root, league_id, season)
         last_scored = int(finality.get("LeagueScoredWeek") or 0)
@@ -310,6 +285,8 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None) -
         settings = _read_json(league_file).get("ScoringSettings")
         if not isinstance(settings, dict):
             raise DraftReviewError(f"Canonical league season {season} has no ScoringSettings")
+        last_weeks[season] = int(finality["LastLeagueWeek"])
+        scoring_settings[season] = settings
         settings_hash[season] = build_scoring_profile_identity(league_id, season, settings)["SettingsHash"]
 
     points_cache: dict[tuple[int, int], dict[str, Decimal | None]] = {}
@@ -358,6 +335,12 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None) -
 
     inputs = Inputs(drafts=drafts, refs=refs, transactions=transactions, seasons=infos, points=points, availability=availability,
                     byes=byes, scored_weeks=scored, lookup=lookup)
+    from .draft_analytics_sources import resolve_analytics
+
+    if include_analytics:
+        inputs.analytics = resolve_analytics(repo_root, metadata, drafts, refs, infos, scoring_settings, settings_hash,
+                                             last_weeks, scored_by_season, availability, byes, points)
+    result = compute(inputs, model)
     last = scored[-1] if scored else None
     return {
         "SchemaVersion": SCHEMA_VERSION,
@@ -365,5 +348,6 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None) -
         "CanonicalLeagueID": league_id,
         "Models": {str(season): {MODEL_KIND: chosen[season]} for season in seasons},
         "AsOf": {"ThroughWeek": None if last is None else {"Season": str(last[0]), "Week": last[1]}, "LeagueScoredWeek": scored_by_season},
-        "Drafts": compute(inputs, model),
+        "Drafts": result,
+        **({"Analytics": {"ContractVersion": 1, "Aggregates": aggregates(result)}} if include_analytics else {}),
     }

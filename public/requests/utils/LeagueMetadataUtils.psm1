@@ -113,9 +113,25 @@ function Test-LeagueMetadata {
         Assert-LeagueMetadata ([int]$d.DraftInstance -ge 1) "${Source}: $($d.DraftType) needs DraftInstance >= 1"
         $slot = "$($d.DraftType)/$($d.DraftInstance)"
         Assert-LeagueMetadata (-not $slots.ContainsKey($slot)) "${Source}: duplicate draft slot $slot"
+        $draftFields = @($d.PSObject.Properties.Name)
+        $pools = @('RookiesOnly', 'VeteransOnly', 'AllPlayers', 'Unknown')
+        if ($draftFields -contains 'IsInitialDraft') { Assert-LeagueMetadata (($d.IsInitialDraft -is [bool]) -and (-not $d.IsInitialDraft)) "${Source}: recurring draft slot cannot be initial" }
+        if ($draftFields -contains 'PlayerPool') { Assert-LeagueMetadata ($pools -ccontains [string]$d.PlayerPool) "${Source}: invalid PlayerPool" }
         $slots[$slot] = $true
     }
     Assert-LeagueMetadata ($slots.Count -gt 0) "${Source}: Drafts.Types empty"
+
+    if (@($drafts.PSObject.Properties.Name) -contains 'AnalyticsInstances') {
+        $boundIds = @{}
+        foreach ($item in @($drafts.AnalyticsInstances.PSObject.Properties)) {
+            $v = $item.Value
+            $names = @($v.PSObject.Properties.Name | Sort-Object)
+            Assert-LeagueMetadata (($item.Name -match '^[0-9]{4}_.+$') -and (($names -join ',') -ceq 'IsInitialDraft,PlayerPool,SleeperDraftID')) "${Source}: invalid analytics draft instance"
+            Assert-LeagueMetadata (($v.SleeperDraftID -is [string]) -and ($v.SleeperDraftID -match '^[0-9]+$') -and (-not $boundIds.ContainsKey($v.SleeperDraftID))) "${Source}: invalid or duplicate analytics draft binding"
+            $boundIds[$v.SleeperDraftID] = $true
+            Assert-LeagueMetadata (($v.IsInitialDraft -is [bool]) -and ($pools -ccontains [string]$v.PlayerPool)) "${Source}: invalid analytics metadata"
+        }
+    }
 
     $seasons = @($Metadata.Seasons.PSObject.Properties)
     Assert-LeagueMetadata ($seasons.Count -gt 0) "${Source}: Seasons empty"

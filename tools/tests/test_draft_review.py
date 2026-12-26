@@ -15,6 +15,7 @@ from derived_data_lib.draft_review import (  # noqa: E402
 )
 from derived_data_lib.models.registry import get_model  # noqa: E402
 from league_matchup_roster_sources import WeekRoster  # noqa: E402
+from ci_tier import deep_only  # noqa: E402
 
 MODEL = get_model("draft-review-v1", "draft-review")
 S = 2026
@@ -26,7 +27,7 @@ def pick(n, sleeper, roster=1, status="Picked"):
     return {"PickKey": f"{S}_Rookie_P{n}", "OverallPick": n, "Round": 1 + (n - 1) // 6, "CurrentOwnerRosterID": roster, "PlayerID": sleeper, "Status": status}
 
 
-def build(players, *, complete=False, byes=None, extra_availability=None, transactions=(), lookup=None, scored=None):
+def build(players, *, complete=False, byes=None, extra_availability=None, transactions=(), lookup=None, scored=None, analytics=None):
     """players: {sleeper: (position, points per week, weeks played)}; picks follow insertion order."""
     refs, drafts_picks, table, avail = {}, [], {}, {}
     for number, (sleeper, (position, per_week, played)) in enumerate(players.items(), start=1):
@@ -43,7 +44,7 @@ def build(players, *, complete=False, byes=None, extra_availability=None, transa
         points=lambda season, week: {cid: Decimal(str(value)) for cid, value in table.items()},
         availability=lambda season: {**avail, **(extra_availability or {})}, byes=lambda season: byes or {},
         scored_weeks=scored if scored is not None else [(S, w) for w in range(1, WINDOW + 1)],
-        lookup=lookup or (lambda week: None))
+        lookup=lookup or (lambda week: None), analytics=analytics)
     return {p["PlayerID"]: p for d in compute(inputs, MODEL) for p in d["Picks"]}, compute(inputs, MODEL)
 
 
@@ -74,6 +75,80 @@ class DraftReview(unittest.TestCase):
         self.assertIsNone(picks["3"]["Review"]["Mark"])
         self.assertEqual((5, 1, 5), (picks["5"]["Review"]["PickRank"], picks["5"]["Review"]["PerformanceRank"], picks["5"]["Review"]["GroupSize"]))
         self.assertEqual(STATE_MARKED, picks["5"]["Review"]["State"])
+
+    def test_shared_rate_projection_preserves_review(self):
+        from derived_data_lib.draft_performance import PerformanceStat, points_block, rates
+        stat = PerformanceStat(Decimal("21.25"), 2, 4, 0)
+        self.assertEqual((5.31, 10.63), rates(stat, MODEL))
+        self.assertEqual({"Total": 21.25, "GamesPlayed": 2, "PotentialGames": 4,
+                          "PlayedUnknownWeeks": 0, "PerPotentialGame": 5.31, "PerGamePlayed": 10.63}, points_block(stat, MODEL))
+        self.assertEqual((None, None), rates(PerformanceStat(), MODEL))
+
+    def test_historical_no_game_weeks_exclude_bye_and_cancelled_game(self):
+        from types import SimpleNamespace
+        from derived_data_lib.draft_performance import season_stat, evidence_block
+        from player_valuation_sources import historical_non_game_weeks, team_bye_weeks, SourceError
+        import tempfile
+        import json
+        import canonical_routing
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, 2030)
+            path.parent.mkdir(parents=True)
+            games = [{"Week": week, "GameType": "REG", "HomeTeam": home, "AwayTeam": away}
+                     for week, home, away in [(1, "AAA", "BBB"), (2, "BBB", "CCC"),
+                                             (3, "AAA", "CCC"), (4, "BBB", "CCC")]]
+            path.write_text(json.dumps({"Season": 2030, "SourceDataset": "nflverse.schedules",
+                                        "Finalized": True, "Games": games}))
+            excluded = historical_non_game_weeks(root, 2030, 4)
+            self.assertEqual({2, 4}, excluded["AAA"])
+            with self.assertRaises(SourceError):
+                team_bye_weeks(root, 2030)
+        rows = [{"Week": w, "Team": "AAA", "Played": True, "State": "played"} for w in (1, 3)]
+        source = SimpleNamespace(seasons={2030: SeasonInfo(4, True)}, availability=lambda s: {"P": rows},
+                                 non_game_weeks=lambda s: excluded,
+                                 points=lambda s, w: {"P": Decimal(10)} if w in (1, 3) else {})
+        facts = evidence_block(season_stat(source, 2030, "P"), MODEL)
+        self.assertEqual((20, 2, 2, 10, "complete"),
+                         (facts["Total"], facts["GamesPlayed"], facts["PotentialGames"],
+                          facts["PerPotentialGame"], facts["Coverage"]))
+
+    def test_analytics_versions_and_v1_parity(self):
+        from derived_data_lib.draft_analytics import aggregates, classification
+        from derived_data_lib.draft_performance import PerformanceStat
+        players = {"1": ("QB", 10, 4), "2": ("QB", 5, 2)}
+        _, old = build(players, complete=True)
+        s = PerformanceStat(Decimal(20), 2, 4, 0, 4, 0, 0, 1)
+        source = {"Metadata": {"Drafts": {"Types": [{"DraftType": "Rookie", "DraftInstance": 1,
+                    "IsInitialDraft": False, "PlayerPool": "RookiesOnly"}]}},
+                  "NFLDraft": {"C1": [{"Season": S, "Round": 1, "PositionInRound": 2, "OverallPick": 2, "Team": "AAA"}]},
+                  "RookieSeasons": {"C1": S}, "PreDraft": {(S, "C2"): [(S-1, s, 4, True, "hash")]},
+                  "PreseasonDrafts": {f"{S}_Rookie": True}, "Profiles": {S: "hash"}, "ScoredWeeks": {S: 4}}
+        picks, new = build(players, complete=True, analytics=source)
+        self.assertEqual("RookiesOnly", new[0]["Analytics"]["PlayerPool"])
+        self.assertEqual(2, picks["1"]["Analytics"]["NFLDraft"]["OverallPick"])
+        self.assertEqual(5, picks["2"]["Analytics"]["PreDraft"]["Baseline"]["PerPotentialGame"])
+        self.assertEqual(10, picks["1"]["Analytics"]["PostDraft"][0]["Annual"]["PerGamePlayed"])
+        self.assertTrue(any(g["PickCount"] == 2 for g in aggregates(new)))
+        for d in new:
+            d.pop("Analytics")
+            for p in d["Picks"]:
+                p.pop("Analytics")
+        self.assertEqual(old, new)
+        with self.assertRaises(ValueError):
+            classification({"DraftKey": "2024_Free_Agent", "SleeperDraftID": "wrong"},
+                           {"Drafts": {"AnalyticsInstances": {"2024_Free_Agent": {
+                               "SleeperDraftID": "right", "IsInitialDraft": True, "PlayerPool": "AllPlayers"}}}})
+
+    def test_evidence_unknown_is_not_zero(self):
+        from derived_data_lib.draft_performance import PerformanceStat, evidence_block
+        stat = PerformanceStat(Decimal(25), 2, 4, 1, 2, 1, 1, 1)
+        facts = evidence_block(stat, MODEL)
+        self.assertEqual(25, facts["KnownPoints"])
+        self.assertIsNone(facts["Total"])
+        self.assertIsNone(facts["PerPotentialGame"])
+        self.assertEqual("partial", facts["Coverage"])
 
     def test_virtual_draft_without_picks_is_skipped(self):
         _, drafts = self.qb_draft()
@@ -177,3 +252,46 @@ class AppPublisher(unittest.TestCase):
             self.assertEqual(publisher.run_write(publisher.parse_args(["--repo-root", str(root), "write", "--league", "x"])), 0)
             self.assertEqual(publisher.run_write(publisher.parse_args(["--repo-root", str(root), "write", "--league", "x", "--fail-on-error"])), 1)
             self.assertFalse((root / "public/data/DraftReview.json").exists())
+
+
+class HistoricalAnalyticsReplay(unittest.TestCase):
+    @deep_only("full persisted draft-history scoring and deterministic replay")
+    def test_existing_leagues_roundtrip_and_v1_projection(self):
+        import copy
+        import json
+
+        from derived_data_lib.draft_review import resolve
+        from league_metadata import data_meta_root, list_league_ids
+
+        repo_root = TOOLS.parent
+        # The finalized 2022 schedule itself records the absent fixture.
+        from player_valuation_sources import historical_non_game_weeks
+        excluded = historical_non_game_weeks(repo_root, 2022, 17)
+        self.assertEqual({7, 17}, excluded["BUF"])
+        self.assertEqual({10, 17}, excluded["CIN"])
+        for league_id in list_league_ids(data_meta_root(repo_root)):
+            with self.subTest(league=league_id):
+                old = resolve(repo_root, league_id, include_analytics=False)
+                first = resolve(repo_root, league_id)
+                again = resolve(repo_root, league_id)
+                self.assertEqual(json.dumps(first, sort_keys=True), json.dumps(again, sort_keys=True))
+                projected = copy.deepcopy(first)
+                projected.pop("Analytics")
+                summary = {"picks": 0, "pre_baseline": 0, "post_ppg": 0, "nfl_drafted": 0}
+                for draft in projected["Drafts"]:
+                    info = draft.pop("Analytics")
+                    draft_baselines = 0
+                    for pick in draft["Picks"]:
+                        analytics = pick.pop("Analytics")
+                        summary["picks"] += 1
+                        evaluable = int(analytics["PreDraft"]["Baseline"]["PerPotentialGame"] is not None)
+                        summary["pre_baseline"] += evaluable
+                        draft_baselines += evaluable
+                        summary["post_ppg"] += int(any(w["Annual"]["PerPotentialGame"] is not None for w in analytics["PostDraft"]))
+                        summary["nfl_drafted"] += int(analytics["NFLDraft"]["Status"] == "drafted")
+                    if info["IsInitialDraft"] is True and info["PlayerPool"] == "AllPlayers" and info["PreseasonDraft"]:
+                        self.assertGreater(draft_baselines, 0, f"No evaluable pre-draft baselines in {draft['DraftKey']}")
+                self.assertEqual(old, projected)
+                self.assertEqual(1, first["Analytics"]["ContractVersion"])
+                self.assertEqual(sum(len(d["Picks"]) for d in old["Drafts"]), summary["picks"])
+                print("Draft analytics replay", league_id, summary, "bytes", len(json.dumps(first)))

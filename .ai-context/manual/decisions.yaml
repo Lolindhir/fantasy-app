@@ -3989,3 +3989,23 @@ decisions:
         - RequestLeague reads only data-derived products; the consumer gate lost its last two ps-delivery-adapter exceptions.
       negative:
         - A canonical league change reaches League.json with the next League Live tick after the materialization (at most about ten minutes).
+
+  - id: ADR-122
+    title: Shared draft performance core and additive draft analytics
+    status: accepted
+    context: >-
+      Issue #2065 WP2a, explicitly approved by Robert on 2026-12-26. Draft Review, future Draft Analytics and Fantasy Management must not maintain independent definitions of points per potential or played game.
+    decision: >-
+      Extract the existing Review performance arithmetic into a shared pure versioned core, preserving draft-review-v1 output exactly.
+      Extend the existing league-draft-review Shared Derived product additively with separately versioned empirical analytics, not a second scoring pipeline.
+      Reuse canonical scoring, availability, schedule and finality, explicit historical scoring profiles and the existing roster tenure library.
+      Use explicit per-league draft metadata for startup and player pool, retaining existing DraftKey and PickKey identities. Keep NFL draft facts distinct from fantasy draft facts.
+      Compare annual and cumulative windows before and after each draft, retaining evidence and denominators; no future performance used in ex-ante fields.
+      Existing update-history writer and App delivery only; no new publication prefix, workflow or permission. Future methodological change must be versioned and parity-tested across consumers.
+    consequences:
+      positive:
+        - App and Fantasy Management share empirical facts and can compare draft vintages without duplicated arithmetic.
+        - Review marks and historical pick identity remain stable.
+      negative:
+        - Historical participation and scoring gaps must be explicit, not disguised as zero.
+        - Replay costs and payload size must be validated before acceptance.

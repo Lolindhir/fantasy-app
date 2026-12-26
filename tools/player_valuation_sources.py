@@ -88,14 +88,16 @@ def team_count(repo_root: Path, league_id: str, season: int) -> int:
     return count
 
 
-def team_bye_weeks(repo_root: Path, season: int) -> dict[str, int]:
-    """Canonical team -> bye week (the single REG week without a game); port of Get-CanonicalNflTeamByeWeeks."""
+def _regular_game_weeks(repo_root: Path, season: int, *, require_finalized: bool = False) -> tuple[int, dict[str, set[int]]]:
+    """Validated canonical REG schedule inventory, shared by historical and single-bye consumers."""
     path = canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season)
     if not path.is_file():
         raise SourceError(f"Canonical NFL schedule is required for bye weeks: {path}")
     schedule = read_json(path)
     if int(schedule.get("Season", 0)) != season or schedule.get("SourceDataset") != "nflverse.schedules":
         raise SourceError(f"Unexpected canonical NFL schedule in {path}")
+    if require_finalized and schedule.get("Finalized") is not True:
+        raise SourceError(f"Canonical NFL schedule {season} is not finalized")
     games = [g for g in schedule["Games"] if g.get("GameType") == "REG"]
     if not games:
         raise SourceError(f"Canonical NFL schedule {season} has no REG games")
@@ -109,6 +111,25 @@ def team_bye_weeks(repo_root: Path, season: int) -> dict[str, int]:
             if week in weeks_by_team.setdefault(team, set()):
                 raise SourceError(f"Canonical NFL schedule {season} lists {team} twice in week {week}")
             weeks_by_team[team].add(week)
+    return max_week, weeks_by_team
+
+
+def historical_non_game_weeks(repo_root: Path, season: int, through_week: int) -> dict[str, set[int]]:
+    """Weeks without an applicable game in a finalized historical schedule.
+
+    Caller must bound through_week to stats-complete and game-final weeks. A
+    cancelled game (e.g. 2022) is not a potential game, regardless of the bye.
+    This intentionally does not relax the single-bye contract of live consumers.
+    """
+    max_week, weeks_by_team = _regular_game_weeks(repo_root, season, require_finalized=True)
+    if not 1 <= through_week <= max_week:
+        raise SourceError(f"Historical schedule window {season}/W{through_week} is outside the REG schedule")
+    return {team: set(range(1, through_week + 1)) - weeks for team, weeks in weeks_by_team.items()}
+
+
+def team_bye_weeks(repo_root: Path, season: int) -> dict[str, int]:
+    """Canonical team -> bye week (the single REG week without a game); port of Get-CanonicalNflTeamByeWeeks."""
+    max_week, weeks_by_team = _regular_game_weeks(repo_root, season)
     byes: dict[str, int] = {}
     for team, weeks in weeks_by_team.items():
         missing = [w for w in range(1, max_week + 1) if w not in weeks]
