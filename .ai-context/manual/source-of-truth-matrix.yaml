@@ -1081,6 +1081,14 @@ consumerReadClassification:
       reads:
         legacy:League: freshness-trigger
       note: 'Decides whether a push touching these paths triggers Operations materialization; it reads no content. The league metadata data-meta/<CanonicalLeagueID>/metadata.json (DraftType binding, J2; ADR-054) is also a trigger path and is not a legacy read.'
+    fantasy-management/league-economy/benchmark/cp8_11_deadcap_whatif.py:
+      reads:
+        legacy:League: analysis-snapshot-input
+      note: 'CP8.11 dated what-if, team display names only; historical data from Shared Derived at pinned revision, never a productive consumer (#1344).'
+    fantasy-management/league-economy/benchmark/cp8_transition.py:
+      reads:
+        legacy:past_seasons: analysis-snapshot-input
+      note: 'CP8.4 historical snapshot directory with exported App draft/archive inputs; no live pipeline or product dependency (#1344).'
     fantasy-management/league-economy/salary/simulation/salary_simulation.py:
       reads:
         legacy:past_seasons: analysis-snapshot-input
@@ -2709,6 +2717,16 @@ analysisSnapshotPolicy:
     must be declared here, must not be referenced by any workflow, generator, automation or frontend code, and moves
     to Shared Derived inputs only at the next necessary update of that analysis (no rebuild of it for its own sake).
   files:
+    - path: fantasy-management/league-economy/benchmark/cp8_11_deadcap_whatif.py
+      snapshot: '2026-12-23'
+      output: fantasy-management/league-economy/benchmark/2026-12-23-cp8-11-deadcap-whatif-2026.json
+      reads: League.json for team display names, Shared Derived historical transactions, drafts and valuation; pinned revision recorded in output
+      replacement: Shared Derived team metadata at next necessary update; preserve the dated output
+    - path: fantasy-management/league-economy/benchmark/cp8_transition.py
+      snapshot: '2026-12-23'
+      output: fantasy-management/league-economy/benchmark/2026-12-23-cp8-4-transition-snapshot-week15.json
+      reads: Dated exported League/Players/TeamCapOutlook and draft/transaction snapshots, including historical App archive exports
+      replacement: Shared Derived products at next necessary update; preserve the dated output
     - path: fantasy-management/league-economy/salary/simulation/salary_simulation.py
       snapshot: '2026-10-05'
       output: fantasy-management/league-economy/salary/analyses/2026-10-05-salary-simulation.json
