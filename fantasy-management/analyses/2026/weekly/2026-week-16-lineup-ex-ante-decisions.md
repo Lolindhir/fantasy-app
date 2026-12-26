@@ -129,3 +129,92 @@ AutoSubs greifen nur bei Inactive, nicht bei eingeschränkter Rolle.
 - Wetter (u. a. Wind in Chicago, Schauer in Miami) nicht selbst geprüft; nur Hinweise aus der ChatGPT-Vorlage.
 - Keine zweite unabhängige Ranking-Quelle neben FantasyPros-Konsens und Stoned Lack.
 - Browns Freitags-Status zum Erfassungszeitpunkt nicht gefunden.
+
+## 10. Datierter Nachtrag – Samstag, 26.12.2026, ca. 17:10 MEZ (vor CIN@IND)
+
+**Origin:** ChatGPT-Second-Opinion auf ausdrücklichen Wunsch von Robert; aktualisierte Empfehlung zur bestehenden Aufstellung. Der Nachtrag wurde nach dem Review vom 26.12. zur Ablage freigegeben. Keine nachträgliche Änderung der Entscheidungsepochen 25.12.; keine bestätigte Sleeper-Mutation oder AutoSub-Ausführung. Die Entscheidung für Brown bleibt bis zur Game-Day-Freigabe offen.
+
+### 10.1 Matchup- und Lineup-Snapshot (Outcome-Firewall)
+
+Quellen: `public/data/League.json`, `data-canonical/leagues/nfl-reise/seasons/2026/matchups/week-16.json`, `fantasy-management/generated/operations/managed-roster-signals.json` (generiert 26.12. 04:21:59 UTC), Abruf am 26.12. im Review. Der Readback bestätigt dieselben 13 Starter wie in Abschnitt 3.
+
+Mighty Giants **39,40**, Tim **30,20**, Differenz **+9,20**; jeweils drei Starter gespielt. Bereits gelockt: Bryant 27,1; Monangai 8,3; Fairbairn 4,0. Auf der Bank bereits gespielt: Harrison Jr. 18,6; Waddle 9,9; Loveland 5,2. Diese Ergebnisse sind ausschließlich Matchup-State und keine rückwirkende Pregame-Evidenz. Hinspiel eines Zwei-Wochen-Matchups; kein Zwang zur erhöhten Varianz.
+
+### 10.2 Neue Evidenz und Quellenstand
+
+| Quelle | Stand / Bezug | Relevanter Befund |
+|---|---|---|
+| Stoned Lack Aftermath (Weihnachtsedition), Nutzer-Transkript `Eingefügter Text(20261226-160701).txt` | 26.12., vor Samstag-Locks; Zeitmarken unten | Aktualisierte Rollen-/Risiko-Einordnung; kein vollständiges neues Spieler-Ranking |
+| [Bengals – offizieller Injury Report](https://www.bengals.com/news/week-16-2026-injury-report-colts-bengals), [DraftSharks](https://www.draftsharks.com/fantasy-football-news/85187/chase-brown-questionable-for-week-16) | 24.–25.12., im Review erneut geprüft | Brown Q (Ankle); Di/Mi limited, Do full; Taylor optimistisch, günstiges IND-Matchup |
+| [Brown – eigene Einschätzung](https://sports.yahoo.com/nfl/articles/chase-brown-feels-optimistic-playing-214540373.html) | 23.12., im Review neu berücksichtigt | Will nur spielen, wenn ausreichend explosiv; endgültiger Status offen |
+| [NFL – Lawrence freigegeben](https://amp.nfl.com/news/jaguars-qb-trevor-lawrence-clears-concussion-protocol-will-start-vs-cowboys) | 24.12. | Lawrence spielt gegen DAL; Parker Washington ebenfalls zurück |
+| [Cardinals – Love spielt](https://www.azcardinals.com/news/jeremiyah-love-hopes-to-show-who-he-can-be-in-return-to-game-action), [Cardinals Wire – Play Count](https://sports.yahoo.com/nfl/articles/jeremiyah-love-play-vs-saints-223838487.html) | 25.12. | Love von IR aktiviert, Freitag full, aber angekündigt begrenzter Einsatz |
+| [DraftSharks – Judkins](https://www.draftsharks.com/fantasy-football-news/85207/quinshon-judkins-will-play-week-16), [CBS/RotoWire – Sampson](https://www.cbssports.com/fantasy/football/news/browns-dylan-sampson-less-snaps-available-with-judkins-back/) | 25.12. | Judkins kehrt zurück; Sampson voraussichtlich weniger Snaps |
+| [Giants – offizieller Injury Report](https://www.giants.com/news/injury-report-statuses-for-giants-vs-lions) | 25.12. | Skattebo Illness, Do full; Fr full nur geschätzt (kein Training); Nabers nicht aufgeführt; finalen Status erneut prüfen |
+| [FantasyPros Notes](https://www.fantasypros.com/nfl/notes/weekly-flex) | Abruf 26.12. | McConkey letzte zwei Spiele 14,1 % Target Share, 19,6 % First-Read-Share; Meyers mit Washington auf dem Feld 8,5 PPR PPG, 16,9 % Target Share; DAL günstiges Matchup; Skattebo letzte Woche 19 Touches |
+| [Athlon / Cory Bonini FLEX](https://athlonsports.com/fantasy/fantasy-football-flex-ppr-rankings-2026-nfl-week16) | Update 23.12., bereits im Second Opinion am 25.12. geprüft | Unabhängige redaktionelle Perspektive; Brown 26, McConkey 49, Meyers 46, Monangai 50, Skattebo 81 |
+| [LeagueLogs PPR FLEX](https://leaguelogs.com/rankings/week-16/ppr/flex) | 26.12., 05:11 EST / 11:11 MEZ | FantasyPros-abgeleitete Konsensliste, keine unabhängige Quelle gegenüber FP |
+| [RotoWire via FFC RB](https://fantasyfootballcalculator.com/rankings/ppr/rb), [WR](https://fantasyfootballcalculator.com/rankings/ppr/wr), [TE](https://fantasyfootballcalculator.com/rankings/ppr/te), [QB](https://fantasyfootballcalculator.com/rankings/qb) | Abruf 26.12., Quellenstände 24.–26.12. | Externe provider-spezifische Projektionen, nicht Liga-Scoring und nicht V4-C |
+
+Quellenstatus: für noch nicht gelockte Spieler `pre_lock_captured` (im Chat recherchierte und hier nachträglich dokumentierte Seitenwerte/Passagen, keine vollständigen eingefrorenen Rohseiten); bei bereits gelockten Spielern nur `post_lock_referenced` in dieser Epoche. Publikationsdatum allein belegt keinen früheren Abruf. Kein systematischer neuer Wetter-/Dachstatus-Check; keine erneute Routen-/Air-Yards-Vollerhebung.
+
+**Stoned Lack – Aftermath, relevante Takes (Interpretation des Nutzertranskripts):**
+
+- 02:10–06:40: Harrison Jr. weiterhin interessant wegen Target-Volumen; möglicher Collins-Abgang ist Podcast-Spekulation, keine bestätigte Transaktion; relevant für 2027, nicht mehr für den Week-16-Lock.
+- 13:47–17:00: Bryant weiterhin starkes Target-Volumen; mögliche Top-12-WR-Einordnung für Woche 17; TD-Serie nicht als garantiert fortschreiben. Waddle um 15:08 wieder aktiver, ebenfalls nur für Woche 17 relevant.
+- 24:02–24:16: Brown noch offen; Love soll spielen, aber beide Hosts würden ihn wegen des Snap Counts nicht starten.
+- 25:29–26:49: Ein Host erwartet eher lauflastiges, nicht besonders punktereiches Chargers-Spiel gegen Miami; indirektes Risiko für McConkey, kein explizites neues McConkey-Ranking.
+- 30:07–38:50: Psychoflex-Vergleich (kleine Stichprobe, letzte drei Wochen); Meyers Kandidat 3, nur einmal ausgewählt; hohe First-Read-/Explosive-Play-Anteile, aber Zweifel an Nachhaltigkeit bei zurückgekehrter Konkurrenz. Kein direkter Vergleich mit McConkey und kein neues absolutes WR-Ranking. Dies relativiert die positive Meyers-Einordnung aus Folge 620, ohne sie allein zu widerlegen.
+
+### 10.3 Aktualisierte Grenzkandidaten
+
+| Spieler | FLEX-Listenrang LeagueLogs (26.12.) | RotoWire PPR-Projektion |
+|---|---:|---:|
+| McConkey | 43 | 13,4 |
+| Meyers | 48 | 11,0 |
+| Brown | 51 | 14,4 (RB18) |
+| Skattebo | 53 | 11,8 |
+| Hall | 65 | 12,5 |
+| Warren | 66 | 11,2 |
+| Sampson | – | 8,3 |
+| Love | – | 6,8 |
+
+LeagueLogs zeigt Listenplatz, nicht den mittleren Expertenrang; der frühere FP-ECR Brown FLEX75 und der aktuelle Listenplatz 51 sind daher nicht exakt methodengleich. Die deutlich bessere Brown-Einordnung ist ein unterstützendes Signal, keine präzise Rangänderungsmessung. RotoWire-QB-Projektionen Mahomes 23,5 (QB15), Sanders 22,1 (QB20), Daniels 19,8 (QB28). Stack Sanders–Fannin ist ein Korrelationsargument, keine eigenständige Erhöhung des Erwartungswerts.
+
+### 10.4 Entscheidungen vor den verbleibenden Locks
+
+**Gesamtempfehlung:** keine reguläre Änderung an den 13 Startern; Bestätigung der bisherigen Auswahl, nicht der bereits erzielten Ergebnisse. Alle noch nicht gelockten Entscheidungen bleiben bei neuen relevanten Meldungen revidierbar.
+
+| Entscheidung | Empfehlung Stand 26.12. | Konfidenz / Bedingung |
+|---|---|---|
+| Brown | START, sofern aktiv und kein konkreter erheblicher Snap Count / keine Rollenbeschränkung gemeldet; bei Inactive oder klarer Einschränkung **Skattebo** manuell einwechseln | mittel; Game-Day-Status offen, keine Freigabe behauptet |
+| McConkey vs. Meyers | **McConkey knapp bevorzugt**; RotoWire und aktualisierte Konsensliste stützen ihn, trotz rückläufigem Target Share und potenziell lauflastigem Spiel | mittel-niedrig; erneut So. vor 19:00 prüfen |
+| Mahomes / Sanders / Daniels | Mahomes und Sanders behalten, Daniels Bank | mittel; externe QB-Rankings sprechen dafür |
+| McBride / Fannin / Warren | McBride und Fannin behalten; Warren Bank | mittel-hoch |
+| Walker, McMillan, Pickens, Nabers | alle behalten | hoch unter normaler Verfügbarkeit |
+| Love | Bank trotz bestätigter Rückkehr, wegen angekündigtem Snap Count | hoch |
+| Sampson | Bank; Judkins ist zurück | hoch |
+| Hall | Bank; trotz 12,5 PPR-Projektion qualitative Abwertung wegen rückläufiger Rolle / Allen-Konkurrenz | mittel |
+
+Qualitative FLEX-Ersatzreihenfolge (nicht bloße Sortierung der Projektionen): **Skattebo > Meyers > Hall > Warren > Sampson > Love**. Kein pauschales Ausschließen von TEs auf FLEX; Vergleich nach erwarteter Produktion, Rolle und Locks. Bei neuen Inactives oder bei bereits belegter/gelockter AutoSub-Paarung verbleibenden Pool neu bewerten.
+
+### 10.5 AutoSub- und Ersatzstrategie (Empfehlung, nicht ausgeführt)
+
+| Starter | Vorgesehener AutoSub | Frühester gemeinsamer Lock (MEZ) |
+|---|---|---|
+| Brown | Skattebo | Sa. 26.12. 22:30 |
+| Mahomes | Daniels | So. 27.12. 02:00 |
+| Nabers | Meyers, sofern Bank und noch frei | Mo. 28.12. 02:20 |
+
+[Sleeper AutoSubs](https://support.sleeper.com/en/articles/9731991-how-does-player-autosubs-work): max. 3 laut League Settings, früher spielender Ersatz laut `sub_start_time_eligibility=0` zulässig; beide Spieler einer Paarung locken mit dem früheren Kickoff; derselbe Ersatz darf nur einmal zugeordnet werden. AutoSub greift bei Inactive, nicht bei Snap Count oder In-Game-Verletzung. Bei Brown-Out/Limit vor 22:30 manuell handeln, nicht allein auf AutoSub vertrauen. Daniels-Paarung vor dessen Spiel nur nach Prüfung beider QB-Starter; der frühe Lock beschränkt spätere QB-Optionen. Falls Meyers startet, Nabers-Ersatz neu bestimmen (McConkey nur vor dessen So.-19:00-Lock, falls Bank; alternativ ein freier spielberechtigter späterer Kandidat). Keine Spieler doppelt einplanen.
+
+| Nächstes Zeitfenster (MEZ) | Entscheidung |
+|---|---|
+| Sa. 26.12. ca. 21:00, spätestens 22:30 | Brown Inactives / Rollenmeldungen; ggf. manuell Skattebo |
+| So. 27.12. vor 02:00 | Daniels-AutoSub prüfen |
+| So. 27.12. ca. 17:30, spätestens 19:00 | McConkey/Meyers final; frühe Inactives und Paarungen prüfen |
+| So. 27.12. vor 22:25 | Mahomes / Walker Status prüfen |
+| Mo. 28.12. vor 02:20 | Meyers als Nabers-Absicherung prüfen, falls noch verfügbar |
+| Di. 29.12. vor 02:15 | Nabers / ggf. Skattebo finalen Status beachten; keine rückwirkende Änderung bereits gelockter Paarungen |
+
+**Status am Ende dieser Epoche:** 13 Starter unverändert, Brown-Freigabe und tatsächliche AutoSubs unbestätigt. Keine Ausgabe des Hausmodells als Entscheidungsgrundlage. Keine Transaktion oder Aufstellungsänderung. Bei materiellen neuen Meldungen weiterer datierter Nachtrag statt Überschreiben.
