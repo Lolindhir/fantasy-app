@@ -1,8 +1,7 @@
 import type {
   DraftReviewDraft,
   DraftReviewMark,
-  DraftReviewPick,
-  DraftReviewProfileRound
+  DraftReviewPick
 } from '../../core/models/draft-review.models';
 
 /** Presentation mapping of the persisted draft review. No marks, ranks or points are computed here. */
@@ -113,37 +112,72 @@ export function indexDraftReviewRows(draft: DraftReviewDraft | null | undefined)
   return index;
 }
 
-export interface DraftReviewProfileRow {
+export interface DraftProfilePosition {
   position: string;
   count: number;
-  earliest: number | null;
-  median: string | null;
-  latest: number | null;
-  rounds: { round: number; count: number; perPotentialGame: string | null; perGamePlayed: string | null }[];
+  share: number;
+  earliest: number;
+  median: number;
+  latest: number;
 }
 
-export function buildDraftReviewProfile(draft: DraftReviewDraft | null | undefined): DraftReviewProfileRow[] {
-  if (!draft) return [];
-  const rounds = new Map<string, DraftReviewProfileRound[]>();
-  for (const item of draft.Profile.PositionRounds) {
-    rounds.set(item.Position, [...(rounds.get(item.Position) ?? []), item]);
+export interface DraftProfileRound {
+  round: number;
+  count: number;
+  segments: { position: string; count: number; share: number }[];
+}
+
+export interface DraftProfile {
+  total: number;
+  positions: DraftProfilePosition[];
+  rounds: DraftProfileRound[];
+}
+
+const POSITION_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
+
+/**
+ * Display-only distribution of all selected picks, independent of review eligibility.
+ * Profile.PositionRounds.Count is a performance sample count, not the number drafted.
+ */
+export function buildDraftReviewProfile(draft: DraftReviewDraft | null | undefined): DraftProfile {
+  const picks = draft?.Picks ?? [];
+  const byPosition = new Map<string, number[]>();
+  const byRound = new Map<number, Map<string, number>>();
+
+  for (const pick of picks) {
+    const position = pick.Position?.trim().toUpperCase() || 'Unknown';
+    const slots = byPosition.get(position) ?? [];
+    slots.push(pick.OverallPick);
+    byPosition.set(position, slots);
+
+    const counts = byRound.get(pick.Round) ?? new Map<string, number>();
+    counts.set(position, (counts.get(position) ?? 0) + 1);
+    byRound.set(pick.Round, counts);
   }
-  return draft.Profile.Positions.map(position => ({
-    position: position.Position,
-    count: position.Count,
-    earliest: position.EarliestPick,
-    median: position.MedianPick == null ? null : String(Math.round(position.MedianPick * 10) / 10),
-    latest: position.LatestPick,
-    rounds: (rounds.get(position.Position) ?? [])
-      .slice()
-      .sort((a, b) => a.Round - b.Round)
-      .map(item => ({
-        round: item.Round,
-        count: item.Count,
-        perPotentialGame: formatPoints(item.AvgPerPotentialGame),
-        perGamePlayed: formatPoints(item.AvgPerGamePlayed)
-      }))
-  }));
+
+  const order = (position: string): number => {
+    const index = POSITION_ORDER.indexOf(position);
+    return index < 0 ? POSITION_ORDER.length : index;
+  };
+  const positions = [...byPosition.entries()]
+    .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
+    .map(([position, slots]) => {
+      slots.sort((a, b) => a - b);
+      const count = slots.length;
+      const median = (slots[Math.floor((count - 1) / 2)] + slots[Math.floor(count / 2)]) / 2;
+      return { position, count, share: count / picks.length * 100, earliest: slots[0], median, latest: slots[count - 1] };
+    });
+
+  const rounds = [...byRound.entries()].sort(([a], [b]) => a - b).map(([round, counts]) => {
+    const count = [...counts.values()].reduce((sum, n) => sum + n, 0);
+    const segments = positions
+      .map(({ position }) => ({ position, count: counts.get(position) ?? 0 }))
+      .filter(segment => segment.count > 0)
+      .map(segment => ({ ...segment, share: segment.count / count * 100 }));
+    return { round, count, segments };
+  });
+
+  return { total: picks.length, positions, rounds };
 }
 
 export const DRAFT_REVIEW_NO_VALUE = NO_VALUE;

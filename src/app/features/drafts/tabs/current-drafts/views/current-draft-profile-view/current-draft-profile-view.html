@@ -1,28 +1,61 @@
-<p class="profile-note">When each position went in this draft, and the average points per possible game by round.</p>
-
-<div class="profile-list">
-  @for (row of rows; track row.position) {
-    <section class="profile-card">
-      <header class="profile-head">
-        <span class="chip-position" [ngStyle]="row.position | positionStyle">{{ row.position }}</span>
-        <span class="profile-count">{{ row.count }}</span>
-        <div class="draft-axis" [title]="'First #' + (row.earliest ?? '–') + ' · Median #' + (row.median ?? '–') + ' · Last #' + (row.latest ?? '–')">
-          <span class="axis-span" [style.left.%]="row.from" [style.width.%]="row.width"></span>
-          <span class="axis-median" [style.left.%]="row.mid"></span>
+@if (profile.total > 0) {
+  <section class="profile-card" aria-label="Draft position distribution">
+    <div class="distribution">
+      <div class="donut" [style.background-image]="donutBackground" role="img" [attr.aria-label]="(selected?.count ?? profile.total) + ' ' + (selectedPosition ?? 'drafted picks')">
+        <div class="donut-center" aria-hidden="true">
+          <strong>{{ selected?.count ?? profile.total }}</strong>
+          <span>{{ selectedPosition ?? 'Picks' }}</span>
         </div>
-        <span class="profile-range">#{{ row.earliest ?? '–' }} → #{{ row.latest ?? '–' }}</span>
-      </header>
-      @if (row.rounds.length > 0) {
-        <div class="round-strip">
-          @for (round of row.rounds; track round.round) {
-            <span class="round-pill" [title]="round.count + (round.count === 1 ? ' pick' : ' picks') + ' · ' + (round.perGamePlayed ?? '–') + ' per game played'">
-              <b>R{{ round.round }}</b>{{ round.perPotentialGame ?? '–' }}
-            </span>
-          }
+      </div>
+      <div class="position-list" aria-label="Highlight a position">
+        @for (position of profile.positions; track position.position) {
+          <button type="button" class="position-row"
+            [class.selected]="selectedPosition === position.position"
+            [attr.aria-pressed]="selectedPosition === position.position"
+            (click)="selectPosition(position.position)">
+            <span class="position-dot" [style.background-color]="color(position.position)" aria-hidden="true"></span>
+            <span class="position-name">{{ position.position }}</span>
+            <strong>{{ position.count }}</strong>
+            <span class="position-share">{{ position.share | number:'1.0-0' }}%</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (selected; as position) {
+      <div class="position-details" aria-live="polite">
+        <span>{{ position.position }} · First #{{ position.earliest }} · Median #{{ position.median | number:'1.0-1' }} · Last #{{ position.latest }}</span>
+      </div>
+    }
+
+    <div class="round-header">
+      <h3>{{ selectedPosition ? selectedPosition + ' picks by round' : 'Picks by round' }}</h3>
+      @if (selectedPosition) {
+        <button type="button" class="clear-selection" (click)="clearSelection()">Show all</button>
+      }
+    </div>
+    <div class="rounds" [class.long-draft]="profile.rounds.length > 10">
+      @for (round of profile.rounds; track round.round) {
+        <div class="round-row">
+          <span class="round-label">R{{ round.round }}</span>
+          <div class="round-track" [attr.aria-label]="'Round ' + round.round + ', ' + round.count + ' picks'">
+            @for (segment of round.segments; track segment.position) {
+              <span class="round-segment"
+                [class.muted]="muted(segment.position)"
+                [style.flex-grow]="segment.count"
+                [style.background-color]="muted(segment.position) ? null : color(segment.position)"
+                [style.color]="muted(segment.position) ? null : textColor(segment.position)"
+                [attr.aria-label]="segment.position + ': ' + segment.count">
+                <span class="segment-position">{{ segment.position === 'Unknown' ? '?' : segment.position }}</span>
+                <span>{{ segment.count }}</span>
+              </span>
+            }
+          </div>
+          <span class="round-total" [attr.aria-label]="round.count + ' picks total'">{{ round.count }}</span>
         </div>
       }
-    </section>
-  } @empty {
-    <span class="profile-note">No picks to profile.</span>
-  }
-</div>
+    </div>
+  </section>
+} @else {
+  <p class="profile-note">No picks to profile.</p>
+}
