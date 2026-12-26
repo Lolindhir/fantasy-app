@@ -9,7 +9,7 @@ import { PlayerIdentityComponent } from '../player-identity/player-identity';
   selector: 'app-draft-pick-player-card',
   standalone: true,
   imports: [PlayerIdentityComponent],
-  template: `<app-player-identity [player]="player" [identity]="playerIdentity ?? reference" />`,
+  template: `<app-player-identity [player]="player" [identity]="playerIdentity" [reference]="reference" />`,
   styles: [`:host { display: block; min-width: 0; }`]
 })
 export class DraftPickPlayerCardComponent {

@@ -18,6 +18,8 @@ import {
   type RosterLayout, type RosterMetric, type RosterPreset
 } from '../../utils/roster-columns.util';
 import { PlayerPicturePipe } from '../../pipes/player-picture.pipe';
+import { sizedPlayerPicture } from '../../utils/player-picture.util';
+import type { ReducedPlayerIdentity } from '../../services/player-detail-dialog.service';
 import { SharedMaterialImports } from '../../shared-material-imports';
 import { formatDecisionWindowsUpdatedAt } from '../../utils/decision-window-view.util';
 import { getDraftRoundColor } from '../../utils/draft-ui.util';
@@ -522,6 +524,13 @@ export class TeamDetailDialogComponent implements OnInit, OnDestroy {
     // The current player list cannot prove a historical ID's temporal identity.
     if (pick.PlayerRef || !pick.PlayerID) return undefined;
     return this.data.players.find(candidate => candidate.ID === pick.PlayerID);
+  }
+
+  /** Historical display reference; the identity card opens the full detail when the ID and name still match one current player. */
+  historicalReference(pick: DraftPick): ReducedPlayerIdentity | undefined {
+    const name = pick.PlayerRef?.Name || pick.PlayerName;
+    if (!pick.PlayerID || !name) return undefined;
+    return { ID: pick.PlayerID, Name: name, Position: pick.PlayerRef?.Position, Picture: sizedPlayerPicture(pick.PlayerRef?.Picture) };
   }
 
   historicalPlayerName(pick: DraftPick): string {
