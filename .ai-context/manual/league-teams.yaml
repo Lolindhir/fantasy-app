@@ -19,6 +19,7 @@ architecture:
     materializer: tools/derived_data.py materialize --product league-teams
     tests: tools/tests/test_league_teams.py
   rules:
+    - SeasonIndex.LeagueSettings (ScoringSettings, RosterPositions, Settings with taxi_slots and reserve_slots) is the single owner of the league lineup structure and slot counts for consumers (Fantasy Management reads them through canonical_league_ownership.load_league_rules, Issue #2021); league-lifecycle-facts carries only the lifecycle inputs and no second copy of these fields for consumers.
     - The product is consumer-neutral and has one file per league with every manifest season (a season is a snapshot, not a model run).
     - Inputs are only data-canonical/leagues/<CanonicalLeagueID>/seasons/<season>/members.json and rosters.json plus the league manifest. No public/data file is an input.
     - A season row is a snapshot of that season's canonical Sleeper members and rosters. A later name, logo or manager is never projected into an older season; a missing season logo stays null and is never replaced by the current logo.

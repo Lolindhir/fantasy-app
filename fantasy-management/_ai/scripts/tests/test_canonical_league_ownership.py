@@ -474,3 +474,22 @@ class CanonicalLeagueOwnershipCliDefaultsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LeagueRulesProductEquivalenceTests(unittest.TestCase):
+    def test_rules_from_product_equal_canonical_league_json_for_all_seasons(self) -> None:
+        import json as _json
+
+        from canonical_league_ownership import load_league_rules
+
+        root = Path(__file__).resolve().parents[4]
+        for league_dir in sorted((root / "data-canonical" / "leagues").iterdir()):
+            seasons_dir = league_dir / "seasons"
+            if not seasons_dir.is_dir() or not (root / "data-derived" / "league-teams" / f"{league_dir.name}.json").is_file():
+                continue
+            for season_dir in sorted(seasons_dir.iterdir()):
+                league = _json.loads((season_dir / "league.json").read_text(encoding="utf-8-sig"))
+                with self.subTest(league=league_dir.name, season=season_dir.name):
+                    rules = load_league_rules(root, canonical_league_id=league_dir.name, season=int(season_dir.name))
+                    self.assertEqual(league["RosterPositions"], rules["RosterPositions"])
+                    self.assertEqual(league["Settings"], rules["Settings"])

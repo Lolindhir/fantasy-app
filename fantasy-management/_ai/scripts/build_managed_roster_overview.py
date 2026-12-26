@@ -23,7 +23,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import build_fantasy_operations_inputs as ops  # noqa: E402
 from canonical_league_lifecycle import LeagueLifecycleUnavailable, resolve_lifecycle_state  # noqa: E402
-from canonical_league_ownership import CanonicalOwnershipError, build_canonical_ownership_snapshot, resolve_current_canonical_season  # noqa: E402
+from canonical_league_ownership import CanonicalOwnershipError, build_canonical_ownership_snapshot, league_product_paths, load_league_rules, resolve_current_canonical_season  # noqa: E402
 from operations_team_display import enrich_from_members  # noqa: E402
 
 
@@ -247,12 +247,8 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
         raise RosterOverviewError("canonical_league.canonical_league_id is required")
     try:
         season = resolve_current_canonical_season(root, canonical_league_id=canonical_league_id)
-        season_root = root / "data-canonical/leagues" / canonical_league_id / "seasons" / str(season)
-        league_path = season_root / "league.json"
-        members_path = season_root / "members.json"
-        league = _load_json(league_path)
-        if league.get("CanonicalLeagueID") != canonical_league_id or league.get("Season") != season:
-            raise RosterOverviewError("Canonical league settings identity mismatch")
+        product_paths = league_product_paths(root, canonical_league_id=canonical_league_id, season=season)
+        league = load_league_rules(root, canonical_league_id=canonical_league_id, season=season)
         snapshot = build_canonical_ownership_snapshot(
             root, canonical_league_id=canonical_league_id, season=season
         )
@@ -509,14 +505,14 @@ def build(root: Path, config_path: Path) -> dict[str, Any]:
 
     source_records = [
         {
-            "id": "canonical_league_settings",
-            "path": _relative(league_path, root),
-            "content_sha256": ops.sha256_text(league_path.read_text(encoding="utf-8")),
+            "id": "league_teams_product",
+            "path": _relative(product_paths["league_teams_product"], root),
+            "content_sha256": ops.sha256_text(product_paths["league_teams_product"].read_text(encoding="utf-8")),
         },
         {
-            "id": "canonical_league_members",
-            "path": _relative(members_path, root),
-            "content_sha256": ops.sha256_text(members_path.read_text(encoding="utf-8")),
+            "id": "league_rosters_product",
+            "path": _relative(product_paths["league_rosters_product"], root),
+            "content_sha256": ops.sha256_text(product_paths["league_rosters_product"].read_text(encoding="utf-8")),
         },
         {
             "id": "managed_roster_signals",

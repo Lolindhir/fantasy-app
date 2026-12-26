@@ -180,6 +180,43 @@ def load_league_settings(repo_root: Path, *, canonical_league_id: str, season: i
     raise CanonicalOwnershipError(f"Season {season} is not in the league-teams SeasonIndex.")
 
 
+def league_product_paths(repo_root: Path, *, canonical_league_id: str, season: int) -> dict[str, Path]:
+    """Paths of the Shared Derived products FM provenance records point at (Issue #2021)."""
+
+    root = repo_root.resolve()
+    return {
+        "league_teams_product": root / "data-derived" / "league-teams" / f"{canonical_league_id}.json",
+        "league_rosters_product": root / "data-derived" / "league-rosters" / canonical_league_id / f"{int(season)}.json",
+    }
+
+
+def load_league_rules(repo_root: Path, *, canonical_league_id: str, season: int) -> dict[str, Any]:
+    """RosterPositions and Settings of one season from the league-teams SeasonIndex, fail-closed.
+
+    Owner of these fields is the league-teams product (SeasonIndex.LeagueSettings); lifecycle-facts
+    carries only the lifecycle inputs.
+    """
+
+    settings = load_league_settings(repo_root, canonical_league_id=canonical_league_id, season=season)
+    positions = settings.get("RosterPositions")
+    if (not isinstance(positions, list) or not positions
+            or any(not isinstance(pos, str) or not pos.strip() for pos in positions)):
+        raise CanonicalOwnershipError("Canonical league RosterPositions must be a non-empty string array")
+    league_settings = settings.get("Settings")
+    if not isinstance(league_settings, dict):
+        raise CanonicalOwnershipError("Canonical league Settings must be an object")
+    for key in ("taxi_slots", "reserve_slots"):
+        value = league_settings.get(key)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise CanonicalOwnershipError(f"Canonical league Settings.{key} must be a non-negative integer")
+    return {
+        "CanonicalLeagueID": canonical_league_id,
+        "Season": int(season),
+        "RosterPositions": positions,
+        "Settings": league_settings,
+    }
+
+
 def load_canonical_league_scoring_settings(
     repo_root: Path,
     *,

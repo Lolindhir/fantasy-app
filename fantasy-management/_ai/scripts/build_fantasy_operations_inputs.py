@@ -33,6 +33,7 @@ from operations_team_display import enrich_from_members
 from canonical_league_ownership import (
     CanonicalOwnershipError,
     build_canonical_ownership_snapshot,
+    league_product_paths,
     resolve_current_canonical_season,
 )
 
@@ -897,32 +898,18 @@ def build(root: Path, config_path: Path, *, source_as_of: datetime | None = None
         if usable:
             loaded_sources.append(resolve_catalog_source(root, definition))
 
-    canonical_league_root = (
-        root
-        / "data-canonical"
-        / "leagues"
-        / canonical_league_id
+    product_paths = league_product_paths(
+        root, canonical_league_id=canonical_league_id, season=canonical_season
     )
-    canonical_season_root = canonical_league_root / "seasons" / str(canonical_season)
     source_files = [
         source_file(
-            "canonical_league_manifest",
-            canonical_league_root / "manifest.json",
+            "league_teams_product",
+            product_paths["league_teams_product"],
             root,
         ),
         source_file(
-            "canonical_league",
-            canonical_season_root / "league.json",
-            root,
-        ),
-        source_file(
-            "canonical_league_members",
-            canonical_season_root / "members.json",
-            root,
-        ),
-        source_file(
-            "canonical_league_rosters",
-            canonical_season_root / "rosters.json",
+            "league_rosters_product",
+            product_paths["league_rosters_product"],
             root,
         ),
         # Canonical player files have their own content identity; the App
