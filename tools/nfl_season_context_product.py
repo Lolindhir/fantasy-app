@@ -65,5 +65,5 @@ def resolve_nfl_season_context(
     payload = _load_games(root, resolved_season)
     return build_context(
         payload, resolved_season, day,
-        source={"kind": "nfl_games_product", "path": f"data-derived/{PRODUCT}/{resolved_season}.json"},
+        source={"kind": "nfl_games_product", "path": f"{data_derived_dir(Path('.')).name}/{PRODUCT}/{resolved_season}.json"},
     )
