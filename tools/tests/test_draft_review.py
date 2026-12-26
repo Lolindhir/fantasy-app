@@ -84,6 +84,36 @@ class DraftReview(unittest.TestCase):
                           "PlayedUnknownWeeks": 0, "PerPotentialGame": 5.31, "PerGamePlayed": 10.63}, points_block(stat, MODEL))
         self.assertEqual((None, None), rates(PerformanceStat(), MODEL))
 
+    def test_historical_no_game_weeks_exclude_bye_and_cancelled_game(self):
+        from types import SimpleNamespace
+        from derived_data_lib.draft_performance import season_stat, evidence_block
+        from player_valuation_sources import historical_non_game_weeks, team_bye_weeks, SourceError
+        import tempfile
+        import json
+        import canonical_routing
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = canonical_routing.season_partition_path(root, canonical_routing.SCHEDULE_DATASET, 2030)
+            path.parent.mkdir(parents=True)
+            games = [{"Week": week, "GameType": "REG", "HomeTeam": home, "AwayTeam": away}
+                     for week, home, away in [(1, "AAA", "BBB"), (2, "BBB", "CCC"),
+                                             (3, "AAA", "CCC"), (4, "BBB", "CCC")]]
+            path.write_text(json.dumps({"Season": 2030, "SourceDataset": "nflverse.schedules",
+                                        "Finalized": True, "Games": games}))
+            excluded = historical_non_game_weeks(root, 2030, 4)
+            self.assertEqual({2, 4}, excluded["AAA"])
+            with self.assertRaises(SourceError):
+                team_bye_weeks(root, 2030)
+        rows = [{"Week": w, "Team": "AAA", "Played": True, "State": "played"} for w in (1, 3)]
+        source = SimpleNamespace(seasons={2030: SeasonInfo(4, True)}, availability=lambda s: {"P": rows},
+                                 non_game_weeks=lambda s: excluded,
+                                 points=lambda s, w: {"P": Decimal(10)} if w in (1, 3) else {})
+        facts = evidence_block(season_stat(source, 2030, "P"), MODEL)
+        self.assertEqual((20, 2, 2, 10, "complete"),
+                         (facts["Total"], facts["GamesPlayed"], facts["PotentialGames"],
+                          facts["PerPotentialGame"], facts["Coverage"]))
+
     def test_analytics_versions_and_v1_parity(self):
         from derived_data_lib.draft_analytics import aggregates, classification
         from derived_data_lib.draft_performance import PerformanceStat
@@ -234,6 +264,11 @@ class HistoricalAnalyticsReplay(unittest.TestCase):
         from league_metadata import data_meta_root, list_league_ids
 
         repo_root = TOOLS.parent
+        # The finalized 2022 schedule itself records the absent fixture.
+        from player_valuation_sources import historical_non_game_weeks
+        excluded = historical_non_game_weeks(repo_root, 2022, 17)
+        self.assertEqual({7, 17}, excluded["BUF"])
+        self.assertEqual({10, 17}, excluded["CIN"])
         for league_id in list_league_ids(data_meta_root(repo_root)):
             with self.subTest(league=league_id):
                 old = resolve(repo_root, league_id, include_analytics=False)

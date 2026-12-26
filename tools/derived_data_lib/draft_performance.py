@@ -33,8 +33,20 @@ def season_stat(inputs: Any, season: int, cid: str) -> PerformanceStat:
     records = [r for r in inputs.availability(season).get(cid, ()) if 1 <= int(r["Week"]) <= info.window and r.get("GameType", "REG") == "REG"]
     stat = PerformanceStat()
     teams = [r["Team"] for r in sorted(records, key=lambda r: int(r["Week"])) if r.get("Team")]
-    bye = inputs.byes(season).get(teams[-1]) if teams else None
     by_week = {int(r["Week"]): r for r in records}
+    if hasattr(inputs, "non_game_weeks"):
+        # Historical baselines may contain cancelled games as well as byes.
+        # Prefer the contemporaneous team; if a record is absent use the same
+        # last-observed-team convention as Review v1.
+        excluded = set()
+        schedule = inputs.non_game_weeks(season)
+        for week in range(1, info.window + 1):
+            team = (by_week.get(week) or {}).get("Team") or (teams[-1] if teams else None)
+            if week in schedule.get(team, set()):
+                excluded.add(week)
+    else:
+        bye = inputs.byes(season).get(teams[-1]) if teams else None
+        excluded = {bye} if bye is not None and bye <= info.window else set()
     stat.observed_seasons = int(bool(records))
     for week in range(1, info.window + 1):
         points = inputs.points(season, week)
@@ -47,14 +59,15 @@ def season_stat(inputs: Any, season: int, cid: str) -> PerformanceStat:
             # Positive evidence of no appearance in a final week; an explicit
             # unavailable score, unlike an absent non-participant, stays unknown.
             stat.known_points += 1
-        elif week != bye and (not record or record.get("State") != "bye"):
+        elif week not in excluded and (not record or record.get("State") != "bye"):
             stat.unknown_points += 1
-        if not record and week != bye:
+        if not record and week not in excluded:
             stat.availability_missing += 1
     stat.played = sum(1 for r in records if r.get("Played") is True)
-    stat.unknown_played = sum(1 for r in records if r.get("Played") is None and r.get("State") != "bye")
+    stat.unknown_played = sum(1 for r in records if r.get("Played") is None and r.get("State") != "bye"
+                              and (not hasattr(inputs, "non_game_weeks") or int(r["Week"]) not in excluded))
     if teams:
-        stat.potential = info.window - (1 if bye is not None and bye <= info.window else 0)
+        stat.potential = info.window - len(excluded)
     stat.potential = max(stat.potential, stat.played)
     return stat
 

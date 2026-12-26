@@ -70,5 +70,6 @@ analyticsExtension:
     - Preserve all existing Review, History, Profile, ForDraftingTeam and identity fields. Introduce the empirical Analytics contract additively, with its own version.
     - Use the same central performance core for annual and cumulative pre-draft and post-draft facts. Three prior seasons are fixed as of the draft, never relative to the current date.
     - Historical points before league inception use existing canonical historical scoring under an explicitly identified league scoring profile. Missing evidence is not zero.
+    - For reconstructed historical windows, potential games exclude all weeks with no applicable team game in the finalized canonical schedule, including cancellations as well as byes. Never force a single bye on a historical schedule; Review-v1 and current-season single-bye consumers retain their existing contract.
     - Distinguish dynamic DraftType, metadata-bound IsInitialDraft and PlayerPool; keep keys stable. NFL draft facts join only by CanonicalPlayerID and never conflate with fantasy pick positions.
     - Aggregates retain sample sizes, evidence, coverage and comparable time windows. Hit, elite and replacement calibration are outside WP2a.

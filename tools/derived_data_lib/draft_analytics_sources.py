@@ -15,6 +15,7 @@ from typing import Any
 import canonical_routing
 from historical_fantasy_scoring import read_json
 from players_league_scoring import build_weekly_scores
+from player_valuation_sources import SourceError, historical_non_game_weeks
 from .draft_performance import PerformanceStat, season_stat
 from .week_finality import games_final_weeks, stats_complete_weeks
 
@@ -107,8 +108,8 @@ def resolve_analytics(repo_root: Path, metadata: dict, drafts: list[dict], refs:
                     raise ValueError(f"Unsupported historical scoring settings {list(unsupported)}")
                 # Validate availability / schedule before using absence evidence.
                 avail_rows = availability(season)
-                bye_rows = byes(season)
-            except (ValueError, OSError):
+                non_game_weeks = historical_non_game_weeks(repo_root, season, end)
+            except (ValueError, OSError, SourceError):
                 # Preserve nulls and incomplete coverage; no fabricated historical points.
                 for cid in cids:
                     before[draft_year, cid].append((season, PerformanceStat(), end, False, profile))
@@ -121,7 +122,7 @@ def resolve_analytics(repo_root: Path, metadata: dict, drafts: list[dict], refs:
                 for _, week in gaps:
                     point_maps[week][cid] = None
             inputs = SimpleNamespace(seasons={season: SimpleNamespace(window=end)}, points=lambda s, w: point_maps[w],
-                                     availability=lambda s: avail_rows, byes=lambda s: bye_rows)
+                                     availability=lambda s: avail_rows, non_game_weeks=lambda s: non_game_weeks)
             for cid in cids:
                 before[draft_year, cid].append((season, season_stat(inputs, season, cid), end, end == cap, profile))
     return {"Metadata": metadata, "NFLDraft": nfl_draft, "RookieSeasons": rookies, "PreDraft": dict(before),
