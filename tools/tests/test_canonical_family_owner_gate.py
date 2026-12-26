@@ -139,11 +139,6 @@ class CanonicalFamilyOwnerGate(unittest.TestCase):
 _LITERAL_BASELINE: dict[tuple[str, str], str] = {
     ("fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py", "rosters"): "owner-api",
     ("fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py", "weekly-rosters"): "owner-api",
-    ("public/requests/utils/general/CanonicalScheduleUtils.psm1", "game-finality"): "ps-owner",
-    ("public/requests/utils/general/CanonicalScheduleUtils.psm1", "schedules"): "ps-owner",
-    ("public/requests/utils/general/GameFinalityUtils.psm1", "game-finality"): "ps-owner",
-    ("public/requests/utils/general/GameFinalityUtils.psm1", "schedules"): "ps-owner",
-    ("public/requests/utils/general/NflScheduleUtils.psm1", "schedules"): "ps-owner",
 }
 _LITERAL = re.compile(rf'nfl["\'/\\ ,]+\s*(?:["\'])?({_FAM})(?![\w-])')
 

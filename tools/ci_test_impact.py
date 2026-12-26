@@ -39,7 +39,8 @@ VALID_STATES = {"added", "modified", "changed", "renamed", "removed", "deleted",
 # This is a drift detector, not a security hash. To retire legacy debt or replace
 # it with actual PR coverage, review the inventory change and update this anchor.
 # #1618 M2a: root parity/literal tests are now executed by Core.
-LEGACY_UNCOVERED_FNV32 = "88688eb2"
+# #2058: six uncovered PowerShell regression tests retired together with the modules they covered (schedule, finality, bye weeks, team registry; the delivery is Python now).
+LEGACY_UNCOVERED_FNV32 = "90ffe550"
 
 
 def uncovered_baseline_fingerprint(paths: list[str]) -> str:

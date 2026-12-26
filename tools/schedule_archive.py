@@ -16,17 +16,21 @@ One game is not part of the canonical schedule: the cancelled 2022 week-17 game 
 Usage:
   schedule_archive.py compare-current            parity of the generator with public/data/Schedule.json
   schedule_archive.py write [--season N ...]     write the archives (default: first needed season up to the season before the current league season)
+  schedule_archive.py write-current              write public/data/Schedule.json (current season, regular season only) and Timestamps.json[Schedule]
+                                                 (Issue #2058: replaces RequestSchedule.ps1, which read the canonical NFL facts itself)
 """
 from __future__ import annotations
 
 import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from app_delivery import Writer  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data_lib.models.registry import get_model  # noqa: E402
 from derived_data_lib.nfl_games import kickoff_epoch as shared_kickoff_epoch  # noqa: E402
@@ -91,6 +95,19 @@ def write_archives(root: Path, seasons: list[int]) -> list[str]:
     return changed
 
 
+def write_current(root: Path, now: datetime | None = None) -> list[str]:
+    """Write public/data/Schedule.json from the persisted nfl-games product (regular season of the current league season).
+
+    Written only on a semantic difference; Timestamps.json[Schedule] is stamped only then. Fails closed (ScheduleArchiveError)
+    and leaves the last published file untouched when the product or the team registry is unusable.
+    """
+    season = _current_season(root)
+    records = build_schedule(root, season, {"REG"})
+    writer = Writer(root, now or datetime.now(timezone.utc))
+    writer.put("Schedule.json", records, "Schedule")
+    return writer.finish()
+
+
 def first_needed_season(root: Path) -> int:
     """Oldest season any league needs: its first season minus the history its Salary model reads (salary-v1: 3)."""
     firsts = []
@@ -115,8 +132,18 @@ def main(argv: list[str] | None = None) -> int:
     write = sub.add_parser("write", help="write the past-season archives (semantic no-op)")
     write.add_argument("--season", type=int, action="append", help="limit to season(s); default all archive seasons")
     write.add_argument("--fail-on-error", action="store_true", help="exit 1 when a season cannot be built")
+    sub.add_parser("write-current", help="write public/data/Schedule.json (semantic no-op)")
     args = parser.parse_args(argv)
     root = Path(args.repo_root)
+
+    if args.command == "write-current":
+        try:
+            changed = write_current(root)
+        except ScheduleArchiveError as exc:
+            print(f"::error title=Schedule.json not published::{exc}")
+            return 1
+        print("Schedule.json: " + ("written" if changed else "unchanged"))
+        return 0
 
     if args.command == "compare-current":
         season = _current_season(root)

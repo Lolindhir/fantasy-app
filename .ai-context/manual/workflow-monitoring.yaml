@@ -161,7 +161,7 @@ scheduler:
     mode: >-
       A target may declare `mode: game-window` with `gameWindow.preKickoffMinutes`, `gameWindow.postFinalMinutes` and `gameWindow.idleCron` (optional `assumedGameDurationMinutes` default 210, `maxOverrunMinutes` default 180). Inside an NFL game window the target's normal `cron` applies; outside windows only `idleCron` does.
     windowSource: >-
-      Canonical NFL schedule data-canonical/nfl/schedules/<season>.json (Eastern-time kickoffs, same rule as tools/nfl_season_context.py and CanonicalScheduleUtils.psm1) for the previous and current calendar year, plus data-canonical/nfl/game-finality/<season>.json.
+      Canonical NFL schedule data-canonical/nfl/schedules/<season>.json (Eastern-time kickoffs, same rule as tools/nfl_season_context.py and the former CanonicalScheduleUtils.psm1, retired in Issue #2058) for the previous and current calendar year, plus data-canonical/nfl/game-finality/<season>.json.
     blockRule: >-
       Games whose assumed durations overlap form one block. A window opens preKickoffMinutes before the first kickoff and closes postFinalMinutes after the assumed end of the block. Canonical finality carries no timestamp, so the post-final lag is anchored on the assumed end; a block with games that are not final stays open for at most maxOverrunMinutes beyond the assumed end.
     failClosedRule: >-

@@ -5,7 +5,7 @@
 // A game window is derived from the canonical NFL schedule (data-canonical/nfl/schedules/<season>.json) and,
 // when available, canonical game finality (data-canonical/nfl/game-finality/<season>.json). It decides whether
 // the target runs on its normal (dense) cron or on its idle cron. Same inputs and Eastern-time kickoff rule
-// as tools/nfl_season_context.py and CanonicalScheduleUtils.psm1.
+// as tools/nfl_season_context.py and the former CanonicalScheduleUtils.psm1 (retired in Issue #2058).
 //
 // Rules:
 //  * A block is a group of games whose assumed durations overlap (kickoff + assumedGameDurationMinutes).

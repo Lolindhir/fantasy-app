@@ -18,11 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 COMMON = ["tools/rebuild_and_publish.py", ".github/workflows/x.yml",
-          "data-meta/l/metadata.json", "data-canonical/leagues/l/a.json", "data-canonical/nfl/schedules/2026.json",
-          "data-canonical/nfl/game-finality/2026.json", "data-canonical/nfl/teams.json", "public/data/Timestamps.json",
+          "data-meta/l/metadata.json", "data-derived/nfl-games/2026.json", "data-derived/league-teams/l.json",
+          "public/data/Timestamps.json",
           "public/data/backup/a.json"]
 ABSENT_BOTH = ["package.json", "package-lock.json", "src/app/a.ts", "fantasy-management/f.md", "research/r.md", "data-source/market/m.json",
-               "data-source/providers/nflverse/raw.json", "data-canonical/nfl/player-stats/2019/1.json",
+               "data-source/providers/nflverse/raw.json", "data-canonical/nfl/player-stats/2019/1.json", "data-canonical/nfl/schedules/2026.json",
+               "data-canonical/leagues/l/a.json", "public/requests/RequestLeague.ps1",
                "public/assets/a.png"]
 PLAYERS_ONLY = ["tools/players_app_publish.py", "data-derived/player-valuation/l/2026/week-01.json",
                 "data-canonical/nfl/identities/players.json", "data-canonical/nfl/platform/sleeper/players.json",
@@ -31,7 +32,7 @@ PLAYERS_ONLY = ["tools/players_app_publish.py", "data-derived/player-valuation/l
                 "data-canonical/nfl/qbr-week/2026.json", "data-canonical/nfl/rosters/2026.json", "data-canonical/nfl/draft/2026.json",
                 "data-canonical/nfl/player-profiles/nflverse.json", "data-canonical/nfl/player-game-long-gains/2026.json",
                 "public/data/Players.json"]
-GAMES_ONLY = ["public/requests/RequestSchedule.ps1", "public/requests/utils/ConfigUtils.psm1", "public/data/Schedule.json"]
+GAMES_ONLY = ["tools/schedule_archive.py", "public/data/Schedule.json"]
 
 
 def steps(name: str) -> list[dict]:
