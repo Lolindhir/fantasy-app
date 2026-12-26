@@ -107,7 +107,6 @@ WRITERS = {
         "tools/derived_data_lib/league_week.py": "false positive: reads schedules, writes no canonical file",
         "tools/espn_schedule_snapshot.py": "false positive: reads canonical schedule, writes ESPN provider snapshot",
         "tools/nfl_participation_source.py": "false positive: reads canonical schedule, writes participation projection",
-        "fantasy-management/_ai/scripts/build_kicker_weekly_research_plan.py": "false positive: reads schedule, writes FM plan",
     },
 }
 
