@@ -71,7 +71,7 @@ def team_windows(inputs: Any, draft: dict, pick: dict, seasons: list[int], model
         return {"Points": model.round_half_up(total, model.POINTS_DIGITS) if count and not unknown and not gap else None,
                 "StarterPoints": model.round_half_up(started, model.POINTS_DIGITS) if count and not unknown and not gap else None,
                 "RosteredWeeks": count, "StartedWeeks": started_weeks, "UnknownPointsWeeks": unknown,
-                "GapWeeks": gap, "Retention": "unknown" if gap or not any(w <= through for w in inputs.scored_weeks)
+                "GapWeeks": gap, "Retention": "unknown" if gap or not any((int(draft["Season"]), 0) <= w <= through for w in inputs.scored_weeks)
                 else "ended" if t.ended_at is not None and t.ended_at <= through
                 else "held" if count else "not-rostered"}
     out = []
@@ -106,7 +106,7 @@ def pick_analytics(inputs: Any, draft: dict, entry: dict, eval_seasons: list[int
         # window for an in-season draft's post-draft analytics.
         if y == season and first_is_preseason is not True:
             stat = PerformanceStat()
-        row = window(stat, y, info.window, info.complete, source["Profiles"].get(y), model,
+        row = window(stat, y, info.window, info.complete and info.window >= source.get("LastWeeks", {}).get(y, info.window), source["Profiles"].get(y), model,
                      scored_week=source["ScoredWeeks"].get(y))
         current_rows.append((stat, row))
         post.append({"YearSinceDraft": y - season + 1, "Annual": row, "Cumulative": cumulative(current_rows, model)})
@@ -128,7 +128,7 @@ def pick_analytics(inputs: Any, draft: dict, entry: dict, eval_seasons: list[int
     return {"PositionInRound": p.get("PositionInRound"), "NFLDraft": nfl,
             "PreDraft": {"Years": [row for _, row in before_rows], "Baseline": prior,
                          "HasPriorNFLPerformance": True if any(s.played for s, _ in before_rows) else
-                         False if before_rows and all(row["Coverage"] in {"complete", "pre-career"} for _, row in before_rows) else None},
+                         False if nfl["IsRookieAtDraft"] is True and first_is_preseason is True and before_rows and all(row["Coverage"] in {"complete", "pre-career"} for _, row in before_rows) else None},
             "PostDraft": post, "DevelopmentAsOf": delta, "ForDraftingTeam": team_windows(inputs, draft, p, eval_seasons, model)}
 
 
@@ -138,7 +138,7 @@ def aggregates(drafts: list[dict]) -> list[dict]:
     for draft in drafts:
         purpose = draft.get("Analytics", {})
         initial = purpose.get("IsInitialDraft")
-        category = "Initial" if initial is True else draft["DraftType"] if initial is False else "Unknown"
+        category = "Initial" if initial is True else draft["DraftType"] if initial is False else f"Unknown:{draft['DraftType']}"
         for p in draft["Picks"]:
             for w in p.get("Analytics", {}).get("PostDraft", []):
                 for kind in ("Annual", "Cumulative"):

@@ -239,7 +239,7 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None) -> dict[str, Any]:
+def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *, include_analytics: bool = True) -> dict[str, Any]:
     """The league-draft-review document of one league over every manifest season."""
     import league_standings_sources as sources
     from player_week_fantasy import build_scoring_profile_identity
@@ -337,8 +337,9 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None) -
                     byes=byes, scored_weeks=scored, lookup=lookup)
     from .draft_analytics_sources import resolve_analytics
 
-    inputs.analytics = resolve_analytics(repo_root, metadata, drafts, refs, infos, scoring_settings, settings_hash,
-                                         last_weeks, scored_by_season, availability, byes)
+    if include_analytics:
+        inputs.analytics = resolve_analytics(repo_root, metadata, drafts, refs, infos, scoring_settings, settings_hash,
+                                             last_weeks, scored_by_season, availability, byes, points)
     result = compute(inputs, model)
     last = scored[-1] if scored else None
     return {
@@ -348,5 +349,5 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None) -
         "Models": {str(season): {MODEL_KIND: chosen[season]} for season in seasons},
         "AsOf": {"ThroughWeek": None if last is None else {"Season": str(last[0]), "Week": last[1]}, "LeagueScoredWeek": scored_by_season},
         "Drafts": result,
-        "Analytics": {"ContractVersion": 1, "Aggregates": aggregates(result)},
+        **({"Analytics": {"ContractVersion": 1, "Aggregates": aggregates(result)}} if include_analytics else {}),
     }

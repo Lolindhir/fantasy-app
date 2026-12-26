@@ -58,7 +58,7 @@ def pre_season_drafts(repo_root: Path, drafts: list[dict]) -> dict[str, bool | N
 
 def resolve_analytics(repo_root: Path, metadata: dict, drafts: list[dict], refs: dict,
                       infos: dict, settings: dict, settings_hash: dict, last_weeks: dict,
-                      scored_by_season: dict, availability, byes) -> dict:
+                      scored_by_season: dict, availability, byes, points) -> dict:
     by_draft_year = defaultdict(set)
     completed = [d for d in drafts if any(p.get("Status") == "Picked" for p in d.get("Picks", []))]
     for draft in completed:
@@ -90,6 +90,14 @@ def resolve_analytics(repo_root: Path, metadata: dict, drafts: list[dict], refs:
                 for cid in cids:
                     before[draft_year, cid].append((season, PerformanceStat(), end, False, profile))
                 continue
+            # Existing final league points are preferred whenever their exact
+            # scoring identity and observation window match the baseline.
+            if season in infos and settings_hash.get(season) == profile and infos[season].window >= end:
+                source = SimpleNamespace(seasons={season: SimpleNamespace(window=end)}, points=points,
+                                         availability=availability, byes=byes)
+                for cid in cids:
+                    before[draft_year, cid].append((season, season_stat(source, season, cid), end, end == cap, profile))
+                continue
             ambiguous: dict = {}
             try:
                 # The existing scorer already accepts the explicit scoring settings.
@@ -118,4 +126,4 @@ def resolve_analytics(repo_root: Path, metadata: dict, drafts: list[dict], refs:
                 before[draft_year, cid].append((season, season_stat(inputs, season, cid), end, end == cap, profile))
     return {"Metadata": metadata, "NFLDraft": nfl_draft, "RookieSeasons": rookies, "PreDraft": dict(before),
             "PreseasonDrafts": pre_season_drafts(repo_root, completed), "Profiles": settings_hash,
-            "ScoredWeeks": {int(k): v for k, v in scored_by_season.items()}}
+            "ScoredWeeks": {int(k): v for k, v in scored_by_season.items()}, "LastWeeks": last_weeks}

@@ -15,6 +15,7 @@ from derived_data_lib.draft_review import (  # noqa: E402
 )
 from derived_data_lib.models.registry import get_model  # noqa: E402
 from league_matchup_roster_sources import WeekRoster  # noqa: E402
+from ci_tier import deep_only  # noqa: E402
 
 MODEL = get_model("draft-review-v1", "draft-review")
 S = 2026
@@ -221,3 +222,41 @@ class AppPublisher(unittest.TestCase):
             self.assertEqual(publisher.run_write(publisher.parse_args(["--repo-root", str(root), "write", "--league", "x"])), 0)
             self.assertEqual(publisher.run_write(publisher.parse_args(["--repo-root", str(root), "write", "--league", "x", "--fail-on-error"])), 1)
             self.assertFalse((root / "public/data/DraftReview.json").exists())
+
+
+class HistoricalAnalyticsReplay(unittest.TestCase):
+    @deep_only("full persisted draft-history scoring and deterministic replay")
+    def test_existing_leagues_roundtrip_and_v1_projection(self):
+        import copy
+        import json
+
+        from derived_data_lib.draft_review import resolve
+        from league_metadata import data_meta_root, list_league_ids
+
+        repo_root = TOOLS.parent
+        for league_id in list_league_ids(data_meta_root(repo_root)):
+            with self.subTest(league=league_id):
+                old = resolve(repo_root, league_id, include_analytics=False)
+                first = resolve(repo_root, league_id)
+                again = resolve(repo_root, league_id)
+                self.assertEqual(json.dumps(first, sort_keys=True), json.dumps(again, sort_keys=True))
+                projected = copy.deepcopy(first)
+                projected.pop("Analytics")
+                summary = {"picks": 0, "pre_baseline": 0, "post_ppg": 0, "nfl_drafted": 0}
+                for draft in projected["Drafts"]:
+                    info = draft.pop("Analytics")
+                    draft_baselines = 0
+                    for pick in draft["Picks"]:
+                        analytics = pick.pop("Analytics")
+                        summary["picks"] += 1
+                        evaluable = int(analytics["PreDraft"]["Baseline"]["PerPotentialGame"] is not None)
+                        summary["pre_baseline"] += evaluable
+                        draft_baselines += evaluable
+                        summary["post_ppg"] += int(any(w["Annual"]["PerPotentialGame"] is not None for w in analytics["PostDraft"]))
+                        summary["nfl_drafted"] += int(analytics["NFLDraft"]["Status"] == "drafted")
+                    if info["IsInitialDraft"] is True and info["PlayerPool"] == "AllPlayers" and info["PreseasonDraft"]:
+                        self.assertGreater(draft_baselines, 0, f"No evaluable pre-draft baselines in {draft['DraftKey']}")
+                self.assertEqual(old, projected)
+                self.assertEqual(1, first["Analytics"]["ContractVersion"])
+                self.assertEqual(sum(len(d["Picks"]) for d in old["Drafts"]), summary["picks"])
+                print("Draft analytics replay", league_id, summary, "bytes", len(json.dumps(first)))
