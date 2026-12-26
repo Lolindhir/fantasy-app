@@ -26,7 +26,8 @@ from derived_data_lib.league_history import (  # noqa: E402
 )
 from derived_data_lib.league_player_refs import LeaguePlayerReferenceResolver, provider_draft_names  # noqa: E402
 from league_history_sources import load_inputs  # noqa: E402
-from league_history_app_publish import _load, render, shadow_compare  # noqa: E402
+from league_history_app_publish import _load, attach_current_player_ids, render, shadow_compare  # noqa: E402
+from derived_data_lib.league_player_refs_product import PlayerRefsIndex  # noqa: E402
 
 
 
@@ -136,7 +137,8 @@ def main() -> int:
         return 1
     results = shadow_compare(
         args.repo_root,
-        render(history, inputs.league_year, build_player_references(args.repo_root, league, history)),
+        render(history, inputs.league_year, attach_current_player_ids(
+            build_player_references(args.repo_root, league, history), PlayerRefsIndex.from_repo(args.repo_root, league))),
     )
     failed = 0
     for name, differences in sorted(results.items()):

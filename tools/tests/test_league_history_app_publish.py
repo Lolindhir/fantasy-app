@@ -197,6 +197,49 @@ class HistoricalReferenceDeliveryTests(unittest.TestCase):
         self.assertNotIn("PlayerRefs", result)
 
 
+class CurrentPlayerIDTests(unittest.TestCase):
+    """Issue #2061: today's Sleeper ID of the same person, from the persisted league-player-refs product only."""
+
+    @staticmethod
+    def _index(canonical):
+        from derived_data_lib.league_player_refs_product import PlayerRefsIndex
+        return PlayerRefsIndex({"Product": "league-player-refs", "SchemaVersion": 1, "Seasons": [], "Canonical": canonical})
+
+    @staticmethod
+    def _ref(canonical_id, name="Old Name"):
+        return {"CanonicalPlayerID": canonical_id, "Name": name, "Position": "WR", "Picture": None}
+
+    def _attach(self, canonical, ref):
+        _, draft = publish.attach_current_player_ids(({}, {2024: {"9": ref}}), self._index(canonical))
+        return draft[2024]["9"]["CurrentPlayerID"]
+
+    def test_unique_owner_is_delivered_even_after_a_rename_or_id_change(self):
+        # historical Sleeper ID 9 (name "Old Name") belongs to the person whose current Sleeper ID is 77
+        self.assertEqual("77", self._attach({"C1": {"SleeperPlayerID": "77", "Name": "New Name Jr."}}, self._ref("C1")))
+
+    def test_person_without_current_sleeper_id_or_unknown_person_is_null(self):
+        self.assertIsNone(self._attach({"C1": {"SleeperPlayerID": None}}, self._ref("C1")))
+        self.assertIsNone(self._attach({}, self._ref("C1")))
+        self.assertIsNone(self._attach({"C1": {"SleeperPlayerID": "77"}}, {"Name": "X", "Position": None, "Picture": None}))
+
+    def test_sleeper_id_claimed_by_two_persons_is_ambiguous_and_null(self):
+        canonical = {"C1": {"SleeperPlayerID": "77"}, "C2": {"SleeperPlayerID": "77"}}
+        self.assertIsNone(self._attach(canonical, self._ref("C1")))
+
+    def test_app_reference_carries_the_field_and_still_no_canonical_id_or_team(self):
+        ref = {**self._ref("C1"), "CurrentPlayerID": "77", "Team": "X"}
+        self.assertEqual({"Name": "Old Name", "Position": "WR", "Picture": None, "CurrentPlayerID": "77"},
+                         publish._app_player_ref(ref))
+        self.assertNotIn("CurrentPlayerID", publish._app_player_ref(self._ref("C1")))
+
+    def test_field_reaches_draft_picks_and_transaction_refs(self):
+        refs = {"9": {**self._ref("C1"), "CurrentPlayerID": "77"}}
+        transaction = {"TransactionID": "t", "Adds": {"9": 1}, "Drops": {}, "DraftPicks": []}
+        self.assertEqual("77", publish.app_transaction(transaction, refs)["PlayerRefs"]["9"]["CurrentPlayerID"])
+        pick = {"PickKey": "k", "Round": 1, "PositionInRound": 1, "PlayerID": "9", "Status": "Picked"}
+        self.assertEqual("77", publish._app_pick(pick, refs)["PlayerRef"]["CurrentPlayerID"])
+
+
 class ComparisonTests(unittest.TestCase):
     def test_comparison_is_exact_about_types_and_list_order_but_not_key_order(self):
         self.assertEqual([], publish._difference({"a": 1, "b": [1, 2]}, {"b": [1, 2], "a": 1}))
@@ -258,6 +301,10 @@ class PersistedSharedDerivedReadTests(unittest.TestCase):
 
     def _write_products(self, root, history=None, *, corrupt=None):
         history = history or self.history
+        refs_path = root / "data-derived" / "league-player-refs" / "nfl-reise.json"
+        refs_path.parent.mkdir(parents=True, exist_ok=True)
+        refs_path.write_text(json.dumps({"Product": "league-player-refs", "SchemaVersion": 1,
+                                         "CanonicalLeagueID": "nfl-reise", "Seasons": [], "Canonical": {}}), encoding="utf-8")
         for kind, attribute in (("league-transactions", "transactions"),
                                 ("league-drafts", "drafts")):
             for year, rows in getattr(history, attribute).items():

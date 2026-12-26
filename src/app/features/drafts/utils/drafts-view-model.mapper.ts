@@ -152,7 +152,7 @@ function createPickViewModel(
     selectedPlayerPosition: historical ? historical.Position ?? undefined : selectedPlayer?.Position,
     selectedPlayer,
     selectedPlayerReference: historical && pick.PlayerID && selectedPlayerName
-      ? { ID: pick.PlayerID, Name: selectedPlayerName, Position: historical.Position, Picture: sizedPlayerPicture(historical.Picture) }
+      ? { ID: pick.PlayerID, Name: selectedPlayerName, Position: historical.Position, Picture: sizedPlayerPicture(historical.Picture), CurrentPlayerID: historical.CurrentPlayerID }
       : undefined
   };
 }
