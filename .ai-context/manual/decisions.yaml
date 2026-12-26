@@ -3944,3 +3944,22 @@ decisions:
         - The ownership basis of Fantasy Management reads only data-derived products and data-meta.
       negative:
         - A roster change reaches Fantasy Management with the next League Live tick (at most about ten minutes).
+
+  - id: ADR-119
+    title: The player population of the running season is a Shared Derived product (league-player-population)
+    status: accepted
+    context: >-
+      Fantasy Management player inputs (canonical_player_inputs.py) built the population itself from the current Sleeper snapshot, canonical season and weekly rosters, the NFL draft,
+      player profiles and league rosters, which kept them on the consumer-role-gate exception list (Issue #2021).
+    decision: >-
+      Issue #2021, release by the Opus reviewer under Robert's delegation (elevated effect: new write prefix). A persisted product data-derived/league-player-population/<CanonicalLeagueID>/<Season>.json
+      stores the unchanged output of tools/players_population.build_population (ADR-043): no second membership rule, no identity resolution. The basis is the CURRENT Sleeper snapshot (field SnapshotBasis),
+      so only the running season is written (league-live.yml, --scope current); update-history.yml never writes it and history/all scopes are rejected. The document carries SHA-256 digests of every input read
+      (snapshot, identities, provider mappings, profiles, league rosters, season and weekly rosters, draft) and no clock, age or timestamp (BirthDate yes, Age no). It is excluded from the clean-root probe
+      (it depends on the current snapshot) and carried by the Fast rebuild-equals-persisted test and the equivalence test against the league-rosters product. Fantasy Management reads it through the read-free
+      reader tools/derived_data_lib/league_player_population.py. Rollback: remove the prefix and the materializer call from league-live.yml and restore build_population in canonical_player_inputs.py.
+    consequences:
+      positive:
+        - The Fantasy Management player inputs read only data-derived products and data-meta.
+      negative:
+        - A snapshot or roster change reaches Fantasy Management with the next League Live tick (at most about ten minutes); the file is about 0.8 MB and changes whenever the snapshot changes.

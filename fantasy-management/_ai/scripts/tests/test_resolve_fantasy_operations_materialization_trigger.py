@@ -72,6 +72,7 @@ class MaterializationTriggerTests(unittest.TestCase):
             "data-derived/player-valuation/nfl-reise/2026/week-07.json",
             "data-meta/nfl-reise/metadata.json",
             "data-derived/league-drafts/any-league/2031.json",
+            "data-derived/league-player-population/any-league/2031.json",
         ):
             with self.subTest(path=path):
                 decision = MODULE.decide(
@@ -81,6 +82,15 @@ class MaterializationTriggerTests(unittest.TestCase):
                 )
                 self.assertTrue(decision.run)
                 self.assertEqual(decision.reason, "relevant_league_or_player_input_change")
+
+    def test_population_product_path_is_pinned_in_trigger_and_workflow(self) -> None:
+        workflow = (Path(__file__).resolve().parents[4] / ".github" / "workflows" / "fm-daily.yml").read_text(encoding="utf-8")
+        self.assertIn("data-derived/league-player-population/*/*.json", workflow)
+
+    def test_misplaced_population_path_does_not_trigger(self) -> None:
+        for path in ("data-derived/league-player-population/2031.json", "data-derived/league-player-populations/any/2031.json"):
+            with self.subTest(path=path):
+                self.assertFalse(MODULE.decide(event_name="push", changed_files=[path]).run)
 
     def test_raw_canonical_drafts_source_no_longer_triggers_materialization(self) -> None:
         decision = MODULE.decide(

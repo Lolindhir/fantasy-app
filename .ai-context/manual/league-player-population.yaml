@@ -1,0 +1,27 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 2021
+architectureDecision: ADR-119
+implementationState: 'Issue #2021: product, materializer, read-free reader, contract and Fast tests. Fantasy Management player inputs read the product instead of rebuilding the population from canonical rosters, draft, profiles and the Sleeper snapshot.'
+
+purpose: >
+  Define the Shared Derived Data product LeaguePlayerPopulation: the persisted output of the existing population rule (tools/players_population.build_population, ADR-043) for the running league season.
+  It adds no membership rule and no identity resolution.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-043, ADR-119]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/league-player-population/<CanonicalLeagueID>/<Season>.json
+  owner:
+    materializer: tools/derived_data.py materialize --product league-player-population --scope current (tools/league_player_population_materialize.py)
+    reader: tools/derived_data_lib/league_player_population.py (read-free; reads only the product)
+    tests: tools/tests/test_league_player_population.py
+  document: Product, SchemaVersion, SnapshotBasis, PopulationSchemaVersion, CanonicalLeagueID, Season, Inputs (SHA-256 per input), RosterBasis, Counts, Players (as exported by build_population)
+  rules:
+    - Basis - SnapshotBasis is current-sleeper-snapshot. The rule reads the current Sleeper snapshot and current profiles, so an earlier season would be misleading and churn on every snapshot update; only the running season is written (league-live.yml, --scope current). history and all scopes are rejected.
+    - Inputs - the document carries digests of the Sleeper snapshot, identities, provider mappings, profiles, league rosters, season roster, weekly rosters and the draft partition. It carries no clock, no age and no timestamp (BirthDate yes, Age no); consumers compute the age with an explicit reference date.
+    - league_owned comes from canonical rosters.json inside the materializer (a producer may read canonical facts); a Fast test proves the set equals the league-rosters product Players.
+    - An empty population or an export of another league season fails closed; a reader fails closed when the product is missing, foreign or of another schema or basis.
+    - Written only on a byte difference; update-history.yml never writes it.
+    - Clean root - the running season depends on the current snapshot, so the product is excluded from the restore probe (OUTSIDE_RESTORE_PROBE). The Fast test rebuild-equals-persisted and the equivalence test carry the load.
+    - Freshness - it can lag the canonical sources by up to one League Live run (about ten minutes).

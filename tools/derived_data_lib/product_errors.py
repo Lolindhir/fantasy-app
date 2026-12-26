@@ -72,3 +72,7 @@ class PlayerIdBridgeError(ValueError):
 
 class LeagueRostersError(ValueError):
     """Missing, foreign or contradicting league-rosters evidence (fail closed)."""
+
+
+class LeaguePlayerPopulationError(ValueError):
+    """Missing, foreign or contradicting league-player-population evidence (fail closed)."""
