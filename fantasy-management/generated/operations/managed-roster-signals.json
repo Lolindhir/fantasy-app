@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-signals",
   "generated_at": "2026-12-26T04:21:59.892099Z",
-  "input_fingerprint": "654e4cc38962289dcb2c7bf22482b36335b3eb9e7a74057156e7610a98de21c9",
+  "input_fingerprint": "8478e55b17a7aacafb411c0eab53f4247057486c3e90123d77a2645ed27ab7d5",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants",
@@ -31,19 +31,19 @@
     {
       "id": "league_player_population_product",
       "path": "data-derived/league-player-population/nfl-reise/2026.json",
-      "content_sha256": "2c26313ad507c869cf536eedbf339a59529df1c35e9b2f76f24d8b57eb20359b",
+      "content_sha256": "59bbc60e1dd961f5a1ee8f9b1f6fe865a6273ff01243cdcd26d409bf58a79553",
       "source_timestamp": null
     },
     {
       "id": "canonical_player_identities",
       "path": "data-canonical/nfl/identities/players.json",
-      "content_sha256": "14010bc2e171de6102191dabff72bd6b82434a14796660c6e774811d5b48d006",
+      "content_sha256": "4b7c9b9dea014d1d2fbe34b13a2f2b37ce7f4ffa583da511dd6dc4f571db97d7",
       "source_timestamp": null
     },
     {
       "id": "canonical_sleeper_players",
       "path": "data-canonical/nfl/platform/sleeper/players.json",
-      "content_sha256": "b117d37b0b88b59498f3c0cdaa824871b2ae2c278c96a381393866516ba9f2c7",
+      "content_sha256": "a30f50a51e13755cea6efaaf0af1ba6e261c80843203fd497384c2ca629db6ee",
       "source_timestamp": null
     },
     {
@@ -5622,13 +5622,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Knee",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -5786,9 +5786,10 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "routine",
+        "injury_priority": "high",
         "role_opportunity_priority": "routine",
         "reasons": [
+          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -6191,13 +6192,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Sprain",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -6355,10 +6356,9 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "high",
+        "injury_priority": "routine",
         "role_opportunity_priority": "routine",
         "reasons": [
-          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
