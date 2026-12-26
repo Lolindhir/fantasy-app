@@ -10,13 +10,14 @@ purpose: >
   than his pick position. A factual comparison, no grade and no winner (Robert, 2026-12-25).
 
 architecture:
-  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-115]
+  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-115, ADR-122]
   logicalLayer: Shared Derived Data
   physicalStorage: data-derived/league-draft-review/<CanonicalLeagueID>.json
   models: .ai-context/manual/derived-models.yaml (draft-review-v1)
   owner:
     function: tools/derived_data_lib/draft_review.py compute(Inputs, model) and resolve(repo_root, CanonicalLeagueID, derived_root)
     model: tools/derived_data_lib/models/draft_review/v1.py
+    performanceCore: tools/derived_data_lib/draft_performance.py (ADR-122; Review and Analytics share the arithmetic)
     tenureLibrary: tools/derived_data_lib/roster_tenure.py (basis B)
     rankingHelpers: tools/derived_data_lib/ranking.py (competition ranks and the combined rank, same rules as the player ranking)
     materializer: tools/derived_data.py materialize --product league-draft-review
@@ -59,3 +60,13 @@ validation:
   - tools/tests/test_draft_review.py (Fast, constructed data, no real player or league value is hard-wired)
   - tools/tests/test_derived_data_models.py and tools/tests/test_player_valuation.py (model registry and metadata kinds)
   - tools/tests/test_data_derived_inventory.py (product listed outside the restore probe and in data-derived/README.md)
+
+analyticsExtension:
+  status: implementation-in-progress
+  trackingIssue: 2065
+  rules:
+    - Preserve all existing Review, History, Profile, ForDraftingTeam and identity fields. Introduce the empirical Analytics contract additively, with its own version.
+    - Use the same central performance core for annual and cumulative pre-draft and post-draft facts. Three prior seasons are fixed as of the draft, never relative to the current date.
+    - Historical points before league inception use existing canonical historical scoring under an explicitly identified league scoring profile. Missing evidence is not zero.
+    - Distinguish dynamic DraftType, metadata-bound IsInitialDraft and PlayerPool; keep keys stable. NFL draft facts join only by CanonicalPlayerID and never conflate with fantasy pick positions.
+    - Aggregates retain sample sizes, evidence, coverage and comparable time windows. Hit, elite and replacement calibration are outside WP2a.

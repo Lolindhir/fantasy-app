@@ -26,6 +26,7 @@ from league_matchup_roster_sources import load_week_rosters
 from league_metadata import data_meta_root, load_league_metadata, model_for, validate_against_manifest
 
 from .models.registry import get_model
+from .draft_performance import PerformanceStat as _Stat, points_block as _points_block, rates, season_stat as _season_stat
 from .ranking import RankingInput, _combined, _competition_ranks
 from .roster_tenure import RosterLookup, WeekKey, sum_points, tenure
 from .week_finality import resolve_week_finality
@@ -70,35 +71,6 @@ class Inputs:
     lookup: RosterLookup = lambda week: None                       # type: ignore[assignment,misc]
 
 
-@dataclass
-class _Stat:
-    points: Decimal = Decimal(0)
-    played: int = 0
-    potential: int = 0
-    unknown_played: int = 0
-
-    def plus(self, other: "_Stat") -> "_Stat":
-        return _Stat(self.points + other.points, self.played + other.played, self.potential + other.potential,
-                     self.unknown_played + other.unknown_played)
-
-
-def _season_stat(inputs: Inputs, season: int, cid: str) -> _Stat:
-    info = inputs.seasons[season]
-    records = [r for r in inputs.availability(season).get(cid, ()) if 1 <= int(r["Week"]) <= info.window and r.get("GameType", "REG") == "REG"]
-    stat = _Stat()
-    for week in range(1, info.window + 1):
-        value = inputs.points(season, week).get(cid)
-        if value is not None:
-            stat.points += value
-    stat.played = sum(1 for r in records if r.get("Played") is True)
-    stat.unknown_played = sum(1 for r in records if r.get("Played") is None and r.get("State") != "bye")
-    teams = [r["Team"] for r in sorted(records, key=lambda r: int(r["Week"])) if r.get("Team")]
-    if teams:
-        bye = inputs.byes(season).get(teams[-1])
-        stat.potential = info.window - (1 if bye is not None and bye <= info.window else 0)
-    stat.potential = max(stat.potential, stat.played)
-    return stat
-
 
 def _r(value: float | None, model: Any) -> float | None:
     return model.round_half_up(value, model.POINTS_DIGITS)
@@ -112,8 +84,7 @@ def _rank_group(entries: list[dict[str, Any]], model: Any) -> dict[str, dict[str
         if entry not in members:
             result[entry["key"]] = {"State": STATE_NO_GAMES, "Mark": None, "GroupSize": None, "PickRank": None, "PerformanceRank": None, "Value": None}
     size = len(members)
-    rows = [RankingInput(m["key"], m["position"], _r(float(m["stat"].points) / m["stat"].potential, model),
-                         _r(float(m["stat"].points) / m["stat"].played, model)) for m in members]
+    rows = [RankingInput(m["key"], m["position"], *rates(m["stat"], model)) for m in members]
     pick_ranks = _competition_ranks(
         [RankingInput(m["key"], m["position"], float(m["overall"]), 0.0) for m in members], lambda i: i.avg_potential_game, descending=False)
     by_potential = _competition_ranks(rows, lambda i: i.avg_potential_game, descending=True)
@@ -131,13 +102,6 @@ def _rank_group(entries: list[dict[str, Any]], model: Any) -> dict[str, dict[str
                        "Value": _r(float(value), model)}
     return result
 
-
-def _points_block(stat: _Stat, model: Any) -> dict[str, Any]:
-    has_games = stat.played > 0 and stat.potential > 0
-    return {"Total": _r(float(stat.points), model), "GamesPlayed": stat.played, "PotentialGames": stat.potential,
-            "PlayedUnknownWeeks": stat.unknown_played,
-            "PerPotentialGame": _r(float(stat.points) / stat.potential, model) if has_games else None,
-            "PerGamePlayed": _r(float(stat.points) / stat.played, model) if has_games else None}
 
 
 def _start_ms(draft: Mapping[str, Any]) -> int | None:

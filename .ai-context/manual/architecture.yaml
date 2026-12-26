@@ -23,6 +23,17 @@ architecture:
     Consumer Data/Insights. Existing physical paths remain transitional contracts
     until separately migrated.
 
+sharedPerformance:
+  draftPerformance:
+    decision: ADR-122
+    owner: tools/derived_data_lib/draft_performance.py
+    contract: .ai-context/manual/league-draft-review.yaml
+    rules:
+      - Compute sport performance once from canonical scoring, availability and an explicit observation window; both Review and Analytics use the same versioned core.
+      - Pre-draft and post-draft facts use identical denominators and scoring conventions; App and Fantasy Management read persisted Shared Derived facts rather than recalculating them.
+      - Preserve draft-review-v1 outputs; a prospective methodology change requires a versioned contract and explicit consumer impact/replay assessment.
+      - Do not conflate sporting points, actual fantasy starter contribution, and differently defined valuation metrics.
+
 layers:
   - name: league-metadata
     path: data-meta/<CanonicalLeagueID>/

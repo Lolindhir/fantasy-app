@@ -75,6 +75,14 @@ class DraftReview(unittest.TestCase):
         self.assertEqual((5, 1, 5), (picks["5"]["Review"]["PickRank"], picks["5"]["Review"]["PerformanceRank"], picks["5"]["Review"]["GroupSize"]))
         self.assertEqual(STATE_MARKED, picks["5"]["Review"]["State"])
 
+    def test_shared_rate_projection_preserves_review(self):
+        from derived_data_lib.draft_performance import PerformanceStat, points_block, rates
+        stat = PerformanceStat(Decimal("21.25"), 2, 4, 0)
+        self.assertEqual((5.31, 10.63), rates(stat, MODEL))
+        self.assertEqual({"Total": 21.25, "GamesPlayed": 2, "PotentialGames": 4,
+                          "PlayedUnknownWeeks": 0, "PerPotentialGame": 5.31, "PerGamePlayed": 10.63}, points_block(stat, MODEL))
+        self.assertEqual((None, None), rates(PerformanceStat(), MODEL))
+
     def test_virtual_draft_without_picks_is_skipped(self):
         _, drafts = self.qb_draft()
         self.assertEqual([f"{S}_Rookie"], [d["DraftKey"] for d in drafts])
