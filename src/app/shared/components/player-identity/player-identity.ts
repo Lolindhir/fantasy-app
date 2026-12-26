@@ -28,6 +28,7 @@ interface IdentityDisplay {
     <button
       class="player-identity"
       [class.player-identity--comfortable]="density === 'comfortable'"
+      [class.player-identity--stacked]="layout === 'stacked'"
       type="button"
       [title]="player.Name"
       [disabled]="opening"
@@ -181,6 +182,47 @@ interface IdentityDisplay {
         height: 16px;
       }
     }
+
+    .player-identity.player-identity--stacked {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      align-content: center;
+      gap: 3px 6px;
+      height: auto;
+    }
+
+    .player-identity--stacked .player-identity-main,
+    .player-identity--stacked .player-identity-meta {
+      display: contents;
+    }
+
+    .player-identity--stacked .player-identity-main strong {
+      order: 0;
+      flex: 0 0 100%;
+      font-size: 0.86rem;
+    }
+
+    .player-identity--stacked .player-identity-picture {
+      order: 1;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+    }
+
+    .player-identity--stacked .player-identity-nfl-logo {
+      order: 2;
+      width: 20px;
+      height: 20px;
+    }
+
+    .player-identity--stacked .player-identity-position {
+      order: 3;
+    }
+
+    .player-identity--stacked .player-identity-meta > span:last-child {
+      display: none;
+    }
   `]
 })
 export class PlayerIdentityComponent {
@@ -196,6 +238,8 @@ export class PlayerIdentityComponent {
   /** Historical reference (ID plus name): the full detail when exactly one current player has that ID and name, else the reduced detail. */
   @Input() reference?: ReducedPlayerIdentity;
   @Input() density: 'compact' | 'comfortable' = 'compact';
+  /** stacked: name on its own line, portrait, NFL logo and position chip in one row below (as in the Players list). */
+  @Input() layout: 'inline' | 'stacked' = 'inline';
 
   constructor() {
     this.destroyRef.onDestroy(() => (this.destroyed = true));
