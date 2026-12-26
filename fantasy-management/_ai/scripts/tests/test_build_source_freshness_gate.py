@@ -77,7 +77,7 @@ class SourceFreshnessGateTests(unittest.TestCase):
         self.tempdir.cleanup()
 
     def _write_schedule(self) -> None:
-        path = self.root / "data-canonical/nfl/schedules/2026.json"
+        path = self.root / "data-derived/nfl-games/2026.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             json.dumps(
@@ -99,8 +99,8 @@ class SourceFreshnessGateTests(unittest.TestCase):
 
     def _enable_consumer_activity(self) -> None:
         self.config["domain_context"] = {
-            "resolver": "canonical_nfl_schedule",
-            "source_root": "data-canonical/nfl/schedules",
+            "resolver": "nfl_games_product",
+            "source_root": "data-derived/nfl-games",
         }
         self.config["consumer_activity"] = {
             "modules": [
@@ -315,8 +315,8 @@ class SourceFreshnessGateTests(unittest.TestCase):
         self._write_schedule()
         self._write_timestamps("2026-09-21T04:35:00Z")
         self.config["domain_context"] = {
-            "resolver": "canonical_nfl_schedule",
-            "source_root": "data-canonical/nfl/schedules",
+            "resolver": "nfl_games_product",
+            "source_root": "data-derived/nfl-games",
         }
         self.config["sources"][1]["phase_policy"] = {
             "regular_season": {
@@ -341,8 +341,8 @@ class SourceFreshnessGateTests(unittest.TestCase):
         self._write_schedule()
         self._write_timestamps("2027-01-20T04:35:00Z")
         self.config["domain_context"] = {
-            "resolver": "canonical_nfl_schedule",
-            "source_root": "data-canonical/nfl/schedules",
+            "resolver": "nfl_games_product",
+            "source_root": "data-derived/nfl-games",
         }
         self.config["sources"][1]["phase_policy"] = {
             "postseason": {

@@ -17,7 +17,7 @@ if str(SCRIPT_DIR) not in sys.path:
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools.nfl_season_context import resolve_nfl_season_context  # noqa: E402
+from tools.nfl_season_context_product import resolve_nfl_season_context  # noqa: E402
 from operations_consumer_activity import (  # noqa: E402
     apply_freshness_readiness,
     resolve_consumer_activity,
