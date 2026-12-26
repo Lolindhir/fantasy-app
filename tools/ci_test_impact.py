@@ -289,6 +289,7 @@ CONTRACT_ROUTES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "matchup-context.yaml": (frozenset(), frozenset()),
     "nfl-injuries.yaml": (frozenset(), frozenset()),
     "nfl-player-availability.yaml": (frozenset(), frozenset()),
+    "nfl-roster-membership.yaml": (frozenset(), frozenset()),
     "nfl-source-data.yaml": (frozenset(), frozenset()),
     "player-identity.yaml": (frozenset(), frozenset()),  # path fixture in test_nfl_source_publication_legacy (Core)
     "player-scoring-reconciliation.yaml": (frozenset(), frozenset()),
@@ -371,7 +372,7 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Best-teams-product"
     if path in {"tools/derived_data_lib/player_season_points.py", "tools/player_season_points_sources.py"} or path.startswith("tools/derived_data_lib/models/player_contribution/"):
         return {"league-pwf-twp", "consumer-restore"}, "Player-season-points-product"
-    if path in {"tools/derived_data_lib/league_player_refs.py", "tools/derived_data_lib/league_player_refs_product.py", "tools/derived_data_lib/player_id_bridge.py", "tools/derived_data_lib/league_lifecycle_facts.py", "tools/league_lifecycle_facts_materialize.py", "tools/derived_data_lib/league_rosters.py", "tools/league_rosters_materialize.py", "tools/derived_data_lib/league_player_population.py", "tools/league_player_population_materialize.py"}:
+    if path in {"tools/derived_data_lib/league_player_refs.py", "tools/derived_data_lib/league_player_refs_product.py", "tools/derived_data_lib/player_id_bridge.py", "tools/derived_data_lib/league_lifecycle_facts.py", "tools/league_lifecycle_facts_materialize.py", "tools/derived_data_lib/league_rosters.py", "tools/league_rosters_materialize.py", "tools/derived_data_lib/league_player_population.py", "tools/league_player_population_materialize.py", "tools/derived_data_lib/nfl_roster_membership.py", "tools/nfl_roster_membership_materialize.py"}:
         return {"league-pwf-twp", "consumer-restore"}, "League-player-refs-and-id-bridge-product"
     if path == "tools/derived_data_lib/league_teams.py":
         return {"league-pwf-twp", "consumer-restore"}, "League-teams-identity-product"

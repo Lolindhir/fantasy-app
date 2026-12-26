@@ -1,0 +1,29 @@
+schemaVersion: 1
+status: accepted-contract-v1
+trackingIssue: 2021
+architectureDecision: ADR-120
+implementationState: 'Issue #2021: product, materializer, read-free reader, contract and Fast tests. Fantasy Management population inputs read the product instead of the canonical roster families.'
+
+purpose: >
+  Define the Shared Derived Data product NflRosterMembership: which CanonicalPlayerIDs are on the NFL season roster and on the weekly rosters of one NFL season.
+  It adds no identity resolution; rows without a CanonicalPlayerID never create membership.
+
+architecture:
+  decisionBasis: [ADR-037, ADR-038, ADR-120]
+  logicalLayer: Shared Derived Data
+  physicalStorage: data-derived/nfl-roster-membership/<Season>.json (global, not per league)
+  owner:
+    materializer: tools/nfl_roster_membership_materialize.py (--write, --check)
+    library: tools/derived_data_lib/nfl_roster_membership.py
+    reader: fantasy-management/_ai/scripts/canonical_nfl_membership.py (reads only the product)
+    tests: tools/tests/test_nfl_roster_membership.py
+  document: Product, SchemaVersion, Season, Inputs (SHA-256 of the season roster and the weekly rosters), Weeks, LatestWeek, Counts, SeasonRoster, LatestWeekly, WeeklyHistory (sorted CanonicalPlayerID lists)
+  rules:
+    - Season - the materializer defaults to the running canonical league season (current_source_season); only that season is written, earlier seasons stay as written. The reader has no previous-season fallback and takes the season of its caller.
+    - Only CanonicalPlayerIDs are stored. Sleeper IDs are not needed, because the consumer resolves the Sleeper player through the identities first, so the product does not depend on the current identity state.
+    - No weeks, a missing season roster or a non-object document fail closed; the reader fails closed when the product is missing, foreign or of another schema.
+    - Written only on a byte difference (second run with unchanged inputs writes nothing).
+    - Publication - the existing nfl_games_derived job of sync-nfl-source-data.yml writes it after full Source runs only (not for game-finality, schedule-odds or dataset scopes), through tools/rebuild_and_publish.py scope nfl-roster-membership.
+    - Clean root - the running season depends on the current canonical rosters, so the product is excluded from the restore probe (OUTSIDE_RESTORE_PROBE); the Fast rebuild-equals-persisted test carries the load.
+    - Freshness - it follows the daily full Source run; membership can lag canonical rosters by up to one day.
+    - Diagnostic exception - the two population audits keep a direct canonical read (canonical_nfl_membership_audit.py) for names, positions and the previous season; removal when a product carries Name and Position per roster entry or when the audits are retired.

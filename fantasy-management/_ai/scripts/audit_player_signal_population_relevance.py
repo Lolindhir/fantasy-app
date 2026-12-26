@@ -35,7 +35,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import build_fantasy_operations_inputs as ops  # noqa: E402
 import build_player_signal_dataset as player_signals  # noqa: E402
-import canonical_nfl_membership as nfl_membership  # noqa: E402
+import canonical_nfl_membership_audit as nfl_membership  # noqa: E402
 import canonical_routing  # noqa: E402
 import canonical_player_inputs  # noqa: E402
 from operations_age_reference import OperationsAgeReferenceError, age_reference_date  # noqa: E402

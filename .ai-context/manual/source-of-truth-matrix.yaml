@@ -2764,14 +2764,10 @@ consumerRoleGate:
       category: fm-canonical-read
       reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
       removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
-    fantasy-management/_ai/scripts/build_player_signal_dataset.py:
+    fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py:
       category: fm-canonical-read
-      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
-      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
-    fantasy-management/_ai/scripts/canonical_nfl_membership.py:
-      category: fm-canonical-read
-      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
-      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
+      reason: "Diagnostic reader of the two population audits; they need names, positions and the previous season from the canonical roster rows, which the nfl-roster-membership product (CanonicalPlayerID sets only) does not carry."
+      removal: "Removed when a Shared Derived product carries Name and Position per NFL roster entry and both audits read it, or when the audits are retired."
     fantasy-management/_ai/scripts/resolve_fantasy_operations_materialization_trigger.py:
       category: fm-trigger-path-list
       reason: "Path-prefix list that names data-source/market as a materialization trigger; no file is read."

@@ -24,6 +24,7 @@ param(
         "nfl-injuries",
         "nfl-player-availability",
         "nfl-availability-derived",
+        "nfl-roster-membership",
         "nfl-espn-schedule"
     )]
     [string]$Scope

@@ -29,8 +29,17 @@ _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from league_teams_fixture import write_league_teams_product  # noqa: E402
 from legacy_player_fixture import patch_player_inputs  # noqa: E402
 
+_TOOLS = str(Path(__file__).resolve().parents[4] / "tools")
+if _TOOLS not in sys.path:
+    sys.path.insert(0, _TOOLS)
+import nfl_roster_membership_materialize as membership_materializer  # noqa: E402
+
 
 class PlayerSignalDatasetTests(unittest.TestCase):
+    def materialize_membership(self, root: Path) -> None:
+        """Persist the nfl-roster-membership product from the canonical roster fixtures (the reader only reads the product)."""
+        membership_materializer.materialize(root, root / "data-derived", [2026], check_only=False)
+
     def setUp(self) -> None:
         patch_player_inputs(self)
 
@@ -530,6 +539,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 "output": {"player_signals": "fantasy-management/generated/operations/player-signals.json"},
             },
         )
+        self.materialize_membership(root)
         return config_path
 
     @staticmethod
@@ -876,6 +886,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
                 "data-canonical/nfl/weekly-rosters/2026/02.json",
                 self.canonical_roster_document(["canonical-1", "canonical-3"], week=2),
             )
+            self.materialize_membership(root)
 
             result = MODULE.build(root, config_path)
             player = next(item for item in result["players"] if item["player_id"] == "3")
@@ -889,7 +900,7 @@ class PlayerSignalDatasetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config_path = self.prepare_root(root)
-            (root / "data-canonical/nfl/rosters/2026.json").unlink()
+            (root / "data-derived/nfl-roster-membership/2026.json").unlink()
             with self.assertRaisesRegex(
                 MODULE.PlayerSignalMaterializationError, "Canonical NFL roster membership"
             ):

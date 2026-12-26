@@ -137,10 +137,8 @@ class CanonicalFamilyOwnerGate(unittest.TestCase):
 # test_canonical_workflow_paths.py and their own regression scripts; the Python owner fails closed on a
 # double route for every Python reader.
 _LITERAL_BASELINE: dict[tuple[str, str], str] = {
-    ("fantasy-management/_ai/scripts/build_player_signal_dataset.py", "rosters"): "owner-api",
-    ("fantasy-management/_ai/scripts/build_player_signal_dataset.py", "weekly-rosters"): "owner-api",
-    ("fantasy-management/_ai/scripts/canonical_nfl_membership.py", "rosters"): "owner-api",
-    ("fantasy-management/_ai/scripts/canonical_nfl_membership.py", "weekly-rosters"): "owner-api",
+    ("fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py", "rosters"): "owner-api",
+    ("fantasy-management/_ai/scripts/canonical_nfl_membership_audit.py", "weekly-rosters"): "owner-api",
     ("public/requests/utils/general/CanonicalScheduleUtils.psm1", "game-finality"): "ps-owner",
     ("public/requests/utils/general/CanonicalScheduleUtils.psm1", "schedules"): "ps-owner",
     ("public/requests/utils/general/GameFinalityUtils.psm1", "game-finality"): "ps-owner",

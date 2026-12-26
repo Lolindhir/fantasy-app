@@ -3963,3 +3963,16 @@ decisions:
         - The Fantasy Management player inputs read only data-derived products and data-meta.
       negative:
         - A snapshot or roster change reaches Fantasy Management with the next League Live tick (at most about ten minutes); the file is about 0.8 MB and changes whenever the snapshot changes.
+
+  - id: ADR-120
+    title: NFL roster membership of the running season is a Shared Derived product (nfl-roster-membership)
+    status: accepted
+    context: >-
+      Fantasy Management population inputs (canonical_nfl_membership.py, build_player_signal_dataset.py) read the canonical NFL season roster and weekly roster families directly, which kept them on the consumer-role-gate exception list (Issue #2021).
+    decision: >-
+      Issue #2021, release by the Opus reviewer under Robert's delegation (elevated effect: new write prefix). A persisted product data-derived/nfl-roster-membership/<Season>.json stores the sorted CanonicalPlayerID sets of the season roster, the latest weekly roster and all weekly rosters of the running season, with SHA-256 input digests; no Sleeper IDs, no identity resolution, no clock. The existing nfl_games_derived job of sync-nfl-source-data.yml writes it after full Source runs only, through tools/rebuild_and_publish.py (scope nfl-roster-membership), byte difference only. The reader has no previous-season fallback. The two population audits keep a documented diagnostic canonical read (canonical_nfl_membership_audit.py). Rollback: remove the prefix and the workflow step and restore the canonical read in canonical_nfl_membership.py.
+    consequences:
+      positive:
+        - The Fantasy Management player signal dataset reads only data-derived products.
+      negative:
+        - Membership follows the daily full Source run, not each canonical write; the product is outside the restore probe.
