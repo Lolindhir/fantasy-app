@@ -28,7 +28,16 @@ function Get-LeagueCoreProduct {
     }
 
     try {
-        return ($outputText | ConvertFrom-Json)
+        $product = $outputText | ConvertFrom-Json
+        # ConvertFrom-Json unrolls a one-element bracket array into a bare object; League.json needs arrays (the legacy modules returned arrays).
+        if ($null -ne $product.Playoffs) {
+            foreach ($bracketName in @("WinnersBracket", "LosersBracket")) {
+                if ($product.Playoffs.PSObject.Properties[$bracketName]) {
+                    $product.Playoffs.$bracketName = @($product.Playoffs.$bracketName)
+                }
+            }
+        }
+        return $product
     }
     catch {
         throw "Shared league core product returned invalid JSON. $outputText"
