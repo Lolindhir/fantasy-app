@@ -255,6 +255,8 @@ $rawWinners = @((Get-Content $rawWinnersPath -Raw | ConvertFrom-Json))
 $rawLosers = @((Get-Content $rawLosersPath -Raw | ConvertFrom-Json))
 $shadowWinners = @($canonicalPlayoffs.WinnersBracket)
 $shadowLosers = @($canonicalPlayoffs.LosersBracket)
+# A one-element bracket must stay a JSON array (ConvertFrom-Json unrolls it, League.json needs the array shape).
+Assert-True -Condition (($canonicalPlayoffs.WinnersBracket -is [array]) -and ($canonicalPlayoffs.LosersBracket -is [array])) -Message "League core brackets must be arrays, also with a single game."
 Assert-StandingsJsonEqual -Actual $shadowWinners -Expected $rawWinners -Message "Canonical current winners bracket does not reconstruct raw Sleeper routing."
 Assert-StandingsJsonEqual -Actual $shadowLosers -Expected $rawLosers -Message "Canonical current losers bracket does not reconstruct raw Sleeper routing."
 
