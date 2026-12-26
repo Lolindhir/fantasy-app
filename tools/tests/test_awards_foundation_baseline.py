@@ -198,7 +198,7 @@ class HistoricalBaselineTests(unittest.TestCase):
             derived = data_derived_dir(root)
             derived.mkdir()
             # Read-only inputs of the standings job (sparse profile of league-live.yml).
-            for name in ("season-statistics", "team-week-performance"):
+            for name in ("season-statistics", "team-week-performance", "league-teams"):
                 source = data_derived_dir(ROOT) / name
                 if source.exists():
                     (derived / name).symlink_to(source, target_is_directory=True)
