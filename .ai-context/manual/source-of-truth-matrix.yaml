@@ -1028,7 +1028,7 @@ consumerReadClassification:
       reads:
         provider:cbssports: display-link-construction
         provider:espn: display-link-construction
-      note: 'Reads the canonical NFL schedule, game finality and team registry from data-source/nfl (#347 FM-read step); the ESPN and CBS box-score URLs are built for display only, nothing is fetched.'
+      note: 'Reads the nfl-games product and the NFL team registry of the league-teams SeasonIndex (Issue #2021); the ESPN and CBS box-score URLs are built for display only, nothing is fetched.'
     fantasy-management/_ai/scripts/canonical_league_ownership.py:
       reads:
         legacy:League: validation-shadow
@@ -2761,10 +2761,6 @@ consumerRoleGate:
       - A member is never also an exception entry.
   exceptions:
     fantasy-management/_ai/scripts/audit_player_signal_population_relevance.py:
-      category: fm-canonical-read
-      reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
-      removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."
-    fantasy-management/_ai/scripts/build_kicker_weekly_research_plan.py:
       category: fm-canonical-read
       reason: "Fantasy Management reads canonical league/NFL facts directly for its Operations inputs and analyses (consumer-owned DAG, ADR-023/037)."
       removal: "Removed per script when a Shared Derived product serves the same fact and the script reads that product (follow-up of #1618 M6 consumer cutover; tracked in Issue 'Shared Data Platform • Canonical Data physisch entkoppeln und Source-Zugriffe der Consumer untersagen')."

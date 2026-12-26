@@ -25,7 +25,7 @@ class KickerWeeklyResearchPlanTests(unittest.TestCase):
         source = json.loads((root / "fantasy-management/generated/operations/kicker-streaming-inputs.json").read_text(encoding="utf-8"))
         analysis_config = json.loads((root / "fantasy-management/_ai/kicker-streaming-analysis-config.json").read_text(encoding="utf-8"))
         research_config = json.loads((root / "fantasy-management/_ai/kicker-weekly-research-config.json").read_text(encoding="utf-8"))
-        registry = MODULE.NflTeamRegistry.load(root)
+        registry = MODULE.league_season_index.team_registry(root, MODULE.league_metadata.default_league_id(MODULE.league_metadata.data_meta_root(root)))
         schedule = MODULE.load_canonical_schedule(root, int(source["league"]["season"]), registry)
         schema = json.loads((root / "fantasy-management/_ai/schemas/kicker-weekly-research-plan.schema.json").read_text(encoding="utf-8"))
 
@@ -112,29 +112,23 @@ class KickerWeeklyResearchPlanTests(unittest.TestCase):
         import tempfile
 
         root = Path(__file__).resolve().parents[4]
-        registry = MODULE.NflTeamRegistry.load(root)
-        abbrs = list(registry.abbreviations())
+        registry = MODULE.league_season_index.team_registry(root, MODULE.league_metadata.default_league_id(MODULE.league_metadata.data_meta_root(root)))
+        abbrs = sorted(registry.canonical)
         away, home = abbrs[0], abbrs[1]
-        provider_alias = next(
-            (key for key, (abbr, last) in registry._alias.items() if abbr == home and last is None), None
-        )
+        provider_alias = registry.provider_spelling(home)
+        provider_alias = provider_alias if provider_alias != home else None
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            (base / "data-canonical/nfl/schedules").mkdir(parents=True)
-            (base / "data-canonical/nfl/game-finality").mkdir(parents=True)
+            (base / "data-derived/nfl-games").mkdir(parents=True)
             games = [
                 {"GameID": "g1", "GameType": "REG", "Week": 3, "GameDay": "2030-09-22", "GameTime": "13:00",
                  "AwayTeam": away, "HomeTeam": provider_alias or home, "Location": "Neutral", "Overtime": "1",
-                 "ProviderGameIDs": {"ESPN": "42"}},
+                 "ESPNGameID": "42", "Final": True},
                 {"GameID": "g2", "GameType": "REG", "Week": 3, "GameDay": "2030-09-22", "GameTime": None,
-                 "AwayTeam": abbrs[2], "HomeTeam": abbrs[3], "Location": "Home", "ProviderGameIDs": {"ESPN": "43"}},
+                 "AwayTeam": abbrs[2], "HomeTeam": abbrs[3], "Location": "Home", "ESPNGameID": "43", "Final": False},
             ]
-            (base / "data-canonical/nfl/schedules/2030.json").write_text(
-                json.dumps({"Season": 2030, "SourceDataset": "nflverse.schedules", "Games": games}), encoding="utf-8")
-            (base / "data-canonical/nfl/game-finality/2030.json").write_text(
-                json.dumps({"Season": 2030, "SourceDataset": "nflverse.game-finality",
-                            "Games": [{"GameID": "g1", "Final": True}, {"GameID": "g2", "Final": False}]}),
-                encoding="utf-8")
+            (base / "data-derived/nfl-games/2030.json").write_text(
+                json.dumps({"SchemaVersion": 1, "Season": 2030, "Games": games}), encoding="utf-8")
             rows = MODULE.load_canonical_schedule(base, 2030, registry)
             first, second = (rows[0], rows[1])
             self.assertEqual(first["home"], home)
@@ -147,8 +141,9 @@ class KickerWeeklyResearchPlanTests(unittest.TestCase):
             self.assertEqual(second["gameStatus"], "Scheduled")
             self.assertEqual(MODULE.resolve_team_schedule(provider_alias or home, [], {home}, registry, 2030)["status"], "bye")
 
-            (base / "data-canonical/nfl/game-finality/2030.json").write_text(
-                json.dumps({"Season": 2030, "SourceDataset": "nflverse.game-finality", "Games": []}), encoding="utf-8")
+            (base / "data-derived/nfl-games/2030.json").write_text(
+                json.dumps({"SchemaVersion": 1, "Season": 2030, "Games": [{"GameID": "g1", "GameType": "REG", "Week": 3, "GameDay": "2030-09-22",
+                            "AwayTeam": away, "HomeTeam": home}]}), encoding="utf-8")
             with self.assertRaises(MODULE.KickerWeeklyResearchPlanError):
                 MODULE.load_canonical_schedule(base, 2030, registry)
 

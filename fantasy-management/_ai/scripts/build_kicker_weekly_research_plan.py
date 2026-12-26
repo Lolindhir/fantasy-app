@@ -19,8 +19,11 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 from derived_data_lib.nfl_games import kickoff_epoch  # noqa: E402
-import canonical_routing  # noqa: E402
-from nfl_source_data_lib.teams import NflTeamRegistry, NflTeamRegistryError  # noqa: E402
+from derived_data_lib.nfl_team_registry import NflTeamRegistry  # noqa: E402
+from derived_data_lib.product_errors import ScheduleArchiveError as NflTeamRegistryError  # noqa: E402
+from data_roots import data_derived_dir  # noqa: E402
+import league_metadata  # noqa: E402
+import league_season_index  # noqa: E402
 
 from analyze_kicker_streaming import (
     KickerStreamingAnalysisError,
@@ -45,14 +48,6 @@ class KickerWeeklyResearchPlanError(RuntimeError):
     """Raised when a weekly research plan cannot be built safely."""
 
 
-def _provider_spelling(registry: NflTeamRegistry, team: str) -> str:
-    """Provider spelling of a canonical team (LA -> LAR, WAS -> WSH); the canonical key when none exists."""
-    for key, (abbr, last_season) in registry._alias.items():
-        if abbr == team and last_season is None and key != team:
-            return key
-    return team
-
-
 def _kickoff_epoch(game_day: str, game_time: str | None, game_id: str = "") -> str:
     """UTC epoch seconds as text; the conversion is owned by the nfl-games product module. Empty when the time is unknown."""
     if not game_time:
@@ -65,18 +60,18 @@ def _kickoff_epoch(game_day: str, game_time: str | None, game_id: str = "") -> s
 
 def load_canonical_schedule(repo_root: Path, season: int, registry: NflTeamRegistry) -> list[dict[str, Any]]:
     """Build the schedule rows this script joins on from canonical NFL schedule and game-finality facts."""
-    schedule = load_json(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season))
-    finality = load_json(canonical_routing.season_partition_path(repo_root, canonical_routing.FINALITY_DATASET, season))
-    for label, payload, dataset in (("schedule", schedule, "nflverse.schedules"), ("game finality", finality, "nflverse.game-finality")):
-        if not isinstance(payload, dict) or int(payload.get("Season", -1)) != season or payload.get("SourceDataset") != dataset:
-            raise KickerWeeklyResearchPlanError(f"Canonical NFL {label} for season {season} is missing or inconsistent")
-    final_by_id = {row["GameID"]: bool(row.get("Final")) for row in finality.get("Games", [])}
+    path = data_derived_dir(repo_root) / "nfl-games" / f"{season}.json"
+    if not path.is_file():
+        raise KickerWeeklyResearchPlanError(f"nfl-games product for season {season} is missing; materialize it first")
+    product = load_json(path)
+    if not isinstance(product, dict) or int(product.get("Season", -1)) != season:
+        raise KickerWeeklyResearchPlanError(f"nfl-games product for season {season} is missing or inconsistent")
 
     rows: list[dict[str, Any]] = []
-    for game in schedule.get("Games", []):
+    for game in product.get("Games", []):
         game_id = game.get("GameID")
-        if game_id not in final_by_id:
-            raise KickerWeeklyResearchPlanError(f"Canonical NFL finality is missing schedule game {game_id}")
+        if not isinstance(game.get("Final"), bool):
+            raise KickerWeeklyResearchPlanError(f"nfl-games product has no finality for game {game_id}")
         game_type = str(game.get("GameType", "")).upper()
         if game_type not in SEASON_TYPES:
             raise KickerWeeklyResearchPlanError(f"Unsupported canonical NFL GameType {game_type}")
@@ -87,8 +82,8 @@ def load_canonical_schedule(repo_root: Path, season: int, registry: NflTeamRegis
             raise KickerWeeklyResearchPlanError(str(exc)) from exc
         day = str(game["GameDay"])
         date_key = day.replace("-", "")
-        espn_id = str((game.get("ProviderGameIDs") or {}).get("ESPN") or "").strip() or None
-        away_p, home_p = _provider_spelling(registry, away), _provider_spelling(registry, home)
+        espn_id = str(game.get("ESPNGameID") or "").strip() or None
+        away_p, home_p = registry.provider_spelling(away), registry.provider_spelling(home)
         away_c, home_c = CBS_SPELLING.get(away_p, away_p), CBS_SPELLING.get(home_p, home_p)
         game_time = game.get("GameTime") or None
         hour_text = ""
@@ -108,8 +103,8 @@ def load_canonical_schedule(repo_root: Path, season: int, registry: NflTeamRegis
                 "away": away,
                 "home": home,
                 "neutralSite": "True" if game.get("Location") == "Neutral" else "False",
-                "gameStatus": ("Final/OT" if str(game.get("Overtime") or "0") not in ("", "0") else "Final") if final_by_id[game_id] else "Scheduled",
-                "gameStatusCode": "2" if final_by_id[game_id] else "0",
+                "gameStatus": ("Final/OT" if str(game.get("Overtime") or "0") not in ("", "0") else "Final") if game["Final"] else "Scheduled",
+                "gameStatusCode": "2" if game["Final"] else "0",
                 "espnLink": f"https://www.espn.com/nfl/boxscore/_/gameId/{espn_id}" if espn_id else None,
                 "cbsLink": f"https://www.cbssports.com/nfl/gametracker/boxscore/NFL_{date_key}_{away_c}@{home_c}",
             }
@@ -283,7 +278,7 @@ def resolve_team_schedule(
         raise KickerWeeklyResearchPlanError("Shortlisted Kicker is missing nfl_team")
     if registry is not None:
         try:
-            team = registry.resolve(team, season)
+            team = registry.resolve(team, int(season))
         except NflTeamRegistryError as exc:
             raise KickerWeeklyResearchPlanError(str(exc)) from exc
     if team not in known_schedule_teams:
@@ -473,7 +468,7 @@ def main() -> None:
     parser.add_argument("--input", default="fantasy-management/generated/operations/kicker-streaming-inputs.json")
     parser.add_argument("--analysis-config", default="fantasy-management/_ai/kicker-streaming-analysis-config.json")
     parser.add_argument("--research-config", default="fantasy-management/_ai/kicker-weekly-research-config.json")
-    parser.add_argument("--repo-root", default=str(REPO_ROOT), help="Repository root holding the canonical data-source.")
+    parser.add_argument("--repo-root", default=str(REPO_ROOT), help="Repository root holding data-derived and data-meta.")
     parser.add_argument("--schema", default="fantasy-management/_ai/schemas/kicker-weekly-research-plan.schema.json")
     parser.add_argument("--week", type=int, default=None)
     parser.add_argument("--output", default=None, help="Optional output path. Default is stdout only.")
@@ -482,7 +477,8 @@ def main() -> None:
     source = load_json(Path(args.input))
     analysis_config = load_json(Path(args.analysis_config))
     research_config = load_json(Path(args.research_config))
-    registry = NflTeamRegistry.load(Path(args.repo_root))
+    repo_root = Path(args.repo_root)
+    registry = league_season_index.team_registry(repo_root, league_metadata.default_league_id(league_metadata.data_meta_root(repo_root)))
     schedule = load_canonical_schedule(Path(args.repo_root), int(source["league"]["season"]), registry)
     payload = build_research_plan(source, analysis_config, research_config, schedule, args.week, registry)
     validate_against_schema(payload, Path(args.schema))
