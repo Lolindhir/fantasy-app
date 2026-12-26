@@ -218,3 +218,45 @@ Qualitative FLEX-Ersatzreihenfolge (nicht bloße Sortierung der Projektionen): *
 | Di. 29.12. vor 02:15 | Nabers / ggf. Skattebo finalen Status beachten; keine rückwirkende Änderung bereits gelockter Paarungen |
 
 **Status am Ende dieser Epoche:** 13 Starter unverändert, Brown-Freigabe und tatsächliche AutoSubs unbestätigt. Keine Ausgabe des Hausmodells als Entscheidungsgrundlage. Keine Transaktion oder Aufstellungsänderung. Bei materiellen neuen Meldungen weiterer datierter Nachtrag statt Überschreiben.
+
+
+## 11. Datierter Nachtrag – Samstag, 26.12.2026, nach 21:17 MEZ (vor CIN@IND-Lock 22:30)
+
+**Origin:** Robert meldet im Chat Chase Brown OUT und bittet nach Aktualisierung der Ligadaten um Ex-ante-Erweiterung. Die in §10 vorab definierte bedingte Ersatzentscheidung ist jetzt im importierten Lineup ausgeführt. Die bisherigen Epochen bleiben unverändert.
+
+### 11.1 Neue Game-Day-Evidenz
+
+| Quelle | Stand (MEZ) | Befund |
+|---|---|---|
+| [RotoBaller mit Ian Rapoport](https://www.rotoballer.com/player-news?pid=30001226&sport=) | 26.12., 20:22 | Brown zunächst als voraussichtlich aktiv gemeldet; keine definitive Freigabe |
+| [Bengals – Injury Report](https://www.bengals.com/news/week-16-2026-injury-report-colts-bengals) | Update 25.12. | Q (Ankle), ältere Information |
+| Robert, Game-Day-Meldung im Chat | vor dem Lock, nach §10 | Brown OUT |
+| [Fantasyfootball-Community-Thread](https://www.reddit.com/r/fantasyfootball/comments/1yu9644/chase_brown_inactive_saturday/) | 26.12., nach Veröffentlichung der Inactives; dort zitierter RotoWire-Meldungszeitpunkt 21:08 MEZ | Neuere Meldung Brown inactive (Ankle), unter Verweis auf Mike Petraglia; erwarteter Lead Back Samaje Perine. Sekundäre Wiedergabe, nicht direkt abgerufene RotoWire-Originalmeldung. |
+
+Die jüngere OUT-Meldung ist gegenüber dem älteren Expected-to-play-Bericht maßgeblich; die offizielle Inactives-Primärseite war beim Abruf noch nicht auffindbar. Der strukturierte Managed-Roster-Signal-Stand führt Brown weiterhin als Q (stale); aus dem Lineup-Wechsel allein folgt kein medizinischer Status. Quellenstatus: pre-lock recherchiert, OUT durch Nutzermeldung und sekundäre externe Wiedergabe gestützt; keine vorgetäuschte Primärquellenbestätigung.
+
+### 11.2 Entscheidung und Ausführung (Readback)
+
+| Slot | Bisher (§10) | Jetzt | Grund |
+|---|---|---|---|
+| FLEX | Chase Brown (Sleeper 9224) | **Cam Skattebo (12481)** | Brown OUT gemeldet; vorab definierte Ersatzoption Nr. 1 |
+| Übrige 12 Starter | unverändert | unverändert | keine neue entscheidungsrelevante Evidenz |
+
+Readback der aktualisierten Ligaimporte nach den Daten-Commits vom 26.12., 21:12–21:17 MEZ:
+- `data-canonical/leagues/nfl-reise/seasons/2026/matchups/week-16.json`, Blob `bc6cb015d6c2517fbb3f4f081a340781382d12be`
+- `public/data/League.json`, Blob `fa31f109361312450eda01626dc39ed55e7ed2a9`
+- Beide zeigen Skattebo statt Brown unter den 13 Startern; Brown ist weiterhin Teil des Rosters. Der tatsächliche Aufstellungswechsel ist somit im importierten Ligastand bestätigt; kein eigenständiger Sleeper-Schreibzugriff durch ChatGPT, keine gesicherte Aussage über die Ausführungsmechanik (manueller Wechsel vs. andere Mechanik).
+- Matchup-State unverändert 39,40 : 30,20 (+9,20); ausschließlich aktueller Kontext, keine rückwirkende Evidenz.
+
+**Ex-ante-Begründung:** Brown war bei normaler Verfügbarkeit der bevorzugte FLEX-Starter. Das Abwarten des Game-Day-Status war angesichts widersprüchlicher Vorabmeldungen sinnvoll; das Halten des späten FLEX-Slots und der bereits priorisierten Alternative verhinderte einen Zwang zu einem früher gelockten Spieler. Skattebo bleibt gegenüber Meyers, Hall, Warren, Sampson und Love die qualitative Erstwahl gemäß §10.3–10.4 (u. a. 19 Touches in der Vorwoche, Hall mit Rollenrisiko, Love mit Snap Count, Judkins zurück). Es liegt keine neue vollständige Projection-/Ranking-Erhebung vor; diese Entscheidung setzt den vorhandenen Plan um, statt ihn rückwirkend an Ergebnisse anzupassen.
+
+**Konfidenz:** hoch für Brown aus der Aufstellung bei Inactive; mittel für Skattebo gegenüber den übrigen gesunden FLEX-Alternativen, solange seine eigene Illness-Meldung nicht verschärft wird. Der Brown-AutoSub-Plan ist damit nicht mehr erforderlich; tatsächliche AutoSub-Konfiguration weiter unbestätigt.
+
+### 11.3 Restliche Decision Windows
+
+- Vor So. 27.12. 02:00 MEZ: Daniels-AutoSub für Mahomes prüfen (sofern sinnvoll und zulässig); kein Nachweis der Einrichtung.
+- So. vor 19:00: McConkey knapp vor Meyers gemäß §10; bei neuen Informationen prüfen, Meyers als mögliche Nabers-Absicherung freihalten.
+- So. vor 22:25: Mahomes/Walker Status prüfen; Mo. vor 02:20 Meyers-Option prüfen; Di. vor 02:15 Nabers und Skattebo final prüfen. Bei Skattebo-Inactive verbleibenden spielberechtigten Pool und Locks beachten; nicht denselben AutoSub doppelt verplanen.
+- Alle weiteren Entscheidungen bleiben offen für materielle neue Informationen; kein nachträgliches Umschreiben früherer Epochen.
+
+**Status:** Brown → Skattebo im aktuellen Ligaimport bestätigt. Alle anderen Starter unverändert. Kein Ergebnis des Samstagsspiels zur Begründung verwendet.
