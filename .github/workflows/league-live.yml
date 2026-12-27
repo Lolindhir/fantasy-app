@@ -264,7 +264,6 @@ jobs:
           python3 tools/league_history_app_publish.py write --fail-on-error &&
           python3 tools/awards_materialize.py --product weekly-awards --scope current --write &&
           python3 tools/weekly_recaps_app_publish.py write --fail-on-error &&
-          # league-records-v2 (Issue #1919 P1) reads player-season-points, so that product is materialized before it.
           { python3 tools/derived_data.py materialize --product player-season-points --scope current > /dev/null ||
             echo "::warning title=player-season-points not materialized::kept the last product"; } &&
           { if python3 tools/derived_data.py materialize --product season-statistics --scope current > /dev/null; then
