@@ -351,6 +351,14 @@ class HistoricalAnalyticsReplay(unittest.TestCase):
                 self.assertEqual(1, first["Analytics"]["ContractVersion"])
                 self.assertEqual(1, first["Analytics"]["CohortContractVersion"])
                 self.assertEqual(1, first["Analytics"]["StarterReferenceContractVersion"])
+                if league_id == "nfl-reise":
+                    # Historical 2025 PSP + finalized weekly rosters are established real inputs.
+                    reference = next(r for r in first["Analytics"]["StarterReferences"] if r["Season"] == 2025)
+                    self.assertTrue(reference["Complete"])
+                    self.assertTrue(any(v["HitTotalPoints"] is not None for v in reference["Positions"].values()), reference)
+                    self.assertTrue(any(w["Annual"]["StarterReference"]["Tier"] != "unknown"
+                                        for d in first["Drafts"] for p in d["Picks"] for w in p["Analytics"]["PostDraft"]
+                                        if w["Annual"]["Season"] == 2025))
                 print("Draft position reference", league_id, [(r["Season"], r["Status"],
                       {p: v["HitTotalPoints"] for p, v in r["Positions"].items()})
                       for r in first["Analytics"]["StarterReferences"]])

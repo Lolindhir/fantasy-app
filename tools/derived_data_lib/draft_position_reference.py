@@ -13,7 +13,7 @@ from typing import Any
 
 import canonical_routing
 from historical_fantasy_scoring import read_json
-from .player_season_points import _digest
+from .player_season_points import matchup_input_digest, pwf_input_digest
 from league_matchup_roster_sources import load_matchup_rows
 
 
@@ -69,7 +69,7 @@ def reference_window(document: dict, positions: dict[str, set[str]], *, through:
             value = scores[rank - 1]
             return value if ceiling is None or ceiling < value else None
         result["Positions"][pos] = {"ObservedStarterDemand": round(demand, 4), "StarterWeekCount": len(points),
-                                    "StarterWeeklyPointsMedian": statistics.median(points),
+                                    "StarterWeeklyPointsMedian": round(statistics.median(points), 4),
                                     "PopulationCount": len(scores), "HitRank": hit, "EliteRank": elite,
                                     "HitTotalPoints": threshold(hit), "EliteTotalPoints": threshold(elite)}
     if not result["Positions"] or any(v["HitTotalPoints"] is None or v["EliteTotalPoints"] is None
@@ -119,17 +119,18 @@ def resolve_references(repo_root: Path, root: Path, league_id: str, infos: dict,
             if (document.get("Product"), document.get("CanonicalLeagueID"), document.get("Season"), document.get("ContractVersion")) != (
                     "player-season-points", league_id, year, 1):
                 raise ValueError("foreign player-season-points")
-            expected = {str(w): _digest(sorted((p, None if v is None else str(v)) for p, v in points(year, w).items()))
+            expected = {str(w): pwf_input_digest(points(year, w))
                         for w in range(1, through + 1)}
             if document["Provenance"]["PwfDigests"] != expected:
                 fallback["Reason"] = "stale-or-incompatible-pwf-provenance"
                 continue
-            matchups = {str(w): _digest(load_matchup_rows(repo_root, league_id, year, w, missing="raise"))
+            matchups = {str(w): matchup_input_digest(load_matchup_rows(repo_root, league_id, year, w, missing="raise"))
                         for w in range(1, through + 1)}
             if document["Provenance"]["MatchupDigests"] != matchups:
                 fallback["Reason"] = "stale-or-incompatible-matchup-provenance"
                 continue
             positions = defaultdict(set)
+            weekly_positions = defaultdict(set)
             for week in range(1, through + 1):
                 path = canonical_routing.week_partition_read_path(repo_root, canonical_routing.ROSTER_DATASET, year, week)
                 roster = read_json(path)
@@ -137,10 +138,16 @@ def resolve_references(repo_root: Path, root: Path, league_id: str, infos: dict,
                     raise ValueError("unqualified historical roster")
                 for row in roster["Records"]:
                     if row.get("CanonicalPlayerID") and row.get("Position"):
-                        positions[row["CanonicalPlayerID"]].add(row["Position"].strip().upper())
+                        natural = row["Position"].strip().upper()
+                        positions[row["CanonicalPlayerID"]].add(natural)
+                        weekly_positions[week, row["CanonicalPlayerID"]].add(natural)
             for row in document["Rows"]:
                 if row["Week"] <= through and row.get("Position"):
-                    positions[row["CanonicalPlayerID"]].add(row["Position"].strip().upper())
+                    natural = row["Position"].strip().upper()
+                    current = weekly_positions.get((row["Week"], row["CanonicalPlayerID"]))
+                    if current and current != {natural}:
+                        raise ValueError("stale or conflicting weekly matchup position")
+                    positions[row["CanonicalPlayerID"]].add(natural)
             result[year] = reference_window(document, positions, through=through, profile=profile, complete=complete)
             historical_positions[year] = {cid: next(iter(ps)) for cid, ps in positions.items() if len(ps) == 1}
         except (OSError, ValueError, KeyError, TypeError):
