@@ -26,7 +26,7 @@ from league_matchup_roster_sources import load_week_rosters
 from league_metadata import data_meta_root, load_league_metadata, model_for, validate_against_manifest
 
 from .models.registry import get_model
-from .draft_analytics import aggregates, classification, pick_analytics
+from .draft_analytics import aggregates, classification, cohort_aggregates, pick_analytics
 from .draft_performance import PerformanceStat as _Stat, points_block as _points_block, rates, season_stat as _season_stat
 from .ranking import RankingInput, _combined, _competition_ranks
 from .roster_tenure import RosterLookup, WeekKey, sum_points, tenure
@@ -341,6 +341,21 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *
         inputs.analytics = resolve_analytics(repo_root, metadata, drafts, refs, infos, scoring_settings, settings_hash,
                                              last_weeks, scored_by_season, availability, byes, points)
     result = compute(inputs, model)
+    analytics = {}
+    if include_analytics:
+        from .draft_position_reference import resolve_references, tier
+        references, positions = resolve_references(repo_root, root, league_id, infos, settings_hash, last_weeks, points)
+        for draft in result:
+            for pick in draft["Picks"]:
+                for w in pick["Analytics"]["PostDraft"]:
+                    facts = w["Annual"]
+                    year = facts["Season"]
+                    position = positions.get(year, {}).get(pick["CanonicalPlayerID"])
+                    state = tier(facts, position, references.get(year), model)
+                    facts["StarterReference"] = {"Position": position, "Tier": state, "Provisional": not facts["Complete"]}
+        analytics = {"ContractVersion": 1, "Aggregates": aggregates(result),
+                     "CohortContractVersion": 1, "Cohorts": cohort_aggregates(result),
+                     "StarterReferenceContractVersion": 1, "StarterReferences": list(references.values())}
     last = scored[-1] if scored else None
     return {
         "SchemaVersion": SCHEMA_VERSION,
@@ -349,5 +364,5 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *
         "Models": {str(season): {MODEL_KIND: chosen[season]} for season in seasons},
         "AsOf": {"ThroughWeek": None if last is None else {"Season": str(last[0]), "Week": last[1]}, "LeagueScoredWeek": scored_by_season},
         "Drafts": result,
-        **({"Analytics": {"ContractVersion": 1, "Aggregates": aggregates(result)}} if include_analytics else {}),
+        **({"Analytics": analytics} if include_analytics else {}),
     }
