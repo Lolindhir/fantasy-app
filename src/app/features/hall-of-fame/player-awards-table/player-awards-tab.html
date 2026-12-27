@@ -2,7 +2,7 @@
   <section class="pa-stats" *ngIf="ready()?.view as view; else noData">
     <div class="pa-stats__head">
       <h2 class="pa-stats__title">Player Awards</h2>
-      <label class="pa-stats__select">
+      <label class="pa-stats__select" *ngIf="!external()">
         <span class="pa-stats__select-label">Season</span>
         <select (change)="selectSeason($any($event.target).value)" aria-label="Season">
           <option [value]="allTime" [selected]="selected() === allTime">All-time</option>

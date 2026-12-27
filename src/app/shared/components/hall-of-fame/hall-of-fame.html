@@ -21,6 +21,8 @@
           <ng-container *ngTemplateOutlet="upsetSide; context: { $implicit: upset.winner, winner: true }"></ng-container>
           <ng-container *ngTemplateOutlet="upsetSide; context: { $implicit: upset.loser, winner: false }"></ng-container>
         </div>
+        <button *ngIf="item.detail" type="button" class="hof__detail-button" (click)="openDetail(item)"
+                [attr.aria-label]="'Show details and top list for ' + item.title">Details &amp; top list</button>
       </ng-container>
       <ng-template #normalRecord>
       <div class="hof__record">
@@ -63,7 +65,9 @@
           <span *ngIf="valueCaption(item)">{{ valueCaption(item) }}</span>
         </div>
       </div>
-      <details *ngIf="item.ranking?.length" class="hof__ranking">
+      <button *ngIf="item.detail" type="button" class="hof__detail-button" (click)="openDetail(item)"
+              [attr.aria-label]="'Show details and top list for ' + item.title">Details &amp; top list</button>
+      <details *ngIf="item.ranking?.length && !item.detail" class="hof__ranking">
         <summary>Full ranking</summary>
         <ol class="hof__ranking-list">
           <li *ngFor="let row of item.ranking"><span class="hof__ranking-place">{{ row.place }}.</span>

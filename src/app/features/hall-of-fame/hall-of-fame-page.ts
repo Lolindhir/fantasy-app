@@ -6,16 +6,20 @@ import { MatDialog } from '@angular/material/dialog';
 import { catchError, distinctUntilChanged, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { DataService } from '../../core/services/data.service';
-import { AchievementBannerComponent } from '../../shared/components/achievement-banner/achievement-banner';
 import { AllTimeOverviewComponent } from '../../shared/components/all-time-overview/all-time-overview';
 import { HallOfFameComponent } from '../../shared/components/hall-of-fame/hall-of-fame';
 import { HallOfFameLineupsComponent } from './hall-of-fame-lineups';
+import { PlayerAwardsTabComponent } from './player-awards-table/player-awards-tab';
+import { SeasonAwardsComponent } from '../../shared/components/season-awards/season-awards';
+import { SeasonResultsComponent } from '../../shared/components/season-results/season-results';
 import { HallOfFameChampionDialogComponent } from './hall-of-fame-champion-dialog';
 import { TeamSeasonService } from '../../shared/services/team-season.service';
 import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../shared/utils/championship.util';
 import { buildHallOfFameChampions, buildHallOfFameSections, type HallOfFameChampion } from '../../shared/utils/hall-of-fame-view.util';
-import { buildManagerHighlights } from '../../shared/utils/manager-award-view.util';
-import { buildLeagueLegacy } from '../../shared/utils/league-standings-view.util';
+import { buildManagerHighlights, managerIdentity } from '../../shared/utils/manager-award-view.util';
+import { buildLeagueLegacy, buildSeasonAwardItems, buildSeasonHistory, seasonResultsViewModel } from '../../shared/utils/league-standings-view.util';
+import { buildRecordTiles } from '../../shared/utils/hall-of-fame-tiles.util';
+import { buildMostRingsTile, buildMostTotwTile, buildOwnerRingRows, seasonHonors, seasonOptions, withRankingDetail } from '../../shared/utils/hall-of-fame-extra-tiles.util';
 
 interface HallOfFameTab {
   id: string;
@@ -27,10 +31,14 @@ interface HallOfFameTab {
  * An unknown deep link value falls back to the first tab.
  */
 export const HALL_OF_FAME_TABS: readonly HallOfFameTab[] = [
-  { id: 'teams', label: 'Teams' },
+  { id: 'league', label: 'League' },
   { id: 'players', label: 'Players' },
-  { id: 'owner', label: 'Owners' }
+  { id: 'owners', label: 'Owners' }
 ];
+
+/** Older deep links keep working. */
+const TAB_ALIASES: Record<string, string> = { teams: 'league', owner: 'owners' };
+export const ALL_TIME_VIEW = 'all-time';
 
 /**
  * Global Hall of Fame (Issue #1621): champions of every season in the identity of their season, league legacy, all-time bests,
@@ -40,13 +48,15 @@ export const HALL_OF_FAME_TABS: readonly HallOfFameTab[] = [
 @Component({
   selector: 'app-hall-of-fame-page',
   standalone: true,
-  imports: [AsyncPipe, NgFor, NgIf, AchievementBannerComponent, AllTimeOverviewComponent, HallOfFameComponent, HallOfFameLineupsComponent],
+  imports: [AsyncPipe, NgFor, NgIf, AllTimeOverviewComponent, HallOfFameComponent, HallOfFameLineupsComponent, PlayerAwardsTabComponent, SeasonAwardsComponent, SeasonResultsComponent],
   templateUrl: './hall-of-fame-page.html',
   styleUrl: './hall-of-fame-page.scss'
 })
 export class HallOfFamePageComponent implements OnInit {
   readonly tabs = HALL_OF_FAME_TABS;
   selectedTab = HALL_OF_FAME_TABS[0].id;
+  selectedSeason = ALL_TIME_VIEW;
+  readonly allTimeView = ALL_TIME_VIEW;
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -72,38 +82,87 @@ export class HallOfFamePageComponent implements OnInit {
         }).pipe(map(({ players }) => ({ awards, players, hasPlayerAwards: ids.length > 0 || !!awards?.Managers?.length })));
       })
     ),
-    lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
+    lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null))),
+    bestHistory: this.dataService.getBestTeamsHistory().pipe(catchError(() => of(null)))
   }).pipe(
     switchMap(context => {
       const allTime = context.league.Standings.find(standing => standing.Season === 'AllTime');
       const hasSeasonAwards = !!allTime?.ManagerAwards?.length || allTime?.LegacyHighlights?.some(fact => !!fact.DefinitionID)
         || allTime?.AwardLegend?.some(fact => !!fact.CategoryID);
-      const hasRecords = !!context.records?.Records?.BiggestUpset;
+      const hasRecords = !!context.records?.Records?.BiggestUpset || !!context.records?.Records?.League;
       const presentation = context.playerAwards.hasPlayerAwards || hasSeasonAwards || hasRecords
         ? this.dataService.getAwardCatalog().pipe(catchError(() => of(null))) : of(null);
       return presentation.pipe(map(catalog => ({ ...context, catalog })));
     }),
-    map(({ league, records, playerAwards: { awards, players }, lookup, catalog }) => ({
-      champions: buildHallOfFameChampions(league, lookup),
-      sections: buildHallOfFameSections(league, league.Teams, records, awards, players, lookup, catalog),
-      managers: buildManagerHighlights(league, awards, lookup, catalog),
-      managerPlacements: buildManagerHighlights(league, awards, lookup, catalog).filter(item => /^manager-award-(champion|runner-up|third-place|regular-season-winner)$/.test(item.key)),
-      managerAwards: buildManagerHighlights(league, awards, lookup, catalog).filter(item => !/^manager-award-(champion|runner-up|third-place|regular-season-winner)$/.test(item.key)),
-      allTime: buildLeagueLegacy(league, league.Teams, { catalog, lookup })
-    }))
+    map(({ league, records, playerAwards: { awards, players }, lookup, catalog, bestHistory }) => {
+      const sections = buildHallOfFameSections(league, league.Teams, records, awards, players, lookup, catalog);
+      const ctx = { league, teams: league.Teams, lookup, players };
+      const managers = buildManagerHighlights(league, awards, lookup, catalog).map(withRankingDetail);
+      const allTimeStanding = league.Standings.find(standing => standing.Season === 'AllTime');
+      const generic = buildRecordTiles(records, 'League', ctx);
+      // The dedicated upset layout stays the Biggest Upset tile and receives the generic top list.
+      const upset = sections.bests[0] ? { ...sections.bests[0], detail: buildRecordTiles(
+        records ? { ...records, Records: { ...records.Records, League: { BiggestUpset: records.Records.League?.['BiggestUpset'] } } as never } : null,
+        'League', ctx)[0]?.detail } : null;
+      const collector = sections.legacy.find(item => item.key.toLowerCase().includes('collector'));
+      const ringTile = buildMostRingsTile(allTimeStanding?.PlayerHonors);
+      const totwTile = buildMostTotwTile(bestHistory);
+      const weekMvp = sections.playerLegends.filter(item => /mvp/i.test(item.key + item.title));
+      const history = buildSeasonHistory(league, { catalog, lookup });
+      return {
+        champions: buildHallOfFameChampions(league, lookup),
+        seasons: seasonOptions(league),
+        leagueRecords: [...generic, ...(upset ? [upset] : []), ...(collector ? [collector] : [])],
+        ownerRecords: buildRecordTiles(records, 'Owners', ctx),
+        ownerCounts: managers.filter(item => /manager-award-(manager-of-the-season|coach-of-the-season|best-manager|best-coach)$/.test(item.key)),
+        ownerRings: buildOwnerRingRows(allTimeStanding?.ManagerAwards, row => managerIdentity(row, league, lookup)),
+        playerRecords: [...buildRecordTiles(records, 'Players', ctx), ...weekMvp, ...(totwTile ? [totwTile] : []), ...(ringTile ? [ringTile] : [])],
+        allTime: buildLeagueLegacy(league, league.Teams, { catalog, lookup }),
+        seasonViews: new Map(seasonOptions(league).map(season => {
+          const standing = league.Standings.find(item => item.Season === season);
+          const entry = history.seasons.find(item => item.season === season);
+          const honors = seasonHonors(standing);
+          const identities = standing?.Playoffs;
+          const players = honors.player.map(row => {
+            const display = row.Subject as unknown as { Name?: string | null; PlayerID?: string | null; Picture?: string | null; Position?: string | null };
+            const team = lookup?.identity(row.Subject.Season, row.Subject.TeamID) ?? null;
+            return { key: `${row.DefinitionID}:${row.Order}`, definition: row.DefinitionID, name: display.Name || 'Unknown player',
+              picture: display.Picture || null, position: display.Position || null, playerId: display.PlayerID ?? null,
+              team: team?.Team ?? null, teamLogo: team?.Avatar ?? null, role: row.StatDisplay ?? '' };
+          });
+          return [season, {
+            results: entry ? seasonResultsViewModel(entry) : null,
+            teamAwards: buildSeasonAwardItems([...(standing?.Awards ?? []), ...honors.team], identities, season, { catalog, lookup }),
+            ownerAwards: buildSeasonAwardItems(honors.manager, identities, season, { catalog, lookup }),
+            playerOfSeason: players.filter(item => item.definition === 'player-of-the-season'),
+            rings: players.filter(item => item.definition !== 'player-of-the-season')
+          }];
+        }))
+      };
+    })
   );
 
   ngOnInit(): void {
     this.route.queryParamMap.pipe(
       map(params => params.get('tab')),
+      map(tab => (tab && TAB_ALIASES[tab]) || tab),
       map(tab => this.tabs.some(item => item.id === tab) ? (tab as string) : this.tabs[0].id),
       distinctUntilChanged(),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(tab => (this.selectedTab = tab));
+    this.route.queryParamMap.pipe(
+      map(params => params.get('season') ?? ALL_TIME_VIEW),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(season => (this.selectedSeason = season));
   }
 
   selectTab(id: string): void {
     void this.router.navigate([], { queryParams: { tab: id }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  selectSeason(season: string): void {
+    void this.router.navigate([], { queryParams: { season: season === ALL_TIME_VIEW ? null : season }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   ringSrc(champion: HallOfFameChampion): string {
@@ -124,6 +183,10 @@ export class HallOfFamePageComponent implements OnInit {
       autoFocus: 'dialog'
     });
   }
+
+  ringArray(count: number): number[] { return Array.from({ length: Math.min(count, 10) }, (_, i) => i); }
+
+  trackKey = (_: number, item: { key: string }): string => item.key;
 
   trackSeason = (_: number, champion: HallOfFameChampion): string => champion.season;
 }

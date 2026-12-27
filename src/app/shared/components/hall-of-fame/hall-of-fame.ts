@@ -1,16 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, Injector, Input, inject } from '@angular/core';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
 
 import { GlyphComponent } from '../glyph/glyph';
+import { HallOfFameTileDialogComponent } from './hall-of-fame-tile-dialog';
 import { DEFAULT_TEAM_AVATAR_SRC } from '../../utils/championship.util';
 import type { HallOfFameHighlight, HallOfFamePlayerIdentity } from '../../utils/hall-of-fame-view.util';
 
 @Component({
   selector: 'app-hall-of-fame',
   standalone: true,
-  imports: [CommonModule, MatTooltipModule, GlyphComponent],
+  imports: [CommonModule, MatTooltipModule, MatDialogModule, GlyphComponent],
   templateUrl: './hall-of-fame.html',
   styleUrl: './hall-of-fame.scss'
 })
@@ -23,6 +25,7 @@ export class HallOfFameComponent {
   @Input({ required: true }) highlights: readonly HallOfFameHighlight[] | null | undefined;
 
   private readonly injector = inject(Injector);
+  private readonly dialog = inject(MatDialog);
   private readonly playerDetail = inject(PlayerDetailDialogService);
   private readonly destroyRef = inject(DestroyRef);
   openingPlayerId: string | null = null;
@@ -59,6 +62,11 @@ export class HallOfFameComponent {
     } finally {
       this.openingPlayerId = null;
     }
+  }
+
+  /** Opens explanation and Top-N list of a tile. */
+  openDetail(item: HallOfFameHighlight): void {
+    this.dialog.open(HallOfFameTileDialogComponent, { data: { highlight: item }, width: '92vw', maxWidth: '440px', autoFocus: 'dialog' });
   }
 
   valueMain(item: HallOfFameHighlight): string {

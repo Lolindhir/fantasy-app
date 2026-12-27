@@ -59,7 +59,9 @@ describe('HallOfFameLineupsComponent', () => {
     expect(allTime.querySelectorAll('.pl__spot--vacant').length).toBeGreaterThan(0);
   });
 
-  it('shows the Team of the Year of the newest season and switches the season', () => {
+  it('shows the Team of the Year of the newest season and switches the season (standalone selector)', () => {
+    fixture.componentInstance.seasonMode = true;
+    fixture.detectChanges();
     const toty = (): HTMLElement => root().querySelector('[aria-label="Team of the Year"]') as HTMLElement;
     expect(toty().querySelector('.pl__name')?.textContent).toContain('Current Quinn');
     expect(Array.from(toty().querySelectorAll('option')).map(option => option.textContent?.trim())).toEqual(['2026', '2025']);
@@ -69,6 +71,16 @@ describe('HallOfFameLineupsComponent', () => {
     fixture.detectChanges();
     expect(toty().querySelector('.pl__name')?.textContent).toContain('Old Quinn');
     expect(Array.from(toty().querySelectorAll('.pl__label')).map(label => label.textContent?.trim())).toEqual(['QB', 'Flex']);
+  });
+
+  it('shows the Team of the Year of the chosen season without its own selector in season mode', () => {
+    fixture.componentInstance.seasonMode = true;
+    fixture.componentInstance.chosenSeason = '2025';
+    fixture.detectChanges();
+    const toty = root().querySelector('[aria-label="Team of the Year"]') as HTMLElement;
+    expect(toty.querySelector('.pl__name')?.textContent).toContain('Old Quinn');
+    expect(toty.querySelector('select')).toBeNull();
+    expect(root().querySelector('[aria-label="All-Time Team of the League"]')).toBeNull();
   });
 
   it('opens Player Detail from a portrait and the week list from the Weeks button', async () => {

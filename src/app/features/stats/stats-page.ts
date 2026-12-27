@@ -8,7 +8,6 @@ import { distinctUntilChanged, map } from 'rxjs';
 import { SeasonTabComponent } from './tabs/season-tab/season-tab';
 import { HeadToHeadTabComponent } from './tabs/head-to-head-tab/head-to-head-tab';
 import { BestTeamsTabComponent } from './tabs/best-teams-tab/best-teams-tab';
-import { PlayerAwardsTabComponent } from './tabs/player-awards-tab/player-awards-tab';
 import { WeeklyTabComponent } from './tabs/weekly-tab/weekly-tab';
 
 interface StatsTab {
@@ -23,7 +22,6 @@ interface StatsTab {
 export const STATS_TABS: readonly StatsTab[] = [
   { id: 'season', label: 'Season' },
   { id: 'head-to-head', label: 'Head-to-Head' },
-  { id: 'player-awards', label: 'Player Awards' },
   { id: 'best-teams', label: 'Best Teams' },
   { id: 'weekly', label: 'Weekly' },
   { id: 'what-if', label: 'What If' }
@@ -32,7 +30,7 @@ export const STATS_TABS: readonly StatsTab[] = [
 @Component({
   selector: 'app-stats-page',
   standalone: true,
-  imports: [NgFor, NgIf, SeasonTabComponent, HeadToHeadTabComponent, PlayerAwardsTabComponent, BestTeamsTabComponent, WeeklyTabComponent],
+  imports: [NgFor, NgIf, SeasonTabComponent, HeadToHeadTabComponent, BestTeamsTabComponent, WeeklyTabComponent],
   templateUrl: './stats-page.html',
   styleUrl: './stats-page.scss'
 })
@@ -45,6 +43,10 @@ export class StatsPageComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
+    // Player Awards moved to the Hall of Fame (Players); old deep links land there.
+    if (this.route.snapshot.queryParamMap.get('tab') === 'player-awards') {
+      void this.router.navigate(['/hall-of-fame'], { queryParams: { tab: 'players' }, replaceUrl: true });
+    }
     this.route.queryParamMap.pipe(
       map(params => params.get('tab')),
       map(tab => this.tabs.some(item => item.id === tab) ? (tab as string) : this.tabs[0].id),

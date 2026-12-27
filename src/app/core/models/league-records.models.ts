@@ -17,11 +17,59 @@ export interface LeagueRecordCoverage {
   UpsetWinProbability: number;
 }
 
+/** Team or owner subject of a league-records-v2 row (season-specific roster identity). */
+export interface LeagueRecordTeamSubject {
+  TeamID: number;
+  CanonicalLeagueRosterID: string;
+  OwnerID: string | null;
+  Owner: string;
+  TeamName: string;
+}
+
+export interface LeagueRecordPlayerSubject {
+  CanonicalPlayerID: string;
+  PlayerID: string | null;
+  Name: string;
+  Position: string | null;
+}
+
+/** One ranked row of a v2 record; Place is shared on ties. Context keys depend on the record. */
+export interface LeagueRecordRow<S = LeagueRecordTeamSubject> {
+  Place: number;
+  Season: number;
+  Week: number | null;
+  Provisional: boolean;
+  Subject: S;
+  Value: number;
+  Context: Record<string, string | number | boolean | null>;
+}
+
+export interface LeagueRecordScope<S = LeagueRecordTeamSubject> {
+  Top: Array<LeagueRecordRow<S>>;
+  SeasonsCovered?: number[];
+  SeasonsMissing?: number[];
+}
+
+export interface LeagueRecordEntry<S = LeagueRecordTeamSubject> {
+  Unit: string;
+  Better: 'high' | 'low';
+  Basis: string;
+  Regular: LeagueRecordScope<S> | null;
+  Playoffs: LeagueRecordScope<S> | null;
+}
+
+export interface LeagueRecordsV2 {
+  League?: Partial<Record<string, LeagueRecordEntry>>;
+  Owners?: Partial<Record<string, LeagueRecordEntry>>;
+  Players?: Partial<Record<string, LeagueRecordEntry<LeagueRecordPlayerSubject>>>;
+}
+
 export interface LeagueRecordsReadModel {
   SchemaVersion: number;
   Product: string;
   CanonicalLeagueID: string;
   Model: string;
+  Parameters?: { TopN?: number };
   Coverage: LeagueRecordCoverage[];
-  Records: { BiggestUpset: LeagueRecordUpset | null };
+  Records: { BiggestUpset: LeagueRecordUpset | null } & LeagueRecordsV2;
 }

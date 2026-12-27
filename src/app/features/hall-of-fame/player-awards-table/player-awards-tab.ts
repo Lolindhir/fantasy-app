@@ -1,10 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, Input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
-import { DataService } from '../../../../core/services/data.service';
-import { PlayerDetailDialogService } from '../../../../shared/services/player-detail-dialog.service';
-import { PositionStylePipe } from '../../../../shared/pipes/position-style.pipe';
+import { DataService } from '../../../core/services/data.service';
+import { PlayerDetailDialogService } from '../../../shared/services/player-detail-dialog.service';
+import { PositionStylePipe } from '../../../shared/pipes/position-style.pipe';
 import { ALL_TIME, buildPlayerAwardsView, type PlayerAwardRow } from './player-awards-view.util';
 
 const INITIAL_ROWS = 15;
@@ -26,6 +26,13 @@ export class PlayerAwardsTabComponent {
 
   readonly allTime = ALL_TIME;
   readonly selected = signal<string>(ALL_TIME);
+  /** When set, the season is chosen by the Hall of Fame switcher and the table's own select is hidden. */
+  readonly external = signal(false);
+  @Input() set season(value: string | null) {
+    this.external.set(value !== null);
+    this.selected.set(value ?? ALL_TIME);
+    this.expanded.set(false);
+  }
   readonly expanded = signal(false);
 
   /** undefined while loading, null when the award file is unavailable. */

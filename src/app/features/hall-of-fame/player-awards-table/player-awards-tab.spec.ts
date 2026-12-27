@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 
-import type { PlayerAwardHistoryReadModel, PlayerAwardKey } from '../../../../core/models/player-award-history.models';
-import { parseAwardCatalog } from '../../../../core/models/award-catalog.models';
-import type { Player, PlayerIdentitySummary } from '../../../../core/models/player.models';
-import { DataService, type LeagueWithPlayers } from '../../../../core/services/data.service';
+import type { PlayerAwardHistoryReadModel, PlayerAwardKey } from '../../../core/models/player-award-history.models';
+import { parseAwardCatalog } from '../../../core/models/award-catalog.models';
+import type { Player, PlayerIdentitySummary } from '../../../core/models/player.models';
+import { DataService, type LeagueWithPlayers } from '../../../core/services/data.service';
 import { PlayerAwardsTabComponent } from './player-awards-tab';
 import { ALL_TIME, buildPlayerAwardsView } from './player-awards-view.util';
 
