@@ -66,7 +66,7 @@ def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
     scope = witnesses.scope
     _scope(document, scope, "league-standings")
     rule = document["Models"]["Awards"]
-    if rule not in {"awards-v1", "awards-v2", "awards-v3", "awards-v4"}:
+    if rule not in {"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5"}:
         raise ValueError("Unsupported season award model")
     if statistics is not None:
         _scope(statistics, scope, "season-statistics")
@@ -175,6 +175,9 @@ def aggregate_season_awards(selection: Mapping[str, Any], witnesses: TeamWitness
     return results
 
 
+_V5_DEFINITIONS = frozenset(("giant-slayer", "player-of-the-season", "championship-ring"))
+
+
 def render_season_awards_app(document: Mapping[str, Any]) -> dict[str, list[dict]]:
     """Project awarded occurrences only; the validated partition owns selection.
 
@@ -186,10 +189,14 @@ def render_season_awards_app(document: Mapping[str, Any]) -> dict[str, list[dict
     if any(result["DefinitionID"] in _AGGREGATE_DEFINITIONS for result in document["Results"]):
         # Additive group of the aggregate manager awards (awards-v4); the legacy groups keep their exact content.
         output["ManagerAwards"] = []
+    if any(result["DefinitionID"] in _V5_DEFINITIONS for result in document["Results"]):
+        # Additive group of the awards-v5 season honors (Giant Slayer, Player of the Season, Championship Rings).
+        output["SeasonHonors"] = []
     for result in document["Results"]:
         if result["ResultState"] != "awarded":
             continue
-        target = output["ManagerAwards" if result["DefinitionID"] in _AGGREGATE_DEFINITIONS
+        target = output["SeasonHonors" if result["DefinitionID"] in _V5_DEFINITIONS
+                        else "ManagerAwards" if result["DefinitionID"] in _AGGREGATE_DEFINITIONS
                         else "Awards" if result["DefinitionID"] in dynamic else "Achievements"]
         for entry in result["Winners"]:
             target.append({"DefinitionID": result["DefinitionID"], "RuleID": result["RuleID"],

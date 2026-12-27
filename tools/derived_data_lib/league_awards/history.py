@@ -12,7 +12,7 @@ from copy import deepcopy
 from typing import Any
 
 from data_roots import DATA_DERIVED_ROOT
-from ..models.fixed_awards import legacy_v1, legend_v1, manager_history_v1, player_history_v1
+from ..models.fixed_awards import legacy_v1, legend_v1, manager_history_v1, player_history_v1, player_honor_history_v1
 from . import adapters, catalog, contracts
 
 
@@ -147,6 +147,64 @@ def _season_manager_refs(document: dict) -> list[dict]:
     return [_occurrence(result, winner) for result in document["Results"]
             if result["DefinitionID"] in definitions and result["ResultState"] == "awarded"
             for winner in result["Winners"]]
+
+
+def _season_honor_refs(documents: dict[int, dict]) -> tuple[list[dict], list[tuple[dict, str]]]:
+    """Owner honors (one reference per manager, season and honor) and player honors (reference plus counted key)."""
+    owner_refs: list[dict] = []
+    player_refs: list[tuple[dict, str]] = []
+    for season in sorted(documents):
+        seen: set[tuple[str, str]] = set()
+        for result in documents[season]["Results"]:
+            if result["DefinitionID"] not in catalog.HONOR_OWNER_DEFINITIONS or result["ResultState"] != "awarded":
+                continue
+            for winner in result["Winners"]:
+                ref = _occurrence(result, winner)
+                owner = winner["Subject"].get("OwnerID")
+                if owner and (owner, result["DefinitionID"]) not in seen:
+                    seen.add((owner, result["DefinitionID"]))
+                    owner_refs.append(ref)
+                if result["DefinitionID"] == "player-of-the-season":
+                    player_refs.append((ref, "player-of-the-season"))
+                elif result["DefinitionID"] == "championship-ring":
+                    player_refs.append((ref, f"championship-ring-{winner['StatDisplay']}"))
+    return owner_refs, player_refs
+
+
+PLAYER_HONOR_GROUPING = "canonical-player-id"
+
+
+def _player_honor_aggregation(player_refs: list[tuple[dict, str]], period: dict, coverage: dict, league: str) -> dict:
+    by_player: dict[str, list[dict]] = defaultdict(list)
+    for ref, _ in player_refs:
+        if ref["Subject"].get("CanonicalPlayerID"):
+            by_player[ref["Subject"]["CanonicalPlayerID"]].append(ref)
+    rows = []
+    for item in player_honor_history_v1.compute((r["Subject"].get("CanonicalPlayerID"), key) for r, key in player_refs):
+        refs = by_player[item["CanonicalPlayerID"]]
+        rows.append({"SubjectKey": _key(PLAYER_HONOR_GROUPING, item["CanonicalPlayerID"], league),
+                     "Subject": deepcopy(refs[-1]["Subject"]), "Count": item["Count"], "Counts": item["Counts"],
+                     "OccurrenceRefs": refs, "Metrics": []})
+    return _aggregation("player-honor-history", player_honor_history_v1.MODEL_ID, period, PLAYER_HONOR_GROUPING, coverage, rows, [])
+
+
+def _render_player_honor_rows(aggregation: dict, league: str) -> list[dict]:
+    if aggregation["GroupingRuleID"] != PLAYER_HONOR_GROUPING or aggregation["RuleID"] != player_honor_history_v1.MODEL_ID:
+        raise ValueError("Wrong player honor aggregation rule")
+    rows, seen = [], set()
+    for row in aggregation["Rows"]:
+        player = row["SubjectKey"]["ID"]
+        if (row["SubjectKey"] != _key(PLAYER_HONOR_GROUPING, player, league) or player in seen
+                or row["Subject"].get("CanonicalPlayerID") != player
+                or set(row["Counts"]) != set(player_honor_history_v1.COUNTED)
+                or any(type(v) is not int or v < 0 for v in row["Counts"].values())
+                or type(row["Count"]) is not int or row["Count"] != sum(row["Counts"].values())
+                or len(row["OccurrenceRefs"]) != row["Count"]):
+            raise ValueError("Player honor aggregation row contradiction")
+        seen.add(player)
+        rows.append({"CanonicalPlayerID": player, "Subject": deepcopy(row["Subject"]), "Count": row["Count"],
+                     "Counts": dict(row["Counts"])})
+    return rows
 
 
 def _player_subject(refs: list[dict]) -> dict:
@@ -551,29 +609,44 @@ def validate_season_delivery_inputs(manifest: dict, current: int, facts: dict[in
         by_team = {subject["TeamID"]: subject for subject in basis["Teams"]}
         for result in doc["Results"]:
             for winner in result["Winners"]:
-                if by_team.get(winner["Subject"]["TeamID"]) != winner["Subject"]:
+                subject = winner["Subject"]
+                if subject.get("Kind") == "player":
+                    # A player subject carries the team identity of its season plus the player fields only.
+                    own = {k: v for k, v in subject.items()
+                           if k not in ("Kind", "IdentityState", "PlayerID", "CanonicalPlayerID")}
+                    base = by_team.get(subject["TeamID"], {})
+                    base = {k: v for k, v in base.items() if k not in ("Kind", "IdentityState", "PlayerID", "CanonicalPlayerID")}
+                    ok = own == base
+                else:
+                    ok = by_team.get(subject["TeamID"]) == subject
+                if not ok:
                     raise ValueError("Season award winner identity contradiction")
         previous = table
 
     contracts.validate_history_envelope(summary, league, expected)
     if (summary["Product"] != "season-awards" or summary["CurrentSeason"] != current
-            or summary["Rules"] != [legacy_v1.MODEL_ID, legend_v1.MODEL_ID, manager_history_v1.MODEL_ID]
+            or summary["Rules"] != [legacy_v1.MODEL_ID, legend_v1.MODEL_ID, manager_history_v1.MODEL_ID] + (
+                [player_honor_history_v1.MODEL_ID] if _season_honor_refs(documents)[0] else [])
             or summary["Models"] != root["Models"] or summary["Coverage"] != root["Coverage"]
             or summary["Inputs"] != [_season_sibling_receipt(league, season, documents[season])
                                      for season in expected]):
         raise ValueError("Season award history/season receipt contradiction")
     period = {"Kind": "all-time", "ThroughSeason": current, "Scope": "all-league-seasons"}
-    ids = set(dict(catalog.LEGACY_ALIASES).values()) | {"award-legend", "manager-award-history"}
+    ids = set(dict(catalog.LEGACY_ALIASES).values()) | {"award-legend", "manager-award-history",
+                                                       "season-honor-history", "player-honor-history"}
     seen = set()
     for aggregation in summary["Aggregations"]:
         key = aggregation["DefinitionID"]
         legend = key == "award-legend"
-        manager = key == "manager-award-history"
+        manager = key in ("manager-award-history", "season-honor-history")
+        player_honor = key == "player-honor-history"
         if (key not in ids or key in seen or aggregation["Period"] != period
                 or aggregation["Coverage"] != root["Coverage"]
                 or aggregation["RuleID"] != (manager_history_v1.MODEL_ID if manager
+                                             else player_honor_history_v1.MODEL_ID if player_honor
                                              else legend_v1.MODEL_ID if legend else legacy_v1.MODEL_ID)
-                or aggregation["GroupingRuleID"] != (MANAGER_GROUPING if manager else "legacy-award-category"
+                or aggregation["GroupingRuleID"] != (MANAGER_GROUPING if manager else PLAYER_HONOR_GROUPING if player_honor
+                                                     else "legacy-award-category"
                                                      if legend else "legacy-provider-team-id")):
             raise ValueError("Season award history aggregation contradiction")
         seen.add(key)
@@ -591,7 +664,8 @@ def validate_season_delivery_inputs(manifest: dict, current: int, facts: dict[in
         [aliases["RegularSeasonKing"]] if regular else []) + (
         [aliases["PodiumMachine"]] if overall else []) + (
         [aliases["AwardCollector"]] if awarded else []) + ["award-legend"] + (
-        ["manager-award-history"] if any(_season_manager_refs(d) for d in documents.values()) else [])
+        ["manager-award-history"] if any(_season_manager_refs(d) for d in documents.values()) else []) + (
+        ["season-honor-history", "player-honor-history"] if _season_honor_refs(documents)[0] else [])
     if [a["DefinitionID"] for a in summary["Aggregations"]] != inventory:
         raise ValueError("Season award history aggregation inventory contradiction")
 
@@ -622,6 +696,12 @@ def render_season_history_app(summary: dict, documents: dict[int, dict]) -> dict
         if key == "manager-award-history":
             # Additive manager view (ADR-112, C5 P5): published rows are carried, never recounted.
             result["ManagerAwards"] = _render_manager_rows(aggregation, league, catalog.MANAGER_SEASON_DEFINITIONS)
+            continue
+        if key == "season-honor-history":
+            result["SeasonHonors"] = _render_manager_rows(aggregation, league, catalog.HONOR_OWNER_DEFINITIONS)
+            continue
+        if key == "player-honor-history":
+            result["PlayerHonors"] = _render_player_honor_rows(aggregation, league)
             continue
         if key == "award-legend":
             seen = set()
@@ -680,7 +760,9 @@ def render_season_history_app(summary: dict, documents: dict[int, dict]) -> dict
 def season_history(manifest: dict, documents: dict[int, dict], current: int) -> dict:
     root, expected = _prepare("season-awards", manifest, documents, current)
     league = root["CanonicalLeagueID"]
-    root["Rules"] = [legacy_v1.MODEL_ID, legend_v1.MODEL_ID, manager_history_v1.MODEL_ID]
+    owner_honor_refs, player_honor_refs = _season_honor_refs({s: d for s, d in documents.items() if s in expected})
+    root["Rules"] = [legacy_v1.MODEL_ID, legend_v1.MODEL_ID, manager_history_v1.MODEL_ID] + (
+        [player_honor_history_v1.MODEL_ID] if owner_honor_refs else [])
     period = {"Kind": "all-time", "ThroughSeason": current, "Scope": "all-league-seasons"}
     group = "legacy-provider-team-id"
     aliases = {key: name for name, key in catalog.SEASON_ALIASES}
@@ -742,5 +824,9 @@ def season_history(manifest: dict, documents: dict[int, dict], current: int) -> 
     if manager_refs:
         root["Aggregations"].append(_manager_aggregation(
             "manager-award-history", catalog.MANAGER_SEASON_DEFINITIONS, manager_refs, period, root["Coverage"], league))
+    if owner_honor_refs:
+        root["Aggregations"].append(_manager_aggregation(
+            "season-honor-history", catalog.HONOR_OWNER_DEFINITIONS, owner_honor_refs, period, root["Coverage"], league))
+        root["Aggregations"].append(_player_honor_aggregation(player_honor_refs, period, root["Coverage"], league))
     contracts.validate_history_envelope(root, league, expected)
     return root

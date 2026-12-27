@@ -15,9 +15,9 @@ from typing import Any
 SCHEMA_VERSION = 1
 _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _HEX = re.compile(r"[0-9A-F]{1,6}")
-_SEASON_MODELS = ("awards-v1", "awards-v2", "awards-v3", "awards-v4")
+_SEASON_MODELS = ("awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5")
 # Aggregate season awards that exist only from this model on (ADR-112); they are selected from the weekly team awards.
-AGGREGATE_MODELS = ("awards-v4",)  # documentation only; code asks model_has() for the capability markers
+AGGREGATE_MODELS = ("awards-v4", "awards-v5")  # documentation only; code asks model_has() for the capability markers
 
 
 def model_has(model_id: str, marker: str) -> bool:
@@ -27,6 +27,7 @@ def model_has(model_id: str, marker: str) -> bool:
 # Definitions counted per manager (ADR-112); the order is the fixed column order of the history rows.
 MANAGER_SEASON_DEFINITIONS = ("manager-of-the-season", "coach-of-the-season", "champion", "runner-up",
                               "third-place", "regular-season-winner")
+HONOR_OWNER_DEFINITIONS = ("giant-slayer", "player-of-the-season", "championship-ring")
 MANAGER_WEEK_DEFINITIONS = ("best-manager", "best-coach")
 
 # These names are immutable legacy *input aliases*, not presentation keys.
@@ -43,6 +44,8 @@ AGGREGATE_ALIASES = (
     ("Manager of the Season", "manager-of-the-season"),
     ("Coach of the Season", "coach-of-the-season"),
 )
+# Season results that exist only from awards-v5 on (Issue #1919 P2, ADR-124).
+V5_DEFINITIONS = ("giant-slayer", "player-of-the-season", "championship-ring")
 PLAYER_ALIASES = (
     ("MVP", "week-mvp"),
     ("MatchupHero", "matchup-hero"),
@@ -142,6 +145,8 @@ def definitions() -> list[dict[str, Any]]:
                   ("projection-delta", "projection-games", "league-adjusted-projection-delta")),
             _rule("awards-v4", "Highest mean points above pregame projection, adjusted by the league mean.",
                   ("projection-delta", "projection-games", "league-adjusted-projection-delta")),
+            _rule("awards-v5", "Highest mean points above pregame projection, adjusted by the league mean.",
+                  ("projection-delta", "projection-games", "league-adjusted-projection-delta")),
         ]),
         _definition("brick-wall", "Brick Wall", "🧱", regular, 4, rules=[
             _rule("awards-v1", "Highest legacy Iron Will score.", ("iron-will-score",)),
@@ -150,6 +155,8 @@ def definitions() -> list[dict[str, Any]]:
             _rule("awards-v3", "Most wins against opponents scoring above their own season average; includes surplus withstood.",
                   ("above-average-opponent-wins", "above-average-opponents", "opponent-surplus-withstood")),
             _rule("awards-v4", "Most wins against opponents scoring above their own season average; includes surplus withstood.",
+                  ("above-average-opponent-wins", "above-average-opponents", "opponent-surplus-withstood")),
+            _rule("awards-v5", "Most wins against opponents scoring above their own season average; includes surplus withstood.",
                   ("above-average-opponent-wins", "above-average-opponents", "opponent-surplus-withstood")),
         ]),
         _definition("clutch-peaker", "Clutch Peaker", "🎯", special, 5,
@@ -160,13 +167,29 @@ def definitions() -> list[dict[str, Any]]:
         _definition("manager-of-the-season", "Manager of the Season", "🏅", regular, 7,
                     description="Most regular-season weeks won as Best Manager; ties by season potential points.",
                     rules=[_rule("awards-v4", "Most regular-season weeks won as Best Manager; ties by season potential points.",
+                                 ("weeks-won", "weeks-counted", "potential-points")),
+                           _rule("awards-v5", "Most regular-season weeks won as Best Manager; ties by season potential points.",
                                  ("weeks-won", "weeks-counted", "potential-points"))],
                     variants={"hall-of-fame": {"Name": "Season Manager"}}),
         _definition("coach-of-the-season", "Coach of the Season", "🎯", regular, 8,
                     description="Most regular-season weeks won as Best Coach; ties by season efficiency.",
                     rules=[_rule("awards-v4", "Most regular-season weeks won as Best Coach; ties by season efficiency.",
+                                 ("weeks-won", "weeks-counted", "efficiency-percent", "actual-starter-points", "potential-points")),
+                           _rule("awards-v5", "Most regular-season weeks won as Best Coach; ties by season efficiency.",
                                  ("weeks-won", "weeks-counted", "efficiency-percent", "actual-starter-points", "potential-points"))],
                     variants={"hall-of-fame": {"Name": "Season Coach"}}),
+        _definition("giant-slayer", "Giant Slayer", "🗡️", regular, 9,
+                    description="Most regular-season wins as the underdog; ties by upset wins.",
+                    rules=[_rule("awards-v5", "Most regular-season wins with a pregame win chance below the underdog threshold; ties by upset wins.",
+                                 ("underdog-wins", "upset-wins", "known-chance-games"))]),
+        _definition("player-of-the-season", "Player of the Season", "⭐", regular, 10, subject="player", plural="Players of the Season",
+                    description="Most regular-season Week MVP awards; ties by regular-season starter points.",
+                    rules=[_rule("awards-v5", "Most regular-season Week MVP awards; ties by regular-season starter points.",
+                                 ("week-mvps", "starter-points"))]),
+        _definition("championship-ring", "Championship Ring", "💍", achievement, 5, subject="player", plural="Championship Rings",
+                    description="Every player on the champion's roster in any leg of the final series; starters are marked.",
+                    rules=[_rule("awards-v5", "Union of the champion roster over all legs of the final series; role starter when started in at least one leg.",
+                                 ("weeks-started", "weeks-rostered"))]),
         _definition("best-manager", "Best Manager", "🏅", weekly_team, 1, period="week",
                     description="Highest legal best-ball potential points.",
                     variants={"recap": {"Templates": {"Value": "{PotentialPoints}", "Unit": " pts"}},
@@ -205,6 +228,10 @@ def definitions() -> list[dict[str, Any]]:
         _definition("award-legend", "Award Legend", None, legacy, 5, kind="summary", subject="league", period="all-time"),
         _definition("manager-award-history", "Manager Awards", None, legacy, 6, kind="leaderboard", subject="team", period="all-time",
                     description="Season awards and placements counted per manager (ADR-112)."),
+        _definition("season-honor-history", "Manager Season Honors", None, legacy, 7, kind="leaderboard", subject="team", period="all-time",
+                    description="Giant Slayer, Player of the Season and Championship Ring seasons counted per manager."),
+        _definition("player-honor-history", "Player Season Honors", None, weekly_player, 6, kind="leaderboard", subject="player",
+                    period="all-time", description="Player of the Season awards and Championship Rings counted per player."),
         _definition("manager-week-award-history", "Manager Weekly Awards", None, weekly_team, 5, kind="leaderboard", subject="team",
                     period="all-time", description="Best Manager and Best Coach weeks counted per manager."),
         _definition("player-award-history", "Player Awards", None, weekly_player, 5, kind="leaderboard", subject="player", period="all-time"),
@@ -229,8 +256,9 @@ def definitions() -> list[dict[str, Any]]:
                                             "Templates": templates}]
     by_id["award-legend"]["RulePresentations"] = [_rule("award-legend-v1")]
     by_id["player-award-history"]["RulePresentations"] = [_rule("player-award-history-v1")]
-    for key in ("manager-award-history", "manager-week-award-history"):
+    for key in ("manager-award-history", "manager-week-award-history", "season-honor-history"):
         by_id[key]["RulePresentations"] = [_rule("manager-history-v1")]
+    by_id["player-honor-history"]["RulePresentations"] = [_rule("player-honor-history-v1")]
     for alias, key in PLAYER_ALIASES:
         # A delivery-only bridge for archived v2 App keys. Selection and
         # historical result identities continue to use stable definition IDs.

@@ -55,6 +55,7 @@ identity:
       - awards-v2
       - awards-v3
       - awards-v4
+      - awards-v5
       - lifecycle-v1
       - lifecycle-v2
       - repairability-v1
@@ -270,6 +271,19 @@ models:
       is the season team with its manager (OwnerID). Input: the persisted team-week-performance partitions of the regular-season weeks (receipt role team-week-performance).
     contract: .ai-context/manual/league-awards.yaml
     approval: 'Robert 2026-12-24 (Issue #1959 C5, release for all up to UI acceptance): all seasons choose awards-v4 in data-meta by hand. No workflow, writer or permission change. Rollback: set Awards back to awards-v3 in data-meta and regenerate.'
+  awards-v5:
+    status: introduced-in-1919-p2
+    behaviour: >-
+      awards-v4 plus Giant Slayer, Player of the Season and Championship Ring (ADR-124). Giant Slayer: regular-season team with the most underdog wins (threshold from the
+      season-statistics Thresholds, never in code), first tiebreak upset wins, then shared; missing chance values only reduce coverage. Player of the Season: regular-season
+      player with the most weekly-awards Week MVPs, tiebreak season starter points of player-season-points, then shared. Championship Ring: the union of the champion roster over
+      every leg of the final series (matchup-context playoffs.json, bracket-fact winner) including bench, IR and Taxi; role starter (started in at least one leg) or roster; a
+      final that is not final is open, missing roster evidence unavailable. All other results equal awards-v4. Winner subjects of player awards are player subjects of the season team.
+    contract: .ai-context/manual/league-awards.yaml
+    approval: 'Robert 2026-12-27 (Issue #1919, all released): all seasons choose awards-v5 in data-meta by hand. Read-only extra inputs weekly-awards, player-season-points, matchup-context; no new write prefix, workflow or permission. Rollback: set Awards back to awards-v4 and regenerate.'
+  player-honor-history-v1:
+    status: introduced-in-1919-p2
+    behaviour: Fixed reducer for player honors in the season history (Player of the Season, rings as starter and as roster); counts per CanonicalPlayerID, unattributed occurrences are skipped.
   manager-history-v1:
     status: introduced-in-1959-c5
     behaviour: >-
