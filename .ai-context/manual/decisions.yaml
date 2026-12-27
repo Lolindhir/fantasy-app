@@ -4009,3 +4009,22 @@ decisions:
       negative:
         - Historical participation and scoring gaps must be explicit, not disguised as zero.
         - Replay costs and payload size must be validated before acceptance.
+
+
+  - id: ADR-123
+    title: Historical draft cohorts and realized positional starter reference
+    status: accepted
+    context: >-
+      Issue #2065 WP2b.1/2, confirmed by Robert on 2026-12-27. Raw draft PPG cannot establish cross-position relevance; absolute hit/elite hit differs from Review-v1 relative Steal/Bust.
+    decision: >-
+      Add explicitly age-, window-, scoring- and pool-aligned rookie NFL capital and paired development cohorts to existing league-draft-review.
+      The versioned historical starter reference uses existing player-season-points PWF totals (including free agents), exact PWF and matchup provenance and season-correct finalized NFL weekly roster positions through the observation window.
+      Derive positional hit and elite season-total cutpoints from actual regular-season starter demand including FLEX; retain evidence, tie behavior, unknowns and provisional current-season status. This measures realized starter-level production, not optimal starter allocation, replacement value, league rules or future pick price.
+      Reuse the shared performance core, preserve all Review-v1 and existing Analytics metrics, and add fields only to the same existing publication scope and writer. No new persisted owner or external consumer calculation. Contract is .ai-context/manual/league-draft-review.yaml.
+    consequences:
+      positive:
+        - Historical positional benchmarks are league- and season-dependent rather than fixed QB/RB/WR/TE ranks.
+        - Unavailable or stale reference evidence does not erase otherwise valid DraftReview, and unknown candidates are never silently zero-filled.
+      negative:
+        - Actual starter demand depends on historical manager choices; it is not a counterfactual optimization or available replacement.
+        - Dependency on fresh PlayerSeasonPoints evidence may withhold reference windows until the next normal rebuild. Output grows additively until WP2b.4 qualifies the delivery footprint.

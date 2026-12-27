@@ -37,6 +37,16 @@ def _digest(payload: Any) -> str:
     return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def pwf_input_digest(actual: Mapping[str, Decimal | None]) -> str:
+    """Canonical PWF input provenance, reusable by downstream consumers."""
+    return _digest(sorted((p, None if v is None else str(v)) for p, v in actual.items()))
+
+
+def matchup_input_digest(rows: Any) -> str:
+    """Canonical matchup-row input provenance."""
+    return _digest(rows)
+
+
 def _player_id(reference: Any, label: str) -> str:
     player_id = reference.get("CanonicalPlayerID") if isinstance(reference, Mapping) else None
     if not isinstance(player_id, str) or not player_id.strip():
@@ -297,8 +307,8 @@ def compute(
             **counters,
         },
         "Provenance": {
-            "MatchupDigests": {str(week): _digest(weeks[week].get("Rows")) for week in counted},
-            "PwfDigests": {str(week): _digest(sorted((p, None if v is None else str(v)) for p, v in pwf[week].items())) for week in comparable},
+            "MatchupDigests": {str(week): matchup_input_digest(weeks[week].get("Rows")) for week in counted},
+            "PwfDigests": {str(week): pwf_input_digest(pwf[week]) for week in comparable},
             "DivergenceDigest": _digest(sorted((list(k), v) for k, v in divergences.items() if k[0] == season)),
         },
         "Reconciliation": {"Totals": {phase: _render_bucket(model, bucket) for phase, bucket in totals.items()}, "Differences": entries},

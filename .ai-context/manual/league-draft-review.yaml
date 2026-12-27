@@ -24,7 +24,7 @@ architecture:
     tests: tools/tests/test_draft_review.py
   rules:
     - The product is consumer-neutral. A consumer file (public/data/DraftReview.json, PR 2) is a later delivery joined by PickKey; consumer shapes never feed back.
-    - 'Inputs are only the persisted products of the same derived root (league-drafts, league-transactions, player-week-fantasy, nfl-player-availability), the canonical NFL schedule (byes, through the existing helper), the canonical matchup rosters (through tools/league_matchup_roster_sources.py only), the week finality (ADR-071) and data-meta. No public/data file is an input.'
+    - 'Inputs are only the persisted products of the same derived root (league-drafts, league-transactions, player-week-fantasy, nfl-player-availability), the canonical NFL schedule (byes, through the existing helper), the canonical matchup rosters (through tools/league_matchup_roster_sources.py only), the week finality (ADR-071) and data-meta. WP2b starter reference additionally reads persisted player-season-points and finalized canonical NFL weekly rosters (matching PWF and matchup provenance); missing or stale reference evidence is isolated from Review. No public/data file is an input.'
     - The rules are central and league-independent (immutable draft-review-v1). The league selects a model ID per season in data-meta (Models.DraftReview); the product aggregates all seasons with one model and fails closed when they choose different ones.
     - Missing evidence is null, never 0. Pick identity is PickKey; player identity is the Sleeper ID of the pick plus the CanonicalPlayerID of the PlayerRef.
     - The product is outside the restore probe (it depends on the current PlayerWeekFantasy and availability partitions, like league-trade-review).
@@ -73,3 +73,26 @@ analyticsExtension:
     - For reconstructed historical windows, potential games exclude all weeks with no applicable team game in the finalized canonical schedule, including cancellations as well as byes. Never force a single bye on a historical schedule; Review-v1 and current-season single-bye consumers retain their existing contract.
     - Distinguish dynamic DraftType, metadata-bound IsInitialDraft and PlayerPool; keep keys stable. NFL draft facts join only by CanonicalPlayerID and never conflate with fantasy pick positions.
     - Aggregates retain sample sizes, evidence, coverage and comparable time windows. Hit, elite and replacement calibration are outside WP2a.
+
+analyticsCohorts:
+  status: additive-contract-v1
+  trackingIssue: 2065
+  owner: tools/derived_data_lib/draft_analytics.py
+  rules:
+    - Cohorts use the existing pick facts and no new scoring formula. Compare same draft age, annual or cumulative window, actual window weeks, scoring hash, completeness, draft category and player pool; the first annual window also represents first cumulative.
+    - NFL capital groups R1, R2-3, R4+ and Unknown include only explicitly preseason NFL rookies with no prior NFL performance. Initial drafts remain separate from recurring draft types; position and fantasy round groupings retain denominators.
+    - Development groups compare paired baseline and annual or cumulative observations, not differences between independent cohort means. Retain all-pick count, evidence, improvement/decline counts and qualified pairs. No imputations.
+    - Preserve incumbent aggregates, exact picks, legacy Review and V1 fields; do not extend exact-overall-pick aggregate rows with hit statistics. Further consumer delivery changes are separate WP2b.4.
+
+starterReference:
+  status: additive-contract-v1
+  trackingIssue: 2065
+  owner: tools/derived_data_lib/draft_position_reference.py
+  rules:
+    - Historical POS-level season-total benchmark from existing player-season-points PWF totals (includes free agents) and actual regular-season starter demand per week including FLEX. Not a replacement-price model or a league rule.
+    - Require the exact final W1..cutoff PWF and canonical matchup digests, the same scoring profile and window, no unavailable PWF rows, and finalized canonical NFL weekly position evidence only through that cutoff. Matchup natural positions may supplement the evidence. Never use current profiles for old seasons.
+    - Average actual starters per position across elapsed regular-season weeks; hit rank is demand rounded half up, elite rank is the upper half (ceil). Use season-total cutpoints of eligible historical PWF players at those ranks; ties qualify at the common draft output precision. This is an empirical realized starter-demand benchmark, not hypothetical optimal lineup allocation or a count of configured slots. No fixed rank limits per league.
+    - Conflicting or missing natural positions stay unknown. A threshold is withheld when an unresolved candidate could reach it, or total evidence is missing. Do not equate missing to zero. A fully observed zero is a valid miss. No rank or tier from unavailable reference data.
+    - Each annual pick carries StarterReference with season-correct position, tier (elite, hit, miss, unknown), and provisional flag. Annual group hit counts include elite in hits, denominators only evaluated picks with unknown counts explicit. No lifetime/cumulative hit or Steal/Bust change. Current incomplete season is provisional; equal age with different completeness/cutoff is not pooled in Cohorts.
+    - Existing weekly history publishes the additive fields in the same product and App path. PlayerSeasonPoints historical generation already precedes DraftReview; current or stale/unavailable evidence returns explicit unknown instead of stopping Review, and no new writer or permissions are added.
+    - Replacement Value, salary and prognostic pick prices are outside this contract (WP2b.3 and WP4).

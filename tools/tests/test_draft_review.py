@@ -254,6 +254,62 @@ class AppPublisher(unittest.TestCase):
             self.assertFalse((root / "public/data/DraftReview.json").exists())
 
 
+
+class DraftAnalyticsCohortsAndStarterReference(unittest.TestCase):
+    def test_cohorts_separate_cutoffs_and_pairs_and_exclude_veterans(self):
+        from derived_data_lib.draft_analytics import cohort_aggregates
+
+        def draft(key, cutoff, rookie, before, after):
+            annual = {"ThroughWeek": cutoff, "Complete": False, "Coverage": "complete",
+                      "ScoringSettingsHash": "same", "GamesPlayed": 2, "Total": 20,
+                      "PerPotentialGame": after, "PerGamePlayed": after, "Availability": 1.0}
+            return {"DraftKey": key, "DraftType": "Custom", "Analytics": {
+                "IsInitialDraft": False, "PlayerPool": "AllPlayers", "PreseasonDraft": True},
+                "Picks": [{"Position": "WR", "Round": 1, "Analytics": {
+                    "NFLDraft": {"IsRookieAtDraft": rookie, "Status": "drafted", "Round": 1, "OverallPick": 12},
+                    "PreDraft": {"Baseline": {"PerPotentialGame": before, "PerGamePlayed": before,
+                                             "ScoringSettingsHash": "same"}, "HasPriorNFLPerformance": not rookie},
+                    "PostDraft": [{"YearSinceDraft": 1, "Annual": annual, "Cumulative": annual}]}}]}
+        rows = cohort_aggregates([draft("A", 4, True, None, 7), draft("B", 5, True, None, 9),
+                                  draft("C", 4, False, 6, 8), draft("D", 4, False, 12, 8)])
+        n = [r for r in rows if r["Analysis"] == "RookieNFLCapital" and r["DraftKey"] is None
+             and r["Position"] is None and r["Round"] is None]
+        self.assertEqual([(4, 1), (5, 1)], [(r["ThroughWeek"], r["PickCount"]) for r in n])
+        d = next(r for r in rows if r["Analysis"] == "Development" and r["DraftKey"] is None
+                 and r["Position"] is None and r["ThroughWeek"] == 4)
+        self.assertEqual(3, d["PickCount"])
+        self.assertEqual(2, d["Metrics"]["PerPotentialGame"]["Delta"]["EvaluableCount"])
+        self.assertEqual(-1, d["Metrics"]["PerPotentialGame"]["Delta"]["Mean"])
+
+    def test_reference_includes_free_agents_ties_and_unknowns(self):
+        from derived_data_lib.draft_position_reference import reference_window, tier
+
+        players = [("a", 30), ("b", 20), ("c", 20), ("d", 5), ("e", 1)]
+        document = {"Season": S, "Coverage": {"StartWeek": 1, "LeagueScoredWeek": 2,
+                    "StatsFinalWeek": 2, "PwfUnavailableRecords": 0,
+                    "LeagueWeeks": {"regular": [1, 2]}, "PwfWeeks": {"regular": [1, 2], "playoffs": []}},
+                    "Rows": [{"Week": i, "Role": "started", "MatchupState": "matchup", "Position": "WR", "Points": 10}
+                             for i in (1, 2) for _ in range(2)],
+                    "PlayerSeasons": [{"CanonicalPlayerID": cid, "Phases": {"season": {"Pwf": {"TotalFantasyPoints": v}}}}
+                                      for cid, v in players]}
+        positions = {cid: {"WR"} for cid, _ in players[:-1]}
+        ref = reference_window(document, positions, through=2, profile="same", complete=True)
+        self.assertEqual(4, ref["Positions"]["WR"]["PopulationCount"])
+        self.assertEqual(2, ref["Positions"]["WR"]["HitRank"])
+        self.assertEqual(20, ref["Positions"]["WR"]["HitTotalPoints"])
+        self.assertEqual(30, ref["Positions"]["WR"]["EliteTotalPoints"])
+        facts = {"Season": S, "ThroughWeek": 2, "ScoringSettingsHash": "same", "Coverage": "complete", "Total": 20}
+        self.assertEqual("hit", tier(facts, "WR", ref, MODEL))
+        self.assertEqual("elite", tier({**facts, "Total": 30}, "WR", ref, MODEL))
+        self.assertEqual("miss", tier({**facts, "Total": 0}, "WR", ref, MODEL))
+        self.assertEqual("unknown", tier({**facts, "Total": None}, "WR", ref, MODEL))
+        self.assertEqual("unknown", tier({**facts, "ThroughWeek": 1}, "WR", ref, MODEL))
+        positions.pop("a")
+        ambiguous = reference_window(document, positions, through=2, profile="same", complete=True)
+        self.assertIsNone(ambiguous["Positions"]["WR"]["HitTotalPoints"])
+        self.assertEqual("unknown", tier(facts, "WR", ambiguous, MODEL))
+
+
 class HistoricalAnalyticsReplay(unittest.TestCase):
     @deep_only("full persisted draft-history scoring and deterministic replay")
     def test_existing_leagues_roundtrip_and_v1_projection(self):
@@ -293,5 +349,18 @@ class HistoricalAnalyticsReplay(unittest.TestCase):
                         self.assertGreater(draft_baselines, 0, f"No evaluable pre-draft baselines in {draft['DraftKey']}")
                 self.assertEqual(old, projected)
                 self.assertEqual(1, first["Analytics"]["ContractVersion"])
+                self.assertEqual(1, first["Analytics"]["CohortContractVersion"])
+                self.assertEqual(1, first["Analytics"]["StarterReferenceContractVersion"])
+                if league_id == "nfl-reise":
+                    # Historical 2025 PSP + finalized weekly rosters are established real inputs.
+                    reference = next(r for r in first["Analytics"]["StarterReferences"] if r["Season"] == 2025)
+                    self.assertTrue(reference["Complete"])
+                    self.assertTrue(any(v["HitTotalPoints"] is not None for v in reference["Positions"].values()), reference)
+                    self.assertTrue(any(w["Annual"]["StarterReference"]["Tier"] != "unknown"
+                                        for d in first["Drafts"] for p in d["Picks"] for w in p["Analytics"]["PostDraft"]
+                                        if w["Annual"]["Season"] == 2025))
+                print("Draft position reference", league_id, [(r["Season"], r["Status"],
+                      {p: v["HitTotalPoints"] for p, v in r["Positions"].items()})
+                      for r in first["Analytics"]["StarterReferences"]])
                 self.assertEqual(sum(len(d["Picks"]) for d in old["Drafts"]), summary["picks"])
                 print("Draft analytics replay", league_id, summary, "bytes", len(json.dumps(first)))
