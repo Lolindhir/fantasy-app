@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:0838f8a129810cb827ef6b5d113a8a8efc1ea269106d823d89c8583422448bc3",
+  "CatalogRevision": "sha256:87c6b4a052fccbac2dd3efa33b8ff03895ac55e877a638aaa99a44f37b3ccc86",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -71,6 +71,18 @@
         },
         {
           "RuleID": "awards-v4",
+          "Description": "Highest regular-season points.",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "points-per-game"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v5",
           "Description": "Highest regular-season points.",
           "MetricDefinitions": [
             {
@@ -150,6 +162,18 @@
         },
         {
           "RuleID": "awards-v4",
+          "Description": "Highest win streak score.",
+          "MetricDefinitions": [
+            {
+              "ID": "longest-win-streak"
+            },
+            {
+              "ID": "win-streak-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v5",
           "Description": "Highest win streak score.",
           "MetricDefinitions": [
             {
@@ -241,6 +265,21 @@
               "ID": "league-adjusted-projection-delta"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v5",
+          "Description": "Highest mean points above pregame projection, adjusted by the league mean.",
+          "MetricDefinitions": [
+            {
+              "ID": "projection-delta"
+            },
+            {
+              "ID": "projection-games"
+            },
+            {
+              "ID": "league-adjusted-projection-delta"
+            }
+          ]
         }
       ]
     },
@@ -311,6 +350,21 @@
         },
         {
           "RuleID": "awards-v4",
+          "Description": "Most wins against opponents scoring above their own season average; includes surplus withstood.",
+          "MetricDefinitions": [
+            {
+              "ID": "above-average-opponent-wins"
+            },
+            {
+              "ID": "above-average-opponents"
+            },
+            {
+              "ID": "opponent-surplus-withstood"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v5",
           "Description": "Most wins against opponents scoring above their own season average; includes surplus withstood.",
           "MetricDefinitions": [
             {
@@ -414,6 +468,21 @@
               "ID": "clutch-peaker-score"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v5",
+          "Description": "Highest improvement from regular-season to playoff placement, including the playoff-place adjustment.",
+          "MetricDefinitions": [
+            {
+              "ID": "regular-place"
+            },
+            {
+              "ID": "playoff-place"
+            },
+            {
+              "ID": "clutch-peaker-score"
+            }
+          ]
         }
       ]
     },
@@ -481,6 +550,15 @@
               "ID": "improvement-score"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v5",
+          "Description": "Highest improvement score compared with the previous season.",
+          "MetricDefinitions": [
+            {
+              "ID": "improvement-score"
+            }
+          ]
         }
       ]
     },
@@ -520,6 +598,21 @@
       "RulePresentations": [
         {
           "RuleID": "awards-v4",
+          "Description": "Most regular-season weeks won as Best Manager; ties by season potential points.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "potential-points"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v5",
           "Description": "Most regular-season weeks won as Best Manager; ties by season potential points.",
           "MetricDefinitions": [
             {
@@ -587,6 +680,154 @@
             },
             {
               "ID": "potential-points"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v5",
+          "Description": "Most regular-season weeks won as Best Coach; ties by season efficiency.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "efficiency-percent"
+            },
+            {
+              "ID": "actual-starter-points"
+            },
+            {
+              "ID": "potential-points"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "giant-slayer",
+      "Kind": "award",
+      "SubjectKind": "team",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Giant Slayer",
+        "Plural": null,
+        "Description": "Most regular-season wins as the underdog; ties by upset wins.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F5E1",
+            "FE0F"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
+        },
+        "Order": 9
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v5",
+          "Description": "Most regular-season wins with a pregame win chance below the underdog threshold; ties by upset wins.",
+          "MetricDefinitions": [
+            {
+              "ID": "underdog-wins"
+            },
+            {
+              "ID": "upset-wins"
+            },
+            {
+              "ID": "known-chance-games"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "player-of-the-season",
+      "Kind": "award",
+      "SubjectKind": "player",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Player of the Season",
+        "Plural": "Players of the Season",
+        "Description": "Most regular-season Week MVP awards; ties by regular-season starter points.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "2B50"
+          ]
+        },
+        "Category": {
+          "ID": "regular-season",
+          "Name": "Regular Season",
+          "Order": 2,
+          "Icon": {
+            "Kind": "unicode",
+            "CodePoints": [
+              "1F525"
+            ]
+          }
+        },
+        "Order": 10
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v5",
+          "Description": "Most regular-season Week MVP awards; ties by regular-season starter points.",
+          "MetricDefinitions": [
+            {
+              "ID": "week-mvps"
+            },
+            {
+              "ID": "starter-points"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "DefinitionID": "championship-ring",
+      "Kind": "award",
+      "SubjectKind": "player",
+      "PeriodKind": "season",
+      "Display": {
+        "Name": "Championship Ring",
+        "Plural": "Championship Rings",
+        "Description": "Every player on the champion's roster in any leg of the final series; starters are marked.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F48D"
+          ]
+        },
+        "Category": {
+          "ID": "placement",
+          "Name": "Achievements",
+          "Order": 1
+        },
+        "Order": 5
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "awards-v5",
+          "Description": "Union of the champion roster over all legs of the final series; role starter when started in at least one leg.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-started"
+            },
+            {
+              "ID": "weeks-rostered"
             }
           ]
         }
@@ -1156,6 +1397,56 @@
       "RulePresentations": [
         {
           "RuleID": "manager-history-v1",
+          "Description": null,
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "season-honor-history",
+      "Kind": "leaderboard",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Manager Season Honors",
+        "Plural": null,
+        "Description": "Giant Slayer, Player of the Season and Championship Ring seasons counted per manager.",
+        "Icon": null,
+        "Category": {
+          "ID": "league-legacy",
+          "Name": "League Legacy",
+          "Order": 1
+        },
+        "Order": 7
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "manager-history-v1",
+          "Description": null,
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "player-honor-history",
+      "Kind": "leaderboard",
+      "SubjectKind": "player",
+      "PeriodKind": "all-time",
+      "Display": {
+        "Name": "Player Season Honors",
+        "Plural": null,
+        "Description": "Player of the Season awards and Championship Rings counted per player.",
+        "Icon": null,
+        "Category": {
+          "ID": "weekly-player",
+          "Name": "Player Awards",
+          "Order": 2
+        },
+        "Order": 6
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "player-honor-history-v1",
           "Description": null,
           "MetricDefinitions": []
         }
