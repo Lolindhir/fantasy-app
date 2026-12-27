@@ -449,35 +449,7 @@ class LeagueRecordsFoundationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build("league-test", [2024], {2024: doc})
 
-    def test_materializer_noop_and_legacy_parity(self):
-        import tempfile
-        from league_records_materialize import materialize
-        from derived_data_lib.league_records import legacy_biggest_upset
-        with tempfile.TemporaryDirectory() as temporary:
-            output = Path(temporary)
-            source = output / "season-statistics" / "league-test"
-            source.mkdir(parents=True)
-            docs = {2024: self.source(2024, 0.2), 2025: self.source(2025, 0.1)}
-            for year, doc in docs.items():
-                (source / f"{year}.json").write_text(json.dumps(doc), encoding="utf-8")
-            from unittest.mock import patch
-            lineage = {"CanonicalLeagueID": "league-test", "CurrentCanonicalLeagueSeasonID": "league-test-2025",
-                       "Seasons": [{"Season": year} for year in docs]}
-            with patch("league_records_materialize.manifest", return_value=lineage):
-                preview = materialize(REPO, output, "league-test")
-                path = output / "league-records" / "league-test.json"
-                self.assertFalse(path.exists())
-                self.assertEqual(1, preview["WouldWrite"])
-                first = materialize(REPO, output, "league-test", write=True)
-                self.assertEqual(1, first["Written"])
-                before = path.read_bytes()
-                self.assertEqual(0, materialize(REPO, output, "league-test", write=True)["Written"])
-                self.assertEqual(before, path.read_bytes())
-                self.assertEqual(reference_biggest_upset(docs), legacy_biggest_upset(first["Document"]))
-                (source / "2024.json").unlink()
-                with self.assertRaises(OSError):
-                    materialize(REPO, output, "league-test", write=True)
-                self.assertEqual(before, path.read_bytes())
+    # Materializer no-op, model choice and v1 parity of the compatibility field: tools/tests/test_league_records_v2.py (Issue #1919 P1).
 
     def test_delivery_and_compatibility_field_read_same_persisted_record(self):
         import tempfile

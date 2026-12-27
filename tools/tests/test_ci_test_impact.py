@@ -196,7 +196,8 @@ class RoutingTests(unittest.TestCase):
                 self.assertEqual(expected_blocks, set(result["blocks"]))
 
     def test_league_records_product_selects_derived_fast_families(self):
-        for path in ("tools/derived_data_lib/league_records.py", "tools/league_records_materialize.py"):
+        for path in ("tools/derived_data_lib/league_records.py", "tools/derived_data_lib/league_records_v2.py",
+                     "tools/derived_data_lib/models/league_records/v2.py", "tools/league_records_materialize.py"):
             self.assertEqual({"league-pwf-twp", "consumer-restore"}, set(self.choose(path)["selected"]))
 
     def test_player_season_points_product_selects_derived_fast_families(self):
