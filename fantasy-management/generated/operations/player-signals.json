@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "player-signals",
   "generated_at": "2026-12-26T04:21:59.892099Z",
-  "input_fingerprint": "aea03f75970756d42e1f08a5554d9e6ea524ba0ea9c000d15c71cfc691b8850e",
+  "input_fingerprint": "48f4746ec210daaed0212ce3d523ab0c8635b4f7f3ad4f1a3223c9eacb95dd7f",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants"
@@ -59,7 +59,7 @@
     {
       "id": "league_player_population_product",
       "path": "data-derived/league-player-population/nfl-reise/2026.json",
-      "content_sha256": "48794a8bafc54e78702006b147710bc6bf7235441e6a39a2d55cc2d29857c9f3",
+      "content_sha256": "2f56531572b8e9e36fe846e4c5721e9a2baf046d7b6650dd0526922faee643ff",
       "source_timestamp": null
     },
     {
@@ -71,7 +71,7 @@
     {
       "id": "canonical_sleeper_players",
       "path": "data-canonical/nfl/platform/sleeper/players.json",
-      "content_sha256": "7f9a0fd8bf2b9a76e514abbf85274f791e2e9c8db8ba62b325639ee8ce5ad36f",
+      "content_sha256": "cac35b0f13e3913e85bb6344b7c4ee3b72f1534e7663f54cdcece09e7afb2b25",
       "source_timestamp": null
     },
     {
@@ -83,7 +83,7 @@
     {
       "id": "external_signal_relevance",
       "path": "fantasy-management/generated/operations/external-signal-relevance.json",
-      "content_sha256": "404c817c8628aaed04cbbdffec626045ea126df2ea18da0abd23c11bb334c84c",
+      "content_sha256": "2dc814dfd2f633d5c545b2e95f3fba173f1fbdd1f96bc11201baaab45350d969",
       "source_timestamp": "2026-12-26T04:21:57.125802Z"
     },
     {
@@ -245,7 +245,7 @@
     {
       "id": "nfl_roster_membership_product",
       "path": "data-derived/nfl-roster-membership/2026.json",
-      "content_sha256": "a65b106489fad81c1093f1e679f7180023e16bc882f8d7af76c6881b02bf46f0",
+      "content_sha256": "c6506785f90c9950312e8874794d4b344123b7336675ed8602460e6f21fde89e",
       "source_timestamp": null
     },
     {
@@ -273,7 +273,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 28.2,
+        "age": 28.3,
         "years_experience": 5,
         "salary": 2272001,
         "salary_projected": 5324672,
@@ -7776,13 +7776,13 @@
         "espn_id": "17372"
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Back",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -9629,7 +9629,7 @@
       },
       "app_data": {
         "status": "Inactive",
-        "age": 23,
+        "age": 23.1,
         "years_experience": 1,
         "salary": 0,
         "salary_projected": 4361089,
@@ -29617,7 +29617,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "QB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -30270,13 +30270,13 @@
         "espn_id": "4429084"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Arm",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -30936,13 +30936,13 @@
         "espn_id": "4432722"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -42390,13 +42390,13 @@
         "espn_id": "2573079"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -46139,9 +46139,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "QB",
+        "sleeper_depth_chart_order": 2,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -47484,9 +47484,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "QB",
+        "sleeper_depth_chart_order": 1,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -71010,7 +71010,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 28.1,
+        "age": 28.2,
         "years_experience": 7,
         "salary": 36487153,
         "salary_projected": 38786028,
@@ -86096,7 +86096,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25.7,
+        "age": 25.8,
         "years_experience": 2,
         "salary": 46006,
         "salary_projected": 107146,
@@ -86104,13 +86104,13 @@
         "espn_id": "4573398"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -86733,7 +86733,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "QB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -94125,13 +94125,13 @@
         "espn_id": "4039034"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -104987,7 +104987,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26.5,
+        "age": 26.6,
         "years_experience": 4,
         "salary": 1507571,
         "salary_projected": 521901,
@@ -120900,7 +120900,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -124293,7 +124293,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -129357,8 +129357,8 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
-        "description": "Ankle",
+        "designation": "Out",
+        "description": "Sprain",
         "reported_date": null,
         "return_date": null,
         "external_verification_priority": "high",
@@ -129369,7 +129369,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 1,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -137298,7 +137298,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 27.9,
+        "age": 28,
         "years_experience": 7,
         "salary": 21631753,
         "salary_projected": 25614903,
@@ -140491,7 +140491,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -145083,7 +145083,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25.1,
+        "age": 25.2,
         "years_experience": 4,
         "salary": 131533,
         "salary_projected": 0,
@@ -152058,7 +152058,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -166308,7 +166308,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26.2,
+        "age": 26.3,
         "years_experience": 2,
         "salary": 62422,
         "salary_projected": 43003,
@@ -174260,7 +174260,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26.3,
+        "age": 26.4,
         "years_experience": 5,
         "salary": 0,
         "salary_projected": 105800,
@@ -179728,7 +179728,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -181614,9 +181614,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
-        "coverage_status": "available",
+        "sleeper_depth_chart_position": null,
+        "sleeper_depth_chart_order": null,
+        "coverage_status": "not_available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -187773,7 +187773,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25.5,
+        "age": 25.6,
         "years_experience": 2,
         "salary": 5339,
         "salary_projected": 576022,
@@ -191735,9 +191735,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "RB",
+        "sleeper_depth_chart_order": 6,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -193780,7 +193780,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -201947,7 +201947,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -209099,7 +209099,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -217187,7 +217187,7 @@
         "teams": []
       },
       "app_data": {
-        "status": "Active",
+        "status": "Inactive",
         "age": 29.4,
         "years_experience": 7,
         "salary": 866,
@@ -217198,7 +217198,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Out",
+        "designation": "IR",
         "description": "Wrist",
         "reported_date": null,
         "return_date": null,
@@ -219275,7 +219275,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -221159,13 +221159,13 @@
         "espn_id": "5151317"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -221173,7 +221173,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -223699,7 +223699,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25,
+        "age": 25.1,
         "years_experience": 1,
         "salary": 0,
         "salary_projected": 0,
@@ -224998,7 +224998,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 1,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -225724,7 +225724,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -229108,7 +229108,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -239706,7 +239706,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "IR",
+        "designation": "Questionable",
         "description": "Sprain",
         "reported_date": null,
         "return_date": null,
@@ -241709,7 +241709,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RB",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -244437,9 +244437,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "RB",
+        "sleeper_depth_chart_order": 5,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -246312,7 +246312,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 24.6,
+        "age": 24.7,
         "years_experience": 3,
         "salary": 4490006,
         "salary_projected": 5633606,
@@ -257884,7 +257884,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -259677,7 +259677,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 23.3,
+        "age": 23.4,
         "years_experience": 1,
         "salary": 0,
         "salary_projected": 5000,
@@ -262923,13 +262923,13 @@
         "espn_id": "2531358"
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Questionable",
-        "description": "Knee",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -268706,7 +268706,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -271987,7 +271987,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 2,
+        "sleeper_depth_chart_order": 1,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -294570,7 +294570,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 27.5,
+        "age": 27.6,
         "years_experience": 3,
         "salary": 0,
         "salary_projected": 0,
@@ -334412,7 +334412,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "Out",
         "description": "Knee",
         "reported_date": null,
         "return_date": null,
@@ -334424,7 +334424,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 1,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -339969,7 +339969,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "TE",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 2,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -368216,9 +368216,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "LWR",
+        "sleeper_depth_chart_order": 7,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -373768,7 +373768,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "Out",
         "description": "Lower Body",
         "reported_date": null,
         "return_date": null,
@@ -375613,7 +375613,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -376836,7 +376836,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 10,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -383834,7 +383834,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Out",
+        "designation": "IR",
         "description": "Collarbone",
         "reported_date": null,
         "return_date": null,
@@ -396812,7 +396812,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "Out",
         "description": "Ribs",
         "reported_date": null,
         "return_date": null,
@@ -396824,7 +396824,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -406371,7 +406371,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -408247,7 +408247,7 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Questionable",
+        "designation": "Out",
         "description": "Knee",
         "reported_date": null,
         "return_date": null,
@@ -408259,7 +408259,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 3,
+        "sleeper_depth_chart_order": 7,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -408987,7 +408987,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -409649,9 +409649,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "SWR",
+        "sleeper_depth_chart_order": 5,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -415309,7 +415309,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26,
+        "age": 26.1,
         "years_experience": 4,
         "salary": 6570312,
         "salary_projected": 7722450,
@@ -425231,7 +425231,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -425843,7 +425843,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -431045,7 +431045,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26.7,
+        "age": 26.8,
         "years_experience": 6,
         "salary": 4442684,
         "salary_projected": 1691267,
@@ -434859,9 +434859,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "LWR",
+        "sleeper_depth_chart_order": 8,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -438870,7 +438870,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": 7,
+        "sleeper_depth_chart_order": 6,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -455668,7 +455668,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26.2,
+        "age": 26.3,
         "years_experience": 2,
         "salary": 0,
         "salary_projected": 0,
@@ -458343,7 +458343,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 25.6,
+        "age": 25.7,
         "years_experience": 4,
         "salary": 0,
         "salary_projected": 0,
@@ -458364,9 +458364,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "SWR",
+        "sleeper_depth_chart_order": 6,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -461579,7 +461579,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 5,
+        "sleeper_depth_chart_order": 4,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -471973,13 +471973,13 @@
         "espn_id": "4360637"
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Out",
+        "description": "Coach's Decision",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -471987,7 +471987,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "LWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 9,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -478320,7 +478320,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "KR",
-        "sleeper_depth_chart_order": 10,
+        "sleeper_depth_chart_order": 9,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -481713,7 +481713,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "RWR",
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 7,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -503651,7 +503651,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 27,
+        "age": 27.1,
         "years_experience": 3,
         "salary": 0,
         "salary_projected": 0,
@@ -506726,9 +506726,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "RWR",
+        "sleeper_depth_chart_order": 8,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -523747,7 +523747,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 33.3,
+        "age": 33.4,
         "years_experience": 13,
         "salary": 23341528,
         "salary_projected": 17488684,
@@ -524484,7 +524484,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 5,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -526369,9 +526369,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "RWR",
+        "sleeper_depth_chart_order": 12,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -534216,9 +534216,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "RWR",
+        "sleeper_depth_chart_order": 5,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -534839,7 +534839,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": 8,
+        "sleeper_depth_chart_order": 7,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -536198,7 +536198,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 28.5,
+        "age": 28.6,
         "years_experience": 7,
         "salary": 0,
         "salary_projected": 310735,
@@ -546152,7 +546152,7 @@
       },
       "app_data": {
         "status": "Active",
-        "age": 26.8,
+        "age": 26.9,
         "years_experience": 4,
         "salary": 342157,
         "salary_projected": 562684,
@@ -549947,7 +549947,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 6,
+        "sleeper_depth_chart_order": 9,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
@@ -572056,9 +572056,9 @@
         ]
       },
       "role": {
-        "sleeper_depth_chart_position": null,
-        "sleeper_depth_chart_order": null,
-        "coverage_status": "not_available",
+        "sleeper_depth_chart_position": "RWR",
+        "sleeper_depth_chart_order": 10,
+        "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
       "source_signals": {
@@ -574564,7 +574564,7 @@
       },
       "role": {
         "sleeper_depth_chart_position": "SWR",
-        "sleeper_depth_chart_order": 4,
+        "sleeper_depth_chart_order": 3,
         "coverage_status": "available",
         "interpretation": "nominal_depth_chart_only_not_usage"
       },
