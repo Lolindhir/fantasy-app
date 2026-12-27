@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "fa-board-readmodel",
   "generated_at": "2026-12-27T04:22:55.611771Z",
-  "input_fingerprint": "b5be1611a32f2e5ee1303a58b997730308d63b9ee50b35c89a44c3ea4530b528",
+  "input_fingerprint": "c77b3dc6bde3825bf02564ed5d806fefdf5c7b34622f5bd1a2eb47db4571c8da",
   "managed_team": {
     "team_id": "1",
     "name": "Mighty Giants"
@@ -10,12 +10,12 @@
   "sources": {
     "league_teams_product": {
       "path": "data-derived/league-teams/nfl-reise.json",
-      "content_sha256": "3e46c0f3fea8e2561426843da7870a2dfd941b4ea18c0943d9a20e4ec942c153",
+      "content_sha256": "38d44de528b0afc05f431ffe431228bb91b4d308d7fc9f553d6111ceab5275e1",
       "source_timestamp": null
     },
     "league_rosters_product": {
       "path": "data-derived/league-rosters/nfl-reise/2026.json",
-      "content_sha256": "445cd2e417647a77a1e6d6d14a909d9d106376d900439b1c636972dc32fbdd87",
+      "content_sha256": "15c8f6d6be6a4eb5bb226b6d7c4683e3aa73d6ac781e39d145a4ce6ac0e5810b",
       "source_timestamp": null,
       "complete_for_negative_ownership": true
     },
@@ -32,9 +32,9 @@
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
-      "content_sha256": "3795b98bc1c9248d5b5f27c990f6a4c996de230a6d16b34aae232b6cb1890bc9",
+      "content_sha256": "0cdb3c476325edb0a79342ecf47f277d074430cbab50e3c39f2fb99291268f99",
       "source_timestamp": "2026-12-27T04:22:55.611771Z",
-      "input_fingerprint": "b9393f4b50ff881c2750f39b5556fb116c798f7c7ab941951034e2a19f3e4f42"
+      "input_fingerprint": "7dbb6af7c9563ac57ee283a3beb5b0601ec1c4b21eb49b32d8cf64d648bbba6b"
     }
   },
   "current_fa_draft": {
@@ -70,8 +70,8 @@
       "WR": 342
     },
     "availability": {
-      "available": 689,
-      "rostered": 206
+      "available": 688,
+      "rostered": 207
     }
   },
   "players": [
@@ -8868,11 +8868,20 @@
       "player_name": "Spencer Rattler",
       "position": "QB",
       "nfl_team": "NO",
-      "availability_status": "available",
-      "owner_team_id": null,
-      "owner_team_name": null,
-      "roster_bucket": null,
-      "ownership_teams": [],
+      "availability_status": "rostered",
+      "owner_team_id": "2",
+      "owner_team_name": "Ruhr Valley Packers",
+      "roster_bucket": "Roster",
+      "ownership_teams": [
+        {
+          "team_id": "2",
+          "team_name": "Ruhr Valley Packers",
+          "team_abbreviation": "RVP",
+          "roster_sections": [
+            "Roster"
+          ]
+        }
+      ],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -8881,8 +8890,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": 1,
-      "active_slot_cost_on_materialization": 1,
+      "active_slot_cost_now": "unknown",
+      "active_slot_cost_on_materialization": "unknown",
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
