@@ -374,8 +374,36 @@ def render_from_product(repo_root: Path, league_id: str, *, facts_only: bool = T
                 for year in standings_sources.manifest_seasons(lineage)}
     family = repo_root / DATA_DERIVED_ROOT / "season-awards" / league_id
     awards = {year: _load(family / f"{year}.json") for year in selected if year <= league_year}
-    return render_standings_from_awards(lineage, league_year, documents, awards,
-                                        _load(family / "history.json"), selected)
+    rendered = render_standings_from_awards(lineage, league_year, documents, awards,
+                                            _load(family / "history.json"), selected)
+    return attach_player_display(rendered, repo_root, league_id, league_year)
+
+
+def attach_player_display(standings: list[dict[str, Any]], repo_root: Path, league_id: str, league_year: int) -> list[dict[str, Any]]:
+    """Add Name, Position, Picture and the Sleeper PlayerID to the player subjects of the awards-v5 honors.
+
+    Display fields come only from the persisted league-player-refs product (ADR-114); the award
+    selection and counts are carried unchanged. The product is required only when a player honor exists.
+    """
+    from derived_data_lib.league_player_refs_product import PlayerRefsIndex
+
+    subjects: list[tuple[dict[str, Any], int]] = []
+    for season in standings:
+        for key in ("SeasonHonors", "PlayerHonors"):
+            for entry in season.get(key, []):
+                subject = entry.get("Subject")
+                if isinstance(subject, dict) and subject.get("Kind") == "player" and subject.get("CanonicalPlayerID"):
+                    year = entry.get("Period", {}).get("Season") if key == "SeasonHonors" else None
+                    subjects.append((subject, int(year) if year is not None else league_year))
+    if not subjects:
+        return standings
+    display = PlayerRefsIndex.from_repo(repo_root, league_id)
+    for subject, year in subjects:
+        canonical = subject["CanonicalPlayerID"]
+        shown = display.lookup(canonical, year)
+        subject.update({"PlayerID": shown["PlayerID"], "Name": shown["Name"], "Picture": shown["Picture"],
+                        "Position": display.profile(canonical)["Position"]})
+    return standings
 
 
 def run_render(args: argparse.Namespace) -> int:

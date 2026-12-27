@@ -387,7 +387,19 @@ class RepositoryParityTests(unittest.TestCase):
             completed = [k for k in rendered if k.isdigit() and int(k) < year]
             self.assertTrue(completed)
             for season in completed:
-                self.assertEqual([], app.difference(rendered[season], published[season], season))
+                self.assertEqual([], app.difference(self._without_player_display(rendered[season]),
+                                                    self._without_player_display(published[season]), season))
+
+    @staticmethod
+    def _without_player_display(value):
+        """Player display fields come from league-player-refs and appear in the file with the first publication after their introduction."""
+        if isinstance(value, dict):
+            drop = value.get("Kind") == "player" and "CanonicalPlayerID" in value
+            return {k: RepositoryParityTests._without_player_display(v) for k, v in value.items()
+                    if not (drop and k in ("PlayerID", "Name", "Picture", "Position"))}
+        if isinstance(value, list):
+            return [RepositoryParityTests._without_player_display(v) for v in value]
+        return value
 
 
 if __name__ == "__main__":
