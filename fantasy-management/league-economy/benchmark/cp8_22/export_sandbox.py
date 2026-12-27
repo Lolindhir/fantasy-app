@@ -18,6 +18,9 @@ prices = ns['priced_players'](2027)
 with gzip.open(HERE / 'cp8_22_live_top25.json.gz') as f:
     result = json.load(f)
 s = result['scenarios']['2027']
+s26 = result['scenarios']['2026']
+teams26 = {t['id']: t for t in s26['teams']}
+assert {t['id'] for t in s['teams']} == set(teams26)
 old_ownership = {p['id']: (t['id'],p['tenure']) for t in D['teams'] for p in t['roster']}
 owned = {p['id']: (t['id'],p) for t in s['teams'] for p in t['rows']}
 players = []
@@ -39,6 +42,8 @@ for p in D['players']:
 assert sum(x['owner'] is not None for x in players)==206
 teams = [dict(id=t['id'], name=t['team'], projected=t['oldProjected'],
               current=t['oldCurrent'], payroll=t['payroll'],
+              reform2026Payroll=teams26[t['id']]['payroll'],
+              startDebt=max(0, teams26[t['id']]['payroll']-s26['cap']),
               cuts=[r['id'] for r in t['outlook']['cuts']]) for t in s['teams']]
 # Dollar anchors in CP8.22: observed 2026 cap as preceding-year anchor.
 anchor = D['cap']
@@ -46,6 +51,7 @@ draft = [[ns['rnd'](anchor*(.65*ns['dpct'](i,42)+.35*ns['dpct'](j or None,262)))
 # NFL draft length varies by year; 262 is an illustrative grid, not a 2027 fact.
 out = dict(snapshot='2026-12-26', week=D['week'], year=2027, source=result['source'],
            oldCurrentCap=D['cap'], oldCap=D['capProjected'], cap=s['cap'],
+           reform2026Cap=s26['cap'],
            rookieAnchor=anchor, rookieNflGrid=262, draft=draft, teams=teams,
            omittedUnknown=len(D['players'])-len(players), players=players)
 target = ROOT / 'public/salary-reform/snapshot.json'
