@@ -368,7 +368,7 @@ def affected(path: str, tests: dict[str, dict]) -> tuple[set[str], str]:
         return {"league-pwf-twp", "consumer-restore"}, "Schedule-outlook-document"
     if path in {"tools/awards_materialize.py", "tools/award_catalog_app_publish.py"} or path.startswith(("tools/derived_data_lib/league_awards/", "tools/derived_data_lib/models/fixed_awards/")):
         return {"league-pwf-twp", "consumer-restore"}, "Awards-records-foundation"
-    if path == "tools/derived_data_lib/league_records.py" or path.startswith("tools/league_records"):
+    if path in {"tools/derived_data_lib/league_records.py", "tools/derived_data_lib/league_records_v2.py"} or path.startswith(("tools/league_records", "tools/derived_data_lib/models/league_records/")):
         return {"league-pwf-twp", "consumer-restore"}, "League-records-product"
     if path in {"tools/derived_data_lib/best_teams.py", "tools/best_teams_sources.py"} or path.startswith("tools/derived_data_lib/models/best_team/"):
         return {"league-pwf-twp", "consumer-restore"}, "Best-teams-product"

@@ -3505,6 +3505,14 @@ decisions:
         - Additional small derived document and two existing writer steps.
         - Incomplete chance coverage remains visible; no claim of all-game coverage.
 
+    amendment20261227: >-
+      Issue #1919 P1 (Robert 2026-12-27, plan release; standard risk, no new prefix or writer): the immutable model league-records-v2 (data-meta Models.LeagueRecords, one model for
+      all seasons, mixed choice fails closed) adds ranked best-value records for League, Owners and Players, Regular Season and Playoffs apart, ties shared, TopN as a model parameter,
+      only league-scored weeks, a running season live with Provisional, coverage per record, season-specific identities. Inputs are persisted products only (season-statistics, matchup-context,
+      team-week-performance, player-season-points, league-teams, league-player-refs) plus data-meta. league-records-v1 stays registered (fixed) and its selection stays as the compatibility field
+      Records.BiggestUpset (awards adapter, BiggestUpsetAllTime). The existing league-live and update-history writers publish it; league-live materializes player-season-points before league-records.
+      ADR-112 (weekly-win counting) applies to awards, not to records. Rollback: data-meta key removed with the model and the v1 materializer restored.
+
   - id: ADR-101
     title: Separate versioned award shadows and code-owned presentation catalogue
     status: accepted
