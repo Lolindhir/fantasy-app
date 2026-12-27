@@ -49,6 +49,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "PlayoffReplay": frozenset({"playoff-replay-v1"}),
     "PlayerContribution": frozenset({"player-contribution-v1"}),
     "BestTeam": frozenset({"best-team-v1", "best-team-v2"}),
+    "LeagueRecords": frozenset({"league-records-v2"}),
 }
 
 TOP_LEVEL_KEYS = {

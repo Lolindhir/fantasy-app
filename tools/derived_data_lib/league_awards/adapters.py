@@ -481,9 +481,9 @@ def placement_achievements(document: Mapping[str, Any], witnesses: TeamWitnesses
 
 def biggest_upset_item(document: Mapping[str, Any], witnesses: TeamWitnesses | None = None,
                        *, matchup_ref: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Project the existing v1 record; no schema or record selection change."""
-    if (document.get("Product"), document.get("SchemaVersion"), document.get("Model")) != (
-            "league-records", 1, "league-records-v1"):
+    """Project the v1 BiggestUpset selection; v2 carries it unchanged as ``Records.BiggestUpset`` (Issue #1919 P1)."""
+    if (document.get("SchemaVersion"), document.get("Model")) not in ((1, "league-records-v1"), (2, "league-records-v2")) \
+            or document.get("Product") != "league-records":
         raise ValueError("Unsupported league records contract")
     fact = document["Records"]["BiggestUpset"]
     result = {"DefinitionID": "biggest-upset", "RuleID": "league-records-v1",

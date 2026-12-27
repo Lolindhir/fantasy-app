@@ -29,6 +29,7 @@ $script:KnownModelIds = @{
     PlayoffReplay = @('playoff-replay-v1')
     PlayerContribution = @('player-contribution-v1')
     BestTeam = @('best-team-v1', 'best-team-v2')
+    LeagueRecords = @('league-records-v2')
 }
 $script:TopLevelKeys = @('SchemaVersion', 'CanonicalLeagueID', 'Provider', 'CurrentProviderLeagueID', 'LeagueTimeZone', 'Owners', 'Drafts', 'Seasons')
 $script:SeasonKeys = @('CapDeadline', 'CapDeadlineBufferDays', 'Models')

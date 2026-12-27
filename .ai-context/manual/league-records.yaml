@@ -2,12 +2,14 @@ schemaVersion: 1
 product: league-records
 status: active
 trackingIssue: 1672
-model: league-records-v1
+model: league-records-v2
+modelCompat: league-records-v1 stays registered (fixed) and its reducer still produces the compatibility field Records.BiggestUpset
 logicalLayer: Shared Derived Data
 physicalStorage: data-derived/league-records/<CanonicalLeagueID>.json
 purpose: >
-  Consumer-neutral cross-season records from persisted shared facts. V1 contains
-  only BiggestUpset and preserves the existing regular-season selection.
+  Consumer-neutral cross-season records from persisted shared facts. V1 contained only
+  BiggestUpset. V2 (Issue #1919 P1, ADR-100 amendment) adds ranked best-value records for
+  League, Owners and Players; the v1 selection stays as the compatibility field Records.BiggestUpset.
 identity:
   - CanonicalLeagueID
   - Model
@@ -15,6 +17,12 @@ identity:
 inputs:
   - Canonical league manifest (expected seasons through current season)
   - data-derived/season-statistics/<CanonicalLeagueID>/<season>.json
+  - data-derived/matchup-context/<CanonicalLeagueID>/<season>/matchups.json (playoff-stage final matchups)
+  - data-derived/team-week-performance/<CanonicalLeagueID>/<season>/<WW>.json (lineup efficiency)
+  - data-derived/player-season-points/<CanonicalLeagueID>/<season>.json (player records)
+  - data-derived/league-teams/<CanonicalLeagueID>.json (season-specific team and owner identity)
+  - data-derived/league-player-refs/<CanonicalLeagueID>.json (player name, position and Sleeper ID, nullable)
+  - data-meta Models.LeagueRecords (one model for all seasons; a mixed choice fails closed)
 rules:
   - A missing expected season or contradictory identity prevents publication.
   - CompletedWeeks must cover the scored regular-season interval; probability coverage is explicitly reported per team.
@@ -23,9 +31,28 @@ rules:
   - Preserve upstream scores, TeamIDs, eligibility, rounding and model versions. No new threshold, no playoffs added.
   - No consumer file is an input. No clock or hard-coded league/year.
   - Other record definitions require independent eligibility and tie rules before addition.
+v2:
+  principle: >-
+    A record is one best single value (ADR-112 weekly-win counting applies to awards only). Raw points with the season given, no normalisation.
+    Regular Season and Playoffs are ranked apart; a record that has no playoff meaning has Playoffs null. Ties share a place (competition rank) and the
+    list holds every entry whose place is at most Parameters.TopN (model parameter, start 5), so a tie at the boundary lengthens the list.
+  eligibility: >-
+    Only league-scored weeks (LeagueScoredWeek) count. Regular games come from the season-statistics game log, playoff games from the final playoff-stage
+    matchups of matchup-context (every bracket counts, Context.Bracket names it). A running season counts live; season-level entries carry Provisional=true
+    until their phase is complete (regular season length played / season completed); week-level entries are final once scored.
+  records:
+    League: [HighestScore (team-week, both phases), BiggestWin (winner margin, both), ClosestWin (smallest positive margin, both), LongestWinStreak (regular, within one season, tie or loss ends it),
+      BestRecord (regular, win percentage with half a tie, then points for), MostPointsPerGame (regular), MostUpsetWins (regular, existing season-statistics upset threshold), BiggestUpset (regular, lowest pregame chance, ties shared)]
+    Owners: [BestLineupEfficiency (regular, season starter points over potential points from team-week-performance; only seasons with every scored regular week present)]
+    Players: [HighestPlayerScore (started player-week with a matchup, both phases), MostStarterPoints (season starter points per phase from player-season-points)]
+  identity: >-
+    Team subjects carry TeamID, CanonicalLeagueRosterID, OwnerID, Owner and TeamName of that season (league-teams). Player subjects carry CanonicalPlayerID and nullable PlayerID (Sleeper), Name, Position.
+  coverage: >-
+    SeasonCoverage per season (phase finality, input availability). Each record phase lists SeasonsCovered and SeasonsMissing; missing evidence is never 0.
+  compatibility: Records.BiggestUpset keeps the v1 selection and shape (awards adapter, BiggestUpsetAllTime); read_persisted accepts schema 1 (v1) and 2 (v2).
 contract:
-  fields: [SchemaVersion, Product, CanonicalLeagueID, Model, Coverage, Records]
-  records: Records.BiggestUpset is null or the existing event fields plus season-specific canonical roster IDs.
+  fields: [SchemaVersion, Product, CanonicalLeagueID, Model, Parameters (v2), Coverage, SeasonCoverage (v2), Records]
+  records: Records.BiggestUpset is null or the existing event fields plus season-specific canonical roster IDs; v2 adds Records.League, Records.Owners and Records.Players (each record {Unit, Better, Basis, Regular, Playoffs}, a phase is {Top[], SeasonsCovered[], SeasonsMissing[]} or null).
   consumerIdentity: >-
     Join the record to the same canonical league and season roster ID in TeamSeasons. Contradictory witnesses cannot
     substitute another identity. Same-season standings snapshot fallback is display-only when evidence is unavailable.
@@ -56,7 +83,7 @@ appDelivery:
   path: public/data/LeagueRecords.json
   publisher: tools/league_records_app_publish.py
   timestampsKey: LeagueRecords
-  shape: Unchanged persisted shared product.
+  shape: Unchanged persisted shared product (additive in v2).
   compatibility: SeasonStatistics.json.BiggestUpsetAllTime is a field-only projection of the same shared record, last coherent current file retained if its input is unavailable; no duplicate record selection.
   activation: App delivery and alias must be published and verified before the Hall of Fame switches to the new file.
 
