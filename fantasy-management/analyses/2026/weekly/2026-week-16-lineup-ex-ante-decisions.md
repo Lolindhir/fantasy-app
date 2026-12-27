@@ -260,3 +260,65 @@ Readback der aktualisierten Ligaimporte nach den Daten-Commits vom 26.12., 21:12
 - Alle weiteren Entscheidungen bleiben offen für materielle neue Informationen; kein nachträgliches Umschreiben früherer Epochen.
 
 **Status:** Brown → Skattebo im aktuellen Ligaimport bestätigt. Alle anderen Starter unverändert. Kein Ergebnis des Samstagsspiels zur Begründung verwendet.
+
+
+## 12. Datierter Nachtrag – Sonntag, 27.12.2026, ca. 18:15–18:20 MEZ (vor dem 19:00-Fenster)
+
+**Origin:** Robert bittet ca. 45 Minuten vor den Sunday-Early-Games um einen finalen Recheck und anschließend ausdrücklich um Aufnahme in dieses Ex-ante-Dokument. Die Entscheidungsevidenz stammt aus dem Review vor dem 19:00-Lock; keine neuen Spielergebnisse aus diesem Fenster werden berücksichtigt. Frühere Epochen unverändert.
+
+### 12.1 Aktueller Ligastand / Outcome-Firewall
+
+Readback aus `public/data/League.json`, `data-canonical/leagues/nfl-reise/seasons/2026/matchups/week-16.json` und `fantasy-management/generated/operations/managed-roster-signals.json` (Signalstand 27.12. 04:22:53 UTC): weiterhin dieselben 13 Starter wie in §11. Brown auf der Bank, Skattebo im FLEX; Brown nun auch strukturiert Out. Bereits gespielte Starter bleiben gelockt, Daniels und Warren auf der Bank bereits gespielt.
+
+Mighty Giants **39,40 : 50,50 Tim** (−11,10). Der Zwischenstand dient ausschließlich der Entscheidung über Risikoprofil/Varianz; keine Verwendung abgeschlossener Spiele als nachträgliche Pregame-Evidenz. Hinspiel des Zwei-Wochen-Matchups um Platz 3: kein Anlass zu erzwungener Ceiling-Ausrichtung.
+
+### 12.2 Aktualisierte Evidenz: McConkey vs. Meyers
+
+| Quelle (Abruf 27.12. vor 19:00; Quellenstände 24.–27.12.) | McConkey | Meyers |
+|---|---:|---:|
+| [RotoBaller PPR](https://www.rotoballer.com/who-should-i-start-fantasy-football-weekly-matchups?nfl=ppr-tyreek-hill-ladd-mcconkey-jakobi-meyers) | WR17 | WR24 |
+| [FantasyPros – ausgewählte akkurateste Experten](https://www.fantasypros.com/2026/12/fantasy-football-rankings-from-the-most-accurate-experts-week-16-2026/) | WR22 | WR24 |
+| [Pat Fitzmaurice](https://www.fantasypros.com/nfl/rankings/pat-fitzmaurice.php?position=FLX&scoring=PPR), 26.12. | FLEX47 | FLEX52 |
+| [Andrew Erickson](https://www.fantasypros.com/nfl/rankings/andrew-erickson.php?scoring=PPR&signedout=), 26.12. | FLEX45 | FLEX64 |
+| [Derek Brown](https://www.fantasypros.com/nfl/rankings/derek-brown.php?scoring=PPR&week=16), 26.12. | FLEX74 | FLEX57 |
+
+Die FantasyPros-Experten sind keine unabhängigen Provider gegenüber dem dortigen Konsens; nicht als fünf unabhängige Stimmen oder mathematisches Modell interpretieren. Gegenargumente: [Sportcrow (23.12.)](https://sportcrow.com/nfl/start-sit/jakobi-meyers-vs-ladd-mcconkey) und [The Waiver Desk (24.12.)](https://thewaiverdesk.com/articles/2026-12-24-week-16-start-sit) bevorzugen Meyers aufgrund des besseren Dallas-Matchups und des Volumens; Stoned Lack 620 ebenfalls eher Meyers, Aftermath differenzierter (vgl. §10.2). [FantasyPros Meyers Outlook](https://www.fantasypros.com/nfl/notes/525824/jakobi-meyers-2026-week-16-outlook.php): mit Parker Washington auf dem Feld 8,5 PPR PPG, Target Share 16,9 %. Lawrence und Washington ohne Spielstatus laut [JAX/DAL Injury Report](https://www.teamrankings.com/nfl/matchup/jaguars-cowboys-week-16-2026/injuries); günstiges Spielumfeld für Meyers bleibt relevant.
+
+Neue Game-Day-Information: [Chargers Inactives vom 27.12.](https://www.chargers.com/news/dolphins-week-16-inactives) nennen Tre' Harris als inactive; McConkey nicht auf der Liste. [NFLWeather](https://www.nflweather.com/games/2026/week-16/chargers-at-dolphins): leichte Schauer möglich, kein gravierendes Wind-/Wetterrisiko; weiterer Schedule-/Weather-Abgleich im Review um 18:19 MEZ. Harris-Ausfall ist ein kleiner positiver Faktor, kein Nachweis zusätzlicher Targets.
+
+**Entscheidung:** McConkey START, Meyers BANK. Qualitative Konfidenz knapp (etwa 60:40; subjektive Entscheidungseinschätzung, keine kalibrierte Wahrscheinlichkeit). Meyers bleibt für die spätere Absicherung verfügbar. Kein Ergebnis des aktuellen Spiels als Evidenz.
+
+### 12.3 Weitere Aufstellungsentscheidungen
+
+| Entscheidung | Empfehlung / neue Evidenz |
+|---|---|
+| Sanders / Fannin | behalten; [Browns/Ravens Inactives, 27.12. 17:35 MEZ](https://www.dawgsbynature.com/cleveland-browns-injuries/141945/browns-ravens-inactives-cleveland-gets-two-starters-active-while-baltimores-secondary-banged-up): Tytus Howard aktiv, mehrere Ravens-Defensivstarter fehlen. |
+| McMillan | behalten; [Panthers Inactives](https://www.panthers.com/news/week-16-inactives-at-pittsburgh-jalen-coker-active-but-darren-waller-s-out-again): Coker aktiv, Waller out, McMillan nicht inactive. |
+| McBride | behalten, kein relevantes neues Ausfallsignal. |
+| Walker / Mahomes | behalten; [Chiefs Injury Report 25.12.](https://www.chiefs.com/news/week-16-injury-report-49ers-vs-chiefs-2026): Mahomes dreimal full, keine Game Designation; Walker kein Eintrag. [RotoBaller Walker/Hall](https://www.rotoballer.com/who-should-i-start-fantasy-football-weekly-matchups?nfl=ppr-breece-hall-kenneth-walkeriii): Walker RB6 vs. Hall RB26. |
+| Skattebo / Nabers | behalten; [Giants Injury Report 26.12.](https://www.giants.com/news/injury-report-statuses-for-giants-vs-lions): Skattebo Samstag full nach Illness (Freitag nur geschätzt), keine Game Designation; Nabers nicht aufgeführt. [RotoBaller Skattebo/Meyers](https://www.rotoballer.com/who-should-i-start-fantasy-football-weekly-matchups?nfl=ppr-cam-skattebo-jakobi-meyers): PPR-Projektionen 11,8 vs. 11,9, FLEX49 vs. 51, nahezu gleichauf. FP-Konsenswerte in einzelnen Expertenlisten teilweise Meyers vor Skattebo, daher kein klarer Vorteil; bisherige Rollen-/Ersatzwahl beibehalten, vor JAX@DAL bei materiellen neuen Meldungen erneut prüfen. |
+| Hall | Bank; [FantasyPros Hall Outlook](https://www.fantasypros.com/nfl/notes/525841/breece-hall-2026-week-16-outlook.php): seit Week 12 RB57 in PPG, 13 Touches/42,7 Total Yards pro Spiel; Allen als Lead Back. |
+| Love | Bank; [Cardinals Injury Report](https://www.azcardinals.com/news/injury-report-week-16-vs-saints) bestätigt Rückkehr mit Pitch Count. |
+| Sampson | Bank; Judkins zurück, bisherige Rollenabwägung unverändert. |
+| Pickens | behalten; keine materielle neue Meldung. |
+
+**Gesamtempfehlung:** 0 Starterwechsel. Keine Verwendung des Hausmodells. Externe Rankings/Projektionen sind nicht automatisch Liga-Scoring. Einzelne offizielle Early-Window-Inactives waren beim Abruf noch nicht direkt auffindbar; keine vollständige Primärquellen-Verifizierung behauptet. Kein erneuter vollständiger Usage-/Projection-Datensatz; gezielter Recheck der offenen Entscheidungen.
+
+### 12.4 AutoSubs und verbleibende Zeitfenster (Empfehlung, nicht ausgeführt)
+
+| Starter | Option | Spätester Einrichtungszeitpunkt MEZ |
+|---|---|---|
+| Walker | Hall (optional) | So. 19:00 |
+| Skattebo | Brian Thomas Jr. | Mo. 02:20 |
+| Nabers | Meyers | Mo. 02:20 |
+
+Nur im Rahmen noch verfügbarer AutoSub-Plätze (max. 3). Daniels als eventuell bereits eingerichteter Mahomes-AutoSub ist nicht verifiziert; nach seinem eigenen Spiel keine neue Paarung möglich. Hall als Walker-Absicherung setzt beide Spieler mit Hall-Kickoff fest; wenn Robert den KC-Inactives-Check selbst wahrnimmt, ist die Alternative, Walker nicht früh zu locken, sinnvoll: bei Walker-Out vor 22:25 ggf. Skattebo auf RB und Meyers auf FLEX (nur sofern noch frei/ungelockt). Thomas ist lediglich Notfallversicherung, kein regulärer Start-Kandidat (FP WR82). Bei nur einem verfügbaren späten Paarungsplatz Meyers priorisieren; Zuordnung abhängig von neuem Verfügbarkeitsrisiko. Kein Backup doppelt zuweisen. [Sleeper AutoSub-Regeln](https://support.sleeper.com/en/articles/9731991-how-does-player-autosubs-work).
+
+| Kontrollfenster MEZ | Aktion |
+|---|---|
+| So. vor 19:00 | Early-Window-Status und optionale Hall-Paarung überprüfen |
+| So. 20:55 (vor 22:25) | KC-Inactives: Mahomes/Walker |
+| Mo. 00:50 (vor 02:20) | JAX/DAL-Inactives: Pickens/Meyers/Thomas; späte AutoSubs |
+| Di. 00:45 (vor 02:15) | NYG/DET-Inactives: Nabers/Skattebo |
+
+**Status:** Empfehlung zur Bestätigung des bestehenden Lineups; keine weiteren Starterwechsel im Review empfohlen. Tatsächliche AutoSubs und Ausführung seit dem Readback nicht verifiziert. Neu auftretende materielle Meldungen in eigener datierter Epoche ergänzen.
