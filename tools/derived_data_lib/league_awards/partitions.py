@@ -14,7 +14,7 @@ from ..models import registry
 from ..models.awards import v3
 
 from ..league_standings import FACTS_SCHEMA_VERSION
-from . import adapters, catalog, contracts, weekly_witnesses
+from . import adapters, catalog, contracts, season_extras, weekly_witnesses
 from .contracts import Scope, TeamWitnesses, input_receipt, metric, validate_complete_partition
 
 # season-statistics schema versions the legacy award replay accepts (#1948 P0). Schema 3 only adds the additive ``Formats`` section;
@@ -347,7 +347,8 @@ def _aggregate_receipt(scope: Scope, week: int, document: dict | None) -> dict:
 
 def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statistics: dict | None,
                  *, has_previous: bool, previous: dict | None = None,
-                 award_model_id: str | None = None, team_weeks: dict[int, dict | None] | None = None) -> dict:
+                 award_model_id: str | None = None, team_weeks: dict[int, dict | None] | None = None,
+                 extras: dict | None = None) -> dict:
     scope = witness.scope
     expected, playoff = _weeks(scope, finality)
     source_facts = None
@@ -420,6 +421,13 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
         results.extend(adapters.aggregate_season_awards(
             selection, witness, rule=rules.MODEL_ID, regular_weeks=aggregate_regular,
             source={"Product": "team-week-performance", "CanonicalLeagueID": scope.league, "Season": scope.season}))
+    extras_prepared = None
+    selected_award_model = award_model_id or standings["Models"]["Awards"]
+    if catalog.model_has(selected_award_model, "NEEDS_SEASON_EXTRAS"):
+        _require(extras is not None, "awards-v5 needs the weekly, player-points and playoff documents (or their explicit absence)")
+        extras_prepared = season_extras.prepare(witness, finality, extras.get("weekly"), extras.get("points"), extras.get("playoffs"))
+        results.extend(season_extras.results(witness, registry.get_model(selected_award_model, "awards", selection=registry.SELECTABLE),
+                                             extras_prepared, statistics, finality))
     results.extend(adapters.placement_achievements(
         standings, witness, regular_final=finality["LeagueScoredWeek"] >= playoff - 1,
         playoffs_final=standings["IsCompleted"] and finality["LeagueScoredWeek"] >= finality["LastLeagueWeek"]))
@@ -447,6 +455,8 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     ]
     if aggregate:
         inputs.extend(_aggregate_receipt(scope, w, team_weeks.get(w)) for w in aggregate_regular)
+    if extras_prepared is not None:
+        inputs.extend(season_extras.receipts(scope, extras_prepared, extras.get("weekly"), extras.get("points"), extras.get("playoffs")))
     if source_facts is not None:
         inputs.append(season_facts_receipt(scope, source_facts, award_model_id))
     else:

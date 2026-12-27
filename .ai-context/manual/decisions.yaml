@@ -4036,3 +4036,17 @@ decisions:
       negative:
         - Actual starter demand depends on historical manager choices; it is not a counterfactual optimization or available replacement.
         - Dependency on fresh PlayerSeasonPoints evidence may withhold reference windows until the next normal rebuild. Output grows additively until WP2b.4 qualifies the delivery footprint.
+
+  - id: ADR-124
+    title: awards-v5 adds Giant Slayer, Player of the Season and Championship Rings from existing products
+    status: accepted
+    amends: [ADR-101, ADR-112]
+    context: >-
+      Issue #1919 package P2, released by Robert on 2026-12-27. Hall of Fame needs player honors and rings; the inputs (season-statistics, weekly-awards, player-season-points, matchup-context playoffs) already exist as Shared Derived products.
+    decision: >-
+      A new immutable model awards-v5 reproduces awards-v4 and adds three season results by ADR-112 counting (count first, season value only as tiebreak, then shared). Rings go to the union of the champion roster over all legs of the final series (including bench, IR and Taxi) with role starter or roster, and to the champion owner. A fixed reducer player-honor-history-v1 and additive history aggregations carry the counts. Thresholds come from data, Top N is a model parameter. All seasons choose awards-v5 in data-meta by hand. The existing writers publish the results; only read-only sparse inputs are added to the League Live standings checkout. No new write prefix, workflow or permission. Rollback: data-meta back to awards-v4 and regenerate.
+    consequences:
+      positive:
+        - Player honors and rings are neutral data for App, Fantasy Management and chat analyses.
+      negative:
+        - Weeks with a weekly-awards evidence gap are disclosed in coverage and may lower Player of the Season certainty.

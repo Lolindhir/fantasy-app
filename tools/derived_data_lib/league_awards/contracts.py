@@ -98,6 +98,15 @@ class TeamWitnesses:
                 "IdentityState": "verified" if witness else "unavailable",
                 "AttributionState": "season-snapshot-only" if owner is not None else "unavailable"}
 
+    def player_by_canonical(self, team_id: int, canonical_id: str, roster_id: str | None = None,
+                            player_id: str | None = None) -> dict[str, Any]:
+        """A player subject identified by the canonical ID; the Sleeper ID is optional display evidence."""
+        _require(_id(canonical_id) and _optional_id(player_id), "Invalid player identity")
+        result = self.team(team_id, roster_id)
+        result.update(Kind="player", PlayerID=player_id, CanonicalPlayerID=canonical_id,
+                      IdentityState="verified" if result["IdentityState"] == "verified" else "unavailable")
+        return result
+
     def player(self, team_id: int, player_id: str, canonical_id: str | None,
                roster_id: str | None = None) -> dict[str, Any]:
         _require(_id(player_id) and _optional_id(canonical_id), "Invalid player identity")
@@ -340,7 +349,7 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                                 expected_weeks: list[int] | None = None,
                                 playoff_week: int | None = None) -> None:
     """Materialized product boundary; generic C1 occurrence fixtures remain reusable."""
-    from .catalog import AGGREGATE_ALIASES, PLAYER_ALIASES, SEASON_ALIASES
+    from .catalog import AGGREGATE_ALIASES, PLAYER_ALIASES, SEASON_ALIASES, V5_DEFINITIONS
     from .catalog import model_has as catalog_model_has
 
     validate_season_partition(document, scope)
@@ -504,8 +513,9 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
         placements = {"champion", "runner-up", "third-place", "regular-season-winner"}
         aggregates = {key for _, key in AGGREGATE_ALIASES} if catalog_model_has(models["Awards"], "NEEDS_TEAM_WEEK_WINNERS") else set()
         results = {r["DefinitionID"]: r for r in document["Results"]}
-        _require(set(results) == awards | aggregates | placements, "Incomplete season award definitions")
-        _require(all(results[key]["RuleID"] == models["Awards"] for key in awards | aggregates)
+        extra = set(V5_DEFINITIONS) if catalog_model_has(models["Awards"], "NEEDS_SEASON_EXTRAS") else set()
+        _require(set(results) == awards | aggregates | extra | placements, "Incomplete season award definitions")
+        _require(all(results[key]["RuleID"] == models["Awards"] for key in awards | aggregates | extra)
                  and all(results[key]["RuleID"] == models["Standings"] for key in placements),
                  "Season result/model mismatch")
         _require({w for w, _ in gaps} == set(expected) - set(evaluated), "Contradictory season coverage summary")
@@ -517,6 +527,9 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                      "Contradictory standings facts source")
         if models["Awards"] != "awards-v1":
             _require(roles.count("season-statistics") == 1, "Missing season-statistics receipt")
+        if extra:
+            _require(all(roles.count(role) == 1 for role in ("weekly-awards", "player-season-points", "matchup-context-playoffs")),
+                     "Missing awards-v5 input receipts")
         if aggregates:
             # The aggregate awards read the weekly team facts of every regular-season week (ADR-112).
             refs = [results[key].get("SourceRef") for key in sorted(aggregates)]

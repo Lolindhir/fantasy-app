@@ -1,8 +1,8 @@
 """Shared read-only family assembly for the C2a replay and C2b scoped writers.
 
 The caller supplies the same-input legacy standings or recap and skip
-witnesses. Family builders never read or write App output or the other
-Award family. History accepts only validated sibling season documents.
+witnesses. Family builders never read or write App output. The season family reads the weekly-awards
+sibling only as a receipted input of awards-v5 (Player of the Season). History accepts only validated sibling season documents.
 """
 from __future__ import annotations
 
@@ -65,9 +65,17 @@ def build_season_family(repo_root: Path, league: str, lineage: dict, current: in
                 raise ValueError(f"team-week-performance directory missing for {league} {season}: {twp_root}")
             team_weeks = {week: _optional(twp_root / f"{week:02d}.json")
                           for week in range(finality["StartWeek"], finality["PlayoffStartWeek"])}
+        extras = None
+        if catalog.model_has(models["Awards"], "NEEDS_SEASON_EXTRAS"):
+            # Persisted sibling products read through their receipts only (weekly MVPs, per-player points, the final series);
+            # a missing document is an explicit absence, never an invented empty selection. No App file is read.
+            derived = data_derived_dir(repo_root)
+            extras = {"weekly": _optional(derived / "weekly-awards" / league / f"{season}.json"),
+                      "points": _optional(derived / "player-season-points" / league / f"{season}.json"),
+                      "playoffs": _optional(derived / "matchup-context" / league / str(season) / "playoffs.json")}
         docs[season] = partitions.build_season(
             witness, finality, doc, statistics, has_previous=previous is not None, previous=previous,
-            team_weeks=team_weeks,
+            team_weeks=team_weeks, extras=extras,
             **({"award_model_id": models["Awards"]} if facts_only else {}))
         previous = doc
     root = Path("season-awards") / league

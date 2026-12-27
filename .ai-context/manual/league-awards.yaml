@@ -133,6 +133,15 @@ aggregateAwardPrinciple:
     - Existing season awards with explicit season definitions (placements, Best Performer, Overperformer and similar) keep their models.
     - Statistics views (for example the Stats tab Best Teams by season points) are statistics, not awards.
 
+honorAwards:
+  issue: 1919 P2
+  decision: ADR-124
+  model: awards-v5 (all seasons, data-meta Models.Awards by hand)
+  definitions: giant-slayer, player-of-the-season, championship-ring (season); aggregations season-honor-history (owner) and player-honor-history (player)
+  rule: Giant Slayer = most underdog wins (threshold from season-statistics), then upset wins, then shared. Player of the Season = most Week MVPs, then season starter points, then shared. Ring = every player on the champion roster in any leg of the final series (bench, IR, Taxi included), role starter or roster, plus the champion owner; only once the final series is final.
+  inputs: read-only weekly-awards, player-season-points and matchup-context playoffs; no new write prefix.
+  delivery: Additive SeasonHonors group in the season rendering and additive SeasonHonors/PlayerHonors rows in the history rendering; catalogue entries have English titles and descriptions without changeable numbers.
+
 managerAwards:
   issue: 1959 C5 P4
   decision: ADR-112
