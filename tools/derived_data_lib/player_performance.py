@@ -63,6 +63,14 @@ def relevant_game(position: str, row: WeekEvidence) -> bool | None:
     return is_fantasy_game(position, row.offense_snaps, 0, row.points)
 
 
+def rate(points: float | None, games: int | None) -> float | None:
+    return None if points is None or not games else points / games
+
+
+def score(per_game: float | None, per_potential: float | None) -> float | None:
+    return None if per_game is None or per_potential is None else 0.5 * per_game + 0.5 * per_potential
+
+
 @dataclass(frozen=True)
 class PerformanceFacts:
     window: Window
@@ -84,27 +92,22 @@ class PerformanceFacts:
         if not any((self.missing_points_weeks, self.unknown_fantasy_weeks,
                     self.unknown_nfl_weeks, self.unknown_opportunity_weeks)):
             return "complete"
-        if (self.known_points is None and self.fantasy_games is None
-                and self.nfl_games is None and self.potential_games is None):
+        if all(n == self.window.through_week for n in (self.missing_points_weeks,
+               self.unknown_fantasy_weeks, self.unknown_nfl_weeks, self.unknown_opportunity_weeks)):
             return "unavailable"
         return "partial"
 
     @property
     def points_per_game(self) -> float | None:
-        if self.relevant_points is None or not self.fantasy_games:
-            return None
-        return self.relevant_points / self.fantasy_games
+        return rate(self.relevant_points, self.fantasy_games)
 
     @property
     def points_per_potential_game(self) -> float | None:
-        if self.relevant_points is None or not self.potential_games:
-            return None
-        return self.relevant_points / self.potential_games
+        return rate(self.relevant_points, self.potential_games)
 
     @property
     def performance_score(self) -> float | None:
-        game, potential = self.points_per_game, self.points_per_potential_game
-        return None if game is None or potential is None else 0.5 * game + 0.5 * potential
+        return score(self.points_per_game, self.points_per_potential_game)
 
 
 def _validate(row: WeekEvidence) -> None:
@@ -190,6 +193,45 @@ def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts
         None if unknown_opportunity else potential_games,
         missing_points, unknown_fantasy, unknown_nfl, unknown_opportunity, non_relevant_scoring,
     )
+
+
+def cumulative(facts: Sequence[PerformanceFacts]) -> dict:
+    """Combine contiguous qualified windows under one explicit scoring identity.
+
+    No averaging rounded season rates. Cross-profile comparisons are deliberately
+    refused here pending an explicit consumer policy; the caller can re-score from
+    the existing scoring owner under a single profile where appropriate.
+    """
+    if not facts:
+        raise ValueError("No performance windows")
+    ordered = sorted(facts, key=lambda x: x.window.nfl_season)
+    first = ordered[0].window
+    seasons = [f.window.nfl_season for f in ordered]
+    if seasons != list(range(seasons[0], seasons[0] + len(seasons))):
+        raise ValueError("Cumulative windows must have unique, contiguous seasons")
+    if any((f.window.league_id, f.window.player_id, f.window.settings_hash) !=
+           (first.league_id, first.player_id, first.settings_hash) for f in ordered):
+        raise ValueError("Cumulative windows require one league, player and scoring identity")
+    if any(not f.window.season_complete for f in ordered[:-1]):
+        raise ValueError("Earlier cumulative windows must be complete seasons")
+
+    def combine(name: str):
+        values = [getattr(f, name) for f in ordered]
+        if any(v is None for v in values):
+            return None
+        return sequential_sum(values) if name.endswith("_points") else sum(values)
+
+    raw, relevant = combine("total_points"), combine("relevant_points")
+    games, potential = combine("fantasy_games"), combine("potential_games")
+    ppg, pppg = rate(relevant, games), rate(relevant, potential)
+    return {
+        "windows": tuple(f.window for f in ordered),
+        "total_points": raw, "relevant_points": relevant,
+        "fantasy_games": games, "potential_games": potential,
+        "nfl_games": combine("nfl_games"),
+        "points_per_game": ppg, "points_per_potential_game": pppg,
+        "performance_score": score(ppg, pppg),
+    }
 
 
 def legacy_valuation_projection(
