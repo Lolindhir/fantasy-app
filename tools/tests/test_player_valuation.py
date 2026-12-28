@@ -375,6 +375,51 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
         absent = aggregate(window, [])
         self.assertEqual("unavailable", absent.coverage)
 
+    def test_three_denominators_and_zero_score_are_distinct(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate, cumulative
+
+        first = aggregate(Window("test", "hash", 2029, 3, "p", "WR", True, 3), [
+            WeekEvidence(1, True, 40, 1, 0, True, True),
+            WeekEvidence(2, True, 0, 0, 0, False, True),
+            WeekEvidence(3, True, 0, 0, 0, False, False),
+        ])
+        self.assertEqual((1, 2, 3), (first.fantasy_games, first.roster_opportunity_games, first.season_window_games))
+        self.assertEqual(30, first.performance_score)
+        self.assertAlmostEqual((40 + 40 / 3) / 2, first.season_window_score)
+        zero = aggregate(Window("test", "hash", 2030, 1, "p", "WR", False, 1),
+                         [WeekEvidence(1, True, 0, 0, 0, False, False)])
+        self.assertIsNone(zero.points_per_game)
+        self.assertIsNone(zero.points_per_potential_game)
+        self.assertEqual((0, 0), (zero.performance_score, zero.season_window_score))
+        result = cumulative([first, zero])
+        self.assertEqual((1, 2, 4), (result["fantasy_games"], result["roster_opportunity_games"], result["season_window_games"]))
+        self.assertEqual(25, result["season_window_score"])
+        unknown = aggregate(Window("test", "hash", 2030, 1, "p", "WR", False, 1), [])
+        self.assertIsNone(unknown.performance_score)
+
+    def test_qualified_adapter_distinguishes_roster_evidence_and_no_game(self) -> None:
+        from player_performance_shadow import qualify_week
+        from derived_data_lib.player_performance import relevant_game
+
+        games = {"g": {"Week": 1, "HomeTeam": "AAA", "AwayTeam": "BBB"}}
+        def record(status, played=False, state="not-on-active-roster"):
+            return {"Team": "AAA", "GameID": "g", "Roster": {"Status": status},
+                    "Played": played, "State": state, "Participation": {"Evidence": "snap-counts"}}
+        for status in ("ACT", "INA", "RES", "PUP"):
+            row = qualify_week(1, True, None, record(status), games, True)
+            self.assertTrue(row.opportunity)
+            self.assertFalse(relevant_game("WR", row))
+        self.assertFalse(qualify_week(1, True, None, record("DEV"), games, True).opportunity)
+        self.assertIsNone(qualify_week(1, True, None, record("SUS"), games, True).opportunity)
+        self.assertIsNone(qualify_week(1, True, None, None, games, True).opportunity)
+        self.assertTrue(qualify_week(1, True, {"points": 0, "snaps": 2, "kick_attempts": 0},
+                                    record("DEV", True, "played"), games, True).opportunity)
+        for reason in ("bye", "cancelled-game"):
+            row = qualify_week(1, True, None, {"Participation": {"Evidence": reason}}, games, True)
+            self.assertEqual((0, False, False), (row.points, row.nfl_played, row.opportunity))
+        self.assertFalse(qualify_week(1, False, None, record("ACT"), games, True).final)
+        self.assertFalse(qualify_week(1, True, None, record("ACT"), games, True, ambiguous=True).final)
+
     def test_kicker_attempts_and_non_relevant_scoring_are_distinct(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
 
@@ -645,6 +690,101 @@ class MaterializerIntegrationTests(unittest.TestCase):
                   f"{len(source.players)} players/snapshot", flush=True)
         self.assertGreater(compared, 0)
         print(f"PlayerPerformance shadow: {compared} rows; full snapshot parity", flush=True)
+
+    def test_player_performance_qualified_shadow_consumer_impact(self) -> None:
+        from ci_tier import fast_tier
+        from collections import Counter
+        from decimal import Decimal
+        from unittest.mock import patch
+        from player_performance_shadow import QualifiedShadow
+        from derived_data_lib import draft_review as review
+
+        if fast_tier():
+            self.skipTest("Deep-only: qualified evidence and consumer impact")
+        metadata = league_metadata.load_league_metadata(self.league_id, league_metadata.data_meta_root(REPO_ROOT))
+        qualified = {mode: {} for mode in ("roster", "season-reference")}
+        total_qualified = Counter()
+        for season in sources.manifest_seasons(self.manifest):
+            source = sources.load_season_source(REPO_ROOT, self.league_id, season, self.manifest)
+            model_ids = {name: league_metadata.model_for(metadata, season, name) for name in pv.MODEL_KINDS}
+            cutoff = source.final_scored_week
+            ctx = pv.SnapshotContext(self.league_id, season, cutoff, source.scoring_profile, model_ids,
+                                     source.team_count, source.last_league_week, source.bye_weeks)
+            existing = derived_data.ExistingSnapshots(REPO_ROOT / "data-derived", self.league_id, season)
+            hold, hold_values = existing.lookup_for(cutoff), existing.lookup_for(cutoff, "SeasonValues")
+            baseline = pv.build_snapshot(ctx, source.players, hold, hold_values)
+            adapter = QualifiedShadow(REPO_ROOT, source)
+            for mode in qualified:
+                coverage, details, deltas = Counter(), {}, Counter()
+                def inputs(context, player):
+                    return adapter.candidate_inputs(context, player, mode, coverage, details)
+                with patch.object(pv, "player_inputs", inputs):
+                    candidate = pv.build_snapshot(ctx, source.players, hold, hold_values)
+                self.assertEqual(len(baseline["Players"]), len(candidate["Players"]))
+                for left, right in zip(baseline["Players"], candidate["Players"]):
+                    self.assertEqual((left["CanonicalPlayerID"], left["PlayerID"]),
+                                     (right["CanonicalPlayerID"], right["PlayerID"]))
+                    for field in ("Inputs", "Salary", "SalaryProjected", "Ranking", "Grading"):
+                        deltas[field] += left[field] != right[field]
+                for (year, state), count in coverage.items():
+                    if state == "qualified":
+                        total_qualified[(mode, year)] += count
+                for (key, year), facts in details.items():
+                    if year == season:
+                        qualified[mode][(year, facts.window.player_id)] = facts
+                print("PP2 shadow " + json.dumps({
+                    "season": season, "through": cutoff, "mode": mode,
+                    "players": len(candidate["Players"]), "coverage": [
+                        {"year": year, "state": state, "n": n} for (year, state), n in sorted(coverage.items())],
+                    "changed": dict(deltas),
+                    "cap_delta": {field: candidate["League"][field] - baseline["League"][field]
+                                  for field in ("SalaryCap", "SalaryCapProjected")},
+                    "note": "unqualified windows retain legacy values; SeasonValues not switched",
+                }, sort_keys=True), flush=True)
+        for mode in qualified:
+            self.assertGreater(sum(n for (which, _), n in total_qualified.items() if which == mode), 0)
+        # Reuse the existing DraftReview reducer and model, with the same picks and
+        # grouping. The season-own scoring profile is retained for each annual fact.
+        # Missing or position-mismatched pick evidence retains the legacy season stat
+        # and is separately counted. This is a mixed-evidence sensitivity study.
+        baseline_review = review.resolve(REPO_ROOT, self.league_id, include_analytics=False)
+        positions = {}
+        for draft in baseline_review["Drafts"]:
+            for pick in draft["Picks"]:
+                if pick["CanonicalPlayerID"]:
+                    positions.setdefault(pick["CanonicalPlayerID"], set()).add(pick["Position"])
+        legacy_stat = review._season_stat
+        for mode, facts_by_key in qualified.items():
+            coverage = Counter()
+            def candidate_stat(inputs, season, cid):
+                original = legacy_stat(inputs, season, cid)
+                facts = facts_by_key.get((season, cid))
+                if (facts is None or facts.window.through_week != inputs.seasons[season].window or
+                        positions.get(cid) != {facts.window.position}):
+                    coverage["legacy-fallback"] += 1
+                    return original
+                potential = facts.roster_opportunity_games if mode == "roster" else facts.season_window_games
+                if potential is None or facts.relevant_points is None or facts.fantasy_games is None:
+                    coverage["legacy-fallback"] += 1
+                    return original
+                coverage["qualified"] += 1
+                return review._Stat(points=Decimal(str(facts.relevant_points)), played=facts.fantasy_games,
+                                    potential=potential, known_points=facts.window.through_week, observed_seasons=1)
+            with patch.object(review, "_season_stat", candidate_stat):
+                candidate = review.resolve(REPO_ROOT, self.league_id, include_analytics=False)
+            deltas = Counter()
+            for left, right in zip(baseline_review["Drafts"], candidate["Drafts"]):
+                self.assertEqual(left["DraftKey"], right["DraftKey"])
+                self.assertEqual(len(left["Picks"]), len(right["Picks"]))
+                for old, new in zip(left["Picks"], right["Picks"]):
+                    self.assertEqual(old["PickKey"], new["PickKey"])
+                    self.assertEqual(old["ForDraftingTeam"], new["ForDraftingTeam"])
+                    deltas["picks"] += 1
+                    for field in ("Points", "PerformanceRank", "Value", "Mark", "State"):
+                        deltas[field] += old["Review"][field] != new["Review"][field]
+            self.assertGreater(coverage["qualified"], 0)
+            print("PP2 draft impact " + json.dumps({"mode": mode, "coverage": dict(coverage),
+                  "changed": dict(deltas), "note": "mixed evidence, legacy fallback disclosed"}, sort_keys=True), flush=True)
 
     def test_unknown_season_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
