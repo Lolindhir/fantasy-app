@@ -509,9 +509,9 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         from derived_data_lib.player_performance_product import week_bytes
         return week_bytes(self.identity, week, rows, self.source)
 
-    def write(self, weeks, last=3):
+    def write(self, weeks, last=3, view_cutoffs=()):
         from derived_data_lib.player_performance_product import season_files
-        files = season_files(self.identity, weeks, last_regular_week=last)
+        files = season_files(self.identity, weeks, last_regular_week=last, view_cutoffs=view_cutoffs)
         for relative, content in files.items():
             path = self.identity.path(self.root) / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -533,6 +533,7 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         self.assertEqual(18, profiles.windows(profiles.profile(2025))[2023])
         self.assertEqual(12, profiles.windows(profiles.profile(2026))[2026])
         self.assertEqual(9, len(profiles.requests("all")))  # five under A and four under B
+        self.assertEqual((17, 18), profiles.cutoffs(type(self.identity)("test-league", a, 2023)))
         current = profiles.requests("current")
         self.assertEqual([(b, 2026)], [(key.settings_hash, key.nfl_season) for key in current])
         path = profile_directory(self.root, "test-league") / "profiles.json"
@@ -610,6 +611,40 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         self.assertIsNone(facts.season_window_games)
         self.assertEqual(140, self.reader(3).facts("p", "WR").total_points)
         self.assertTrue(self.reader(3).facts("p", "WR").window.season_complete)
+
+    def test_materialized_views_exact_cutoffs_and_position_ambiguity(self):
+        from derived_data_lib.player_performance_product import read_view
+        weeks = {1: self.encoded(1, self.row(1, 40, 20, True, True),
+                                self.row(1, pid="changed")),
+                 2: self.encoded(2, self.row(2, opportunity=True),
+                                self.row(2, pid="changed", position="RB")),
+                 3: self.encoded(3, self.row(3, 100, 20, True, True),
+                                self.row(3, pid="future"))}
+        files = self.write(weeks, last=4, view_cutoffs=(0, 2, 4))
+        manifest = json.loads(files["index.json"])
+        self.assertEqual([0, 2, 3], manifest["Views"]["Cutoffs"])
+        self.assertEqual([4], manifest["Views"]["UnavailableCutoffs"])
+        self.assertEqual([], read_view(self.root, self.identity, 0)["Rows"])
+        view = read_view(self.root, self.identity, 2)
+        by_id = {r[0]: dict(zip(view["Columns"], r)) for r in view["Rows"]}
+        self.assertNotIn("future", by_id)
+        self.assertEqual(30, by_id["p"]["PerformanceScore"])
+        self.assertEqual(self.reader(2).facts("p", "WR").performance_score, by_id["p"]["PerformanceScore"])
+        self.assertEqual("position-ambiguous", by_id["changed"]["Coverage"])
+        self.assertIsNone(by_id["changed"]["PerformanceScore"])
+        with self.assertRaisesRegex(ValueError, "not materialized"):
+            read_view(self.root, self.identity, 1)
+        with self.assertRaises(ValueError):
+            read_view(self.root, self.identity, 4)
+        # Bundle read does not open weekly shards; the detailed reader still
+        # fails closed if any included week is corrupt.
+        (self.identity.path(self.root) / "weeks" / "02.json").write_bytes(b"corrupt")
+        self.assertEqual(view, read_view(self.root, self.identity, 2))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            self.reader(2)
+        (self.identity.path(self.root) / "views.json").write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            read_view(self.root, self.identity, 2)
 
     def test_missing_player_is_unknown_but_explicit_no_game_is_zero(self):
         self.write({1: self.encoded(1, self.row(1)), 2: self.encoded(2, self.row(2, pid="other"))})
@@ -776,7 +811,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
         return sorted((self.out_root / "player-valuation" / self.league_id / str(self.season)).glob("week-*.json"))
 
     def test_candidate_configured_demand_and_current_scratch_noop(self):
-        from player_performance_profiles import discover, materialize_scratch, open_league_window
+        from player_performance_profiles import discover, materialize_scratch, open_league_window, open_league_view
         catalog = discover(REPO_ROOT, self.league_id)
         self.assertEqual(sources.manifest_seasons(self.manifest), [p.season for p in catalog.profiles])
         self.assertEqual(self.season, catalog.current_season)
@@ -795,6 +830,66 @@ class MaterializerIntegrationTests(unittest.TestCase):
             reader = open_league_window(out, self.league_id, self.season, self.season,
                                         expected_settings_hash=profile.settings_hash)
             self.assertEqual(profile.final_scored_week, reader.through_week)
+            view = open_league_view(out, self.league_id, self.season, self.season,
+                                    expected_settings_hash=profile.settings_hash)
+            self.assertEqual(reader.through_week, view["ThroughWeek"])
+
+    def test_candidate_all_requested_materialized_views_and_size(self):
+        from ci_tier import fast_tier
+        import gzip
+        from time import perf_counter
+        from collections import Counter
+        from player_performance_profiles import discover, materialize_scratch
+        from derived_data_lib.player_performance_product import Reader, read_view
+
+        if fast_tier():
+            self.skipTest("Deep-only: full candidate view demand and size measurement")
+        catalogue = discover(REPO_ROOT, self.league_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            start = perf_counter()
+            result = materialize_scratch(REPO_ROOT, out, self.league_id, "all")
+            seconds = perf_counter() - start
+            requests = catalogue.requests("all")
+            self.assertEqual(len(requests), len(result["Seasons"]))
+            row_count = 0
+            coverage = Counter()
+            for identity, summary in zip(requests, result["Seasons"]):
+                with self.subTest(identity=identity):
+                    self.assertEqual(identity.nfl_season, summary["NFLSeason"])
+                    self.assertEqual(identity.settings_hash, summary["SettingsHash"])
+                    cutoffs = set(catalogue.cutoffs(identity))
+                    cutoffs.add(summary["ThroughWeek"])
+                    self.assertEqual(cutoffs, set(map(int, summary["ViewRows"])) |
+                                     set(summary["UnavailableCutoffs"]))
+                    for cut in map(int, summary["ViewRows"]):
+                        view = read_view(out, identity, cut)
+                        reader = Reader(out, identity, cut)
+                        expected = set().union(*(w.keys() for w in reader.weeks.values()))
+                        self.assertEqual(expected, {row[0] for row in view["Rows"]})
+                        for row in view["Rows"]:
+                            v = dict(zip(view["Columns"], row))
+                            coverage[v["Coverage"]] += 1
+                            row_count += 1
+                            if v["Coverage"] == "position-ambiguous":
+                                self.assertIsNone(v["PerformanceScore"])
+                                continue
+                            f = reader.facts(row[0], row[1])
+                            self.assertEqual([f.total_points, f.relevant_points, f.fantasy_games,
+                                              f.nfl_games, f.potential_games, f.points_per_game,
+                                              f.points_per_potential_game, f.performance_score],
+                                             [v[k] for k in ("TotalPoints", "RelevantPoints", "FantasyGames",
+                                              "NFLGames", "RosterOpportunityGames", "PointsPerGame",
+                                              "PointsPerPotentialGame", "PerformanceScore")])
+                    print("PlayerPerformance candidate season:", json.dumps(summary, sort_keys=True), flush=True)
+            sizes = [p.read_bytes() for p in out.rglob("*.json")]
+            self.assertGreater(row_count, 0)
+            print("PlayerPerformance candidate measurement:", json.dumps({
+                "SeasonIdentities": len(requests), "ViewRows": row_count, "Coverage": dict(coverage),
+                "Files": len(sizes), "Bytes": sum(map(len, sizes)),
+                "GzipBytes": sum(len(gzip.compress(raw, mtime=0)) for raw in sizes),
+                "MaxFileBytes": max(map(len, sizes)), "ColdSeconds": round(seconds, 3),
+            }, sort_keys=True), flush=True)
 
     def test_candidate_source_season_and_profile_are_independent(self):
         from player_performance_sources import build_season, write_scratch
@@ -1098,3 +1193,4 @@ class RetiredHoldSeedContractTests(unittest.TestCase):
             existing = derived_data.ExistingSnapshots(root, "test-league", 2030)
             self.assertEqual((inputs, 4), existing.lookup_for(5)("hold-9"))
             self.assertEqual((None, None), existing.lookup_for(5)("missing"))
+
