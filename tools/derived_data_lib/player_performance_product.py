@@ -47,6 +47,10 @@ def _number(value, minimum: int, maximum: int) -> int:
     return value
 
 
+def profile_directory(derived_root: Path, league_id: str) -> Path:
+    return derived_root / PRODUCT / _segment(league_id) / f"v{CONTRACT_VERSION}"
+
+
 @dataclass(frozen=True)
 class Identity:
     league_id: str
@@ -59,8 +63,7 @@ class Identity:
         _number(self.nfl_season, 1920, 9999)
 
     def path(self, derived_root: Path) -> Path:
-        return (derived_root / PRODUCT / self.league_id / f"v{CONTRACT_VERSION}"
-                / _digest(self.settings_hash) / str(self.nfl_season))
+        return profile_directory(derived_root, self.league_id) / _digest(self.settings_hash) / str(self.nfl_season)
 
     def header(self) -> dict:
         return {"Product": PRODUCT, "ContractVersion": CONTRACT_VERSION,
