@@ -398,6 +398,29 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             aggregate(window, [WeekEvidence(1, True, float("nan"), 1, 0, True, True)])
 
+    def test_cumulative_uses_denominator_sums_and_requires_explicit_homogeneous_profile(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate, cumulative
+
+        first = aggregate(Window("test", "hash", 2029, 1, "p1", "WR", True),
+                          [WeekEvidence(1, True, 20, 1, 0, True, True)])
+        second = aggregate(Window("test", "hash", 2030, 3, "p1", "WR"), [
+            WeekEvidence(1, True, 10, 1, 0, True, True),
+            WeekEvidence(2, True, 0, 0, 0, False, True),
+            WeekEvidence(3, True, 0, 1, 0, True, True),
+        ])
+        result = cumulative([second, first])
+        self.assertEqual(30, result["total_points"])
+        self.assertEqual((3, 4), (result["fantasy_games"], result["potential_games"]))
+        self.assertEqual((10, 7.5, 8.75), (result["points_per_game"], result["points_per_potential_game"],
+                                            result["performance_score"]))
+        unknown = aggregate(Window("test", "hash", 2030, 1, "p1", "WR"), [])
+        self.assertIsNone(cumulative([first, unknown])["performance_score"])
+        other_profile = aggregate(Window("test", "other", 2030, 1, "p1", "WR"), [])
+        with self.assertRaisesRegex(ValueError, "scoring identity"):
+            cumulative([first, other_profile])
+        with self.assertRaisesRegex(ValueError, "unique"):
+            cumulative([first, first])
+
     def test_legacy_projection_and_full_snapshot_parity(self) -> None:
         from unittest.mock import patch
 
