@@ -54,6 +54,11 @@ contract:
       Existing Relevance.RosteredPlayerCount and related broad schedule-coverage
       fields remain for current consumers but are not the weekly Must-watch ranking
       signal.
+    unknownAssociations: >
+      UnknownAssociationCount excludes expected no-fantasy-matchup associations
+      established by an explicit null matchup ID in the validated current-week
+      source; these retain Kind/Reason no-fantasy-matchup in NonGameAssociations.
+      Missing rows, malformed pairings and failed player/game joins remain diagnostic.
     impact: >
       Impact remains based only on league-scored matchup player points. No generic
       provider fantasy-point source is substituted. A canonical Final transition
