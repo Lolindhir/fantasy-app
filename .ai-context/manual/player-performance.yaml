@@ -15,6 +15,7 @@ storage:
   seasonDirectory: <SettingsHashHex>/<NFLSeason>
   index: index.json
   weeklyPartition: weeks/<NN>.json
+  viewBundle: views.json
   state: scratch-only
   encoding: deterministic compact UTF-8 JSON with sorted object keys and final newline
   catalogue:
@@ -37,12 +38,22 @@ storage:
       - EvidenceFinal false suppresses numeric and boolean evidence for contradictory/ambiguous inputs. Other unknowns remain independent null values.
       - Reason describes qualification, missing availability, partial or contradictory evidence, or ambiguous scoring; actual scores are never replaced with legacy salary inputs.
   indexContract:
-    fields: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, LastRegularWeek, ThroughWeek, Weeks]
+    fields: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, LastRegularWeek, ThroughWeek, Weeks, Views]
+    views: Hash (SHA-256 of exact bundle bytes), Cutoffs, UnavailableCutoffs
     weeks: Week, Hash (SHA-256 of exact partition bytes), Rows
     rules:
       - Contiguous prefix including only NFL games-and-stats-final weeks; reader validates exact identity, schema, row count and hash.
       - Only requested as-of shards are read; later week contents cannot leak into a historical observation.
-      - Explicit materialized cut views and their size/read-cost validation remain PP3 work; current reader computes arbitrary cut views from qualified weeks.
+      - Arbitrary cutoffs remain readable from qualified weekly shards; the compact reader validates the bundle checksum and returns only the exact requested materialized cutoff.
+  viewContract:
+    header: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, Columns, Windows]
+    window: [ThroughWeek, SeasonComplete, Rows]
+    columns: [CanonicalPlayerID, Position, Coverage, KnownPoints, KnownRelevantPoints, TotalPoints, RelevantPoints, FantasyGames, NFLGames, RosterOpportunityGames, MissingPointsWeeks, UnknownFantasyWeeks, UnknownNFLWeeks, UnknownOpportunityWeeks, NonRelevantScoringWeeks, PointsPerGame, PointsPerPotentialGame, PerformanceScore]
+    rules:
+      - One bounded bundle per physical identity; deduplicated configured league cutoffs and latest contiguous NFL-final cutoff. Unavailable demanded cuts are explicit, not clamped.
+      - Only identities evidenced by the requested weeks enter a view. No future population or present-day position. A cross-position player remains visible with position-ambiguous coverage and null metrics.
+      - All metrics use the same aggregate core as the weekly reader; no separate score formula. No inferred season-window denominator. Week zero has no rows.
+      - A compact read checks the index receipt without opening weekly shards. Source freshness and complete physical shard verification remain separate publication/cutover gates; no independent consumer activation yet.
 
 calculation:
   owner: tools/derived_data_lib/player_performance.py
@@ -72,3 +83,4 @@ authorization:
   approvedTarget: Only a new candidate prefix in existing update-players.yml and update-history.yml, after PP3 replay and independent architecture review.
   forbidden: Salary/Ranking/Mark changes, public/data delivery, new writer, scheduler, permission, source repair or PP4/5 activation.
   rollback: Revert isolated candidate code; future production rollback must remove only the candidate publication scope without changing legacy consumers.
+
