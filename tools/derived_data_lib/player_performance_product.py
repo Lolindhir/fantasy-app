@@ -147,8 +147,50 @@ def _decode_week(identity: Identity, week: int, raw: bytes) -> dict[str, PlayerW
     return result
 
 
+VIEW_COLUMNS = ("CanonicalPlayerID", "Position", "Coverage", "KnownPoints",
+                "KnownRelevantPoints", "TotalPoints", "RelevantPoints", "FantasyGames",
+                "NFLGames", "RosterOpportunityGames", "MissingPointsWeeks",
+                "UnknownFantasyWeeks", "UnknownNFLWeeks", "UnknownOpportunityWeeks",
+                "NonRelevantScoringWeeks", "PointsPerGame", "PointsPerPotentialGame",
+                "PerformanceScore")
+
+
+def _facts(identity: Identity, through_week: int, last_regular_week: int, player_id: str,
+           position: str, rows: Sequence[PlayerWeek], season_window_games: int | None = None) -> PerformanceFacts:
+    if position not in POSITIONS or any(row.position != position for row in rows):
+        raise ValueError("Different or unsupported weekly position; explicit position policy required")
+    return aggregate(Window(identity.league_id, identity.settings_hash, identity.nfl_season,
+                            through_week, player_id, position, through_week == last_regular_week,
+                            season_window_games), [row.evidence for row in rows])
+
+
+def _view_rows(identity: Identity, weeks: Mapping[int, dict[str, PlayerWeek]], cut: int,
+               last_regular_week: int) -> list:
+    by_player: dict[str, list[PlayerWeek]] = {}
+    for week, players in weeks.items():
+        if week <= cut:
+            for pid, row in players.items():
+                by_player.setdefault(pid, []).append(row)
+    result = []
+    for pid, rows in sorted(by_player.items()):
+        positions = {row.position for row in rows}
+        if len(positions) != 1:
+            # There is no approved cross-position policy. Retain the identity,
+            # expose ambiguity and keep the weekly evidence for later review.
+            result.append([pid, None, "position-ambiguous"] + [None] * (len(VIEW_COLUMNS) - 3))
+            continue
+        position = next(iter(positions))
+        f = _facts(identity, cut, last_regular_week, pid, position, rows)
+        result.append([pid, position, f.coverage, f.known_points, f.known_relevant_points,
+                       f.total_points, f.relevant_points, f.fantasy_games, f.nfl_games,
+                       f.roster_opportunity_games, f.missing_points_weeks, f.unknown_fantasy_weeks,
+                       f.unknown_nfl_weeks, f.unknown_opportunity_weeks, f.non_relevant_scoring_weeks,
+                       f.points_per_game, f.points_per_potential_game, f.performance_score])
+    return result
+
+
 def season_files(identity: Identity, weeks: Mapping[int, bytes], *,
-                 last_regular_week: int) -> dict[str, bytes]:
+                 last_regular_week: int, view_cutoffs: Sequence[int] = ()) -> dict[str, bytes]:
     """Build a deterministic complete set of files, to be staged by a future materializer.
 
     Only the contiguous source-final regular-season prefix may be published.
@@ -162,15 +204,108 @@ def season_files(identity: Identity, weeks: Mapping[int, bytes], *,
         raise ValueError("Noncontiguous final week prefix")
     files = {}
     manifest = []
+    decoded = {}
     for week in ordered:
         raw = weeks[week]
         rows = _decode_week(identity, week, raw)
+        decoded[week] = rows
         path = f"weeks/{week:02d}.json"
         files[path] = raw
         manifest.append({"Week": week, "Hash": _hash(raw), "Rows": len(rows)})
+    requested = {_number(cut, 0, 25) for cut in view_cutoffs}
+    end = len(ordered)
+    available = sorted({end} | {cut for cut in requested if cut <= end})
+    views = _json({**identity.header(), "Columns": list(VIEW_COLUMNS),
+                   "Windows": [{"ThroughWeek": cut, "SeasonComplete": cut == last_regular_week,
+                                "Rows": _view_rows(identity, decoded, cut, last_regular_week)}
+                               for cut in available]})
+    files["views.json"] = views
     files["index.json"] = _json({**identity.header(), "LastRegularWeek": last_regular_week,
-                                 "ThroughWeek": len(ordered), "Weeks": manifest})
+                                 "ThroughWeek": end, "Weeks": manifest,
+                                 "Views": {"Hash": _hash(views), "Cutoffs": available,
+                                           "UnavailableCutoffs": sorted(requested - set(available))}})
     return files
+
+
+def _read_index(base: Path, identity: Identity) -> dict:
+    index_raw = (base / "index.json").read_bytes()
+    index = json.loads(index_raw)
+    if (not isinstance(index, dict) or type(index.get("ContractVersion")) is not int
+            or any(index.get(k) != v for k, v in identity.header().items())):
+        raise ValueError("Index identity mismatch")
+    last = _number(index.get("LastRegularWeek"), 1, 25)
+    end = _number(index.get("ThroughWeek"), 0, last)
+    entries = index.get("Weeks")
+    if not isinstance(entries, list) or len(entries) != end:
+        raise ValueError("Invalid index week inventory")
+    if (set(index) != set(identity.header()) | {"LastRegularWeek", "ThroughWeek", "Weeks", "Views"}
+            or _json(index) != index_raw):
+        raise ValueError("Noncanonical index encoding")
+    for week, entry in enumerate(entries, 1):
+        if (not isinstance(entry, dict) or type(entry.get("Week")) is not int
+                or entry["Week"] != week or type(entry.get("Rows")) is not int or entry["Rows"] < 0
+                or set(entry) != {"Week", "Hash", "Rows"}):
+            raise ValueError("Invalid index week entry")
+        _digest(entry.get("Hash"))
+    views = index["Views"]
+    if not isinstance(views, dict) or set(views) != {"Hash", "Cutoffs", "UnavailableCutoffs"}:
+        raise ValueError("Invalid index view inventory")
+    _digest(views["Hash"])
+    for key, lower, upper in (("Cutoffs", 0, end), ("UnavailableCutoffs", end + 1, 25)):
+        cuts = views[key]
+        if not isinstance(cuts, list) or cuts != sorted({_number(cut, lower, upper) for cut in cuts}):
+            raise ValueError("Invalid view cutoff inventory")
+    if end not in views["Cutoffs"]:
+        raise ValueError("Missing NFL-final view")
+    return index
+
+
+def read_view(derived_root: Path, identity: Identity, through_week: int) -> dict:
+    """Read the exact compact materialized view; never substitute a different cutoff.
+
+    This checks the index receipt and the view bundle without opening weekly
+    shards. Freshness and physical shard integrity remain publication gates.
+    For arbitrary nonmaterialized cutoffs use Reader, which validates shards.
+    """
+    base = identity.path(derived_root)
+    index = _read_index(base, identity)
+    _number(through_week, 0, index["ThroughWeek"])
+    if through_week not in index["Views"]["Cutoffs"]:
+        raise ValueError("View cutoff not materialized")
+    raw = (base / "views.json").read_bytes()
+    if _hash(raw) != index["Views"]["Hash"]:
+        raise ValueError("View checksum mismatch")
+    data = json.loads(raw)
+    if (not isinstance(data, dict) or any(data.get(k) != v for k, v in identity.header().items())
+            or set(data) != set(identity.header()) | {"Columns", "Windows"}
+            or data["Columns"] != list(VIEW_COLUMNS) or not isinstance(data["Windows"], list)
+            or _json(data) != raw):
+        raise ValueError("Invalid view identity or schema")
+    selected = None
+    if len(data["Windows"]) != len(index["Views"]["Cutoffs"]):
+        raise ValueError("Invalid view inventory")
+    for cut, window in zip(index["Views"]["Cutoffs"], data["Windows"]):
+        if (not isinstance(window, dict) or set(window) != {"ThroughWeek", "SeasonComplete", "Rows"}
+                or type(window["ThroughWeek"]) is not int or window["ThroughWeek"] != cut
+                or type(window["SeasonComplete"]) is not bool
+                or window["SeasonComplete"] != (cut == index["LastRegularWeek"])
+                or not isinstance(window["Rows"], list)):
+            raise ValueError("Invalid view window")
+        if cut != through_week:
+            continue
+        previous = ""
+        for row in window["Rows"]:
+            if (not isinstance(row, list) or len(row) != len(VIEW_COLUMNS)
+                    or not isinstance(row[0], str) or row[0] <= previous):
+                raise ValueError("Invalid view row identity")
+            if row[2] == "position-ambiguous":
+                if any(value is not None for value in [row[1], *row[3:]]):
+                    raise ValueError("Ambiguous view must not expose metrics")
+            elif row[1] not in POSITIONS or row[2] not in ("complete", "partial", "unavailable"):
+                raise ValueError("Invalid view row position or coverage")
+            previous = row[0]
+        selected = window
+    return {**identity.header(), "Columns": list(VIEW_COLUMNS), **selected}
 
 
 class Reader:
@@ -183,28 +318,14 @@ class Reader:
     def __init__(self, derived_root: Path, identity: Identity, through_week: int):
         self.identity = identity
         base = identity.path(derived_root)
-        index_raw = (base / "index.json").read_bytes()
-        index = json.loads(index_raw)
-        if (not isinstance(index, dict) or type(index.get("ContractVersion")) is not int
-                or any(index.get(k) != v for k, v in identity.header().items())):
-            raise ValueError("Index identity mismatch")
-        last = _number(index.get("LastRegularWeek"), 1, 25)
-        end = _number(index.get("ThroughWeek"), 0, last)
-        _number(through_week, 0, end)
-        entries = index.get("Weeks")
-        if not isinstance(entries, list) or len(entries) != end:
-            raise ValueError("Invalid index week inventory")
-        if set(index) != set(identity.header()) | {"LastRegularWeek", "ThroughWeek", "Weeks"} or _json(index) != index_raw:
-            raise ValueError("Noncanonical index encoding")
+        index = _read_index(base, identity)
+        last = index["LastRegularWeek"]
+        _number(through_week, 0, index["ThroughWeek"])
         self.through_week = through_week
+        self.last_regular_week = last
         self.season_complete = through_week == last
         self.weeks = {}
-        for week, entry in enumerate(entries, 1):
-            if (not isinstance(entry, dict) or type(entry.get("Week")) is not int
-                    or entry["Week"] != week or type(entry.get("Rows")) is not int or entry["Rows"] < 0
-                    or set(entry) != {"Week", "Hash", "Rows"}):
-                raise ValueError("Invalid index week entry")
-            _digest(entry.get("Hash"))
+        for week, entry in enumerate(index["Weeks"], 1):
             if week > through_week:
                 continue
             raw = (base / "weeks" / f"{week:02d}.json").read_bytes()
@@ -217,12 +338,6 @@ class Reader:
 
     def facts(self, player_id: str, position: str, *,
               season_window_games: int | None = None) -> PerformanceFacts:
-        if position not in POSITIONS:
-            raise ValueError("Unsupported position")
         rows = [players[player_id] for players in self.weeks.values() if player_id in players]
-        if any(row.position != position for row in rows):
-            raise ValueError("Different weekly position; explicit position policy required")
-        return aggregate(Window(self.identity.league_id, self.identity.settings_hash,
-                                self.identity.nfl_season, self.through_week, player_id, position,
-                                self.season_complete, season_window_games),
-                         [row.evidence for row in rows])
+        return _facts(self.identity, self.through_week, self.last_regular_week, player_id,
+                      position, rows, season_window_games)
