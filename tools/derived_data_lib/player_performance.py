@@ -24,12 +24,15 @@ class Window:
     through_week: int
     player_id: str
     position: str
+    season_complete: bool = False
 
     def __post_init__(self) -> None:
         if not all((self.league_id, self.settings_hash, self.player_id, self.position)):
             raise ValueError("Performance identity must be explicit")
         if type(self.nfl_season) is not int or type(self.through_week) is not int or self.through_week < 0:
             raise ValueError("Invalid performance window")
+        if type(self.season_complete) is not bool:
+            raise ValueError("Season completeness must be explicit")
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,16 @@ class PerformanceFacts:
     non_relevant_scoring_weeks: int
 
     @property
+    def coverage(self) -> str:
+        if not any((self.missing_points_weeks, self.unknown_fantasy_weeks,
+                    self.unknown_nfl_weeks, self.unknown_opportunity_weeks)):
+            return "complete"
+        if (self.known_points is None and self.fantasy_games is None
+                and self.nfl_games is None and self.potential_games is None):
+            return "unavailable"
+        return "partial"
+
+    @property
     def points_per_game(self) -> float | None:
         if self.relevant_points is None or not self.fantasy_games:
             return None
@@ -120,9 +133,11 @@ def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts
     """
     by_week = {}
     for row in weeks:
-        _validate(row)
+        if type(row.week) is not int or row.week < 1:
+            raise ValueError("Invalid evidence week")
         if row.week > window.through_week:
             continue
+        _validate(row)
         if row.week in by_week:
             raise ValueError(f"Duplicate evidence for week {row.week}")
         by_week[row.week] = row
@@ -162,8 +177,8 @@ def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts
             unknown_opportunity += 1
         elif row.opportunity:
             potential_games += 1
-        elif played:
-            raise ValueError(f"Fantasy-relevant game without opportunity in week {week}")
+        elif played or row.nfl_played:
+            raise ValueError(f"Played game without opportunity in week {week}")
     raw_sum = sequential_sum(raw)
     relevant_sum = sequential_sum(relevant)
     return PerformanceFacts(
