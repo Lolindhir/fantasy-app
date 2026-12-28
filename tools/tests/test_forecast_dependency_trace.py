@@ -823,7 +823,8 @@ print('AC6A_WRITES=' + json.dumps(summaries))
         out = self.root / ROOTS["derived"]
         out.mkdir()
         for product in ("player-week-fantasy", "team-week-performance", "season-statistics",
-                        "league-standings", "league-drafts", "nfl-games", "nfl-player-availability"):
+                        "league-standings", "league-drafts", "nfl-games", "nfl-player-availability",
+                        "player-id-bridge"):
             upstream = checkout / ROOTS["derived"] / product
             self.assertTrue(upstream.is_dir(), product)
             (out / product).symlink_to(upstream, target_is_directory=True)
@@ -907,7 +908,8 @@ print('AC6A_WRITES=' + json.dumps(summaries))
                         self.assertIsNotNone(current_doc["FantasyGameContext"],
                                              "Current context did not exercise active-week path")
                         self.assertIsNotNone(current_doc["MatchupProjections"],
-                                             "Current projection did not exercise PWF path")
+                                             "Current projection did not exercise PWF path; "
+                                             f"{league} W{current_doc['Week']}")
                     elif product == "league-schedule-outlook":
                         for year in years:
                             index_path = f"{league}/{year}/index.json"
@@ -1316,11 +1318,21 @@ for league, expected in (('league-a', 350.0), ('league-b', 380.0)):
         self.assertEqual("input", classify_reads(
             [producer], self.rules, own_product="league-records")[0]["role"])
         for caller in ("tools/weekly_recaps_app_publish.py:award_history_document",
+                       "tools/weekly_recaps_app_publish.py:refs",
                        "tools/injury_impact_app_publish.py:render"):
             delivery = event("derived", path, refs_reader, caller)
             self.assertEqual("delivery", classify_reads([delivery], self.rules)[0]["role"])
             with self.assertRaisesRegex(TraceError, "Delivery read in producer stage"):
                 classify_reads([delivery], self.rules, own_product="league-records")
+        bridge = event("derived", "player-id-bridge/league-a.json",
+                       "tools/derived_data_lib/player_id_bridge.py:load_bridge",
+                       "tools/derived_data_lib/player_week_fantasy_view.py:load_sleeper_keyed_view")
+        self.assertEqual("input", classify_reads(
+            [bridge], self.rules, own_product="matchup-context")[0]["role"])
+        self.assertEqual("input", classify_reads([bridge], self.rules)[0]["role"])
+        with self.assertRaisesRegex(TraceError, "got 0"):
+            classify_reads([{**bridge, "sites": [bridge["sites"][0],
+                                                 "tools/unreviewed.py:resolve"]}], self.rules)
         unknown = event("derived", path, refs_reader, "tools/unreviewed.py:resolve")
         with self.assertRaisesRegex(TraceError, "got 0"):
             classify_reads([unknown], self.rules)
