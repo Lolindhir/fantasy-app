@@ -682,7 +682,7 @@ workflows:
     relevantEvents:
     - repository_dispatch
     staleAfterMinutes: 840
-    rationale: Three centrally scheduled daily refreshes; 14 hours covers the longest normal gap with modest operational grace. Since Issue #919 step 5 the run also materializes and publishes data-derived/player-valuation (Salary, Ranking, Grading, Salary Cap); a failed materialization fails the run, so the existing category and staleness cover it.
+    rationale: Three centrally scheduled daily refreshes; 14 hours covers the longest normal gap with modest operational grace. Since Issue #919 step 5 the run also materializes and publishes data-derived/player-valuation (Salary, Ranking, Grading, Salary Cap); a failed materialization fails the run, so the existing category and staleness cover it. PP3 adds a current internal PlayerPerformance candidate refresh; expected pre-write input/freshness deferrals warn without changing the existing Players success criteria.
   .github/workflows/update-games.yml:
     category: non-paging
     relevantEvents: []
@@ -694,7 +694,7 @@ workflows:
     staleAfterMinutes: 11520
     firstDueAt: "2026-11-25T09:05:00Z"
     firstDueGraceMinutes: 120
-    rationale: Renamed from update-transactions.yml (workflow name Weekly history rebuild); GitHub run history does not follow a rename, so the missing-success alarm starts only after the first due slot (Wednesday 04:05 America/New_York) plus grace. Scheduler target id transactions and event type scheduler-update-transactions are deliberately unchanged so runtime state and slot history stay valid. Weekly history rebuild dispatched by the central scheduler; the same rebuild-and-retry run now also publishes all canonical league seasons of Shared Derived LeagueTransactions and LeagueDrafts in one scoped commit with App data. Surface a missed weekly cycle without paging on a single transient run immediately. C3 pairs completed weekly-awards and weekly-recaps materialization and refreshes the central history, rendering App history from validated siblings.
+    rationale: Renamed from update-transactions.yml (workflow name Weekly history rebuild); GitHub run history does not follow a rename, so the missing-success alarm starts only after the first due slot (Wednesday 04:05 America/New_York) plus grace. Scheduler target id transactions and event type scheduler-update-transactions are deliberately unchanged so runtime state and slot history stay valid. Weekly history rebuild dispatched by the central scheduler; the same rebuild-and-retry run now also publishes all canonical league seasons of Shared Derived LeagueTransactions and LeagueDrafts in one scoped commit with App data. Surface a missed weekly cycle without paging on a single transient run immediately. C3 pairs completed weekly-awards and weekly-recaps materialization and refreshes the central history, rendering App history from validated siblings. PP3 adds an all-demand internal PlayerPerformance candidate refresh in the full history mode only, before Draft Review; expected pre-write candidate deferrals warn without changing the existing history success criteria.
   .github/workflows/update-standings.yml:
     category: routine
     relevantEvents:
@@ -716,3 +716,4 @@ future:
     status: planned-later
     principle: A separate daily digest may summarize healthy runs, transient recovered failures and ignored development noise.
       It is deliberately not part of the hourly paging contract.
+
