@@ -411,28 +411,28 @@
       "id": "schedule-schedule",
       "root": "canonical",
       "pattern": "nfl/schedules/*.json",
-      "reader": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
+      "reader": "tools/derived_data_lib/nfl_schedule_canonical.py:build_schedule",
       "caller": null,
       "role": "input",
-      "note": "Reviewed existing historical materializer input."
+      "note": "Canonical schedule read owner split from read-free record conversion (#2021); unchanged path and input role."
     },
     {
       "id": "schedule-finality",
       "root": "canonical",
       "pattern": "nfl/game-finality/*.json",
-      "reader": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
+      "reader": "tools/derived_data_lib/nfl_schedule_canonical.py:build_schedule",
       "caller": null,
       "role": "input",
-      "note": "Reviewed existing historical materializer input."
+      "note": "Canonical schedule read owner split from read-free record conversion (#2021); unchanged path and input role."
     },
     {
       "id": "schedule-teams",
       "root": "canonical",
       "pattern": "nfl/teams.json",
-      "reader": "tools/derived_data_lib/nfl_schedule_games.py:__init__",
-      "caller": "tools/derived_data_lib/nfl_schedule_games.py:build_schedule",
+      "reader": "tools/derived_data_lib/nfl_schedule_canonical.py:__init__",
+      "caller": "tools/derived_data_lib/nfl_schedule_canonical.py:build_schedule",
       "role": "input",
-      "note": "Reviewed existing historical materializer input."
+      "note": "Canonical schedule read owner split from read-free record conversion (#2021); unchanged path and input role."
     },
     {
       "id": "registry-teams",
@@ -469,6 +469,51 @@
       "caller": "tools/league_records_materialize.py:materialize",
       "role": "input",
       "note": "Reviewed existing historical materializer input."
+    },
+    {
+      "id": "records-teams",
+      "root": "derived",
+      "pattern": "league-teams/*.json",
+      "reader": "tools/league_records_materialize.py:resolve",
+      "caller": "tools/league_records_materialize.py:materialize",
+      "role": "input",
+      "note": "Required reviewed league-records v2 input; trace the exact owner/caller, not the output or App data (#2087)."
+    },
+    {
+      "id": "records-twp",
+      "root": "derived",
+      "pattern": "team-week-performance/*/*/*.json",
+      "reader": "tools/league_records_materialize.py:resolve",
+      "caller": "tools/league_records_materialize.py:materialize",
+      "role": "input",
+      "note": "Required reviewed league-records v2 input; trace the exact owner/caller, not the output or App data (#2087)."
+    },
+    {
+      "id": "records-matchups",
+      "root": "derived",
+      "pattern": "matchup-context/*/*/matchups.json",
+      "reader": "tools/league_records_materialize.py:_load",
+      "caller": "tools/league_records_materialize.py:resolve",
+      "role": "input",
+      "note": "Optional historical matchup-context input for league-records; missing data remains explicit (#2087)."
+    },
+    {
+      "id": "records-player-season-points",
+      "root": "derived",
+      "pattern": "player-season-points/*/*.json",
+      "reader": "tools/league_records_materialize.py:_load",
+      "caller": "tools/league_records_materialize.py:resolve",
+      "role": "input",
+      "note": "Optional historical player-season-points input for league-records; missing data remains explicit (#2087)."
+    },
+    {
+      "id": "records-player-refs",
+      "root": "derived",
+      "pattern": "league-player-refs/*.json",
+      "reader": "tools/derived_data_lib/league_player_refs_product.py:from_repo",
+      "caller": "tools/league_records_materialize.py:resolve",
+      "role": "input",
+      "note": "Required reviewed league-records v2 input; trace the exact owner/caller, not the output or App data (#2087)."
     },
     {
       "id": "stats-noop",
@@ -1231,9 +1276,18 @@
       "root": "derived",
       "pattern": "league-player-refs/*.json",
       "reader": "tools/derived_data_lib/league_player_refs_product.py:from_repo",
-      "caller": null,
+      "caller": "tools/weekly_recaps_app_publish.py:award_history_document",
       "role": "delivery",
-      "note": "Persisted player display references read by App publishers (Issue 2021); never a producer input."
+      "note": "Persisted player display references for award history App delivery; explicit caller distinguishes producer use by league-records."
+    },
+    {
+      "id": "app-injury-player-refs",
+      "root": "derived",
+      "pattern": "league-player-refs/*.json",
+      "reader": "tools/derived_data_lib/league_player_refs_product.py:from_repo",
+      "caller": "tools/injury_impact_app_publish.py:render",
+      "role": "delivery",
+      "note": "Persisted player references for InjuryImpact App delivery; not producer input (#2087)."
     },
     {
       "id": "app-weekly-award-history",
@@ -1519,9 +1573,9 @@
       "root": "canonical",
       "pattern": "nfl/schedules/*.json",
       "reader": "tools/historical_fantasy_scoring.py:read_json",
-      "caller": "tools/player_valuation_sources.py:team_bye_weeks",
+      "caller": "tools/player_valuation_sources.py:_regular_game_weeks",
       "role": "delivery",
-      "note": "Reviewed existing App delivery boundary; actual Deep witness pending."
+      "note": "App bye-week delivery reads through the shared validated REG schedule inventory helper; same canonical input (#2087)."
     },
     {
       "id": "players-valuation",
