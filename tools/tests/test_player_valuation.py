@@ -522,6 +522,53 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         from derived_data_lib.player_performance_product import Reader
         return Reader(self.root, self.identity, week)
 
+    def test_candidate_profiles_deduplicate_hash_but_keep_distinct_league_windows(self):
+        from player_performance_profiles import Catalogue, Profile, read_catalogue, open_league_window
+        from derived_data_lib.player_performance_product import profile_directory
+        a, b = self.identity.settings_hash, "sha256:" + "c" * 64
+        profiles = Catalogue("test-league", 2026, (
+            Profile(2024, a, 17, 17), Profile(2025, a, 18, 18), Profile(2026, b, 17, 12)))
+        self.assertEqual(4, len(profiles.windows(profiles.profile(2024))))
+        self.assertEqual(17, profiles.windows(profiles.profile(2024))[2023])
+        self.assertEqual(18, profiles.windows(profiles.profile(2025))[2023])
+        self.assertEqual(12, profiles.windows(profiles.profile(2026))[2026])
+        self.assertEqual(9, len(profiles.requests("all")))  # five under A and four under B
+        current = profiles.requests("current")
+        self.assertEqual([(b, 2026)], [(key.settings_hash, key.nfl_season) for key in current])
+        path = profile_directory(self.root, "test-league") / "profiles.json"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(profiles.bytes())
+        self.assertEqual(profiles, read_catalogue(self.root, "test-league"))
+        with self.assertRaisesRegex(ValueError, "hash mismatch"):
+            open_league_window(self.root, "test-league", 2024, 2023, expected_settings_hash=b)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            open_league_window(self.root, "test-league", 2024, 2025, expected_settings_hash=a)
+        with self.assertRaises(FileNotFoundError):
+            open_league_window(self.root, "test-league", 2024, 2023, expected_settings_hash=a)
+        doc = json.loads(path.read_bytes())
+        doc["Profiles"][0]["Windows"][0]["LeagueThroughWeek"] = 18
+        path.write_text(json.dumps(doc))
+        with self.assertRaisesRegex(ValueError, "demand mismatch"):
+            read_catalogue(self.root, "test-league")
+
+    def test_candidate_profile_discovery_is_manifest_driven(self):
+        from unittest.mock import patch
+        from player_performance_profiles import discover
+        from player_week_fantasy import scoring_settings_fingerprint
+        manifest = {"CanonicalLeagueID": "dynamic-league", "CurrentCanonicalLeagueSeasonID": "dynamic-league-2031",
+                    "Seasons": [{"Season": 2030}, {"Season": 2031}]}
+        settings = {2030: {"pass_td": 4}, 2031: {"pass_td": 6}}
+        with patch("player_performance_profiles.league_manifest", return_value=manifest), \
+             patch("player_performance_profiles.scoring.league_scoring_settings",
+                   side_effect=lambda root, league, year: settings[year]), \
+             patch("player_performance_profiles.scoring.resolve_league_week_bounds",
+                   side_effect=lambda root, league, year: {"LastLeagueWeek": 17, "FinalScoredWeek": 17 if year == 2030 else 5}):
+            catalog = discover(self.root, "dynamic-league")
+        self.assertEqual([2030, 2031], [p.season for p in catalog.profiles])
+        self.assertEqual(scoring_settings_fingerprint(settings[2031]), catalog.profile(2031).settings_hash)
+        self.assertEqual(8, len(catalog.requests("all")))
+        self.assertEqual(1, len(catalog.requests("current")))
+
     def test_candidate_week_positions_use_only_week_evidence(self):
         from player_performance_sources import week_positions
         def row(pid, pos, team="AAA"):
@@ -727,6 +774,27 @@ class MaterializerIntegrationTests(unittest.TestCase):
 
     def season_files(self) -> list[Path]:
         return sorted((self.out_root / "player-valuation" / self.league_id / str(self.season)).glob("week-*.json"))
+
+    def test_candidate_configured_demand_and_current_scratch_noop(self):
+        from player_performance_profiles import discover, materialize_scratch, open_league_window
+        catalog = discover(REPO_ROOT, self.league_id)
+        self.assertEqual(sources.manifest_seasons(self.manifest), [p.season for p in catalog.profiles])
+        self.assertEqual(self.season, catalog.current_season)
+        self.assertEqual(1, len(catalog.requests("current")))
+        self.assertEqual(min(sources.manifest_seasons(self.manifest)) - 3,
+                         min(identity.nfl_season for identity in catalog.requests("all")))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            first = materialize_scratch(REPO_ROOT, out, self.league_id, "current")
+            second = materialize_scratch(REPO_ROOT, out, self.league_id, "current")
+            self.assertEqual(1, first["CatalogueWritten"])
+            self.assertEqual(0, second["CatalogueWritten"])
+            self.assertEqual(1, len(second["Seasons"]))
+            self.assertEqual(0, second["Seasons"][0]["Written"])
+            profile = catalog.profile(self.season)
+            reader = open_league_window(out, self.league_id, self.season, self.season,
+                                        expected_settings_hash=profile.settings_hash)
+            self.assertEqual(profile.final_scored_week, reader.through_week)
 
     def test_candidate_source_season_and_profile_are_independent(self):
         from player_performance_sources import build_season, write_scratch
