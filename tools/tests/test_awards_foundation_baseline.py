@@ -197,10 +197,21 @@ class HistoricalBaselineTests(unittest.TestCase):
             (root / data_meta_dir(ROOT).name).symlink_to(data_meta_dir(ROOT), target_is_directory=True)
             derived = data_derived_dir(root)
             derived.mkdir()
-            # Read-only inputs of the standings job (sparse profile of league-live.yml).
-            for name in ("season-statistics", "team-week-performance", "league-teams"):
+            # Same read-only input families as the standings job's sparse
+            # profile (league-live.yml). Awards v5 uses weekly awards,
+            # player-season-points and playoff context; excluding them here
+            # would compare different inputs, not prove writer parity.
+            for name in ("season-statistics", "team-week-performance", "league-teams",
+                         "weekly-awards", "league-player-refs", "player-season-points",
+                         "matchup-context"):
                 source = data_derived_dir(ROOT) / name
-                if source.exists():
+                self.assertTrue(source.is_dir(), f"Missing Standings sparse input: {name}")
+                if name == "weekly-awards":
+                    # Award storage rejects symlink routes. Copy only this
+                    # league's accepted siblings, without pre-seeding targets.
+                    import shutil
+                    shutil.copytree(source / league, derived / name / league)
+                else:
                     (derived / name).symlink_to(source, target_is_directory=True)
             output = root / "public" / "data"
             output.mkdir(parents=True)
