@@ -17,7 +17,9 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 # current-season snapshot of the live rosters, Issue #1571; team-injury-impact depends on the current PlayerWeekFantasy partition, Issue #1584).
 # First-fill exception of #1672 C2b is complete: both awards products are published.
 # league-draft-review (Issue #2030): contract and materializer exist since PR 1, the writer step and first publication follow in PR 2.
-PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset()
+# #2065 PP3: candidate writer integration is reviewed before the normal
+# existing history writer's first publication. Remove on verified first fill.
+PENDING_FIRST_PUBLICATION: frozenset[str] = frozenset({"player-performance"})
 
 OUTSIDE_RESTORE_PROBE = frozenset({"league-schedule-outlook", "team-cap-outlook", "team-injury-impact", "league-trade-review", "league-draft-review", "league-player-population", "nfl-roster-membership"})
 
@@ -56,3 +58,4 @@ class DataDerivedInventoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
