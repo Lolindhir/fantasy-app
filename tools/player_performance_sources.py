@@ -23,7 +23,7 @@ from derived_data_lib.nfl_player_availability import (
 from derived_data_lib.player_performance import relevant_game
 from derived_data_lib.player_performance_evidence import qualify_week
 from derived_data_lib.player_performance_product import (
-    Identity, PlayerWeek, POSITIONS, Reader, season_files, week_bytes,
+    Identity, PlayerWeek, POSITIONS, Reader, read_view, season_files, week_bytes,
 )
 from historical_fantasy_scoring import read_json
 from player_week_fantasy import scoring_settings_fingerprint
@@ -131,7 +131,8 @@ class CandidateSeason:
 
 
 def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_season: int,
-                 *, availability_root: Path | None = None) -> CandidateSeason:
+                 *, availability_root: Path | None = None,
+                 view_cutoffs: tuple[int, ...] = ()) -> CandidateSeason:
     """Build deterministic in-memory partitions, using canonical scoring inputs.
 
     The availability input is the existing Shared Derived owner (or a restored
@@ -154,7 +155,7 @@ def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_seaso
     end = next((w - 1 for w in range(1, last + 1) if w not in final_weeks), last)
     final_prefix = set(range(1, end + 1))
     if not final_prefix:
-        return CandidateSeason(identity, 0, last, season_files(identity, {}, last_regular_week=last), {})
+        return CandidateSeason(identity, 0, last, season_files(identity, {}, last_regular_week=last, view_cutoffs=view_cutoffs), {})
 
     availability_doc = read_json((availability_root or data_derived_dir(repo_root)) /
                                  AVAILABILITY_PRODUCT / f"{nfl_season}.json")
@@ -213,7 +214,7 @@ def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_seaso
                                         week in snap_covered, scored, ambiguous_week)
         counts.update(quality)
         encoded[week] = week_bytes(identity, week, rows, source_hashes[week])
-    return CandidateSeason(identity, end, last, season_files(identity, encoded, last_regular_week=last),
+    return CandidateSeason(identity, end, last, season_files(identity, encoded, last_regular_week=last, view_cutoffs=view_cutoffs),
                            dict(sorted(counts.items())))
 
 
@@ -252,6 +253,12 @@ def write_scratch(repo_root: Path, out_root: Path, candidate: CandidateSeason) -
             temporary.unlink(missing_ok=True)
         written += 1
     Reader(out, candidate.identity, candidate.through_week)
+    index = json.loads(candidate.files["index.json"])
+    views = [read_view(out, candidate.identity, cut) for cut in index["Views"]["Cutoffs"]]
     return {"Written": written, "Unchanged": len(ordered) - written,
             "Bytes": sum(map(len, candidate.files.values())), "Coverage": candidate.coverage,
-            "ThroughWeek": candidate.through_week}
+            "ThroughWeek": candidate.through_week,
+            "ViewBytes": len(candidate.files["views.json"]),
+            "ViewRows": {str(v["ThroughWeek"]): len(v["Rows"]) for v in views},
+            "UnavailableCutoffs": index["Views"]["UnavailableCutoffs"]}
+
