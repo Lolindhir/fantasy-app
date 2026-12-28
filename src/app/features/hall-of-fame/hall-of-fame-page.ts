@@ -134,7 +134,8 @@ export class HallOfFamePageComponent implements OnInit {
             return { key: `${row.DefinitionID}:${row.Order}`, definition: row.DefinitionID, name: display.Name || 'Unknown player',
               picture: display.Picture || null, position: display.Position || null, playerId: display.PlayerID ?? null,
               team: team?.Team ?? null, teamLogo: team?.Avatar ?? null, role: row.StatDisplay ?? '',
-              weeksStarted: metricValue(row, 'weeks-started'), weeksRostered: metricValue(row, 'weeks-rostered') };
+              weeksStarted: metricValue(row, 'weeks-started'), weeksRostered: metricValue(row, 'weeks-rostered'),
+              totalPoints: metricValue(row, 'season-total-points'), starterPoints: metricValue(row, 'season-starter-points') };
           });
           return [season, {
             results: entry ? seasonResultsViewModel(entry) : null,

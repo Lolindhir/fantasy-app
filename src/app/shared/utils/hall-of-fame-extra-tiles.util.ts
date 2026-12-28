@@ -84,6 +84,7 @@ export function buildMostTotwTile(history: BestTeamsHistoryReadModel | null): Ha
 export interface SeasonRingPlayer {
   name: string; picture: string | null; position: string | null; playerId: string | null; team: string | null; teamLogo: string | null;
   role: string; weeksStarted: number | null; weeksRostered: number | null;
+  totalPoints?: number | null; starterPoints?: number | null;
 }
 
 /** Season rings: one tile with the published count of ring winners; the dialog lists them (starters first). Nothing is counted beyond the published rows. */
@@ -94,8 +95,10 @@ export function buildSeasonRingsTile(rings: readonly SeasonRingPlayer[]): HallOf
   const detailRows: HallOfFameDetailRow[] = placed(rows, row => started(row) + (row.role === 'starter' ? 1000 : 0)).map(({ row, place }) => {
     const identity: HallOfFamePlayerIdentity = { id: row.playerId ?? '', name: row.name, picture: row.picture, teamLogo: row.teamLogo, teamAbbr: null, interactive: !!row.playerId };
     const weeks = row.weeksStarted !== null && row.weeksRostered !== null ? ` · started ${row.weeksStarted} of ${row.weeksRostered} weeks on the roster` : '';
+    const pts = (value: number | null | undefined) => (typeof value === 'number' ? value.toFixed(1) : null);
+    const points = pts(row.totalPoints) !== null ? `${pts(row.totalPoints)} pts, ${pts(row.starterPoints) ?? '–'} as starter` : '';
     return { place, name: row.name, subtitle: [row.position, row.team].filter(Boolean).join(' · ') || null, value: row.role,
-      context: weeks.replace(/^ · /, ''), scope: 'Final series', logo: row.picture, player: identity.interactive ? identity : undefined };
+      context: [points, weeks.replace(/^ · /, '')].filter(Boolean).join(' · '), scope: 'Final series', logo: row.picture, player: identity.interactive ? identity : undefined };
   });
   const team = rings.find(row => row.team)?.team ?? null;
   return {
