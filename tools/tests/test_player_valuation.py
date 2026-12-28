@@ -328,6 +328,117 @@ class SnapshotTests(unittest.TestCase):
             pv.build_snapshot(context(), [bad], no_hold)
 
 
+class PlayerPerformanceShadowTests(unittest.TestCase):
+    """Inactive shared-core coverage; the public valuation path stays unchanged."""
+
+    def test_explicit_final_evidence_separates_fantasy_nfl_and_potential_games(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
+
+        window = Window("test-league", "sha256:test", 2030, 5, "p1", "WR")
+        facts = aggregate(window, [
+            WeekEvidence(1, True, 8.4, 10, 0, True, True),
+            WeekEvidence(2, True, 0, 0, 0, True, True),  # scoreless ST-only
+            WeekEvidence(3, True, 0, 0, 0, False, False),  # bye/cancelled
+            WeekEvidence(4, True, -2, 0, 0, True, True),  # score-bearing ST
+            WeekEvidence(5, True, 0, 10, 0, True, True),
+            WeekEvidence(6, True, 99, 50, 0, True, True),  # future
+        ])
+        self.assertAlmostEqual(6.4, facts.total_points)
+        self.assertEqual((3, 4, 4), (facts.fantasy_games, facts.nfl_games, facts.potential_games))
+        self.assertAlmostEqual(6.4 / 3, facts.points_per_game)
+        self.assertAlmostEqual(6.4 / 4, facts.points_per_potential_game)
+        self.assertAlmostEqual((6.4 / 3 + 6.4 / 4) / 2, facts.performance_score)
+
+    def test_missing_and_provisional_are_not_known_zero_or_no_game(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
+
+        window = Window("test-league", "sha256:test", 2030, 3, "p1", "RB")
+        facts = aggregate(window, [
+            WeekEvidence(1, True, 0, 12, 0, True, True),
+            WeekEvidence(2, False, 50, 10, 0, True, True),
+        ])
+        self.assertEqual(0, facts.known_points)
+        self.assertIsNone(facts.total_points)
+        self.assertIsNone(facts.fantasy_games)
+        self.assertIsNone(facts.potential_games)
+        self.assertIsNone(facts.performance_score)
+        self.assertEqual(2, facts.missing_points_weeks)
+        no_games = aggregate(Window("test-league", "sha256:test", 2030, 1, "p2", "RB"),
+                             [WeekEvidence(1, True, 0, 0, 0, False, True)])
+        self.assertEqual(0, no_games.total_points)
+        self.assertEqual(0, no_games.fantasy_games)
+        self.assertIsNone(no_games.points_per_game)
+        self.assertEqual(0, no_games.points_per_potential_game)
+
+    def test_kicker_attempts_and_non_relevant_scoring_are_distinct(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
+
+        facts = aggregate(Window("test-league", "sha256:test", 2030, 2, "p1", "K"), [
+            WeekEvidence(1, True, 4, 0, 1, True, True),
+            WeekEvidence(2, True, 2, 0, 0, True, True),
+        ])
+        self.assertEqual((6, 4, 1, 2, 1),
+                         (facts.total_points, facts.relevant_points, facts.fantasy_games,
+                          facts.nfl_games, facts.non_relevant_scoring_weeks))
+
+    def test_duplicate_invalid_and_contradictory_evidence_fails_closed(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
+
+        window = Window("test-league", "sha256:test", 2030, 1, "p1", "QB")
+        row = WeekEvidence(1, True, 0, 5, 0, True, True)
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            aggregate(window, [row, row])
+        with self.assertRaisesRegex(ValueError, "without opportunity"):
+            aggregate(window, [WeekEvidence(1, True, 1, 1, 0, True, False)])
+        with self.assertRaises(ValueError):
+            aggregate(window, [WeekEvidence(1, True, float("nan"), 1, 0, True, True)])
+
+    def test_legacy_projection_and_full_snapshot_parity(self) -> None:
+        from unittest.mock import patch
+
+        players = SnapshotTests().players()
+        players.append(basis("50", "NFLP-e", "K", None, weeks={
+            2030: {1: week(4, 0, 2), 2: week(9, 0, 0)},
+            2029: {1: week(3.125, 0, 2)},
+        }))
+        players.append(basis("60", "NFLP-f", "WR", "AAA", weeks={
+            2030: {1: week(10.004), 2: week(-2, 0), 3: week(0, 0), 4: week(100)},
+            2028: {1: week(10.004), 2: week(10.004), 3: week(10.004)},
+        }))
+        for cutoff in (0, 1, 3, 5, 17):
+            ctx = context(cutoff)
+            expected = pv.build_snapshot(ctx, players, no_hold)
+            with patch.object(pv, "player_inputs", shadow_performance_inputs):
+                actual = pv.build_snapshot(ctx, players, no_hold)
+            self.assertEqual(expected, actual)
+
+
+def shadow_performance_inputs(ctx, player):
+    """Exact legacy projection for replay only; no runtime reader is switched."""
+    from derived_data_lib.player_performance import legacy_valuation_projection
+
+    bye = pv.bye_week_of(player.team, ctx.bye_weeks)
+    cutoff = ctx.as_of_final_scored_week
+    result = {}
+    for offset, key in enumerate(("Current", *pv.HISTORY_KEYS)):
+        end = ctx.last_league_week if offset else cutoff
+        denominator = end - 1 if offset else pv.games_potential(end, bye, True)
+        projection = legacy_valuation_projection(player.weeks.get(ctx.season - offset, {}), player.position,
+                                                 end, denominator, history=bool(offset))
+        result[key] = {k: projection[k] for k in ("AvgPotentialGame", "AvgGame")}
+        if offset:
+            assert projection == pv.history_values(player.weeks.get(ctx.season - offset, {}), player.position, end)
+        else:
+            has_games = any(g.week <= cutoff for g in player.games)
+            season_values = pv.current_values(player.weeks.get(ctx.season, {}), player.position, end, bye, has_games)
+            assert projection["GamesPlayed"] == season_values["GamesPlayed"]
+            assert projection["Total"] == season_values["FantasyPointsTotal"]
+            if has_games:
+                assert projection["PotentialGames"] == season_values["GamesPotential"]
+                assert projection["AvgPotentialGame"] == season_values["FantasyPointsAvgPotentialGame"]
+    return result
+
+
 class SourceAdapterTests(unittest.TestCase):
     def write_schedule(self, root: Path, games: list[dict], dataset: str = "nflverse.schedules", season: int = 2030) -> None:
         path = root / "data-canonical" / "nfl/schedules" / f"{season}.json"
@@ -480,6 +591,32 @@ class MaterializerIntegrationTests(unittest.TestCase):
                 differences.append((cid, total, round(expected, 2)))
         self.assertGreater(checked, 0)
         self.assertEqual([], differences, f"new v3 score path diverges from PWF: {differences[:10]}")
+
+    def test_player_performance_shadow_all_seasons_full_snapshot_parity(self) -> None:
+        from ci_tier import fast_tier
+        from unittest.mock import patch
+
+        if fast_tier():
+            self.skipTest("Deep-only: full PlayerPerformance shadow for all manifest seasons")
+        metadata = league_metadata.load_league_metadata(self.league_id, league_metadata.data_meta_root(REPO_ROOT))
+        compared = 0
+        for season in sources.manifest_seasons(self.manifest):
+            source = sources.load_season_source(REPO_ROOT, self.league_id, season, self.manifest)
+            model_ids = {name: league_metadata.model_for(metadata, season, name) for name in pv.MODEL_KINDS}
+            existing = derived_data.ExistingSnapshots(REPO_ROOT / "data-derived", self.league_id, season)
+            for cutoff in range(source.final_scored_week + 1):
+                ctx = pv.SnapshotContext(self.league_id, season, cutoff, source.scoring_profile, model_ids,
+                                         source.team_count, source.last_league_week, source.bye_weeks)
+                hold, hold_values = existing.lookup_for(cutoff), existing.lookup_for(cutoff, "SeasonValues")
+                expected = pv.build_snapshot(ctx, source.players, hold, hold_values)
+                with patch.object(pv, "player_inputs", shadow_performance_inputs):
+                    actual = pv.build_snapshot(ctx, source.players, hold, hold_values)
+                self.assertEqual(expected, actual, f"{season}/W{cutoff}: legacy and shadow differ")
+                compared += len(actual["Players"])
+            print(f"PlayerPerformance shadow {season}: {source.final_scored_week + 1} snapshots, "
+                  f"{len(source.players)} players/snapshot", flush=True)
+        self.assertGreater(compared, 0)
+        print(f"PlayerPerformance shadow: {compared} rows; full snapshot parity", flush=True)
 
     def test_unknown_season_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
