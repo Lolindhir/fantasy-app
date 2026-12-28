@@ -317,7 +317,7 @@ jobs:
     needs: selector
     if: ${{ needs.selector.outputs.deep_consumer == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
