@@ -14,6 +14,7 @@ import tempfile
 from time import perf_counter
 
 import players_league_scoring as scoring
+from data_roots import DATA_DERIVED_ROOT, data_derived_dir
 from league_standings_sources import manifest as league_manifest, manifest_seasons, current_season
 from player_week_fantasy import build_scoring_profile_identity, SCORING_FINGERPRINT_VERSION
 from derived_data_lib.player_performance_product import (
@@ -204,7 +205,7 @@ def restore_availability(repo: Path, target: Path, years: set[int]) -> None:
     for year in sorted(years):
         if (injury_root / str(year)).exists():
             artifacts = plan_injury_phase(repo, year, "derived")
-            name = f"data-derived/nfl-injuries/{year}.json"
+            name = f"{DATA_DERIVED_ROOT}/nfl-injuries/{year}.json"
             if set(artifacts) != {name}:
                 raise ValueError("Unexpected Injury Derived restoration output")
             path = target / "nfl-injuries" / f"{year}.json"
@@ -227,7 +228,7 @@ def materialize_product(repo_root: Path, out_root: Path, leagues: list[str], sco
     if out_root.absolute() != out:
         raise ValueError("Symlink in Derived output root")
     # Prevent any destination other than the normal Derived root or an isolated scratch root.
-    if out != (repo / "data-derived") and (out == repo or repo in out.parents or out in repo.parents):
+    if out != data_derived_dir(repo) and (out == repo or repo in out.parents or out in repo.parents):
         raise ValueError("Unexpected PlayerPerformance output root")
     if len(set(leagues)) != len(leagues):
         raise ValueError("Duplicate league request")
