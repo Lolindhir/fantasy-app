@@ -1,14 +1,14 @@
 {
   "schema_version": 2,
   "dataset_id": "source-freshness-gate",
-  "generated_at": "2026-12-27T22:38:32.455687Z",
-  "berlin_date": "2026-12-27",
+  "generated_at": "2026-12-28T03:53:01.759265Z",
+  "berlin_date": "2026-12-28",
   "timezone": "Europe/Berlin",
   "domain_context": {
     "schema_version": 1,
     "season": 2026,
     "phase": "regular_season",
-    "as_of_date": "2026-12-27",
+    "as_of_date": "2026-12-28",
     "current_week": 16,
     "regular_season": {
       "first_game_date": "2026-09-09",
@@ -34,7 +34,7 @@
         "reason": "phase_policy:regular_season",
         "runtime_status": "active_degraded",
         "execution_allowed": true,
-        "no_event_conclusion_allowed": true
+        "no_event_conclusion_allowed": false
       },
       {
         "id": "kicker-daily-monitoring",
@@ -43,7 +43,7 @@
         "reason": "phase_policy:regular_season",
         "runtime_status": "active_degraded",
         "execution_allowed": true,
-        "no_event_conclusion_allowed": true
+        "no_event_conclusion_allowed": false
       }
     ],
     "required_module_ids": [
@@ -61,25 +61,42 @@
   },
   "population": {
     "source_count": 6,
-    "fresh_count": 5,
-    "stale_count": 0,
+    "fresh_count": 0,
+    "stale_count": 6,
     "missing_count": 0,
     "failed_count": 0,
     "invalid_count": 0,
-    "unusable_count": 1
+    "unusable_count": 0
   },
   "overall_status": "degraded",
   "monitoring": {
     "decision": "proceed_degraded",
     "allowed": true,
-    "no_event_conclusion_allowed": true,
+    "no_event_conclusion_allowed": false,
     "unfresh_source_ids": [
-      "fantasy-football-calculator"
+      "fantasypros",
+      "fantasycalc",
+      "fantasy-football-calculator",
+      "fftoday",
+      "cbs-sports",
+      "sleeper-trending"
     ],
     "blocking_source_ids": [],
-    "no_event_blocking_source_ids": [],
+    "no_event_blocking_source_ids": [
+      "fantasypros",
+      "fantasycalc",
+      "fftoday",
+      "cbs-sports",
+      "sleeper-trending"
+    ],
     "affected_signal_families": [
-      "redraft_adp"
+      "dynasty_market",
+      "dynasty_ranking",
+      "external_activity",
+      "redraft_adp",
+      "redraft_market",
+      "redraft_ranking",
+      "season_projection"
     ]
   },
   "sources": [
@@ -94,10 +111,10 @@
         "dynasty_ranking",
         "redraft_ranking"
       ],
-      "status": "fresh",
-      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "status": "stale",
+      "reason": "heartbeat_not_from_current_berlin_date",
       "checked_at": "2026-12-27T04:22:50.154989Z",
-      "age_minutes": 1095.71,
+      "age_minutes": 1410.19,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -112,10 +129,10 @@
         "dynasty_market",
         "redraft_market"
       ],
-      "status": "fresh",
-      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "status": "stale",
+      "reason": "heartbeat_not_from_current_berlin_date",
       "checked_at": "2026-12-27T04:22:48.916626Z",
-      "age_minutes": 1095.73,
+      "age_minutes": 1410.21,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -129,33 +146,18 @@
       "affected_signal_families": [
         "redraft_adp"
       ],
-      "status": "unusable",
-      "reason": "successful_refresh_unusable_observations",
+      "status": "stale",
+      "reason": "heartbeat_not_from_current_berlin_date",
       "checked_at": "2026-12-27T04:22:54.882769Z",
-      "age_minutes": 1095.63,
+      "age_minutes": 1410.11,
       "content_changed": false,
       "trigger": "repository_dispatch",
       "quality_observation": {
         "sha256": "31453cec66427f894f405ef239218f65e67c38694491b0d752a8d8d2fccd97f7",
         "checked_at": "2026-12-27T04:22:53.102436Z"
       },
-      "refresh_status": "fresh",
-      "quality_status": "unusable",
-      "quality_checked_at": "2026-12-27T04:22:53.102436Z",
-      "quality_datasets": {
-        "redraft-ppr-8-team": {
-          "usable": false,
-          "coverage_status": "usable",
-          "sample_age_status": "stale",
-          "sample_age_days": 103
-        },
-        "redraft-2qb-10-team": {
-          "usable": false,
-          "coverage_status": "usable",
-          "sample_age_status": "stale",
-          "sample_age_days": 83
-        }
-      }
+      "refresh_status": "stale",
+      "quality_status": "not_evaluated"
     },
     {
       "id": "fftoday",
@@ -167,10 +169,10 @@
       "affected_signal_families": [
         "season_projection"
       ],
-      "status": "fresh",
-      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "status": "stale",
+      "reason": "heartbeat_not_from_current_berlin_date",
       "checked_at": "2026-12-27T04:22:54.605282Z",
-      "age_minutes": 1095.63,
+      "age_minutes": 1410.12,
       "content_changed": false,
       "trigger": "repository_dispatch"
     },
@@ -184,10 +186,10 @@
       "affected_signal_families": [
         "season_projection"
       ],
-      "status": "fresh",
-      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "status": "stale",
+      "reason": "heartbeat_not_from_current_berlin_date",
       "checked_at": "2026-12-27T04:23:03.882134Z",
-      "age_minutes": 1095.48,
+      "age_minutes": 1409.96,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -201,10 +203,10 @@
       "affected_signal_families": [
         "external_activity"
       ],
-      "status": "fresh",
-      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "status": "stale",
+      "reason": "heartbeat_not_from_current_berlin_date",
       "checked_at": "2026-12-27T04:22:44.639934Z",
-      "age_minutes": 1095.8,
+      "age_minutes": 1410.29,
       "content_changed": true,
       "trigger": "repository_dispatch"
     }
