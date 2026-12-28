@@ -25,6 +25,7 @@ class Window:
     player_id: str
     position: str
     season_complete: bool = False
+    season_window_games: int | None = None
 
     def __post_init__(self) -> None:
         if not all((self.league_id, self.settings_hash, self.player_id, self.position)):
@@ -33,6 +34,9 @@ class Window:
             raise ValueError("Invalid performance window")
         if type(self.season_complete) is not bool:
             raise ValueError("Season completeness must be explicit")
+        if self.season_window_games is not None and (type(self.season_window_games) is not int or
+                not 0 <= self.season_window_games <= self.through_week):
+            raise ValueError("Invalid explicit season-window reference")
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,14 @@ def score(per_game: float | None, per_potential: float | None) -> float | None:
     return None if per_game is None or per_potential is None else 0.5 * per_game + 0.5 * per_potential
 
 
+def qualified_score(points: float | None, games: int | None, potential: int | None) -> float | None:
+    if points is None or games is None or potential is None:
+        return None
+    if points == 0:
+        return 0.0
+    return score(rate(points, games), rate(points, potential))
+
+
 @dataclass(frozen=True)
 class PerformanceFacts:
     window: Window
@@ -107,7 +119,23 @@ class PerformanceFacts:
 
     @property
     def performance_score(self) -> float | None:
-        return score(self.points_per_game, self.points_per_potential_game)
+        return qualified_score(self.relevant_points, self.fantasy_games, self.potential_games)
+
+    @property
+    def roster_opportunity_games(self) -> int | None:
+        return self.potential_games
+
+    @property
+    def season_window_games(self) -> int | None:
+        return self.window.season_window_games
+
+    @property
+    def points_per_season_window_game(self) -> float | None:
+        return rate(self.relevant_points, self.season_window_games)
+
+    @property
+    def season_window_score(self) -> float | None:
+        return qualified_score(self.relevant_points, self.fantasy_games, self.season_window_games)
 
 
 def _validate(row: WeekEvidence) -> None:
@@ -223,6 +251,7 @@ def cumulative(facts: Sequence[PerformanceFacts]) -> dict:
 
     raw, relevant = combine("total_points"), combine("relevant_points")
     games, potential = combine("fantasy_games"), combine("potential_games")
+    reference = combine("season_window_games")
     ppg, pppg = rate(relevant, games), rate(relevant, potential)
     return {
         "windows": tuple(f.window for f in ordered),
@@ -230,7 +259,11 @@ def cumulative(facts: Sequence[PerformanceFacts]) -> dict:
         "fantasy_games": games, "potential_games": potential,
         "nfl_games": combine("nfl_games"),
         "points_per_game": ppg, "points_per_potential_game": pppg,
-        "performance_score": score(ppg, pppg),
+        "roster_opportunity_games": potential,
+        "season_window_games": reference,
+        "points_per_season_window_game": rate(relevant, reference),
+        "season_window_score": qualified_score(relevant, games, reference),
+        "performance_score": qualified_score(relevant, games, potential),
     }
 
 
