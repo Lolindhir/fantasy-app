@@ -18,6 +18,7 @@ from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
 
 ROSTER_OPPORTUNITY = frozenset(("ACT", "INA", "RES", "PUP"))
 EXPLICIT_EXCLUDED = frozenset(("DEV", "CUT", "RET"))
+LEGACY_PLAYER_INPUTS = pv.player_inputs
 
 
 def qualify_week(week, final, row, availability, schedule, snap_covered, ambiguous=False):
@@ -135,7 +136,7 @@ class QualifiedShadow:
         """
         if denominator not in ("roster", "season-reference"):
             raise ValueError("Unknown shadow denominator")
-        result = pv.player_inputs(ctx, player)
+        result = LEGACY_PLAYER_INPUTS(ctx, player)
         for offset, key in enumerate(("Current", *pv.HISTORY_KEYS)):
             facts, reason = self.facts(ctx, player, offset)
             year = ctx.season - offset
