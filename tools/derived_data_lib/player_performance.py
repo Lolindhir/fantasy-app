@@ -1,0 +1,207 @@
+"""Inactive PlayerPerformance calculation core (ADR-125, #2065 PP2).
+
+Inputs are qualified weekly evidence, not inferred zeroes from missing rows.
+No source reading, persistence, consumer activation or scoring rules live here.
+The explicit valuation-v3 shadow projection below preserves legacy arithmetic
+without claiming that its sparse weekly inputs establish complete coverage.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Mapping, Sequence
+
+from .fantasy_participation import is_fantasy_game
+from .models._common import dotnet_round, require_finite, sequential_sum
+
+CONTRACT_VERSION = 1
+
+
+@dataclass(frozen=True)
+class Window:
+    league_id: str
+    settings_hash: str
+    nfl_season: int
+    through_week: int
+    player_id: str
+    position: str
+
+    def __post_init__(self) -> None:
+        if not all((self.league_id, self.settings_hash, self.player_id, self.position)):
+            raise ValueError("Performance identity must be explicit")
+        if type(self.nfl_season) is not int or type(self.through_week) is not int or self.through_week < 0:
+            raise ValueError("Invalid performance window")
+
+
+@dataclass(frozen=True)
+class WeekEvidence:
+    week: int
+    final: bool
+    points: float | None = None
+    offense_snaps: float | None = None
+    kick_attempts: float | None = None
+    nfl_played: bool | None = None
+    opportunity: bool | None = None
+
+
+def relevant_game(position: str, row: WeekEvidence) -> bool | None:
+    """Three-valued version of the established fantasy game predicate."""
+    if not row.final:
+        return None
+    if position == "K":
+        if row.kick_attempts is None:
+            return None
+        return is_fantasy_game(position, 0, row.kick_attempts, 0)
+    if row.offense_snaps is None or row.points is None:
+        if row.offense_snaps is not None and row.offense_snaps > 0:
+            return True
+        if row.points is not None and row.points != 0:
+            return True
+        return None
+    return is_fantasy_game(position, row.offense_snaps, 0, row.points)
+
+
+@dataclass(frozen=True)
+class PerformanceFacts:
+    window: Window
+    known_points: float | None
+    known_relevant_points: float | None
+    total_points: float | None
+    relevant_points: float | None
+    fantasy_games: int | None
+    nfl_games: int | None
+    potential_games: int | None
+    missing_points_weeks: int
+    unknown_fantasy_weeks: int
+    unknown_nfl_weeks: int
+    unknown_opportunity_weeks: int
+    non_relevant_scoring_weeks: int
+
+    @property
+    def points_per_game(self) -> float | None:
+        if self.relevant_points is None or not self.fantasy_games:
+            return None
+        return self.relevant_points / self.fantasy_games
+
+    @property
+    def points_per_potential_game(self) -> float | None:
+        if self.relevant_points is None or not self.potential_games:
+            return None
+        return self.relevant_points / self.potential_games
+
+    @property
+    def performance_score(self) -> float | None:
+        game, potential = self.points_per_game, self.points_per_potential_game
+        return None if game is None or potential is None else 0.5 * game + 0.5 * potential
+
+
+def _validate(row: WeekEvidence) -> None:
+    if type(row.week) is not int or row.week < 1:
+        raise ValueError("Invalid evidence week")
+    if type(row.final) is not bool:
+        raise ValueError("Finality must be explicit")
+    for value in (row.nfl_played, row.opportunity):
+        if value is not None and type(value) is not bool:
+            raise ValueError("Participation and opportunity must be boolean or unknown")
+    for name in ("points", "offense_snaps", "kick_attempts"):
+        value = getattr(row, name)
+        if value is not None:
+            value = require_finite(value, name)
+            if name != "points" and value < 0:
+                raise ValueError(f"{name} cannot be negative")
+
+
+def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts:
+    """Aggregate only the explicit as-of window; unknowns propagate independently.
+
+    An opportunity is supplied by the season-correct schedule/roster adapter;
+    byes/cancellations must be explicit false, never inferred from missing rows.
+    Raw scored points stay separate from the valuation-qualified numerator.
+    Non-relevant scoring is counted for audit (e.g. a K with points but no attempt).
+    """
+    by_week = {}
+    for row in weeks:
+        _validate(row)
+        if row.week > window.through_week:
+            continue
+        if row.week in by_week:
+            raise ValueError(f"Duplicate evidence for week {row.week}")
+        by_week[row.week] = row
+    raw, relevant = [], []
+    missing_points = unknown_fantasy = unknown_nfl = unknown_opportunity = non_relevant_scoring = 0
+    fantasy_games = nfl_games = potential_games = 0
+    unknown_relevant_points = 0
+    for week in range(1, window.through_week + 1):
+        row = by_week.get(week, WeekEvidence(week, False))
+        if not row.final:
+            missing_points += 1
+            unknown_fantasy += 1
+            unknown_nfl += 1
+            unknown_opportunity += 1
+            unknown_relevant_points += 1
+            continue
+        played = relevant_game(window.position, row)
+        if played is None:
+            unknown_fantasy += 1
+        elif played:
+            fantasy_games += 1
+        if row.points is None:
+            missing_points += 1
+        else:
+            raw.append(row.points)
+        if played is None or (played and row.points is None):
+            unknown_relevant_points += 1
+        elif played:
+            relevant.append(row.points)
+        elif row.points is not None and row.points != 0:
+            non_relevant_scoring += 1
+        if row.nfl_played is None:
+            unknown_nfl += 1
+        elif row.nfl_played:
+            nfl_games += 1
+        if row.opportunity is None:
+            unknown_opportunity += 1
+        elif row.opportunity:
+            potential_games += 1
+        elif played:
+            raise ValueError(f"Fantasy-relevant game without opportunity in week {week}")
+    raw_sum = sequential_sum(raw)
+    relevant_sum = sequential_sum(relevant)
+    return PerformanceFacts(
+        window, raw_sum if raw else None, relevant_sum if relevant else None,
+        None if missing_points else raw_sum,
+        None if unknown_relevant_points else relevant_sum,
+        None if unknown_fantasy else fantasy_games,
+        None if unknown_nfl else nfl_games,
+        None if unknown_opportunity else potential_games,
+        missing_points, unknown_fantasy, unknown_nfl, unknown_opportunity, non_relevant_scoring,
+    )
+
+
+def legacy_valuation_projection(
+    weeks: Mapping[int, Mapping[str, float]], position: str, through_week: int,
+    potential_games: int, *, history: bool,
+) -> dict[str, float]:
+    """Shadow-only compatibility projection of sparse PlayerValuation v3 inputs.
+
+    This preserves v3's known-row-only behaviour, .NET float addition/rounding,
+    current vs history precision, and caller-supplied legacy potential denominator.
+    It does NOT turn missing weekly evidence into canonical complete facts.
+    """
+    points = []
+    for week, values in sorted(weeks.items()):
+        if week > through_week:
+            continue
+        row = WeekEvidence(week, True, values["Points"], values["Snaps"], values["KickAttempts"])
+        _validate(row)
+        if relevant_game(position, row):
+            points.append(row.points)
+    exact_total = sequential_sum(points)
+    total = dotnet_round(exact_total, 2)
+    numerator = total if history else exact_total
+    return {
+        "Total": total,
+        "GamesPlayed": len(points),
+        "PotentialGames": potential_games,
+        "AvgGame": dotnet_round(numerator / len(points), 2) if points else 0.0,
+        "AvgPotentialGame": dotnet_round(numerator / potential_games, 2) if potential_games > 0 else 0.0,
+    }
