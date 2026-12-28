@@ -143,6 +143,7 @@ readingOrder:
   - .ai-context/manual/week-finality.yaml
   - .ai-context/manual/player-week-fantasy.yaml
   - .ai-context/manual/derived-models.yaml
+  - .ai-context/manual/player-performance.yaml
   - .ai-context/manual/player-valuation.yaml
   - .ai-context/manual/league-standings.yaml
   - .ai-context/manual/player-season-points.yaml
@@ -185,6 +186,7 @@ shortContext:
   .ai-context/manual/week-finality.yaml: Kanonischer Vertrag der gemeinsamen Woche-final-Definition (ADR-071, Issue #897); Belege NflGamesFinal/NflStatsComplete/LeagueScored, Meilensteine LeagueScoredWeek und StatsFinalWeek, reine Funktion ohne Persistenz (tools/derived_data_lib/week_finality.py)
   .ai-context/manual/player-week-fantasy.yaml: Kanonischer Shared-Derived-Vertrag fuer PlayerWeekFantasy mit scoring-spezifischer Identitaet, semantischem SettingsHash sowie Actual/Projection/PredictionRange-Semantik
   .ai-context/manual/derived-models.yaml: Kanonischer Vertrag fuer zentrale, ligaunabhaengige, versionierte Derivationsmodelle (salary-v1, salary-cap-v1, grading-v1) mit Registry, Unveraenderlichkeit nach erstem produktiven Einsatz, Modellwahl je Liga und Saison ueber data-meta und exakter Paritaet zum PowerShell-Verhalten (ADR-055, #919)
+  .ai-context/manual/player-performance.yaml: Interner ADR-125 Candidate-Vertrag fuer neutrale NFL-Performance, Scoring-Profil-Demand, qualifizierte Wochen und as-of Reader; keine produktive Consumer-Aktivierung
   .ai-context/manual/player-valuation.yaml: Shared-Derived-Vertrag fuer PlayerValuation (Salary, SalaryProjected, Ranking, Rank-Grading, Salary Cap) mit voller Historie je Liga, Saison und Woche; Python materialisiert und publiziert mit dem Players-Consumer, RequestLeague liest den neuesten Saison-Snapshot ueber den schlanken PowerShell-Leseadapter (ADR-055, #919, #1238)
   .ai-context/manual/league-standings.yaml: Shared-Derived-Vertrag fuer die Liga-Standings (Regular-Season-Tabelle mit Tiebreaks, Wochentabellen und Weekly Movement, Playoff-Platzierungen, All-Time) als Produkt league-standings SchemaVersion 2; Standings-Modellwahl je Saison, Wochenbasis LeagueScoredWeek; Season Awards und History gehören season-awards (ADR-072/101, #1672 C4)
   .ai-context/manual/league-awards.yaml: Consumer-neutral award partitions, histories and code-owned catalogue (#1672, ADR-101); C3 weekly selection/history and compatibility recap cutover; C4 season selection, achievements and history from standings facts v2.
