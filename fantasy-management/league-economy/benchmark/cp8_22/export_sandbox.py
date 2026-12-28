@@ -93,12 +93,12 @@ assert sum(len(t['historicalCuts']) for t in teams)==93
 assert sum(t['missingCutPrices'] for t in teams)==2
 # Dollar anchors in CP8.22: observed 2026 cap as preceding-year anchor.
 anchor = D['cap']
-draft = [[ns['rnd'](anchor*(.65*ns['dpct'](i,42)+.35*ns['dpct'](j or None,262))) for j in range(263)] for i in range(1,43)]
-# NFL draft length varies by year; 262 is an illustrative grid, not a 2027 fact.
+# The sandbox computes the same curve dynamically using fantasy-relevant NFL ranks.
+# 80 is an editable illustrative default, not an observed 2027 pool size.
 out = dict(snapshot='2026-12-26', week=D['week'], year=2027, source=result['source'],
            oldCurrentCap=D['cap'], oldCap=D['capProjected'], cap=s['cap'],
            reform2026Cap=s26['cap'],
-           rookieAnchor=anchor, rookieNflGrid=262, draft=draft, teams=teams,
+           rookieAnchor=anchor, rookieNflPoolDefault=80, teams=teams,
            omittedUnknown=len(D['players'])-len(players), players=players)
 target = ROOT / 'public/salary-reform/snapshot.json'
 target.parent.mkdir(parents=True,exist_ok=True)

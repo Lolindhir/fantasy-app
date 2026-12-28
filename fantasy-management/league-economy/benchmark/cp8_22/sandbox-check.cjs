@@ -13,7 +13,17 @@ let trade=e.trade(s,d,id,buyer,[p.id],[]);q=trade.players.find(q=>q.id===p.id);a
 const synthetic={cap:100,oldCap:100,oldCurrentCap:100,teams:[{id:1}],players:[{id:'p',owner:1,price:90,old:90,current:90}]};
 let a=e.stateFrom(synthetic);for(const v of [120,105,115,90,110])a=e.transact(a,synthetic,[1],'test',n=>n.players[0].price=v);assert.equal(a.teams[1].debt,40);
 const o=e.outlook(s,d,id),settled=e.settle(s,d,id);assert.equal(e.ledger(settled,d,id).payroll,d.cap-o.after);assert.equal(settled.teams[id].debt,0);assert.throws(()=>e.settle(settled,d,id));
-let drafted=e.draft(s,d,buyer,1,1,'RB');assert.equal(drafted.players.at(-1).price,d.draft[0][1]);assert.equal(drafted.players.at(-1).term,3);assert.throws(()=>e.draft(drafted,d,buyer,1,1,'RB'));
+assert.equal(d.rookieNflPoolDefault,80);
+const dollars=x=>Math.floor(d.rookieAnchor*x+.5);
+assert.equal(e.rookiePrice(d,1,1),dollars(.02));
+assert.equal(e.rookiePrice(d,42,80),dollars(.003));
+assert.equal(e.rookiePrice(d,42,0),dollars(.65*.003+.35*.0025));
+assert.equal(e.rookiePrice(d,1,15,80),dollars(.65*.02+.35*(.003+.017*(1-14/79)**3.5)));
+assert(e.rookiePrice(d,1,15,100)>e.rookiePrice(d,1,15,80));
+assert.equal(e.rookiePrice(d,1,0,50),e.rookiePrice(d,1,0,100));
+for(const [pick,rank,pool] of [[0,1,80],[43,1,80],[1,-1,80],[1,81,80],[1,1.5,80],[1,NaN,80],[1,1,1],[1,1,80.5],[1,1,NaN]])assert.throws(()=>e.rookiePrice(d,pick,rank,pool));
+let drafted=e.draft(s,d,buyer,1,15,'RB',100);assert.equal(drafted.players.at(-1).price,e.rookiePrice(d,1,15,100));assert.equal(drafted.players.at(-1).term,3);assert.throws(()=>e.draft(drafted,d,buyer,1,1,'RB'));assert.throws(()=>e.draft(s,d,buyer,1,81,'RB',80));
+for(const [pick,term] of [[1,3],[7,3],[13,3],[19,4],[25,4],[31,5],[37,5],[42,5]])assert.equal(e.draft(s,d,buyer,pick,0,'RB').players.at(-1).term,term);
 // 2026 frozen shadow—not actual historical transaction debt. One-time carry-in.
 assert.equal(d.reform2026Cap,529124137);
 const start=e.stateFrom(d,true);
