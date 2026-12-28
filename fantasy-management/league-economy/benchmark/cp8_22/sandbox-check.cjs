@@ -14,4 +14,38 @@ const synthetic={cap:100,oldCap:100,oldCurrentCap:100,teams:[{id:1}],players:[{i
 let a=e.stateFrom(synthetic);for(const v of [120,105,115,90,110])a=e.transact(a,synthetic,[1],'test',n=>n.players[0].price=v);assert.equal(a.teams[1].debt,40);
 const o=e.outlook(s,d,id),settled=e.settle(s,d,id);assert.equal(e.ledger(settled,d,id).payroll,d.cap-o.after);assert.equal(settled.teams[id].debt,0);assert.throws(()=>e.settle(settled,d,id));
 let drafted=e.draft(s,d,buyer,1,1,'RB');assert.equal(drafted.players.at(-1).price,d.draft[0][1]);assert.equal(drafted.players.at(-1).term,3);assert.throws(()=>e.draft(drafted,d,buyer,1,1,'RB'));
+// 2026 frozen shadow—not actual historical transaction debt. One-time carry-in.
+assert.equal(d.reform2026Cap,529124137);
+const start=e.stateFrom(d,true);
+const expectedDebt=[0,35970619,120963416,23635811,0,5794528];
+const expectedCuts=[4,8,14,4,0,2];
+const expectedDead=[54597542,72175204,41313648,16031272,35100572,16533673];
+const expectedSpace=[-101695765,-159303015,-306937715,-82276686,117716062,-53316869];
+d.teams.forEach((t,i)=>{
+  assert.equal(t.startDebt,Math.max(0,t.reform2026Payroll-d.reform2026Cap));
+  assert.equal(t.startDebt,expectedDebt[i]);
+  assert.equal(e.ledger(start,d,t.id).startDebt,expectedDebt[i]);
+  assert.equal(t.startDead,expectedDead[i]);
+  assert.equal(e.ledger(start,d,t.id).startDead,expectedDead[i]);
+  assert.equal(e.ledger(start,d,t.id).dead,expectedDead[i]);
+  assert.equal(e.ledger(s,d,t.id).dead,0);
+  assert.equal(e.ledger(start,d,t.id).deadlineSpace,expectedSpace[i]);
+  assert.equal(e.outlook(start,d,t.id).cuts.length,expectedCuts[i]);
+  assert.equal(e.ledger(s,d,t.id).debt,0);
+});
+assert.equal(d.teams.reduce((n,t)=>n+t.startDebt,0),186364374);
+assert.equal(d.teams.reduce((n,t)=>n+t.startDead,0),235751911);
+assert.equal(d.teams.reduce((n,t)=>n+t.missingCutPrices,0),2);
+assert.equal(d.teams.reduce((n,t)=>n+t.historicalCuts.length,0),93);
+assert.equal(d.teams.reduce((n,t)=>n+t.startDeadUpperKnown,0),236234787);
+const over=d.teams[2].id;
+const free=start.players.find(p=>p.owner===null&&p.price>0);
+const bought=e.add(start,d,over,free.id);
+assert.equal(bought.teams[over].startDebt,expectedDebt[2]);
+assert.equal(bought.teams[over].debt,expectedDebt[2]+free.price);
+assert.equal(e.settle(start,d,over).teams[over].startDebt,0);
+assert.equal(e.settle(start,d,over).teams[over].debt,0);
+assert.equal(e.settle(start,d,over).teams[over].dead,0);
+assert.equal(e.settle(start,d,over).teams[over].startDead,0);
+console.log('PASS: start-debt parity, 32 outlook cuts, no historical debt rebilling, new marginal debt and settlement reset');
 console.log('PASS: six roster/Cap/outlook parity, trade, irreversible cut, repeated debt, settlement, draft');
