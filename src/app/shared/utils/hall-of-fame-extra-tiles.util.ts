@@ -91,8 +91,9 @@ export interface SeasonRingPlayer {
 export function buildSeasonRingsTile(rings: readonly SeasonRingPlayer[]): HallOfFameHighlight | null {
   if (rings.length === 0) return null;
   const started = (row: SeasonRingPlayer) => row.weeksStarted ?? 0;
-  const rows = [...rings].sort((a, b) => Number(b.role === 'starter') - Number(a.role === 'starter') || started(b) - started(a) || a.name.localeCompare(b.name));
-  const detailRows: HallOfFameDetailRow[] = placed(rows, row => started(row) + (row.role === 'starter' ? 1000 : 0)).map(({ row, place }) => {
+  const rows = [...rings].sort((a, b) => Number(b.role === 'starter') - Number(a.role === 'starter') || (b.totalPoints ?? 0) - (a.totalPoints ?? 0) || started(b) - started(a) || a.name.localeCompare(b.name));
+  const detailRows: HallOfFameDetailRow[] = rows.map((row, index) => {
+    const place = index + 1;
     const identity: HallOfFamePlayerIdentity = { id: row.playerId ?? '', name: row.name, picture: row.picture, teamLogo: row.teamLogo, teamAbbr: null, interactive: !!row.playerId };
     const weeks = row.weeksStarted !== null && row.weeksRostered !== null ? ` · started ${row.weeksStarted} of ${row.weeksRostered} weeks on the roster` : '';
     const pts = (value: number | null | undefined) => (typeof value === 'number' ? value.toFixed(1) : null);
