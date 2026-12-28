@@ -659,6 +659,35 @@ class PlayerPerformanceProductTests(unittest.TestCase):
             write.assert_not_called()
             self.assertFalse(out.exists())
 
+    def test_candidate_upstream_mismatch_defers_without_replacing_bytes_and_write_error_propagates(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from player_performance_profiles import materialize_product
+        repo, out = self.root / "repo", self.root / "out"
+        repo.mkdir()
+        base = out / "fixture"
+        base.mkdir(parents=True)
+        existing = base / "index.json"
+        existing.write_bytes(b"accepted")
+        candidate = SimpleNamespace(identity=self.identity, files={"index.json": b"new"})
+        plan = SimpleNamespace(candidates=((candidate, 2024, 0.1),))
+        with patch("player_performance_profiles.prepare_league", return_value=plan), \
+             patch("player_performance_profiles.verify_prepared", side_effect=[None, ValueError("stale Availability")]), \
+             patch("player_performance_profiles.restore_availability") as restore, \
+             patch("player_performance_profiles.write_candidate") as write:
+            result = materialize_product(repo, out, ["test-league"], "current",
+                                         allow_unready=True, verify_upstream=True)
+            self.assertEqual("stale Availability", result[0]["CandidateDeferred"])
+            restore.assert_called_once()
+            write.assert_not_called()
+            self.assertEqual(b"accepted", existing.read_bytes())
+        with patch("player_performance_profiles.prepare_league", return_value=plan), \
+             patch("player_performance_profiles.verify_prepared"), \
+             patch("player_performance_profiles.validate_target", return_value=base), \
+             patch("player_performance_profiles.write_candidate", side_effect=OSError("write failed")):
+            with self.assertRaisesRegex(OSError, "write failed"):
+                materialize_product(repo, out, ["test-league"], "current", allow_unready=True)
+
     def test_candidate_redirect_only_change_rekeys_frozen_partition_and_invalidates_receipt(self):
         from unittest.mock import patch
         from player_performance_sources import _read_partition, week_positions
@@ -976,7 +1005,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
             self.assertEqual(inventory(baseline), inventory(restored),
                              "Restored availability changes candidate evidence: investigate source freshness")
             from derived_data_lib.player_performance_product import Identity, Reader
-            compared, unknown, differences = 0, 0, []
+            compared, unknown, absent, differences = 0, 0, 0, []
             for profile in catalogue.profiles:
                 identity = Identity(self.league_id, profile.settings_hash, profile.season)
                 reader = Reader(restored, identity, profile.final_scored_week)
@@ -986,22 +1015,33 @@ class MaterializerIntegrationTests(unittest.TestCase):
                     self.assertEqual((self.league_id, profile.season, week, profile.settings_hash),
                                      (doc["CanonicalLeagueID"], doc["Season"], doc["Week"],
                                       doc["ScoringProfile"]["SettingsHash"]))
+                    self.assertEqual(profile.season, doc["ScoringProfile"]["Season"])
                     self.assertTrue(doc["Materialization"]["ActualScoringEvidenceFinalized"])
+                    week_compared = week_unknown = week_absent = 0
                     for record in doc["Records"]:
                         actual = record.get("Actual") or {}
                         row = players.get(record["CanonicalPlayerID"])
-                        if row is None or actual.get("State") != "final" or actual.get("Points") is None:
+                        if actual.get("State") != "final" or actual.get("Points") is None:
+                            continue
+                        if row is None:
+                            week_absent += 1
                             continue
                         value = row.evidence.points
                         if value is None:
-                            unknown += 1
+                            week_unknown += 1
                             continue
-                        compared += 1
+                        week_compared += 1
                         if abs(value - actual["Points"]) > 0.05:
                             differences.append((profile.season, week, row.player_id, value, actual["Points"]))
+                    self.assertGreater(week_compared, 0, f"No comparable PWF actuals in {profile.season}/W{week}")
+                    compared += week_compared
+                    unknown += week_unknown
+                    absent += week_absent
+                    print(f"PlayerPerformance PWF {profile.season}/W{week}: compared={week_compared} "
+                          f"unknown={week_unknown} absent={week_absent}", flush=True)
             self.assertGreater(compared, 0)
             self.assertEqual([], differences, f"Independent PWF Actual divergence: {differences[:10]}")
-            print(f"PlayerPerformance PWF Actual witness: {compared} rows; {unknown} qualified unknown", flush=True)
+            print(f"PlayerPerformance PWF Actual witness: {compared} rows; {unknown} qualified unknown; {absent} absent", flush=True)
             before = inventory(restored)
             noop_start = perf_counter()
             c = materialize_product(REPO_ROOT, restored, [self.league_id], "all", availability_root=upstream)[0]
