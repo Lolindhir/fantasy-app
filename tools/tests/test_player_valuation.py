@@ -486,6 +486,121 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
             self.assertEqual(expected, actual)
 
 
+class PlayerPerformanceProductTests(unittest.TestCase):
+    """PP3 candidate file format; scratch-only, no production writers."""
+
+    def setUp(self):
+        from derived_data_lib.player_performance_product import Identity
+
+        self.identity = Identity("test-league", "sha256:" + "a" * 64, 2024)
+        self.source = "sha256:" + "b" * 64
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def row(self, week, points=0, snaps=0, played=False, opportunity=False, pid="p", position="WR"):
+        from derived_data_lib.player_performance import WeekEvidence
+        from derived_data_lib.player_performance_product import PlayerWeek
+
+        return PlayerWeek(pid, position, WeekEvidence(week, True, points, snaps, 0, played, opportunity),
+                          "fixture", "AAA", "game")
+
+    def encoded(self, week, *rows):
+        from derived_data_lib.player_performance_product import week_bytes
+        return week_bytes(self.identity, week, rows, self.source)
+
+    def write(self, weeks, last=3):
+        from derived_data_lib.player_performance_product import season_files
+        files = season_files(self.identity, weeks, last_regular_week=last)
+        for relative, content in files.items():
+            path = self.identity.path(self.root) / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        return files
+
+    def reader(self, week):
+        from derived_data_lib.player_performance_product import Reader
+        return Reader(self.root, self.identity, week)
+
+    def test_roundtrip_cutoff_and_distinct_denominators(self):
+        weeks = {1: self.encoded(1, self.row(1, 40, 20, True, True)),
+                 2: self.encoded(2, self.row(2, opportunity=True)),
+                 3: self.encoded(3, self.row(3, 100, 20, True, True))}
+        self.assertEqual(self.write(weeks), self.write(dict(reversed(list(weeks.items())))))
+        facts = self.reader(2).facts("p", "WR")
+        self.assertEqual((40, 1, 2, 30), (facts.total_points, facts.fantasy_games,
+                                          facts.potential_games, facts.performance_score))
+        self.assertFalse(facts.window.season_complete)
+        self.assertIsNone(facts.season_window_games)
+        self.assertEqual(140, self.reader(3).facts("p", "WR").total_points)
+        self.assertTrue(self.reader(3).facts("p", "WR").window.season_complete)
+
+    def test_missing_player_is_unknown_but_explicit_no_game_is_zero(self):
+        self.write({1: self.encoded(1, self.row(1)), 2: self.encoded(2, self.row(2, pid="other"))})
+        zero = self.reader(1).facts("p", "WR")
+        self.assertEqual((0, 0, 0), (zero.total_points, zero.potential_games, zero.performance_score))
+        partial = self.reader(2).facts("p", "WR")
+        self.assertEqual("partial", partial.coverage)
+        self.assertIsNone(partial.total_points)
+        self.assertIsNone(partial.performance_score)
+        self.assertEqual("unavailable", self.reader(2).facts("absent", "WR").coverage)
+
+    def test_future_poison_not_read_but_included_corruption_rejected(self):
+        self.write({1: self.encoded(1, self.row(1)), 2: self.encoded(2, self.row(2))})
+        future = self.identity.path(self.root) / "weeks" / "02.json"
+        future.write_bytes(b"corrupt")
+        self.assertEqual(0, self.reader(1).facts("p", "WR").performance_score)
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            self.reader(2)
+        future.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.reader(2)
+        with self.assertRaises(ValueError):
+            self.reader(3)
+
+    def test_paths_profiles_positions_and_noncontiguous_weeks_fail_closed(self):
+        from derived_data_lib.player_performance_product import Identity, Reader, season_files
+        with self.assertRaises(ValueError):
+            Identity("../escape", self.identity.settings_hash, 2024)
+        with self.assertRaises(ValueError):
+            Identity("test-league", "sha256:wrong", 2024)
+        with self.assertRaisesRegex(ValueError, "Noncontiguous"):
+            season_files(self.identity, {2: self.encoded(2, self.row(2))}, last_regular_week=3)
+        self.write({1: self.encoded(1, self.row(1)), 2: self.encoded(2, self.row(2, position="RB"))})
+        with self.assertRaisesRegex(ValueError, "position"):
+            self.reader(2).facts("p", "WR")
+        other = Identity(self.identity.league_id, "sha256:" + "c" * 64, 2024)
+        with self.assertRaises(FileNotFoundError):
+            Reader(self.root, other, 1)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            season_files(other, {1: self.encoded(1, self.row(1))}, last_regular_week=3)
+
+    def test_duplicate_invalid_and_unsorted_rows(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            self.encoded(1, self.row(1), self.row(1))
+        with self.assertRaisesRegex(ValueError, "opportunity"):
+            self.encoded(1, self.row(1, 10, 10, True, False))
+        with self.assertRaises(ValueError):
+            self.encoded(1, self.row(1, float("nan")))
+        a, b = self.row(1, pid="a"), self.row(1, pid="b")
+        self.assertEqual(self.encoded(1, a, b), self.encoded(1, b, a))
+
+    def test_index_identity_and_inventory_validation(self):
+        self.write({1: self.encoded(1, self.row(1))})
+        path = self.identity.path(self.root) / "index.json"
+        index = json.loads(path.read_bytes())
+        index["NFLSeason"] = 2025
+        path.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            self.reader(1)
+        self.write({1: self.encoded(1, self.row(1))})
+        index = json.loads(path.read_bytes())
+        index["Weeks"] = []
+        path.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            self.reader(1)
+
+
 def shadow_performance_inputs(ctx, player):
     """Exact legacy projection for replay only; no runtime reader is switched."""
     from derived_data_lib.player_performance import legacy_valuation_projection
