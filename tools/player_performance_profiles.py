@@ -19,7 +19,7 @@ from player_week_fantasy import build_scoring_profile_identity, SCORING_FINGERPR
 from derived_data_lib.player_performance_product import (
     CONTRACT_VERSION, PRODUCT, Identity, Reader, read_view, profile_directory, _json,
 )
-from player_performance_sources import build_season, write_scratch
+from player_performance_sources import build_season, verify_revision, validate_target, write_candidate
 
 
 @dataclass(frozen=True)
@@ -158,44 +158,135 @@ def materialize_scratch(repo_root: Path, out_root: Path, league_id: str, scope: 
     repo, out = repo_root.resolve(), out_root.resolve()
     if out == repo or repo in out.parents or out in repo.parents:
         raise ValueError("Scratch root must be separate from the repository")
+    return materialize_product(repo, out, [league_id], scope, availability_root=availability_root)[0]
+
+
+@dataclass(frozen=True)
+class PreparedLeague:
+    catalogue: Catalogue
+    candidates: tuple
+    path: Path
+    raw: bytes
+
+
+def prepare_league(repo: Path, out: Path, league_id: str, scope: str, *,
+                   availability_root: Path | None = None, reuse: bool = True) -> PreparedLeague:
     catalogue = discover(repo, league_id)
     path = profile_directory(out, league_id) / "profiles.json"
     if path.resolve() != path:
-        raise ValueError("Symlink in scratch catalogue path")
-    # Build every requested season before writing anything. A changed or missing
-    # source is never substituted by an old candidate. No production writer.
+        raise ValueError("Symlink in catalogue path")
     candidates = []
     for identity, profile_season in catalogue.requests(scope).items():
         start = perf_counter()
         candidate = build_season(repo, league_id, profile_season, identity.nfl_season,
-                                 availability_root=availability_root, view_cutoffs=catalogue.cutoffs(identity))
+                                 availability_root=availability_root, view_cutoffs=catalogue.cutoffs(identity),
+                                 reuse_root=out if reuse else None)
         if candidate.identity != identity:
             raise ValueError("Scoring profile changed during candidate build")
-        candidates.append((candidate, perf_counter() - start))
-    if discover(repo, league_id).bytes() != catalogue.bytes():
+        validate_target(out, candidate)
+        candidates.append((candidate, profile_season, perf_counter() - start))
+    return PreparedLeague(catalogue, tuple(candidates), path, catalogue.bytes())
+
+
+def verify_prepared(repo: Path, plan: PreparedLeague, availability_root: Path | None) -> None:
+    if discover(repo, plan.catalogue.league_id).bytes() != plan.raw:
         raise ValueError("League profile or window demand changed during candidate build")
-    result = []
-    for candidate, build_seconds in candidates:
-        start = perf_counter()
-        summary = write_scratch(repo, out, candidate)
-        result.append({"SettingsHash": candidate.identity.settings_hash,
-                       "NFLSeason": candidate.identity.nfl_season,
-                       "BuildSeconds": round(build_seconds, 3),
-                       "WriteAndVerifySeconds": round(perf_counter() - start, 3), **summary})
-    raw = catalogue.bytes()
-    changed = not path.is_file() or path.read_bytes() != raw
-    if changed:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
-            handle.write(raw)
-            temporary = Path(handle.name)
-        try:
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
-    read_catalogue(out, league_id)
-    return {"CanonicalLeagueID": league_id, "Scope": scope, "CatalogueWritten": int(changed),
-            "CatalogueBytes": len(raw), "Seasons": result}
+    for candidate, profile_season, _ in plan.candidates:
+        verify_revision(repo, candidate, profile_season, availability_root)
+
+
+def restore_availability(repo: Path, target: Path, years: set[int]) -> None:
+    """Rebuild the existing upstream owners in scratch from canonical Source only."""
+    import canonical_routing
+    from nfl_injuries_phase import plan_injury_phase
+    from nfl_player_availability_materialize import materialize
+    injury_root = canonical_routing.injuries_family_dir(repo, require=False)
+    for year in sorted(years):
+        if (injury_root / str(year)).exists():
+            artifacts = plan_injury_phase(repo, year, "derived")
+            name = f"data-derived/nfl-injuries/{year}.json"
+            if set(artifacts) != {name}:
+                raise ValueError("Unexpected Injury Derived restoration output")
+            path = target / "nfl-injuries" / f"{year}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(artifacts[name])
+        materialize(repo, year, out_root=target, write=True)
+
+
+def materialize_product(repo_root: Path, out_root: Path, leagues: list[str], scope: str, *,
+                        availability_root: Path | None = None, check_only: bool = False,
+                        reuse: bool = True, allow_unready: bool = False,
+                        verify_upstream: bool = False) -> list[dict]:
+    """Build/verify the complete batch before the first write.
+
+    Production calls this inside rebuild-and-retry's isolated git transaction.
+    Expected source/integrity errors during preparation may leave the candidate
+    untouched; errors once writing begins always propagate, aborting publication.
+    """
+    repo, out = repo_root.resolve(), out_root.resolve()
+    if out_root.absolute() != out:
+        raise ValueError("Symlink in Derived output root")
+    # Prevent any destination other than the normal Derived root or an isolated scratch root.
+    if out != (repo / "data-derived") and (out == repo or repo in out.parents or out in repo.parents):
+        raise ValueError("Unexpected PlayerPerformance output root")
+    if len(set(leagues)) != len(leagues):
+        raise ValueError("Duplicate league request")
+    try:
+        plans = [prepare_league(repo, out, league, scope, availability_root=availability_root, reuse=reuse)
+                 for league in leagues]
+        for plan in plans:
+            verify_prepared(repo, plan, availability_root)
+        if verify_upstream:
+            # Existing Availability remains the owner. Its independent source-only
+            # reconstruction must agree with the exact accepted weekly evidence.
+            years = {candidate.identity.nfl_season for plan in plans for candidate, _, _ in plan.candidates}
+            with tempfile.TemporaryDirectory() as tmp:
+                upstream = Path(tmp)
+                restore_availability(repo, upstream, years)
+                for plan in plans:
+                    verify_prepared(repo, plan, upstream)
+            for plan in plans:
+                verify_prepared(repo, plan, availability_root)
+    except (ValueError, KeyError, OSError) as exc:
+        if not allow_unready or check_only:
+            raise
+        # No writes have occurred anywhere in this batch.
+        return [{"CanonicalLeagueID": league, "Scope": scope, "CatalogueWritten": 0,
+                 "Seasons": [], "CandidateDeferred": str(exc)} for league in leagues]
+    results = []
+    for plan in plans:
+        summaries = []
+        for candidate, _, build_seconds in plan.candidates:
+            start = perf_counter()
+            base = validate_target(out, candidate)
+            differences = sum(not (base / name).is_file() or (base / name).read_bytes() != raw
+                              for name, raw in candidate.files.items())
+            if check_only:
+                summary = {"Written": 0, "WouldWrite": differences, "Unchanged": len(candidate.files) - differences,
+                           "ScoredWeeks": list(candidate.scored_weeks), "ThroughWeek": candidate.through_week}
+            else:
+                summary = write_candidate(out, candidate)
+            summaries.append({"SettingsHash": candidate.identity.settings_hash,
+                              "NFLSeason": candidate.identity.nfl_season,
+                              "BuildSeconds": round(build_seconds, 3),
+                              "WriteAndVerifySeconds": round(perf_counter() - start, 3), **summary})
+        changed = not plan.path.is_file() or plan.path.read_bytes() != plan.raw
+        if changed and not check_only:
+            plan.path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=plan.path.parent, delete=False) as handle:
+                handle.write(plan.raw)
+                temporary = Path(handle.name)
+            try:
+                os.replace(temporary, plan.path)
+            finally:
+                temporary.unlink(missing_ok=True)
+        if not check_only:
+            read_catalogue(out, plan.catalogue.league_id)
+        results.append({"CanonicalLeagueID": plan.catalogue.league_id, "Scope": scope,
+                        "CatalogueWritten": int(changed and not check_only),
+                        "CatalogueWouldWrite": int(changed), "CatalogueBytes": len(plan.raw),
+                        "Seasons": summaries})
+    return results
 
 
 def main() -> int:
@@ -213,4 +304,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
