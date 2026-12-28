@@ -694,7 +694,12 @@ with patch.object(m.source, 'load_season_inputs', side_effect=lambda *a: f.input
             (self.root / ROOTS["meta"]).symlink_to(checkout / ROOTS["meta"], target_is_directory=True)
         out = self.root / ROOTS["derived"]
         out.mkdir()
-        for product in ("player-week-fantasy", "team-week-performance"):
+        # Fixed accepted upstream products: league-records v2 consumes
+        # league team/player identities plus matchup and player-season facts.
+        # None is one of the four regenerated targets. The trace guard still
+        # rejects writes through the linked inputs.
+        for product in ("player-week-fantasy", "team-week-performance", "league-teams",
+                        "league-player-refs", "matchup-context", "player-season-points"):
             upstream = checkout / ROOTS["derived"] / product
             self.assertTrue(upstream.is_dir(), product)
             (out / product).symlink_to(upstream, target_is_directory=True)
@@ -1286,6 +1291,39 @@ for league, expected in (('league-a', 350.0), ('league-b', 380.0)):
         self.assertEqual(["pwsh-league-metadata"] * 3, [row["rule"] for row in rows])
         self.assertEqual(["league-a/metadata.json", "league-b/metadata.json", "invalid/metadata.json"],
                          [row["path"] for row in rows])
+
+    def test_shared_schedule_and_records_trace_roles_fail_closed(self):
+        # Cheap regression for #2087: the moved canonical schedule owner and
+        # exact shared-reference call sites must have one rule, not a wildcard
+        # delivery exception or a stale reader. Real reads are proved in Deep.
+        def event(root, path, reader, caller):
+            return {"kind": "open", "read": True, "root": root, "path": path,
+                    "sites": [reader, caller]}
+
+        schedule = event("canonical", "nfl/schedules/2025.json",
+                         "tools/derived_data_lib/nfl_schedule_canonical.py:build_schedule",
+                         "tools/derived_data_lib/weekly_recaps.py:resolve_core_with_skips")
+        self.assertEqual("schedule-schedule", classify_reads(
+            [schedule], self.rules, own_product="weekly-recaps")[0]["rule"])
+        stale = {**schedule, "sites": [schedule["sites"][0].replace(
+            "nfl_schedule_canonical.py", "nfl_schedule_games.py"), schedule["sites"][1]]}
+        with self.assertRaisesRegex(TraceError, "got 0"):
+            classify_reads([stale], self.rules)
+
+        refs_reader = "tools/derived_data_lib/league_player_refs_product.py:from_repo"
+        path = "league-player-refs/league-a.json"
+        producer = event("derived", path, refs_reader, "tools/league_records_materialize.py:resolve")
+        self.assertEqual("input", classify_reads(
+            [producer], self.rules, own_product="league-records")[0]["role"])
+        for caller in ("tools/weekly_recaps_app_publish.py:award_history_document",
+                       "tools/injury_impact_app_publish.py:render"):
+            delivery = event("derived", path, refs_reader, caller)
+            self.assertEqual("delivery", classify_reads([delivery], self.rules)[0]["role"])
+            with self.assertRaisesRegex(TraceError, "Delivery read in producer stage"):
+                classify_reads([delivery], self.rules, own_product="league-records")
+        unknown = event("derived", path, refs_reader, "tools/unreviewed.py:resolve")
+        with self.assertRaisesRegex(TraceError, "got 0"):
+            classify_reads([unknown], self.rules)
 
     def test_ambiguous_manifest_and_uninstrumented_subprocess_fail_closed(self):
         self.put(Path(DATA_DERIVED_ROOT, "player-week-fantasy", "league-a", "2025", "01.json"),
