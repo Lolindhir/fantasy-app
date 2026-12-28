@@ -14,53 +14,10 @@ import players_league_scoring as scoring
 from data_roots import data_derived_dir
 from historical_fantasy_scoring import read_json
 from derived_data_lib import player_valuation as pv
-from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
+from derived_data_lib.player_performance import Window, aggregate
+from derived_data_lib.player_performance_evidence import qualify_week
 
-ROSTER_OPPORTUNITY = frozenset(("ACT", "INA", "RES", "PUP"))
-EXPLICIT_EXCLUDED = frozenset(("DEV", "CUT", "RET"))
 LEGACY_PLAYER_INPUTS = pv.player_inputs
-
-
-def qualify_week(week, final, row, availability, schedule, snap_covered, ambiguous=False):
-    """Use only the resolved player's own final REG evidence; no latest-team fallback."""
-    if not final or ambiguous:
-        return WeekEvidence(week, False)
-    if availability is None:
-        return WeekEvidence(week, True, row["points"] if row else None,
-                            row["snaps"] if row and row["snaps"] > 0 else None,
-                            row["kick_attempts"] if row else None)
-    participation = availability.get("Participation") or {}
-    played = availability.get("Played")
-    status = (availability.get("Roster") or {}).get("Status")
-    no_game = participation.get("Evidence") in ("bye", "cancelled-game")
-    game = schedule.get(availability.get("GameID"))
-    valid_game = bool(game and game["Week"] == week and
-                      availability.get("Team") in (game["HomeTeam"], game["AwayTeam"]))
-    if no_game:
-        if played is True or (row and any(row[k] != 0 for k in ("points", "snaps", "kick_attempts"))):
-            return WeekEvidence(week, False)
-        return WeekEvidence(week, True, 0, 0, 0, False, False)
-    opportunity = None
-    if valid_game:
-        if played is True or status in ROSTER_OPPORTUNITY:
-            opportunity = True
-        elif (played is False and status in EXPLICIT_EXCLUDED and
-              availability.get("State") == "not-on-active-roster"):
-            opportunity = False
-    if row:
-        points, snaps, attempts = (row[k] for k in ("points", "snaps", "kick_attempts"))
-        # A zero-filled snap value isn't proof when snap evidence is missing.
-        if not snaps and not snap_covered and played is not False:
-            snaps = None
-        if played is False and (points != 0 or (snaps or 0) > 0 or attempts > 0):
-            return WeekEvidence(week, False)
-    elif played is False and valid_game:
-        points, snaps, attempts = 0, 0, 0
-    else:
-        points = snaps = attempts = None
-    if not valid_game:
-        played = None
-    return WeekEvidence(week, True, points, snaps, attempts, played, opportunity)
 
 
 class QualifiedShadow:
