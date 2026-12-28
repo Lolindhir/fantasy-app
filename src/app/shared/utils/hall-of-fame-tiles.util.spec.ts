@@ -15,3 +15,19 @@ describe('buildRecordTiles', () => {
     expect(RECORD_KEYS.Players).toContain('HighestPlayerScore');
   });
 });
+
+import { buildSeasonRingsTile } from './hall-of-fame-extra-tiles.util';
+
+describe('buildSeasonRingsTile', () => {
+  const player = (name: string, role: string, started: number) => ({ name, picture: null, position: 'RB', playerId: name, team: 'Champs', teamLogo: null, role, weeksStarted: started, weeksRostered: 2 });
+
+  it('returns no tile without ring winners', () => {
+    expect(buildSeasonRingsTile([])).toBeNull();
+  });
+
+  it('shows the published count and lists starters first in the dialog', () => {
+    const tile = buildSeasonRingsTile([player('B', 'roster', 0), player('A', 'starter', 2)])!;
+    expect(tile.valueDisplay).toBe('2 players');
+    expect(tile.detail!.rows.map(row => row.name)).toEqual(['A', 'B']);
+  });
+});

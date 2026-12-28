@@ -19,7 +19,7 @@ import { buildHallOfFameChampions, buildHallOfFameSections, type HallOfFameChamp
 import { buildManagerHighlights, managerIdentity } from '../../shared/utils/manager-award-view.util';
 import { buildLeagueLegacy, buildSeasonAwardItems, buildSeasonHistory, seasonResultsViewModel } from '../../shared/utils/league-standings-view.util';
 import { buildRecordTiles } from '../../shared/utils/hall-of-fame-tiles.util';
-import { buildMostRingsTile, buildMostTotwTile, buildOwnerRingRows, seasonHonors, seasonOptions, withRankingDetail } from '../../shared/utils/hall-of-fame-extra-tiles.util';
+import { buildMostRingsTile, buildMostTotwTile, buildOwnerRingRows, buildSeasonRingsTile, seasonHonors, seasonOptions, withRankingDetail } from '../../shared/utils/hall-of-fame-extra-tiles.util';
 
 interface HallOfFameTab {
   id: string;
@@ -45,6 +45,11 @@ export const ALL_TIME_VIEW = 'all-time';
  * player award legends and the all-time standings. Not season dependent. Display only: every value comes from the generated
  * standings, league records, award history and team identity files; nothing is counted here.
  */
+function metricValue(row: { Metrics?: Array<{ ID: string; Value: string | number | null }> }, id: string): number | null {
+  const value = row.Metrics?.find(metric => metric.ID === id)?.Value;
+  return typeof value === 'number' ? value : null;
+}
+
 @Component({
   selector: 'app-hall-of-fame-page',
   standalone: true,
@@ -128,14 +133,15 @@ export class HallOfFamePageComponent implements OnInit {
             const team = lookup?.identity(row.Subject.Season, row.Subject.TeamID) ?? null;
             return { key: `${row.DefinitionID}:${row.Order}`, definition: row.DefinitionID, name: display.Name || 'Unknown player',
               picture: display.Picture || null, position: display.Position || null, playerId: display.PlayerID ?? null,
-              team: team?.Team ?? null, teamLogo: team?.Avatar ?? null, role: row.StatDisplay ?? '' };
+              team: team?.Team ?? null, teamLogo: team?.Avatar ?? null, role: row.StatDisplay ?? '',
+              weeksStarted: metricValue(row, 'weeks-started'), weeksRostered: metricValue(row, 'weeks-rostered') };
           });
           return [season, {
             results: entry ? seasonResultsViewModel(entry) : null,
             teamAwards: buildSeasonAwardItems([...(standing?.Awards ?? []), ...honors.team], identities, season, { catalog, lookup }),
             ownerAwards: buildSeasonAwardItems(honors.manager, identities, season, { catalog, lookup }),
             playerOfSeason: players.filter(item => item.definition === 'player-of-the-season'),
-            rings: players.filter(item => item.definition !== 'player-of-the-season')
+            ringsTile: buildSeasonRingsTile(players.filter(item => item.definition === 'championship-ring'))
           }];
         }))
       };

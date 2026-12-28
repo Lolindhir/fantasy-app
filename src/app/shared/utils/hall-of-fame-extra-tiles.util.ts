@@ -81,6 +81,30 @@ export function buildMostTotwTile(history: BestTeamsHistoryReadModel | null): Ha
   };
 }
 
+export interface SeasonRingPlayer {
+  name: string; picture: string | null; position: string | null; playerId: string | null; team: string | null; teamLogo: string | null;
+  role: string; weeksStarted: number | null; weeksRostered: number | null;
+}
+
+/** Season rings: one tile with the published count of ring winners; the dialog lists them (starters first). Nothing is counted beyond the published rows. */
+export function buildSeasonRingsTile(rings: readonly SeasonRingPlayer[]): HallOfFameHighlight | null {
+  if (rings.length === 0) return null;
+  const started = (row: SeasonRingPlayer) => row.weeksStarted ?? 0;
+  const rows = [...rings].sort((a, b) => Number(b.role === 'starter') - Number(a.role === 'starter') || started(b) - started(a) || a.name.localeCompare(b.name));
+  const detailRows: HallOfFameDetailRow[] = placed(rows, row => started(row) + (row.role === 'starter' ? 1000 : 0)).map(({ row, place }) => {
+    const identity: HallOfFamePlayerIdentity = { id: row.playerId ?? '', name: row.name, picture: row.picture, teamLogo: row.teamLogo, teamAbbr: null, interactive: !!row.playerId };
+    const weeks = row.weeksStarted !== null && row.weeksRostered !== null ? ` · started ${row.weeksStarted} of ${row.weeksRostered} weeks on the roster` : '';
+    return { place, name: row.name, subtitle: [row.position, row.team].filter(Boolean).join(' · ') || null, value: row.role,
+      context: weeks.replace(/^ · /, ''), scope: 'Final series', logo: row.picture, player: identity.interactive ? identity : undefined };
+  });
+  const team = rings.find(row => row.team)?.team ?? null;
+  return {
+    key: 'season-rings', icon: '💍', title: 'Championship Rings', owner: team ?? 'Champions', valueDisplay: `${rings.length} players`,
+    reason: 'Every player on the champion roster in the final series.',
+    detail: { description: 'Every player on the champion roster in any game of the final series, bench, IR and Taxi included. Starter means the player started in at least one of those games.', rows: detailRows }
+  };
+}
+
 export interface OwnerRingRow { ownerId: string; name: string; picture: string | null; rings: number }
 
 /** Owner rings: published all-time ring counts per manager. */
